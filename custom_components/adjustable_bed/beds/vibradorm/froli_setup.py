@@ -43,7 +43,9 @@ async def async_wait_froli_native[T](
     details["froli_native_operation"] = task
 
     async def wait() -> T:
-        return await asyncio.shield(task)
+        # Older shield futures report late errors despite the retained owner.
+        await asyncio.wait((task,))
+        return task.result()
 
     try:
         async with asyncio.timeout_at(deadline):
@@ -94,7 +96,8 @@ async def async_finish_froli_setup(
     task = asyncio.create_task(teardown())
     try:
         async with asyncio.timeout(wait_seconds):
-            await asyncio.shield(task)
+            await asyncio.wait((task,))
+            task.result()
     except (Exception, asyncio.CancelledError) as err:
         if not task.done():
             lock.retain_setup_operation(client, task)

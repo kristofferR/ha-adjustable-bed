@@ -76,7 +76,9 @@ def test_full_massage_settings_history_snapshots_are_distinct_from_off_wire(v):
 
 
 @pytest.mark.parametrize("remote", ["02", "03"])
-async def test_setup_delivers_all_seven_stages_and_preserves_nul_metadata(remote):
+async def test_setup_delivers_all_seven_stages_and_preserves_nul_metadata(remote, monkeypatch):
+    # Replies drive this test; the shortened timer fixture can race them on CI.
+    monkeypatch.setattr(froli_setup, "FROLI_QUERY_STAGES", FROLI_QUERY_STAGES)
     c = make_froli(remote)
     callbacks = []
     progress = {}
