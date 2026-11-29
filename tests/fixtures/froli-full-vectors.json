@@ -1,0 +1,1407 @@
+[
+  {
+    "id": "palette-0",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ff008a00"
+    },
+    "expected": "008a00",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-1",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ff00aba9"
+    },
+    "expected": "00aaa8",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-2",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ff1ba1e2"
+    },
+    "expected": "1aa1e2",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-3",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ff0050ef"
+    },
+    "expected": "0050ee",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-4",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ff6a00ff"
+    },
+    "expected": "6a00ff",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-5",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ffaa00ff"
+    },
+    "expected": "aa00ff",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-6",
+    "kind": "palette",
+    "inputs": {
+      "argb": "fff472d0"
+    },
+    "expected": "f472d0",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-7",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ffd80073"
+    },
+    "expected": "d80073",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-8",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ffa20025"
+    },
+    "expected": "a20024",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-9",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ffe51400"
+    },
+    "expected": "e51300",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-10",
+    "kind": "palette",
+    "inputs": {
+      "argb": "fffa6800"
+    },
+    "expected": "fa6800",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-11",
+    "kind": "palette",
+    "inputs": {
+      "argb": "fff0a30a"
+    },
+    "expected": "efa209",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-12",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ffe3c800"
+    },
+    "expected": "e3c800",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-13",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ff825a2c"
+    },
+    "expected": "825a2c",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-14",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ff6d8764"
+    },
+    "expected": "6d8764",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-15",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ff647687"
+    },
+    "expected": "647687",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-16",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ff76708a"
+    },
+    "expected": "76708a",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "palette-17",
+    "kind": "palette",
+    "inputs": {
+      "argb": "ffffffff"
+    },
+    "expected": "ffffff",
+    "evidence": [
+      "ColorConversion.smali:hsv2rgb/rgb2hsv",
+      "MoodLightFragment.java:setNewColor",
+      "PaletteOracle.java"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "null-state",
+    "kind": "setup",
+    "inputs": {
+      "state": null,
+      "payload": "21b301"
+    },
+    "expected": {
+      "updates": {},
+      "enqueued": null,
+      "error": "NullPointerException"
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "null-payload",
+    "kind": "setup",
+    "inputs": {
+      "state": "XMC_STATUS",
+      "payload": null
+    },
+    "expected": {
+      "updates": {},
+      "enqueued": null,
+      "error": "NullPointerException"
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "xmc-unsigned",
+    "kind": "setup",
+    "inputs": {
+      "state": "XMC_STATUS",
+      "payload": "21b3ff"
+    },
+    "expected": {
+      "updates": {
+        "XMC_STATUS": 255
+      },
+      "enqueued": "01b3f401",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "opmode-signed",
+    "kind": "setup",
+    "inputs": {
+      "state": "OPMODE",
+      "payload": "21b3ff"
+    },
+    "expected": {
+      "updates": {
+        "OPMODE": -1
+      },
+      "enqueued": "01a0c8",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "xmc-empty-advances",
+    "kind": "setup",
+    "inputs": {
+      "state": "XMC_STATUS",
+      "payload": ""
+    },
+    "expected": {
+      "updates": {},
+      "enqueued": "01b3f401",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "opmode-short-advances",
+    "kind": "setup",
+    "inputs": {
+      "state": "OPMODE",
+      "payload": "21"
+    },
+    "expected": {
+      "updates": {},
+      "enqueued": "01a0c8",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "article-guard",
+    "kind": "setup",
+    "inputs": {
+      "state": "INFO_ID_ARTIKEL",
+      "payload": "21a0c8"
+    },
+    "expected": {
+      "updates": {},
+      "enqueued": "01a0c9",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "article-utf8",
+    "kind": "setup",
+    "inputs": {
+      "state": "INFO_ID_ARTIKEL",
+      "payload": "21a0c84100"
+    },
+    "expected": {
+      "updates": {
+        "INFO_ID_ARTIKEL": "A\u0000"
+      },
+      "enqueued": "01a0c9",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "name-empty",
+    "kind": "setup",
+    "inputs": {
+      "state": "INFO_ID_NAME",
+      "payload": "21a0c9"
+    },
+    "expected": {
+      "updates": {
+        "INFO_ID_NAME": ""
+      },
+      "enqueued": "01a0ca00",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "name-truncated",
+    "kind": "setup",
+    "inputs": {
+      "state": "INFO_ID_NAME",
+      "payload": "21a0"
+    },
+    "expected": {
+      "updates": {},
+      "enqueued": null,
+      "error": "ArrayIndexOutOfBoundsException"
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "name-wrong-prefix",
+    "kind": "setup",
+    "inputs": {
+      "state": "INFO_ID_NAME",
+      "payload": "00"
+    },
+    "expected": {
+      "updates": {},
+      "enqueued": "01a0ca00",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "name-empty-input",
+    "kind": "setup",
+    "inputs": {
+      "state": "INFO_ID_NAME",
+      "payload": ""
+    },
+    "expected": {
+      "updates": {},
+      "enqueued": null,
+      "error": "ArrayIndexOutOfBoundsException"
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "revision-id",
+    "kind": "setup",
+    "inputs": {
+      "state": "REV_ID",
+      "payload": "21a0ca7631"
+    },
+    "expected": {
+      "updates": {
+        "REV_ID": "v1"
+      },
+      "enqueued": "01a0ca",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "revision-string-same-opcode",
+    "kind": "setup",
+    "inputs": {
+      "state": "REV_STRING",
+      "payload": "21a0ca7632"
+    },
+    "expected": {
+      "updates": {
+        "REV_STRING": "v2"
+      },
+      "enqueued": "01a0cc",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "variant-decodes",
+    "kind": "setup",
+    "inputs": {
+      "state": "VARIANT",
+      "payload": "21a0ccff"
+    },
+    "expected": {
+      "updates": {
+        "VARIANT": "\ufffd"
+      },
+      "enqueued": "BOND",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "variant-unrecognized-still-bonds",
+    "kind": "setup",
+    "inputs": {
+      "state": "VARIANT",
+      "payload": "00"
+    },
+    "expected": {
+      "updates": {},
+      "enqueued": "BOND",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "opmode-late-article",
+    "kind": "setup",
+    "inputs": {
+      "state": "OPMODE",
+      "payload": "21a0c84c"
+    },
+    "expected": {
+      "updates": {},
+      "enqueued": "01a0c8",
+      "error": null
+    },
+    "evidence": [
+      "ReadDISManager$CBIResponseNotificationListener.smali:onDataReceived",
+      "Request.smali:notifyStarted",
+      "BleManagerHandler.smali:post"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "log-positive",
+    "kind": "log",
+    "inputs": {
+      "payload": "0001518000010002"
+    },
+    "expected": {
+      "seconds": 86400,
+      "code": 1,
+      "value": 2
+    },
+    "evidence": [
+      "LogBook.smali:addEntry:516-735"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "log-negative-time",
+    "kind": "log",
+    "inputs": {
+      "payload": "ffffffff000100ff"
+    },
+    "expected": {
+      "seconds": -1,
+      "code": 1,
+      "value": -1
+    },
+    "evidence": [
+      "LogBook.smali:addEntry:516-735"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "log-signed-pairs",
+    "kind": "log",
+    "inputs": {
+      "payload": "800000000180ff80"
+    },
+    "expected": {
+      "seconds": -2147483648,
+      "code": 128,
+      "value": -384
+    },
+    "evidence": [
+      "LogBook.smali:addEntry:516-735"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "log-ignore-short",
+    "kind": "log",
+    "inputs": {
+      "payload": "00000000"
+    },
+    "expected": null,
+    "evidence": [
+      "LogBook.smali:addEntry:516-735"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "ee-signed16",
+    "kind": "ee",
+    "inputs": {
+      "h": "0080",
+      "typ": 2
+    },
+    "expected": -32768,
+    "evidence": [
+      "BG1917EE.smali:getItemValue",
+      "md08eemap.xml"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "ee-le16",
+    "kind": "ee",
+    "inputs": {
+      "h": "3412",
+      "typ": 2
+    },
+    "expected": 4660,
+    "evidence": [
+      "BG1917EE.smali:getItemValue",
+      "md08eemap.xml"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "ee-unsigned8",
+    "kind": "ee",
+    "inputs": {
+      "h": "ff",
+      "typ": 1
+    },
+    "expected": 255,
+    "evidence": [
+      "BG1917EE.smali:getItemValue",
+      "md08eemap.xml"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "ee-mask",
+    "kind": "ee",
+    "inputs": {
+      "h": "80",
+      "typ": 0,
+      "mask": 128
+    },
+    "expected": "On",
+    "evidence": [
+      "BG1917EE.smali:getItemValue",
+      "md08eemap.xml"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "ee-mask-off",
+    "kind": "ee",
+    "inputs": {
+      "h": "7f",
+      "typ": 0,
+      "mask": 128
+    },
+    "expected": "Off",
+    "evidence": [
+      "BG1917EE.smali:getItemValue",
+      "md08eemap.xml"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "ee-le32",
+    "kind": "ee",
+    "inputs": {
+      "h": "ffffffff",
+      "typ": 4
+    },
+    "expected": 4294967295,
+    "evidence": [
+      "BG1917EE.smali:getItemValue",
+      "md08eemap.xml"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "ee-le24",
+    "kind": "ee",
+    "inputs": {
+      "h": "563412",
+      "typ": 3
+    },
+    "expected": 1193046,
+    "evidence": [
+      "BG1917EE.smali:getItemValue",
+      "md08eemap.xml"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "auto-first",
+    "kind": "massage",
+    "inputs": {
+      "actions": [
+        "auto_on"
+      ]
+    },
+    "expected": {
+      "frame": "10300101030300000000",
+      "head": false,
+      "foot": false
+    },
+    "evidence": [
+      "MassageSettings.smali",
+      "MainScreen.java:548-653",
+      "CmdVRT.smali:execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "auto-off",
+    "kind": "massage",
+    "inputs": {
+      "actions": [
+        "auto_on",
+        "auto_off"
+      ]
+    },
+    "expected": {
+      "frame": "10300001000000000000",
+      "head": false,
+      "foot": false
+    },
+    "evidence": [
+      "MassageSettings.smali",
+      "MainScreen.java:548-653",
+      "CmdVRT.smali:execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "auto-restore",
+    "kind": "massage",
+    "inputs": {
+      "actions": [
+        "auto_on",
+        "effect4",
+        "speed5",
+        "inc1",
+        "auto_off",
+        "auto_on"
+      ]
+    },
+    "expected": {
+      "frame": "10300405040300000000",
+      "head": false,
+      "foot": false
+    },
+    "evidence": [
+      "MassageSettings.smali",
+      "MainScreen.java:548-653",
+      "CmdVRT.smali:execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "indi-first",
+    "kind": "massage",
+    "inputs": {
+      "actions": [
+        "indi_on"
+      ]
+    },
+    "expected": {
+      "frame": "10300001000000000000",
+      "head": false,
+      "foot": false
+    },
+    "evidence": [
+      "MassageSettings.smali",
+      "MainScreen.java:548-653",
+      "CmdVRT.smali:execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "head-toggle",
+    "kind": "massage",
+    "inputs": {
+      "actions": [
+        "indi_on",
+        "head"
+      ]
+    },
+    "expected": {
+      "frame": "10300001030000000000",
+      "head": true,
+      "foot": false
+    },
+    "evidence": [
+      "MassageSettings.smali",
+      "MainScreen.java:548-653",
+      "CmdVRT.smali:execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "head-restore",
+    "kind": "massage",
+    "inputs": {
+      "actions": [
+        "head",
+        "inc1",
+        "indi_off",
+        "indi_on"
+      ]
+    },
+    "expected": {
+      "frame": "10300001040000000000",
+      "head": true,
+      "foot": false
+    },
+    "evidence": [
+      "MassageSettings.smali",
+      "MainScreen.java:548-653",
+      "CmdVRT.smali:execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "effect-min",
+    "kind": "massage",
+    "inputs": {
+      "actions": [
+        "effect2",
+        "dec1",
+        "dec2"
+      ]
+    },
+    "expected": {
+      "frame": "10300201010100000000",
+      "head": false,
+      "foot": false
+    },
+    "evidence": [
+      "MassageSettings.smali",
+      "MainScreen.java:548-653",
+      "CmdVRT.smali:execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "plain-min",
+    "kind": "massage",
+    "inputs": {
+      "actions": [
+        "head",
+        "dec1",
+        "dec1",
+        "dec1"
+      ]
+    },
+    "expected": {
+      "frame": "10300001000000000000",
+      "head": true,
+      "foot": false
+    },
+    "evidence": [
+      "MassageSettings.smali",
+      "MainScreen.java:548-653",
+      "CmdVRT.smali:execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "both-zero-restore",
+    "kind": "massage",
+    "inputs": {
+      "actions": [
+        "auto_off",
+        "auto_on"
+      ]
+    },
+    "expected": {
+      "frame": "10300001030300000000",
+      "head": false,
+      "foot": false
+    },
+    "evidence": [
+      "MassageSettings.smali",
+      "MainScreen.java:548-653",
+      "CmdVRT.smali:execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "effect-indi",
+    "kind": "massage",
+    "inputs": {
+      "actions": [
+        "auto_on",
+        "indi_off"
+      ]
+    },
+    "expected": {
+      "frame": "10300101030300000000",
+      "head": false,
+      "foot": false
+    },
+    "evidence": [
+      "MassageSettings.smali",
+      "MainScreen.java:548-653",
+      "CmdVRT.smali:execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "xmc-full-row-mask",
+    "kind": "xmc_rows",
+    "inputs": {
+      "rows": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31
+      ]
+    },
+    "expected": -1,
+    "evidence": [
+      "XMCeeprom.smali:setRow"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "xmc-duplicate-not-idempotent",
+    "kind": "xmc_rows",
+    "inputs": {
+      "rows": [
+        0,
+        0
+      ]
+    },
+    "expected": 2,
+    "evidence": [
+      "XMCeeprom.smali:setRow"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "adv-zero",
+    "kind": "extract",
+    "inputs": {
+      "payload": "00"
+    },
+    "expected": null,
+    "evidence": [
+      "ManufacturerDataParser.smali:<init>:43-157"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "adv-empty-field",
+    "kind": "extract",
+    "inputs": {
+      "payload": "01ff"
+    },
+    "expected": "",
+    "evidence": [
+      "ManufacturerDataParser.smali:<init>:43-157"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "adv-padding",
+    "kind": "extract",
+    "inputs": {
+      "payload": "07ffb003"
+    },
+    "expected": "b00300000000",
+    "evidence": [
+      "ManufacturerDataParser.smali:<init>:43-157"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "adv-negative-ff",
+    "kind": "extract",
+    "inputs": {
+      "payload": "ffff"
+    },
+    "expected": "IllegalArgumentException",
+    "evidence": [
+      "ManufacturerDataParser.smali:<init>:43-157"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "adv-negative-loop",
+    "kind": "extract",
+    "inputs": {
+      "payload": "ff00"
+    },
+    "expected": "NON_PROGRESS",
+    "evidence": [
+      "ManufacturerDataParser.smali:<init>:43-157"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "adv-negative-index",
+    "kind": "extract",
+    "inputs": {
+      "payload": "8000"
+    },
+    "expected": "ArrayIndexOutOfBoundsException",
+    "evidence": [
+      "ManufacturerDataParser.smali:<init>:43-157"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "adv-short-type",
+    "kind": "extract",
+    "inputs": {
+      "payload": "01"
+    },
+    "expected": "ArrayIndexOutOfBoundsException",
+    "evidence": [
+      "ManufacturerDataParser.smali:<init>:43-157"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "adv-two-fields",
+    "kind": "extract",
+    "inputs": {
+      "payload": "03ffb00303ff0102"
+    },
+    "expected": "b0030102",
+    "evidence": [
+      "ManufacturerDataParser.smali:<init>:43-157"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "posted-before",
+    "kind": "events",
+    "inputs": {
+      "events": [
+        "initial_started",
+        "notify:21b301"
+      ]
+    },
+    "expected": {
+      "state": null,
+      "queue": [],
+      "posted": [
+        "XMC_STATUS"
+      ],
+      "writes": [
+        "01b34c01"
+      ],
+      "errors": [
+        "NullPointerException"
+      ],
+      "closed": false
+    },
+    "evidence": [
+      "Request.smali:1531-1566",
+      "BleManagerHandler.smali:6006-7582,9718-9728",
+      "ReadDISManager.smali:nextAction/readDeviceInformation/closeConnection"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "no-inline-cascade",
+    "kind": "events",
+    "inputs": {
+      "events": [
+        "initial_started",
+        "before",
+        "notify:21b301"
+      ]
+    },
+    "expected": {
+      "state": "XMC_STATUS",
+      "queue": [
+        "01b3f401"
+      ],
+      "posted": [],
+      "writes": [
+        "01b34c01"
+      ],
+      "errors": [],
+      "closed": false
+    },
+    "evidence": [
+      "Request.smali:1531-1566",
+      "BleManagerHandler.smali:6006-7582,9718-9728",
+      "ReadDISManager.smali:nextAction/readDeviceInformation/closeConnection"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "next-posts",
+    "kind": "events",
+    "inputs": {
+      "events": [
+        "initial_started",
+        "before",
+        "notify:21b301",
+        "start_next"
+      ]
+    },
+    "expected": {
+      "state": "XMC_STATUS",
+      "queue": [],
+      "posted": [
+        "OPMODE"
+      ],
+      "writes": [
+        "01b34c01",
+        "01b3f401"
+      ],
+      "errors": [],
+      "closed": false
+    },
+    "evidence": [
+      "Request.smali:1531-1566",
+      "BleManagerHandler.smali:6006-7582,9718-9728",
+      "ReadDISManager.smali:nextAction/readDeviceInformation/closeConnection"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "timer-duplicate",
+    "kind": "events",
+    "inputs": {
+      "events": [
+        "initial_started",
+        "before",
+        "tick",
+        "tick"
+      ]
+    },
+    "expected": {
+      "state": "XMC_STATUS",
+      "queue": [
+        "01b3f401",
+        "01b3f401"
+      ],
+      "posted": [],
+      "writes": [
+        "01b34c01"
+      ],
+      "errors": [],
+      "closed": false
+    },
+    "evidence": [
+      "Request.smali:1531-1566",
+      "BleManagerHandler.smali:6006-7582,9718-9728",
+      "ReadDISManager.smali:nextAction/readDeviceInformation/closeConnection"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "late-before-after-close",
+    "kind": "events",
+    "inputs": {
+      "events": [
+        "initial_started",
+        "close",
+        "before"
+      ]
+    },
+    "expected": {
+      "state": "XMC_STATUS",
+      "queue": [],
+      "posted": [],
+      "writes": [
+        "01b34c01",
+        "01a7"
+      ],
+      "errors": [],
+      "closed": true
+    },
+    "evidence": [
+      "Request.smali:1531-1566",
+      "BleManagerHandler.smali:6006-7582,9718-9728",
+      "ReadDISManager.smali:nextAction/readDeviceInformation/closeConnection"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "timer-before-initial",
+    "kind": "events",
+    "inputs": {
+      "events": [
+        "tick"
+      ]
+    },
+    "expected": {
+      "state": null,
+      "queue": [],
+      "posted": [],
+      "writes": [],
+      "errors": [
+        "NullPointerException"
+      ],
+      "closed": false
+    },
+    "evidence": [
+      "Request.smali:1531-1566",
+      "BleManagerHandler.smali:6006-7582,9718-9728",
+      "ReadDISManager.smali:nextAction/readDeviceInformation/closeConnection"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  },
+  {
+    "id": "motor-static-execute-history",
+    "kind": "motor_shared",
+    "inputs": {
+      "events": [
+        [
+          "new",
+          "A",
+          11,
+          32768
+        ],
+        [
+          "new",
+          "B",
+          9,
+          0
+        ],
+        [
+          "execute",
+          "A"
+        ],
+        [
+          "execute",
+          "B"
+        ]
+      ]
+    },
+    "expected": [
+      "8009",
+      "8009"
+    ],
+    "evidence": [
+      "CmdMotor.smali:constructor/execute"
+    ],
+    "confidence": "VERIFIED",
+    "physical_output": "UNVERIFIED"
+  }
+]

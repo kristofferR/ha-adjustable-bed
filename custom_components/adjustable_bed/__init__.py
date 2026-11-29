@@ -11,6 +11,7 @@ from homeassistant.components import bluetooth
 from homeassistant.config_entries import (
     SOURCE_BLUETOOTH,
     ConfigEntry,
+    ConfigEntryState,
 )
 from homeassistant.const import CONF_ADDRESS, Platform
 from homeassistant.core import HomeAssistant, callback
@@ -2757,6 +2758,11 @@ def _entry_addresses(entry: ConfigEntry) -> list[str]:
 async def _async_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Handle options updates."""
     coordinator = loaded_runtime(hass, entry.entry_id)
+    if coordinator is None and entry.state in (
+        ConfigEntryState.UNLOAD_IN_PROGRESS, ConfigEntryState.NOT_LOADED,
+    ):
+        # Delivered settings drained by unload must not start the entry again.
+        return
     if coordinator is not None and coordinator.consume_internal_entry_update(entry):
         # The coordinator recorded its own BLE bond marker. Reloading for that
         # would disconnect the bed, which is fatal for a bed that only grants

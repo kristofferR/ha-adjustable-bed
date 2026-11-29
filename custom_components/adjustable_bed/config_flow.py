@@ -1715,11 +1715,13 @@ def _vibradorm_app_data(
     app = data.get(CONF_VIBRADORM_APP_PROFILE)
     restored = data.get(CONF_VIBRADORM_RESTORED, False) if app == "caresse" else False
     data[CONF_VIBRADORM_RESTORED] = restored
-    if app == "vmat":
-        from .profiles.vibradorm import VMAT_REMOTES
+    if app in ("vmat", "froli"):
+        from .profiles.vibradorm import app_remotes
+
+        remotes = app_remotes(app)
 
         remote = data.get(CONF_VIBRADORM_VMAT_REMOTE)
-        selected = VMAT_REMOTES.get(remote) if isinstance(remote, str) else None
+        selected = remotes.get(remote) if isinstance(remote, str) else None
         if selected is not None:
             data[CONF_VIBRADORM_CONTROL_TYPE] = str(selected.control_type)
             for key, flag in (
@@ -1775,17 +1777,17 @@ def _vibradorm_app_errors(data: Mapping[str, Any]) -> dict[str, str]:
     stored_control = data.get(CONF_VIBRADORM_CONTROL_TYPE)
     if isinstance(stored_control, bool) or not isinstance(stored_control, (int, str)):
         return {CONF_VIBRADORM_CONTROL_TYPE: "vibradorm_app_invalid"}
-    if data[CONF_VIBRADORM_APP_PROFILE] == "vmat":
-        from .profiles.vibradorm import VMAT_REMOTES
+    if data[CONF_VIBRADORM_APP_PROFILE] in ("vmat", "froli"):
+        from .profiles.vibradorm import app_remotes
 
-        if data.get(CONF_VIBRADORM_VMAT_REMOTE) not in VMAT_REMOTES:
+        if data.get(CONF_VIBRADORM_VMAT_REMOTE) not in app_remotes(data[CONF_VIBRADORM_APP_PROFILE]):
             return {CONF_VIBRADORM_VMAT_REMOTE: "vibradorm_app_invalid"}
     choices = (
         VIBRADORM_WERKMEISTER_CONTROLS
         if data[CONF_VIBRADORM_APP_PROFILE] == "werkmeister"
         else VIBRADORM_RESTORED_CONTROLS
     )
-    if data[CONF_VIBRADORM_APP_PROFILE] != "vmat" and stored_control not in choices:
+    if data[CONF_VIBRADORM_APP_PROFILE] not in ("vmat", "froli") and stored_control not in choices:
         return {CONF_VIBRADORM_CONTROL_TYPE: "vibradorm_app_invalid"}
     floor_default = data.get(CONF_VIBRADORM_FLOOR_DEFAULT)
     if (
@@ -6031,7 +6033,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self.async_step_migration_keep()
         evidence = result.payload if result is not None else None
         succeeded = result is not None and result.succeeded
-        native_bond_required = self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat"
+        native_bond_required = self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
         native_bond_verified = isinstance(evidence, BondEvidence) and evidence.proves_bond
         if native_bond_required:
             succeeded = succeeded and native_bond_verified
@@ -6363,27 +6365,68 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # caller's connect attempt, where bleak's cleanup can abort it. Keeping
         # it all in this one task is also required, because the lock is
         # reentrant per task rather than per caller.
-        vmat_profile = (
+        native_app_profile = (
             bed_type == BED_TYPE_VIBRADORM_APP
             and self._manual_data is not None
-            and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat"
+            and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+        )
+        froli = bool(
+            bed_type == BED_TYPE_VIBRADORM_APP and self._manual_data is not None
+            and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) == "froli"
         )
         if self._migration is not None and self._manual_data is not None:
             await self._async_import_endpoint_check(self._manual_data)
         if bed_type == BED_TYPE_VIBRADORM_APP:
             # vmat_setup imports the app module.
             await async_import_modules(self.hass, "beds.vibradorm.vmat_setup")
+            if self._manual_data is not None and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) == "froli":
+                await async_import_modules(self.hass, "beds.vibradorm.froli_setup")
         connect_lock = async_get_connect_lock(self.hass, address)
-        if connect_lock.retained_setup_client is not None:
-            with contextlib.suppress(Exception):
-                await connect_lock.async_release_setup_client()
+        retained = connect_lock.retained_setup_client
+        if retained is not None:
+            if froli or connect_lock.retained_setup_requires_native_teardown:
+                await async_import_modules(self.hass, "beds.vibradorm.froli_setup")
+                from .beds.vibradorm.froli_setup import (
+                    FROLI_CLEANUP_WAIT_SECONDS,
+                    async_wait_froli_native,
+                )
+
+                release_details: dict[str, Any] = {}
+                release_deadline = asyncio.get_running_loop().time() + FROLI_CLEANUP_WAIT_SECONDS
+
+                async def disconnect_retained(client: BleakClient) -> None:
+                    try:
+                        await async_wait_froli_native(
+                            client.disconnect(), release_details, deadline=release_deadline,
+                        )
+                    finally:
+                        pending_release = release_details.pop("froli_native_operation", None)
+                        if pending_release is not None:
+                            if not pending_release.done():
+                                connect_lock.retain_setup_operation(client, pending_release)
+                            else:
+                                with contextlib.suppress(Exception, asyncio.CancelledError):
+                                    pending_release.result()
+
+                try:
+                    # Queuing for admission is cancellable; only the native
+                    # Disconnect issued under the address lock is retained.
+                    async with asyncio.timeout_at(release_deadline):
+                        await connect_lock.async_release_setup_client(
+                            expected_client=retained, disconnect=disconnect_retained,
+                        )
+                except Exception:
+                    _LOGGER.debug("Retained Froli setup client was not released", exc_info=True)
+            else:
+                with contextlib.suppress(Exception):
+                    await connect_lock.async_release_setup_client()
         async with connect_lock, contextlib.AsyncExitStack() as budget:
             onboarding_deadline: float | None = None
             if bed_type == BED_TYPE_VIBRADORM_APP and request_bond:
                 onboarding_deadline = asyncio.get_running_loop().time() + (
                     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS
                     if self._manual_data is not None
-                    and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat"
+                    and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
                     else VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS
                 )
                 await budget.enter_async_context(asyncio.timeout_at(onboarding_deadline))
@@ -6410,14 +6453,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     else 5.0
                     if request_bond
                     and self._manual_data is not None
-                    and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat"
+                    and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
                     else CONNECTION_SETTINGS.connection_timeout
                 ),
                 **connect_kwargs,
             )
-            if track_for_flow_cleanup:
+            if track_for_flow_cleanup and not froli:
                 self.async_track_client(client)
-            vmat_setup_started = False
+            # Froli's captured transaction closes or transfers this client in
+            # its own finally. Generic flow cleanup must not also disconnect it.
+            app_setup_started = False
+            froli_operations: dict[str, Any] = {}
             try:
                 # The routed transport is only knowable now, and it decides who
                 # owns any bond this attempt creates.
@@ -6462,12 +6508,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     assert self._manual_data is not None
                     self._migration_endpoint_check(client, self._manual_data)
                     self._migration_endpoints_checked = True
-                if vmat_profile:
+                if native_app_profile:
                     from .beds.vibradorm.vmat_setup import validate_vmat_roles
-                    from .profiles.vibradorm import VMAT_REMOTES
+                    from .profiles.vibradorm import get_app_remote
 
                     assert self._manual_data is not None
-                    remote = VMAT_REMOTES[self._manual_data[CONF_VIBRADORM_VMAT_REMOTE]]
+                    remote = get_app_remote(
+                        self._manual_data[CONF_VIBRADORM_APP_PROFILE],
+                        self._manual_data[CONF_VIBRADORM_VMAT_REMOTE],
+                    )
                     validate_vmat_roles(client, basic=remote.control_type == 2)
                 if bed_type == BED_TYPE_VIBRADORM_APP:
                     native_existing = await async_verify_native_bond(
@@ -6521,7 +6570,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
                             self._manual_data[CONF_VIBRADORM_APP_METADATA] = retained
 
-                        vmat_setup_started = self._manual_data[CONF_VIBRADORM_APP_PROFILE] == "vmat"
+                        app_setup_started = self._manual_data[CONF_VIBRADORM_APP_PROFILE] in ("vmat", "froli")
                         metadata = await async_prepare_vibradorm_app_pairing(
                             client,
                             self._manual_data[CONF_VIBRADORM_APP_PROFILE],
@@ -6529,6 +6578,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             deadline=onboarding_deadline,
                             metadata_progress=retain_metadata,
                             remote=self._manual_data.get(CONF_VIBRADORM_VMAT_REMOTE),
+                            native_operations=froli_operations,
                         )
                         completed: VibradormAppMetadataProgress = {
                             "model": metadata.model,
@@ -6544,14 +6594,24 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     )
                     self.async_report_action(SetupAction.PAIRING)
                     try:
-                        paired = await client.pair()
-                        if native_ar and paired is False:
-                            raise ConnectionError("Native AR pairing was refused")
+                        if froli:
+                            from .beds.vibradorm.froli_setup import async_wait_froli_native
+
+                            assert onboarding_deadline is not None
+                            await async_wait_froli_native(
+                                client.pair(), froli_operations, deadline=onboarding_deadline,
+                            )
+                        else:
+                            paired = await client.pair()
+                            if native_ar and paired is False:
+                                raise ConnectionError("Native AR pairing was refused")
                     except NotImplementedError, TypeError:
                         # The backend cannot pair at all; an unauthenticated
                         # read would misreport this as stale proxy keys.
                         raise
                     except Exception as err:
+                        if froli and froli_operations.get("froli_native_operation") is not None:
+                            raise  # Native pairing is still pending, so verification cannot follow it.
                         pair_error = err
                         _LOGGER.warning(
                             "Pairing %s raised (%s); verifying whether a bond was made",
@@ -6604,52 +6664,67 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return evidence
             finally:
                 self.async_report_action(SetupAction.DISCONNECTING)
-                try:
-                    if (
-                        bed_type == BED_TYPE_VIBRADORM_APP
-                        and vmat_setup_started
-                        and self._manual_data is not None
-                        and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat"
-                        and client.is_connected
-                    ):
-                        from .beds.vibradorm.vmat_setup import async_close_vmat_setup
+                if froli:
+                    from .beds.vibradorm.froli_setup import async_finish_froli_setup
 
-                        try:
-                            await async_close_vmat_setup(client)
-                        except Exception:
-                            _LOGGER.debug("VMAT setup close failed", exc_info=True)
-                finally:
-                    pending_failure = sys.exception()
+                    await async_finish_froli_setup(
+                        client, froli_operations, lock=connect_lock, close_owed=app_setup_started,
+                        logger=_LOGGER,
+                    )
+                else:
                     try:
-                        await client.disconnect()
-                    except Exception:
                         if (
-                            (vmat_profile or self._migration is not None)
+                            bed_type == BED_TYPE_VIBRADORM_APP
+                            and app_setup_started
+                            and self._manual_data is not None
+                            and self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
                             and client.is_connected
-                            and pending_failure is None
                         ):
-                            raise
-                        _LOGGER.debug("Disconnect after pairing %s failed", address, exc_info=True)
-                    else:
-                        if (
-                            vmat_profile or self._migration is not None
-                        ) and client.is_connected:
-                            if pending_failure is None:
-                                raise ConnectionError("The setup connection did not disconnect")
-                        elif track_for_flow_cleanup:
-                            # Only clear the client registered by this attempt.
-                            self.async_track_client(None)
+                            if self._manual_data.get(CONF_VIBRADORM_APP_PROFILE) == "froli":
+                                from .beds.vibradorm.froli_setup import (
+                                    async_close_froli_setup as close_setup,
+                                )
+                            else:
+                                from .beds.vibradorm.vmat_setup import (
+                                    async_close_vmat_setup as close_setup,
+                                )
+
+                            try:
+                                await close_setup(client)
+                            except Exception:
+                                _LOGGER.debug("VMAT setup close failed", exc_info=True)
                     finally:
-                        if (
-                            vmat_profile or self._migration is not None
-                        ) and client.is_connected:
-                            # Replacement owns its task until terminal cleanup; only
-                            # then transfer a surviving native link to flow/HA ownership.
-                            self.async_retain_failed_setup_client(client, address)
-                        elif (
-                            vmat_profile or self._migration is not None
-                        ) and track_for_flow_cleanup:
-                            self.async_track_client(None)
+                        pending_failure = sys.exception()
+                        try:
+                            await client.disconnect()
+                        except Exception:
+                            if (
+                                (native_app_profile or self._migration is not None)
+                                and client.is_connected
+                                and pending_failure is None
+                            ):
+                                raise
+                            _LOGGER.debug("Disconnect after pairing %s failed", address, exc_info=True)
+                        else:
+                            if (
+                                native_app_profile or self._migration is not None
+                            ) and client.is_connected:
+                                if pending_failure is None:
+                                    raise ConnectionError("The setup connection did not disconnect")
+                            elif track_for_flow_cleanup:
+                                # Only clear the client registered by this attempt.
+                                self.async_track_client(None)
+                        finally:
+                            if (
+                                native_app_profile or self._migration is not None
+                            ) and client.is_connected:
+                                # Replacement owns its task until terminal cleanup; only
+                                # then transfer a surviving native link to flow/HA ownership.
+                                self.async_retain_failed_setup_client(client, address)
+                            elif (
+                                native_app_profile or self._migration is not None
+                            ) and track_for_flow_cleanup:
+                                self.async_track_client(None)
 
     def _verification_possible(self) -> bool:
         """Return True only when a connectable scanner exists to probe through.
@@ -6696,7 +6771,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             if (
                 data.get(CONF_VIBRADORM_RESTORED, False)
-                or data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat"
+                or data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
             ):
                 clear_vibradorm_app_session_intent(self.hass, data[CONF_ADDRESS])
             else:
@@ -9245,7 +9320,7 @@ class AdjustableBedOptionsFlow(
                         clear_vibradorm_app_session_intent(self.hass, address)
                         if (
                             bed_type == BED_TYPE_VIBRADORM_APP
-                            and new_data.get(CONF_VIBRADORM_APP_PROFILE) != "vmat"
+                            and new_data.get(CONF_VIBRADORM_APP_PROFILE) not in ("vmat", "froli")
                             and not new_data.get(CONF_VIBRADORM_RESTORED, False)
                         ):
                             control = new_data[CONF_VIBRADORM_CONTROL_TYPE]

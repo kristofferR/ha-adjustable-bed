@@ -22,6 +22,7 @@ _SECTIONS = {
     "caresse": "[Caresse and Werkmeister](#caresse-and-werkmeister)",
     "werkmeister": "[Caresse and Werkmeister](#caresse-and-werkmeister)",
     "vmat": "[VMAT](#vmat)",
+    "froli": "[Froli Control](#froli-control)",
     **dict.fromkeys(VMATBASIC_PROFILES, "[V-MAT Basic](#v-mat-basic)"),
 }
 
@@ -232,6 +233,72 @@ def render_vibradorm_vmat_stages() -> str:
     )
 
 
+def render_vibradorm_froli() -> str:
+    layouts = [
+        profiles.validate_vibradorm_app_profile(
+            "froli", remote.control_type, remote=ordinal,
+            floor_light=remote.floor_light, rgb=remote.rgb, massage=remote.massage,
+            light_extension=remote.light_extension,
+        )
+        for ordinal, remote in profiles.FROLI_REMOTES.items()
+    ]
+    remotes = _table(
+        ("Remote", "App image", "Movement groups", "Memory slots", "Floor levels", "Mood / massage", "Movement route"),
+        (
+            (p.remote, profiles.FROLI_REMOTES[p.remote].asset, ", ".join(p.groups),
+             str(p.memory_slots), f"1–{p.floor_max}" if p.floor_light else "None",
+             "Yes" if p.rgb and p.massage else "No", "Motor" if p.basic else "CBI")
+            for p in layouts if p.remote is not None
+        ),
+    )
+    commands = _table(
+        ("Control", "Basic movement", "CBI, T = 0"),
+        [
+            (action.replace("_", " ").capitalize(),
+             _hex(codec.motor(code)) if action in _held(layouts[0]) else "None",
+             _hex(codec.command(code)))
+            for action, code in profiles.MOTORS.items()
+        ] + [
+            (f"Memory {slot}", "None", _hex(codec.command(code)))
+            for slot, code in enumerate(profiles.MEMORY, 1)
+        ] + [("Release", _hex(codec.motor(codec.STOP)), _hex(codec.command(codec.STOP)))],
+    )
+    accessories = _table(
+        ("Control", "Basic with XT, T = 0", "CBI with XT, T = 0"),
+        [
+            ("Mood toggle", _hex(codec.command(profiles.MOOD | profiles.EXTENSION)),
+             _hex(codec.command(profiles.MOOD | profiles.EXTENSION))),
+            ("RGB 18, 52, 86", _hex(codec.command(profiles.MOOD, b"\x01\x00\x12\x34\x56")),
+             _hex(codec.command(profiles.MOOD | profiles.EXTENSION, b"\x01\x00\x12\x34\x56"))),
+            *(
+                (f"Mood effect: {name.capitalize()}", _hex(codec.command(profiles.MOOD, bytes((8, effect)))),
+                 _hex(codec.command(profiles.MOOD | profiles.EXTENSION, bytes((8, effect)))))
+                for effect, name in enumerate(profiles.FROLI_MOOD_EFFECTS, 1)
+            ),
+            *(
+                (f"Mood speed {speed}", _hex(codec.command(profiles.MOOD, bytes((9, 20 - 2 * (speed + 1))))),
+                 _hex(codec.command(profiles.MOOD | profiles.EXTENSION, bytes((9, 20 - 2 * (speed + 1))))))
+                for speed in range(9)
+            ),
+            ("Massage off", _hex(codec.command(profiles.MASSAGE_OFF, b"\x00")),
+             _hex(codec.command(profiles.MASSAGE_OFF | profiles.EXTENSION, b"\x00"))),
+        ],
+    )
+    palette = _table(
+        ("Palette choice", "Packet RGB"),
+        ((option, ", ".join(map(str, rgb))) for option, rgb in profiles.FROLI_MOOD_PALETTE.items()),
+    )
+    return _block(
+        remotes, commands, accessories, palette,
+        _table(
+            ("Setup field", "Request", "Fallback delay (seconds)"),
+            ((field, _hex(packet), f"{timeout:g}") for field, packet, _, timeout in profiles.FROLI_QUERY_STAGES),
+        ),
+        f"First-bond close: {_hex(profiles.FROLI_CLOSE)}. It is followed by disconnect and a separately verified ordinary session.",
+        f"Held refresh and successful-write spacing: {layouts[0].packet_gap_s * 1000:g} ms.",
+    )
+
+
 def render_vibradorm_vmatbasic_commands() -> str:
     motors = _table(
         ("Command", "`hold_control`", "Motor frame"),
@@ -265,5 +332,6 @@ BLOCKS: list[Block] = [
     (GUIDE, "vibradorm-mood-palettes", render_vibradorm_mood_palettes),
     (GUIDE, "vibradorm-vmat-remotes", render_vibradorm_vmat_remotes),
     (GUIDE, "vibradorm-vmat-stages", render_vibradorm_vmat_stages),
+    (GUIDE, "vibradorm-froli", render_vibradorm_froli),
     (GUIDE, "vibradorm-vmatbasic-commands", render_vibradorm_vmatbasic_commands),
 ]

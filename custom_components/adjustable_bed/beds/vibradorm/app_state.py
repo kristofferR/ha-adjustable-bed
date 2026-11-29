@@ -58,6 +58,8 @@ class VibradormAppMassageIntent:
     individual: int = 10
     zone_states: tuple[int, int] = (8, 8)
     wave: int = 8
+    # Froli's short OFF leaves some numeric settings intact for later use.
+    last_command_off: bool = True
 
     def indicators(self) -> None:
         if all(self.zones):
@@ -144,15 +146,15 @@ def _address(address: str) -> str:
 def _key(
     address: str, app_profile: str, control_type: ControlType, remote: str | None,
 ) -> tuple[str, str, ControlType, str | None]:
-    if app_profile not in ("caresse", "werkmeister", "vmat"):
+    if app_profile not in ("caresse", "werkmeister", "vmat", "froli"):
         raise ValueError("Unknown app profile")
-    if app_profile == "vmat":
-        from ...profiles.vibradorm import get_vmat_remote
+    if app_profile in ("vmat", "froli"):
+        from ...profiles.vibradorm import get_app_remote
 
-        if control_type != get_vmat_remote(remote).control_type or isinstance(control_type, bool):
-            raise ValueError("VMAT control type must match its exact remote")
+        if control_type != get_app_remote(app_profile, remote).control_type or isinstance(control_type, bool):
+            raise ValueError("App control type must match its exact remote")
     elif remote is not None:
-        raise ValueError("VMAT remote cannot be used with another app")
+        raise ValueError("Remote ordinal requires an app with a remote catalog")
     if control_type != "other":
         _integer(control_type, -1, 9 if app_profile == "vmat" else 7)
     if app_profile == "werkmeister" and control_type not in (5, 7):

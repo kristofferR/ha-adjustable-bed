@@ -391,6 +391,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
                 controller.profile, app_profile="vmat", rgb=True, massage=True, floor_light=True
             )
             yield variant(controller, profile=profile)
+            yield variant(controller, profile=replace(profile, app_profile="froli"))
         elif isinstance(controller, SleepysEliteAppController):
             for selector in SLEEPYS_ELITE_SELECTORS:
                 yield variant(controller, selector=selector)

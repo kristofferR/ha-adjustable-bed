@@ -1,0 +1,1321 @@
+{
+  "vectors": [
+    {
+      "id": "V001",
+      "protocol": "P1",
+      "action": "all up",
+      "inputs": {
+        "kind": "motor",
+        "code": 16
+      },
+      "expected_bytes": "0010",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/BedMotors/MC4MotorFragment.java:159-169; CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V002",
+      "protocol": "P1",
+      "action": "all down",
+      "inputs": {
+        "kind": "motor",
+        "code": 0
+      },
+      "expected_bytes": "0000",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/BedMotors/MC4MotorFragment.java:159-169; CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V003",
+      "protocol": "P1",
+      "action": "back up",
+      "inputs": {
+        "kind": "motor",
+        "code": 11
+      },
+      "expected_bytes": "000b",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/BedMotors/MC4MotorFragment.java:159-169; CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V004",
+      "protocol": "P1",
+      "action": "back down",
+      "inputs": {
+        "kind": "motor",
+        "code": 10
+      },
+      "expected_bytes": "000a",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/BedMotors/MC4MotorFragment.java:159-169; CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V005",
+      "protocol": "P1",
+      "action": "leg up",
+      "inputs": {
+        "kind": "motor",
+        "code": 9
+      },
+      "expected_bytes": "0009",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/BedMotors/MC4MotorFragment.java:159-169; CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V006",
+      "protocol": "P1",
+      "action": "leg down",
+      "inputs": {
+        "kind": "motor",
+        "code": 8
+      },
+      "expected_bytes": "0008",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/BedMotors/MC4MotorFragment.java:159-169; CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V007",
+      "protocol": "P1",
+      "action": "foot up",
+      "inputs": {
+        "kind": "motor",
+        "code": 5
+      },
+      "expected_bytes": "0005",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/BedMotors/MC4MotorFragment.java:159-169; CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V008",
+      "protocol": "P1",
+      "action": "foot down",
+      "inputs": {
+        "kind": "motor",
+        "code": 4
+      },
+      "expected_bytes": "0004",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/BedMotors/MC4MotorFragment.java:159-169; CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V009",
+      "protocol": "P1",
+      "action": "head up",
+      "inputs": {
+        "kind": "motor",
+        "code": 3
+      },
+      "expected_bytes": "0003",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/BedMotors/MC4MotorFragment.java:159-169; CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V010",
+      "protocol": "P1",
+      "action": "head down",
+      "inputs": {
+        "kind": "motor",
+        "code": 2
+      },
+      "expected_bytes": "0002",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/BedMotors/MC4MotorFragment.java:159-169; CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V011",
+      "protocol": "P1",
+      "action": "back up toggled",
+      "inputs": {
+        "kind": "motor",
+        "code": 11,
+        "toggle": 32768
+      },
+      "expected_bytes": "800b",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMotor.java:18-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V012",
+      "protocol": "P2",
+      "action": "basic back up",
+      "inputs": {
+        "kind": "motor",
+        "code": 11,
+        "basic": true
+      },
+      "expected_bytes": "0b",
+      "characteristic": "00001526-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMotorVMAT.java:20-28"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V013",
+      "protocol": "P2",
+      "action": "basic all down",
+      "inputs": {
+        "kind": "motor",
+        "code": 0,
+        "basic": true
+      },
+      "expected_bytes": "00",
+      "characteristic": "00001526-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMotorVMAT.java:20-28"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V014",
+      "protocol": "P1",
+      "action": "release normal",
+      "inputs": {
+        "kind": "stop"
+      },
+      "expected_bytes": "00ff",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdStop.java:21-28"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V015",
+      "protocol": "P2",
+      "action": "release basic",
+      "inputs": {
+        "kind": "stop",
+        "basic": true
+      },
+      "expected_bytes": "ff",
+      "characteristic": "00001526-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdStop.java:21-28"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V016",
+      "protocol": "P1",
+      "action": "store phase",
+      "inputs": {
+        "kind": "store",
+        "toggle": 32768
+      },
+      "expected_bytes": "800d",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdStore.java:17-21"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V017",
+      "protocol": "P1",
+      "action": "save selection 1",
+      "inputs": {
+        "kind": "memory",
+        "slot": 1
+      },
+      "expected_bytes": "000e",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMemory.java:20-37"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V018",
+      "protocol": "P1",
+      "action": "save selection 2",
+      "inputs": {
+        "kind": "memory",
+        "slot": 2
+      },
+      "expected_bytes": "000f",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMemory.java:20-37"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V019",
+      "protocol": "P1",
+      "action": "save selection 3",
+      "inputs": {
+        "kind": "memory",
+        "slot": 3
+      },
+      "expected_bytes": "000c",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMemory.java:20-37"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V020",
+      "protocol": "P1",
+      "action": "save selection 4",
+      "inputs": {
+        "kind": "memory",
+        "slot": 4
+      },
+      "expected_bytes": "001a",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMemory.java:20-37"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V021",
+      "protocol": "P1",
+      "action": "save selection 5",
+      "inputs": {
+        "kind": "memory",
+        "slot": 5
+      },
+      "expected_bytes": "001b",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMemory.java:20-37"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V022",
+      "protocol": "P1",
+      "action": "save selection 6",
+      "inputs": {
+        "kind": "memory",
+        "slot": 6
+      },
+      "expected_bytes": "001c",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMemory.java:20-37"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V023",
+      "protocol": "P2",
+      "action": "floor light basic full level timer",
+      "inputs": {
+        "kind": "light",
+        "basic": true,
+        "raw": 200,
+        "timer": 10
+      },
+      "expected_bytes": "c8000a",
+      "characteristic": "00001529-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdLightVMAT.java:21-25"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V024",
+      "protocol": "P1",
+      "action": "floor light normal XT",
+      "inputs": {
+        "kind": "light",
+        "xt": true,
+        "raw": 6,
+        "timer": 10,
+        "toggle": 32768
+      },
+      "expected_bytes": "9011060a",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdLightCBI.java:28-34"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V025",
+      "protocol": "P2",
+      "action": "floor light basic XT",
+      "inputs": {
+        "kind": "light",
+        "basic": true,
+        "xt": true,
+        "raw": 6,
+        "timer": 0
+      },
+      "expected_bytes": "00110600",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdLightCBI.java:28-34"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V026",
+      "protocol": "P1",
+      "action": "builder RGB probe",
+      "inputs": {
+        "kind": "color",
+        "rgb": 1193046
+      },
+      "expected_bytes": "10770100123456",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMoodColor.java:23-27"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V027",
+      "protocol": "P2",
+      "action": "white basic",
+      "inputs": {
+        "kind": "color",
+        "basic": true,
+        "rgb": 16777215,
+        "toggle": 32768
+      },
+      "expected_bytes": "80770100ffffff",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMoodColor.java:23-27"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V028",
+      "protocol": "P1",
+      "action": "effect 3",
+      "inputs": {
+        "kind": "effect",
+        "effect": 3
+      },
+      "expected_bytes": "10770803",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMoodEffect.java:23-27"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V029",
+      "protocol": "P1",
+      "action": "speed slider 0",
+      "inputs": {
+        "kind": "effect_speed",
+        "speed": 0
+      },
+      "expected_bytes": "10770912",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdEffectSpeed.java:14-27"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V030",
+      "protocol": "P2",
+      "action": "speed slider 8 basic",
+      "inputs": {
+        "kind": "effect_speed",
+        "speed": 8,
+        "basic": true
+      },
+      "expected_bytes": "00770902",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdEffectSpeed.java:14-27"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V031",
+      "protocol": "P2",
+      "action": "mood toggle basic still uses XT opcode",
+      "inputs": {
+        "kind": "mood_toggle",
+        "basic": true
+      },
+      "expected_bytes": "1077",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdMoodLightToggle.java:15-19"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V032",
+      "protocol": "P1",
+      "action": "wave 2 speed 3 intensities 4/5",
+      "inputs": {
+        "kind": "massage",
+        "effect": 2,
+        "speed": 3,
+        "zone1": 4,
+        "zone2": 5,
+        "timer": 0
+      },
+      "expected_bytes": "10300203040500000000",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdVRT.java:29-34"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V033",
+      "protocol": "P2",
+      "action": "basic default massage state",
+      "inputs": {
+        "kind": "massage",
+        "basic": true,
+        "toggle": 32768,
+        "effect": 0,
+        "speed": 1,
+        "zone1": 0,
+        "zone2": 0,
+        "timer": 0
+      },
+      "expected_bytes": "80300001000000000000",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdVRT.java:29-34"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V034",
+      "protocol": "P1",
+      "action": "massage off",
+      "inputs": {
+        "kind": "massage_enable",
+        "enabled": false
+      },
+      "expected_bytes": "103400",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdVRTOnOff.java:27-31"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V035",
+      "protocol": "P2",
+      "action": "basic massage enable builder probe",
+      "inputs": {
+        "kind": "massage_enable",
+        "basic": true,
+        "enabled": true
+      },
+      "expected_bytes": "003401",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdVRTOnOff.java:27-31"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V036",
+      "protocol": "P1",
+      "action": "register window 0",
+      "inputs": {
+        "kind": "read_register",
+        "address": 0,
+        "count": 8
+      },
+      "expected_bytes": "01b30008",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdReadReg.java:23-26"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V037",
+      "protocol": "P1",
+      "action": "register window 248",
+      "inputs": {
+        "kind": "read_register",
+        "address": 248,
+        "count": 8
+      },
+      "expected_bytes": "01b3f808",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdReadReg.java:23-26"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V038",
+      "protocol": "P1",
+      "action": "log first",
+      "inputs": {
+        "kind": "read_log",
+        "address": 320
+      },
+      "expected_bytes": "01a0ce0140",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdGetLogEntry.java:20-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V039",
+      "protocol": "P1",
+      "action": "log second",
+      "inputs": {
+        "kind": "read_log",
+        "address": 328
+      },
+      "expected_bytes": "01a0ce0148",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdGetLogEntry.java:20-23"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V040",
+      "protocol": "P1",
+      "action": "sync status query",
+      "inputs": {
+        "kind": "sync_status",
+        "toggle": 32768
+      },
+      "expected_bytes": "803d3f",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/CBICommands/CmdGetStatusMotMon.java:15-19"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V041",
+      "protocol": "P1",
+      "action": "initial status",
+      "inputs": {
+        "kind": "setup",
+        "hex": "01b34c01"
+      },
+      "expected_bytes": "01b34c01",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/VibBle/v2/ReadDISManager.java:404-434"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V042",
+      "protocol": "P1",
+      "action": "second status",
+      "inputs": {
+        "kind": "setup",
+        "hex": "01b3f401"
+      },
+      "expected_bytes": "01b3f401",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/VibBle/v2/ReadDISManager.java:120-133"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V043",
+      "protocol": "P1",
+      "action": "opmode",
+      "inputs": {
+        "kind": "setup",
+        "hex": "01a0c8"
+      },
+      "expected_bytes": "01a0c8",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/VibBle/v2/ReadDISManager.java:78-91"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V044",
+      "protocol": "P1",
+      "action": "article",
+      "inputs": {
+        "kind": "setup",
+        "hex": "01a0c9"
+      },
+      "expected_bytes": "01a0c9",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/VibBle/v2/ReadDISManager.java:106-119"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V045",
+      "protocol": "P1",
+      "action": "name",
+      "inputs": {
+        "kind": "setup",
+        "hex": "01a0ca00"
+      },
+      "expected_bytes": "01a0ca00",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/VibBle/v2/ReadDISManager.java:134-147"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V046",
+      "protocol": "P1",
+      "action": "revision",
+      "inputs": {
+        "kind": "setup",
+        "hex": "01a0ca"
+      },
+      "expected_bytes": "01a0ca",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/VibBle/v2/ReadDISManager.java:92-105"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V047",
+      "protocol": "P1",
+      "action": "variant string",
+      "inputs": {
+        "kind": "setup",
+        "hex": "01a0cc"
+      },
+      "expected_bytes": "01a0cc",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/VibBle/v2/ReadDISManager.java:151-164"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    },
+    {
+      "id": "V048",
+      "protocol": "P1",
+      "action": "close setup",
+      "inputs": {
+        "kind": "setup",
+        "hex": "01a7"
+      },
+      "expected_bytes": "01a7",
+      "characteristic": "00001550-9f03-0de5-96c5-b8f4f3081186",
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/VibBle/v2/ReadDISManager.java:456-460"
+      ],
+      "vector_origin": "Literal expected output manually derived from the artifact constructor and M.msb/lsb; not a captured frame."
+    }
+  ],
+  "sequence-vectors": [
+    {
+      "id": "S0",
+      "action": "save slot 1",
+      "inputs": {
+        "slot": 1,
+        "initial_toggle": 0
+      },
+      "expected_frames": [
+        "000d",
+        "800d",
+        "000d",
+        "800d",
+        "000e",
+        "00ff",
+        "00ff",
+        "00ff",
+        "00ff"
+      ],
+      "final_toggle": 32768,
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/VibBle/v2/MC.java:303-327"
+      ]
+    },
+    {
+      "id": "S32768",
+      "action": "save slot 1",
+      "inputs": {
+        "slot": 1,
+        "initial_toggle": 32768
+      },
+      "expected_frames": [
+        "800d",
+        "000d",
+        "800d",
+        "000d",
+        "000e",
+        "00ff",
+        "00ff",
+        "00ff",
+        "00ff"
+      ],
+      "final_toggle": 0,
+      "evidence": [
+        "evidence/source/de/vibradorm/vra/VibBle/v2/MC.java:303-327"
+      ]
+    }
+  ],
+  "repair-vectors": [
+    {
+      "id": "R001",
+      "kind": "manufacturer",
+      "input_hex": "07ffb003babea5c600",
+      "expected": {
+        "company": 944,
+        "identifier": 47806,
+        "revision": 3,
+        "accepted": true,
+        "flags": 172,
+        "gid": 5,
+        "subgroup": 6,
+        "customer": 65535,
+        "teach": false
+      },
+      "evidence": [
+        "evidence/smali/VibBle/ManufacturerDataParser.smali:<init>;getAdvFrameRevision;getManufacturerID;getVibIdentifier;getVibFlags;getGit;getSGit;getCustomerID;isTeachInModeFlagSet"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R002",
+      "kind": "manufacturer",
+      "input_hex": "07ffffffbabef0f100",
+      "expected": {
+        "company": 65535,
+        "identifier": 47806,
+        "revision": 3,
+        "accepted": true,
+        "flags": 255,
+        "gid": 0,
+        "subgroup": 1,
+        "customer": 65535,
+        "teach": false
+      },
+      "evidence": [
+        "evidence/smali/VibBle/ManufacturerDataParser.smali:<init>;getAdvFrameRevision;getManufacturerID;getVibIdentifier;getVibFlags;getGit;getSGit;getCustomerID;isTeachInModeFlagSet"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R003",
+      "kind": "manufacturer",
+      "input_hex": "0bffb003023485fe0000123400",
+      "expected": {
+        "company": 944,
+        "identifier": 0,
+        "revision": 4,
+        "accepted": true,
+        "flags": 9032,
+        "gid": 5,
+        "subgroup": -2,
+        "customer": 4660,
+        "teach": true
+      },
+      "evidence": [
+        "evidence/smali/VibBle/ManufacturerDataParser.smali:<init>;getAdvFrameRevision;getManufacturerID;getVibIdentifier;getVibFlags;getGit;getSGit;getCustomerID;isTeachInModeFlagSet"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R004",
+      "kind": "manufacturer",
+      "input_hex": "0bffb0031ffff9800000fedc00",
+      "expected": {
+        "company": 944,
+        "identifier": 1,
+        "revision": 5,
+        "accepted": true,
+        "flags": 65535,
+        "gid": 9,
+        "subgroup": -128,
+        "customer": 65244,
+        "teach": true
+      },
+      "evidence": [
+        "evidence/smali/VibBle/ManufacturerDataParser.smali:<init>;getAdvFrameRevision;getManufacturerID;getVibIdentifier;getVibFlags;getGit;getSGit;getCustomerID;isTeachInModeFlagSet"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R005",
+      "kind": "manufacturer",
+      "input_hex": "07ffb0032000000000",
+      "expected": {
+        "company": 944,
+        "identifier": 2,
+        "revision": -1,
+        "accepted": true,
+        "flags": -1,
+        "gid": 0,
+        "subgroup": -1,
+        "customer": 65535,
+        "teach": false
+      },
+      "evidence": [
+        "evidence/smali/VibBle/ManufacturerDataParser.smali:<init>;getAdvFrameRevision;getManufacturerID;getVibIdentifier;getVibFlags;getGit;getSGit;getCustomerID;isTeachInModeFlagSet"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R006",
+      "kind": "manufacturer",
+      "input_hex": "03ffb00300",
+      "expected": {
+        "company": 944,
+        "identifier": -1,
+        "revision": -1,
+        "accepted": true,
+        "flags": -1,
+        "gid": -1,
+        "subgroup": -1,
+        "customer": 65535,
+        "teach": false
+      },
+      "evidence": [
+        "evidence/smali/VibBle/ManufacturerDataParser.smali:<init>;getAdvFrameRevision;getManufacturerID;getVibIdentifier;getVibFlags;getGit;getSGit;getCustomerID;isTeachInModeFlagSet"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R007",
+      "kind": "manufacturer",
+      "input_hex": "02010600",
+      "expected": {
+        "company": -1,
+        "identifier": -1,
+        "revision": -1,
+        "accepted": false,
+        "flags": -1,
+        "gid": -1,
+        "subgroup": -1,
+        "customer": -1,
+        "teach": false
+      },
+      "evidence": [
+        "evidence/smali/VibBle/ManufacturerDataParser.smali:<init>;getAdvFrameRevision;getManufacturerID;getVibIdentifier;getVibFlags;getGit;getSGit;getCustomerID;isTeachInModeFlagSet"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R008",
+      "kind": "manufacturer",
+      "input_hex": "07ff3412babea5c600",
+      "expected": {
+        "company": 4660,
+        "identifier": 47806,
+        "revision": -1,
+        "accepted": false,
+        "flags": -1,
+        "gid": -1,
+        "subgroup": -1,
+        "customer": 65535,
+        "teach": false
+      },
+      "evidence": [
+        "evidence/smali/VibBle/ManufacturerDataParser.smali:<init>;getAdvFrameRevision;getManufacturerID;getVibIdentifier;getVibFlags;getGit;getSGit;getCustomerID;isTeachInModeFlagSet"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R009",
+      "kind": "manufacturer",
+      "input_hex": "07ffb003023485fe05ff0000123400",
+      "expected": {
+        "company": 944,
+        "identifier": 0,
+        "revision": 4,
+        "accepted": true,
+        "flags": 9032,
+        "gid": 5,
+        "subgroup": -2,
+        "customer": 4660,
+        "teach": true
+      },
+      "evidence": [
+        "evidence/smali/VibBle/ManufacturerDataParser.smali:<init>;getAdvFrameRevision;getManufacturerID;getVibIdentifier;getVibFlags;getGit;getSGit;getCustomerID;isTeachInModeFlagSet"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R010",
+      "kind": "word",
+      "input_hex": "ffff",
+      "expected": -1,
+      "evidence": [
+        "evidence/smali/utilities/M.smali:88-100 word(BB)I"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R011",
+      "kind": "word",
+      "input_hex": "8000",
+      "expected": -32768,
+      "evidence": [
+        "evidence/smali/utilities/M.smali:88-100 word(BB)I"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R012",
+      "kind": "word",
+      "input_hex": "7fff",
+      "expected": 32767,
+      "evidence": [
+        "evidence/smali/utilities/M.smali:88-100 word(BB)I"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R013",
+      "kind": "word",
+      "input_hex": "0080",
+      "expected": 128,
+      "evidence": [
+        "evidence/smali/utilities/M.smali:88-100 word(BB)I"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R014",
+      "kind": "unsigned",
+      "input_hex": "ff",
+      "expected": 255,
+      "evidence": [
+        "evidence/smali/utilities/M.smali:80-86 unsignedByteToInt(B)I"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R015",
+      "kind": "unsigned",
+      "input_hex": "80",
+      "expected": 128,
+      "evidence": [
+        "evidence/smali/utilities/M.smali:80-86 unsignedByteToInt(B)I"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R016",
+      "kind": "long_word",
+      "input_hex": "ffffffff",
+      "expected": 4294967295,
+      "evidence": [
+        "evidence/smali/utilities/M.smali:16-54 longWord(BBBB)J"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R017",
+      "kind": "long_word",
+      "input_hex": "80000001",
+      "expected": 2147483649,
+      "evidence": [
+        "evidence/smali/utilities/M.smali:16-54 longWord(BBBB)J"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R018",
+      "kind": "xmc",
+      "input_hex": "000050800001027ffffe",
+      "expected": {
+        "init": true,
+        "sync": true,
+        "positions": [
+          -32768,
+          258,
+          639,
+          -2
+        ]
+      },
+      "evidence": [
+        "evidence/smali/utilities/XMCMotorData.smali:29-134 <init>([B)V"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R019",
+      "kind": "xmc",
+      "input_hex": "0000007fffffff800001",
+      "expected": {
+        "init": false,
+        "sync": false,
+        "positions": [
+          32767,
+          -1,
+          -128,
+          1
+        ]
+      },
+      "evidence": [
+        "evidence/smali/utilities/XMCMotorData.smali:29-134 <init>([B)V"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic."
+    },
+    {
+      "id": "R020",
+      "kind": "effect_speed_reexecute",
+      "input_hex": "107709",
+      "expected": [
+        "10770912",
+        "107709f0",
+        "10770934"
+      ],
+      "evidence": [
+        "evidence/smali/CBICommands/CmdEffectSpeed.smali:15-125 constructor and execute"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic.",
+      "slider": 0
+    },
+    {
+      "id": "R021",
+      "kind": "effect_speed_reexecute",
+      "input_hex": "107709",
+      "expected": [
+        "10770902",
+        "10770910",
+        "107709f4"
+      ],
+      "evidence": [
+        "evidence/smali/CBICommands/CmdEffectSpeed.smali:15-125 constructor and execute"
+      ],
+      "vector_origin": "Synthetic literal fixture with manually derived expectations from cited original-DEX smali, not captured traffic.",
+      "slider": 8
+    }
+  ],
+  "artifact": {
+    "package": "de.vibradorm.froli",
+    "version": "0.23 (20)",
+    "sha256": "a452d09318d881b19127dc4b4af3e936360c7ef18dc96c52ddc09e8d816049dc",
+    "status": "ACCEPTED PARTIAL, synthetic source-derived fixtures, hardware unverified"
+  },
+  "palette_vectors": [
+    {
+      "input_color": "008a00",
+      "option": "#008a00",
+      "packet_rgb": "008a00",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "00aba9",
+      "option": "#00aba9",
+      "packet_rgb": "00aaa8",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "1ba1e2",
+      "option": "#1ba1e2",
+      "packet_rgb": "1aa1e2",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "0050ef",
+      "option": "#0050ef",
+      "packet_rgb": "0050ee",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "6a00ff",
+      "option": "#6a00ff",
+      "packet_rgb": "6a00ff",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "aa00ff",
+      "option": "#aa00ff",
+      "packet_rgb": "aa00ff",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "f472d0",
+      "option": "#f472d0",
+      "packet_rgb": "f472d0",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "d80073",
+      "option": "#d80073",
+      "packet_rgb": "d80073",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "a20025",
+      "option": "#a20025",
+      "packet_rgb": "a20024",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "e51400",
+      "option": "#e51400",
+      "packet_rgb": "e51300",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "fa6800",
+      "option": "#fa6800",
+      "packet_rgb": "fa6800",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "f0a30a",
+      "option": "#f0a30a",
+      "packet_rgb": "efa209",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "e3c800",
+      "option": "#e3c800",
+      "packet_rgb": "e3c800",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "825a2c",
+      "option": "#825a2c",
+      "packet_rgb": "825a2c",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "6d8764",
+      "option": "#6d8764",
+      "packet_rgb": "6d8764",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "647687",
+      "option": "#647687",
+      "packet_rgb": "647687",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "76708a",
+      "option": "#76708a",
+      "packet_rgb": "76708a",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    },
+    {
+      "input_color": "ffffff",
+      "option": "#ffffff",
+      "packet_rgb": "ffffff",
+      "evidence": [
+        "original DEX ColorConversion.rgb2hsv/hsv2rgb",
+        "MoodLightFragment.colors, fixed brightness 100 and setNewColor caller"
+      ],
+      "origin": "Post-freeze round2 static trace and JVM reproduction; not captured hardware traffic."
+    }
+  ],
+  "effect_labels": {
+    "sunrise": "Sunrise",
+    "rainbow": "Rainbow",
+    "disco": "Disco"
+  }
+}

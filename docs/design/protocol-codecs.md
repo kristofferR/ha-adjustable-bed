@@ -50,7 +50,7 @@ docstring names its routes and their evidence.
 | BedJet PowerLayer `01` keys (from `main`) | `codec/bedjet_powerlayer.py` | `profiles/bedjet_powerlayer.py` | [BedJet PowerLayer](../beds/bedjet-powerlayer.md) | `tests/bedjet_powerlayer_vectors.py` |
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |
-| Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
+| Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT, Froli Control and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
 
 Each family's guide lists the bed types it backs.
 
@@ -743,3 +743,16 @@ The shared-runtime extension keeps signed parser quirks, local favorite/name
 persistence, primary ownership, ordered HA pairing and the complete alarm write
 sequence without an application ACK wait. Source-complete does not mean hardware
 verified. See the [Tempur profile](../beds/linak.md#tempur-relax-control).
+
+## Froli Control
+
+Froli Control 0.23 (20) reproduces its 48 frozen builder literals and both memory
+save sequences through the existing Vibradorm codec. Its four remote ordinals
+and feature flags are independent profile data. The controller keeps its
+extra light toggle and route-specific STOP behavior. Its accepted full source
+contracts add the seven-stage posted-callback setup schedule, malformed-reply
+parsing and independent automatic/individual massage history. Setup closes its
+captured link before a separately verified ordinary connection. Position, sync,
+initialization and chair diagnostic builders have no selectable bed caller;
+they do not create controls or inferred feedback. No app, remote or measured
+hardware capability is inferred from shared UUIDs.
