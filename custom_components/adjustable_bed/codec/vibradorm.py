@@ -28,6 +28,33 @@ from ..const import (
     VIBRADORM_SERVICE_UUID,
 )
 
+
+def froli_setup_response(stage: int | None, raw: bytes | None) -> tuple[str | None, bool]:
+    """Decode one ReadDIS state; unsafe source accesses leave its timer active.
+
+    The bool means advance even for an unrecognized reply. A source exception
+    is contained by Nordic's wrapper, so it must not advance or remove a timer.
+    """
+    if stage is None or raw is None:
+        return None, False
+    if not 0 <= stage < 7:
+        raise ValueError("Unknown Froli setup stage")
+    if stage < 2:
+        value = raw[2] if len(raw) == 3 and raw[:2] == b"\x21\xb3" else None
+        if value is not None and stage == 1 and value >= 128:
+            value -= 256
+        return str(value) if value is not None else None, True
+    if stage == 2:
+        return (decode_text(raw[3:]) if len(raw) > 3 and raw[:3] == b"\x21\xa0\xc8" else None), True
+    prefix = bytes((0x21, 0xA0, (0xC9, 0xCA, 0xCA, 0xCC)[stage - 3]))
+    # Java && short-circuits; e.g. 00 advances, but 21 A0 would throw.
+    for index, value in enumerate(prefix):
+        if len(raw) <= index:
+            return None, False
+        if raw[index] != value:
+            return None, True
+    return decode_text(raw[3:]), True
+
 VENDOR_SUFFIX: Final = "-9f03-0de5-96c5-b8f4f3081186"
 SERVICE_UUID: Final = VIBRADORM_SERVICE_UUID
 STATUS_SERVICE_UUID: Final = VIBRADORM_SECONDARY_SERVICE_UUID

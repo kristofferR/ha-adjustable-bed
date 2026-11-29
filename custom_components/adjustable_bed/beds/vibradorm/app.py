@@ -1,4 +1,4 @@
-"""Explicit Caresse/Werkmeister app paths.
+"""Explicit Caresse, Werkmeister, VMAT and Froli app paths.
 
 Published feature state is local intent, never a device acknowledgment. The
 legacy Vibradorm controller remains independent of these app-selected layouts.
@@ -12,7 +12,7 @@ import math
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, replace
-from typing import TYPE_CHECKING, Final, Literal, TypedDict
+from typing import TYPE_CHECKING, Any, Final, Literal, TypedDict
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -27,7 +27,13 @@ from ...card import (
     motor_card,
 )
 from ...codec import vibradorm as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    Delivery,
+    delivered,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...const import (
     CONF_HAS_MASSAGE,
     CONF_VIBRADORM_APP_PROFILE,
@@ -45,12 +51,12 @@ from ...profiles.vibradorm import (
     ARTICLE_REQUEST,
     EXTENSION,
     FLOOR,
+    FROLI_MOOD_PALETTE,
     MASSAGE,
     MASSAGE_OFF,
     MASSAGE_WAVES,
     MEMORY,
     MOOD,
-    MOOD_EFFECTS,
     MOOD_PALETTE,
     MOTORS,
     STORE,
@@ -61,6 +67,7 @@ from ...profiles.vibradorm import (
     VMAT_MOOD_PALETTE,
     ControlType,
     VibradormAppProfile,
+    get_app_remote,
     get_vmat_remote,
     validate_vibradorm_app_profile,
     vibradorm_app_metadata_key,
@@ -75,6 +82,7 @@ from ..entity_specs import (
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateSensorSpec,
+    ControllerSwitchSpec,
     MotorCommandCallable,
     MotorControlSpec,
     PositionNumberSpec,
@@ -124,6 +132,10 @@ MASSAGE_HEAD_LEVEL: Final = StateKey[int]("massage_head_level")
 MASSAGE_FOOT_LEVEL: Final = StateKey[int]("massage_foot_level")
 MASSAGE_AUTOMATIC: Final = StateKey[bool]("vibradorm_app_massage_automatic")
 MASSAGE_INDIVIDUAL: Final = StateKey[bool]("vibradorm_app_massage_individual")
+MASSAGE_ZONES: Final = (
+    StateKey[int | None]("vibradorm_app_massage_zone_1"),
+    StateKey[int | None]("vibradorm_app_massage_zone_2"),
+)
 
 
 def _mood_update(key: str, value: str | int) -> StateUpdate:
@@ -178,7 +190,7 @@ def _characteristic(client: BleakClient, uuid: str, operation: str) -> BleakGATT
 
 def validate_profile_roles(client: BleakClient, profile: VibradormAppProfile) -> None:
     """Validate the same selected GATT roles during setup and runtime."""
-    if profile.app_profile == "vmat":
+    if profile.nordic_transport:
         from .vmat_setup import validate_vmat_roles
 
         validate_vmat_roles(client, basic=profile.basic)
@@ -222,7 +234,7 @@ async def _information_transaction(
     values: dict[str, str] = {}
     article: str | None = None
     async with asyncio.timeout_at(deadline):
-        if profile.app_profile == "vmat":
+        if profile.nordic_transport:
             from .vmat_setup import async_read_vmat_dis
 
             return await async_read_vmat_dis(client, cancel_event, metadata_progress)
@@ -268,8 +280,20 @@ async def async_prepare_vibradorm_app_pairing(
     cancel_event: asyncio.Event | None = None,
     metadata_progress: Callable[[VibradormAppMetadataProgress], None] | None = None,
     remote: str | None = None,
+    native_operations: dict[str, Any] | None = None,
 ) -> VibradormAppMetadata:
     """Read app information before native pairing; the caller owns native proof."""
+    if app_profile == "froli":
+        from .froli_setup import async_prepare_froli_pairing
+
+        selected = get_app_remote(app_profile, remote)
+        if isinstance(control_type, bool) or control_type != selected.control_type:
+            raise ValueError("Froli controls must match the selected remote")
+        return await async_prepare_froli_pairing(
+            client, basic=selected.control_type == 2, deadline=deadline,
+            cancel_event=cancel_event, metadata_progress=metadata_progress,
+            native_operations=native_operations,
+        )
     if app_profile == "vmat":
         from .vmat_setup import async_prepare_vmat_pairing
 
@@ -362,6 +386,7 @@ _BUTTON_CARDS: Final = {
     "mood_toggle": CardPlacement(CardSection.LIGHTING, CardRole.MOOD_TOGGLE),
     "massage_automatic": CARD_MASSAGE,
     "massage_individual": CARD_MASSAGE,
+    "massage_off": CARD_MASSAGE,
 }
 
 
@@ -397,7 +422,7 @@ class VibradormAppController(BedController):
         self._toggle = 0
         self._next_write_at = 0.0
         self._floor_intent = floor_intent or VibradormAppFloorIntent(
-            level=0, default_level=8 if app_profile == "vmat" and not light_extension else 6,
+            level=0, default_level=8 if app_profile in ("vmat", "froli") and not light_extension else 6,
         )
         self._timer_intent = timer_intent or VibradormAppTimerIntent(enabled=False, minutes=0)
         if not isinstance(self._floor_intent, VibradormAppFloorIntent) or not isinstance(
@@ -452,7 +477,7 @@ class VibradormAppController(BedController):
                     cached.get("main_firmware_article"),
                 )
             self._publish_metadata()
-        if self.profile.app_profile == "vmat":
+        if self.profile.nordic_transport:
             from typing import cast
 
             if isinstance(cached, Mapping):
@@ -465,8 +490,10 @@ class VibradormAppController(BedController):
             if self.profile.massage:
                 self._publish_massage()
             self.forward_controller_state_updates(
-                *(_mood_update(key, value) for key, value in self._mood_intent.items())
+                *(_mood_update(key, value) for key, value in self._mood_intent.items() if key != "color")
             )
+            if "color" in self._mood_intent:
+                self.forward_controller_state_updates(MOOD_PALETTE_OPTION(None))
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -520,13 +547,13 @@ class VibradormAppController(BedController):
 
     @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
-        if self.profile.app_profile == "vmat":
+        if self.profile.nordic_transport:
             return ()
         return super().position_number_specs
 
     @property
     def requires_notification_channel(self) -> bool:
-        return self.profile.app_profile == "vmat" or not self.profile.basic
+        return self.profile.nordic_transport or not self.profile.basic
 
     @property
     def supports_preset_flat(self) -> bool:
@@ -570,7 +597,7 @@ class VibradormAppController(BedController):
 
     @property
     def light_level_max(self) -> int:
-        return 6 if self.profile.light_extension and self.profile.app_profile != "vmat" else 8
+        return self.profile.floor_max
 
     @property
     def supports_light_timer(self) -> bool:
@@ -596,15 +623,15 @@ class VibradormAppController(BedController):
 
     @property
     def supports_foot_massage_toggle_control(self) -> bool:
-        return self.supports_massage
+        return self.supports_head_massage_toggle_control
 
     @property
     def supports_head_massage_intensity_step_control(self) -> bool:
-        return self.supports_massage
+        return self.supports_head_massage_toggle_control
 
     @property
     def supports_foot_massage_intensity_step_control(self) -> bool:
-        return self.supports_massage
+        return self.supports_head_massage_toggle_control
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
@@ -630,12 +657,12 @@ class VibradormAppController(BedController):
             ]
         if self.profile.sync:
             actions += [("sync", "Sync (hold 1 second)")]
-        if self.profile.floor_light:
+        if self.profile.floor_light and self.profile.app_profile != "froli":
             actions += [("floor_timer_toggle", "Toggle Pending Floor Timer")]
         if self.profile.rgb:
             actions += [("mood_toggle", "Toggle Mood Light")]
         if self.profile.massage:
-            actions += [
+            actions += [("massage_off", "Stop massage")] if self.profile.app_profile == "froli" else [
                 ("massage_automatic", "Automatic Massage"),
                 ("massage_individual", "Individual Massage"),
             ]
@@ -674,7 +701,7 @@ class VibradormAppController(BedController):
                     "vibradorm_app_mood_effect",
                     "vibradorm_app_mood_effect",
                     MOOD_EFFECT_OPTION,
-                    MOOD_EFFECTS,
+                    self.profile.mood_effects,
                     lambda c, v: require_controller(c, VibradormAppController).set_mood_effect(v),
                     card=CARD_LIGHT_MOOD,
                 ),
@@ -685,7 +712,7 @@ class VibradormAppController(BedController):
                     "vibradorm_app_massage_wave",
                     "vibradorm_app_massage_wave",
                     MASSAGE_WAVE,
-                    MASSAGE_WAVES,
+                    ("0", *MASSAGE_WAVES) if self.profile.app_profile == "froli" else MASSAGE_WAVES,
                     lambda c, v: require_controller(c, VibradormAppController).set_massage_wave(v),
                     card=CARD_MASSAGE,
                 )
@@ -693,9 +720,24 @@ class VibradormAppController(BedController):
         return tuple(specs)
 
     @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if self.profile.app_profile != "froli" or not self.profile.massage:
+            return ()
+        return tuple(
+            ControllerSwitchSpec(
+                str(key), str(key),
+                lambda c, enabled, mode=automatic: require_controller(
+                    c, VibradormAppController
+                ).set_massage_mode(mode, enabled),
+                state_key=key, assumed_state=True, card=CARD_MASSAGE,
+            )
+            for key, automatic in ((MASSAGE_AUTOMATIC, True), (MASSAGE_INDIVIDUAL, False))
+        )
+
+    @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         specs: list[ControllerNumberSpec] = []
-        if self.profile.floor_light:
+        if self.profile.floor_light and self.profile.app_profile != "froli":
             specs += [
                 ControllerNumberSpec(
                     "vibradorm_app_floor_timer_minutes",
@@ -735,6 +777,17 @@ class VibradormAppController(BedController):
                     card=CARD_MASSAGE,
                 )
             ]
+            if self.profile.app_profile == "froli":
+                specs += [
+                    ControllerNumberSpec(
+                        key, key, key, 0, 5, 1,
+                        lambda c, v, zone=index: require_controller(
+                            c, VibradormAppController
+                        ).set_massage_zone_level(zone, v),
+                        card=CARD_MASSAGE,
+                    )
+                    for index, key in enumerate(MASSAGE_ZONES)
+                ]
         return tuple(specs)
 
     @property
@@ -791,14 +844,16 @@ class VibradormAppController(BedController):
         async with self._ble_lock:
             if effective_event.is_set():
                 raise asyncio.CancelledError
-            if self.profile.app_profile == "vmat" and packet not in _RELEASES:
+            if self.profile.nordic_transport and (
+                packet not in _RELEASES or self.profile.app_profile == "froli"
+            ):
                 delay = self._next_write_at - asyncio.get_running_loop().time()
                 if delay > 0:
                     await cancellable(asyncio.sleep(delay), effective_event)
             client = self.client
             if client is None or not client.is_connected:
                 raise ConnectionError("Not connected")
-            if self.profile.app_profile == "vmat":
+            if self.profile.nordic_transport:
                 from .vmat_setup import vmat_characteristic
 
                 response = uuid != codec.CBI_CHAR_UUID
@@ -820,10 +875,18 @@ class VibradormAppController(BedController):
                     command_origin="_floor" if advance_at_execution else "_write",
                     controller_class=type(self).__name__,
                 )
-            await client.write_gatt_char(char, packet, response=response)
-            note_frame_written(effective_event)
-            if self.profile.app_profile == "vmat":
-                self._next_write_at = asyncio.get_running_loop().time() + 0.1
+            async def deliver() -> None:
+                await client.write_gatt_char(char, packet, response=response)
+                note_frame_written(effective_event)
+                if self.profile.nordic_transport:
+                    self._next_write_at = asyncio.get_running_loop().time() + self.profile.packet_gap_s
+
+            if self.profile.app_profile == "froli":
+                # An issued GATT write owns the lane until its completion, even
+                # if STOP or pairing repair cancels the command meanwhile.
+                await settled(deliver())
+            else:
+                await deliver()
 
     async def write_command(
         self,
@@ -875,14 +938,14 @@ class VibradormAppController(BedController):
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         self._notify_callback = callback
-        if self.profile.app_profile == "vmat" and self._subscribed and self.client is not self._notify_client:
+        if self.profile.nordic_transport and self._subscribed and self.client is not self._notify_client:
             await self.stop_notify()
         if not self.requires_notification_channel or self._subscribed:
             return
         client = self.client
         if client is None:
             raise ConnectionError("Not connected")
-        if self.profile.app_profile == "vmat":
+        if self.profile.nordic_transport:
             from .vmat_setup import VMAT_SETTLE_S, vmat_characteristic
 
             await cancellable(asyncio.sleep(VMAT_SETTLE_S), self._coordinator.cancel_command)
@@ -1063,7 +1126,7 @@ class VibradormAppController(BedController):
                     )
                     while not event.is_set():
                         await self._write(self.control_characteristic_uuid, packet)
-                        await cancellable(asyncio.sleep(_PACKET_GAP_S), event)
+                        await cancellable(asyncio.sleep(self.profile.packet_gap_s), event)
             except TimeoutError:
                 if not budget.expired():
                     raise
@@ -1139,6 +1202,8 @@ class VibradormAppController(BedController):
             self._publish_floor()
         elif action == "mood_toggle" and self.profile.rgb:
             await self._write(codec.CBI_CHAR_UUID, self._header(MOOD | EXTENSION))
+        elif action == "massage_off" and self.profile.app_profile == "froli" and self.profile.massage:
+            await self._stop_massage()
         elif action in ("massage_automatic", "massage_individual") and self.profile.massage:
             await self._massage_mode(action == "massage_automatic")
         else:
@@ -1186,10 +1251,10 @@ class VibradormAppController(BedController):
             return
         if toggle:
             self._consume_toggle()
-        if self.profile.app_profile != "vmat":
+        if not self.profile.nordic_transport:
             self._floor_level = level
         raw = level if self.profile.light_extension else level * 32 if level * 32 <= 255 else (
-            250 if self.profile.app_profile == "vmat" else 200
+            self.profile.floor_overflow
         )
         timer = self._timer_minutes if self._timer_enabled else 0
         if self.profile.basic and not self.profile.light_extension:
@@ -1200,7 +1265,7 @@ class VibradormAppController(BedController):
             if self._coordinator.cancel_command.is_set():
                 return
             await self._write(codec.CBI_CHAR_UUID, packet, advance_at_execution=True)
-        if self.profile.app_profile == "vmat":
+        if self.profile.nordic_transport:
             self._floor_level = level
         self._publish_floor()
 
@@ -1217,10 +1282,10 @@ class VibradormAppController(BedController):
         if self._coordinator.cancel_command.is_set():
             return
         previous = self._floor_level
-        if previous and self.profile.app_profile != "vmat":
+        if previous and not self.profile.nordic_transport:
             self._floor_default = previous
         await self._floor(0, toggle=True)
-        if previous and self.profile.app_profile == "vmat" and not self._coordinator.cancel_command.is_set():
+        if previous and self.profile.nordic_transport and not self._coordinator.cancel_command.is_set():
             self._floor_default = previous
 
     async def lights_toggle(self) -> None:
@@ -1228,10 +1293,10 @@ class VibradormAppController(BedController):
             return
         if self._floor_level:
             previous = self._floor_level
-            if self.profile.app_profile != "vmat":
+            if not self.profile.nordic_transport:
                 self._floor_default = previous
             await self._floor(0, toggle=True)
-            if self.profile.app_profile == "vmat" and not self._coordinator.cancel_command.is_set():
+            if self.profile.nordic_transport and not self._coordinator.cancel_command.is_set():
                 self._floor_default = previous
         else:
             await self._floor(self._floor_default or 1, toggle=True)
@@ -1239,16 +1304,32 @@ class VibradormAppController(BedController):
     async def _mood(self, parameters: bytes, key: str, value: str | int) -> None:
         if not self.profile.rgb:
             raise ValueError("This bed model has no mood light")
-        if self.profile.app_profile != "vmat":
+        if not self.profile.nordic_transport:
             self._mood_intent[key] = value
         word = MOOD if self.profile.basic else MOOD | EXTENSION
         await self._write(codec.CBI_CHAR_UUID, self._header(word, parameters))
         self._mood_intent[key] = value
-        self.forward_controller_state_updates(_mood_update(key, value))
+        if key == "color":
+            self._mood_intent.pop("palette", None)
+            self.forward_controller_state_updates(MOOD_PALETTE_OPTION(None))
+        else:
+            if key == "palette":
+                self._mood_intent.pop("color", None)
+            self.forward_controller_state_updates(_mood_update(key, value))
 
     @property
     def mood_palette(self) -> dict[str, tuple[int, int, int]]:
+        if self.profile.app_profile == "froli":
+            return FROLI_MOOD_PALETTE if self.profile.rgb else {}
         return VMAT_MOOD_PALETTE if self.profile.app_profile == "vmat" else MOOD_PALETTE
+
+    async def set_mood_color(self, rgb: tuple[int, int, int]) -> None:
+        if self.profile.app_profile != "froli" or not self.profile.rgb:
+            raise ValueError("Direct RGB requires a Froli mood-light remote")
+        if len(rgb) != 3:
+            raise ValueError("RGB needs three channels")
+        color = tuple(_integer(channel, 0, 255, "Color channel") for channel in rgb)
+        await self._mood(b"\x01\x00" + bytes(color), "color", "#" + bytes(color).hex())
 
     async def set_mood_palette(self, option: str) -> None:
         if option not in self.mood_palette:
@@ -1256,9 +1337,9 @@ class VibradormAppController(BedController):
         await self._mood(b"\x01\x00" + bytes(self.mood_palette[option]), "palette", option)
 
     async def set_mood_effect(self, option: str) -> None:
-        if option not in MOOD_EFFECTS:
-            raise ValueError("Choose sunrise, rainbow or disco")
-        await self._mood(bytes((8, MOOD_EFFECTS.index(option) + 1)), "effect", option)
+        if option not in self.profile.mood_effects:
+            raise ValueError("Choose an effect offered by this app")
+        await self._mood(bytes((8, self.profile.mood_effects.index(option) + 1)), "effect", option)
 
     async def set_mood_speed(self, value: float) -> None:
         value = _integer(value, 0, 8, "Mood value")
@@ -1274,8 +1355,43 @@ class VibradormAppController(BedController):
 
     def _plan_massage_callback(self, code: int) -> bytes:
         packet = self._massage_packet(self._massage.callback(code))
-        self._massage.indicators()
+        self._update_massage_indicators()
         return packet
+
+    def _update_massage_indicators(self) -> None:
+        m = self._massage
+        if self.profile.app_profile != "froli":
+            m.indicators()
+            return
+        # Mode switches own their commanded indication. Numeric intensity and
+        # saved/current zone enables are independent source settings.
+        m.wave = 7 if m.effect else 8
+        m.zone_states = (
+            7 if m.flags[0] and m.individual == 9 else 8,
+            7 if m.flags[1] and m.individual == 9 else 8,
+        )
+
+    async def _stop_massage(self) -> None:
+        """Commit one global OFF without replaying or discarding saved history."""
+        m = self._massage
+        stopped = replace(m)
+        if not m.last_command_off and (m.effect or any(m.zones) or any(m.flags)):
+            stopped.saved_effect, stopped.saved_speed = m.effect, m.speed
+            stopped.saved_zones, stopped.saved_flags = m.zones, m.flags
+        stopped.effect, stopped.speed, stopped.zones = 0, 1, (0, 0)
+        stopped.flags = (False, False)
+        stopped.automatic, stopped.individual = 8, 10
+        stopped.wave, stopped.zone_states = 8, (8, 8)
+        stopped.last_command_off = True
+
+        def commit(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:
+                for field, value in asdict(stopped).items():
+                    setattr(m, field, value)
+                self._publish_massage()
+
+        with delivered(commit):
+            await self._write(codec.CBI_CHAR_UUID, self._massage_packet(off=True))
 
     async def _massage_callback(self, code: int) -> None:
         if not self.profile.massage:
@@ -1284,7 +1400,7 @@ class VibradormAppController(BedController):
 
     async def _send_massage(self) -> None:
         packet = self._massage_packet()
-        self._massage.indicators()
+        self._update_massage_indicators()
         await self._write_massage_packets([packet])
 
     async def _write_massage_packets(self, packets: list[bytes]) -> None:
@@ -1292,18 +1408,38 @@ class VibradormAppController(BedController):
             for index, packet in enumerate(packets):
                 if index:
                     await cancellable(asyncio.sleep(_PACKET_GAP_S), self._coordinator.cancel_command)
-                await self._write(codec.CBI_CHAR_UUID, packet)
+                if self.profile.app_profile == "froli":
+                    def commit(delivery: Delivery, packet: bytes = packet) -> None:
+                        if delivery is Delivery.SENT:
+                            self._massage.last_command_off = (
+                                int.from_bytes(packet[:2], "big") & 0x7FFF
+                            ) in (MASSAGE_OFF, MASSAGE_OFF | EXTENSION)
+                            self._publish_massage()
+
+                    with delivered(commit):
+                        await self._write(codec.CBI_CHAR_UUID, packet)
+                else:
+                    await self._write(codec.CBI_CHAR_UUID, packet)
         except BaseException:
-            if self.profile.app_profile == "vmat":
+            if self.profile.nordic_transport:
                 # Preserve the shared reconnect holder, including saved flags.
                 for field, value in asdict(self._committed_massage).items():
                     setattr(self._massage, field, value)
             raise
-        self._publish_massage()
+        if self.profile.app_profile != "froli":
+            self._publish_massage()
 
     def _publish_massage(self) -> None:
         m = self._massage
         self._committed_massage = replace(m)
+        if self.profile.app_profile == "froli":
+            self.forward_controller_state_updates(
+                MASSAGE_WAVE(str(m.effect)), MASSAGE_SPEED(m.speed),
+                *(key(value) for key, value in zip(MASSAGE_ZONES, m.zones, strict=True)),
+                MASSAGE_HEAD_LEVEL(m.zones[0]), MASSAGE_FOOT_LEVEL(m.zones[1]),
+                MASSAGE_AUTOMATIC(m.automatic == 7), MASSAGE_INDIVIDUAL(m.individual == 9),
+            )
+            return
         self.forward_controller_state_updates(
             MASSAGE_WAVE(str(m.effect) if m.effect else None),
             MASSAGE_SPEED(m.speed),
@@ -1313,7 +1449,9 @@ class VibradormAppController(BedController):
             MASSAGE_INDIVIDUAL(m.individual == 9),
         )
 
-    def _plan_massage_mode(self, automatic: bool) -> list[bytes]:
+    def _plan_massage_mode(
+        self, automatic: bool, snapshots: list[VibradormAppMassageIntent] | None = None,
+    ) -> list[bytes]:
         # Android constructs both nested commands before BLE delivery. Snapshot
         # each packet while preserving its saved settings and local mode intent.
         m = self._massage
@@ -1321,7 +1459,7 @@ class VibradormAppController(BedController):
         if automatic:
             if m.individual == 9:
                 m.automatic = 8
-                packets.extend(self._plan_massage_mode(False))
+                packets.extend(self._plan_massage_mode(False, snapshots))
             code = 7 if m.automatic == 8 else 8
             packets.append(self._plan_massage_callback(code))
             m.automatic = 7 if code == 7 else 8
@@ -1330,19 +1468,42 @@ class VibradormAppController(BedController):
         else:
             if m.automatic == 7:
                 m.individual = 10
-                packets.extend(self._plan_massage_mode(True))
+                packets.extend(self._plan_massage_mode(True, snapshots))
             code = 9 if m.individual == 10 else 10
             packets.append(self._plan_massage_callback(code))
             m.individual = 9 if code == 9 else 10
             if code == 10:
                 m.zone_states = (8, 8)
-        m.indicators()
+        self._update_massage_indicators()
+        if snapshots is not None:
+            snapshots.append(replace(m))
         return packets
 
     async def _massage_mode(self, automatic: bool) -> None:
         if not self.profile.massage:
             raise ValueError("This bed model has no massage")
-        await self._write_massage_packets(self._plan_massage_mode(automatic))
+        if self.profile.app_profile != "froli":
+            await self._write_massage_packets(self._plan_massage_mode(automatic))
+            return
+        snapshots: list[VibradormAppMassageIntent] = []
+        packets = self._plan_massage_mode(automatic, snapshots)
+        for index, (packet, state) in enumerate(zip(packets, snapshots, strict=True)):
+            if index:
+                await cancellable(asyncio.sleep(_PACKET_GAP_S), self._coordinator.cancel_command)
+            for field, value in asdict(state).items():
+                setattr(self._massage, field, value)
+            # A delivered OFF remains committed if the following ON fails.
+            await self._write_massage_packets([packet])
+
+    async def set_massage_mode(self, automatic: bool, enabled: bool) -> None:
+        """The app's mode buttons, expressed as idempotent shared switches."""
+        if not self.profile.massage or self.profile.app_profile != "froli":
+            raise ValueError("This profile has no massage mode switches")
+        current = self._massage.automatic == 7 if automatic else self._massage.individual == 9
+        if current == enabled:
+            note_frame_skipped()
+            return
+        await self._massage_mode(automatic)
 
     async def _massage_zone(self, index: int, delta: int = 0) -> None:
         m = self._massage
@@ -1379,12 +1540,31 @@ class VibradormAppController(BedController):
         await self._massage_zone(1, -1)
 
     async def set_massage_wave(self, option: str) -> None:
+        if self.profile.app_profile == "froli":
+            if not self.profile.massage or option not in ("0", *MASSAGE_WAVES):
+                raise ValueError("Choose a massage effect from 0 to 4")
+            self._massage.effect = int(option)
+            if self._massage.effect:
+                self._massage.zones = (self._massage.zones[0] or 1, self._massage.zones[1] or 1)
+            await self._send_massage()
+            return
         if not self.profile.massage or option not in MASSAGE_WAVES or self._massage.automatic != 7:
             raise ValueError("Wave needs automatic massage and a wave option from 1 to 4")
         self._massage.effect = int(option)
         self._massage.zones = (self._massage.zones[0] or 1, self._massage.zones[1] or 1)
         await self._send_massage()
-        self._massage.indicators()
+        self._update_massage_indicators()
+
+    async def set_massage_zone_level(self, zone: int, value: float) -> None:
+        if self.profile.app_profile != "froli" or not self.profile.massage or zone not in (0, 1):
+            raise ValueError("This profile has no direct massage zone control")
+        level = _integer(value, 0, 5, "Massage intensity")
+        if self._massage.effect:
+            level = max(1, level)  # The app's wave decrement stops at one.
+        zones = list(self._massage.zones)
+        zones[zone] = level
+        self._massage.zones = (zones[0], zones[1])
+        await self._send_massage()
 
     async def set_massage_speed(self, value: float) -> None:
         value = _integer(value, 1, 5, "Massage value")
@@ -1392,7 +1572,7 @@ class VibradormAppController(BedController):
             raise ValueError("This bed model has no massage")
         self._massage.speed = value
         await self._send_massage()
-        self._massage.indicators()
+        self._update_massage_indicators()
 
 
 def _integer(value: float, minimum: int, maximum: int, label: str) -> int:
@@ -1424,13 +1604,13 @@ async def build_controller(ctx: BuildContext) -> VibradormAppController:
     else:
         raise ValueError("Invalid retained Vibradorm control type")
     app_profile = data[CONF_VIBRADORM_APP_PROFILE]
-    vmat = app_profile == "vmat"
-    if vmat:
+    nordic = app_profile in ("vmat", "froli")
+    if nordic:
         # The controller's writes and subscriptions resolve V-MAT characteristics.
         await ctx.preload("vibradorm.vmat_setup")
     restored = data.get(CONF_VIBRADORM_RESTORED, False)
     light_extension = data.get(CONF_VIBRADORM_LIGHT_EXTENSION)
-    missing_default = 6 if (not restored and not vmat) or light_extension else 8
+    missing_default = 6 if (not restored and not nordic) or light_extension else 8
     intent = get_vibradorm_app_session_intent(
         coordinator.hass,
         coordinator.address,
@@ -1451,6 +1631,6 @@ async def build_controller(ctx: BuildContext) -> VibradormAppController:
         floor_intent=intent.floor,
         timer_intent=intent.timer,
         remote=data.get(CONF_VIBRADORM_VMAT_REMOTE),
-        massage_intent=intent.massage if vmat else None,
-        mood_intent=intent.mood if vmat else None,
+        massage_intent=intent.massage if nordic else None,
+        mood_intent=intent.mood if nordic else None,
     )

@@ -1,6 +1,6 @@
 # Vibradorm
 
-**Status:** Tested (generic controller); the Caresse, Werkmeister, VMAT and V-MAT Basic app profiles need testing
+**Status:** Tested (generic controller); the Caresse, Werkmeister, VMAT, Froli Control and V-MAT Basic app profiles need testing
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -27,6 +27,8 @@
 - Setup cannot tell the profile or motor layout from what the bed advertises;
   pick it yourself.
 
+- Receivers used with [Froli Control](#froli-control), with its four explicit remote choices.
+
 ## Apps
 
 | Analyzed | App | Package ID | Profile |
@@ -37,12 +39,14 @@
 | ✅ | [Werkmeister Unterfederung](https://play.google.com/store/apps/details?id=de.vibradorm.werkmeister) 0.2, code 2 | `de.vibradorm.werkmeister` | [Caresse and Werkmeister](#caresse-and-werkmeister) |
 | ✅ | [VIBRADORM Remote](https://play.google.com/store/apps/details?id=de.vibradorm.vmat) (VMAT) 1.11 (49) | `de.vibradorm.vmat` | [VMAT](#vmat) |
 
+| ✅ | [Froli Control](https://play.google.com/store/apps/details?id=de.vibradorm.froli) 0.23 (20) | `de.vibradorm.froli` | [Froli Control](#froli-control) |
+
 - The generic controller's protocol comes from the VIBRADORM Remote and
   VIBRADORM Remote for Beds apps.
 - Since [v4.1.0](https://github.com/kristofferR/ha-adjustable-bed/releases/tag/v4.1.0)
   each app has its own profile, picked in setup. Follow the section for the app
   and remote you use.
-- VMAT, Caresse / Werkmeister and V-MAT Basic each have their own controls,
+- VMAT, Froli Control, Caresse / Werkmeister and V-MAT Basic each have their own controls,
   remotes and setup; one never borrows another's behavior.
 - [Issue #403](#issue-403-reconciliation) lists which requested features
   shipped and which these beds cannot do. The Caresse, Werkmeister and VMAT
@@ -50,22 +54,22 @@
 
 ## Features
 
-| Feature | Generic controller | Caresse / Werkmeister | VMAT | V-MAT Basic |
-|---------|--------------------|-----------------------|------|-------------|
-| Motor Control | ✅ (2, 3 or 4 configured motor groups) | ✅ (the app's hold-to-move groups; see [profiles](#explicit-profiles-and-retained-state)) | ✅ (movement groups per remote; All Up/All Down) | ✅ (two named movement groups: back, legs; all up/down) |
-| Position Feedback | ⚠️ (estimated angles on some variants) | ❌ | ❌ | ❌ |
-| Memory Presets | ✅ (6 slots) | ⚠️ (6 with save on CBI layouts; 3 recalls on the seat layout; none on a new Caresse setup) | ✅ (six slots on remotes 07–11 and 13) | ❌ |
-| Flat Preset | ✅ | ❌ (hold All down instead) | ❌ (hold All Down instead) | ❌ (hold all down instead) |
-| Light Control / Floor light | ✅ | ✅ (Werkmeister; Caresse with restored settings) | ✅ (level 0–8 and timer on remotes 01, 04–10) | ✅ CBI and XT-Box (see the product table below) |
-| Mood light | ❌ | ✅ (Caresse with restored settings only: 18-color palette, three effects, speed) | ✅ (remotes 12/13: 18 palette choices, three effects, speed 0–8) | ✅ XT-Box only (palette choices; no arbitrary RGB) |
-| Massage | ✅ (vibration toggle on CBI beds) | ✅ (Caresse with restored settings only) | ✅ (remotes 12/13: automatic/individual modes, zones, waves, speed) | ✅ XT-Box only (six massage buttons; no intensity; state not shown) |
-| Sync | ❌ | ✅ (Werkmeister type 7 only) | ✅ (remotes 07–11, hold to use, once the bed answers) | ❌ |
-| Device information / diagnostics | ❌ | ✅ (device details; article number on types 5/6/7) | ✅ (device details; setup progress) | ✅ (model, controller temperature, floor status, firmware, ED, signal) |
-| Pairing | ❌ | ✅ (setup pairs after reading the device details) | ✅ (required) | ❌ (not required) |
-| Rename | ❌ | ❌ | ❌ | ✅ |
-| Linked pair | ❌ | ❌ | ❌ | ⚠️ CBI and CBI with XT-Box at two addresses only |
-| Battery, firmware update, calibration | ❌ | ❌ | ❌ | ❌ |
-| Hold until release | ❌ | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`: 100 ms refresh, then STOP) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, through the Vibradorm app profile) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, then STOP) |
+| Feature | Generic controller | Caresse / Werkmeister | VMAT | V-MAT Basic | Froli Control |
+|---------|--------------------|-----------------------|------|-------------| ------ |
+| Motor Control | ✅ (2, 3 or 4 configured motor groups) | ✅ (the app's hold-to-move groups; see [profiles](#explicit-profiles-and-retained-state)) | ✅ (movement groups per remote; All Up/All Down) | ✅ (two named movement groups: back, legs; all up/down) | ✅ (remote-specific groups; all up/down) |
+| Position Feedback | ⚠️ (estimated angles on some variants) | ❌ | ❌ | ❌ | ❌ |
+| Memory Presets | ✅ (6 slots) | ⚠️ (6 with save on CBI layouts; 3 recalls on the seat layout; none on a new Caresse setup) | ✅ (six slots on remotes 07–11 and 13) | ❌ | ✅ (six recall/save slots on remote 03) |
+| Flat Preset | ✅ | ❌ (hold All down instead) | ❌ (hold All Down instead) | ❌ (hold all down instead) | ❌ (hold all down instead) |
+| Light Control / Floor light | ✅ | ✅ (Werkmeister; Caresse with restored settings) | ✅ (level 0–8 and timer on remotes 01, 04–10) | ✅ CBI and XT-Box (see the product table below) | ✅ (remotes 01–03; brightness and pending timer) |
+| Mood light | ❌ | ✅ (Caresse with restored settings only: 18-color palette, three effects, speed) | ✅ (remotes 12/13: 18 palette choices, three effects, speed 0–8) | ✅ XT-Box only (palette choices; no arbitrary RGB) | ✅ (remotes 02/03; palette, RGB action, toggle, effects, speed) |
+| Massage | ✅ (vibration toggle on CBI beds) | ✅ (Caresse with restored settings only) | ✅ (remotes 12/13: automatic/individual modes, zones, waves, speed) | ✅ XT-Box only (six massage buttons; no intensity; state not shown) | ✅ (remotes 02/03; two zone intensities, waves, speed and off) |
+| Sync | ❌ | ✅ (Werkmeister type 7 only) | ✅ (remotes 07–11, hold to use, once the bed answers) | ❌ | ❌ |
+| Device information / diagnostics | ❌ | ✅ (device details; article number on types 5/6/7) | ✅ (device details; setup progress) | ✅ (model, controller temperature, floor status, firmware, ED, signal) | ✅ (model, firmware and software) |
+| Pairing | ❌ | ✅ (setup pairs after reading the device details) | ✅ (required) | ❌ (not required) | ✅ (native host bond required; additional app setup unavailable) |
+| Rename | ❌ | ❌ | ❌ | ✅ | ❌ |
+| Linked pair | ❌ | ❌ | ❌ | ⚠️ CBI and CBI with XT-Box at two addresses only | ❌ (no one-address side protocol) |
+| Battery, firmware update, calibration | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Hold until release | ❌ | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`: 100 ms refresh, then STOP) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, through the Vibradorm app profile) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, then STOP) | ✅ (100 ms refresh, then route-specific STOP) |
 
 **Generic motor configurations:** the generic controller offers 2, 3, or 4
 configured motor groups. The standard 2-motor configuration has back and legs
@@ -103,6 +107,7 @@ keeps its own command table and timing; none reuses a sibling's.
 | `caresse` | `vibradorm_app` | `vibradorm_app_profile` = Caresse Diamant | [Caresse and Werkmeister](#caresse-and-werkmeister) |
 | `werkmeister` | `vibradorm_app` | `vibradorm_app_profile` = Werkmeister | [Caresse and Werkmeister](#caresse-and-werkmeister) |
 | `vmat` | `vibradorm_app` | `vibradorm_app_profile` = VMAT | [VMAT](#vmat) |
+| `froli` | `vibradorm_app` | `vibradorm_app_profile` = Froli Control | [Froli Control](#froli-control) |
 | `basic` | `vmatbasic` | `vmatbasic_profile` = V-MAT-BASIC-RF | [V-MAT Basic](#v-mat-basic) |
 | `cbi` | `vmatbasic` | `vmatbasic_profile` = V-MAT-BASIC-RF-CBI | [V-MAT Basic](#v-mat-basic) |
 | `xtbox` | `vmatbasic` | `vmatbasic_profile` = V-MAT-BASIC-RF-CBI with XT-Box | [V-MAT Basic](#v-mat-basic) |
@@ -224,17 +229,20 @@ encoders:
 Text replies and Device Information strings decode with Java's UTF-8
 replacement rules, including encoded surrogates. Caresse and Werkmeister then trim
 code units up to U+0020 from the edges of the standard information strings;
-VMAT and V-MAT Basic keep whitespace and NULs.
+VMAT, Froli Control and V-MAT Basic keep whitespace and NULs.
 
 ### STOP and release behavior
 
 | Profile | Release | Notes |
 |---------|---------|-------|
 | Generic controller | Motor `FF`, with a fresh cancel signal | Sent after every movement, flat and memory recall |
-| Caresse / Werkmeister, VMAT | Motor `FF` on basic layouts; CBI `00 FF` otherwise | STOP never carries or advances `T` |
+| Caresse / Werkmeister, VMAT, Froli Control | Motor `FF` on basic layouts; CBI `00 FF` otherwise | STOP never carries or advances `T` |
 | V-MAT Basic | Motor `FF` | Sent after admitted movement; XT `floor_hold` has no release frame |
 
 ### Vectors
+
+Froli Control keeps its independent literals in `tests/fixtures/froli-vectors.json`;
+`tests/test_froli.py` proves the codec match and tests actual delivery.
 
 `tests/vibradorm_vectors.py` freezes every fixed frame each profile sends, by
 characteristic, and the value frames from the app fixtures
@@ -1279,6 +1287,193 @@ The requested MC4-MD08 retest remains deferred physical validation for its
 owner after release. Following the app does not by itself mean that
 [issue #162](https://github.com/kristofferR/ha-adjustable-bed/issues/162) is fixed
 or that a particular controller reports positions. 
+
+### Froli Control
+
+**App:** [Froli Control](https://play.google.com/store/apps/details?id=de.vibradorm.froli) 0.23 (20), `de.vibradorm.froli`
+
+**Status:** Not yet tested on hardware
+
+#### Setup
+
+Choose **Vibradorm**, **Froli Control**, then the remote picture shown in your
+app. Discovery suggests the family only; the advertisement does not select an
+app, remote, physical capability or bed side. The remote table below lists the
+controls each choice offers. Remotes 00–02 use single-byte movement, while 03
+uses command words. All four require the CBI/response and standard Device
+Information roles; basic movement also requires motor and floor-light roles.
+
+Setup reads model, firmware and software and uses Home Assistant's native bond
+verification for the exact address and host adapter, including compatibility
+reconnects and pairing repairs. An ordinary Device Information read or a proxy
+pairing request does not supply this proof. Pairing repairs use the entry's
+connection; a failed disconnect keeps that link owned until closure is observed.
+Live pairing repair drains issued commands and holds the address lock through
+its captured client's setup and teardown. A client replaced while repair waits
+is left alone. Issued writes settle before cancellation hands over the link.
+Repair has a bounded wait for notification retirement, pairing and disconnect.
+If native Bluetooth work outlives that wait, HA retains the exact link and finishes
+cleanup after the operation replies. Retrying repair or disconnect cannot start
+another operation meanwhile. Setup Close is owed only after ReadDIS starts;
+cancelling the repair does not cancel an issued native operation.
+Initial pairing and release of the temporary setup subscription follow this
+same ownership rule.
+That ownership survives changes to the selected app or model. A disconnect
+return is accepted only after the captured client reports disconnected.
+Saved bond ownership must match the newly verified adapter. A failed save,
+reload or cancelled repair keeps the Repairs issue open.
+First-bond setup reads the seven information stages below before native pairing,
+then sends the setup close and disconnects. Control uses a separate connection
+whose actual adapter must independently prove the native bond. Missing replies
+advance on the app's timers; decoded setup fields remain diagnostic metadata.
+Changing the app or remote clears the earlier profile's local intent and metadata.
+
+#### Controls
+
+<!-- generated:vibradorm-froli -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Remote | App image | Movement groups | Memory slots | Floor levels | Mood / massage | Movement route |
+|---|---|---|---|---|---|---|
+| 00 | sender_010 | back, legs | 0 | None | No | Motor |
+| 01 | sender_020 | back, legs | 0 | 1–8 | No | Motor |
+| 02 | sender_091 | back, legs | 0 | 1–6 | Yes | Motor |
+| 03 | sender_110 | head, back, legs, feet | 6 | 1–6 | Yes | CBI |
+
+| Control | Basic movement | CBI, T = 0 |
+|---|---|---|
+| Head up | None | `00 03` |
+| Head down | None | `00 02` |
+| Back up | `0B` | `00 0B` |
+| Back down | `0A` | `00 0A` |
+| Legs up | `09` | `00 09` |
+| Legs down | `08` | `00 08` |
+| Feet up | None | `00 05` |
+| Feet down | None | `00 04` |
+| All up | `10` | `00 10` |
+| All down | `00` | `00 00` |
+| Memory 1 | None | `00 0E` |
+| Memory 2 | None | `00 0F` |
+| Memory 3 | None | `00 0C` |
+| Memory 4 | None | `00 1A` |
+| Memory 5 | None | `00 1B` |
+| Memory 6 | None | `00 1C` |
+| Release | `FF` | `00 FF` |
+
+| Control | Basic with XT, T = 0 | CBI with XT, T = 0 |
+|---|---|---|
+| Mood toggle | `10 77` | `10 77` |
+| RGB 18, 52, 86 | `00 77 01 00 12 34 56` | `10 77 01 00 12 34 56` |
+| Mood effect: Sunrise | `00 77 08 01` | `10 77 08 01` |
+| Mood effect: Rainbow | `00 77 08 02` | `10 77 08 02` |
+| Mood effect: Disco | `00 77 08 03` | `10 77 08 03` |
+| Mood speed 0 | `00 77 09 12` | `10 77 09 12` |
+| Mood speed 1 | `00 77 09 10` | `10 77 09 10` |
+| Mood speed 2 | `00 77 09 0E` | `10 77 09 0E` |
+| Mood speed 3 | `00 77 09 0C` | `10 77 09 0C` |
+| Mood speed 4 | `00 77 09 0A` | `10 77 09 0A` |
+| Mood speed 5 | `00 77 09 08` | `10 77 09 08` |
+| Mood speed 6 | `00 77 09 06` | `10 77 09 06` |
+| Mood speed 7 | `00 77 09 04` | `10 77 09 04` |
+| Mood speed 8 | `00 77 09 02` | `10 77 09 02` |
+| Massage off | `00 34 00` | `10 34 00` |
+
+| Palette choice | Packet RGB |
+|---|---|
+| #008a00 | 0, 138, 0 |
+| #00aba9 | 0, 170, 168 |
+| #1ba1e2 | 26, 161, 226 |
+| #0050ef | 0, 80, 238 |
+| #6a00ff | 106, 0, 255 |
+| #aa00ff | 170, 0, 255 |
+| #f472d0 | 244, 114, 208 |
+| #d80073 | 216, 0, 115 |
+| #a20025 | 162, 0, 36 |
+| #e51400 | 229, 19, 0 |
+| #fa6800 | 250, 104, 0 |
+| #f0a30a | 239, 162, 9 |
+| #e3c800 | 227, 200, 0 |
+| #825a2c | 130, 90, 44 |
+| #6d8764 | 109, 135, 100 |
+| #647687 | 100, 118, 135 |
+| #76708a | 118, 112, 138 |
+| #ffffff | 255, 255, 255 |
+
+| Setup field | Request | Fallback delay (seconds) |
+|---|---|---|
+| xmc_status | `01 B3 4C 01` | 2 |
+| opmode | `01 B3 F4 01` | 1 |
+| main_firmware_article | `01 A0 C8` | 1 |
+| device_name | `01 A0 C9` | 1 |
+| revision_id | `01 A0 CA 00` | 1 |
+| revision_string | `01 A0 CA` | 1 |
+| variant | `01 A0 CC` | 1 |
+
+First-bond close: `01 A7`. It is followed by disconnect and a separately verified
+ordinary session.
+
+Held refresh and successful-write spacing: 100 ms.
+<!-- /generated -->
+
+Movement and memory recall refresh while held, then send the route's release.
+Only remote 03 exposes six memory slots. Saving sends four alternating store
+frames, the untoggled slot selector and four releases. All down is held movement,
+not a flat preset. No sync or position controls are exposed.
+
+Floor lighting uses the shared light, brightness number and light timer select.
+The timer is pending until the next light write. Without XT, brightness is
+multiplied by 32 and values above 255 become 200. XT uses the selected level
+directly. Basic with XT and CBI with XT retain different command words.
+
+Mood lighting has its own 18-color palette, a toggle, Sunrise/Rainbow/Disco
+effects, speed and a Froli-only RGB color action. A raw RGB selection clears
+the palette selection to unknown; it is not reinterpreted as a palette color.
+Massage has automatic and individual mode switches, head and foot toggles and
+intensity controls, speed, a wave choice (including no wave) and Stop massage.
+Automatic On restores remembered effect, speed and intensities. Automatic Off
+saves them, zeros active intensities and resets active effect/speed. Individual
+mode remembers its head/foot enable flags separately from numeric intensity.
+Explicit mode switches retain their commanded indication independently of
+numeric intensity. Stop massage sends one short Off, clears active modes and
+intensities, and resets speed after delivery. Repeating Stop while already off
+preserves the saved settings; a failed Off leaves the earlier intent unchanged.
+Changing modes sends the old mode's short Off before the new mode's long state
+packet. A delivered Off remains the commanded state if the following On fails.
+A wave raises zero intensity to one. The reachable massage timer is always zero;
+the source's unused enable-true builder is not the On action. Shown values are
+local commanded intent, not device reports, and history lasts for this HA process.
+
+#### Timing
+
+The generated table gives the refresh interval after successful writes. STOP
+uses a fresh cancellation event, including when a hold is cancelled, and
+retains the successful-write spacing before release. The integration attempts
+cleanup on cancellation and write failure; a failed or stalled Bluetooth link cannot guarantee physical stopping.
+
+#### Notifications
+
+The exact response characteristic is subscribed and raw notifications remain
+available to diagnostics. Only standard Device Information strings are exposed.
+Setup parsing preserves empty strings and NULs, signed operating mode and
+unsigned status bytes without selecting a remote or physical capabilities.
+Malformed reads cannot crash HA or advance a stage that the app's wrapper would
+reject. Completion and disconnect fence late callbacks. No position, setup-state,
+EEPROM or log parser supplies entities: their diagnostic/position/sync UI callers
+are absent from the four selectable bed remotes.
+
+#### Services
+
+Use the standard movement, memory and `hold_control` actions. The
+`adjustable_bed.vibradorm_set_mood_color` action takes `rgb_color` as three
+channels from 0 to 255 on Froli remotes 02/03 only. It validates all selected
+targets before sending and retains the shared paired-side routing. No independent one-address left/right
+protocol is claimed.
+
+#### Evidence
+
+Based on the complete static contracts for Froli Control 0.23 (20), including
+setup scheduling, palette arithmetic and massage history. The command,
+manufacturer and state fixtures are source-derived, not captured hardware traffic.
 
 ### V-MAT Basic
 

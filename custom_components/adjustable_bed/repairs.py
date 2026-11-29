@@ -58,10 +58,12 @@ from .bond_verification import (
     bond_context_matches,
     build_bond_context,
     has_evidence_backed_verifier,
+    native_bond_context_matches,
 )
 from .combine_suggestion import async_dismiss, async_is_dismissed, normalize_addresses
 from .const import (
     ADAPTER_AUTO,
+    BED_TYPE_VIBRADORM_APP,
     CONF_BED_TYPE,
     CONF_BLE_BOND_ATTEMPTED_SOURCE,
     CONF_BLE_BOND_ESTABLISHED,
@@ -69,6 +71,7 @@ from .const import (
     CONF_PREFERRED_ADAPTER,
     CONF_PROTOCOL_VARIANT,
     CONF_SIDE,
+    CONF_VIBRADORM_APP_PROFILE,
     DEVICE_INFO_CHARS,
     DOMAIN,
     PAIR_SIDES,
@@ -93,7 +96,12 @@ from .setup_operation import (
     OperationResult,
     SetupAction,
 )
-from .unsupported import PROXY_PAIRING_RECOVERY_URL, create_pairing_required_issue
+from .unsupported import (
+    PROXY_PAIRING_RECOVERY_URL,
+    create_pairing_required_issue,
+    defer_pairing_issue_deletion,
+    delete_pairing_required_issue,
+)
 
 if TYPE_CHECKING:
     from bleak.backends.device import BLEDevice
@@ -967,29 +975,40 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
             and self._target_data().get(CONF_BLE_BOND_ESTABLISHED)
         )
 
+    def _native_pairing_was_saved(self, coordinator: Any) -> bool:
+        """Match saved native provenance to the live route's fresh proof."""
+        evidence = getattr(coordinator, "last_bond_evidence", None)
+        return bool(
+            isinstance(evidence, BondEvidence)
+            and evidence.owner.source == getattr(coordinator, "connection_source", None)
+            and self._bonded_now()
+            and native_bond_context_matches(self._target_data().get(CONF_BLE_BOND_CONTEXT), evidence)
+        )
+
     async def _async_pair_via_coordinator(
         self, expected_source: str | None = None
     ) -> bool | None:
         """Pair without ever opening a throwaway connection.
 
-        Returns True/False for a bed that grants one connection per pairing
-        window, or None when this repair may use its own client.
+        Returns True/False for a bed requiring coordinator-owned pairing, or
+        None when this repair may use its own client. Froli uses this route so
+        native proof, readiness and surviving-client ownership remain together.
 
-        For such a bed, opening a second client here would consume the single
-        connection and then close it in ``finally``, so the reload afterwards
-        would find the box refusing every reconnect. Two routes avoid that:
+        For a one-connection bed, opening a second client here would consume
+        its pairing window and then close that link. Froli also needs this
+        ownership path, so its native verifier governs every repair attempt:
 
         * A loaded coordinator pairs on its own link via ``async_pair_now()``,
           which bonds an already-live link instead of reconnecting.
         * With no loaded coordinator the entry is typically in SETUP_RETRY (the
           very state that raises this repair), so reloading it lets
-          ``async_setup_entry`` make exactly one connection that connects,
-          discovers, bonds and stays up.
+          ``async_setup_entry`` own connecting, discovering and bonding.
 
         Success is reported only when the bond is actually confirmed. Connecting
         is not the same as pairing: the connect path deliberately keeps an
         unbonded link, so treating a connection as success would resolve the
-        pairing issue while the bed is still unbonded.
+        pairing issue while the bed is still unbonded. Froli instead refuses
+        readiness without exact native proof and keeps failed live links owned.
         """
         if self._entry_id is None:
             return None
@@ -997,7 +1016,11 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
         if entry is None:
             return None
         target_data = self._target_data()
-        if not grants_one_connection_per_pairing_window(
+        native_froli = (
+            target_data.get(CONF_BED_TYPE) == BED_TYPE_VIBRADORM_APP
+            and target_data.get(CONF_VIBRADORM_APP_PROFILE) == "froli"
+        )
+        if not native_froli and not grants_one_connection_per_pairing_window(
             target_data.get(CONF_BED_TYPE) or "",
             target_data.get(CONF_PROTOCOL_VARIANT),
         ):
@@ -1013,8 +1036,7 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
                 self._retry_route_mismatch = True
                 return False
             _LOGGER.info(
-                "Repair: pairing %s through the existing coordinator so the "
-                "bed's single connection is kept rather than spent",
+                "Repair: pairing %s through the existing coordinator-owned link",
                 self._address,
             )
             try:
@@ -1040,6 +1062,10 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
             ):
                 self._retry_route_mismatch = True
                 return False
+            if native_froli:
+                # The coordinator saves native provenance itself. Neither an
+                # ordinary GATT read nor a pre-existing marker can replace it.
+                return paired and self._native_pairing_was_saved(coordinator)
             if paired:
                 # What matters is whether this pairing was proven, not whether
                 # the stored context changed. The coordinator deliberately skips
@@ -1056,7 +1082,7 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
             return paired
 
         # No coordinator: the entry failed setup and is retrying. Clear the bond
-        # marker so the next setup requests the bond, then let setup own the one
+        # marker so the next setup requests the bond, then let setup own the
         # connection instead of racing it with a client of our own.
         if expected_source:
             # A reload may pair during connect before this flow can inspect its
@@ -1068,14 +1094,15 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
             target_data[CONF_BLE_BOND_ESTABLISHED] = False
             self._persist_target_bond_data(target_data)
         _LOGGER.info(
-            "Repair: reloading %s so its setup makes the single pairing "
-            "connection (no coordinator is loaded to drive)",
+            "Repair: reloading %s so setup owns pairing and its connection",
             self._address,
         )
         try:
-            await self.hass.config_entries.async_reload(self._entry_id)
+            reloaded_ok = await self.hass.config_entries.async_reload(self._entry_id)
         except Exception as err:
             _LOGGER.warning("Repair: pairing failed for %s: %s", self._address, err)
+            return False
+        if native_froli and not reloaded_ok:
             return False
         bonded = self._bonded_now()
         if bonded:
@@ -1086,6 +1113,8 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
             reloaded = self._target_coordinator()
             evidence = getattr(reloaded, "last_bond_evidence", None)
             actual_source = getattr(reloaded, "connection_source", None)
+            if native_froli:
+                return self._native_pairing_was_saved(reloaded)
             observed_source = (
                 evidence.owner.source
                 if isinstance(evidence, BondEvidence)
@@ -1103,9 +1132,21 @@ class PairingRequiredRepairFlow(BluetoothOperationMixin, RepairsFlow):
     async def _async_try_pair(self, expected_source: str | None = None) -> bool:
         """Create a bond for beds that pair at connect time, and verify it.
 
-        One-connection beds are handled by _async_pair_via_coordinator, which
-        refuses to open a throwaway client. Other beds keep their own ordering.
+        One-connection beds and Froli are handled by _async_pair_via_coordinator,
+        which refuses to open a throwaway client. Other beds keep their ordering.
         """
+        target_data = self._target_data()
+        if (
+            target_data.get(CONF_BED_TYPE) == BED_TYPE_VIBRADORM_APP
+            and target_data.get(CONF_VIBRADORM_APP_PROFILE) == "froli"
+        ):
+            # Native proof alone cannot complete a repair whose save or reload
+            # fails. Keep the issue until the whole transaction has succeeded.
+            with defer_pairing_issue_deletion(self.hass, self._address):
+                repaired = await self._async_pair_via_coordinator(expected_source)
+            if repaired:
+                await delete_pairing_required_issue(self.hass, self._address)
+            return bool(repaired)
         via_coordinator = await self._async_pair_via_coordinator(expected_source)
         if via_coordinator is not None:
             return via_coordinator

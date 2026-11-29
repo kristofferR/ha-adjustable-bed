@@ -362,6 +362,17 @@ def build_bond_context(evidence: BondEvidence) -> dict[str, Any]:
     return context
 
 
+def native_bond_context_matches(stored: Any, evidence: BondEvidence) -> bool:
+    """Require saved native provenance for this freshly verified bond owner."""
+    return (
+        evidence.kind is BondEvidenceKind.NATIVE_OS_STATE
+        and evidence.proves_bond
+        and isinstance(stored, dict)
+        and stored.get("evidence_kind") == str(BondEvidenceKind.NATIVE_OS_STATE)
+        and bond_context_matches(stored, build_bond_context(evidence))
+    )
+
+
 def bond_owner_from_entry(entry_data: dict[str, Any] | Any) -> BondOwner:
     """Return the recorded bond owner, or an unknown owner.
 

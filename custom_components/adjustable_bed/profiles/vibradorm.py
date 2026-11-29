@@ -5,7 +5,8 @@
   sent them.
 - ``VibradormAppProfile`` serves the ``vibradorm_app`` bed type: one validated
   layout of the Caresse Remote or Werkmeister app or of
-  the VMAT 1.11 (49) app, keyed by app.
+  the VMAT 1.11 (49) app, or the verified Froli Control 0.23 (20) subset,
+  keyed by app.
 
 V-MAT Basic has its own profile module, ``profiles/vmatbasic.py``. Each app keeps
 its own command table and timing; none reuses a sibling's.
@@ -162,6 +163,18 @@ VMAT_QUERY_STAGES: Final = (
 )
 VMAT_CLOSE: Final = codec.command(0x01A7)
 
+# Froli ReadDISManager's independent first-bond schedule, verified in its DEX.
+FROLI_QUERY_STAGES: Final = (
+    ("xmc_status", codec.command(0x01B3, b"\x4c\x01"), bytes.fromhex("21b3"), 2.0),
+    ("opmode", codec.command(0x01B3, b"\xf4\x01"), bytes.fromhex("21b3"), 1.0),
+    ("main_firmware_article", codec.command(0x01A0, b"\xc8"), bytes.fromhex("21a0c8"), 1.0),
+    ("device_name", codec.command(0x01A0, b"\xc9"), bytes.fromhex("21a0c9"), 1.0),
+    ("revision_id", codec.command(0x01A0, b"\xca\x00"), bytes.fromhex("21a0ca"), 1.0),
+    ("revision_string", codec.command(0x01A0, b"\xca"), bytes.fromhex("21a0ca"), 1.0),
+    ("variant", codec.command(0x01A0, b"\xcc"), bytes.fromhex("21a0cc"), 1.0),
+)
+FROLI_CLOSE: Final = codec.command(0x01A7)
+
 
 @dataclass(frozen=True, slots=True)
 class VmatRemote:
@@ -197,6 +210,55 @@ VMAT_REMOTES: Final = {
     "12": VmatRemote("sender_090", 2, rgb=True, massage=True, light_extension=True),
     "13": VmatRemote("sender_100", 1, rgb=True, massage=True, light_extension=True),
 }
+
+# Froli Control 0.23 (20), SelectRemote and sender_selection. These four
+# ordinals belong to Froli, independently of the VMAT catalog above.
+FROLI_REMOTES: Final = {
+    "00": VmatRemote("sender_010", 2),
+    "01": VmatRemote("sender_020", 2, floor_light=True),
+    "02": VmatRemote("sender_091", 2, floor_light=True, rgb=True, massage=True, light_extension=True),
+    "03": VmatRemote("sender_110", 1, floor_light=True, rgb=True, massage=True, light_extension=True),
+}
+
+
+def app_remotes(app: str) -> Mapping[str, VmatRemote]:
+    """An explicit app owns its remote ordinals and feature flags."""
+    if app == "froli":
+        return FROLI_REMOTES
+    if app == "vmat":
+        return VMAT_REMOTES
+    raise ValueError("This app has no remote catalog")
+
+
+def get_app_remote(app: str, remote: str | None) -> VmatRemote:
+    remotes = app_remotes(app)
+    if not isinstance(remote, str) or remote not in remotes:
+        raise ValueError("Select one of this app's shipped remotes")
+    return remotes[remote]
+
+# Froli's original-DEX ColorConversion and fixed-brightness palette caller.
+# This independent table retains the app's truncation, not raw RGB colors.
+FROLI_MOOD_PALETTE: Final = {
+    "#008a00": (0, 138, 0),
+    "#00aba9": (0, 170, 168),
+    "#1ba1e2": (26, 161, 226),
+    "#0050ef": (0, 80, 238),
+    "#6a00ff": (106, 0, 255),
+    "#aa00ff": (170, 0, 255),
+    "#f472d0": (244, 114, 208),
+    "#d80073": (216, 0, 115),
+    "#a20025": (162, 0, 36),
+    "#e51400": (229, 19, 0),
+    "#fa6800": (250, 104, 0),
+    "#f0a30a": (239, 162, 9),
+    "#e3c800": (227, 200, 0),
+    "#825a2c": (130, 90, 44),
+    "#6d8764": (109, 135, 100),
+    "#647687": (100, 118, 135),
+    "#76708a": (118, 112, 138),
+    "#ffffff": (255, 255, 255),
+}
+FROLI_MOOD_EFFECTS: Final = ("sunrise", "rainbow", "disco")
 
 # VMAT's shipped floating-point conversion has its own truncation results.
 VMAT_MOOD_PALETTE: Final = {
@@ -243,6 +305,25 @@ class VibradormAppProfile:
     basic: bool
     memory_slots: int
     remote: str | None = None
+    packet_gap_s: float = 0.1
+    """Successful-write to next frame, independently verified for Froli and VMAT."""
+
+    @property
+    def nordic_transport(self) -> bool:
+        """These independently traced apps require exact roles and write types."""
+        return self.app_profile in ("vmat", "froli")
+
+    @property
+    def floor_overflow(self) -> int:
+        return 250 if self.app_profile == "vmat" else 200
+
+    @property
+    def floor_max(self) -> int:
+        return 6 if self.light_extension and self.app_profile != "vmat" else 8
+
+    @property
+    def mood_effects(self) -> tuple[str, ...]:
+        return FROLI_MOOD_EFFECTS if self.app_profile == "froli" else MOOD_EFFECTS
 
     @property
     def key(self) -> str:
@@ -274,8 +355,8 @@ def validate_vibradorm_app_profile(
     remote: str | None = None,
 ) -> VibradormAppProfile:
     """Validate an explicit app layout without consulting BLE or generic options."""
-    if app_profile == "vmat":
-        selected = get_vmat_remote(remote)
+    if app_profile in ("vmat", "froli"):
+        selected = get_app_remote(app_profile, remote)
         if (
             isinstance(control_type, bool)
             or control_type != selected.control_type
@@ -285,7 +366,7 @@ def validate_vibradorm_app_profile(
             or massage is not selected.massage
             or light_extension is not selected.light_extension
         ):
-            raise ValueError("VMAT flags and controls must match the selected remote")
+            raise ValueError("App flags and controls must match the selected remote")
         return VibradormAppProfile(
             app_profile,
             selected.control_type,
@@ -300,7 +381,7 @@ def validate_vibradorm_app_profile(
             remote,
         )
     if remote is not None:
-        raise ValueError("Remote ordinals belong only to the VMAT app")
+        raise ValueError("Remote ordinals require an app with a remote catalog")
     if app_profile not in ("caresse", "werkmeister"):
         raise ValueError("App profile must be caresse or werkmeister")
     if isinstance(control_type, bool) or (

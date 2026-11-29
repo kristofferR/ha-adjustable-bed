@@ -649,6 +649,12 @@ class CoordinatorConnectionMixin:
         self._notify_connection_state_change(False)
         self._connection_attempt_details.append(attempt_details)
 
+    def _retain_unready_app_client(self: AdjustableBedCoordinator, client: BleakClient) -> None:
+        """Quarantine a failed app link before another task can use its address."""
+        self._link_ready = False
+        self._vmat_unready_client = client
+        async_get_connect_lock(self.hass, self._address).retain_setup_client(client)
+
     async def _async_cleanup_failed_connection(self: AdjustableBedCoordinator) -> None:
         """Release a failed-attempt client without scheduling auto-reconnect."""
         await self._async_cancel_furnimove_bond_request()
@@ -666,13 +672,13 @@ class CoordinatorConnectionMixin:
             # Reentrant, so a caller that still holds it is unaffected.
             connect_lock = async_get_connect_lock(self.hass, self._address)
             if connect_lock.retained_setup_client is client:
-                await connect_lock.async_release_setup_client()
+                await connect_lock.async_release_setup_client(expected_client=client)
             else:
                 async with connect_lock:
                     try:
                         await client.disconnect()
                     finally:
-                        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat" and client.is_connected:
+                        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli") and client.is_connected:
                             connect_lock.retain_setup_client(client)
             _LOGGER.debug("Disconnect cleanup successful")
         except Exception as disconnect_err:
@@ -682,7 +688,7 @@ class CoordinatorConnectionMixin:
                 type(disconnect_err).__name__,
             )
         finally:
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat" and client.is_connected:
+            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli") and client.is_connected:
                 self._client = client
                 self._vmat_unready_client = client
             else:
@@ -1197,7 +1203,7 @@ class CoordinatorConnectionMixin:
                     onboarding_deadline = (
                         asyncio.get_running_loop().time() + (
                             VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS
-                            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat"
+                            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
                             else VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS
                         )
                         if self._bed_type == BED_TYPE_VIBRADORM_APP else None
@@ -1219,7 +1225,7 @@ class CoordinatorConnectionMixin:
                                 disconnected_callback=self._on_disconnect,
                                 max_attempts=1,
                                 timeout=(
-                                    5.0 if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat"
+                                    5.0 if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
                                     and not self._ble_bond_established else self._connection_timeout
                                 ),
                                 ble_device_callback=ble_device_callback,
@@ -1252,10 +1258,13 @@ class CoordinatorConnectionMixin:
                                 )
                             else:
                                 bond_created = await self._async_pair_on_live_link(pairing_details)
-                            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat":
+                            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
                                 if not bond_created:
-                                    raise ConnectionError("VMAT requires verified native bond/address proof before control")
-                                if pairing_details.get("vmat_setup_started"):
+                                    raise ConnectionError("This app requires verified native bond/address proof before control")
+                                if (
+                                    pairing_details.get("vmat_setup_started")
+                                    or pairing_details.get("froli_setup_started")
+                                ):
                                     # Setup closes its link. Start a distinct ordinary
                                     # control session and verify the route actually used.
                                     self._client = await establish_connection(
@@ -1308,14 +1317,19 @@ class CoordinatorConnectionMixin:
                             # Release it before the compatibility retry.
                             if self._client is not None:
                                 client = self._client
-                                self._intentional_disconnect = True
-                                try:
-                                    with contextlib.suppress(Exception):
-                                        await client.disconnect()
-                                finally:
-                                    self._client = None
-                                    self._link_ready = False
-                                    self._intentional_disconnect = False
+                                if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
+                                    await self._async_cleanup_failed_connection()
+                                    if client.is_connected:
+                                        raise ConnectionError("The previous setup link is still connected") from pair_err
+                                else:
+                                    self._intentional_disconnect = True
+                                    try:
+                                        with contextlib.suppress(Exception):
+                                            await client.disconnect()
+                                    finally:
+                                        self._client = None
+                                        self._link_ready = False
+                                        self._intentional_disconnect = False
                             _LOGGER.warning(
                                 "Pairing not supported by Bluetooth adapter: %s. "
                                 "If using ESPHome proxy, update to ESPHome >= 2024.3.0. "
@@ -1351,6 +1365,16 @@ class CoordinatorConnectionMixin:
                             # latch from ever releasing on adapters that lack
                             # pair= support (ESPHome < 2024.3.0).
                             self._attempt_used_pairing = False
+                            if (
+                                self._bed_type == BED_TYPE_VIBRADORM_APP
+                                and self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+                            ):
+                                actual_source = client_source(self._client) or "unknown"
+                                self._connection_path = async_path_for_source(self.hass, actual_source)
+                                # Compatibility changes how we connect, never
+                                # the proof required before control startup.
+                                if not await self._async_observe_native_bond(pairing_details):
+                                    raise ConnectionError("This app requires verified native bond/address proof before control") from pair_err
                         else:
                             raise
                     except (BleakError, TimeoutError, OSError) as pair_err:
@@ -1382,6 +1406,15 @@ class CoordinatorConnectionMixin:
                             pairing_details["error_type"] = type(pair_err).__name__
                             raise
                         raise
+                except BaseException:
+                    if (
+                        self._bed_type == BED_TYPE_VIBRADORM_APP
+                        and self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
+                        and self._client is not None
+                    ):
+                        # Retain before releasing the lock, including cancellation.
+                        self._retain_unready_app_client(self._client)
+                    raise
                 finally:
                     connect_lock.release()
                     if not keep_connecting_through_startup:
@@ -1818,8 +1851,12 @@ class CoordinatorConnectionMixin:
                 startup_controller = self._controller
                 try:
                     await self._async_cancel_position_hydration()
-                    async with async_get_connect_lock(self.hass, self._address):
+                    connect_lock = async_get_connect_lock(self.hass, self._address)
+                    if connect_lock.retained_setup_client is self._client:
                         await self._async_disconnect_locked("connect_cancelled")
+                    else:
+                        async with connect_lock:
+                            await self._async_disconnect_locked("connect_cancelled")
                 except Exception:
                     _LOGGER.exception(
                         "Cleanup after cancelled connection to %s failed", self._address
@@ -2591,6 +2628,10 @@ class CoordinatorConnectionMixin:
         ``_async_connect_locked`` (lock already held) and would otherwise
         deadlock on the public ``async_disconnect`` re-acquiring the lock.
         """
+        if async_get_connect_lock(self.hass, self._address).retained_setup_operation is not None:
+            # The repair stopped waiting; its native RPC/teardown still owns
+            # this link. A public retry must not issue a second operation.
+            return False
         if self._bed_type in (BED_TYPE_GMMOTOR_SLEEP_MM, BED_TYPE_GMMOTOR_SLEEP_SXB):
             # An explicit release also stops monitoring when a prior BLE drop
             # already discarded the live controller and client.
@@ -2644,7 +2685,7 @@ class CoordinatorConnectionMixin:
                             _LOGGER.debug("Error stopping notifications: %s", err)
                     connect_lock = async_get_connect_lock(self.hass, self._address)
                     if connect_lock.retained_setup_client is client:
-                        await connect_lock.async_release_setup_client()
+                        await connect_lock.async_release_setup_client(expected_client=client)
                     else:
                         await client.disconnect()
                     _LOGGER.debug("Successfully disconnected from %s", self._address)
@@ -2684,6 +2725,12 @@ class CoordinatorConnectionMixin:
                             raise cancelled
                         return False
             finally:
+                if (
+                    self._shutting_down
+                    and self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "froli"
+                    and client.is_connected
+                ):
+                    self._retain_unready_app_client(client)
                 self._intentional_disconnect = False
             # Some Bleak backends do not emit the disconnect callback for an
             # intentional close. Preserve the same physical-session invalidation
@@ -2815,7 +2862,7 @@ class CoordinatorConnectionMixin:
         async with self._lock:
             if self._shutting_down:
                 return False
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat" and (
+            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli") and (
                 self._shutting_down or self._vmat_unready_link_pending() or self._controller is None
             ):
                 return await self._async_connect_locked(reset_timer=reset_timer)

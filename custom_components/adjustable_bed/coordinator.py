@@ -421,7 +421,7 @@ class AdjustableBedCoordinator(
             bed_traits(self._bed_type, self._protocol_variant).connection_timeout
             or profile_settings.connection_timeout
         )
-        if entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat":
+        if entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
             self._connection_timeout = 10.0
         self._post_connect_delay: float = profile_settings.post_connect_delay
 
@@ -1347,7 +1347,7 @@ class AdjustableBedCoordinator(
         fallback = 6
         if (
             app_profile == "caresse" and self.entry.data.get(CONF_VIBRADORM_RESTORED) is True
-        ) or app_profile == "vmat":
+        ) or app_profile in ("vmat", "froli"):
             fallback = 6 if self.entry.data.get(CONF_VIBRADORM_LIGHT_EXTENSION) else 8
         return get_vibradorm_app_session_intent(
             self.hass, self._address, app_profile=app_profile, control_type=control_type,
@@ -1598,7 +1598,7 @@ class AdjustableBedCoordinator(
         stored = self.entry.data.get(CONF_VIBRADORM_APP_METADATA)
         merged: dict[str, str | None] = {}
         fields = ("model", "firmware", "software", "main_firmware_article")
-        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat":
+        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
             fields += ("xmc_status", "opmode", "device_name", "revision_id", "revision_string", "variant")
         for field in fields:
             old = stored.get(field) if isinstance(stored, dict) else None
@@ -1613,7 +1613,7 @@ class AdjustableBedCoordinator(
         if self._bed_type != BED_TYPE_VIBRADORM_APP:
             raise ValueError("App metadata requires an explicit Vibradorm app profile")
         fields = {"model", "firmware", "software", "main_firmware_article"}
-        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat":
+        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
             from .profiles.vibradorm import VMAT_METADATA_FIELDS
 
             fields.update(VMAT_METADATA_FIELDS)

@@ -3762,6 +3762,9 @@
  "button:vibradorm_app_massage_individual": {
   "card_section": "massage"
  },
+ "button:vibradorm_app_massage_off": {
+  "card_section": "massage"
+ },
  "button:vibradorm_app_mood_toggle": {
   "card_section": "lighting",
   "card_role": "mood_toggle"
@@ -5162,6 +5165,12 @@
   "card_role": "pending_timer_minutes"
  },
  "number:vibradorm_app_massage_speed": {
+  "card_section": "massage"
+ },
+ "number:vibradorm_app_massage_zone_1": {
+  "card_section": "massage"
+ },
+ "number:vibradorm_app_massage_zone_2": {
   "card_section": "massage"
  },
  "number:vibradorm_app_mood_speed": {
@@ -7255,6 +7264,12 @@
  },
  "switch:under_bed_lights": {
   "card_section": "lighting"
+ },
+ "switch:vibradorm_app_massage_automatic": {
+  "card_section": "massage"
+ },
+ "switch:vibradorm_app_massage_individual": {
+  "card_section": "massage"
  },
  "switch:vivasleep_sync_enabled": {
   "card_section": "utility"

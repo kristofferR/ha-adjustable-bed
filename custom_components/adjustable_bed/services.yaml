@@ -5332,3 +5332,22 @@ ar_connect_routine:
         select:
           multiple: true
           options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+
+vibradorm_set_mood_color:
+  name: Set mood light color
+  description: Set the mood light color on a Froli Control remote with mood lighting.
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+    rgb_color:
+      required: true
+      selector:
+        color_rgb: {}

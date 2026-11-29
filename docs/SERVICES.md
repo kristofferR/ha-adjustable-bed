@@ -2956,3 +2956,12 @@ with a wake action from the selected model. Refresh the bed's alarm list before
 `flexx_motion_delete_alarm` (`alarm_number`). Both actions take `device_id`,
 require a fresh current record and preserve its other fields. They target one
 physical bed without an explicit side. See [Flexx Motion](beds/richmat.md#flexx-motion).
+
+### Vibradorm mood light color
+
+`adjustable_bed.vibradorm_set_mood_color` sets an RGB color on Froli Control
+remotes 02 and 03. Other app profiles are rejected. Set `device_id`, `rgb_color`
+(three integers from 0 to 255), and
+optionally `side` (`left`, `right` or `both`). All targets are checked before
+any write. This changes color without claiming the mood light's power state
+and clears the palette selection to unknown.

@@ -110,7 +110,7 @@ async def _async_paired_diagnostics(
                     service_info.manufacturer_data if service_info else {}
                 ),
             }
-            if child.entry.data.get("vibradorm_app_profile") == "vmat":
+            if child.entry.data.get("vibradorm_app_profile") in ("vmat", "froli"):
                 sides[side]["advertisement"]["vmat_discovery"] = vmat_manufacturer_diagnostics(
                     service_info.manufacturer_data if service_info else {}
                 )
@@ -225,7 +225,7 @@ async def async_get_config_entry_diagnostics(
             service_info.manufacturer_data if service_info else {}
         )
         advertisement_info["available"] = service_info is not None
-        if entry.data.get("vibradorm_app_profile") == "vmat":
+        if entry.data.get("vibradorm_app_profile") in ("vmat", "froli"):
             advertisement_info["vmat_discovery"] = vmat_manufacturer_diagnostics(
                 service_info.manufacturer_data if service_info else {}
             )

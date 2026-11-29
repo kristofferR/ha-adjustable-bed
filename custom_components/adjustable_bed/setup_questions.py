@@ -1086,12 +1086,15 @@ def _vibradorm_title(data: Mapping[str, Any]) -> str:
         return f"V-MAT Basic: {product}" if product else "V-MAT Basic"
     app = data.get(CONF_VIBRADORM_APP_PROFILE, "")
     control = str(data.get(CONF_VIBRADORM_CONTROL_TYPE))
-    if app == "vmat":
-        from .profiles.vibradorm import VMAT_REMOTES
+    if app in ("vmat", "froli"):
+        from .profiles.vibradorm import app_remotes
+
+        remotes = app_remotes(app)
 
         remote = data.get(CONF_VIBRADORM_VMAT_REMOTE)
         detail = (
-            f"Remote {remote} ({VMAT_REMOTES[remote].asset})" if remote in VMAT_REMOTES else None
+            f"Remote {remote} ({remotes[remote].asset})"
+            if isinstance(remote, str) and remote in remotes else None
         )
     elif app == "werkmeister":
         detail = VIBRADORM_WERKMEISTER_CONTROLS.get(control)
@@ -1104,9 +1107,12 @@ def _vibradorm_title(data: Mapping[str, Any]) -> str:
 
 
 def _vmat_remotes(_data: Mapping[str, Any]) -> Mapping[Any, str]:
-    from .profiles.vibradorm import VMAT_REMOTES
+    from .profiles.vibradorm import app_remotes
 
-    return {remote: f"Remote {remote} ({profile.asset})" for remote, profile in VMAT_REMOTES.items()}
+    return {
+        remote: f"Remote {remote} ({profile.asset})"
+        for remote, profile in app_remotes(_data[CONF_VIBRADORM_APP_PROFILE]).items()
+    }
 
 
 def _vmatbasic_normalize(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
@@ -3433,6 +3439,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         title=_vibradorm_title,
     ),
     f"{BED_TYPE_VIBRADORM_APP}@vmat": _asking(
+        BED_TYPE_VIBRADORM_APP,
+        questions=(Question(CONF_VIBRADORM_VMAT_REMOTE, _vmat_remotes),),
+        normalize=_vibradorm_normalize,
+        validate=_vibradorm_errors,
+        derive=_vibradorm_profile,
+        title=_vibradorm_title,
+    ),
+    f"{BED_TYPE_VIBRADORM_APP}@froli": _asking(
         BED_TYPE_VIBRADORM_APP,
         questions=(Question(CONF_VIBRADORM_VMAT_REMOTE, _vmat_remotes),),
         normalize=_vibradorm_normalize,

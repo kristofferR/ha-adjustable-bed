@@ -172,6 +172,14 @@ def _shorten_unanswered_probe_timeouts(monkeypatch: pytest.MonkeyPatch) -> None:
 def instant_vmat_settle(monkeypatch: pytest.MonkeyPatch) -> None:
     """Skip the VMAT settle wait; mocked beds need none before notifications."""
     monkeypatch.setattr("custom_components.adjustable_bed.beds.vibradorm.vmat_setup.VMAT_SETTLE_S", 0)
+    from custom_components.adjustable_bed.beds.vibradorm import froli_setup
+
+    monkeypatch.setattr(froli_setup, "VMAT_SETTLE_S", 0)
+    monkeypatch.setattr(froli_setup, "FROLI_QUERY_STAGES", tuple(
+        # DIS reads cross native-task boundaries before the first posted request.
+        (*stage[:3], 0.01 if index == 0 else 0.001)
+        for index, stage in enumerate(froli_setup.FROLI_QUERY_STAGES)
+    ))
 
 
 @pytest.fixture(autouse=True)

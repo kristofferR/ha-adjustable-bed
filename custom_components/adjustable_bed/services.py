@@ -3459,9 +3459,11 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
 
     # Ultramatic registers no action of its own; set_alarm uses this module.
     from .beds.ultramatic import services as _ultramatic_alarm  # noqa: F401
+    from .beds.vibradorm.services import register_services as register_vibradorm_services
     from .position_estimate_services import async_register_position_estimate_services
 
     return (
+        register_vibradorm_services,
         register_thrivesleep_services,
         async_register_ambient_services,
         async_register_bedgear_services,

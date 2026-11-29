@@ -30,17 +30,21 @@ letting it through cannot interleave it with a competing caller.
 from __future__ import annotations
 
 import asyncio
+import logging
+from collections.abc import Callable, Coroutine
 from types import TracebackType
 from typing import TYPE_CHECKING, Final
 
 from homeassistant.core import HomeAssistant
 
+from .beds.cancellation import settled
 from .const import DOMAIN
 
 if TYPE_CHECKING:
     from bleak import BleakClient
 
 _LOCKS_KEY: Final = f"{DOMAIN}_connect_locks"
+_LOGGER = logging.getLogger(__name__)
 
 
 class ReentrantAddressLock:
@@ -56,32 +60,102 @@ class ReentrantAddressLock:
         self._owner: asyncio.Task[object] | None = None
         self._depth = 0
         self._retained_setup_client: BleakClient | None = None
+        self._retained_setup_requires_native_teardown = False
+        self._retained_setup_operation: asyncio.Task[None] | None = None
+
+    @property
+    def retained_setup_operation(self) -> asyncio.Task[None] | None:
+        """The owned native operation and teardown, independent of a flow wait."""
+        return self._retained_setup_operation
 
     @property
     def retained_setup_client(self) -> BleakClient | None:
         """Return the failed setup owner until native closure is observed."""
         client = self._retained_setup_client
-        if client is not None and not client.is_connected:
+        if client is not None and not client.is_connected and self._retained_setup_operation is None:
             self._retained_setup_client = None
+            self._retained_setup_requires_native_teardown = False
             return None
         return client
 
-    def retain_setup_client(self, client: BleakClient) -> None:
+    @property
+    def retained_setup_requires_native_teardown(self) -> bool:
+        """Keep the captured owner's cleanup policy across app changes."""
+        return self.retained_setup_client is not None and self._retained_setup_requires_native_teardown
+
+    def retain_setup_client(self, client: BleakClient, *, native_teardown: bool = False) -> None:
         """Transfer a terminal failed setup link to this HA-owned address."""
         prior = self.retained_setup_client
         if prior is not None and prior is not client:
             raise ConnectionError("A failed setup connection still owns this address")
         if client.is_connected:
+            self._retained_setup_requires_native_teardown = native_teardown or (
+                prior is client and self._retained_setup_requires_native_teardown
+            )
             self._retained_setup_client = client
 
-    async def async_release_setup_client(self) -> None:
+    def retain_setup_operation(
+        self, client: BleakClient, operation: asyncio.Task[object],
+        cleanup: Callable[[], Coroutine[object, object, None]] | None = None,
+    ) -> None:
+        """Own an issued native operation after its caller stops waiting.
+
+        A Python timeout does not cancel a BlueZ RPC. Keep this address fenced
+        until that operation and any captured-client cleanup actually settle.
+        """
+        prior = self.retained_setup_client
+        if self._retained_setup_operation is not None or (prior is not None and prior is not client):
+            raise ConnectionError("A setup operation still owns this address")
+        self._retained_setup_client = client
+
+        async def finish() -> None:
+            async def observe() -> None:
+                try:
+                    await operation
+                except (Exception, asyncio.CancelledError):
+                    _LOGGER.debug("Retained native setup operation failed", exc_info=True)
+
+            try:
+                await settled(observe())
+            except asyncio.CancelledError:
+                pass  # Its native result was observed before cleanup can start.
+            if cleanup is not None:
+                await self._acquire(allow_retained=True)
+                try:
+                    # Check the captured owner after acquiring the shared lock.
+                    if self._retained_setup_client is client:
+                        await settled(cleanup())
+                finally:
+                    self.release()
+
+        def finished(task: asyncio.Task[None]) -> None:
+            try:
+                task.result()
+            except (Exception, asyncio.CancelledError):
+                _LOGGER.debug("Retained setup cleanup failed", exc_info=True)
+            finally:
+                if self._retained_setup_operation is task:
+                    self._retained_setup_operation = None
+                    _ = self.retained_setup_client
+
+        task = asyncio.create_task(finish(), name="adjustable_bed_retained_setup")
+        self._retained_setup_operation = task
+        task.add_done_callback(finished)
+
+    async def async_release_setup_client(
+        self, *, expected_client: BleakClient | None = None,
+        disconnect: Callable[[BleakClient], Coroutine[object, object, None]] | None = None,
+    ) -> None:
         """Try the exact retained owner's disconnect, without opening a link."""
         await self._acquire(allow_retained=True)
         try:
             client = self.retained_setup_client
-            if client is not None:
+            if client is not None and (expected_client is None or client is expected_client):
                 try:
-                    await client.disconnect()
+                    if disconnect is None:
+                        await client.disconnect()
+                    else:
+                        await disconnect(client)
                 finally:
                     # A successful return alone does not prove native closure.
                     _ = self.retained_setup_client
@@ -98,12 +172,17 @@ class ReentrantAddressLock:
 
     async def _acquire(self, *, allow_retained: bool) -> None:
         task = asyncio.current_task()
+        if self._retained_setup_operation is not None and self._retained_setup_operation is not task:
+            raise ConnectionError("A native setup operation still owns this address")
         if self._owner is not None and self._owner is task:
             if not allow_retained and self.retained_setup_client is not None:
                 raise ConnectionError("A failed setup connection still owns this address")
             self._depth += 1
             return
         await self._lock.acquire()
+        if self._retained_setup_operation is not None and self._retained_setup_operation is not task:
+            self._lock.release()
+            raise ConnectionError("A native setup operation still owns this address")
         if not allow_retained and self.retained_setup_client is not None:
             self._lock.release()
             raise ConnectionError("A failed setup connection still owns this address")

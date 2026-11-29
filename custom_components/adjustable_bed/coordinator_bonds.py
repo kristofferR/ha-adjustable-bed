@@ -37,8 +37,9 @@ from .bond_verification import (
     bond_context_matches,
     bond_owner_from_entry,
     build_bond_context,
+    native_bond_context_matches,
 )
-from .command_scheduler import current_command_context
+from .command_scheduler import ALL_COMMAND_RESOURCES, CommandOutcome, current_command_context
 from .const import (
     BED_TYPE_FURNIMOVE,
     BED_TYPE_OKIN_CST,
@@ -79,6 +80,9 @@ _LOGGER = logging.getLogger(f"{__package__}.coordinator")
 # enough that a bed moved to a bond-keeping adapter recovers quickly, large
 # enough that a bed which genuinely loses bonds wastes an attempt only rarely.
 BOND_LATCH_RETEST_AFTER = 10
+
+# Bound HA's cleanup wait; native work can outlive this resource budget.
+_FROLI_TEARDOWN_WAIT_SECONDS = 2.0
 
 
 class CoordinatorBondsMixin:
@@ -671,33 +675,50 @@ class CoordinatorBondsMixin:
             return False
         if self._bed_type == BED_TYPE_VIBRADORM_APP:
             metadata_progress: dict[str, str] = {}
+            froli = self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "froli"
             pairing_details.pop("vmat_setup_started", None)
+            pairing_details.pop("froli_setup_started", None)
+            pairing_details.pop("froli_teardown_owed", None)
             try:
-                return await self._async_pair_vibradorm_app(
+                verified = await self._async_pair_vibradorm_app(
                     client, pairing_details, onboarding_deadline=onboarding_deadline,
                     force_pairing=force_pairing, metadata_progress=metadata_progress,
                 )
+                if not verified and froli:
+                    self._retain_unready_app_client(client)
+                return verified
             except (Exception, asyncio.CancelledError):
+                if froli:
+                    self._retain_unready_app_client(client)
                 if not self._ble_bond_established:
-                    self._persist_bond_flags(
-                        established=False,
-                        profile_metadata=(
-                            self._merged_vibradorm_app_metadata(metadata_progress)
-                            if metadata_progress else None
-                        ),
-                    )
+                    try:
+                        self._persist_bond_flags(
+                            established=False,
+                            profile_metadata=(
+                                self._merged_vibradorm_app_metadata(metadata_progress)
+                                if metadata_progress else None
+                            ),
+                        )
+                    except Exception:
+                        # Cleanup cannot replace the verification failure or
+                        # cancellation that already quarantined this client.
+                        _LOGGER.debug("Could not save failed pairing state", exc_info=True)
                 raise
             finally:
-                if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat" and pairing_details.get("vmat_setup_started"):
-                    from .beds.vibradorm.vmat_setup import async_close_vmat_setup
+                app_profile = self.entry.data.get(CONF_VIBRADORM_APP_PROFILE)
+                if pairing_details.get("froli_teardown_owed"):
+                    await self._async_finish_froli_pairing(client, pairing_details)
+                elif app_profile == "vmat" and pairing_details.get("vmat_setup_started"):
+                    from .beds.vibradorm.vmat_setup import async_close_vmat_setup as close_setup
 
                     self._intentional_disconnect = True
                     disconnected = not client.is_connected
                     try:
                         if client.is_connected:
                             try:
-                                with contextlib.suppress(Exception):
-                                    await async_close_vmat_setup(client)
+                                if pairing_details.get(f"{app_profile}_setup_started"):
+                                    with contextlib.suppress(Exception):
+                                        await close_setup(client)
                             finally:
                                 # Secondary teardown failure must not replace cancellation.
                                 pending_failure = sys.exception()
@@ -820,6 +841,11 @@ class CoordinatorBondsMixin:
             self._persist_bond_flags(
                 established=True, unreliable=False, context=context, profile_metadata=metadata
             )
+        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "froli" and (
+            not self.entry.data.get(CONF_BLE_BOND_ESTABLISHED)
+            or not native_bond_context_matches(self.entry.data.get(CONF_BLE_BOND_CONTEXT), evidence)
+        ):
+            raise ConnectionError("Native bond provenance could not be saved")
         await delete_pairing_required_issue(self.hass, self._address)
         return True
 
@@ -831,6 +857,8 @@ class CoordinatorBondsMixin:
         """Run first-bond information and native pairing in one absolute budget."""
         # vmat_setup imports the app module.
         await async_import_modules(self.hass, "beds.vibradorm.vmat_setup")
+        if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "froli":
+            await async_import_modules(self.hass, "beds.vibradorm.froli_setup")
         from .beds.vibradorm.app import (
             VibradormAppMetadataProgress,
             async_prepare_vibradorm_app_pairing,
@@ -847,7 +875,7 @@ class CoordinatorBondsMixin:
 
         onboarding_timeout = (
             VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat"
+            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
             else VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS
         )
         deadline = onboarding_deadline
@@ -906,20 +934,39 @@ class CoordinatorBondsMixin:
                 control_type = int(stored_control)
             else:
                 raise ValueError("Invalid retained Vibradorm control type")
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat":
-                pairing_details["vmat_setup_started"] = True
+            app_profile = self.entry.data.get(CONF_VIBRADORM_APP_PROFILE)
+            if app_profile in ("vmat", "froli"):
+                if app_profile == "froli":
+                    from .beds.vibradorm.froli_setup import async_wait_froli_native
+                    from .beds.vibradorm.vmat_setup import validate_vmat_roles
+                    # Teardown is owed before retiring the ordinary callback;
+                    # ReadDIS (and therefore its close) has not started yet.
+                    pairing_details["froli_teardown_owed"] = True
+                    self._vmat_unready_client = client
+                    self._link_ready = False
+                    validate_vmat_roles(client, basic=control_type == 2, onboarding=True)
+                    controller = self._controller
+                    if controller is not None:
+                        # Live repair replaces the ordinary response callback;
+                        # Bleak cannot start a second subscription on that role.
+                        await async_wait_froli_native(
+                            controller.stop_notify(), pairing_details, deadline=deadline,
+                        )
+                pairing_details[f"{app_profile}_setup_started"] = True
                 self._vmat_unready_client = client
+                self._link_ready = False
             metadata = await async_prepare_vibradorm_app_pairing(
                 client, self.entry.data[CONF_VIBRADORM_APP_PROFILE],
                 control_type,
                 deadline=deadline, cancel_event=cancel_event, metadata_progress=record_metadata,
                 remote=self.entry.data.get(CONF_VIBRADORM_VMAT_REMOTE),
+                native_operations=pairing_details,
             )
             completed_metadata = {
                 "model": metadata.model, "firmware": metadata.firmware,
                 "software": metadata.software,
             }
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat":
+            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
                 completed_metadata.update(metadata_progress)
             if isinstance(metadata.main_firmware_article, str):
                 completed_metadata["main_firmware_article"] = metadata.main_firmware_article
@@ -932,7 +979,12 @@ class CoordinatorBondsMixin:
                 pairing_details["requested"] = True
                 pairing_details["ordering"] = "connect_info_then_pair"
                 self._attempt_used_pairing = True
-                await client.pair()
+                if app_profile == "froli":
+                    from .beds.vibradorm.froli_setup import async_wait_froli_native
+
+                    await async_wait_froli_native(client.pair(), pairing_details, deadline=deadline)
+                else:
+                    await client.pair()
             except (NotImplementedError, TypeError, BleakError, OSError) as err:
                 self._pairing_supported = not isinstance(err, (NotImplementedError, TypeError))
                 pairing_details.update(error=str(err), error_type=type(err).__name__)
@@ -952,7 +1004,7 @@ class CoordinatorBondsMixin:
                 self._persist_bond_flags(established=False, profile_metadata=stored_metadata)
                 await self._async_raise_pairing_issue()
                 return False
-            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "vmat":
+            if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli"):
                 self._persist_bond_flags(established=False, profile_metadata=stored_metadata)
                 self._record_bond_verification("unverified")
                 pairing_details["native_pairing"] = "unverified"
@@ -977,7 +1029,73 @@ class CoordinatorBondsMixin:
             await self._async_raise_pairing_issue()
             return False
 
+    async def _async_finish_froli_pairing(
+        self: AdjustableBedCoordinator, client: BleakClient, details: dict[str, Any],
+    ) -> None:
+        """Release or transfer this captured link before the flow drops its locks."""
+        from .beds.vibradorm.froli_setup import async_finish_froli_setup
+
+        self._intentional_disconnect = True
+
+        def released() -> None:
+            if self._client is client and not client.is_connected:
+                self._client = None
+                if self._vmat_unready_client is client:
+                    self._vmat_unready_client = None
+            self._intentional_disconnect = False
+
+        await async_finish_froli_setup(
+            client, details, lock=async_get_connect_lock(self.hass, self._address),
+            close_owed=bool(details.get("froli_setup_started")),
+            wait_seconds=_FROLI_TEARDOWN_WAIT_SECONDS, logger=_LOGGER, on_release=released,
+        )
+
     async def async_pair_now(self: AdjustableBedCoordinator) -> bool:
+        """Pair under the existing command, connection and address ownership."""
+        if (
+            self._bed_type != BED_TYPE_VIBRADORM_APP
+            or self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) != "froli"
+        ):
+            async with self._lock:
+                return await self._async_pair_now_locked()
+
+        expected_client = self._client
+        epoch = self._command_scheduler.request_stop(ALL_COMMAND_RESOURCES)
+        try:
+            # Drain issued writes/cleanup before setup can subscribe, write or
+            # close. Match command -> connection -> address lock ordering.
+            async with self._command_lock, self._lock:
+                if self._client is not expected_client:
+                    return False
+                if expected_client is None or not expected_client.is_connected:
+                    # The normal connect path acquires the address lock itself.
+                    return await self._async_pair_now_locked()
+                address_lock = async_get_connect_lock(self.hass, self._address)
+                try:
+                    await address_lock.acquire()
+                except ConnectionError:
+                    return False
+                try:
+                    # Address-only operations may have replaced the client while
+                    # we waited. Never verify or close that successor's link.
+                    if self._client is not expected_client or not expected_client.is_connected:
+                        return False
+                    self._cancel_disconnect_timer()
+                    try:
+                        return await self._async_pair_now_locked()
+                    finally:
+                        if self._client is expected_client and self._link_ready:
+                            self._reset_disconnect_timer()
+                finally:
+                    address_lock.release()
+        finally:
+            # Work queued during repair cannot resume on a failed/unready link.
+            self._command_scheduler.request_cancel(
+                ALL_COMMAND_RESOURCES, outcome=CommandOutcome.STOPPED
+            )
+            self._command_scheduler.finish_stop(epoch)
+
+    async def _async_pair_now_locked(self: AdjustableBedCoordinator) -> bool:
         """Re-run BLE pairing on demand and report whether the bond is live.
 
         Drives the pairing repair for a bed that only grants one connection per
@@ -993,53 +1111,54 @@ class CoordinatorBondsMixin:
         Returns True only when the bond is confirmed, so a repair cannot report
         success while the link is still unbonded.
         """
-        async with self._lock:
-            if self._capability_reload_blocks_connection():
-                _LOGGER.debug(
-                    "Deferring pairing for %s until its capability reload completes",
-                    self._address,
-                )
+        if async_get_connect_lock(self.hass, self._address).retained_setup_operation is not None:
+            return False
+        if self._capability_reload_blocks_connection():
+            _LOGGER.debug(
+                "Deferring pairing for %s until its capability reload completes",
+                self._address,
+            )
+            return False
+        if self._bed_type == BED_TYPE_VIBRADORM_APP:
+            # Native proof and its replacement context commit together;
+            # an intermediate entry write would spend the one-shot guard.
+            self._ble_bond_established = False
+        else:
+            self._clear_ble_bond_established()
+        self._skip_pair_next_attempt = False
+        self._bond_probe_timed_out = False
+        # A repair persists the owner this attempt proves. Pairing a live
+        # link can succeed without running a new authenticated read, so an
+        # observation left by the previous bond - possibly one that has
+        # since been removed - would otherwise be persisted as provenance
+        # for its replacement.
+        self._last_bond_evidence = None
+
+        if self._client is not None and self._client.is_connected:
+            if self._bed_type == BED_TYPE_SLEEP_NUMBER:
+                async with capture_proxy_logs(
+                    self.hass, self._address, self._preferred_adapter, retain=True
+                ):
+                    return await self._async_pair_live_and_verify()
+            return await self._async_pair_live_and_verify()
+
+        self._force_pairing_requested = (
+            self._bed_type == BED_TYPE_OKIN_CST
+            and self._protocol_variant == OKIN_CST_VARIANT_NECTAR_MOVE
+        )
+        try:
+            if not await self._async_connect_locked():
+                if self._bed_type == BED_TYPE_VIBRADORM_APP:
+                    self._persist_bond_flags(established=False)
                 return False
             if self._bed_type == BED_TYPE_VIBRADORM_APP:
-                # Native proof and its replacement context commit together;
-                # an intermediate entry write would spend the one-shot guard.
-                self._ble_bond_established = False
-            else:
-                self._clear_ble_bond_established()
-            self._skip_pair_next_attempt = False
-            self._bond_probe_timed_out = False
-            # A repair persists the owner this attempt proves. Pairing a live
-            # link can succeed without running a new authenticated read, so an
-            # observation left by the previous bond - possibly one that has
-            # since been removed - would otherwise be persisted as provenance
-            # for its replacement.
-            self._last_bond_evidence = None
-
-            if self._client is not None and self._client.is_connected:
-                if self._bed_type == BED_TYPE_SLEEP_NUMBER:
-                    async with capture_proxy_logs(
-                        self.hass, self._address, self._preferred_adapter, retain=True
-                    ):
-                        return await self._async_pair_live_and_verify()
-                return await self._async_pair_live_and_verify()
-
-            self._force_pairing_requested = (
-                self._bed_type == BED_TYPE_OKIN_CST
-                and self._protocol_variant == OKIN_CST_VARIANT_NECTAR_MOVE
-            )
-            try:
-                if not await self._async_connect_locked():
-                    if self._bed_type == BED_TYPE_VIBRADORM_APP:
-                        self._persist_bond_flags(established=False)
-                    return False
-                if self._bed_type == BED_TYPE_VIBRADORM_APP:
-                    return (
-                        self._last_bond_evidence is not None
-                        and self._last_bond_evidence.proves_bond
-                    )
-                return self._ble_bond_established
-            finally:
-                self._force_pairing_requested = False
+                return (
+                    self._last_bond_evidence is not None
+                    and self._last_bond_evidence.proves_bond
+                )
+            return self._ble_bond_established
+        finally:
+            self._force_pairing_requested = False
 
     def _record_native_bond_attempt(self: AdjustableBedCoordinator, source: str | None) -> None:
         """Scope a completed pairing RPC without minting native/authentication proof."""

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
@@ -21,6 +23,7 @@ from homeassistant.helpers.issue_registry import (
 
 from .const import DOMAIN
 from .redaction import redact_text
+from .runtime_data import DomainKey, domain_registry, domain_value
 
 if TYPE_CHECKING:
     from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
@@ -260,8 +263,28 @@ async def create_pairing_required_issue(
     )
 
 
+_PAIRING_REPAIRS = DomainKey[dict[str, int]]("active_pairing_repairs")
+
+
+@contextmanager
+def defer_pairing_issue_deletion(hass: HomeAssistant, address: str) -> Iterator[None]:
+    """Let a repair own issue completion across runtime replacement and reload."""
+    active = domain_registry(hass, _PAIRING_REPAIRS, dict)
+    address = address.upper()
+    active[address] = active.get(address, 0) + 1
+    try:
+        yield
+    finally:
+        active[address] -= 1
+        if not active[address]:
+            del active[address]
+
+
 async def delete_pairing_required_issue(hass: HomeAssistant, address: str) -> None:
     """Remove the pairing-required Repairs issue once the bed is bonded."""
+    active = domain_value(hass, _PAIRING_REPAIRS)
+    if active and active.get(address.upper(), 0):
+        return
     async_delete_issue(hass, DOMAIN, _pairing_required_issue_id(address))
 
 
