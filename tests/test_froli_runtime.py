@@ -1515,3 +1515,164 @@ async def test_setup_only_succeeds_after_observed_disconnect_and_retains_survivo
                     pytest.fail("A surviving setup owner must block another connection")
     finally:
         c.client.is_connected = False
+
+
+async def _exercise_froli_light_unload(hass, remote, action, outcome, *, lifecycle="shutdown"):
+    from dataclasses import asdict, replace
+
+    from homeassistant.config_entries import ConfigEntryState
+
+    from custom_components.adjustable_bed import _async_update_listener
+    from custom_components.adjustable_bed.beds.vibradorm.app import VibradormAppController
+    from custom_components.adjustable_bed.controller_factory import create_controller
+
+    entry_data = _vibradorm_app_data({
+        "address": ADDRESS, const.CONF_BED_TYPE: const.BED_TYPE_VIBRADORM_APP,
+        const.CONF_VIBRADORM_APP_PROFILE: "froli",
+    }, {const.CONF_VIBRADORM_VMAT_REMOTE: remote})
+    entry = MockConfigEntry(domain=const.DOMAIN, data=entry_data)
+    entry.add_to_hass(hass)
+    if lifecycle != "shutdown":
+        entry.mock_state(hass, ConfigEntryState.LOADED)
+        hass.config.components.add(const.DOMAIN)
+        entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
+    client = make_froli(remote).client
+    coordinator._client = client
+    coordinator._link_ready = True
+    controller = await create_controller(coordinator, const.BED_TYPE_VIBRADORM_APP, None, client)
+    assert isinstance(controller, VibradormAppController)
+    coordinator._controller = controller
+    controller.profile = replace(controller.profile, packet_gap_s=0)
+    client.disconnect = AsyncMock(side_effect=lambda: setattr(client, "is_connected", False))
+    issued, finish, entered, invalidated = (asyncio.Event() for _ in range(4))
+    commands = {
+        "level": lambda c: c.set_light_level(4),
+        "off": lambda c: c.lights_off(),
+        "toggle": lambda c: c.lights_toggle(),
+        "palette": lambda c: c.set_mood_palette(list(c.mood_palette)[1]),
+        "color": lambda c: c.set_mood_color((18, 52, 86)),
+        "effect": lambda c: c.set_mood_effect(c.profile.mood_effects[1]),
+        "speed": lambda c: c.set_mood_speed(3),
+    }
+
+    async def command(c):
+        entered.set()
+        await commands[action](c)
+
+    async def write(*_args, **_kwargs):
+        issued.set()
+        await finish.wait()
+        if outcome == "failed":
+            raise OSError("light write failed")
+
+    cancel = coordinator.command_scheduler._cancel_matching
+
+    def observe_cancel(*args, **kwargs):
+        cancel(*args, **kwargs)
+        invalidated.set()
+
+    running = shutdown = None
+    locked = False
+    try:
+        with (
+            patch.object(coordinator, "async_ensure_connected", new=AsyncMock(return_value=True)),
+            patch.object(hass.config_entries, "async_unload_platforms_or_raise", new=AsyncMock()),
+            patch.object(hass.config_entries, "async_setup", new=AsyncMock(return_value=True)) as setup,
+        ):
+            async def initialize(c):
+                await c.set_light_level(3)
+                await c.set_mood_palette(next(iter(c.mood_palette)))
+            await coordinator.async_execute_controller_command(
+                initialize, skip_disconnect=True, read_positions_after_operation=False,
+            )
+            old_floor = asdict(coordinator.vibradorm_app_session_intent.floor)
+            old_mood = dict(coordinator.vibradorm_app_session_intent.mood)
+            expected_floor, expected_mood = dict(old_floor), dict(old_mood)
+            if outcome == "sent":
+                if action == "level":
+                    expected_floor["level"] = 4
+                elif action in ("off", "toggle"):
+                    expected_floor.update(level=0, default_level=3)
+                else:
+                    key, value = {
+                        "palette": ("palette", list(controller.mood_palette)[1]),
+                        "color": ("color", "#123456"),
+                        "effect": ("effect", controller.profile.mood_effects[1]),
+                        "speed": ("speed", 3),
+                    }[action]
+                    expected_mood[key] = value
+                    if key == "color":
+                        expected_mood.pop("palette", None)
+            client.write_gatt_char.reset_mock()
+            client.write_gatt_char.side_effect = write
+            if outcome == "unsent":
+                await controller._ble_lock.acquire()
+                locked = True
+            running = asyncio.create_task(coordinator.async_execute_controller_command(
+                command, skip_disconnect=True, read_positions_after_operation=False,
+            ))
+            await asyncio.wait_for(entered.wait(), 1)
+            if outcome != "unsent":
+                await asyncio.wait_for(issued.wait(), 1)
+            with patch.object(coordinator.command_scheduler, "_cancel_matching", side_effect=observe_cancel):
+                unload = (
+                    coordinator.async_shutdown() if lifecycle == "shutdown" else
+                    hass.config_entries.async_unload(entry.entry_id) if lifecycle == "unload" else
+                    hass.config_entries.async_reload(entry.entry_id)
+                )
+                shutdown = asyncio.create_task(unload)
+                await asyncio.wait_for(invalidated.wait(), 1)
+                assert asdict(coordinator.vibradorm_app_session_intent.floor) == old_floor
+                assert coordinator.vibradorm_app_session_intent.mood == old_mood
+                if locked:
+                    controller._ble_lock.release()
+                    locked = False
+                else:
+                    assert not shutdown.done()
+                finish.set()
+                await asyncio.wait_for(shutdown, 1)
+            result, = await asyncio.gather(running, return_exceptions=True)
+            if outcome == "failed":
+                assert isinstance(result, OSError)
+            else:
+                assert result is None  # The public scheduler retires shutdown commands normally.
+            await hass.async_block_till_done()
+            assert setup.await_count == int(lifecycle == "reload")
+            if lifecycle != "shutdown":
+                # A previously queued listener can also arrive after unload.
+                await _async_update_listener(hass, entry)
+                await hass.async_block_till_done()
+                assert setup.await_count == int(lifecycle == "reload")
+        assert client.write_gatt_char.await_count == (0 if outcome == "unsent" else 1)
+        rebuilt_runtime = AdjustableBedCoordinator(hass, entry)
+        rebuilt = await create_controller(rebuilt_runtime, const.BED_TYPE_VIBRADORM_APP, None, client)
+        assert isinstance(rebuilt, VibradormAppController)
+        assert asdict(rebuilt_runtime.vibradorm_app_session_intent.floor) == expected_floor
+        assert rebuilt.protocol_diagnostics["mood_intent"] == expected_mood
+        if action in ("off", "toggle") and outcome == "sent":
+            assert entry.data[const.CONF_VIBRADORM_FLOOR_DEFAULT] == 3
+    finally:
+        finish.set()
+        if locked:
+            controller._ble_lock.release()
+        await asyncio.gather(*(task for task in (running, shutdown) if task is not None), return_exceptions=True)
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("remote,action,outcome", [
+    (remote, action, "sent")
+    for remote in ("02", "03")
+    for action in ("level", "off", "toggle", "palette", "color", "effect", "speed")
+] + [("03", action, outcome)
+     for action in ("level", "palette") for outcome in ("failed", "unsent")])
+async def test_unload_retains_only_delivered_froli_light_settings(hass, remote, action, outcome):
+    await _exercise_froli_light_unload(hass, remote, action, outcome)
+
+
+@pytest.mark.parametrize("lifecycle", ["unload", "reload"])
+@pytest.mark.parametrize("remote", ["02", "03"])
+@pytest.mark.parametrize("action", ["off", "toggle"])
+async def test_delivered_froli_off_does_not_restart_a_home_assistant_unload(hass, lifecycle, remote, action):
+    await _exercise_froli_light_unload(hass, remote, action, "sent", lifecycle=lifecycle)

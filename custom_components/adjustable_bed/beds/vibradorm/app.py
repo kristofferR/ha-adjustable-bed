@@ -1251,23 +1251,33 @@ class VibradormAppController(BedController):
             return
         if toggle:
             self._consume_toggle()
+        previous = self._floor_level
         if not self.profile.nordic_transport:
             self._floor_level = level
         raw = level if self.profile.light_extension else level * 32 if level * 32 <= 255 else (
             self.profile.floor_overflow
         )
         timer = self._timer_minutes if self._timer_enabled else 0
-        if self.profile.basic and not self.profile.light_extension:
-            await self._write(codec.LIGHT_CHAR_UUID, codec.light(raw, timer))
+        basic_light = self.profile.basic and not self.profile.light_extension
+        if basic_light:
+            uuid, packet = codec.LIGHT_CHAR_UUID, codec.light(raw, timer)
         else:
             extended = not self.profile.basic and self.profile.light_extension
+            uuid = codec.CBI_CHAR_UUID
             packet = self._header(FLOOR | EXTENSION if extended else FLOOR, bytes((raw, timer)))
             if self._coordinator.cancel_command.is_set():
                 return
-            await self._write(codec.CBI_CHAR_UUID, packet, advance_at_execution=True)
-        if self.profile.nordic_transport:
-            self._floor_level = level
-        self._publish_floor()
+
+        def commit(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:
+                if self.profile.nordic_transport:
+                    self._floor_level = level
+                if self.profile.app_profile == "froli" and not level and previous:
+                    self._floor_default = previous
+                self._publish_floor()
+
+        with delivered(commit):
+            await self._write(uuid, packet, advance_at_execution=not basic_light)
 
     async def set_light_level(self, level: int) -> None:
         level = _integer(level, 1, self.light_level_max, "Floor-light level")
@@ -1307,15 +1317,20 @@ class VibradormAppController(BedController):
         if not self.profile.nordic_transport:
             self._mood_intent[key] = value
         word = MOOD if self.profile.basic else MOOD | EXTENSION
-        await self._write(codec.CBI_CHAR_UUID, self._header(word, parameters))
-        self._mood_intent[key] = value
-        if key == "color":
-            self._mood_intent.pop("palette", None)
-            self.forward_controller_state_updates(MOOD_PALETTE_OPTION(None))
-        else:
-            if key == "palette":
-                self._mood_intent.pop("color", None)
-            self.forward_controller_state_updates(_mood_update(key, value))
+
+        def commit(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:
+                self._mood_intent[key] = value
+                if key == "color":
+                    self._mood_intent.pop("palette", None)
+                    self.forward_controller_state_updates(MOOD_PALETTE_OPTION(None))
+                else:
+                    if key == "palette":
+                        self._mood_intent.pop("color", None)
+                    self.forward_controller_state_updates(_mood_update(key, value))
+
+        with delivered(commit):
+            await self._write(codec.CBI_CHAR_UUID, self._header(word, parameters))
 
     @property
     def mood_palette(self) -> dict[str, tuple[int, int, int]]:
