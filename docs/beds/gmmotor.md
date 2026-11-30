@@ -30,7 +30,7 @@
 | Alarms | Countdown or repeating alarms, by product; appear once the bed answers a clock request | None | None |
 | Anti-snore Settings | HNRN, HQRN, HSRN, HURN, M7RN, MJRN | None | ❌ |
 | Sleep Monitoring | `sleep_name` request on products with sleep monitoring | None | **Live sleep data** switch; heart rate, breathing rate, in bed, snoring and body movement; on SXB also settings, day and month reports and clock |
-| Paired Beds | Two addresses each keep their own product and side; one address offers the sides its product has | Separate devices | Separate devices |
+| Paired Beds | Two addresses each keep their own product and side, and the Dual Bed offers the controls both share, except saves; one address offers the sides its product has | Separate devices | Separate devices |
 | Firmware updates, cloud and bed Wi-Fi | ❌ | ❌ | ❌ |
 
 ## Protocol Details
