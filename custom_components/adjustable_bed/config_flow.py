@@ -166,6 +166,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BOBPOWERBASE,
+    BED_TYPE_CALMA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFYDS,
@@ -200,6 +201,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
     BED_TYPE_LOGICDATA_AIR_PUMP,
+    BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_REMOTE,
@@ -207,6 +209,7 @@ from .const import (
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTIONFLEX,
     BED_TYPE_MOTOMOTION,
+    BED_TYPE_MOVITA,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_OCTO,
@@ -465,6 +468,7 @@ _NAME_ONLY_CONFIDENCE = 0.3
 _EXPLICIT_APP_HINTS = frozenset(
     {
         "ar_connect",
+        BED_TYPE_CALMA,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
      BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
      BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_VINDO, BED_TYPE_AMBIENT, "silksnow", BED_TYPE_MOTIONFLEX}
@@ -1520,6 +1524,7 @@ def _motor_count_options(
         return [2, 3, 4, 5]
     if bed_type in {
         *OKIN_BEDDING_APP_BED_TYPES,
+        BED_TYPE_MINAMOTO,
         BED_TYPE_SIMMONS,
         BED_TYPE_VINDO,
         BED_TYPE_CUSTOMATIC_CLARITY,
@@ -2470,8 +2475,10 @@ class CapabilityReport:
     comfort_bed_transport_valid: bool | None = None
     flexx_motion_transport_valid: bool | None = None
     langjue_receiver_valid: bool | None = None
+    movita_transport_valid: bool | None = None
     mattresspoint_uart_valid: bool | None = None
     sleeptime_uart_valid: bool | None = None
+    calma_uart_valid: bool | None = None
     ambient_transport_valid: bool | None = None
     vindo_transport_valid: bool | None = None
     sven_transport_valid: bool | None = None
@@ -2811,7 +2818,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     @property
     def _migration_requires_check(self) -> bool:
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
-        if staged is not None and staged.get(CONF_BED_TYPE) in (BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_LANGJUE, "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion"):
+        if staged is not None and staged.get(CONF_BED_TYPE) in (
+            BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
+            "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
+        ):
             return True
         if self._migration_family is None:
             return False
@@ -2820,6 +2830,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_endpoint_check(self, client: BleakClient, data: dict[str, Any]) -> None:
         """Run the staged route's family check on the candidate link."""
         self._migration_preview = {}
+        if data.get(CONF_BED_TYPE) == BED_TYPE_CALMA:
+            from .beds.uart_roles import gatt_roles
+            from .errors import BedNotConnectedError
+
+            if gatt_roles(client.services) is None:
+                raise BedNotConnectedError("calma_gatt")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_MOVITA:
+            from .profiles.movita import resolve_write
+
+            resolve_write(client.services)
+            return
+
         if data.get(CONF_BED_TYPE) == "flexx_motion":
             from .beds.dreamsense.flexx_motion import select_link as select_flexx_link
 
@@ -2860,6 +2883,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
     async def _async_import_endpoint_check(self, data: Mapping[str, Any]) -> None:
         """Import what the staged route's family check reads, off the event loop."""
+        if data.get(CONF_BED_TYPE) == BED_TYPE_CALMA:
+            await async_import_modules(self.hass, "beds.uart_roles")
         if data.get(CONF_BED_TYPE) == "flexx_motion":
             await async_import_modules(self.hass, "beds.dreamsense.flexx_motion")
         if data.get(CONF_BED_TYPE) == "easyctrl":
@@ -6930,6 +6955,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_motion_transport_valid is False)
             or report.langjue_receiver_valid is False
+            or report.movita_transport_valid is False
             or (
                 self._migration is not None
                 and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_LANGJUE
@@ -6938,6 +6964,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.easyctrl_transport_valid is False
             or report.mattresspoint_uart_valid is False
             or report.sleeptime_uart_valid is False
+            or report.calma_uart_valid is False
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AMBIENT
                 and report.ambient_transport_valid is not True
@@ -7193,7 +7220,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if bed_type == BED_TYPE_STARCODE_ABM5_4
                             else _PROBE_TIMEOUT_SECONDS
                         ),
-                        use_services_cache=bed_type not in ("topcare", BED_TYPE_AMBIENT, BED_TYPE_FURNIMOVE, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_VINDO),
+                        use_services_cache=bed_type not in (
+                            "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
+                            BED_TYPE_COMFORT_BED, BED_TYPE_FURNIMOVE, BED_TYPE_VINDO,
+                        ),
                     )
                     if client_tracker is not None:
                         # Registered before anything else can fail or be
@@ -7239,6 +7269,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         from .beds.serenity.controller import require_app_roles
 
                         require_app_roles(client, "restful")
+                    if bed_type == BED_TYPE_CALMA and report.connected and client.is_connected:
+                        await async_import_modules(self.hass, "beds.uart_roles")
+                        from .beds.uart_roles import gatt_roles
+                        from .errors import BedNotConnectedError
+
+                        if (service_table := client.services) and len(list(service_table)):
+                            report.calma_uart_valid = gatt_roles(service_table) is not None
+                            if not report.calma_uart_valid:
+                                report.error = str(BedNotConnectedError("calma_gatt"))
+                                return report
                     if migration_check is not None:
                         migration_check(client)
                     service_table = client.services
@@ -7405,6 +7445,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
                             if not report.starcode_transport_valid:
                                 report.error = f"Selected app transport {selected_transport} is missing required GATT roles"
+                    if bed_type == BED_TYPE_MOVITA:
+                        from .profiles.movita import resolve_write
+
+                        try:
+                            resolve_write(client.services)
+                        except BleakError as err:
+                            report.movita_transport_valid = False
+                            report.error = str(err)
+                            return report
+                        report.movita_transport_valid = True
                     if bed_type == BED_TYPE_LANGJUE:
                         await async_import_modules(self.hass, "beds.langjue")
                         from .beds.langjue import resolve_gatt
@@ -7564,6 +7614,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(await line("check_mattresspoint_uart_missing"))
         if report.sleeptime_uart_valid is False:
             lines.append(await line("check_sleeptime_uart_missing"))
+        if report.movita_transport_valid is False:
+            lines.append(await line("check_transport_missing"))
         if report.truemotion_transport_valid is False:
             lines.append(await line("check_truemotion_transport_missing"))
         if report.topcare_transport_valid is False:
@@ -7657,6 +7709,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             assert profile is not None
             return self._show_profile_questions(profile, self._manual_data, {CONF_PROTOCOL_VARIANT: "alya_layout_invalid"})
 
+        if report.calma_uart_valid is False:
+            return self.async_abort(reason="calma_receiver_mismatch")
+
         if report.ambient_transport_valid is False:
             return self.async_abort(reason="ambient_receiver_mismatch")
 
@@ -7736,12 +7791,25 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 profile, self._manual_data, {CONF_PROTOCOL_VARIANT: report.dorsal_endpoint_error}
             )
 
+        transport_mismatch = any(valid is False for valid in (
+            report.movita_transport_valid,
+            report.sven_transport_valid,
+            report.easyctrl_transport_valid,
+            report.roewa_profile_valid,
+            report.konfurt_transport_valid,
+            report.atlas_lift_transport_valid,
+            report.topcare_transport_valid,
+            report.comfort_bed_transport_valid,
+            report.flexx_motion_transport_valid,
+            report.kingkoil_transport_valid,
+            report.scott_living_transport_valid,
+        ))
         if user_input is not None and self._verify_form_shown:
             if user_input.get("action") == "retry":
                 self._verify_form_shown = False
                 self._async_start_probe_operation()
                 return await self.async_step_setup_progress()
-            if (((report.sven_transport_valid is False or report.easyctrl_transport_valid is False or report.roewa_profile_valid is False or report.konfurt_transport_valid is False or report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_motion_transport_valid is False) or report.kingkoil_transport_valid is False or report.scott_living_transport_valid is False) and user_input.get("action") == "change_app":
+            if transport_mismatch and user_input.get("action") == "change_app":
                 self._verify_form_shown = False
                 self._operation = None
                 if self._discovery_info is None:
@@ -7750,13 +7818,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if (
             user_input is not None
             and self._verify_form_shown
-            and ((report.atlas_lift_transport_valid is not False and report.topcare_transport_valid is not False) and report.comfort_bed_transport_valid is not False and report.flexx_motion_transport_valid is not False)
-            and report.sven_transport_valid is not False
-            and report.easyctrl_transport_valid is not False
-            and report.roewa_profile_valid is not False
-            and report.konfurt_transport_valid is not False
-            and report.kingkoil_transport_valid is not False
-            and report.scott_living_transport_valid is not False
+            and not transport_mismatch
         ):
             if report.mattresspoint_uart_valid is False:
                 self._verify_form_shown = False
@@ -7811,7 +7873,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return self.async_show_form(step_id="retry_roomi_receiver")
 
         schema: dict[vol.Marker, Any] = {}
-        if ((report.sven_transport_valid is False or report.easyctrl_transport_valid is False or report.roewa_profile_valid is False or report.konfurt_transport_valid is False or report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_motion_transport_valid is False) or report.kingkoil_transport_valid is False or report.scott_living_transport_valid is False:
+        if transport_mismatch:
             schema[vol.Required("action", default="retry")] = SelectSelector(
                 SelectSelectorConfig(
                     options=["retry", "change_app"],

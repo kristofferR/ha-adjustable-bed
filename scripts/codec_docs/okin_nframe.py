@@ -20,9 +20,11 @@ from custom_components.adjustable_bed.const import (
     OKIMAT_VARIANTS,
 )
 from custom_components.adjustable_bed.profiles import (
+    calma,
     customatic_demo,
     leva,
     mattresspoint,
+    minamoto,
     rize_home,
     shuda,
     simmons_blue,
@@ -933,6 +935,26 @@ def render_shuda_controls() -> str:
     )
 
 
+def render_minamoto() -> str:
+    """Render Minamoto's two explicit position and diagnostic routes."""
+    controls = [
+        (
+            action.replace("_", " ").capitalize(),
+            _hex(minamoto.control_frame("p1", action)),
+            _hex(minamoto.control_frame("p2", action)),
+        )
+        for action in (*minamoto.CONTROL_WORDS, "memory_2")
+    ]
+    queries = [
+        (route.upper(), ", ".join(_hex(frame) for frame in minamoto.query_frames(route)))
+        for route in minamoto.MEMORY_2
+    ]
+    return _block(
+        _table(("Control", "P1", "P2"), controls),
+        _table(("Route", "Alarm list query"), queries),
+    )
+
+
 def render_simmons_blue() -> str:
     from datetime import datetime
 
@@ -1015,7 +1037,16 @@ def render_jobs_settings() -> str:
     return _block(_table(("Setting", "Action (recurring daily at 08:00)", "Frame"), rows))
 
 
+def render_calma() -> str:
+    labels = ("Extend motor 1", "Retract motor 1", "Extend motor 2", "Retract motor 2", "STOP")
+    rows = [(label, _hex(okin_codec.frame40(key))) for label, key in zip(
+        labels, (*calma.MOVEMENT.values(), calma.STOP), strict=True
+    )]
+    return _block(_table(("Control", "Okin N-frame"), rows))
+
+
 BLOCKS: list[Block] = [
+    (GUIDE, "calma-controls", render_calma),
     (GUIDE, "roewa-controls", render_roewa),
     (GUIDE, "leva-routes", render_leva_routes),
     (GUIDE, "leva-controls", render_leva_controls),
@@ -1032,6 +1063,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "apex-controls", render_apex),
     (GUIDE, "n32-session", render_n32_session),
     (GUIDE, "shuda-controls", render_shuda_controls),
+    (GUIDE, "minamoto-controls", render_minamoto),
     (GUIDE, "simmons-blue", render_simmons_blue),
     (GUIDE, "adjustable-bed-commands", render_adjustable_bed),
     (GUIDE, "resident-session", render_resident_session),

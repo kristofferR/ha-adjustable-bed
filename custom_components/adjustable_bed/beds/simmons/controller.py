@@ -46,15 +46,10 @@ from ..entity_specs import (
     MotorCommandCallable,
     MotorControlSpec,
 )
+from ..okin_dual_route import timed_release, uart_roles
 from .protocol import (
     ALARM_MODES,
-    FFE0_SERVICE,
-    FFE4_NOTIFY,
-    FFE5_SERVICE,
-    FFE9_WRITE,
     INCLINED_ACTIONS,
-    NUS_NOTIFY,
-    NUS_SERVICE,
     NUS_WRITE,
     P1_ALARM_HEADER,
     AlarmMode,
@@ -382,20 +377,7 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
         client = self.client
         if client is None:
             raise ConnectionError("SIMMONS is not connected")
-        write = notify = None
-        # The app keeps iterating, so the last matching role of each kind wins.
-        for service in client.services or ():
-            service_uuid = service.uuid.lower()
-            for char in service.characteristics:
-                char_uuid = char.uuid.lower()
-                if service_uuid == NUS_SERVICE and char_uuid == NUS_WRITE:
-                    write = char
-                elif service_uuid == NUS_SERVICE and char_uuid == NUS_NOTIFY:
-                    notify = char
-                elif service_uuid == FFE5_SERVICE and char_uuid == FFE9_WRITE:
-                    write = char
-                elif service_uuid == FFE0_SERVICE and char_uuid == FFE4_NOTIFY:
-                    notify = char
+        write, notify = uart_roles(client.services or ())
         if write is None or notify is None:
             # The app disconnects unless both roles exist.
             raise ValueError("SIMMONS requires Nordic UART or FFE5/FFE9 plus FFE0/FFE4 roles")
@@ -464,36 +446,12 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
             for index in range(hold.releases)
         ]
 
-        async def release() -> None:
-            failure: Exception | None = None
-            loop = asyncio.get_running_loop()
-            started = loop.time()
-            for offset in offsets:
-                await asyncio.sleep(max(0, started + offset - loop.time()))
-                try:
-                    await self.write_command(
-                        control_frame(self._protocol, "stop"), cancel_event=asyncio.Event()
-                    )
-                except Exception as error:
-                    failure = failure or error
-            if failure is not None:
-                raise failure
+        async def send_stop() -> None:
+            await self.write_command(
+                control_frame(self._protocol, "stop"), cancel_event=asyncio.Event()
+            )
 
-        task = asyncio.create_task(release())
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-            except Exception:
-                break
-        if cancelled:
-            # The caller's cancellation wins; still retrieve a STOP failure.
-            if not task.cancelled():
-                task.exception()
-            raise asyncio.CancelledError
-        task.result()
+        await timed_release(offsets, send_stop)
 
     async def _move(self, action: str) -> None:
         count, delay = self.motor_pulse_settings()

@@ -173,6 +173,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "ABF03"
     if bed_type == "mattresspoint":
         return "BOX2422"
+    if bed_type == const.BED_TYPE_MINAMOTO:
+        return "p1"
     if bed_type == "dreamsense":
         return "blue"
     if bed_type == "saatva":
@@ -191,6 +193,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "JERN"
     if bed_type == const.BED_TYPE_RESTONIC:
         return "box15"
+    if bed_type == const.BED_TYPE_MOVITA:
+        return "2"
     if bed_type == "softide":
         return "3"
     if bed_type == "ergosportive":

@@ -17,18 +17,31 @@ from typing import Final, Literal
 from ...codec import keeson, okin_nframe
 from ...profiles.okin_nframe import SIMMONS_PROFILES
 
+# Re-export the shared UART roles for existing callers.
+from ..okin_dual_route import (
+    FFE0_SERVICE as FFE0_SERVICE,
+)
+from ..okin_dual_route import (
+    FFE4_NOTIFY as FFE4_NOTIFY,
+)
+from ..okin_dual_route import (
+    FFE5_SERVICE as FFE5_SERVICE,
+)
+from ..okin_dual_route import (
+    FFE9_WRITE as FFE9_WRITE,
+)
+from ..okin_dual_route import (
+    NUS_NOTIFY as NUS_NOTIFY,
+)
+from ..okin_dual_route import (
+    NUS_SERVICE as NUS_SERVICE,
+)
+from ..okin_dual_route import (
+    NUS_WRITE as NUS_WRITE,
+)
+
 Protocol = Literal["okin", "smartbed"]
 AlarmMode = Literal["custom_mode", "flat", "anti_snore"]
-
-# GATT roles. The app compares upper-cased UUID strings and keeps scanning, so
-# the last matching write and notify roles win independently of the protocol.
-NUS_SERVICE: Final = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
-NUS_WRITE: Final = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
-NUS_NOTIFY: Final = "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
-FFE5_SERVICE: Final = "0000ffe5-0000-1000-8000-00805f9b34fb"
-FFE9_WRITE: Final = "0000ffe9-0000-1000-8000-00805f9b34fb"
-FFE0_SERVICE: Final = "0000ffe0-0000-1000-8000-00805f9b34fb"
-FFE4_NOTIFY: Final = "0000ffe4-0000-1000-8000-00805f9b34fb"
 
 # The inclined builders never check the protocol: they always emit the
 # SmartBed frame, even when the OKIN response write mode is selected.

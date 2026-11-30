@@ -57,6 +57,7 @@ from .const import (
     BED_TYPE_LINAK,
     BED_TYPE_MLILY,
     BED_TYPE_MOTOMOTION,
+    BED_TYPE_MOVITA,
     BED_TYPE_SLEEP_NUMBER,
     CONF_BED_TYPE,
     CONF_PAIR_ID,
@@ -631,12 +632,22 @@ class PairedBedCoordinator:
             controller = child.controller
             if (
                 not isinstance(child, SingleAddressSideCoordinator)
-                and child in self._admission.active_children
-                and child.is_connected
-                and controller is not None
-                and controller.sequential_stop_on_current_link is True
-                and (active := child.command_scheduler.active) is not None
-                and not active.future.done()
+                and (
+                    (child.bed_type == BED_TYPE_MOVITA and child.is_connected)
+                    or (
+                        child in self._admission.active_children
+                        and (
+                            child.bed_type == BED_TYPE_MOVITA
+                            or (
+                                child.is_connected
+                                and controller is not None
+                                and controller.sequential_stop_on_current_link is True
+                            )
+                        )
+                        and (active := child.command_scheduler.active) is not None
+                        and not active.future.done()
+                    )
+                )
             ):
                 try:
                     tasks[side] = child.admit_stop_command(current_link_only=True, resources=resources)

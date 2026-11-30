@@ -56,6 +56,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BF,
+    BED_TYPE_CALMA,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
@@ -105,12 +106,14 @@ from .const import (
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
+    BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
+    BED_TYPE_MOVITA,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_OCTO,
@@ -120,6 +123,7 @@ from .const import (
     BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
@@ -412,6 +416,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "hush_sleep_sxb": GENERIC_FIELDS,
     BED_TYPE_RESTONIC: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "konfurt": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
+    "ergoguest": _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     "ergosportive": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "softide": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "kingkoil": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -429,6 +434,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "majestichome": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_OKIMIKI: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_LIKIMIO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    "progressive_sleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "flexx_motion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "awmotion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -461,6 +467,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     | _ALWAYS_MASSAGE
     | {CONF_DISABLE_ANGLE_SENSING, CONF_PROTOCOL_VARIANT},
     BED_TYPE_ZSERIES: _FIXED_LAYOUT,
+    BED_TYPE_MINAMOTO: _FIXED_LAYOUT | {CONF_MOTOR_PULSE_COUNT, CONF_HAS_MASSAGE},
     BED_TYPE_SIMMONS: _FIXED_LAYOUT,
     **dict.fromkeys(RICHMAT_MH_BED_TYPES, _FIXED_LAYOUT),
     "richmat_sleep_receiver": _FIXED_LAYOUT,
@@ -2583,6 +2590,19 @@ def _dunlopillo_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
             CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: REFRESH_MS}
 
 
+def _movita_choices(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.movita import LAYOUTS
+
+    return LAYOUTS
+
+
+def _movita_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    layout = data.get(CONF_PROTOCOL_VARIANT)
+    if not isinstance(layout, str) or layout not in _movita_choices(data):
+        return {}
+    return {CONF_MOTOR_COUNT: int(layout)}
+
+
 def _dynasty_base_a_choices(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.dynasty_base_a import CHOICES
 
@@ -2774,6 +2794,10 @@ def _linx_errors(data: Mapping[str, Any]) -> dict[str, str]:
         except (ValueError, UnicodeError):
             errors[CONF_BLE_DEVICE_NAME] = "invalid_selection"
     return errors
+
+
+def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    return jiecang_profiles.A80_MODELS
 
 
 def _leva_models(_data: Mapping[str, Any]) -> dict[str, str]:
@@ -3769,6 +3793,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=_dynasty_base_a_settings,
     ),
     BED_TYPE_JUNASLEEP: _asking(BED_TYPE_JUNASLEEP, questions=(Question(CONF_PROTOCOL_VARIANT, _junasleep_choices),), derive=_junasleep_settings),
+    BED_TYPE_MOVITA: _asking(
+        BED_TYPE_MOVITA,
+        questions=(Question(CONF_PROTOCOL_VARIANT, _movita_choices),),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        derive=_movita_settings,
+        imports=("profiles.movita",),
+    ),
     BED_TYPE_SOMOS: _asking(
         BED_TYPE_SOMOS,
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_SOMOS)),),
@@ -4408,6 +4445,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, AMBIENT_LAYOUTS),),
         title=lambda _data: "M3 Ambient",
     ),
+    BED_TYPE_PROGRESSIVE_SLEEP: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 200,
+        },
+        questions=(Question(CONF_PRODUCT_TYPE, _a80_models),),
+        validate=lambda data: (
+            {} if data.get(CONF_PRODUCT_TYPE) in jiecang_profiles.A80_MODELS
+            else {CONF_PRODUCT_TYPE: "invalid_variant_for_bed_type"}
+        ),
+        derive=lambda data: {CONF_MOTOR_COUNT: 3 if data.get(CONF_PRODUCT_TYPE) == "elite" else 2},
+    ),
     BED_TYPE_DREAMOTION_SMART: SetupProfile(
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: False,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_PROTOCOL_VARIANT: "auto",
@@ -4493,6 +4544,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_PROTOCOL_VARIANT: "auto",
             CONF_MOTOR_PULSE_DELAY_MS: 300,
+        },
+    ),
+    BED_TYPE_CALMA: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 4,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
     ),
     BED_TYPE_SLEEPTIME: SetupProfile(

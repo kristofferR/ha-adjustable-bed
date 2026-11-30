@@ -647,6 +647,8 @@ class CommandContext:
     # caller resumes and signals cancel_event.
     caller_is_cancelling: Callable[[], bool] | None = field(default=None, repr=False)
     cancel_generation: int = 0
+    cancellation_started_at: float | None = field(default=None, init=False)
+    """Monotonic time when the command first ended, before any in-flight I/O settled."""
     _cancel_changed: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
     # Frames this operation handed to the bed, and frames a cancellation
     # stopped it from sending; together they say what reached the bed.
@@ -655,6 +657,15 @@ class CommandContext:
 
     def request_cancel(self, outcome: CommandOutcome) -> None:
         """Distinguish repeated cancellations of this exact resource admission."""
+        if self.cancellation_started_at is None:
+            now = asyncio.get_running_loop().time()
+            deadline = self.hold_deadline
+            # A late expiry callback must not move the release deadline.
+            self.cancellation_started_at = (
+                min(now, deadline)
+                if deadline is not None and not self.bounded_after_lease
+                else now
+            )
         self.cancel_generation += 1
         self.cancel_reason = outcome
         self.cancel_event.set()

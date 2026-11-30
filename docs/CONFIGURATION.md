@@ -392,6 +392,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Alya Smart Furnishing app (choose BLE type and motor layout) | `alya` | 10 | 300 ms |
 | AMINACH Platinum | `aminach` | 10 | 170 ms |
 | AVEK Ergo System | `avek` | 10 | 90 ms |
+| Calma / 까르마 app | `calma` | 4 | 100 ms |
 | Comfort Enhancements app | `comfort_enhancements` | 5 | 200 ms |
 | Comfort Smart Bed app (Langjue) | `langjue` | 2 | 500 ms |
 | Cosyworld Smart Control | `cosyworld` | 3 | 350 ms |
@@ -425,6 +426,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Okin receiver (13 and 15 series) | `okin_ffe` | 7 | 150 ms |
 | Okin receiver (older ORE remotes) | `okin_ore` | 1 | 300 ms |
 | Okin receiver (Sealy Posturematic and DewertOkin Star beds) | `okin_cb35` | 3 | 300 ms |
+| Progressive Sleep (Drift A80) | `progressive_sleep` | 4 | 200 ms |
 | Resident Adjustable Base app | `resident` | 4 | 300 ms |
 | Restonic app (Prime / Lombar / Infinity) | `restonic` | 10 | 200 ms |
 | Richmat / RMControl app | `richmat` | 7 | 150 ms |

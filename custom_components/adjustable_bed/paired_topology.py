@@ -1073,6 +1073,19 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                                 errors[side] = error
                     if errors:
                         stop_errors = await stop_linked_children()
+                        if any(
+                            not isinstance(error, PreparedCommandInvalidated)
+                            for error in errors.values()
+                        ):
+                            # STOP settles in-flight writes that can still fail.
+                            settled = await asyncio.gather(
+                                *result_tasks.values(), return_exceptions=True
+                            )
+                            for side, result in zip(result_tasks, settled, strict=True):
+                                if isinstance(result, Exception) and not isinstance(
+                                    result, PreparedCommandInvalidated
+                                ):
+                                    errors.setdefault(side, result)
                         raise PairedSideError(action, merge_stop_errors(errors, stop_errors))
 
                     if expected_invalidations:
@@ -1368,10 +1381,13 @@ class SequentialTwoLinkTopology(PairTopology):
                     # Cancelling the child TASKS is not the same as a STOP write,
                     # so explicitly STOP the still-connected side(s) before
                     # propagating — otherwise a motor can be left running.
-                    # stop_children targets connected sides; each controller
-                    # owns its release on a captured session. It never raises
-                    # and we re-raise cancellation, so this is best-effort cleanup.
-                    await self._pair._stop_children(targets)
+                    # Session-bound controllers already settled their own
+                    # release before disconnect. Other sides may need a fallback.
+                    await self._pair._stop_children([
+                        (side, child) for side, child in targets
+                        if (controller := child.capability_controller) is None
+                        or not controller.paired_abort_requires_registered_stop
+                    ])
                     raise
             finally:
                 self._cycle = None
