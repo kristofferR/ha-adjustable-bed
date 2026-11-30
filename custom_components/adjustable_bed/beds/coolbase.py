@@ -220,6 +220,8 @@ class CoolBaseController(ProfileExecution[keeson_profiles.KeesonProfile], BedCon
                 translation_key=f"coolbase_{action}",
                 cancel_movement=cancel_movement,
                 card=CARD_MASSAGE if "massage" in action else CARD_UTILITY,
+                # A side's fan belongs to one half of this base.
+                combine_sides=action not in ("left_fan", "right_fan"),
             )
             for action, icon, value, cancel_movement in actions
         )

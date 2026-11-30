@@ -1089,6 +1089,8 @@ class SmartBedController(BedController):
                                 f"massage_{control}_{direction}",
                                 release_delay_ms=self.profile.release_ms,
                             ),
+                            # Each massager sits on one side of this headboard.
+                            combine_sides=False,
                         )
                     )
         if self.alarm_capability is not None:

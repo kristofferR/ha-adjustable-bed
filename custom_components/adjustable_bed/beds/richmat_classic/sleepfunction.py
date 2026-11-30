@@ -695,6 +695,8 @@ class SleepFunctionController(ResourceBedController):
                                 ),
                                 requires_confirmation=spec.requires_confirmation
                                 or spec.card.role is CardRole.SAVE,
+                                # A Left or Right control moves one half of this bed.
+                                combine_sides=suffix not in (" Left", " Right"),
                             )
                         if (
                             spec is not None

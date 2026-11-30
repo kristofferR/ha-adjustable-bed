@@ -216,7 +216,6 @@ class SmartBaseController(AtlasLiftController):
                 translation_placeholders={"preset": "Zero gravity"},
                 requires_confirmation=True,
                 card=CARD_PRESET_SAVE,
-                combine_sides=True,
             ),
             ControllerButtonSpec(
                 "smart_base_light_toggle",
@@ -224,7 +223,6 @@ class SmartBaseController(AtlasLiftController):
                 lambda c: c.lights_toggle(),
                 translation_key="lights_toggle",
                 card=CARD_LIGHT_TOGGLE,
-                combine_sides=True,
             ),
             ControllerButtonSpec(
                 "smart_base_query",

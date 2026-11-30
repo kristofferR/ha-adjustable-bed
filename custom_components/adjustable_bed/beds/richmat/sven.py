@@ -566,7 +566,6 @@ class SvenController(FixedRichmatAppController):
                 lambda c: c.massage_head_toggle(),
                 translation_key="sven_head_massage",
                 card=CARD_MASSAGE,
-                combine_sides=True,
             ),
             ControllerButtonSpec(
                 "sven_foot_massage",
@@ -574,7 +573,6 @@ class SvenController(FixedRichmatAppController):
                 lambda c: c.massage_foot_toggle(),
                 translation_key="sven_foot_massage",
                 card=CARD_MASSAGE,
-                combine_sides=True,
             ),
             *tuple(
                 ControllerButtonSpec(

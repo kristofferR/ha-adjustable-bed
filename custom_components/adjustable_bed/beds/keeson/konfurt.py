@@ -375,7 +375,7 @@ class KonfurtController(KeesonController):
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs = [ControllerButtonSpec(
-            f"konfurt_{key}", name, _press(key), translation_key=f"konfurt_{key}", card=card, combine_sides=True,
+            f"konfurt_{key}", name, _press(key), translation_key=f"konfurt_{key}", card=card,
             hold=ControllerHoldSpec(key),
         ) for key, name, card in (
             ("massage", "Toggle massage", CARD_MASSAGE),
@@ -388,7 +388,7 @@ class KonfurtController(KeesonController):
             await cast(KonfurtController, controller).query_alarm()
         specs.append(ControllerButtonSpec("konfurt_query_alarm", "Refresh bed alarm", query,
                                          translation_key="konfurt_query_alarm", card=CARD_UTILITY,
-                                         diagnostic=True, combine_sides=True))
+                                         diagnostic=True))
         return tuple(specs)
 
     @property

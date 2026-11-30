@@ -597,6 +597,8 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
                         ).preset(key, flat=flat),
                         kind=Kind.PRESET if self.profile.split and name == "memory" else None,
                         invalidates_position=True,
+                        # A split model's preset moves one half of this bed.
+                        combine_sides=not side,
                     )
                 )
                 if (name, key) in self.profile.memories:

@@ -359,7 +359,6 @@ class ComfortBedController(AtlasLiftController):
                 translation_placeholders={"preset": key.replace("_", " ")},
                 card=CARD_PRESET_SAVE,
                 requires_confirmation=True,
-                combine_sides=True,
             )
             for key, code in SAVES.items()
         )
@@ -370,7 +369,6 @@ class ComfortBedController(AtlasLiftController):
                 key.replace("_", " ").capitalize(),
                 partial(invoke, code=PROFILE.codes[key]),
                 kind=Kind.MASSAGE,
-                combine_sides=True,
             )
             for key in (
                 "massage_head_up",

@@ -902,7 +902,9 @@ back to switching between the receivers one at a time for that runtime.
 The wizard checks protocol and motor-layout compatibility. Some controllers need
 a successful connection first to discover their capabilities. One-motor OCTO
 TV/bed lifts remain standalone. Combined controls use capabilities shared by both
-sides; side-specific controls retain each side's own features.
+sides; side-specific controls retain each side's own features. For two receivers,
+they include each app button both sides have, except buttons that ask for
+confirmation and controls for one half of a receiver.
 
 For two receivers, open **Configure > Change left side settings** or
 **Change right side settings** to adjust its adapter, Bluetooth connection, Movement per tap and its own app's
