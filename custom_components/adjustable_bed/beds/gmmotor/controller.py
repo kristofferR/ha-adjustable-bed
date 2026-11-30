@@ -281,8 +281,6 @@ class GmmotorController(BedController, GmmotorActions):
                     lambda ctrl, c=control, d=duration: ctrl.hold_control(c, d),
                     kind=Kind.SAVE if saves else None,
                     hold=ControllerHoldSpec(control, 100, 0) if action.gesture == 1 else None,
-                    # A Dual Bed's parent offers the controls both receivers share.
-                    combine_sides=True,
                 )
             )
             if action.gesture in (3, 4) and (saves := _long_saves(action)) is not None:
@@ -294,7 +292,6 @@ class GmmotorController(BedController, GmmotorActions):
                         kind=Kind.SAVE if saves else None,
                         # Another long operand's effect is unnamed: there to enable.
                         enabled=saves,
-                        combine_sides=True,
                     )
                 )
         return unique_buttons(specs)

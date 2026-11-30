@@ -15,20 +15,14 @@ from custom_components.adjustable_bed.beds.gmmotor.requests import Request
 from custom_components.adjustable_bed.beds.gmmotor.services import async_register_gmmotor_services
 from custom_components.adjustable_bed.beds.gmmotor.sleep import GmmotorSleepController
 from custom_components.adjustable_bed.beds.gmmotor.transport import Transport
-from custom_components.adjustable_bed.button import (
-    ControllerActionButton,
-    _combined_button_entities_for,
-)
+from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.config_flow import (
     AdjustableBedConfigFlow,
     _name_rule_setup_name,
 )
 from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
-from custom_components.adjustable_bed.paired_coordinator import (
-    PairedBedCoordinator,
-    SingleAddressPairedCoordinator,
-)
+from custom_components.adjustable_bed.paired_coordinator import SingleAddressPairedCoordinator
 from custom_components.adjustable_bed.pairing import (
     build_pair_entry_data,
     build_single_address_pair_entry_data,
@@ -346,37 +340,6 @@ async def test_single_address_both_uses_two_admitted_frames_and_right_cleanup(ha
     ]
     assert ctrl.command_side is None
     c._cancel_disconnect_timer()
-
-
-async def test_two_address_pair_parent_offers_the_controls_both_receivers_share(hass):
-    """#1262: the Dual Bed parent drove only Stop; it offers each shared control."""
-    left, ctrl = physical(hass, "HNRN")
-    right, _ = physical(hass, "HNRN", "AA:BB:CC:DD:EE:02")
-    entry = MockConfigEntry(domain=DOMAIN, data={"pair_id": "gm-pair"})
-    pair = PairedBedCoordinator(
-        hass, entry, {"left": left, "right": right}, connection_mode="concurrent"
-    )
-    buttons = {
-        button.entity_description.key: button
-        for button in _combined_button_entities_for(pair, [left, right])
-    }
-    # Each side keeps its own saves.
-    assert set(buttons) == {
-        spec.key for spec in ctrl.controller_button_specs if not spec.requires_confirmation
-    }
-    zero_g = buttons["gm_5"]
-    assert zero_g.translation_key == "preset_zero_g"
-    zero_g.hass = hass
-    with (
-        patch.object(left, "async_connect", AsyncMock(return_value=True)),
-        patch.object(right, "async_connect", AsyncMock(return_value=True)),
-    ):
-        await zero_g.async_press()
-    for side in (left, right):
-        side.client.write_gatt_char.assert_awaited_once_with(
-            side.controller._transport.write, bytes.fromhex("6e010045b4"), response=True
-        )
-        side._cancel_disconnect_timer()
 
 
 async def test_desk_height_sensor_reads_cm_whichever_unit_the_desk_reports(hass):
