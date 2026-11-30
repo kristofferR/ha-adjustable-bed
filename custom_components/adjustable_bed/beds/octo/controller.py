@@ -2684,6 +2684,17 @@ class OctoStar2Controller(BedController):
         )
 
     @property
+    def estimated_position_motor_groups(self) -> Mapping[str, tuple[str, ...]]:
+        """Each move is a directional refresh; the motors stop when it ends (#1182).
+
+        With no STOP frame the receiver may run a motor briefly past the last
+        frame, so these estimates can drift a little faster than Standard's.
+        """
+        groups = {"back": ("back",), "legs": ("legs",), "back_legs": ("back", "legs")}
+        keys = {spec.key for spec in self.motor_control_specs}
+        return {key: motors for key, motors in groups.items() if key in keys}
+
+    @property
     def supports_preset_both_up(self) -> bool:
         """Return False because Both Up is exposed as a motor control."""
         return False
