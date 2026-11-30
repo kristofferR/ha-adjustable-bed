@@ -4530,7 +4530,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
         questions=(
-            Question(CONF_PROTOCOL_VARIANT, CHOICES_WITH_CODE, REQUIRED, searchable=True),
+            Question(CONF_PROTOCOL_VARIANT, CHOICES_WITH_CODE, REQUIRED),
             Question(REMOTE_CODE, default="", text=True,
                      when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.EQ, "value": "15"}),
         ),

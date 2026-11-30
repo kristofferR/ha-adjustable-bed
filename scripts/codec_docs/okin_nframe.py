@@ -759,10 +759,10 @@ def render_rize_remedy_ii_controls() -> str:
 
 
 def render_apex() -> str:
-    from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES
+    from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES, codes
     return _block(
         _table(("Index", "Exact remote codes", "Additional app groups", "Memory", "ZG", "TV / Zzz", "QS", "Massage", "Wake massage", "Flat", "UBL", "Tilt"),
-               ((str(i), ", ".join(r.codes), ", ".join(g[1] for g in r.groups) or "none",
+               ((str(i), ", ".join(codes(i)), ", ".join(g[1] for g in r.groups) or "none",
                  "M1/M2" if r.m2 else "M1", *("yes" if v else "no" for v in (r.zg, r.tv, r.qs, r.massage, r.wake_massage, r.flat, r.light, r.tilt))) for i, r in enumerate(REMOTES))),
         _okin_key_table(tuple(APEX_PROFILES.values()), envelope=False),
     )

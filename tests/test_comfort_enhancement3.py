@@ -9,10 +9,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import probatio
 import pytest
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -24,6 +26,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.profiles.comfort_enhancement3 import (
     CHOICES,
     CODE_INDEX,
+    OWNER_CODES,
     PROFILES,
     REMOTE_CODE,
     REMOTES,
@@ -146,8 +149,21 @@ async def test_complete_profiles_codes_gates_factory_and_restore(index):
     assert setup.settled(data)[const.CONF_HAS_MASSAGE] is remote.massage
 
 
+def test_owner_code_selects_the_matching_app_remote():
+    # 94939 is not in the app; its owner's remote has the 93372 buttons (#1260).
+    assert resolve("15", "94939") == CODE_INDEX["93372"] == 8
+    assert CHOICES["apex_8"] == (
+        "93372, 94939 · Head, Foot, Head and foot · Massage · Flat, Zero G, TV, Zzz"
+        " · M1, M2 · Under-bed light"
+    )
+    # A remote without the optional keys lists only what it has.
+    assert CHOICES["apex_1"] == "92063, 91751 · Head, Foot · Flat, Zero G · M1, M2"
+
+
 def test_unknown_manual_sentinels_and_exact_case():
-    assert len(REMOTES) == 15 and len(CODE_INDEX) == 24 and len(CHOICES) == 15
+    app_codes = {code for remote in REMOTES for code in remote.codes}
+    assert len(REMOTES) == 15 and len(app_codes) == 24 and len(CHOICES) == 15
+    assert set(CODE_INDEX) == app_codes | set(OWNER_CODES)
     for variant in ("-1", "-100", "apex_15", "unknown"):
         with pytest.raises(ValueError):
             resolve(variant)
@@ -525,6 +541,40 @@ async def test_set_alarm_rejects_effects_before_any_write(hass, bed):
     with pytest.raises(ServiceValidationError):
         await call_set_alarm(hass, c, {"enabled": True, "time": "06:30", "massage_duration": 15})
     assert not client.write_gatt_char.called
+
+
+async def test_browser_reaches_code_entry_and_accepts_owner_code(hass):
+    from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+    from tests.form_helpers import shown_markers
+
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    flow._verification_possible = lambda: False
+    flow._final_settings_pending = True
+    result = await flow._async_app_setup_step(
+        {
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:FF",
+            const.CONF_BED_TYPE: const.BED_TYPE_COMFORT_ENHANCEMENT3,
+        },
+        pairing_step="manual_pairing",
+    )
+    # The browser submits the chosen option's value, as serialized, and shows
+    # fields by it.
+    (field,) = (
+        f
+        for f in probatio.to_field_list(result["data_schema"], custom_serializer=cv.custom_serializer)
+        if f["name"] == const.CONF_PROTOCOL_VARIANT
+    )
+    options = field.get("options") or [
+        (o["value"], o["label"]) for o in field["selector"]["select"]["options"]
+    ]
+    manual = next(value for value, label in options if label == "Enter the remote code")
+    assert REMOTE_CODE in shown_markers(result, **{const.CONF_PROTOCOL_VARIANT: manual})
+    result = await flow.async_step_profile_questions(
+        {const.CONF_PROTOCOL_VARIANT: manual, REMOTE_CODE: "94939"}
+    )
+    assert result["step_id"] == "finish_settings"
+    assert flow._manual_data[const.CONF_PROTOCOL_VARIANT] == "apex_8"
 
 
 @pytest.mark.parametrize("index", range(15))
