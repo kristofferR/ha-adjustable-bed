@@ -56,6 +56,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BF,
+    BED_TYPE_CALMA,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
@@ -4516,6 +4517,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_PROTOCOL_VARIANT: "auto",
             CONF_MOTOR_PULSE_DELAY_MS: 300,
+        },
+    ),
+    BED_TYPE_CALMA: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 4,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
     ),
     BED_TYPE_SLEEPTIME: SetupProfile(

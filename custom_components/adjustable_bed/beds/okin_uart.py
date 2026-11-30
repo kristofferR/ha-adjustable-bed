@@ -19,7 +19,7 @@ from ..command_scheduler import (
     note_frame_written,
 )
 from ..const import NORDIC_UART_WRITE_CHAR_UUID
-from ..errors import BedNotConnectedError
+from ..errors import BedCommandTimedOutError, BedNotConnectedError
 from .base import CONTROLLER_GESTURE_RELEASE
 from .okin_nframe import OkinNFrameController
 from .uart_roles import gatt_roles
@@ -62,6 +62,9 @@ class OkinUartController(OkinNFrameController):
     """
 
     settle_writes = False
+    write_timeout: float | None = None
+    require_movement_write = False
+    release_unwritten_hold = False
     refresh_ms = 300
     release_ms = 100
     notify_retry_ms = 1000
@@ -104,15 +107,13 @@ class OkinUartController(OkinNFrameController):
         return True
 
     def _live(self, expected: Link | None = None) -> Link:
-        link = self._link
-        if (
-            link is None
-            or (expected is not None and link is not expected)
-            or self.client is not link.client
-            or not link.client.is_connected
-        ):
+        link = expected if expected is not None else self._link
+        if link is None or not self._is_current(link):
             raise BedNotConnectedError()
         return link
+
+    def _is_current(self, link: Link) -> bool:
+        return self._link is link and self.client is link.client and link.client.is_connected
 
     async def async_discover_capabilities(self) -> None:
         self.on_disconnect()
@@ -171,7 +172,7 @@ class OkinUartController(OkinNFrameController):
         self._subscribed = False
         if link is not None and subscribed and link.client.is_connected:
             async with self._ble_lock:
-                if self._link is link and self.client is link.client and link.client.is_connected:
+                if self._is_current(link):
                     await link.client.stop_notify(link.notify)
 
     def on_disconnect(self) -> None:
@@ -191,7 +192,16 @@ class OkinUartController(OkinNFrameController):
         track: bool = True,
         before_send: Callable[[], None] | None = None,
         on_write: Callable[[], None] | None = None,
+        on_submit: Callable[[], None] | None = None,
     ) -> None:
+        dispatched = False
+
+        def mark_dispatched() -> None:
+            nonlocal dispatched
+            dispatched = True
+            if on_submit is not None:
+                on_submit()
+
         def validate() -> None:
             self._live(link)
             if deadline is not None and asyncio.get_running_loop().time() + 1e-9 >= deadline:
@@ -199,18 +209,25 @@ class OkinUartController(OkinNFrameController):
             if before_send is not None:
                 before_send()
 
-        await self._write_gatt_with_retry(
-            link.write.uuid,
-            frame,
-            cancel_event=cancel,
-            response=False,
-            characteristic=link.write,
-            expected_client=link.client,
-            before_write=validate,
-            track_command_write=track,
-            on_write=on_write,
-            settle_write=self.settle_writes,
-        )
+        try:
+            await self._write_gatt_with_retry(
+                link.write.uuid,
+                frame,
+                cancel_event=cancel,
+                response=False,
+                characteristic=link.write,
+                expected_client=link.client,
+                before_write=validate,
+                track_command_write=track,
+                on_write=on_write,
+                settle_write=self.settle_writes,
+                write_timeout=self.write_timeout,
+                on_submit=mark_dispatched,
+            )
+        except ConnectionError as error:
+            if dispatched:
+                raise
+            raise BedNotConnectedError() from error
 
     async def write_command(
         self,
@@ -226,20 +243,30 @@ class OkinUartController(OkinNFrameController):
                 return
             await self._write(link, command, cancel)
 
-    async def _stop_link(self, link: Link, *, track: bool) -> None:
-        await asyncio.sleep(self.release_ms / 1000)
-        await self._write(link, self.stop_frame, asyncio.Event(), track=track)
+    def _stop_delay(self, now: float) -> float:
+        return self.release_ms / 1000
+
+    def _refresh_delay(self, now: float, earliest: float) -> float:
+        return earliest - now
+
+    async def _stop_link(
+        self, link: Link, *, track: bool, on_submit: Callable[[], None] | None = None
+    ) -> None:
+        await asyncio.sleep(self._stop_delay(asyncio.get_running_loop().time()))
+        await self._write(link, self.stop_frame, asyncio.Event(), track=track, on_submit=on_submit)
         if self._pending_stop is link:
             self._pending_stop = None
 
-    async def _release(self, link: Link) -> None:
-        if self._link is not link or self.client is not link.client or not link.client.is_connected:
+    async def _release(
+        self, link: Link, *, on_submit: Callable[[], None] | None = None
+    ) -> None:
+        if not self._is_current(link):
             return
         try:
-            await self._stop_link(link, track=False)
+            await self._stop_link(link, track=False, on_submit=on_submit)
         except BedNotConnectedError:
             # The link can drop during the release delay.
-            if self._link is link and self.client is link.client and link.client.is_connected:
+            if self._is_current(link):
                 raise
             return
         if self._link is link and (context := current_command_context()) is not None:
@@ -275,7 +302,8 @@ class OkinUartController(OkinNFrameController):
             await self._stop_link(link, track=False)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + duration_ms / 1000
-        attempted = False
+        attempted = written = released = False
+        submitted = self.release_unwritten_hold and not cancel.is_set()
 
         def mark_attempt() -> None:
             nonlocal attempted
@@ -283,20 +311,51 @@ class OkinUartController(OkinNFrameController):
             self._pending_stop = link
             self._cleanup_stop = None
 
+        def mark_written() -> None:
+            nonlocal written
+            written = True
+
+        # A timed-out STOP may have reached the receiver. Paired abort must not repeat it.
+        def mark_released() -> None:
+            nonlocal released
+            released = True
+
         async def release() -> None:
-            if attempted:
-                await self._release(link)
+            if not released and (attempted or submitted):
+                await self._release(link, on_submit=mark_released)
+                mark_released()
+
+        if (
+            self.paired_abort_requires_registered_stop
+            and (context := current_command_context()) is not None
+            and context.group_id is not None
+        ):
+            async def stop_on_original(_operation: CommandContext) -> None:
+                await release()
+
+            context.paired_abort_stop = stop_on_original
 
         async with self.releasing(release):
+            now = loop.time()
+            if await _wait(cancel, min(deadline - now, self._refresh_delay(now, now))):
+                note_frame_skipped()
+                return
             while not cancel.is_set() and (started := loop.time()) + 1e-9 < deadline:
                 try:
                     await self._write(
-                        link, frame, cancel, deadline=deadline, before_send=mark_attempt
+                        link, frame, cancel, deadline=deadline, before_send=mark_attempt,
+                        on_write=mark_written,
                     )
                 except _HoldEnded:
                     note_frame_skipped()
+                    break
+                now = loop.time()
+                if await _wait(cancel, min(
+                    deadline - now, self._refresh_delay(now, started + self.refresh_ms / 1000)
+                )):
+                    note_frame_skipped()
                     return
-                if await _wait(
-                    cancel, min(deadline, started + self.refresh_ms / 1000) - loop.time()
-                ):
-                    return
+
+            if self.require_movement_write and not written and not cancel.is_set():
+                note_frame_skipped()
+                raise BedCommandTimedOutError()

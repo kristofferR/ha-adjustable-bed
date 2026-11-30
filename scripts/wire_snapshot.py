@@ -432,7 +432,7 @@ def plan_commands(controller: Any) -> list[Command]:
     for spec in specs:
         # These STOP paths consume the interrupted command's release receipt.
         # Keep older synthetic STOP rows stable.
-        scheduled = controller._coordinator.bed_type in {"shuda", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ergoguest"}
+        scheduled = controller._coordinator.bed_type in {"calma", "shuda", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ergoguest"}
         # Stop between OkimattMotion refresh ticks so equal deadlines cannot race.
         after_s = 0.35 if controller._coordinator.bed_type == "okimattmotion" else STOP_AFTER_S
         plan.append(Command(
@@ -1656,6 +1656,8 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == "calma":
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed")
     if bed_type == "cosyworld":
         return cosyworld_scenario()
     if bed_type == "vivasleep":
@@ -3430,7 +3432,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
             return
-        if controller._coordinator.bed_type in {"shuda", "sleeptime", "mattresspoint", "dreamotion_smart"}:
+        if controller._coordinator.bed_type in {"calma", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit"}:

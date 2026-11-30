@@ -112,6 +112,7 @@ class GattWriter(ABC):
         track_command_write: bool = True,
         settle_write: bool = False,
         write_timeout: float | None = None,
+        on_submit: Callable[[], None] | None = None,
     ) -> None:
         """Write a command to a GATT characteristic with retry support.
 
@@ -153,6 +154,7 @@ class GattWriter(ABC):
                      cancellation. Lock acquisition stays cancellable.
             write_timeout: Deadline for the backend write itself, including when
                      caller cancellation waits for that submitted write to settle.
+            on_submit: Called immediately before invoking the backend write.
 
         Raises:
             BedNotConnectedError: If not connected to the bed
@@ -194,6 +196,8 @@ class GattWriter(ABC):
             )
 
         async def send(client: BleakClient, outbound: bytes) -> None:
+            if on_submit is not None:
+                on_submit()
             if write_timeout is None:
                 await client.write_gatt_char(
                     characteristic if characteristic is not None else char_uuid,

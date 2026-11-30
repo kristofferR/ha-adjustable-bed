@@ -639,6 +639,7 @@ COMFORT_ENHANCEMENTS_VARIANTS: Final = {
 BED_TYPE_SLEEPTIME: Final = "sleeptime"
 BED_TYPE_MINAMOTO: Final = "minamoto"
 MINAMOTO_VARIANTS: Final = {"p1": "P1 (OKIN)", "p2": "P2 (SmartBed)"}
+BED_TYPE_CALMA: Final = "calma"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         "intellibed",
@@ -1019,6 +1020,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RIZE_HOME,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SLEEPTIME,
+    BED_TYPE_CALMA,
     BED_TYPE_ULTRAMATIC_SMART_BED,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIMATTMOTION,
@@ -3232,6 +3234,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_BETTERLIVING2: (10, 100),  # The chosen layout owns the actual refresh cadence.
     BED_TYPE_RESIDENT: (4, 300),  # Resident 300 ms refresh; four pulses bound an HA tap.
     BED_TYPE_SLEEPTIME: (4, 300),
+    BED_TYPE_CALMA: (4, 100),
     BED_TYPE_ULTRAMATIC_SMART_BED: (4, 300),  # HA finite tap; app held refresh is 300 ms.
     BED_TYPE_ADJUSTABLE_LUMBAR: (10, 100),  # APK 100 ms hold refresh; ~1 s HA movement
     # Richmat MH apps: KEEP repeats at each control's own interval (100 ms for

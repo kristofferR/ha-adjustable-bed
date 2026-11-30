@@ -50,6 +50,7 @@ from .const import (
     BED_TYPE_BEDTECH,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BF,
+    BED_TYPE_CALMA,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CASPER_SLEEP_MM,
     BED_TYPE_CASPER_SLEEP_SXB,
@@ -357,6 +358,7 @@ from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.bobpowerbase import SCAN_KEYWORDS as BOB_SCAN_KEYWORDS
+from .profiles.calma import matches_advertisement as calma_advertisement
 from .profiles.comfort_bed import SCAN_KEYWORDS as COMFORT_BED_SCAN_KEYWORDS
 from .profiles.customatic_demo import NAME_PREFIX as CUSTOMATIC_DEMO_NAME_PREFIX
 from .profiles.easyctrl import advertised_model as easyctrl_model
@@ -733,6 +735,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
 
     BED_TYPE_STARCODE_M5X5: "AdjustableM5X5 app",
     BED_TYPE_STARCODE_M1X12: "Adjustable Comfort M1X12 app",
+    BED_TYPE_CALMA: "Calma / 까르마 app",
     BED_TYPE_FURNIMOVE: "FurniMove / OKIN Smart Remote app",
     BED_TYPE_SERENITY: "Jordan's Serenity app",
     BED_TYPE_TRANQUIL: "Jordan's Tranquil app",
@@ -1581,8 +1584,14 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     service_uuids = [str(uuid).lower() for uuid in service_info.service_uuids or ()]
     if result.bed_type is not None and _rests_on_shared_service(service_uuids, first, result):
         if is_mac_like_name(service_info.name):
+            calma_dot = "manufacturer:calma_dot" in result.signals
             if "app_hint:ergobed" in result.signals:
-                return DetectionResult(BED_TYPE_ERGOBED, 0.3, ["app_hint:ergobed"])
+                return DetectionResult(
+                    BED_TYPE_ERGOBED, 0.3, ["app_hint:ergobed"],
+                    ambiguous_types=[BED_TYPE_CALMA] if calma_dot else None,
+                )
+            if calma_dot:
+                return DetectionResult(BED_TYPE_CALMA, 0.3, ["manufacturer:calma_dot"])
             return DetectionResult(None, 0.0, ["shared_service:no_name"])
         result.confidence = min(result.confidence, 0.5)
         result.signals.append("shared_service:no_name_match")
@@ -2182,6 +2191,14 @@ def _detect_shared_app_candidates(
         elif result.bed_type != "topcare":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "topcare"]))
         result.signals.append("name:topcare_app_candidate")
+    if calma_advertisement(service_info.manufacturer_data or {}) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_CALMA, 0.3
+        else:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_CALMA]
+        result.signals.append("manufacturer:calma_dot")
     return result
 
 
