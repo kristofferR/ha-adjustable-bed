@@ -27,22 +27,26 @@ example when the bed is flat at night.
 | Bed | Estimated motors |
 |-----|------------------|
 | [OCTO Smart Control](beds/octo.md) (Standard variant) | TV lift, back, legs, head and feet; the combined steps update every motor they move |
+| [OCTO Smart Control](beds/octo.md#star2-variant-octo-remote-star2) (Star2 variant, such as DA1458X) | Back and legs; **Back + legs** updates both, and a recall moves them one at a time |
 | [Richmat](beds/richmat.md) remote-code profiles | Head and feet; the combined head and feet step updates both |
 
 A motor qualifies only when its protocol has reliable directional movement and
-its own STOP. Other beds may follow once that is established for their
-protocol. Where motors run together (concurrent `timed_move` calls), each
-motor's estimate counts from the first frame that moves it to the frame that
-stops it, so motors that stop at different moments each get their own time.
-Beds with position feedback do not need it.
+a defined end: its own STOP, or, where the motors run only while the movement
+frames repeat (OCTO Star2), the end of that repeat. A motor without a STOP can
+run on briefly after the last frame, so its estimate may drift a little faster.
+Other beds may follow once that is established for their protocol. Where motors
+run together (concurrent `timed_move` calls), each motor's estimate counts from
+the first frame that moves it to the frame that stops it, so motors that stop
+at different moments each get their own time. Beds with position feedback do
+not need it.
 
 A paired bed with two Bluetooth addresses is supported, and each side is
 calibrated on its own. No single-address paired bed (one controller with Left
 and Right sides behind one address) supports estimates yet. Only the OCTO
-Standard and Richmat remote-code controllers declare estimated motors, and
-neither forms a single-address pair. A single-address family becomes eligible
-only after accepted protocol audit evidence proves its STOP and release
-behavior.
+Standard, OCTO Star2 and Richmat remote-code controllers declare estimated
+motors, and none of them forms a single-address pair. A single-address family
+becomes eligible only after accepted protocol audit evidence proves its STOP
+and release behavior.
 
 ## Setting Up
 
@@ -88,9 +92,10 @@ Hardware status: unverified. Proven offline: tests cover the timing arithmetic
 in both directions, STOP and cancellation, failed writes and lost links,
 invalidation by presets and **I used the remote**, restoring after a restart or reload,
 saved positions, recall, lowering to flat, independent paired sides and every
-calibration step, including a real OCTO Standard entry. Needs real-bed reports
-on OCTO Standard and Richmat beds: how close a recall lands to the saved
-position, how fast the estimate drifts over many short moves, and whether
+calibration step, including real OCTO Standard and Star2 entries. Needs
+real-bed reports on OCTO Standard, OCTO Star2 and Richmat beds: how close a
+recall lands to the saved position, how fast the estimate drifts over many
+short moves, and whether
 calibrating by tapping is accurate enough. Report the target, what the bed
 actually did and your calibrated times in
 [a new issue](https://github.com/kristofferR/ha-adjustable-bed/issues/new/choose).
@@ -207,6 +212,11 @@ On a paired bed, a position saved for both sides stores both sides and needs
 both sides tracking to recall. A position saved for the left or right side
 stores and moves only that side. Each side has its own calibration and estimate.
 
+To change the order, select **Edit** under **Saved positions** on the card, tap
+a position and use **Move earlier** or **Move later**. On a side of a paired
+bed this moves the position among that side's positions; the other side's keep
+their places.
+
 To bring one side level with the other without saving anything, use
 `estimate_match_side`. It moves the side you select to the other side's
 estimate, and the other side stays still. Both sides need to be tracking, and
@@ -232,6 +242,7 @@ Every action takes `device_id`, and `side` where it applies to a paired bed. See
 | `estimate_rename_position` | `position`, `name`, optional `create_button` | Rename, and show or hide the button entity |
 | `estimate_update_position` | `position` | Replace with the current estimates of the sides it covers |
 | `estimate_delete_position` | `position` | Delete it and its button |
+| `estimate_move_position` | `position`, `direction` (`earlier` or `later`) | Move it one place among the positions of the selected bed or side |
 | `estimate_recall_position` | `position` | Move to it |
 | `estimate_set_reference` | optional `motors` | Confirm flat now |
 | `estimate_confirm_unchanged` | None | Trust a restored estimate |

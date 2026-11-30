@@ -488,6 +488,31 @@ estimate_delete_position:
       selector:
         text:
 
+estimate_move_position:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      required: false
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    position:
+      required: true
+      example: Reading
+      selector:
+        text:
+    direction:
+      required: true
+      selector:
+        select:
+          options: [earlier, later]
+          translation_key: position_order
+
 estimate_recall_position:
   fields:
     device_id:

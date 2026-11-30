@@ -316,6 +316,63 @@ async def test_entry_reload_keeps_confirmation(hass: HomeAssistant) -> None:
     assert restarted.beds[LEFT].state("back") is EstimateState.UNCONFIRMED
 
 
+async def test_moved_positions_keep_the_other_side_in_place_and_their_order_on_reload(
+    hass: HomeAssistant,
+) -> None:
+    manager = await calibrated(hass, ((LEFT, "left"), (RIGHT, "right")))
+    left, right = manager.beds[LEFT], manager.beds[RIGHT]
+    both = manager.save_position("Both", [left, right], button=False)
+    first = manager.save_position("Left one", [left], button=False)
+    other = manager.save_position("Right", [right], button=False)
+    second = manager.save_position("Left two", [left], button=False)
+
+    # On the left side only left positions trade places; the rest stay put.
+    manager.move_position(second, {"left"}, later=False)
+    assert manager.positions == [both, second, other, first]
+    manager.move_position(second, {"left"}, later=False)
+    assert manager.positions == [both, second, other, first]
+    # The whole bed moves among every position.
+    manager.move_position(other, {"left", "right"}, later=False)
+    assert manager.positions == [both, other, second, first]
+
+    # Each address stores only its part; read side by side, the left list would
+    # come first. The stored places restore the order.
+    await pe.async_unload_position_estimates(hass, "entry")
+    reloaded = await pe.async_setup_position_estimates(
+        hass, "entry", ((LEFT, "left"), (RIGHT, "right"))
+    )
+    assert [item.name for item in reloaded.positions] == ["Both", "Right", "Left two", "Left one"]
+
+    # Separated beds keep the places they had in the pair, so combining them
+    # again restores the order across both sides.
+    for address in (LEFT, RIGHT):
+        await pe.async_unload_position_estimates(hass, "entry")
+        await pe.async_setup_position_estimates(hass, "entry", ((address, None),))
+    await pe.async_unload_position_estimates(hass, "entry")
+    again = await pe.async_setup_position_estimates(
+        hass, "entry", ((LEFT, "left"), (RIGHT, "right"))
+    )
+    assert [item.name for item in again.positions] == ["Both", "Right", "Left two", "Left one"]
+
+
+async def test_a_move_made_while_separated_survives_combining_again(
+    hass: HomeAssistant,
+) -> None:
+    sides = ((LEFT, "left"), (RIGHT, "right"))
+    manager = await calibrated(hass, sides)
+    manager.save_position("Both", manager.beds.values(), button=False)
+    manager.save_position("Right", [manager.beds[RIGHT]], button=False)
+    await pe.async_unload_position_estimates(hass, "entry")
+
+    # Separated, the right bed moves its own position before the shared one.
+    right = await pe.async_setup_position_estimates(hass, "entry", ((RIGHT, None),))
+    right.move_position(right.position("Right"), {pe.STANDALONE_KEY}, later=False)
+    await pe.async_unload_position_estimates(hass, "entry")
+
+    combined = await pe.async_setup_position_estimates(hass, "entry", sides)
+    assert [item.name for item in combined.positions] == ["Right", "Both"]
+
+
 async def test_first_beta_store_moves_to_each_bed(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
@@ -666,7 +723,10 @@ async def test_lower_to_flat_runs_past_full_travel_and_keeps_unknown(
 
 def test_octo_and_richmat_declare_their_estimated_motors() -> None:
     from custom_components.adjustable_bed.beds.base import BedController
-    from custom_components.adjustable_bed.beds.octo.controller import OctoController
+    from custom_components.adjustable_bed.beds.octo.controller import (
+        OctoController,
+        OctoStar2Controller,
+    )
     from custom_components.adjustable_bed.beds.richmat.controller import RichmatController
     from custom_components.adjustable_bed.beds.rmcontrol.controller import RmcontrolController
 
@@ -681,6 +741,13 @@ def test_octo_and_richmat_declare_their_estimated_motors() -> None:
         "back": ("back",),
         "legs": ("legs",),
         "back_legs": ("back", "legs"),
+    }
+    assert groups(OctoStar2Controller, ("back", "legs", "head", "feet", "back_legs")) == {
+        "back": ("back",),
+        "legs": ("legs",),
+        "back_legs": ("back", "legs"),
+        "head": ("back",),
+        "feet": ("legs",),
     }
     assert groups(RichmatController, ("head", "feet", "head_feet", "pillow")) == {
         "head": ("head",),

@@ -29,6 +29,7 @@ import asyncio
 import contextlib
 import hashlib
 import logging
+import math
 import time
 from collections.abc import Callable, Collection, Coroutine, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -419,6 +420,8 @@ class PositionEstimates:
         # Positions given a new id at load, by new id: the address and id their
         # button was stored under, so the button can follow.
         self.renamed_ids: dict[str, tuple[str, str]] = {}
+        # The place each loaded position was stored at, by id.
+        self._stored_places: dict[str, int] = {}
         self._listeners: list[Callable[[], None]] = []
 
     @property
@@ -463,9 +466,20 @@ class PositionEstimates:
                     else None
                 )
                 if part is not None and part.targets:
-                    self._add_position_part(part, bed.address)
+                    position = self._add_position_part(part, bed.address)
+                    place = item.get("place")
+                    if isinstance(place, int) and not isinstance(place, bool):
+                        # Moving a position only ever raises places, so when
+                        # separated beds disagree, the higher place is the newer.
+                        self._stored_places[position.id] = max(
+                            place, self._stored_places.get(position.id, place)
+                        )
+        # Each address stores only its own positions, so a list read address by
+        # address loses their order; the stored places restore it. Positions
+        # stored without a place keep their order after the rest.
+        self.positions.sort(key=lambda item: self._stored_places.get(item.id, math.inf))
 
-    def _add_position_part(self, part: SavedPosition, address: str) -> None:
+    def _add_position_part(self, part: SavedPosition, address: str) -> SavedPosition:
         """Add one bed's part of a saved position.
 
         Parts with the same id, name and button are one position stored by each
@@ -474,23 +488,39 @@ class PositionEstimates:
         whose id another position already uses gets one derived from its bed
         and old id: until a change saves it, every load derives the same id, so
         its button can follow from the old one even after a failed setup.
+        Returns the position the part belongs to.
         """
         same = next((item for item in self.positions if item.id == part.id), None)
         if same is None:
             self.positions.append(part)
-            return
+            return part
         if (
             (same.name, same.button) == (part.name, part.button)
             and not same.targets.keys() & part.targets.keys()
         ):
             same.targets.update(part.targets)
-            return
+            return same
         new_id = hashlib.sha256(f"{address}:{part.id}".encode()).hexdigest()[:12]
         self.renamed_ids[new_id] = (address, part.id)
         part.id = new_id
         self.positions.append(part)
+        return part
+
+    def _places(self) -> dict[str, int]:
+        """Rising places along the list, keeping each loaded place that still fits.
+
+        A bed separated from its pair keeps the places its positions had there,
+        so combining the beds again restores the order across both sides.
+        """
+        places: dict[str, int] = {}
+        last = -1
+        for item in self.positions:
+            last = max(self._stored_places.get(item.id, last + 1), last + 1)
+            places[item.id] = last
+        return places
 
     def _stored(self, bed: BedEstimate) -> dict[str, Any]:
+        places = self._places()
         return {
             "motors": bed.stored(),
             "positions": [
@@ -499,6 +529,7 @@ class PositionEstimates:
                     "name": position.name,
                     "button": position.button,
                     "targets": position.targets[bed.key],
+                    "place": places[position.id],
                 }
                 for position in self.positions
                 if bed.key in position.targets
@@ -605,6 +636,23 @@ class PositionEstimates:
 
     def delete_position(self, position: SavedPosition) -> None:
         self.positions.remove(position)
+        self.changed()
+
+    def move_position(self, position: SavedPosition, keys: Collection[str], *, later: bool) -> None:
+        """Swap a position with its neighbour among the positions within ``keys``.
+
+        ``keys`` are the selected beds, so a side's list changes only where the
+        user moved it; positions of the other side keep their places. The first
+        or last position stays where it is.
+        """
+        places = [
+            place for place, item in enumerate(self.positions) if set(item.targets) <= set(keys)
+        ]
+        index = places.index(self.positions.index(position)) + (1 if later else -1)
+        if not 0 <= index < len(places):
+            return
+        here, there = self.positions.index(position), places[index]
+        self.positions[here], self.positions[there] = self.positions[there], self.positions[here]
         self.changed()
 
 

@@ -45,6 +45,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`estimate_rename_position`](#estimated-positions) | Rename estimated position | Rename a saved position, and optionally show or hide its button entity. |
 | [`estimate_update_position`](#estimated-positions) | Update estimated position | Replace a saved position with the current estimated position of the sides it covers. |
 | [`estimate_delete_position`](#estimated-positions) | Delete estimated position | Delete a saved position and its button entity. |
+| [`estimate_move_position`](#estimated-positions) | Move saved position | Moves a saved position one place earlier or later in the list. Only the positions of the selected bed or side change places. |
 | [`estimate_recall_position`](#estimated-positions) | Recall estimated position | Moves each motor for its calculated time to reach a saved position. Every side it covers needs a known estimate. The result is an estimate. |
 | [`estimate_set_reference`](#estimated-positions) | Mark estimated position flat | Confirm the selected motors are flat now. Their estimates start again at 0%. |
 | [`estimate_confirm_unchanged`](#estimated-positions) | Confirm estimated position | Trust the estimate restored after a restart because the bed has not moved since. |

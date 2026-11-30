@@ -213,6 +213,30 @@ test("saving names the current position and keeps the button choice", () => {
   }]);
 });
 
+test("moving a saved position keeps its edit dialog open at the list's ends", () => {
+  const { card, ctx, calls } = fixture("tracking");
+  const positions = [
+    { id: "p1", name: "Reading", button: true, beds: { bed: { back: 45 } } },
+    { id: "p2", name: "Sleep", button: true, beds: { bed: { back: 0 } } },
+  ];
+  card.hass.states["sensor.saved"].attributes.positions = positions;
+  const edit = (position: (typeof positions)[number]) => {
+    card._estimateDialog = { kind: "edit", ctx, position, name: position.name, button: true };
+    const order = templates(card._estimateDialogTemplate())
+      .find((t) => t.strings.join("").includes("dialog-order"))!;
+    // ?disabled of Move earlier and Move later, then their click handlers.
+    return { disabled: order.values.filter((v) => typeof v === "boolean"), moves: clicks(order, "dialog-order") };
+  };
+  expect(edit(positions[0]).disabled).toEqual([true, false]);
+  const last = edit(positions[1]);
+  expect(last.disabled).toEqual([false, true]);
+  last.moves[0]();
+  expect(calls).toEqual([{
+    service: "estimate_move_position", data: { device_id: "bed", position: "p2", direction: "earlier" },
+  }]);
+  expect(card._estimateDialog?.kind).toBe("edit");
+});
+
 test("compact readouts show estimate-only motors as the graphic labels them", () => {
   const entity = (id: string, key: string) => ({
     entity_id: id, platform: "adjustable_bed", device_id: "bed", translation_key: key,
