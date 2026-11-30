@@ -2157,6 +2157,17 @@ export class AdjustableBedCard extends LitElement {
       }).catch(() => undefined);
       this._estimateDialog = undefined;
     };
+    // Moving keeps the dialog open, so a position can move several places.
+    const listed = positionsForPane(
+      savedPositions(this.hass, ctx.savedPositions),
+      ctx.sides.map((side) => side.key),
+    );
+    const place = listed.findIndex((item) => item.id === position.id);
+    const move = (direction: "earlier" | "later"): void => {
+      void this._estimateService("estimate_move_position", { ...ctx, side: undefined }, {
+        position: position.id, direction,
+      }).catch(() => undefined);
+    };
     const label = (key: string): string =>
       key === "bed" ? "" : `${this._t(`card.${key}_side`)} `;
     return html`
@@ -2178,6 +2189,12 @@ export class AdjustableBedCard extends LitElement {
             </div>`;
           }))}
       </div>
+      ${listed.length > 1 ? html`<div class="dialog-order">
+        <button class="dialog-btn" ?disabled=${place <= 0}
+          @click=${() => move("earlier")}>${this._t("estimate.move_earlier")}</button>
+        <button class="dialog-btn" ?disabled=${place < 0 || place >= listed.length - 1}
+          @click=${() => move("later")}>${this._t("estimate.move_later")}</button>
+      </div>` : nothing}
       <label class="dialog-check">
         <input type="checkbox" .checked=${dialog.button}
           @change=${(e: Event) => { this._estimateDialog = { ...dialog, button: (e.target as HTMLInputElement).checked }; }} />
@@ -3041,6 +3058,12 @@ export class AdjustableBedCard extends LitElement {
       flex-wrap: wrap;
       gap: 8px;
       margin-top: 16px;
+    }
+    .dialog-order {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
     }
     .dialog-btn {
       font: inherit;

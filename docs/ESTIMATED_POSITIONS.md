@@ -212,6 +212,11 @@ On a paired bed, a position saved for both sides stores both sides and needs
 both sides tracking to recall. A position saved for the left or right side
 stores and moves only that side. Each side has its own calibration and estimate.
 
+To change the order, select **Edit** under **Saved positions** on the card, tap
+a position and use **Move earlier** or **Move later**. On a side of a paired
+bed this moves the position among that side's positions; the other side's keep
+their places.
+
 To bring one side level with the other without saving anything, use
 `estimate_match_side`. It moves the side you select to the other side's
 estimate, and the other side stays still. Both sides need to be tracking, and
@@ -237,6 +242,7 @@ Every action takes `device_id`, and `side` where it applies to a paired bed. See
 | `estimate_rename_position` | `position`, `name`, optional `create_button` | Rename, and show or hide the button entity |
 | `estimate_update_position` | `position` | Replace with the current estimates of the sides it covers |
 | `estimate_delete_position` | `position` | Delete it and its button |
+| `estimate_move_position` | `position`, `direction` (`earlier` or `later`) | Move it one place among the positions of the selected bed or side |
 | `estimate_recall_position` | `position` | Move to it |
 | `estimate_set_reference` | optional `motors` | Confirm flat now |
 | `estimate_confirm_unchanged` | None | Trust a restored estimate |

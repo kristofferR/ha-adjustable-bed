@@ -9885,6 +9885,28 @@
         }
       }
     },
+    "estimate_move_position": {
+      "name": "Move saved position",
+      "description": "Moves a saved position one place earlier or later in the list. Only the positions of the selected bed or side change places.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The bed to control."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a combined bed is selected. A position that also covers the other side needs the whole bed."
+        },
+        "position": {
+          "name": "Saved position",
+          "description": "The saved position's name or ID."
+        },
+        "direction": {
+          "name": "Direction",
+          "description": "Earlier or later in the list. The first or last position stays where it is."
+        }
+      }
+    },
     "estimate_recall_position": {
       "name": "Recall estimated position",
       "description": "Moves each motor for its calculated time to reach a saved position. Every side it covers needs a known estimate. The result is an estimate.",
@@ -15646,6 +15668,12 @@
       "options": {
         "up": "Up",
         "down": "Down"
+      }
+    },
+    "position_order": {
+      "options": {
+        "earlier": "Earlier",
+        "later": "Later"
       }
     },
     "linak_move_simultaneously_first_motor": {

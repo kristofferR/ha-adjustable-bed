@@ -29,6 +29,7 @@ SERVICE_SAVE_POSITION = "estimate_save_position"
 SERVICE_RENAME_POSITION = "estimate_rename_position"
 SERVICE_UPDATE_POSITION = "estimate_update_position"
 SERVICE_DELETE_POSITION = "estimate_delete_position"
+SERVICE_MOVE_POSITION = "estimate_move_position"
 SERVICE_RECALL_POSITION = "estimate_recall_position"
 SERVICE_SET_POSITION_REFERENCE = "estimate_set_reference"
 SERVICE_CONFIRM_POSITION_UNCHANGED = "estimate_confirm_unchanged"
@@ -40,6 +41,7 @@ ATTR_NAME = "name"
 ATTR_POSITION = "position"
 ATTR_CREATE_BUTTON = "create_button"
 ATTR_MOTORS = "motors"
+ATTR_DIRECTION = "direction"
 ESTIMATED_MOTORS = ("back", "legs", "head", "feet", "tv_lift")
 
 _DEVICE = {vol.Required(CONF_DEVICE_ID): vol.All(cv.ensure_list, vol.Length(min=1, max=1))}
@@ -57,6 +59,9 @@ SAVE_SCHEMA = vol.Schema(
     }
 )
 POSITION_SCHEMA = vol.Schema({**_DEVICE, **SIDE_FIELD, vol.Required(ATTR_POSITION): cv.string})
+MOVE_SCHEMA = POSITION_SCHEMA.extend(
+    {vol.Required(ATTR_DIRECTION): vol.In(("earlier", "later"))}
+)
 RENAME_SCHEMA = vol.Schema(
     {
         **_DEVICE,
@@ -96,13 +101,16 @@ def _selection(
     return manager, beds
 
 
-def _selected_position(call: ServiceCall) -> tuple[PositionEstimates, SavedPosition]:
-    """A saved position must stay within the selected bed or side."""
+def _selected_position(
+    call: ServiceCall,
+) -> tuple[PositionEstimates, SavedPosition, set[str]]:
+    """A saved position must stay within the selected bed or side, whose keys come along."""
     manager, beds = _selection(call, estimated=False)
-    position = manager.position(call.data[ATTR_POSITION], {bed.key for bed in beds})
-    if not set(position.targets) <= {bed.key for bed in beds}:
+    keys = {bed.key for bed in beds}
+    position = manager.position(call.data[ATTR_POSITION], keys)
+    if not set(position.targets) <= keys:
         raise invalid("saved_position_other_side", position=position.name)
-    return manager, position
+    return manager, position, keys
 
 
 async def handle_save_position(call: ServiceCall) -> ServiceResponse:
@@ -114,24 +122,29 @@ async def handle_save_position(call: ServiceCall) -> ServiceResponse:
 
 
 async def handle_rename_position(call: ServiceCall) -> None:
-    manager, position = _selected_position(call)
+    manager, position, _keys = _selected_position(call)
     manager.rename_position(
         position, call.data[ATTR_NAME], button=call.data.get(ATTR_CREATE_BUTTON)
     )
 
 
 async def handle_update_position(call: ServiceCall) -> None:
-    manager, position = _selected_position(call)
+    manager, position, _keys = _selected_position(call)
     manager.update_position(position)
 
 
 async def handle_delete_position(call: ServiceCall) -> None:
-    manager, position = _selected_position(call)
+    manager, position, _keys = _selected_position(call)
     manager.delete_position(position)
 
 
+async def handle_move_position(call: ServiceCall) -> None:
+    manager, position, keys = _selected_position(call)
+    manager.move_position(position, keys, later=call.data[ATTR_DIRECTION] == "later")
+
+
 async def handle_recall_position(call: ServiceCall) -> None:
-    manager, position = _selected_position(call)
+    manager, position, _keys = _selected_position(call)
     await async_recall_position(call.hass, manager, position)
 
 
@@ -178,6 +191,7 @@ def async_register_position_estimate_services(hass: HomeAssistant) -> None:
         (SERVICE_RENAME_POSITION, handle_rename_position, RENAME_SCHEMA),
         (SERVICE_UPDATE_POSITION, handle_update_position, POSITION_SCHEMA),
         (SERVICE_DELETE_POSITION, handle_delete_position, POSITION_SCHEMA),
+        (SERVICE_MOVE_POSITION, handle_move_position, MOVE_SCHEMA),
         (SERVICE_RECALL_POSITION, handle_recall_position, POSITION_SCHEMA),
         (SERVICE_SET_POSITION_REFERENCE, handle_set_position_reference, MOTORS_SCHEMA),
         (SERVICE_CONFIRM_POSITION_UNCHANGED, handle_confirm_position_unchanged, BED_SCHEMA),

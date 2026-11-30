@@ -2690,7 +2690,15 @@ class OctoStar2Controller(BedController):
         With no STOP frame the receiver may run a motor briefly past the last
         frame, so these estimates can drift a little faster than Standard's.
         """
-        groups = {"back": ("back",), "legs": ("legs",), "back_legs": ("back", "legs")}
+        groups = {
+            "back": ("back",),
+            "legs": ("legs",),
+            "back_legs": ("back", "legs"),
+            # Three or four configured motors add Head and Feet, which send the
+            # same frames as Back and Legs.
+            "head": ("back",),
+            "feet": ("legs",),
+        }
         keys = {spec.key for spec in self.motor_control_specs}
         return {key: motors for key, motors in groups.items() if key in keys}
 

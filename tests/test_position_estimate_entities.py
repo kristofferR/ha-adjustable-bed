@@ -350,6 +350,22 @@ async def test_star2_moves_are_estimated_without_a_stop_frame(
     assert (hass.states.get(back).state, hass.states.get(legs).state) == ("55", "10")
 
 
+async def test_moving_a_saved_position_reorders_the_card_list(
+    hass: HomeAssistant, octo_bed: MockConfigEntry
+) -> None:
+    await call(hass, "estimate_set_reference")
+    await call(hass, "estimate_save_position", name="Reading")
+    await call(hass, "estimate_save_position", name="Sleep")
+    await hass.services.async_call(
+        DOMAIN,
+        "estimate_move_position",
+        {"device_id": device_id(hass), "position": "Reading", "direction": "later"},
+        blocking=True,
+    )
+    sensor = hass.states.get(entity_id(hass, "sensor", "saved_positions"))
+    assert [item["name"] for item in sensor.attributes["positions"]] == ["Sleep", "Reading"]
+
+
 async def test_saved_position_gets_an_optional_button(
     hass: HomeAssistant, octo_bed: MockConfigEntry
 ) -> None:
