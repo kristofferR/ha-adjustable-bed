@@ -21,14 +21,16 @@ against a live AWS backend at pairing time (the bundled `handsetlist.csv` is
 only a stale seed). The backend returns authoritative 32-bit keycodes and
 timing metadata per remote code:
 
-- Base (production): `https://2df12gl0m0.execute-api.eu-central-1.amazonaws.com/prod`
+- Base (production, FurniMove 2.2.0): `https://furnimove-app.okin-refined.net`.
+  The 2.0.1 base, `https://2df12gl0m0.execute-api.eu-central-1.amazonaws.com/prod`,
+  answered 403 for every code on 2026-11-30.
 - `GET /mobile-data/button/{code}` — keycodes (the table we want)
 - `GET /mobile-data/object/{code}` — model description
 - Header: `authorizationToken`, read from the `FURNIMOVE_AUTHORIZATION_TOKEN`
   environment variable
 
-These values were extracted from the FurniMove 2.0.1 APK
-(`disassembly/output/com.dewertokin.okinsmartcomfort/`). The API/token may
+These values come from the FurniMove 2.2.0 APK's `resources.arsc`
+(`api_base_url_production`, `api_token_key`, `api_token_value`). The API/token may
 change; re-extract from a newer APK's `resources.arsc` if fetches start failing.
 
 ## Pipeline
