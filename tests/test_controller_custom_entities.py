@@ -616,11 +616,15 @@ class ActionController(DiagnosticBedController):
 
     @property
     def controller_button_specs(self):
-        from custom_components.adjustable_bed.beds.catalog_buttons import Kind, catalog_button
+        from custom_components.adjustable_bed.beds.catalog_buttons import (
+            Kind,
+            catalog_button,
+            unique_buttons,
+        )
         from custom_components.adjustable_bed.beds.entity_specs import ControllerButtonSpec
         from custom_components.adjustable_bed.card import memory_card
 
-        return (
+        return unique_buttons((
             ControllerButtonSpec("flat", "FLAT POSITION", AsyncMock()),
             ControllerButtonSpec(
                 "program_memory_1",
@@ -630,7 +634,7 @@ class ActionController(DiagnosticBedController):
                 card=memory_card(1, save=True),
             ),
             catalog_button("relax", "RELAX MODE", AsyncMock(), kind=Kind.PRESET),
-        )
+        ))
 
 
 async def test_two_address_parent_offers_shared_app_actions_named_like_each_side(hass):
