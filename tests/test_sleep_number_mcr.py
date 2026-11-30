@@ -362,7 +362,8 @@ async def test_absolute_target_waits_for_stable_feedback(
     await controller._set_position(side, axis, 50)
     calls = controller._mcr_request.await_args_list
     writes = [call.kwargs["payload"] for call in calls if call.args[:2] == (0x52, 0x1B)]
-    assert writes == [key + b"50_0", b"MFHL110" if side == "left" else b"MFHR110"]
+    # Like the app, a finished target is not halted.
+    assert writes == [key + b"50_0"]
     assert all(call.args[2] == 0 for call in calls if call.args[:2] == (0x42, 0x12))
     assert [call.args[0] for call in controller._foundation_delay.await_args_list] == [
         1.0,
@@ -464,6 +465,28 @@ async def test_preset_keeps_selected_side_and_monitors_recovery(
     assert len(writes) == 1
     assert writes[0].args == (0x42, 0x15, selector, bytes((preset_id, 0)))
     assert controller._state["foundation_needs_homing"] is False
+    # A halt after completion would clear the bed's active preset (#1263).
+    assert not any(
+        call.args[:2] == (0x52, 0x1B) for call in controller._mcr_request.await_args_list
+    )
+    assert controller._state[f"foundation_preset_{side}"] == preset
+
+
+@pytest.mark.parametrize(
+    ("positions", "flags", "expected"),
+    [
+        ((0, 1, 0, 2), (0, 0, 0, 0), "Flat"),
+        ((0, 3, 0, 0), (0, 0, 0, 0), "None"),
+        ((0, 1, 0, 0), (0, 1, 0, 0), "None"),
+    ],
+)
+async def test_side_resting_flat_without_preset_shows_flat(
+    controller, motion, positions, flags, expected
+):
+    motion.foundation = [foundation_reply(positions=positions, flags=flags, presets=0)]
+    state = await controller._read_foundation()
+    assert state["foundation_preset_left"] == "None"
+    assert controller._state["foundation_preset_left"] == expected
 
 
 async def test_flat_does_not_mistake_homing_flag_for_recovery(controller, motion):

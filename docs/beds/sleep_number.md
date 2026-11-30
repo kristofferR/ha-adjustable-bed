@@ -388,6 +388,12 @@ another controller.
 - A target that stops short reports an error instead of treating command
   delivery as completed movement. Positions are read again after release,
   including cancellation.
+- Like the app, the integration sends the side's halt (`MFHL`/`MFHR` `110`)
+  only when a held control is released or movement is cancelled or fails. A
+  finished preset or position target is not halted, because the halt clears
+  the bed's active preset.
+- A side that stands still at flat with no active preset shows **Flat** in its
+  preset select instead of unknown.
 - If MCR reports that it needs homing, use the selected side's **Flat** preset.
   Recovery is monitored and succeeds only after the homing flag clears. Other
   configuration, actuator and obstruction faults still block motion. The
