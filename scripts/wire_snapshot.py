@@ -456,7 +456,8 @@ def plan_commands(controller: Any) -> list[Command]:
 
             plan.append(Command(f"hold_mode:button:{spec.key}", hold_mode_save, True))
             continue
-        plan.append(Command(f"button:{spec.key}", spec.press_fn, True))
+        press = spec.confirmed_press_fn if spec.enforce_confirmation else None
+        plan.append(Command(f"button:{spec.key}", press or spec.press_fn, True))
     for spec in _value(controller, "controller_select_specs", ()):
         for option in spec.options:
             plan.append(
@@ -783,7 +784,11 @@ def _argument_commands(controller: Any) -> list[Command]:
     if _flag(c, "supports_massage_intensity_control"):
         top = int(_value(c, "massage_intensity_max", 10))
         for zone in _value(c, "massage_intensity_zones", []):
-            bottom = c.massage_intensity_min(zone) if c._coordinator.bed_type == "okimattmotion" else 0
+            bottom = (
+                c.massage_intensity_min(zone)
+                if c._coordinator.bed_type in {"okimattmotion", "progressive_sleep"}
+                else 0
+            )
             for level in range(bottom, top + 1):
                 add(
                     "supports_massage_intensity_control",
@@ -1667,6 +1672,13 @@ def default_scenario(bed_type: str) -> Scenario:
         return _ar_connect_scenario()
     if bed_type == "ergoguest":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="leva:nordic")
+    if bed_type == "minamoto":
+        return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="p1",
+                        layout_id="dynasty_base_a:p1")
+    if bed_type == "progressive_sleep":
+        return Scenario(id=bed_type, bed_type=bed_type,
+                        entry_data={const.CONF_PRODUCT_TYPE: "classic",
+                                    const.CONF_HAS_MASSAGE: True})
     if bed_type == "softide":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="3", layout_id="softide",
                         entry_data={"protocol_variant": "3", "product_type": "primary", "ble_device_name": "KSWF16S182"})
@@ -3010,6 +3022,12 @@ def build_scenarios() -> list[Scenario]:
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
     scenarios.extend((
+        Scenario(id="minamoto:p2", bed_type="minamoto", protocol_variant="p2",
+                 layout_id="ultramatic_smart_bed"),
+        Scenario(id="progressive_sleep:elite", bed_type="progressive_sleep",
+                 entry_data={"product_type": "elite", "motor_count": 3, "has_massage": True}),
+    ))
+    scenarios.extend((
         _ar_connect_scenario("ar_connect:standard", mask=None),
         _ar_connect_scenario("ar_connect:td3", mask=0),
         _ar_connect_scenario("ar_connect:alarm", mask=0xf0, alarm=True),
@@ -3436,7 +3454,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
             return
-        if controller._coordinator.bed_type in {"calma", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart"}:
+        if controller._coordinator.bed_type in {"calma", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit"}:

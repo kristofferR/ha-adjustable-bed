@@ -2598,7 +2598,7 @@ def _movita_choices(_data: Mapping[str, Any]) -> Mapping[str, str]:
 
 def _movita_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     layout = data.get(CONF_PROTOCOL_VARIANT)
-    if layout not in _movita_choices(data):
+    if not isinstance(layout, str) or layout not in _movita_choices(data):
         return {}
     return {CONF_MOTOR_COUNT: int(layout)}
 

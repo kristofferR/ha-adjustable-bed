@@ -636,8 +636,6 @@ class PairedBedCoordinator:
                     (child.bed_type == BED_TYPE_MOVITA and child.is_connected)
                     or (
                         child in self._admission.active_children
-                        and (active := child.command_scheduler.active) is not None
-                        and not active.future.done()
                         and (
                             child.bed_type == BED_TYPE_MOVITA
                             or (
@@ -646,6 +644,8 @@ class PairedBedCoordinator:
                                 and controller.sequential_stop_on_current_link is True
                             )
                         )
+                        and (active := child.command_scheduler.active) is not None
+                        and not active.future.done()
                     )
                 )
             ):

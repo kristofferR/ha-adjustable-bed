@@ -303,11 +303,12 @@ async def test_flat_keeps_dispatch_schedule_and_first_failure(bed):
             raise error
 
     client.write_gatt_char.side_effect = write
-    with virtual_clock(), pytest.raises(RuntimeError) as raised:
+    with virtual_clock():
         start = asyncio.get_running_loop().time()
-        await coordinator.async_execute_controller_command(lambda c: c.preset_flat())
-    assert raised.value is error
-    assert [round((time - start) * 1000) for time, _ in writes] == [0, 300, 500, 700]
+        with pytest.raises(RuntimeError) as raised:
+            await coordinator.async_execute_controller_command(lambda c: c.preset_flat())
+        assert raised.value is error
+        assert [round((time - start) * 1000) for time, _ in writes] == [0, 300, 500, 700]
     assert [payload for _, payload in writes] == [app.frame("flat"), *[app.frame("release")] * 3]
 
 

@@ -23,7 +23,9 @@ FRAMES = {
 async def connect(hass, client, layout, *, writable=True, address=None):
     profile = setup_profile(const.BED_TYPE_MOVITA)
     assert profile is not None
-    assert profile.questions[0].choices({}) == {"2": "2 motors", "3": "3 motors", "4": "4 motors"}
+    choices = profile.questions[0].choices
+    assert callable(choices)
+    assert choices({}) == {"2": "2 motors", "3": "3 motors", "4": "4 motors"}
     settings = {const.CONF_PROTOCOL_VARIANT: layout}
     config = entry(hass)
     hass.config_entries.async_update_entry(
@@ -109,12 +111,11 @@ async def test_cancelled_movement_releases_once(
         target.async_execute_controller_command(lambda ctrl: ctrl.move_head_up())
     )
     await entered.wait()
-    if explicit_stop:
-        stop = target.admit_stop_command()
-    else:
+    stop = target.admit_stop_command() if explicit_stop else None
+    if stop is None:
         movement.cancel()
     finish.set()
-    if explicit_stop:
+    if stop is not None:
         await movement
         await stop
     else:
@@ -204,7 +205,10 @@ async def test_public_stop_reports_failed_movement_release(
 
     from custom_components.adjustable_bed.beds.keeson import movita
     from custom_components.adjustable_bed.cover import _cover_entities_for
-    from custom_components.adjustable_bed.errors import BedCommandTimedOutError, BedNotConnectedError
+    from custom_components.adjustable_bed.errors import (
+        BedCommandTimedOutError,
+        BedNotConnectedError,
+    )
     from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
     from custom_components.adjustable_bed.paired_topology import PairedSideError
     from custom_components.adjustable_bed.services import async_register_services

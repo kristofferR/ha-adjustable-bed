@@ -6,6 +6,11 @@ from scripts.codec_docs._common import _block, _hex, _table
 
 
 def render() -> str:
+    presets: tuple[tuple[codec.Preset, str], ...] = (
+        ("flat", "Flat"),
+        ("zero_g", "Zero gravity"),
+        ("anti_snore", "Anti-snore"),
+    )
     rows = [
         (f"{axis} {'up' if up else 'down'}", _hex(codec.motion(axis, up, codec.BILATERAL)))
         for axis in A80.layouts["standard_3_neck"]
@@ -13,11 +18,7 @@ def render() -> str:
     ]
     rows.extend(
         (label, _hex(codec.preset(preset, codec.BILATERAL)))
-        for preset, label in (
-            ("flat", "Flat"),
-            ("zero_g", "Zero gravity"),
-            ("anti_snore", "Anti-snore"),
-        )
+        for preset, label in presets
     )
     rows.extend(
         (
