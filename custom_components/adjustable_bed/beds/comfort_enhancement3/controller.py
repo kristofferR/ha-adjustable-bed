@@ -17,7 +17,13 @@ from ...card import CARD_MASSAGE, CARD_PRESETS
 from ...codec import okin_nframe as codec
 from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
-from ...profiles.comfort_enhancement3 import MASSAGE_KEYS, PROFILES, REMOTES, resolve
+from ...profiles.comfort_enhancement3 import (
+    GROUP_NAMES,
+    MASSAGE_KEYS,
+    PROFILES,
+    REMOTES,
+    resolve,
+)
 from ..base import BedController
 from ..builder import BuildContext
 from ..catalog_buttons import Kind, catalog_button
@@ -45,17 +51,6 @@ MODEL_UUID: Final = "00002a24-0000-1000-8000-00805f9b34fb"
 FIRMWARE_UUID: Final = "00002a26-0000-1000-8000-00805f9b34fb"
 MASSAGE_END: Final = StateKey[datetime | None]("apex_local_massage_end")
 FIRMWARE: Final = StateKey[str | None]("apex_firmware")
-
-
-# Entity names for the remote's grouped motor keys; the remote prints the M channels.
-_GROUP_NAMES: Final = {
-    "lumbar": "Lumbar",
-    "m3_m4": "M3 and M4",
-    "head_foot": "Head and foot",
-    "head_tilt": "Head tilt",
-    "midbody": "Mid-body",
-    "tflat": "T-flat",
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,7 +267,7 @@ class ComfortEnhancement3Controller(OkinHandleController):
         for key, _, _, _ in self.remote.groups:
             for direction in ("up", "down"):
                 control = f"{key}_{direction}"
-                name = f"{_GROUP_NAMES[key]} {direction}"
+                name = f"{GROUP_NAMES[key]} {direction}"
                 buttons.append(
                     catalog_button(
                         f"apex_{control}",

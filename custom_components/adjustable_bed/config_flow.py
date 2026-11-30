@@ -2035,12 +2035,10 @@ def _question_field(
         )
         if options
         and not question.multiple
-        and (
-            question.searchable
-            # Home Assistant shows conditional fields by the submitted label,
-            # so a question other fields depend on keeps its values.
-            or (_searchable(options) and question.key not in drivers)
-        )
+        and (question.searchable or _searchable(options))
+        # The picker submits labels, but conditions compare values, so a
+        # question other fields depend on stays a dropdown that keeps them.
+        and question.key not in drivers
         else None
     )
     marker = marker_type(

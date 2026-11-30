@@ -15,6 +15,15 @@ from ..execution import STREAM_HOLD
 from .okin_nframe import Hold, OkinNFrameProfile, Tap
 
 REMOTE_CODE: Final = CONF_COMFORT_ENHANCEMENT3_REMOTE_CODE
+# Entity names for the app's extra movement groups; the remote prints the M channels.
+GROUP_NAMES: Final = {
+    "lumbar": "Lumbar",
+    "m3_m4": "M3 and M4",
+    "head_foot": "Head and foot",
+    "head_tilt": "Head tilt",
+    "midbody": "Mid-body",
+    "tflat": "T-flat",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +51,33 @@ class Remote:
             *(("QS",) if self.qs else ()),
         )
 
+    @property
+    def buttons(self) -> str:
+        """Describe the remote's buttons, so an owner can match it by eye.
+
+        Movement and massage tell look-alike remotes apart, so they come first
+        in case a narrow screen cuts the label short.
+        """
+        presets = (
+            ("Flat", self.flat),
+            ("Zero G", self.zg),
+            ("TV", self.tv),
+            ("Zzz", self.tv),
+            ("Quiet sleep", self.qs),
+            ("Tilt", self.tilt),
+        )
+        return " · ".join(
+            part
+            for part in (
+                ", ".join(("Head", "Foot", *(GROUP_NAMES[group[0]] for group in self.groups))),
+                "Massage" if self.massage else "",
+                ", ".join(name for name, shown in presets if shown),
+                "M1, M2" if self.m2 else "M1",
+                "Under-bed light" if self.light else "",
+            )
+            if part
+        )
+
 
 # fmt: off
 _M34 = ("m3_m4", "M3 + M4", 0x50, 0xA0)
@@ -66,9 +102,28 @@ REMOTES: Final = (
     Remote(("PMT-5024",), (_MID3, ("head_tilt", "HeadTilt (M4)", 0x40, 0x80)), True, True, True, False, True, True),
 )
 # fmt: on
-CODE_INDEX: Final = {code: i for i, remote in enumerate(REMOTES) for code in remote.codes}
+# Printed codes the app does not list, mapped to the app remote whose buttons
+# the owner's remote matches. The app itself is chosen by picture, so these
+# owners pick that picture there.
+OWNER_CODES: Final = {
+    "94939": 8,  # King Koil ENH20S split-head remote, #1260
+}
+CODE_INDEX: Final = {
+    **{code: i for i, remote in enumerate(REMOTES) for code in remote.codes},
+    **OWNER_CODES,
+}
+
+
+def codes(index: int) -> tuple[str, ...]:
+    """Return every accepted printed code for a remote, the app's first."""
+    return (
+        *REMOTES[index].codes,
+        *(code for code, owner in OWNER_CODES.items() if owner == index),
+    )
+
+
 CHOICES: Final = {
-    f"apex_{i}": f"{i}: {', '.join(remote.codes)}" for i, remote in enumerate(REMOTES)
+    f"apex_{i}": f"{', '.join(codes(i))} · {remote.buttons}" for i, remote in enumerate(REMOTES)
 }
 CHOICES_WITH_CODE: Final = {**CHOICES, "15": "Enter the remote code"}
 MASSAGE_KEYS: Final = {

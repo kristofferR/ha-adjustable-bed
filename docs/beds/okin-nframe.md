@@ -46,7 +46,7 @@ their setup choices, controls and alarms.
 | [Adjustable bed app](#adjustable-bed-app) | Beds controlled with Adjustable bed 1.2.1 |
 | [OKIN Motion Bed](#okin-motion-bed) | Beds controlled with OKIN Motion Bed; which button moves which motor is not yet tested on hardware |
 | [Leva Bed Remote](#leva-bed-remote) | Ascent, Elite 250, Elite 500, Evolution LX and Quest Elite |
-| [Comfort Enhancement 3 / Comfort Plus3](#comfort-enhancement-3) | All 15 remotes in the app; not yet tested on hardware |
+| [Comfort Enhancement 3 / Comfort Plus3](#comfort-enhancement-3) | All 15 remotes in the app, King Koil Split Head Platform (ENH20S remote); not yet tested on hardware |
 | [N32 Motion Bed](#n32-motion-bed) | Beds controlled with N32 Motion Bed; not yet tested on hardware |
 | [Shuda](#shuda) | Beds controlled with the Shuda app |
 | [Resident Adjustable Base](#resident-adjustable-base) | Beds controlled with Resident Adjustable Base; not yet tested on hardware |
@@ -6920,16 +6920,26 @@ persistence need testing by owners.
 #### Setup
 
 1. Choose **Comfort Enhancement 3 / Comfort Plus3 app**.
-2. Choose the remote from the list, or choose to enter a code and type the exact
-   remote code. The bed's name does not tell the remotes apart.
+2. Choose the remote whose buttons match yours, or choose to enter a code and
+   type the exact remote code. Each remote is listed with its codes and buttons.
+   The bed's name does not tell the remotes apart.
 
 The remote decides every control. On a bed with two receivers, each side keeps
-its own remote.
+its own remote. When HA finds two receivers for a split-head base, set up each
+receiver, then combine them into a Dual Bed.
 
-Choose **Comfort Enhancement 3 / Comfort Plus3 app**, then choose one of
-its remote indices or enter its exact printed code. The manual-code card is a
-setup route, not another hardware profile. Codes are case-sensitive; unknown
-codes and the app's pending-selection sentinels cannot enable controls.
+The app picks a remote by its picture, and its code entry knows only its own
+codes. The table below lists the codes HA accepts: the app's, plus 94939. Many
+printed codes are in neither, so choose by buttons when yours is missing. The head, foot, memory, preset, light and massage
+commands are the same on every remote; only the extra movement groups differ.
+In the app, an unknown typed code falls back to a bare remote without M2,
+Zero G, TV, Zzz or massage. HA asks for the matching remote instead.
+
+Codes are case-sensitive. Code 94939 (King Koil ENH20S split-head remote) is not
+in the app; its owner's remote has the buttons of 93372, so HA accepts it for
+that remote ([#1260](https://github.com/kristofferR/ha-adjustable-bed/issues/1260)).
+Neither the app nor DewertOkin's handset catalog lists it.
+
 The shared Okin service offers an app candidate and preserves stronger receiver
 signatures. No Bluetooth name or manufacturer filter identifies this app or its
 remote. Each physical address keeps its own remote selection and local state.
@@ -6957,7 +6967,7 @@ massage page. UBL controls the bed light; the phone flashlight is separate.
 | 5 | 90192 | M3 + M4 | M1 | yes | no | yes | yes | yes | yes | yes | no |
 | 6 | 91869, 91871, 92379 | M3 + M4 | M1 | yes | no | no | yes | yes | yes | yes | yes |
 | 7 | 93567 | Head + Foot (M1 + M2) | M1/M2 | yes | yes | no | no | no | yes | yes | no |
-| 8 | 93372 | Head + Foot (M1 + M2) | M1/M2 | yes | yes | no | yes | yes | yes | yes | no |
+| 8 | 93372, 94939 | Head + Foot (M1 + M2) | M1/M2 | yes | yes | no | yes | yes | yes | yes | no |
 | 9 | 93375 | MidBody (M3 + M4) | M1/M2 | yes | yes | no | yes | yes | yes | yes | no |
 | 10 | 93379 | M3 + M4, TFlat (M4) | M1/M2 | yes | yes | no | yes | yes | yes | yes | no |
 | 11 | PMT-5019 | MidBody (M3 + M4) | M1/M2 | no | no | no | no | no | no | yes | no |
