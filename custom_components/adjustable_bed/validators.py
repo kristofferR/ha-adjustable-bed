@@ -50,6 +50,7 @@ from .const import (
     BED_TYPE_LINAK,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
+    BED_TYPE_MOVITA,
     BED_TYPE_MYSIDE,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
@@ -139,6 +140,7 @@ from .profiles.mlily0 import VARIANTS as MLILY0_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
+from .profiles.movita import LAYOUTS as MOVITA_LAYOUTS
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.personal_comfort import ROUTES as PERSONAL_COMFORT_ROUTES
@@ -282,6 +284,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DUNLOPILLO: DUNLOPILLO_CHOICES,
     BED_TYPE_JUNASLEEP: JUNASLEEP_CHOICES,
     BED_TYPE_DYNASTY_BASE_A: DYNASTY_BASE_A_CHOICES,
+    BED_TYPE_MOVITA: MOVITA_LAYOUTS,
     BED_TYPE_SOMOS: SOMOS_CHOICES,
     BED_TYPE_COMFORTBASE: {key: p.name for key, p in COMFORTBASE_PRODUCTS.items()},
     "dorsal": DORSAL_ROUTES,

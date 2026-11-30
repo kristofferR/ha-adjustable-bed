@@ -94,6 +94,7 @@ from .const import (
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MOTOSLEEP,
+    BED_TYPE_MOVITA,
     BED_TYPE_OCTO,
     BED_TYPE_OKIN_7BYTE,
     BED_TYPE_OKIN_CST,
@@ -1990,7 +1991,8 @@ class AdjustableBedCoordinator(
         paired_cleanup = PAIRED_CLEANUP_STOP.get()
         original_stop = paired_cleanup.get(self.address) if paired_cleanup is not None else None
         session_bound_abort = (
-            paired_cleanup is not None and self.address in PAIRED_SESSION_BOUND_ABORTS.get()
+            paired_cleanup is not None
+            and (self._bed_type == BED_TYPE_MOVITA or self.address in PAIRED_SESSION_BOUND_ABORTS.get())
         )
         cleanup = (
             controller.paired_cleanup_stop
@@ -2003,7 +2005,30 @@ class AdjustableBedCoordinator(
             self._bed_type, self._protocol_variant
         ).cancellation_only_stop
 
+        admitted_movita_stop = None
+        movita_connected_at_admission = self._bed_type == BED_TYPE_MOVITA and self.is_connected
+        if movita_connected_at_admission:
+            from .beds.keeson.movita import MovitaController
+
+            if isinstance(controller, MovitaController):
+                admitted_movita_stop = controller.capture_stop()
+
         async def stop_current_session(context: CommandContext) -> None:
+            if self._bed_type == BED_TYPE_MOVITA:
+                for owner in context.preempted_contexts:
+                    if (stop := owner.paired_abort_stop) is not None:
+                        await stop(owner)
+                        return
+                if admitted_movita_stop is not None:
+                    if (
+                        self._controller is not controller
+                        or self.connection_generation != generation
+                    ):
+                        raise BedNotConnectedError
+                    await admitted_movita_stop()
+                elif current_link_only or movita_connected_at_admission:
+                    raise BedNotConnectedError
+                return
             # An active sequential operation may release the receiver before
             # this STOP acquires the writer. Its acknowledged release owns STOP.
             if current_link_only and any(c.cleanup_stop_sent for c in context.preempted_contexts):
@@ -2031,6 +2056,9 @@ class AdjustableBedCoordinator(
                         if original_stop is not None:
                             with bluetooth_errors_translated():
                                 await original_stop()
+                elif self._bed_type == BED_TYPE_MOVITA:
+                    with bluetooth_errors_translated():
+                        await self._async_fence_refresh_stop(lambda: stop_current_session(context))
                 elif cancellation_only and not self.reconnect_for_explicit_stop:
                     await self._async_fence_refresh_stop(lambda: stop_current_session(context))
                 elif self._bed_type == BED_TYPE_AMBIENT:
@@ -2049,9 +2077,9 @@ class AdjustableBedCoordinator(
 
         return self._command_scheduler.admit_stop(stop_operation, resources)
 
-    async def async_stop_command(self) -> None:
+    async def async_stop_command(self, *, current_link_only: bool = False) -> None:
         """Stop this receiver and settle the admitted wire operation."""
-        stop_task = self.admit_stop_command()
+        stop_task = self.admit_stop_command(current_link_only=current_link_only)
         try:
             await asyncio.shield(stop_task)
         except asyncio.CancelledError:
@@ -2649,6 +2677,9 @@ class AdjustableBedCoordinator(
         runs ``stop_fn`` as an ordinary command runs it. With
         ``require_current_link``, STOP is bound to the link present at admission.
         """
+        if self._bed_type == BED_TYPE_MOVITA:
+            await self.async_stop_command(current_link_only=require_current_link)
+            return
         if stream_member and self.stop_stream_member(resource):
             return
         if self._bed_type in STARCODE_GROUP_BED_TYPES:

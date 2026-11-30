@@ -27,6 +27,7 @@ from scripts.codec_docs._enso import BLOCKS as _ENSO_BLOCKS
 from scripts.codec_docs._junasleep import BLOCKS as _JUNASLEEP_BLOCKS
 from scripts.codec_docs._kingkoil import BLOCKS as _KINGKOIL_BLOCKS
 from scripts.codec_docs._konfurt import BLOCKS as _KONFURT_BLOCKS
+from scripts.codec_docs._movita import BLOCKS as _MOVITA_BLOCKS
 from scripts.codec_docs._okimattmotion import BLOCKS as _OKIMATTMOTION_BLOCKS
 from scripts.codec_docs._ore_ultramatic import BLOCKS as _ULTRAMATIC_BLOCKS
 from scripts.codec_docs._ormatek import BLOCKS as _ORMATEK_BLOCKS
@@ -1238,3 +1239,4 @@ BLOCKS.extend(_POWERSBEDDING_BLOCKS)
 BLOCKS.extend(_DUNLOPILLO_BLOCKS)
 
 BLOCKS.extend(_DYNASTY_BASE_A_BLOCKS)
+BLOCKS.extend(_MOVITA_BLOCKS)

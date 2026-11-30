@@ -590,7 +590,7 @@ async def test_the_quiet_bed_types_are_those_whose_controller_reads_positions(ha
             # angle sensing or the quiet-route Read bed position toggle.
             assert not controller.supports_position_feedback
             continue
-        if bed_type in (const.BED_TYPE_KONFURT, const.BED_TYPE_DYNASTY_BASE_A):
+        if bed_type in (const.BED_TYPE_KONFURT, const.BED_TYPE_DYNASTY_BASE_A, const.BED_TYPE_MOVITA):
             # These inherit Keeson's no-op; none of their layouts reports positions.
             assert type(controller).read_positions is KeesonController.read_positions
             assert not any(bed_type_has_position_feedback(bed_type, v) for v in _routes_of(bed_type))

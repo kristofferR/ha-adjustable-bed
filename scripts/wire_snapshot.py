@@ -1710,6 +1710,10 @@ def default_scenario(bed_type: str) -> Scenario:
                         layout_id="powersbedding")
     if bed_type == "meisemobell":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="15_22_15a", layout_id="meisemobell:15_22_15a", replies={"write:e180039b": "ed8003061e8211072d841300"})
+    if bed_type == "movita":
+        return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="4",
+                        entry_data={"motor_count": 4, "disable_angle_sensing": True,
+                                    "motor_pulse_count": 1})
     if bed_type == "dynasty_base_a":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="40",
                         layout_id="dynasty_base_a:p1",
@@ -3309,7 +3313,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
     coordinator.client = client
     if scenario.bed_type == "ar_connect":
         coordinator.motor_count = int(scenario.entry_data.get("motor_count", 2))
-    if scenario.bed_type == "dynasty_base_a":
+    if scenario.bed_type in {"dynasty_base_a", "movita"}:
         coordinator.motor_count = scenario.entry_data["motor_count"]
     if scenario.bed_type == "aminach":
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)

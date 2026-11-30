@@ -113,6 +113,7 @@ from .const import (
     BED_TYPE_MOODBASE,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
+    BED_TYPE_MOVITA,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_OCTO,
@@ -2589,6 +2590,19 @@ def _dunlopillo_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
             CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: REFRESH_MS}
 
 
+def _movita_choices(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.movita import LAYOUTS
+
+    return LAYOUTS
+
+
+def _movita_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    layout = data.get(CONF_PROTOCOL_VARIANT)
+    if layout not in _movita_choices(data):
+        return {}
+    return {CONF_MOTOR_COUNT: int(layout)}
+
+
 def _dynasty_base_a_choices(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.dynasty_base_a import CHOICES
 
@@ -3779,6 +3793,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=_dynasty_base_a_settings,
     ),
     BED_TYPE_JUNASLEEP: _asking(BED_TYPE_JUNASLEEP, questions=(Question(CONF_PROTOCOL_VARIANT, _junasleep_choices),), derive=_junasleep_settings),
+    BED_TYPE_MOVITA: _asking(
+        BED_TYPE_MOVITA,
+        questions=(Question(CONF_PROTOCOL_VARIANT, _movita_choices),),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        derive=_movita_settings,
+        imports=("profiles.movita",),
+    ),
     BED_TYPE_SOMOS: _asking(
         BED_TYPE_SOMOS,
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_SOMOS)),),
