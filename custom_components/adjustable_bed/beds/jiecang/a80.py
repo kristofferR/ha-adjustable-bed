@@ -1,0 +1,483 @@
+"""Progressive Sleep A80 on the Jiecang F1 transport."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING
+
+from bleak import BleakClient
+from bleak.backends.characteristic import BleakGATTCharacteristic
+from homeassistant.util import dt as dt_util
+
+from ...card import memory_card
+from ...codec import jiecang as codec
+from ...command_scheduler import (
+    capture_caller_cancellation,
+    current_command_context,
+    note_frame_skipped,
+    note_frame_written,
+)
+from ...const import CONF_PRODUCT_TYPE
+from ...errors import BedNotConnectedError, invalid
+from ...profiles.jiecang import A80, A80_STOP, memory_command
+from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
+from ..base import BedController
+from ..cancellation import settled
+from ..entity_specs import ControllerButtonSpec, MotorControlSpec
+from .controller import JiecangProfileController
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from ...command_scheduler import CommandContext
+    from ...coordinator import AdjustableBedCoordinator
+    from ..builder import BuildContext
+    from ..lifecycle import ControllerSession
+
+
+_GATT_TIMEOUT = 2.0
+
+
+@dataclass(frozen=True)
+class _Link:
+    client: BleakClient
+    write: BleakGATTCharacteristic
+    notify: BleakGATTCharacteristic
+    response: bool
+
+
+class A80Controller(JiecangProfileController):
+    """Use the first matching route in GATT enumeration order."""
+
+    def __init__(self, coordinator: AdjustableBedCoordinator, *, elite: bool) -> None:
+        super().__init__(coordinator, A80, "standard_3_neck" if elite else "standard_2")
+        self._link: _Link | None = None
+        self._subscription: object | None = None
+        self._notifying = False
+        self._lamp_on: bool | None = None
+        self._motors: tuple[int, ...] | None = None
+        self._massage: tuple[int, ...] | None = None
+
+    @property
+    def supports_single_address_pairing(self) -> bool:
+        return False
+
+    @property
+    def has_neck_support(self) -> bool:
+        return self.layout == "standard_3_neck"
+
+    @property
+    def requires_notification_channel(self) -> bool:
+        return True
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        return {
+            "write_response": self._link.response if self._link else None,
+            "lamp_on": self._lamp_on,
+            "motor_tokens": self._motors,
+            "massage_tokens": self._massage,
+        }
+
+    def _current(self, link: _Link) -> bool:
+        return self._link is link and self.client is link.client and link.client.is_connected
+
+    def _live(self) -> _Link:
+        if self._link is None or not self._current(self._link):
+            raise BedNotConnectedError()
+        return self._link
+
+    def _select_transport(self) -> None:
+        client = self.client
+        if client is None:
+            raise BedNotConnectedError()
+        routes = {
+            codec.TRANSPORTS[key].service_uuid: codec.TRANSPORTS[key] for key in A80.transports
+        }
+        for service in client.services:
+            route = routes.get(service.uuid.lower())
+            if route is None:
+                continue
+            writes = [
+                char for char in service.characteristics if char.uuid.lower() == route.write_uuid
+            ]
+            notifies = [
+                char for char in service.characteristics if char.uuid.lower() == route.notify_uuid
+            ]
+            if (
+                len(writes) == len(notifies) == 1
+                and {"write", "write-without-response"}.intersection(writes[0].properties)
+                and {"notify", "indicate"}.intersection(notifies[0].properties)
+            ):
+                self._link = _Link(client, writes[0], notifies[0], "write" in writes[0].properties)
+                self._write_uuid = writes[0].uuid
+                return
+            break
+        raise invalid("progressive_sleep_gatt")
+
+    async def async_discover_capabilities(self) -> None:
+        self.on_disconnect()
+        self._select_transport()
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        link = self._live()
+        async with self._ble_lock:
+            if not self._current(link) or self._notifying:
+                return
+            # Keep track of an ambiguous subscription so teardown can remove it.
+            subscription = self._subscription = object()
+
+            def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+                if self._subscription is subscription and self._current(link):
+                    self.forward_raw_notification(sender.uuid, bytes(data))
+                    self._receive(bytes(data))
+
+            async def subscribe() -> None:
+                async with asyncio.timeout(_GATT_TIMEOUT):
+                    await link.client.start_notify(link.notify, receive)
+                self._notifying = self._current(link)
+
+            await settled(subscribe(), eager_start=True)
+
+    async def async_on_connect(self, session: ControllerSession) -> None:
+        await session.async_start_notify()
+        await self._hydrate(self._coordinator.cancel_command)
+
+    async def async_resume_session(self) -> None:
+        await self._hydrate(asyncio.Event())
+
+    async def _hydrate(self, cancel: asyncio.Event) -> None:
+        link = self._live()
+        if not await self._pause(A80.bootstrap[0][0], cancel):
+            for _, command in A80.bootstrap:
+                await self._write(link, command, cancel, command_frame=False)
+
+    async def stop_notify(self) -> None:
+        link = self._link
+        async with self._ble_lock:
+            if link is None or not self._current(link):
+                return
+            subscribed = self._subscription is not None
+            self._subscription = None
+            self._notifying = False
+            self._clear_status()
+            if subscribed:
+
+                async def unsubscribe() -> None:
+                    async with asyncio.timeout(_GATT_TIMEOUT):
+                        await link.client.stop_notify(link.notify)
+
+                await settled(unsubscribe(), eager_start=True)
+
+    def on_disconnect(self) -> None:
+        self._link = None
+        self._write_uuid = ""
+        self._subscription = None
+        self._notifying = False
+        self._clear_status()
+
+    def _clear_status(self) -> None:
+        self._lamp_on = None
+        self._motors = self._massage = None
+        self.forward_controller_state_updates(
+            UNDER_BED_LIGHTS_ON(None),
+            massage_intensity("head")(None),
+            massage_intensity("foot")(None),
+        )
+
+    def _receive(self, data: bytes) -> None:
+        if not data.startswith(b"\xf2\xf2") or len(data) < 5:
+            return
+        fields = data[4:-2]
+        if data[2] == 1 and len(fields) >= 5:
+            self._motors = tuple(fields[:4])
+            self._lamp_on = fields[4] == 0x40
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(self._lamp_on))
+        elif data[2] == 6 and len(fields) >= 4:
+            self._massage = tuple(fields[:4])
+            levels = {wire: level for level, wire in enumerate(A80.massage_levels)}
+            self.forward_controller_state_updates(
+                massage_intensity("head")(levels.get(fields[0])),
+                massage_intensity("foot")(levels.get(fields[2])),
+            )
+
+    async def _write(
+        self,
+        link: _Link,
+        command: bytes,
+        cancel: asyncio.Event,
+        *,
+        command_frame: bool = True,
+        on_submit: Callable[[], None] | None = None,
+    ) -> bool:
+        caller_cancelling = capture_caller_cancellation()
+        context = current_command_context()
+        scheduler_cancelling = context.caller_is_cancelling if context is not None else None
+        async with self._ble_lock:
+            if (
+                not self._current(link)
+                or cancel.is_set()
+                or (
+                    command_frame
+                    and (caller_cancelling() or (scheduler_cancelling and scheduler_cancelling()))
+                )
+            ):
+                if command_frame:
+                    note_frame_skipped()
+                return False
+
+            async def send() -> None:
+                self._record_command_trace(
+                    link.write.uuid, command, response=link.response, characteristic=link.write
+                )
+                async with asyncio.timeout(_GATT_TIMEOUT):
+                    if on_submit is not None:
+                        on_submit()
+                    await link.client.write_gatt_char(link.write, command, response=link.response)
+                if command_frame:
+                    note_frame_written(cancel)
+
+            await settled(send(), eager_start=True)
+            return True
+
+    async def write_command(
+        self,
+        command: bytes,
+        repeat_count: int = 1,
+        repeat_delay_ms: int = 100,
+        cancel_event: asyncio.Event | None = None,
+    ) -> None:
+        await self._repeat(
+            self._live(),
+            command,
+            repeat_count,
+            repeat_delay_ms,
+            cancel_event if cancel_event is not None else self._coordinator.cancel_command,
+        )
+
+    async def _repeat(
+        self,
+        link: _Link,
+        command: bytes,
+        count: int,
+        interval: int,
+        cancel: asyncio.Event,
+        *,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        for index in range(count):
+            if await self._pause(index * interval - (loop.time() - started) * 1000, cancel):
+                note_frame_skipped()
+                return
+            if not await self._write(link, command, cancel, on_submit=on_submit):
+                return
+
+    @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        return tuple(replace(spec, stop_scope="side") for spec in super().motor_control_specs)
+
+    @property
+    def stop_on_active_sequential_link(self) -> bool:
+        return True
+
+    async def stop_all(self) -> None:
+        if not await self._write(self._live(), A80_STOP, asyncio.Event(), command_frame=False):
+            raise BedNotConnectedError()
+
+    @property
+    def paired_abort_requires_registered_stop(self) -> bool:
+        return True
+
+    def _bind_abort(self, link: _Link) -> None:
+        context = current_command_context()
+        if context is None or context.group_id is None:
+            return
+
+        async def stop_original(operation: CommandContext) -> None:
+            if not operation.cleanup_stop_sent:
+                await self._stop_original(link, operation)
+
+        context.paired_abort_stop = stop_original
+
+    async def _stop_original(self, link: _Link, context: CommandContext | None) -> None:
+        async def send_stop() -> None:
+            if (
+                await self._write(link, A80_STOP, asyncio.Event(), command_frame=False)
+                and context is not None
+            ):
+                context.cleanup_stop_sent = True
+
+        await settled(send_stop(), eager_start=True)
+
+    async def _move_axis(self, axis: codec.Axis, up: bool) -> None:
+        if self.layout is None or axis not in A80.layouts[self.layout]:
+            raise invalid("progressive_sleep_motor")
+        link = self._live()
+        interval = A80.hold.repeat_ms
+        count = self.leased_hold_refreshes(interval) or self._coordinator.motor_pulse_count
+        context = current_command_context()
+        submitted = False
+
+        def submit() -> None:
+            nonlocal submitted
+            if not submitted:
+                self._bind_abort(link)
+                submitted = True
+
+        try:
+            await self._repeat(
+                link,
+                codec.motion(axis, up, codec.BILATERAL),
+                count,
+                interval,
+                self._coordinator.cancel_command,
+                on_submit=submit,
+            )
+        finally:
+            if submitted:
+                await self._stop_original(link, context)
+
+    async def _preset(self, preset: codec.Preset) -> None:
+        link = self._live()
+        context = current_command_context()
+        submitted = False
+
+        def submit() -> None:
+            nonlocal submitted
+            submitted = True
+            self._bind_abort(link)
+
+        try:
+            await self._write(
+                link,
+                codec.preset(preset, codec.BILATERAL),
+                self._coordinator.cancel_command,
+                on_submit=submit,
+            )
+        except (Exception, asyncio.CancelledError) as err:
+            # Linked groups own their abort. Ordinary operations must settle
+            # an ambiguous submission before yielding their connection.
+            if submitted and (context is None or context.group_id is None):
+                try:
+                    await self._stop_original(link, context)
+                except Exception as stop_error:
+                    err.add_note(f"Original-session STOP failed: {stop_error}")
+            raise
+
+    async def preset_memory(self, memory_num: int) -> None:
+        command = memory_command(A80, memory_num)
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        if await self._pause(200, cancel):
+            note_frame_skipped()
+            return
+
+        submitted = False
+
+        def submit() -> None:
+            nonlocal submitted
+            self._bind_abort(link)
+            submitted = True
+
+        try:
+            await self._write(link, command, cancel, on_submit=submit)
+        finally:
+            if submitted:
+                await settled(
+                    self._write(link, codec.LONG_RELEASE, asyncio.Event(), command_frame=False),
+                    eager_start=True,
+                )
+
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return frozenset({"program_memory_1", "program_memory_2"})
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        async def require_confirmation(_controller: BedController) -> None:
+            raise invalid("button_confirmation_required")
+
+        return tuple(
+            ControllerButtonSpec(
+                key=f"program_memory_{slot}",
+                name=f"Save to memory {slot}",
+                translation_key=f"program_memory_{slot}",
+                icon="mdi:content-save",
+                press_fn=require_confirmation,
+                confirmed_press_fn=lambda ctrl, slot=slot: ctrl.program_memory(slot),
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                cancel_movement=False,
+                scheduler_resource="configuration",
+                card=memory_card(slot, save=True),
+            )
+            for slot in (1, 2)
+        )
+
+    @property
+    def supports_massage(self) -> bool:
+        return True
+
+    @property
+    def supports_massage_intensity_control(self) -> bool:
+        return True
+
+    @property
+    def massage_intensity_zones(self) -> list[str]:
+        return ["head", "foot"]
+
+    @property
+    def massage_intensity_max(self) -> int:
+        return 3
+
+    def massage_intensity_min(self, zone: str) -> int:
+        return 1
+
+    async def set_massage_intensity(self, zone: str, level: int) -> None:
+        if zone not in self.massage_intensity_zones or level not in (1, 2, 3):
+            raise invalid("progressive_sleep_massage")
+        command = codec.massage(
+            "back" if zone == "head" else "legs", A80.massage_levels[level], bilateral=True
+        )
+        link, previous = self._live(), self._massage
+        with self.sent_state(
+            massage_intensity(zone)(level),
+            is_current=lambda: self._current(link) and self._massage is previous,
+        ):
+            await self._write(link, command, self._coordinator.cancel_command)
+
+    async def massage_mode_step(self) -> None:
+        await self.write_command(codec.massage_mode(bilateral=True))
+
+    async def massage_off(self) -> None:
+        await self.write_command(codec.massage_stop(bilateral=True))
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    async def sync_clock(self) -> None:
+        now = dt_util.now()
+        await self.write_command(
+            codec.frame(
+                0x50,
+                bytes(
+                    (
+                        now.year - 1970,
+                        now.month,
+                        now.day,
+                        now.isoweekday(),
+                        now.hour,
+                        now.minute,
+                        now.second,
+                    )
+                ),
+            )
+        )
+
+
+async def build_controller(ctx: BuildContext) -> A80Controller:
+    return A80Controller(ctx.coordinator, elite=ctx.data.get(CONF_PRODUCT_TYPE) == "elite")

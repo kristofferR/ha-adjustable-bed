@@ -13367,6 +13367,15 @@
     "dreamotion_smart_session": {
       "message": "The bed disconnected or its Bluetooth session changed. Reconnect and try again."
     },
+    "progressive_sleep_motor": {
+      "message": "This Drift model does not have the requested motor."
+    },
+    "progressive_sleep_massage": {
+      "message": "Choose the back or leg massage zone and a strength from 1 to 3."
+    },
+    "progressive_sleep_gatt": {
+      "message": "The first Progressive Sleep Bluetooth service is missing a usable write or notification characteristic."
+    },
     "dreamotion_smart_gatt": {
       "message": "The bed's Bluetooth controls could not be identified. Reconnect and try again."
     },

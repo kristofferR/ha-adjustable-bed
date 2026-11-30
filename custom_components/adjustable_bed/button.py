@@ -1520,6 +1520,8 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         """Execute the named action with its declared replacement policy."""
+        if self._spec.enforce_confirmation or self._current_spec().enforce_confirmation:
+            raise invalid("button_confirmation_required")
         await self._async_press(self._spec.press_fn)
 
     async def _async_press(

@@ -350,3 +350,24 @@ def wake_schedule(
             result.append((1600, codec.LONG_RELEASE))
         result.extend((offset, codec.LONG_RELEASE) for offset in (1690, 1720))
     return tuple(sorted(result, key=lambda item: item[0]))
+
+A80_MODELS: Final = {
+    "classic": "Drift Classic",
+    "pro": "Drift Pro",
+    "elite": "Drift Elite",
+}
+A80_STOP: Final = codec.frame(0x27, BILATERAL)
+A80: Final = JiecangProfile(
+    key="progressive_sleep",
+    execution=STREAM_HOLD,
+    fixed_rate=True,
+    layouts={"standard_2": ("back", "legs"), "standard_3_neck": ("back", "legs", "head")},
+    transports=("g3", "g1"),
+    hold=Hold(repeat_ms=200, releases=((0, A80_STOP),)),
+    recall=Tap(),
+    memory_save=Tap(),
+    memory_slots=2,
+    memory_payload=BILATERAL,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=((600, QUERY_LIGHT), (600, codec.query(b"\x08\x00"))),
+)

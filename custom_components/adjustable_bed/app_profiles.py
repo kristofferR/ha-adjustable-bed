@@ -295,6 +295,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "majestichome": SideProfile("Majestic Home", variant_owned=True),
     BED_TYPE_OKIMIKI: SideProfile("Okimiki product", variant_owned=True),
     BED_TYPE_LIKIMIO: SideProfile("Likimio", variant_owned=True),
+    "progressive_sleep": SideProfile("Progressive Sleep", frozenset({CONF_MOTOR_COUNT})),
     "dreamotion_smart": SideProfile("Dreamotion Smart", frozenset()),
     "flexx_motion": SideProfile("Flexx Motion", frozenset(), variant_owned=True),
     "awmotion": SideProfile("AW MOTION", frozenset(), variant_owned=True),

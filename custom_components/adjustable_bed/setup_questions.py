@@ -121,6 +121,7 @@ from .const import (
     BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
@@ -430,6 +431,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "majestichome": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_OKIMIKI: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_LIKIMIO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    "progressive_sleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "flexx_motion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "awmotion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -2778,6 +2780,10 @@ def _linx_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
+def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    return jiecang_profiles.A80_MODELS
+
+
 def _leva_models(_data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.leva import MODELS
 
@@ -4409,6 +4415,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         questions=(Question(CONF_PROTOCOL_VARIANT, AMBIENT_LAYOUTS),),
         title=lambda _data: "M3 Ambient",
+    ),
+    BED_TYPE_PROGRESSIVE_SLEEP: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 200,
+        },
+        questions=(Question(CONF_PRODUCT_TYPE, _a80_models),),
+        validate=lambda data: (
+            {} if data.get(CONF_PRODUCT_TYPE) in jiecang_profiles.A80_MODELS
+            else {CONF_PRODUCT_TYPE: "invalid_variant_for_bed_type"}
+        ),
+        derive=lambda data: {CONF_MOTOR_COUNT: 3 if data.get(CONF_PRODUCT_TYPE) == "elite" else 2},
     ),
     BED_TYPE_DREAMOTION_SMART: SetupProfile(
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: False,

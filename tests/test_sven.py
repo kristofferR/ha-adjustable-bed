@@ -352,6 +352,11 @@ async def test_native_massage_numbers_timer_and_commanded_preset_state(hass, run
         entity.async_write_ha_state = MagicMock()
     assert head.native_value is None
     buttons = _button_entities_for(hass, coordinator)
+    confirm_off = next(b for b in buttons if b.unique_id.endswith("sven_massage_off_now"))
+    confirm_off.hass = hass
+    assert confirm_off.extra_state_attributes["requires_confirmation"] is True
+    await confirm_off.async_press()
+    assert head.native_value == 0
     reconcile = next(b for b in buttons if b.unique_id.endswith("sven_massage_rested"))
     reconcile.hass = hass
     with virtual_clock():
