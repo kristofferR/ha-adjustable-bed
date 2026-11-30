@@ -103,6 +103,8 @@ _FOUNDATION_SETTLE_SECONDS: Final = 0.5
 # HA safety bound, not a firmware travel time or APK protocol constant.
 _FOUNDATION_TIMEOUT_SECONDS: Final = 120.0
 _FOUNDATION_CLEANUP_TIMEOUT_SECONDS: Final = 10.0
+# Positions within this distance count as reaching a target, including Flat.
+_POSITION_TOLERANCE: Final = 3
 
 _SLEEP_NUMBER_MCR_PRESETS: Final[dict[str, int]] = {
     "Favorite": 1,
@@ -641,7 +643,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         await self._async_initialize_session()
         recovery = preset == "Flat"
         pinch = await self._prepare_foundation_motion((side,), allow_homing=recovery)
-        async with self._foundation_motion((side,)):
+        async with self._foundation_motion((side,), release_on_complete=False):
             async with asyncio.timeout(_FOUNDATION_TIMEOUT_SECONDS):
                 await self._mcr_request(
                     0x42, 0x15, self._side_value(side), bytes([preset_value, 0])
@@ -955,6 +957,8 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         typed: list[StateUpdate] = []
         for side in ("left", "right"):
             preset = updates.get(f"foundation_preset_{side}")
+            if preset == "None" and self._rests_flat(updates, side):
+                preset = "Flat"
             if isinstance(preset, str):
                 typed.append(sided(FOUNDATION_PRESET, side)(preset))
         for side in set(self.foundation_preset_sides) | set(self.footwarming_climate_sides):
@@ -1114,7 +1118,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         self._require_foundation(side, axis)
         pinch = await self._prepare_foundation_motion((side,))
         key = ("MFU" if axis == "head" else "MFF") + ("L" if side == "left" else "R")
-        async with self._foundation_motion((side,)):
+        async with self._foundation_motion((side,), release_on_complete=False):
             async with asyncio.timeout(_FOUNDATION_TIMEOUT_SECONDS):
                 await self._se_write(key, f"{position}_0".encode("ascii"))
                 await self._wait_for_foundation((side,), {f"foundation_{axis}_{side}": position})
@@ -1130,7 +1134,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
         for side in sides:
             self._require_foundation(side, axis)
         pinch = await self._prepare_foundation_motion(sides)
-        async with self._foundation_motion(sides):
+        async with self._foundation_motion(sides, release_on_complete=True):
             async with asyncio.timeout(_FOUNDATION_TIMEOUT_SECONDS):
                 for side in sides:
                     payload = bytearray(b"\xff" * 12)
@@ -1220,6 +1224,22 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
             return
         raise asyncio.CancelledError("Foundation movement cancelled")
 
+    def _rests_flat(self, state: Mapping[str, object], side: str) -> bool:
+        """Whether a side with no active preset stands still at Flat.
+
+        A manual move or startup leaves no active preset even at flat, which
+        would otherwise show the preset select as unknown.
+        """
+        if side not in self.foundation_preset_sides:
+            return False
+        for axis in self._foundation_axes:
+            position = state.get(f"foundation_{axis}_{side}")
+            if state.get(f"foundation_{axis}_{side}_moving") is not False:
+                return False
+            if not isinstance(position, int) or position >= _POSITION_TOLERANCE:
+                return False
+        return True
+
     @staticmethod
     def _foundation_is_moving(state: Mapping[str, object]) -> bool:
         return any(
@@ -1254,7 +1274,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                             )
                 for key, target in targets.items():
                     actual = state[key]
-                    if not isinstance(actual, int) or abs(actual - target) >= 3:
+                    if not isinstance(actual, int) or abs(actual - target) >= _POSITION_TOLERANCE:
                         raise ValueError(
                             f"Foundation stopped before reaching {key} target {target}: {actual}"
                         )
@@ -1264,7 +1284,14 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
             )
 
     @contextlib.asynccontextmanager
-    async def _foundation_motion(self, sides: tuple[str, ...]) -> AsyncIterator[None]:
+    async def _foundation_motion(
+        self, sides: tuple[str, ...], *, release_on_complete: bool
+    ) -> AsyncIterator[None]:
+        """Release the sides on failure, and on completion only when asked.
+
+        The app sends MFHL/MFHR only to end a held adjustment or cancel motion.
+        Sent after a preset finishes, the halt clears the bed's active preset.
+        """
         try:
             yield
         except BaseException:
@@ -1274,7 +1301,8 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                 _LOGGER.warning("Foundation cleanup failed after movement error", exc_info=True)
             raise
         else:
-            await settled(self._finish_foundation_motion(sides))
+            if release_on_complete:
+                await settled(self._finish_foundation_motion(sides))
 
     async def _finish_foundation_motion(self, sides: tuple[str, ...]) -> None:
         released = False
