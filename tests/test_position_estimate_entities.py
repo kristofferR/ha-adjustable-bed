@@ -14,18 +14,24 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import position_estimate as pe
-from custom_components.adjustable_bed.beds.octo.controller import OctoController
+from custom_components.adjustable_bed.beds.octo.controller import (
+    OctoController,
+    OctoStar2Controller,
+)
 from custom_components.adjustable_bed.const import (
     BED_TYPE_OCTO,
     CONF_BED_TYPE,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_HAS_MASSAGE,
     CONF_MOTOR_COUNT,
+    CONF_MOTOR_PULSE_COUNT,
+    CONF_MOTOR_PULSE_DELAY_MS,
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
     CONF_PREFERRED_ADAPTER,
     CONF_PROTOCOL_VARIANT,
     DOMAIN,
     OCTO_VARIANT_STANDARD,
+    OCTO_VARIANT_STAR2,
 )
 
 ADDRESS = "AA:BB:CC:DD:EE:61"
@@ -270,6 +276,78 @@ async def test_recall_moves_motors_together_while_they_head_the_same_way(
         moves.clear()
         await call(hass, "estimate_recall_position", position="Reading")
         assert moves == [("back_up", 10000), ("legs_down", 3200)]
+
+
+async def test_star2_moves_are_estimated_without_a_stop_frame(
+    hass: HomeAssistant,
+    hass_storage: dict[str, Any],
+    mock_octo_ready_transport: None,
+    enable_custom_integrations: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A Star2 move ends with its frame refresh, which times it like a STOP (#1182)."""
+    hass_storage[pe.storage_key(ADDRESS)] = {
+        "version": pe.STORAGE_VERSION,
+        "key": pe.storage_key(ADDRESS),
+        "data": {
+            "motors": {
+                "back": {"up_s": 20.0, "down_s": 10.0},
+                "legs": {"up_s": 10.0, "down_s": 8.0},
+            },
+            "positions": [],
+        },
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Bedroom bed",
+        data={
+            "address": ADDRESS,
+            "name": "Bedroom bed",
+            CONF_BED_TYPE: BED_TYPE_OCTO,
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PREFERRED_ADAPTER: "auto",
+            CONF_PROTOCOL_VARIANT: OCTO_VARIANT_STAR2,
+            CONF_MOTOR_PULSE_COUNT: 21,
+            CONF_MOTOR_PULSE_DELAY_MS: 50,
+        },
+        unique_id=ADDRESS,
+        entry_id=ENTRY_ID,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    clock = [0.0]
+    monkeypatch.setattr(pe, "_clock", lambda: clock[0])
+    frames: list[tuple[bytes, int]] = []
+
+    async def write(
+        _self: OctoStar2Controller, frame: bytes, repeat_count: int = 1, repeat_delay_ms: int = 0
+    ) -> None:
+        # The motor runs from the first frame until the refresh ends.
+        frames.append((frame, repeat_count))
+        clock[0] += (repeat_count - 1) * repeat_delay_ms / 1000
+
+    back = entity_id(hass, "number", "back_position_estimated")
+    legs = entity_id(hass, "number", "legs_position_estimated")
+    await call(hass, "estimate_set_reference")
+    with patch.object(OctoStar2Controller, "write_command", write):
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": back, "value": 50}, blocking=True
+        )
+        # Both Up drives both motors for its 21 taps, one second.
+        await hass.services.async_call(
+            "cover", "open_cover", {"entity_id": entity_id(hass, "cover", "back_legs")},
+            blocking=True,
+        )
+
+    assert frames == [
+        (OctoStar2Controller.CMD_HEAD_UP, 201),
+        (OctoStar2Controller.CMD_BOTH_UP, 21),
+    ]
+    assert (hass.states.get(back).state, hass.states.get(legs).state) == ("55", "10")
 
 
 async def test_saved_position_gets_an_optional_button(
