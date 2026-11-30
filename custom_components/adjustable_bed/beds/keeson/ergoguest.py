@@ -1,0 +1,515 @@
+"""ErgoGuest local Nordic UART remote subset."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final, cast
+
+from bleak.exc import BleakError
+
+from ...command_scheduler import current_command_context, note_frame_skipped
+from ...const import (
+    NORDIC_UART_READ_CHAR_UUID,
+    NORDIC_UART_SERVICE_UUID,
+    NORDIC_UART_WRITE_CHAR_UUID,
+)
+from ...controller_state import StateKey
+from ...errors import BedNotConnectedError
+from ...execution import STREAM_HOLD, ExecutionCapabilities
+from ...profiles import ergoguest as app
+from ...state_keys import UNDER_BED_LIGHTS_ON
+from ..base import BedController
+from ..cancellation import cancellable, settled
+from ..catalog_buttons import Kind, catalog_button, massage_button, unique_buttons
+from ..entity_specs import (
+    ControllerButtonSpec,
+    ControllerMotorHoldSpec,
+    MotorCommandCallable,
+    MotorControlSpec,
+)
+
+if TYPE_CHECKING:
+    from bleak import BleakClient
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+
+    from ...coordinator import AdjustableBedCoordinator
+    from ..lifecycle import ControllerSession
+
+_LOGGER = logging.getLogger(__name__)
+_IO_TIMEOUT: Final = 1.0
+TIMER_INDICATOR: Final = StateKey[int | None]("ergoguest_timer_indicator")
+
+
+class _ExpiredRefresh(Exception):
+    """The motor refresh slot ended before transmission."""
+
+
+@dataclass(frozen=True)
+class _Link:
+    client: BleakClient
+    write: BleakGATTCharacteristic
+    notify: BleakGATTCharacteristic | None
+    response: bool
+
+
+def _action(action: str) -> MotorCommandCallable:
+    async def run(controller: BedController) -> None:
+        await cast(ErgoGuestController, controller).run_action(action)
+
+    return run
+
+
+class ErgoGuestController(BedController):
+    _link: _Link | None = None
+    _subscription: tuple[int, object] | None = None
+    _pending_subscription: tuple[int, object] | None = None
+
+    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+        super().__init__(coordinator)
+        self._notify_lock = asyncio.Lock()
+
+    def _current(self, link: _Link) -> bool:
+        return (
+            self._link is link
+            and self.client is link.client
+            and link.client.is_connected
+            and self._coordinator.controller is self
+        )
+
+    async def async_discover_capabilities(self) -> None:
+        self.on_disconnect()
+        client = self.client
+        if client is None or not client.is_connected:
+            raise BedNotConnectedError
+        service = client.services.get_service(NORDIC_UART_SERVICE_UUID)
+        write = service.get_characteristic(NORDIC_UART_WRITE_CHAR_UUID) if service else None
+        notify = service.get_characteristic(NORDIC_UART_READ_CHAR_UUID) if service else None
+        if write is None or not {"write", "write-without-response"}.intersection(write.properties):
+            raise BedNotConnectedError
+        if notify is not None and "notify" not in notify.properties:
+            notify = None
+        self._link = _Link(client, write, notify, "write-without-response" not in write.properties)
+
+    @property
+    def requires_notification_channel(self) -> bool:
+        return True
+
+    async def async_on_connect(self, session: ControllerSession) -> None:
+        try:
+            await session.async_start_notify()
+        except BleakError, OSError, RuntimeError:
+            _LOGGER.debug("ErgoGuest feedback channel unavailable", exc_info=True)
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        link, generation, _ = self._session()
+        notify = link.notify
+        if notify is None:
+            raise BedNotConnectedError
+        if any(
+            item is not None and item[0] == generation
+            for item in (self._subscription, self._pending_subscription)
+        ):
+            return
+        token = (generation, object())
+        self._pending_subscription = token
+        staged: list[bytes] = []
+
+        def current() -> bool:
+            return self._current(link) and generation == self._coordinator.connection_generation
+
+        def publish(packet: bytes) -> None:
+            self.forward_raw_notification(notify.uuid, packet)
+            timer, light = app.remote_fields(packet)
+            if timer is not None:
+                self.forward_controller_state_updates(TIMER_INDICATOR(timer))
+            if light is not None:
+                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(light))
+
+        def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+            if not current() or sender.handle != notify.handle:
+                return
+            if self._subscription is token:
+                publish(bytes(data))
+            elif self._pending_subscription is token:
+                staged.append(bytes(data))
+
+        async def subscribe() -> None:
+            async with self._notify_lock:
+                if not current() or self._pending_subscription is not token:
+                    raise BedNotConnectedError
+                async with asyncio.timeout(_IO_TIMEOUT):
+                    await link.client.start_notify(notify, receive)
+
+        try:
+            await settled(subscribe(), eager_start=True)
+            if not current() or self._pending_subscription is not token:
+                raise BedNotConnectedError
+            self._subscription = token
+            for packet in staged:
+                publish(packet)
+        finally:
+            if self._pending_subscription is token:
+                self._pending_subscription = None
+            staged.clear()
+
+    def _clear_feedback(self) -> None:
+        self._subscription = self._pending_subscription = None
+        self.forward_controller_state_updates(TIMER_INDICATOR(None), UNDER_BED_LIGHTS_ON(None))
+
+    async def stop_notify(self) -> None:
+        link = self._link
+        generation = self._coordinator.connection_generation
+        subscribed = self._subscription is not None or self._pending_subscription is not None
+        self._clear_feedback()
+        if link is not None and link.notify is not None and subscribed and self._current(link):
+            notify = link.notify
+
+            async def unsubscribe() -> None:
+                async with self._notify_lock:
+                    if (
+                        not self._current(link)
+                        or generation != self._coordinator.connection_generation
+                    ):
+                        return
+                    async with asyncio.timeout(_IO_TIMEOUT):
+                        await link.client.stop_notify(notify)
+
+            await settled(unsubscribe(), eager_start=True)
+
+    def on_disconnect(self) -> None:
+        self._link = None
+        self._clear_feedback()
+
+    async def _send(
+        self,
+        link: _Link,
+        generation: int,
+        frame: bytes,
+        cancel: asyncio.Event,
+        *,
+        token: object | None,
+        cleanup: bool = False,
+        on_dispatch: Callable[[], None] | None = None,
+        deadline: float | None = None,
+    ) -> None:
+        def admit() -> None:
+            if not self._current(link) or generation != self._coordinator.connection_generation:
+                raise BedNotConnectedError
+            if token is not None and self._subscription is not token:
+                raise BedNotConnectedError
+            if deadline is not None and asyncio.get_running_loop().time() >= deadline:
+                note_frame_skipped()
+                raise _ExpiredRefresh
+            if on_dispatch is not None:
+                on_dispatch()
+
+        await self._write_gatt_with_retry(
+            link.write.uuid,
+            frame,
+            cancel_event=cancel,
+            characteristic=link.write,
+            expected_client=link.client,
+            response=link.response,
+            before_write=admit,
+            track_command_write=not cleanup,
+            settle_write=True,
+            write_timeout=_IO_TIMEOUT,
+        )
+
+    def _session(self, *, gated: bool = False) -> tuple[_Link, int, object | None]:
+        link, token = self._link, self._subscription
+        generation = self._coordinator.connection_generation
+        if token is not None and token[0] != generation:
+            token = None
+        if link is None or not self._current(link) or (gated and token is None):
+            raise BedNotConnectedError
+        return link, generation, token
+
+    async def write_command(
+        self,
+        command: bytes,
+        repeat_count: int = 1,
+        repeat_delay_ms: int = 100,
+        cancel_event: asyncio.Event | None = None,
+    ) -> None:
+        link, generation, token = self._session(gated=True)
+        cancel = cancel_event if cancel_event is not None else self._coordinator.cancel_command
+        for index in range(repeat_count):
+            if index:
+                await cancellable(asyncio.sleep(repeat_delay_ms / 1000), cancel)
+            await self._send(link, generation, command, cancel, token=token)
+
+    async def _release(
+        self,
+        link: _Link,
+        generation: int,
+        token: object | None,
+        delays: tuple[int, ...],
+        *,
+        cleanup: bool = True,
+        cancellable_inquiry: bool = False,
+        anchor: float | None = None,
+        continue_on_error: bool = False,
+    ) -> None:
+        loop = asyncio.get_running_loop()
+        start = loop.time() if anchor is None else anchor
+        first_error: Exception | None = None
+        cancel = self._coordinator.cancel_command if cancellable_inquiry else asyncio.Event()
+        for delay in delays:
+            await cancellable(asyncio.sleep(max(0, start + delay / 1000 - loop.time())), cancel)
+            if (
+                not self._current(link)
+                or generation != self._coordinator.connection_generation
+                or token is not None
+                and self._subscription is not token
+            ):
+                if not cleanup:
+                    note_frame_skipped()
+                break
+            try:
+                await self._send(
+                    link, generation, app.frame("release"), cancel, token=token, cleanup=cleanup
+                )
+            except Exception as err:
+                if not continue_on_error:
+                    if isinstance(err, BedNotConnectedError) and (
+                        not self._current(link)
+                        or generation != self._coordinator.connection_generation
+                    ):
+                        break
+                    raise
+                if first_error is None:
+                    first_error = err
+            else:
+                if cleanup and (context := current_command_context()) is not None:
+                    context.cleanup_stop_sent = True
+        if first_error is not None:
+            raise first_error
+
+    async def run_action(self, action: str, *, duration_ms: int | None = None) -> None:
+        motion = action in app.MOTORS
+        try:
+            link, generation, token = self._session(gated=not motion)
+        except BedNotConnectedError:
+            note_frame_skipped()
+            raise
+        if action == "inquiry":
+            await self._release(
+                link, generation, token, app.INQUIRY_MS, cleanup=False, cancellable_inquiry=True
+            )
+            return
+
+        loop = asyncio.get_running_loop()
+        dispatched_at: float | None = None
+
+        def dispatched() -> None:
+            nonlocal dispatched_at
+            if dispatched_at is None:
+                dispatched_at = loop.time()
+
+        cancel = self._coordinator.cancel_command
+        if not motion:
+
+            async def release_touch() -> None:
+                if dispatched_at is not None:
+                    await self._release(
+                        link,
+                        generation,
+                        token,
+                        app.INQUIRY_MS if action == "flat" else (app.TOUCH_RELEASE_MS,),
+                        anchor=dispatched_at if action == "flat" else None,
+                        continue_on_error=action == "flat",
+                    )
+
+            async with self.releasing(release_touch):
+                await self._send(
+                    link, generation, app.frame(action), cancel, token=token, on_dispatch=dispatched
+                )
+            return
+
+        refreshes = self.leased_hold_refreshes(app.REFRESH_MS)
+        hold_ms = (
+            refreshes * app.REFRESH_MS
+            if refreshes is not None
+            else self._coordinator.motor_pulse_count * app.REFRESH_MS
+            if duration_ms is None
+            else duration_ms
+        )
+
+        context = current_command_context()
+
+        async def release_motor() -> None:
+            if dispatched_at is not None:
+                # An interrupted hold ends now. Slow writes cannot extend a finished hold.
+                ended_at = context.cancellation_started_at if context is not None else None
+                anchor = min(
+                    dispatched_at + hold_ms / 1000,
+                    loop.time() if ended_at is None else ended_at,
+                )
+                await self._release(link, generation, None, (app.MOTOR_RELEASE_MS,), anchor=anchor)
+
+        frame = app.frame(action)
+        async with self.releasing(release_motor):
+            await self._send(link, generation, frame, cancel, token=None, on_dispatch=dispatched)
+            if dispatched_at is None:
+                return
+            end = dispatched_at + hold_ms / 1000
+            for offset in range(app.REFRESH_MS, hold_ms, app.REFRESH_MS):
+                due = dispatched_at + offset / 1000
+                # The next slot supersedes this refresh, including while waiting on GATT.
+                deadline = min(end, dispatched_at + (offset + app.REFRESH_MS) / 1000)
+                await cancellable(asyncio.sleep(max(0, due - loop.time())), cancel)
+                try:
+                    await self._send(link, generation, frame, cancel, token=None, deadline=deadline)
+                except _ExpiredRefresh:
+                    continue
+            await cancellable(asyncio.sleep(max(0, end - loop.time())), cancel)
+
+    @property
+    def execution(self) -> ExecutionCapabilities:
+        return STREAM_HOLD
+
+    @property
+    def requires_linked_live_readiness(self) -> bool:
+        return True
+
+    async def async_validate_linked_readiness(self) -> None:
+        self._session()
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        return app.MOTORS
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        if control not in self.held_control_options:
+            raise self.not_supported(control)
+        await self.run_action(control, duration_ms=duration_ms)
+
+    def motor_pulse_settings(self) -> tuple[int, int]:
+        return self._coordinator.motor_pulse_count, app.REFRESH_MS
+
+    async def stop_all(self) -> None:
+        if (context := current_command_context()) is not None:
+            for previous in context.preempted_contexts:
+                if previous.cleanup_stop_sent:
+                    previous.cleanup_stop_sent = False
+                    return
+        link, generation, _ = self._session()
+        await self._release(link, generation, None, (app.MOTOR_RELEASE_MS,), cleanup=False)
+
+    move_head_stop = move_back_stop = move_feet_stop = move_legs_stop = stop_all
+
+    async def move_head_up(self) -> None:
+        await self.run_action("head_up")
+
+    async def move_head_down(self) -> None:
+        await self.run_action("head_down")
+
+    async def move_feet_up(self) -> None:
+        await self.run_action("feet_up")
+
+    async def move_feet_down(self) -> None:
+        await self.run_action("feet_down")
+
+    move_back_up = move_head_up
+    move_back_down = move_head_down
+    move_legs_up = move_feet_up
+    move_legs_down = move_feet_down
+
+    @property
+    def control_characteristic_uuid(self) -> str:
+        return NORDIC_UART_WRITE_CHAR_UUID
+
+    async def preset_flat(self) -> None:
+        await self.run_action("flat")
+
+    async def preset_zero_g(self) -> None:
+        await self.run_action("zero_g")
+
+    async def preset_memory(self, memory_num: int) -> None:
+        raise self.not_supported("memory presets")
+
+    async def program_memory(self, memory_num: int) -> None:
+        raise self.not_supported("programming memory presets")
+
+    @property
+    def supports_preset_flat(self) -> bool:
+        return True
+
+    @property
+    def supports_preset_zero_g(self) -> bool:
+        return True
+
+    @property
+    def supports_stop_all(self) -> bool:
+        return True
+
+    @property
+    def supports_single_address_pairing(self) -> bool:
+        return False
+
+    @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        return tuple(
+            MotorControlSpec(
+                axis,
+                axis,
+                _action(f"{wire}_up"),
+                _action(f"{wire}_down"),
+                lambda controller: controller.stop_all(),
+                scheduler_resource="*",
+                hold=ControllerMotorHoldSpec(
+                    f"{wire}_up",
+                    f"{wire}_down",
+                    stop_scope="side",
+                    press_is_native=True,
+                    release_delay_ms=0,
+                    press_hold_ms=None,
+                ),
+            )
+            for axis, wire in (("back", "head"), ("legs", "feet"))
+        )
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return unique_buttons(
+            (
+                catalog_button("ergoguest_tv", "TV", _action("tv"), kind=Kind.PRESET),
+                catalog_button(
+                    "ergoguest_anti_snore", "Anti-snore", _action("anti_snore"), kind=Kind.PRESET
+                ),
+                catalog_button(
+                    "ergoguest_light", "Toggle under-bed light", _action("light"), kind=Kind.LIGHT
+                ),
+                *(
+                    massage_button(f"ergoguest_{action}", name, _action(action))
+                    for action, name in (
+                        ("massage_all", "Toggle massage"),
+                        ("massage_timer", "Cycle massage timer"),
+                        ("massage_head_up", "Increase head massage"),
+                        ("massage_head_down", "Decrease head massage"),
+                        ("massage_foot_up", "Increase foot massage"),
+                        ("massage_foot_down", "Decrease foot massage"),
+                    )
+                ),
+                ControllerButtonSpec(
+                    "ergoguest_inquiry",
+                    "Refresh remote status",
+                    _action("inquiry"),
+                    diagnostic=True,
+                    cancel_movement=False,
+                    scheduler_resource="*",
+                ),
+            )
+        )
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        return {
+            "app": "ErgoGuest 2.1.1",
+            "massage_timer_indicator": self._coordinator.controller_state.get(TIMER_INDICATOR),
+            "under_bed_light": self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON),
+        }

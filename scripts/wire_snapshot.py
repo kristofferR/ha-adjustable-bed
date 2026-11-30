@@ -432,7 +432,7 @@ def plan_commands(controller: Any) -> list[Command]:
     for spec in specs:
         # These STOP paths consume the interrupted command's release receipt.
         # Keep older synthetic STOP rows stable.
-        scheduled = controller._coordinator.bed_type in {"shuda", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base"}
+        scheduled = controller._coordinator.bed_type in {"shuda", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ergoguest"}
         # Stop between OkimattMotion refresh ticks so equal deadlines cannot race.
         after_s = 0.35 if controller._coordinator.bed_type == "okimattmotion" else STOP_AFTER_S
         plan.append(Command(
@@ -1663,6 +1663,8 @@ def default_scenario(bed_type: str) -> Scenario:
                         entry_data={"ble_device_name": "HHC0000000DE0X"})
     if bed_type == "ar_connect":
         return _ar_connect_scenario()
+    if bed_type == "ergoguest":
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="leva:nordic")
     if bed_type == "softide":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="3", layout_id="softide",
                         entry_data={"protocol_variant": "3", "product_type": "primary", "ble_device_name": "KSWF16S182"})
@@ -3437,7 +3439,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 session.store_device_info = lambda *_: None
             await controller.async_on_connect(session)
             return
-        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "sleep_assistant", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion"}:
+        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion"}:
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=lambda: controller.start_notify(lambda *_: None),

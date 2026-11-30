@@ -307,6 +307,7 @@ class _BuilderSpec:
 # Bed types whose construction is "import this class and pass the coordinator
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
+    "ergoguest": _ControllerSpec("keeson.ergoguest", "ErgoGuestController"),
     BED_TYPE_TOPCARE: _ControllerSpec("richmat.topcare", "TopcareController"),
     BED_TYPE_SMART_BASE: _ControllerSpec("richmat.smart_base", "SmartBaseController"),
     BED_TYPE_COMFORT_BED: _ControllerSpec("comfort_bed.controller", "ComfortBedController"),

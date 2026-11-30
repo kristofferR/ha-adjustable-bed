@@ -769,6 +769,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RESTONIC: "Restonic app (Prime / Lombar / Infinity)",
     BED_TYPE_FLEXISPOT: "Flexispot app",
     "konfurt": "KONFURT app",
+    "ergoguest": "ErgoGuest app",
     "ergosportive": "ErgoSportive app (selected remote subset)",
     "softide": "Softide app",
     BED_TYPE_GHOSTBED: "GhostBed app",
