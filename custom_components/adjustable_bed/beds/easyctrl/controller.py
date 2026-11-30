@@ -683,6 +683,8 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
                 label,
                 lambda ctrl, key=key: require_controller(ctrl, EasyCtrlController).action(key),
                 kind=Kind.PRESET if key.startswith("sleep") else Kind.MASSAGE,
+                # A side's automatic sleep moves one half of this bed.
+                combine_sides=key not in ("sleep_left", "sleep_right"),
             )
             if spec:
                 result.append(spec)

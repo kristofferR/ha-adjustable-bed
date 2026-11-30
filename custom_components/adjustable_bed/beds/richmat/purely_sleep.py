@@ -220,7 +220,6 @@ class PurelySleepController(RichmatSessionController):
                 f"purely_sleep_save_{key}",
                 f"Save {label}",
                 partial(_save, code=code),
-                combine_sides=True,
             )
             for key, label, code in self.product.saves
         )

@@ -413,7 +413,6 @@ class SimmonsBlueController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
                 translation_key=f"simmons_blue_{control}",
                 card=motor_card(f"{axis}_section", role),
                 hold=ControllerHoldSpec(control),
-                combine_sides=True,
             )
             for axis, label in _MOTORS
             for direction, role in (("up", CardRole.UP), ("down", CardRole.DOWN))
@@ -427,7 +426,6 @@ class SimmonsBlueController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
                     action_for(control),
                     kind=Kind.PRESET,
                     hold=ControllerHoldSpec(control),
-                    combine_sides=True,
                 )
                 if spec is not None:
                     specs.append(spec)

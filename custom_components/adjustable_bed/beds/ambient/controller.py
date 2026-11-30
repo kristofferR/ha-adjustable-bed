@@ -572,6 +572,8 @@ class AmbientController(BedController):
                 translation_key=f"ambient_{prefix}{preset}",
                 card=CARD_PRESETS,
                 invalidates_position=True,
+                # A split layout's preset moves one half of this bed.
+                combine_sides=side is None,
             )
             for side, prefix in (
                 ((Side.LEFT, "left_"), (Side.RIGHT, "right_")) if self.split else ((None, ""),)

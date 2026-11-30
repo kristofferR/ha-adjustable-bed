@@ -606,3 +606,86 @@ async def test_controller_switch_fills_its_name_template(hass):
     )
     switch = AdjustableBedControllerSwitch(runtime_for(hass, SwitchController()), spec)
     assert switch.translation_placeholders == {"side": "Left"}
+
+
+class ActionController(DiagnosticBedController):
+    """Declare an app label, a memory save and an app preset."""
+
+    def __init__(self):
+        super().__init__(MagicMock(address="test"))
+
+    @property
+    def controller_button_specs(self):
+        from custom_components.adjustable_bed.beds.catalog_buttons import Kind, catalog_button
+        from custom_components.adjustable_bed.beds.entity_specs import ControllerButtonSpec
+        from custom_components.adjustable_bed.card import memory_card
+
+        return (
+            ControllerButtonSpec("flat", "FLAT POSITION", AsyncMock()),
+            ControllerButtonSpec(
+                "program_memory_1",
+                "Save M1",
+                AsyncMock(),
+                translation_key="program_memory_1",
+                card=memory_card(1, save=True),
+            ),
+            catalog_button("relax", "RELAX MODE", AsyncMock(), kind=Kind.PRESET),
+        )
+
+
+async def test_two_address_parent_offers_shared_app_actions_named_like_each_side(hass):
+    """#1262: an app's actions reach the Dual Bed parent without a per-bed opt-in."""
+    from custom_components.adjustable_bed.button import (
+        ControllerActionButton,
+        _combined_button_entities_for,
+    )
+
+    children = {side: runtime_for(hass, ActionController(), side) for side in ("left", "right")}
+    parent = MagicMock(spec=PairedBedCoordinator)
+    parent.children = children
+    parent.entity_unique_id.side_effect = lambda key: f"pair_{key}"
+    combined = {
+        entity.unique_id: entity
+        for entity in _combined_button_entities_for(parent, list(children.values()))
+    }
+    side = children["left"]
+    for spec in side.capability_controller.controller_button_specs:
+        both, own = combined[f"pair_{spec.key}_both"], ControllerActionButton(side, spec)
+        assert (
+            getattr(both, "_attr_name", None),
+            both.translation_key,
+            both.translation_placeholders,
+            both.entity_category,
+        ) == (
+            getattr(own, "_attr_name", None),
+            own.translation_key,
+            own.translation_placeholders,
+            own.entity_category,
+        )
+
+
+async def test_two_address_parent_keeps_one_button_per_key(hass):
+    """An OCTO memory is both a shared description and an app action: one entity."""
+    from collections import Counter
+
+    from custom_components.adjustable_bed.beds.octo.controller import OctoController
+    from custom_components.adjustable_bed.button import _combined_button_entities_for
+
+    def octo():
+        controller = OctoController(MagicMock(entry=MagicMock(data={})))
+        controller._discovered_motor_count = 2
+        controller._memory_count = 1
+        controller._features_complete.set()
+        return controller
+
+    children = {side: runtime_for(hass, octo(), side) for side in ("left", "right")}
+    parent = MagicMock(spec=PairedBedCoordinator)
+    parent.children = children
+    parent.entity_unique_id.side_effect = lambda key: f"pair_{key}"
+    combined = _combined_button_entities_for(parent, list(children.values()))
+    ids = Counter(entity.unique_id for entity in combined)
+    assert {"pair_preset_memory_1_both", "pair_program_memory_1_both"} <= set(ids)
+    assert max(ids.values()) == 1
+    # The shared recall validates both sides' slots before either moves.
+    recall = next(e for e in combined if e.unique_id == "pair_preset_memory_1_both")
+    assert recall._spec is None

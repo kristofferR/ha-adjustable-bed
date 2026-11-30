@@ -995,14 +995,20 @@ def _combined_button_entities_for(
     # "both sides" up/down motion buttons from the cover descriptors.
     entities.extend(_combined_motor_buttons_for(coordinator, eligible))
     if not isinstance(coordinator, SingleAddressPairedCoordinator):
-        entities.extend(_combined_controller_buttons_for(coordinator, eligible))
+        # A shared description (e.g. an OCTO memory recall) keeps its key.
+        taken = {entity.unique_id for entity in entities}
+        entities.extend(
+            entity
+            for entity in _combined_controller_buttons_for(coordinator, eligible)
+            if entity.unique_id not in taken
+        )
     return entities
 
 
 def _combined_spec(
     controller: BedController, common: ControllerButtonSpec
 ) -> ControllerButtonSpec | None:
-    """Match actions that each controller explicitly lets a pair combine."""
+    """Match actions that each controller lets a pair combine."""
     return next(
         (
             candidate
@@ -1057,7 +1063,6 @@ def _combined_controller_buttons_for(
             coordinator,
             AdjustableBedButtonEntityDescription(
                 key=spec.key,
-                name=spec.name if spec.translation_key is None else None,
                 translation_key=spec.translation_key,
                 icon=spec.icon,
                 press_fn=press,
@@ -1431,44 +1436,44 @@ async def _press_confirmed_button(entity: ButtonEntity, call: ServiceCall) -> No
     await entity.async_press_confirmed(call.data["confirmed"])
 
 
+def _describe_controller_action(entity: ButtonEntity, spec: ControllerButtonSpec) -> None:
+    """Name and file a controller's action alike on a side and on a pair's parent."""
+    if spec.diagnostic:
+        entity._attr_entity_category = EntityCategory.DIAGNOSTIC
+    elif spec.card.role is CardRole.SAVE:
+        # Like the shared memory saves: it changes the bed's settings.
+        entity._attr_entity_category = EntityCategory.CONFIG
+    if spec.diagnostic or not spec.entity_registry_enabled_default:
+        entity._attr_entity_registry_enabled_default = False
+    # Home Assistant prefers any _attr_name, even None, over the translation,
+    # so only set it when the name is not translated.
+    if spec.translation_key is None or spec.key.startswith(("preset_memory_", "program_memory_")):
+        # A memory carries the name its user gave it; others an artifact label.
+        entity._attr_name = (
+            spec.name if spec.translation_key is not None else display_label(spec.name)
+        )
+    entity._attr_translation_key = spec.translation_key or "remote_action"
+    if spec.translation_key is not None and spec.translation_placeholders is not None:
+        # "Save {preset}" sets the preset's name inside a sentence.
+        entity._attr_translation_placeholders = {
+            name: display_label(value, mid_sentence=name == "preset")
+            for name, value in spec.translation_placeholders.items()
+        }
+
+
 class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
     """Expose a controller's named action through the serialized command path."""
-
-    _attr_translation_key = "remote_action"
 
     def __init__(self, coordinator: EntityRuntime, spec: ControllerButtonSpec) -> None:
         super().__init__(coordinator, spec.card)
         self._spec = spec
         self._attr_unique_id = coordinator.entity_unique_id(spec.key)
         self._attr_icon = spec.icon
-        if spec.diagnostic:
-            self._attr_entity_category = EntityCategory.DIAGNOSTIC
-        elif spec.card.role is CardRole.SAVE:
-            # Like the shared memory saves: it changes the bed's settings.
-            self._attr_entity_category = EntityCategory.CONFIG
-        if spec.diagnostic or not spec.entity_registry_enabled_default:
-            self._attr_entity_registry_enabled_default = False
+        _describe_controller_action(self, spec)
         if spec.release_only:
             # The card presses it to end a held gesture, so it stays enabled
             # but is not a control a person picks from a dashboard.
             self._attr_entity_registry_visible_default = False
-        # Home Assistant prefers any _attr_name, even None, over the translation,
-        # so only set it when the name is not translated.
-        if spec.translation_key is None or spec.key.startswith(
-            ("preset_memory_", "program_memory_")
-        ):
-            # A memory carries the name its user gave it; others an artifact label.
-            self._attr_name = (
-                spec.name if spec.translation_key is not None else display_label(spec.name)
-            )
-        if spec.translation_key is not None:
-            self._attr_translation_key = spec.translation_key
-            if spec.translation_placeholders is not None:
-                # "Save {preset}" sets the preset's name inside a sentence.
-                self._attr_translation_placeholders = {
-                    name: display_label(value, mid_sentence=name == "preset")
-                    for name, value in spec.translation_placeholders.items()
-                }
 
     async def async_added_to_hass(self) -> None:
         """Refresh availability when the controller publishes new state."""
@@ -1701,9 +1706,7 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
         self._attr_device_info = coordinator.device_info
         self._card = _button_card(description)
         if spec is not None:
-            self._attr_entity_registry_enabled_default = spec.entity_registry_enabled_default
-            if spec.translation_placeholders is not None:
-                self._attr_translation_placeholders = dict(spec.translation_placeholders)
+            _describe_controller_action(self, spec)
         if isinstance(coordinator, SingleAddressPairedCoordinator):
             self._attr_extra_state_attributes = {"bed_side": SIDE_BOTH}
 

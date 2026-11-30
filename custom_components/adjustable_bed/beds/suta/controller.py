@@ -366,6 +366,8 @@ class SutaController(BedController):
                 result.append(catalog_button(
                     "suta_" + action.key + "_" + prefix[6:].hex(), label,
                     partial(_binary_action, action=action.key, payload=prefix[6:]),
+                    # Its payload names one half of this bed.
+                    combine_sides=False,
                 ))
         if self.supports_stop_all:
             # The card presses this when a held gesture ends.

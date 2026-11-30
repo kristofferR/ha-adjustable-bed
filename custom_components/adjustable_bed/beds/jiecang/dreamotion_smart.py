@@ -812,7 +812,6 @@ class DreamotionSmartController(JiecangProfileController):
                 lambda c: require_controller(c, DreamotionSmartController)._preset("yoga"),
                 translation_key="preset_yoga",
                 card=CARD_PRESETS,
-                combine_sides=True,
             ),
             *(
                 ControllerButtonSpec(
@@ -823,7 +822,6 @@ class DreamotionSmartController(JiecangProfileController):
                     ).cycle_massage(a),
                     translation_key="dreamotion_smart_" + action,
                     card=CARD_MASSAGE,
-                    combine_sides=True,
                 )
                 for action, label in (
                     ("back", "Cycle back massage"),

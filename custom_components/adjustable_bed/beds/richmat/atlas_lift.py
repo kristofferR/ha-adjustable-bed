@@ -136,7 +136,6 @@ class AtlasLiftController(FixedRichmatAppController):
                 translation_placeholders={"preset": "Zero gravity"},
                 card=CARD_PRESET_SAVE,
                 requires_confirmation=True,
-                combine_sides=True,
             ),
             ControllerButtonSpec(
                 "atlas_lift_save_anti_snore",
@@ -146,7 +145,6 @@ class AtlasLiftController(FixedRichmatAppController):
                 translation_placeholders={"preset": "Anti-snore"},
                 card=CARD_PRESET_SAVE,
                 requires_confirmation=True,
-                combine_sides=True,
             ),
             ControllerButtonSpec(
                 "massage_head_up",
@@ -155,7 +153,6 @@ class AtlasLiftController(FixedRichmatAppController):
                 translation_key="massage_head_up",
                 icon="mdi:arrow-up",
                 card=CARD_MASSAGE,
-                combine_sides=True,
             ),
         )
 
