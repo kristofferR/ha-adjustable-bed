@@ -118,6 +118,7 @@ from .const import (
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
+    BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_REMOTE,
@@ -739,6 +740,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RIZE_REMEDY_II: "Rize Remedy II app",
     BED_TYPE_ZSERIES: "Customatic Z-Series app",
     "meisemobell": "Meisemobell / 마이저모벨 app (manual route)",
+    BED_TYPE_MINAMOTO: "Minamoto Bed",
     BED_TYPE_SIMMONS: "SIMMONS app",
     BED_TYPE_ADJUSTAMATTRESS: "AdjustaMattress app",
     BED_TYPE_ADJUSTABLE_BED: "Adjustable bed app",
@@ -940,6 +942,8 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    (BED_TYPE_MINAMOTO, "p1"): "Minamoto Bed (P1 / OKIN)",
+    (BED_TYPE_MINAMOTO, "p2"): "Minamoto Bed (P2 / SmartBed)",
     ("ar_connect", "headboard"): "AR Connect headboard",
     **{("motionflex", profile): f"MotionFlex ({label})" for profile, label in MOTIONFLEX_CHOICES.items()},
     ("ai_bed", "limos"): "AI Bed: Limos",

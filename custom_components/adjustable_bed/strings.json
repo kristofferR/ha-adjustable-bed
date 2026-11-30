@@ -2723,6 +2723,15 @@
       "starcode_m1x12_hold_massage_both_down": {
         "name": "Decrease head and foot massage"
       },
+      "minamoto_memory_1": {
+        "name": "Memory 1"
+      },
+      "minamoto_memory_2": {
+        "name": "Memory 2"
+      },
+      "minamoto_refresh_alarms": {
+        "name": "Refresh alarms"
+      },
       "simmons_inclined_left": {
         "name": "Inclined left"
       },
@@ -13639,6 +13648,15 @@
     },
     "bundle_needs_side_for_paired": {
       "message": "{device_name} is a combined bed. Choose one side's device to create a support bundle."
+    },
+    "minamoto_route": {
+      "message": "Choose the Minamoto Bed P1 or P2 route in Reconfigure."
+    },
+    "minamoto_timed_movement": {
+      "message": "Minamoto Bed does not support moving for a specified duration."
+    },
+    "minamoto_gatt": {
+      "message": "The Minamoto Bed receiver is missing its Bluetooth write or notification characteristic."
     },
     "simmons_blue_gatt": {
       "message": "This bed did not provide the write and notification channels required by Simmons Blue."

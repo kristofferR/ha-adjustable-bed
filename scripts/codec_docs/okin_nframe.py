@@ -23,6 +23,7 @@ from custom_components.adjustable_bed.profiles import (
     customatic_demo,
     leva,
     mattresspoint,
+    minamoto,
     rize_home,
     shuda,
     simmons_blue,
@@ -933,6 +934,26 @@ def render_shuda_controls() -> str:
     )
 
 
+def render_minamoto() -> str:
+    """Render Minamoto's two explicit position and diagnostic routes."""
+    controls = [
+        (
+            action.replace("_", " ").capitalize(),
+            _hex(minamoto.control_frame("p1", action)),
+            _hex(minamoto.control_frame("p2", action)),
+        )
+        for action in (*minamoto.CONTROL_WORDS, "memory_2")
+    ]
+    queries = [
+        (route.upper(), ", ".join(_hex(frame) for frame in minamoto.query_frames(route)))
+        for route in minamoto.MEMORY_2
+    ]
+    return _block(
+        _table(("Control", "P1", "P2"), controls),
+        _table(("Route", "Alarm list query"), queries),
+    )
+
+
 def render_simmons_blue() -> str:
     from datetime import datetime
 
@@ -1032,6 +1053,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "apex-controls", render_apex),
     (GUIDE, "n32-session", render_n32_session),
     (GUIDE, "shuda-controls", render_shuda_controls),
+    (GUIDE, "minamoto-controls", render_minamoto),
     (GUIDE, "simmons-blue", render_simmons_blue),
     (GUIDE, "adjustable-bed-commands", render_adjustable_bed),
     (GUIDE, "resident-session", render_resident_session),

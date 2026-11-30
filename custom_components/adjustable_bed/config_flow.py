@@ -200,6 +200,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
     BED_TYPE_LOGICDATA_AIR_PUMP,
+    BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
     BED_TYPE_MLILY_REMOTE,
@@ -1520,6 +1521,7 @@ def _motor_count_options(
         return [2, 3, 4, 5]
     if bed_type in {
         *OKIN_BEDDING_APP_BED_TYPES,
+        BED_TYPE_MINAMOTO,
         BED_TYPE_SIMMONS,
         BED_TYPE_VINDO,
         BED_TYPE_CUSTOMATIC_CLARITY,
