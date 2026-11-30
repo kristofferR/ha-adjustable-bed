@@ -666,10 +666,7 @@ async def test_lower_to_flat_runs_past_full_travel_and_keeps_unknown(
 
 def test_octo_and_richmat_declare_their_estimated_motors() -> None:
     from custom_components.adjustable_bed.beds.base import BedController
-    from custom_components.adjustable_bed.beds.octo.controller import (
-        OctoController,
-        OctoStar2Controller,
-    )
+    from custom_components.adjustable_bed.beds.octo.controller import OctoController
     from custom_components.adjustable_bed.beds.richmat.controller import RichmatController
     from custom_components.adjustable_bed.beds.rmcontrol.controller import RmcontrolController
 
@@ -681,11 +678,6 @@ def test_octo_and_richmat_declare_their_estimated_motors() -> None:
 
     assert groups(OctoController, ("tv_lift",)) == {"tv_lift": ("tv_lift",)}
     assert groups(OctoController, ("back", "legs", "back_legs")) == {
-        "back": ("back",),
-        "legs": ("legs",),
-        "back_legs": ("back", "legs"),
-    }
-    assert groups(OctoStar2Controller, ("back", "legs", "back_legs")) == {
         "back": ("back",),
         "legs": ("legs",),
         "back_legs": ("back", "legs"),

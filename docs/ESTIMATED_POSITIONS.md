@@ -27,26 +27,22 @@ example when the bed is flat at night.
 | Bed | Estimated motors |
 |-----|------------------|
 | [OCTO Smart Control](beds/octo.md) (Standard variant) | TV lift, back, legs, head and feet; the combined steps update every motor they move |
-| [OCTO Smart Control](beds/octo.md#star2-variant-octo-remote-star2) (Star2 variant, such as DA1458X) | Back and legs; **Back + legs** updates both, and a recall moves them one at a time |
 | [Richmat](beds/richmat.md) remote-code profiles | Head and feet; the combined head and feet step updates both |
 
 A motor qualifies only when its protocol has reliable directional movement and
-a defined end: its own STOP, or, where the motors run only while the movement
-frames repeat (OCTO Star2), the end of that repeat. A motor without a STOP can
-run on briefly after the last frame, so its estimate may drift a little faster.
-Other beds may follow once that is established for their protocol. Where motors
-run together (concurrent `timed_move` calls), each motor's estimate counts from
-the first frame that moves it to the frame that stops it, so motors that stop
-at different moments each get their own time. Beds with position feedback do
-not need it.
+its own STOP. Other beds may follow once that is established for their
+protocol. Where motors run together (concurrent `timed_move` calls), each
+motor's estimate counts from the first frame that moves it to the frame that
+stops it, so motors that stop at different moments each get their own time.
+Beds with position feedback do not need it.
 
 A paired bed with two Bluetooth addresses is supported, and each side is
 calibrated on its own. No single-address paired bed (one controller with Left
 and Right sides behind one address) supports estimates yet. Only the OCTO
-Standard, OCTO Star2 and Richmat remote-code controllers declare estimated
-motors, and none of them forms a single-address pair. A single-address family
-becomes eligible only after accepted protocol audit evidence proves its STOP
-and release behavior.
+Standard and Richmat remote-code controllers declare estimated motors, and
+neither forms a single-address pair. A single-address family becomes eligible
+only after accepted protocol audit evidence proves its STOP and release
+behavior.
 
 ## Setting Up
 
@@ -92,10 +88,9 @@ Hardware status: unverified. Proven offline: tests cover the timing arithmetic
 in both directions, STOP and cancellation, failed writes and lost links,
 invalidation by presets and **I used the remote**, restoring after a restart or reload,
 saved positions, recall, lowering to flat, independent paired sides and every
-calibration step, including real OCTO Standard and Star2 entries. Needs
-real-bed reports on OCTO Standard, OCTO Star2 and Richmat beds: how close a
-recall lands to the saved position, how fast the estimate drifts over many
-short moves, and whether
+calibration step, including a real OCTO Standard entry. Needs real-bed reports
+on OCTO Standard and Richmat beds: how close a recall lands to the saved
+position, how fast the estimate drifts over many short moves, and whether
 calibrating by tapping is accurate enough. Report the target, what the bed
 actually did and your calibrated times in
 [a new issue](https://github.com/kristofferR/ha-adjustable-bed/issues/new/choose).

@@ -74,7 +74,7 @@ and limits listed there. The feature table below describes the existing OCTO rou
 | Bed Motor Control | ✅ (1-4 motors, as the receiver reports; you can set the count yourself) |
 | One-motor TV/Bed Lift | ✅ (Standard variant; its own TV Lift entity; not yet tested on hardware) |
 | Position Feedback | ❌ |
-| [Estimated Positions](../ESTIMATED_POSITIONS.md) | ✅ (opt-in; Standard: TV lift, back, legs, head and feet; Star2: back and legs; not yet tested on hardware) |
+| [Estimated Positions](../ESTIMATED_POSITIONS.md) | ✅ (opt-in, Standard variant; TV lift, back, legs, head and feet; not yet tested on hardware) |
 | Memory Presets | ✅ (as the receiver reports, Standard variant only) |
 | Combined Back + Legs Control | ✅ (two-motor Standard and Star2 variants; hold to move in the card) |
 | Under-bed Lights | ✅ (Standard variant only; on/off switch, and a color light when the receiver has RGB or RGBW lights) |
@@ -353,8 +353,6 @@ advertised record:
 | Both Down | `68 30 31 30 30 30 30 30 30 31 32 38 31 3C 16` |
 
 - Star2 has no STOP frame: its motors stop when the held-command refresh ends.
-  [Estimated positions](../ESTIMATED_POSITIONS.md) time a move to the end of
-  that refresh.
 - The Star2 Both Up and Both Down frames are exposed as the Up and Down actions
   of the **Back + legs** motor control. In the bundled card this makes the
   combined movement hold-capable, like the individual Back and Legs controls.

@@ -2078,13 +2078,11 @@ class BedController(GattWriter):
     def estimated_position_motor_groups(self) -> Mapping[str, tuple[str, ...]]:
         """Map motor control keys to the motors a travel-time estimate can follow.
 
-        Only protocols with reliable directional movement and a defined end
-        declare this: a protocol STOP, or the end of a held-command refresh for
-        a protocol whose motors run only while it repeats. Each estimated motor
-        maps to itself; a combined control maps to every motor it drives, and a
-        control that drives no estimated motor maps to ``()``. Using a motor
-        control missing from the map makes the bed's estimates unknown. The
-        default declares no motors.
+        Only protocols with reliable directional movement and a protocol-defined
+        STOP declare this. Each estimated motor maps to itself; a combined
+        control maps to every motor it drives, and a control that drives no
+        estimated motor maps to ``()``. Using a motor control missing from the
+        map makes the bed's estimates unknown. The default declares no motors.
         """
         return {}
 
