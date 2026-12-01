@@ -1,4 +1,4 @@
-"""Render Platinum's layouts, wire keys, GATT roles and press schedules."""
+"""Render AMINACH layouts, controls, GATT roles and press schedules."""
 
 from custom_components.adjustable_bed.codec import aminach as codec
 from custom_components.adjustable_bed.profiles import aminach as app
@@ -9,33 +9,36 @@ GUIDE = "docs/beds/aminach.md"
 
 
 def bed_types() -> dict[str, tuple[str, ...]]:
-    return {"aminach": ("platinum",)}
+    return {bed_type: (profile.key,) for bed_type, profile in app.PROFILES.items()}
 
 
 def profiles() -> str:
-    p = app.PLATINUM
     return _block(
         _table(
             ("Bed type / profile", "Layout", "Controls", "Default"),
             (
                 (
-                    f"aminach / {p.key}",
+                    f"{bed_type} / {profile.key}",
                     str(count),
                     ", ".join("foot" if axis == "legs" else axis for axis in axes),
-                    "Yes" if count == p.default_motor_count else "No",
+                    "Yes" if count == profile.default_motor_count else "No",
                 )
+                for bed_type, profile in app.PROFILES.items()
                 for count, axes in app.LAYOUTS.items()
             ),
         ),
         _table(
-            ("Setting", "Value"),
+            ("Profile", "Discovery prefix", "Normal refresh", "Memo refresh / minimum", "Hold"),
             (
-                ("Discovery prefix (case-sensitive)", f"`{app.NAME_PREFIX}`"),
-                ("Normal key refresh", f"{p.refresh_ms} ms, immediate first write"),
-                ("New Memo gesture refresh", f"{p.memo_refresh_ms} ms, immediate first write"),
-                ("Memo minimum elapsed before ordinary release", f"{p.memo_minimum_ms} ms"),
-                ("Held execution", str(p.execution.hold)),
-                ("Concurrent axes / native sides", "None"),
+                (
+                    profile.key,
+                    f"`{profile.name_prefix}`",
+                    f"{profile.refresh_ms} ms",
+                    f"{profile.memo_refresh_ms} ms / {profile.memo_minimum_ms} ms"
+                    if profile.memo_refresh_ms is not None else "—",
+                    str(profile.execution.hold),
+                )
+                for profile in app.PROFILES.values()
             ),
         ),
     )
@@ -50,7 +53,7 @@ def transports() -> str:
                     "Control and address response",
                     app.SERVICE,
                     app.WRITE,
-                    "Android default: without response when offered, otherwise with response",
+                    "Without response when offered, otherwise with response",
                 ),
                 ("Notifications", app.SERVICE, app.NOTIFY, "Notify subscription"),
             ),
@@ -61,12 +64,13 @@ def transports() -> str:
 def commands() -> str:
     return _block(
         _table(
-            ("Action", "Key", "Frame", "Layouts"),
+            ("Profile", "Action", "Key or mask", "Frame", "Layouts"),
             (
                 (
+                    profile.key,
                     action,
                     f"`{key:04X}`",
-                    _hex(app.PLATINUM.frame(action)),
+                    _hex(profile.frame(action)),
                     ", ".join(
                         str(count)
                         for count, axes in app.LAYOUTS.items()
@@ -74,7 +78,8 @@ def commands() -> str:
                         or action.rsplit("_", 1)[0] in axes
                     ),
                 )
-                for action, key in app.KEYS.items()
+                for profile in app.PROFILES.values()
+                for action, key in profile.controls.items()
             ),
         )
     )

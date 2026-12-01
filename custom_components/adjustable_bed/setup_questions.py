@@ -4360,15 +4360,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PRODUCT_TYPE, okimattmotion_app.LAYOUTS, okimattmotion_app.DEFAULT_LAYOUT,
         ),),
     ),
-    "aminach": SetupProfile(
-        owns={
-            CONF_HAS_MASSAGE: False,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
-            CONF_MOTOR_PULSE_DELAY_MS: aminach_app.PLATINUM.refresh_ms,
-        },
-        questions=(Question(CONF_MOTOR_COUNT, aminach_app.LAYOUT_CHOICES, aminach_app.PLATINUM.default_motor_count),),
-    ),
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+                CONF_MOTOR_PULSE_DELAY_MS: profile.refresh_ms,
+            },
+            questions=(Question(CONF_MOTOR_COUNT, aminach_app.LAYOUT_CHOICES, profile.default_motor_count),),
+        )
+        for bed_type, profile in aminach_app.PROFILES.items()
+    },
     "sven": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 50,
