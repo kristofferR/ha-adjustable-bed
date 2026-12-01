@@ -1900,6 +1900,16 @@
  "button:leva_release": {
   "card_section": "hidden"
  },
+ "button:lift_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "lift"
+ },
+ "button:lift_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "lift"
+ },
  "button:light_cycle": {
   "card_section": "lighting",
   "card_role": "cycle"
@@ -4241,6 +4251,10 @@
  "cover:legs_right": {
   "card_section": "motors",
   "card_motor": "legs_right"
+ },
+ "cover:lift": {
+  "card_section": "motors",
+  "card_motor": "lift"
  },
  "cover:lumbar": {
   "card_section": "motors",

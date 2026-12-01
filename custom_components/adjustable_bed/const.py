@@ -378,6 +378,7 @@ TIMED_MOVE_MOTOR_OPTIONS: Final = (
     "pillow",
     "lumbar",
     "bed_height",
+    "lift",
     "elevate",
     "stair",
     "m1x12_part_1",
@@ -804,6 +805,7 @@ SLEEPTRACKER_CONFIG_KEYS: Final = frozenset(
 )
 SLEEPTRACKER_SERVICE_UUID: Final = "f6380280-6d90-442c-8feb-3aec76948f06"
 BED_TYPE_MOTION_BED: Final = "motion_bed"
+BED_TYPE_ELECTROBED: Final = "electrobed"
 BED_TYPE_RONDURE: Final = "rondure"  # 1500 Tilt Base / Rondure Hump (8/9-byte FurniBus protocol)
 BED_TYPE_REMACRO: Final = (
     "remacro"  # Remacro SynData protocol (Slumberland, The Brick and Jerome's apps)
@@ -1104,6 +1106,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_MOTION_BED,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_SLEEPTRACKER,
     # Rondure / 1500 Tilt Base
@@ -1241,6 +1244,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         # can gain controls from live manufacturer classification.
         BED_TYPE_STARCODE_ABM5_4,
         BED_TYPE_MOTION_BED,
+        BED_TYPE_ELECTROBED,
         BED_TYPE_SLEEPTRACKER,
         BED_TYPE_ISLEEP,
         BED_TYPE_KOMFYD,

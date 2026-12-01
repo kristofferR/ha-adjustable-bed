@@ -1,4 +1,4 @@
-"""FFFF frame wire codec (Solace/QMS, Woosa Sleep, BedSense and Motion Bed apps).
+"""FFFF frame wire codec for Solace/QMS and related bed apps.
 
 Every frame starts ``FF FF FF FF`` and the fifth byte selects one of two trailers:
 
