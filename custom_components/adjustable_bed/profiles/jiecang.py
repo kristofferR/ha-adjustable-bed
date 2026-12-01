@@ -351,11 +351,23 @@ def wake_schedule(
         result.extend((offset, codec.LONG_RELEASE) for offset in (1690, 1720))
     return tuple(sorted(result, key=lambda item: item[0]))
 
+
+@dataclass(frozen=True)
+class A80Model:
+    label: str
+    layout: Layout
+    accessories: bool
+
+
 A80_MODELS: Final = {
-    "classic": "Drift Classic",
-    "pro": "Drift Pro",
-    "elite": "Drift Elite",
+    "classic": A80Model("Drift Classic", "standard_2", False),
+    "pro": A80Model("Drift Pro", "standard_2", True),
+    "elite": A80Model("Drift Elite", "standard_3_neck", True),
 }
+A80_ALARM_ACTIONS: Final[tuple[Wake, ...]] = (
+    "flat", "anti_snore", "zero_g", "memory_1", "memory_2",
+)
+A80_ALARM_DELAY_MS: Final = 1000
 A80_STOP: Final = codec.frame(0x27, BILATERAL)
 A80: Final = JiecangProfile(
     key="progressive_sleep",
