@@ -59,6 +59,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOMOTION,
@@ -408,6 +409,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_SLEEPYS_BOX15: _ControllerSpec("sleepys.controller", "SleepysBox15Controller"),
     BED_TYPE_SLEEPYS_BOX24: _ControllerSpec("sleepys.controller", "SleepysBox24Controller"),
     BED_TYPE_VIBRADORM: _ControllerSpec("vibradorm.controller", "VibradormController"),
+    BED_TYPE_ELECTROBED: _ControllerSpec("electrobed", "ElectrobedController"),
 }
 
 

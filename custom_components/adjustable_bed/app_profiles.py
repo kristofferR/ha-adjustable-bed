@@ -45,6 +45,7 @@ from .const import (
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE,
@@ -368,6 +369,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_SLEEPYS_ELITE_APP: SideProfile("Sleepy's Elite app", frozenset({CONF_HAS_MASSAGE})),
     BED_TYPE_MOTION_BED: SideProfile("Motion Bed"),
+    BED_TYPE_ELECTROBED: SideProfile("ELECTROBED"),
     # The command selector's change sets the app's UI selector.
     BED_TYPE_STARCODE_ABM5_4: SideProfile("AdjustableM5X4", frozenset({CONF_STARCODE_UI_SELECTOR})),
     BED_TYPE_STARCODE_M5X5: SideProfile("AdjustableM5X5"),

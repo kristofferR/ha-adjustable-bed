@@ -135,6 +135,11 @@ def render_ff_frame_profiles() -> str:
                 f"memory refresh: +{bedsense.query_start_ms} ms, then "
                 f"{bedsense.query_spacing_ms} ms apart",
             ),
+            (
+                "ELECTROBED S3-4",
+                "Subscribe to FFE1 when it supports notifications",
+                f"tap: {ff_profiles.ELECTROBED_S3_4.press_ms} ms, then release",
+            ),
         ),
     )
     woosa_startup = _table(
@@ -182,8 +187,26 @@ def render_ff_frame_transports() -> str:
                 (
                     f"`{ff_codec.SERVICE_UUID}` (advertised, not required)",
                     f"`{ff_codec.CHARACTERISTIC_UUID}`",
-                    "all",
+                    "Solace routes, Woosa Sleep, BedSense, Motion Bed, Sophie, and Sealy FlexiRest",
                 ),
+                (
+                    "Any discovered service",
+                    f"`{ff_codec.CHARACTERISTIC_UUID}` (one writable instance)",
+                    "ELECTROBED S3-4",
+                ),
+            ),
+        )
+    )
+
+
+def render_ff_frame_electrobed() -> str:
+    profile = ff_profiles.ELECTROBED_S3_4
+    return _block(
+        _table(
+            ("Control", "Raise (hex)", "Lower (hex)", "Release (hex)"),
+            (
+                (axis.capitalize(), _hex(up), _hex(down), _hex(profile.stop))
+                for axis, (up, down) in profile.movement.items()
             ),
         )
     )
@@ -468,6 +491,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "ff-frame-queries", render_ff_frame_queries),
     (GUIDE, "ff-frame-bedsense", render_ff_frame_bedsense),
     (GUIDE, "ff-frame-motion-bed", render_ff_frame_motion_bed),
+    (GUIDE, "ff-frame-electrobed", render_ff_frame_electrobed),
 ]
 
 

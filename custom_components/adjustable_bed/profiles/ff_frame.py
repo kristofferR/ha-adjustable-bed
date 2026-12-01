@@ -4,7 +4,8 @@
 HomeKobo 1.4, Sealy MotionFlex 1.0.3 and Sweet Night 1.0.6 routes, the explicit
 Woosa Sleep 1.1.9 variant, and two routes without a report (the user-confirmed
 S4-Y layout and unidentified manual entries). ``BEDSENSE`` is BedSense 1.8
-and ``MOTION_BED`` is Motion Bed 1.24, whose callsite table
+and ``ELECTROBED_S3_4`` is the ELECTROBED 1.6 manual-motion route.
+``MOTION_BED`` is Motion Bed 1.24, whose callsite table
 and typed builders live in ``beds/motion_bed/protocol.py``.
 """
 
@@ -579,3 +580,29 @@ class MotionBedProfile:
 
 
 MOTION_BED: Final = MotionBedProfile(key="motion_bed", commands=SOURCE_COMMANDS, stop=codec.STOP)
+
+
+ElectrobedAxis = Literal["back", "legs", "lift"]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ElectrobedProfile:
+    """Fixed movement controls from ELECTROBED's S3-4 W11 screen."""
+
+    movement: Mapping[ElectrobedAxis, tuple[bytes, bytes]]
+    stop: bytes
+    execution: ExecutionCapabilities
+    press_ms: int
+    """Home Assistant's finite tap duration."""
+
+
+ELECTROBED_S3_4: Final = ElectrobedProfile(
+    movement={
+        "back": (control(0x03), control(0x04)),
+        "legs": (control(0x06), control(0x07)),
+        "lift": (control(0x0D), control(0x0E)),
+    },
+    stop=codec.STOP,
+    execution=ExecutionCapabilities(hold="latched"),
+    press_ms=1000,
+)
