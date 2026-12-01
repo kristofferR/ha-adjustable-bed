@@ -11,7 +11,7 @@ import pytest
 
 from custom_components.adjustable_bed.beds.jiecang import a80
 from custom_components.adjustable_bed.codec import jiecang as codec
-from custom_components.adjustable_bed.profiles.jiecang import A80_STOP
+from custom_components.adjustable_bed.profiles.jiecang import A80_MODELS, A80_STOP
 
 _VECTORS = json.loads((Path(__file__).parent / "fixtures/a80_vectors.json").read_text())
 
@@ -29,55 +29,61 @@ def _service(key, properties):
 
 
 def _client(first="g3", second="g1"):
+    services = [_service(first, ["write", "write-without-response"])]
+    if second is not None:
+        services.append(_service(second, ["write-without-response"]))
     return SimpleNamespace(
         is_connected=True,
-        services=[
-            _service(first, ["write", "write-without-response"]),
-            _service(second, ["write-without-response"]),
-        ],
+        services=services,
         write_gatt_char=AsyncMock(),
         start_notify=AsyncMock(),
         stop_notify=AsyncMock(),
     )
 
 
-def _controller(client, *, elite=False):
+def _controller(client, *, model="pro"):
     coordinator = MagicMock(client=client, cancel_command=asyncio.Event(), motor_pulse_count=4)
-    controller = a80.A80Controller(coordinator, elite=elite)
+    controller = a80.A80Controller(coordinator, model=A80_MODELS[model])
     controller.leased_hold_refreshes = MagicMock(return_value=None)
     return controller, coordinator
 
 
-@pytest.mark.parametrize("first,second", [("g3", "g1"), ("g1", "g3")])
-async def test_first_service_keeps_characteristic_context(first, second):
+@pytest.mark.parametrize(
+    "first,second,write_uuid,notify_uuid",
+    [("g3", None, "fe61", "fe62"), ("g1", None, "ff01", "ff02"),
+     ("g3", "g1", "fe61", "fe62"), ("g1", "g3", "ff01", "ff02")],
+)
+async def test_first_service_keeps_characteristic_context(first, second, write_uuid, notify_uuid):
     client = _client(first, second)
     controller, _ = _controller(client)
     await controller.async_discover_capabilities()
     await controller.start_notify()
     await controller.preset_flat()
     write, notify = client.services[0].characteristics
+    assert write.uuid == f"0000{write_uuid}-0000-1000-8000-00805f9b34fb"
+    assert notify.uuid == f"0000{notify_uuid}-0000-1000-8000-00805f9b34fb"
     client.start_notify.assert_awaited_once()
     assert client.start_notify.await_args.args[0] is notify
     client.write_gatt_char.assert_awaited_once_with(
-        write, codec.preset("flat", codec.BILATERAL), response=True
+        write, bytes.fromhex("F1F1080200000A7E"), response=True
     )
 
 
 async def test_memory_only_release_and_sunday_clock(monkeypatch):
     client = _client()
-    controller, _ = _controller(client, elite=True)
+    controller, _ = _controller(client, model="elite")
     await controller.async_discover_capabilities()
     assert tuple(spec.key for spec in controller.motor_control_specs) == ("back", "legs", "head")
     pause = AsyncMock(return_value=False)
     monkeypatch.setattr(controller, "_pause", pause)
-    monkeypatch.setattr(a80.dt_util, "now", lambda: datetime(2026, 11, 29, 6, 30))
+    monkeypatch.setattr(a80.dt_util, "now", lambda: datetime(2026, 12, 6, 7, 8, 9))
     await controller.preset_memory(2)
     await controller.sync_clock()
     assert pause.await_args_list[0].args[0] == 200
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
         codec.memory(2, payload=codec.BILATERAL),
         codec.LONG_RELEASE,
-        codec.frame(0x50, bytes((56, 11, 29, 7, 6, 30, 0))),
+        bytes.fromhex("F1F15007380C0607070809C07E"),
     ]
 
 
@@ -137,15 +143,20 @@ async def test_setup_model_reaches_the_factory(hass, monkeypatch, model, motor_c
     await flow.async_step_profile_questions({const.CONF_PRODUCT_TYPE: model})
     saved = finish.await_args.args[0]
     assert saved[const.CONF_MOTOR_COUNT] == motor_count
-    assert saved[const.CONF_HAS_MASSAGE] is True
+    accessories = model != "classic"
+    assert saved[const.CONF_HAS_MASSAGE] is accessories
     coordinator = MagicMock(hass=hass, entry=SimpleNamespace(data=saved))
     controller = await create_controller(coordinator, const.BED_TYPE_PROGRESSIVE_SLEEP, None, None)
     assert len(controller.motor_control_specs) == motor_count
+    assert controller.supports_massage is accessories
+    assert controller.supports_light_state_feedback is accessories
+    assert (controller.alarm_capability is not None) is accessories
 
 
-async def test_startup_subscribes_before_both_status_queries(monkeypatch):
+@pytest.mark.parametrize("model", ("classic", "pro"))
+async def test_startup_subscribes_before_supported_status_queries(monkeypatch, model):
     client = _client()
-    controller, _ = _controller(client)
+    controller, _ = _controller(client, model=model)
     await controller.async_discover_capabilities()
 
     async def after_subscribe(delay, _cancel):
@@ -158,7 +169,57 @@ async def test_startup_subscribes_before_both_status_queries(monkeypatch):
     await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
         codec.query(b"\x01\x00"),
-        codec.query(b"\x08\x00"),
+        *([codec.query(b"\x08\x00")] if model == "pro" else []),
+    ]
+
+
+async def test_light_turn_on_uses_readback_and_refreshes_after_toggle(monkeypatch):
+    client = _client()
+    controller, _ = _controller(client)
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    notify, receive = client.start_notify.await_args.args
+    query = bytes.fromhex("F1F100020100037E")
+    toggle = bytes.fromhex("F1F10F020000117E")
+    queries = 0
+
+    async def write(_char, frame, **_kwargs):
+        nonlocal queries
+        if frame == toggle:
+            receive(notify, bytearray.fromhex("F2F201050A141E2800007E"))
+        if frame == query:
+            queries += 1
+            if queries == 2:
+                assert controller.protocol_diagnostics["lamp_on"] is None
+            lamp = "00" if queries == 1 else "40"
+            receive(notify, bytearray.fromhex(f"F2F201050A141E28{lamp}007E"))
+
+    pause = AsyncMock(return_value=False)
+    monkeypatch.setattr(controller, "_pause", pause)
+    client.write_gatt_char.side_effect = write
+
+    await controller.lights_on()
+    await controller.lights_on()
+
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [query, toggle, query]
+    assert controller.protocol_diagnostics["lamp_on"] is True
+    assert pause.await_args.args[0] == 600
+
+
+async def test_light_missing_report_cannot_toggle(monkeypatch):
+    from homeassistant.exceptions import ServiceValidationError
+
+    client = _client()
+    controller, _ = _controller(client)
+    await controller.async_discover_capabilities()
+    monkeypatch.setattr(a80, "LIGHT_REPORT_WAIT_SECONDS", 0)
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await controller.lights_off()
+
+    assert raised.value.translation_key == "light_state_unknown"
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        bytes.fromhex("F1F100020100037E")
     ]
 
 
@@ -275,6 +336,31 @@ async def test_notification_restart_rehydrates_existing_transport(monkeypatch):
     assert controller.protocol_diagnostics["lamp_on"] is True
 
 
+async def test_reconnect_selects_and_hydrates_new_route(monkeypatch):
+    first = _client("g3", None)
+    second = _client("g1", None)
+    controller, coordinator = _controller(first)
+    monkeypatch.setattr(controller, "_pause", AsyncMock(return_value=False))
+    session = SimpleNamespace(async_start_notify=controller.start_notify)
+    await controller.async_discover_capabilities()
+    await controller.async_on_connect(session)
+    first_notify, old_receive = first.start_notify.await_args.args
+    first.write_gatt_char.reset_mock()
+
+    controller.on_disconnect()
+    coordinator.client = second
+    await controller.async_discover_capabilities()
+    await controller.async_on_connect(session)
+    old_receive(first_notify, bytearray.fromhex("F2F201050A141E2840007E"))
+
+    first.write_gatt_char.assert_not_awaited()
+    assert controller.protocol_diagnostics["lamp_on"] is None
+    assert second.start_notify.await_args.args[0] is second.services[0].characteristics[1]
+    assert [call.args[1].hex() for call in second.write_gatt_char.await_args_list] == [
+        "f1f100020100037e", "f1f1000208000a7e",
+    ]
+
+
 @pytest.mark.parametrize("replace_link", [False, True])
 async def test_paired_preset_abort_uses_only_original_link(monkeypatch, replace_link):
     client = _client()
@@ -307,7 +393,7 @@ async def test_side_stop_and_confirmed_memory_save_specs():
     from custom_components.adjustable_bed.card import memory_card
 
     client = _client()
-    controller, _ = _controller(client, elite=True)
+    controller, _ = _controller(client, model="elite")
     await controller.async_discover_capabilities()
     assert {spec.stop_scope for spec in controller.motor_control_specs} == {"side"}
     specs = controller.controller_button_specs
@@ -373,7 +459,7 @@ async def sequential_a80(hass, monkeypatch):
         entry.add_to_hass(hass)
         child = children[side] = AdjustableBedCoordinator(hass, entry)
         client = clients[side] = _client()
-        controller = controllers[side] = a80.A80Controller(child, elite=True)
+        controller = controllers[side] = a80.A80Controller(child, model=A80_MODELS["elite"])
 
         async def connect(child=child, client=client, controller=controller):
             child._client = client
@@ -405,6 +491,92 @@ async def sequential_a80(hass, monkeypatch):
         config_entry_id=parent_entry.entry_id, identifiers=pair.device_info.identifiers
     )
     return pair, children, clients, controllers
+
+
+async def test_shared_alarm_service_writes_clock_then_slotted_records(hass, monkeypatch, sequential_a80):
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.adjustable_bed import services
+    from custom_components.adjustable_bed.const import DOMAIN
+    from custom_components.adjustable_bed.errors import BedNotConnectedError
+
+    _, children, clients, controllers = sequential_a80
+    child, client, controller = (group["left"] for group in (children, clients, controllers))
+    await child.async_connect()
+    await services.async_register_services(hass)
+    monkeypatch.setattr(services, "_resolve_sided_targets", lambda *_: ([(child, "both")], []))
+    monkeypatch.setattr(a80.dt_util, "now", lambda: datetime(2026, 12, 6, 7, 8, 9))
+    pause = AsyncMock(return_value=False)
+    monkeypatch.setattr(controller, "_pause", pause)
+
+    async def set_alarm(**data):
+        await hass.services.async_call(DOMAIN, "set_alarm", {"device_id": "bed", **data}, blocking=True)
+
+    for data, error in (
+        ({"enabled": True, "slot": 1, "time": "07:30"}, "alarm_weekdays_required"),
+        ({"enabled": False}, "alarm_slot_required"),
+    ):
+        with pytest.raises(ServiceValidationError) as raised:
+            await set_alarm(**data)
+        assert raised.value.translation_key == error
+    client.write_gatt_char.assert_not_awaited()
+
+    await set_alarm(
+        enabled=True, slot=1, time="07:30", weekdays=["monday", "wednesday", "sunday"],
+        wake_action="zero_g", head_massage_level=3, foot_massage_level=2, light=True,
+    )
+    await set_alarm(
+        enabled=True, slot=2, time="23:59",
+        weekdays=["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+        wake_action="memory_2", head_massage_level=3, foot_massage_level=3, light=True,
+    )
+    await set_alarm(enabled=False, slot=5)
+    await set_alarm(enabled=False, slot=1)
+    await set_alarm(
+        enabled=False, slot=1, time="07:30", wake_action="zero_g",
+        head_massage_level=2, foot_massage_level=2, light=True,
+    )
+
+    clock = "F1F15007380C0607070809C07E"
+    assert [call.args[1].hex().upper() for call in client.write_gatt_char.await_args_list] == [
+        clock, "F1F1510A01010145071E02030201D07E",
+        clock, "F1F1510A0201017F173B040303013B7E",
+        clock, "F1F1510A05000000000000000000607E",
+        clock, "F1F1510A010000000000000000005C7E",
+        clock, "F1F1510A01000000071E02020201887E",
+    ]
+    assert [call.args[0] for call in pause.await_args_list] == [1000] * 5
+
+    replacement = _client()
+
+    async def replace_link(_delay, _cancel):
+        child._client = replacement
+        await controller.async_discover_capabilities()
+        return False
+
+    pause.side_effect = replace_link
+    client.write_gatt_char.reset_mock()
+    with pytest.raises(BedNotConnectedError):
+        await set_alarm(enabled=False, slot=1)
+    assert client.write_gatt_char.await_count == 1
+    assert client.write_gatt_char.await_args.args[1].hex().upper() == clock
+    replacement.write_gatt_char.assert_not_awaited()
+
+
+def test_progressive_massage_capability_belongs_to_each_paired_receiver():
+    from custom_components.adjustable_bed.const import (
+        CONF_BED_TYPE,
+        CONF_HAS_MASSAGE,
+        CONF_PAIR_CHILDREN,
+        CONF_SIDE,
+    )
+    from custom_components.adjustable_bed.pairing import effective_child_data
+
+    left = {CONF_BED_TYPE: "progressive_sleep", CONF_HAS_MASSAGE: True, CONF_SIDE: "left"}
+    right = {CONF_BED_TYPE: "progressive_sleep", CONF_HAS_MASSAGE: False, CONF_SIDE: "right"}
+    data = {CONF_PAIR_CHILDREN: [left, right]}
+    assert effective_child_data(data, "left", {CONF_HAS_MASSAGE: False})[CONF_HAS_MASSAGE]
+    assert not effective_child_data(data, "right", {CONF_HAS_MASSAGE: True})[CONF_HAS_MASSAGE]
 
 
 async def test_sequential_both_flat_aborts_before_disconnect(hass, sequential_a80):

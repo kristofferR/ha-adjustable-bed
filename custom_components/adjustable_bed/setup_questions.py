@@ -2799,7 +2799,16 @@ def _linx_errors(data: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
-    return jiecang_profiles.A80_MODELS
+    return {key: model.label for key, model in jiecang_profiles.A80_MODELS.items()}
+
+
+def _a80_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    models = jiecang_profiles.A80_MODELS
+    model = models.get(str(data.get(CONF_PRODUCT_TYPE)), models["classic"])
+    return {
+        CONF_MOTOR_COUNT: len(jiecang_profiles.A80.layouts[model.layout]),
+        CONF_HAS_MASSAGE: model.accessories,
+    }
 
 
 def _leva_models(_data: Mapping[str, Any]) -> dict[str, str]:
@@ -4453,7 +4462,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_PROGRESSIVE_SLEEP: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
-            CONF_HAS_MASSAGE: True,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
@@ -4462,7 +4471,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             {} if data.get(CONF_PRODUCT_TYPE) in jiecang_profiles.A80_MODELS
             else {CONF_PRODUCT_TYPE: "invalid_variant_for_bed_type"}
         ),
-        derive=lambda data: {CONF_MOTOR_COUNT: 3 if data.get(CONF_PRODUCT_TYPE) == "elite" else 2},
+        derive=_a80_settings,
     ),
     BED_TYPE_DREAMOTION_SMART: SetupProfile(
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: False,
