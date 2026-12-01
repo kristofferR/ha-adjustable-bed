@@ -35,14 +35,14 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 |-------|--------|--------|
 | [Personal Comfort / Instant Comfort](beds/personal-comfort.md) | ANM and RA air units, Malouf and Reverie bases |
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
-| [AMINACH Platinum](beds/aminach.md) | Platinum app with one, two or three motors | |
+| [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |
 | [AVEK Ergo System](beds/avek.md) | The AVEK Ergo System firmness controller | |
 | [Active Sleep](beds/active-sleep.md) | Active Sleep (Paramount) |
 | [BedJet PowerLayer](beds/bedjet-powerlayer.md) | The BedJet PowerLayer adjustable frame | |
 | [SILVERmotion Android](beds/silvermotion.md) | SILVERmotion Android SimplicityFrame beds | |
 | [Casper Base](beds/casper-base.md) | The Casper Base app, sleep sensors and remote finder | |
 | [CheersSleep / EasyCtrl](beds/cheerssleep.md) | CheersSleep and EasyCtrl apps on the P1 carrier | |
-| [Solace and related apps](beds/ff_frame.md) | Solace remotes and apps, Sophie, Sealy FlexiRest, Woosa Sleep, BedSense and Motion Bed | Shared |
+| [Solace and related apps](beds/ff_frame.md) | Solace remotes and apps, Sophie, Sealy FlexiRest, Woosa Sleep, BedSense, Motion Bed and ELECTROBED S3-4 | Shared |
 | [FurniMove / OKIN Smart Remote](beds/furnimove.md) | The FurniMove app and OKIN handset codes | |
 | [GM Control](beds/gmmotor.md) | The GM Control app and sleep modules | |
 | [Hush Base](beds/hush-base.md) | The Hush Base app, sleep sensors and remote finder | |

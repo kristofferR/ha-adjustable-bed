@@ -70,6 +70,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE,
@@ -494,6 +495,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_VIBRADORM_APP: _APP_DEFINED,
     BED_TYPE_VMATBASIC: _APP_DEFINED,
     BED_TYPE_MOTION_BED: _APP_DEFINED,
+    BED_TYPE_ELECTROBED: _APP_DEFINED,
     "bedgear": _APP_DEFINED,
     "l2motion": _APP_DEFINED,
     BED_TYPE_AMBIENT: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -2814,7 +2816,16 @@ def _linx_errors(data: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
-    return jiecang_profiles.A80_MODELS
+    return {key: model.label for key, model in jiecang_profiles.A80_MODELS.items()}
+
+
+def _a80_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    models = jiecang_profiles.A80_MODELS
+    model = models.get(str(data.get(CONF_PRODUCT_TYPE)), models["classic"])
+    return {
+        CONF_MOTOR_COUNT: len(jiecang_profiles.A80.layouts[model.layout]),
+        CONF_HAS_MASSAGE: model.accessories,
+    }
 
 
 def _leva_models(_data: Mapping[str, Any]) -> dict[str, str]:
@@ -4394,15 +4405,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PRODUCT_TYPE, okimattmotion_app.LAYOUTS, okimattmotion_app.DEFAULT_LAYOUT,
         ),),
     ),
-    "aminach": SetupProfile(
-        owns={
-            CONF_HAS_MASSAGE: False,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
-            CONF_MOTOR_PULSE_DELAY_MS: aminach_app.PLATINUM.refresh_ms,
-        },
-        questions=(Question(CONF_MOTOR_COUNT, aminach_app.LAYOUT_CHOICES, aminach_app.PLATINUM.default_motor_count),),
-    ),
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+                CONF_MOTOR_PULSE_DELAY_MS: profile.refresh_ms,
+            },
+            questions=(Question(CONF_MOTOR_COUNT, aminach_app.LAYOUT_CHOICES, profile.default_motor_count),),
+        )
+        for bed_type, profile in aminach_app.PROFILES.items()
+    },
     "sven": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 50,
@@ -4482,7 +4496,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_PROGRESSIVE_SLEEP: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
-            CONF_HAS_MASSAGE: True,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
@@ -4491,7 +4505,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             {} if data.get(CONF_PRODUCT_TYPE) in jiecang_profiles.A80_MODELS
             else {CONF_PRODUCT_TYPE: "invalid_variant_for_bed_type"}
         ),
-        derive=lambda data: {CONF_MOTOR_COUNT: 3 if data.get(CONF_PRODUCT_TYPE) == "elite" else 2},
+        derive=_a80_settings,
     ),
     BED_TYPE_DREAMOTION_SMART: SetupProfile(
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: False,

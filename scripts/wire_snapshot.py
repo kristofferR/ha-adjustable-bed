@@ -538,6 +538,16 @@ def plan_commands(controller: Any) -> list[Command]:
                 reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
             )
             plan.append(Command(f"set_alarm:{intensity}", _method("configure_alarm", alarm), True))
+    if controller._coordinator.bed_type == "progressive_sleep" and controller.alarm_capability:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, slot=1, hour=7, minute=30, weekdays=(0, 2, 6),
+                wake_action="zero_g", head_massage_level=3, foot_massage_level=2, light=True,
+                time_provided=enabled, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if (
         controller._coordinator.bed_type == "linak"
         and _value(controller, "protocol_diagnostics", {}).get("profile") == "aa_control_my_bed"
@@ -1663,6 +1673,11 @@ def default_scenario(bed_type: str) -> Scenario:
 
     if bed_type == "calma":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed")
+    if bed_type == "aminach_basic":
+        from custom_components.adjustable_bed.profiles.aminach import BASIC
+
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach",
+                        entry_data={const.CONF_MOTOR_COUNT: BASIC.default_motor_count})
     if bed_type == "cosyworld":
         return cosyworld_scenario()
     if bed_type == "vivasleep":
@@ -1678,7 +1693,7 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "progressive_sleep":
         return Scenario(id=bed_type, bed_type=bed_type,
                         entry_data={const.CONF_PRODUCT_TYPE: "classic",
-                                    const.CONF_HAS_MASSAGE: True})
+                                    const.CONF_HAS_MASSAGE: False})
     if bed_type == "softide":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="3", layout_id="softide",
                         entry_data={"protocol_variant": "3", "product_type": "primary", "ble_device_name": "KSWF16S182"})
@@ -3037,7 +3052,8 @@ def build_scenarios() -> list[Scenario]:
         Scenario(id="minamoto:p2", bed_type="minamoto", protocol_variant="p2",
                  layout_id="ultramatic_smart_bed"),
         Scenario(id="progressive_sleep:elite", bed_type="progressive_sleep",
-                 entry_data={"product_type": "elite", "motor_count": 3, "has_massage": True}),
+                 entry_data={"product_type": "elite", "motor_count": 3, "has_massage": True},
+                 replies={"write:f1f100020100037e": "f2f201050a141e2840007e"}),
     ))
     scenarios.extend((
         _ar_connect_scenario("ar_connect:standard", mask=None),
@@ -3049,6 +3065,11 @@ def build_scenarios() -> list[Scenario]:
         Scenario(id=f"aminach:motors:{count}", bed_type="aminach",
                  entry_data={"motor_count": count}, layout_id="aminach")
         for count in (1, 2, 3)
+    )
+    scenarios.extend(
+        Scenario(id=f"aminach_basic:motors:{count}", bed_type="aminach_basic",
+                 entry_data={"motor_count": count}, layout_id="aminach")
+        for count in (1, 2)
     )
     scenarios.extend(
         Scenario(id=f"dunlopillo:{layout}", bed_type="dunlopillo", protocol_variant=layout,
@@ -3345,7 +3366,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = int(scenario.entry_data.get("motor_count", 2))
     if scenario.bed_type in {"dynasty_base_a", "movita"}:
         coordinator.motor_count = scenario.entry_data["motor_count"]
-    if scenario.bed_type == "aminach":
+    if scenario.bed_type in {"aminach", "aminach_basic"}:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]

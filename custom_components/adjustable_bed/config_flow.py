@@ -162,6 +162,8 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AMINACH,
+    BED_TYPE_AMINACH_BASIC,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
@@ -178,6 +180,7 @@ from .const import (
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_EASYCTRL,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_ERGOBED,
@@ -470,6 +473,7 @@ _NAME_ONLY_CONFIDENCE = 0.3
 _EXPLICIT_APP_HINTS = frozenset(
     {
         "ar_connect",
+        BED_TYPE_AMINACH_BASIC,
         BED_TYPE_CALMA,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
      BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
@@ -1418,7 +1422,8 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         "ar_connect",
         "askona",
         "amada",
-        "aminach",
+        BED_TYPE_AMINACH,
+        BED_TYPE_AMINACH_BASIC,
         "scott_living",
         "ergomotion_4",
         "relax_motion",
@@ -1508,7 +1513,7 @@ def _motor_count_options(
         return [profile.motor_count] if profile is not None else [2]
     if bed_type == BED_TYPE_ALYA:
         return [int(protocol_variant.rsplit("_", 1)[-1])] if protocol_variant in ALYA_LAYOUTS else [2]
-    if bed_type in {"aminach", "relax_motion"}:
+    if bed_type in {BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, "relax_motion"}:
         return [1, 2, 3]
     if bed_type == BED_TYPE_BETTERLIVING2:
         return [2, 3]
@@ -1601,9 +1606,10 @@ def _default_motor_count(
     device_name: str | None = None,
 ) -> int:
     """Return the default motor count, including the historical OCTO RTV fallback."""
-    if bed_type == "aminach":
-        from .profiles.aminach import PLATINUM
-        return PLATINUM.default_motor_count
+    if bed_type in (BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC):
+        from .profiles.aminach import PROFILES
+
+        return PROFILES[bed_type].default_motor_count
     if (
         bed_type == BED_TYPE_OCTO
         and device_name is not None
@@ -2488,6 +2494,7 @@ class CapabilityReport:
     mattresspoint_uart_valid: bool | None = None
     sleeptime_uart_valid: bool | None = None
     calma_uart_valid: bool | None = None
+    electrobed_transport_valid: bool | None = None
     ambient_transport_valid: bool | None = None
     vindo_transport_valid: bool | None = None
     sven_transport_valid: bool | None = None
@@ -2829,8 +2836,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_requires_check(self) -> bool:
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and staged.get(CONF_BED_TYPE) in (
-            BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
-            "easyctrl", "ergo_wellness", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
+            BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_ELECTROBED,
+            BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
+            "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
             return True
         if self._migration_family is None:
@@ -2846,6 +2854,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             if gatt_roles(client.services) is None:
                 raise BedNotConnectedError("calma_gatt")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_ELECTROBED:
+            from .beds.electrobed import select_link
+
+            select_link(client)
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_MOVITA:
             from .profiles.movita import resolve_write
@@ -2895,6 +2908,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Import what the staged route's family check reads, off the event loop."""
         if data.get(CONF_BED_TYPE) == BED_TYPE_CALMA:
             await async_import_modules(self.hass, "beds.uart_roles")
+        if data.get(CONF_BED_TYPE) == BED_TYPE_ELECTROBED:
+            await async_import_modules(self.hass, "beds.electrobed")
         if data.get(CONF_BED_TYPE) == "flexx_motion":
             await async_import_modules(self.hass, "beds.dreamsense.flexx_motion")
         if data.get(CONF_BED_TYPE) == "easyctrl":
@@ -6978,6 +6993,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.mattresspoint_uart_valid is False
             or report.sleeptime_uart_valid is False
             or report.calma_uart_valid is False
+            or report.electrobed_transport_valid is False
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AMBIENT
                 and report.ambient_transport_valid is not True
@@ -7236,7 +7252,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         ),
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
-                            BED_TYPE_COMFORT_BED, BED_TYPE_FURNIMOVE, BED_TYPE_VINDO,
+                            BED_TYPE_COMFORT_BED, BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE,
+                            BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7325,6 +7342,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             ):
                                 writable += 1
                     report.writable_count = writable
+                    if bed_type == BED_TYPE_ELECTROBED and migration_check is None:
+                        await async_import_modules(self.hass, "beds.electrobed")
+                        from .beds.electrobed import select_link
+                        from .errors import BedNotConnectedError
+
+                        if client.is_connected:
+                            try:
+                                select_link(client)
+                            except BedNotConnectedError as err:
+                                report.electrobed_transport_valid = False
+                                report.error = str(err)
+                            else:
+                                report.electrobed_transport_valid = True
+                        return report
                     if bed_type == "flexx_motion":
                         await async_import_modules(self.hass, "beds.dreamsense.flexx_motion")
                         from .beds.dreamsense.flexx_motion import select_link as select_flexx_link
@@ -7763,6 +7794,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         if report.calma_uart_valid is False:
             return self.async_abort(reason="calma_receiver_mismatch")
+
+        if report.electrobed_transport_valid is False:
+            return self.async_abort(reason="electrobed_receiver_mismatch")
 
         if report.ambient_transport_valid is False:
             return self.async_abort(reason="ambient_receiver_mismatch")

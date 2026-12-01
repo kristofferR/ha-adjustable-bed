@@ -29,6 +29,7 @@ from .const import (
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AMINACH_BASIC,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
@@ -45,6 +46,7 @@ from .const import (
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE,
@@ -211,6 +213,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "relax_motion": SideProfile("Relax Motion", variant_owned=True),
     "smartbed": SideProfile("SmartBed", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "aminach": SideProfile("AMINACH Platinum"),
+    BED_TYPE_AMINACH_BASIC: SideProfile("AMINACH Basic"),
     "ifit": SideProfile("iFit"),
     "easyctrl": SideProfile("EasyCtrl"),
     "cheerssleep": SideProfile("CheersSleep"),
@@ -298,7 +301,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "majestichome": SideProfile("Majestic Home", variant_owned=True),
     BED_TYPE_OKIMIKI: SideProfile("Okimiki product", variant_owned=True),
     BED_TYPE_LIKIMIO: SideProfile("Likimio", variant_owned=True),
-    "progressive_sleep": SideProfile("Progressive Sleep", frozenset({CONF_MOTOR_COUNT})),
+    "progressive_sleep": SideProfile(
+        "Progressive Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
+    ),
     "dreamotion_smart": SideProfile("Dreamotion Smart", frozenset()),
     "flexx_motion": SideProfile("Flexx Motion", frozenset(), variant_owned=True),
     "awmotion": SideProfile("AW MOTION", frozenset(), variant_owned=True),
@@ -369,6 +374,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_SLEEPYS_ELITE_APP: SideProfile("Sleepy's Elite app", frozenset({CONF_HAS_MASSAGE})),
     BED_TYPE_MOTION_BED: SideProfile("Motion Bed"),
+    BED_TYPE_ELECTROBED: SideProfile("ELECTROBED"),
     # The command selector's change sets the app's UI selector.
     BED_TYPE_STARCODE_ABM5_4: SideProfile("AdjustableM5X4", frozenset({CONF_STARCODE_UI_SELECTOR})),
     BED_TYPE_STARCODE_M5X5: SideProfile("AdjustableM5X5"),

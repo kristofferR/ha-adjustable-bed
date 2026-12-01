@@ -1,5 +1,7 @@
 """Progressive Sleep's A80 frames, generated from the Jiecang codec."""
 
+from datetime import datetime
+
 from custom_components.adjustable_bed.codec import jiecang as codec
 from custom_components.adjustable_bed.profiles.jiecang import A80, A80_STOP, memory_command
 from scripts.codec_docs._common import _block, _hex, _table
@@ -28,17 +30,32 @@ def render() -> str:
         for slot in range(1, A80.memory_slots + 1)
         for save in (True, False)
     )
+    zones: tuple[tuple[codec.MassageZone, str], ...] = (("back", "Back"), ("legs", "Leg"))
+    massage = tuple(
+        (f"{label} massage level {level}", codec.massage(zone, strength, bilateral=True))
+        for zone, label in zones
+        for level, strength in enumerate(A80.massage_levels[1:], 1)
+    )
     rows.extend(
         (label, _hex(command))
         for label, command in (
             ("Movement STOP", A80_STOP),
             ("Memory recall release", codec.LONG_RELEASE),
+            ("Toggle under-bed light", codec.light_toggle(codec.BILATERAL)),
             ("Massage stop", codec.massage_stop(bilateral=True)),
             ("Cycle massage mode", codec.massage_mode(bilateral=True)),
-            ("Back massage (lowest)", codec.massage("back", A80.massage_levels[1], bilateral=True)),
-            ("Leg massage (lowest)", codec.massage("legs", A80.massage_levels[1], bilateral=True)),
+            *massage,
             ("Lamp and motor status", A80.bootstrap[0][1]),
             ("Massage status", A80.bootstrap[1][1]),
+            ("Clock sync on Sunday", codec.clock(datetime(2026, 12, 6, 7, 8, 9), iso_weekday=True)),
+            (
+                "Alarm 1, Monday/Wednesday/Sunday at 07:30, zero gravity, massage and light",
+                codec.slotted_alarm(
+                    1, enabled=True, weekdays=(0, 2, 6), hour=7, minute=30,
+                    wake="zero_g", back_level=3, leg_level=2, light=True,
+                ),
+            ),
+            ("Clear alarm 5", codec.slotted_alarm(5)),
         )
     )
     return _block(_table(("Control / example", "Bytes (hex)"), rows))

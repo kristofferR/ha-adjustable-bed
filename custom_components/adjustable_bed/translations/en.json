@@ -839,6 +839,7 @@
       "configured_retrying": "**{name}** is already configured at `{address}`, but Home Assistant is still retrying its previous setup.\n\nOpen the existing bed under **Settings > Devices & services** and reload it, or open **Reconfigure** from its three-dot menu, instead of adding it again. If it keeps failing, run **Adjustable Bed: Create support bundle** for that bed from **Developer tools > Actions**.",
       "not_supported": "This device is not a bed the integration recognizes. If it is a bed, add the integration and set it up by app or remote.",
       "calma_receiver_mismatch": "The Bluetooth device lacks the write and notification channels Calma needs. Check the device and selected app.",
+      "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
       "diagnostic_browser_ready": "**{name}** ({address})\n\nFound by: {source}. {connectable}\n\nTo capture its data for a support request, open **Developer tools > Actions**, choose **Adjustable Bed: Create support bundle**, and enter `{address}` as the **Target address**.",
@@ -2318,6 +2319,12 @@
       },
       "back_down": {
         "name": "Back down"
+      },
+      "lift_up": {
+        "name": "Lift up"
+      },
+      "lift_down": {
+        "name": "Lift down"
       },
       "back_legs_up": {
         "name": "Back + legs up"
@@ -4825,6 +4832,9 @@
         "name": "Bed height"
       },
       "cosyworld_lift": {"name": "Lift"},
+      "lift": {
+        "name": "Lift"
+      },
       "stair": {
         "name": "Stair"
       },
@@ -14182,6 +14192,9 @@
     "bed_not_connected": {
       "message": "The bed is not connected. Check that it is powered on and in range, then try again."
     },
+    "electrobed_write_characteristic": {
+      "message": "The ELECTROBED S3-4 profile requires a single writable FFE1 Bluetooth characteristic. Check that you selected the correct bed and app."
+    },
     "bed_connection_stalls": {
       "message": "The bed is advertising with a strong signal, but the connection does not complete. Close any phone app connected to it. If none is, this Bluetooth adapter may not work with this bed: try an ESPHome Bluetooth proxy or another adapter near the bed."
     },
@@ -15432,6 +15445,7 @@
         "name_route": "HomeKobo, Sealy MotionFlex or Sweet Night app",
         "woosa": "Woosa Sleep app",
         "motion_bed": "Motion Bed app",
+        "electrobed": "ELECTROBED app (S3-4)",
         "bedsense": "BedSense app",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls",
@@ -15719,6 +15733,7 @@
         "foot_tilt": "Foot tilt",
         "lumbar": "Lumbar",
         "bed_height": "Bed height",
+        "lift": "Lift",
         "elevate": "Elevate",
         "stair": "Stair",
         "m1x12_part_1": "Head (M1X12)",

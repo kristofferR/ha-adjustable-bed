@@ -32,6 +32,7 @@ from .const import (
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH,
+    BED_TYPE_AMINACH_BASIC,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
@@ -59,6 +60,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOMOTION,
@@ -348,6 +350,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_KOMFYD: _ControllerSpec("kaidi.comfy", "ComfyController"),
     BED_TYPE_COMFYDS: _ControllerSpec("kaidi.comfy", "ComfyController"),
     BED_TYPE_AMINACH: _ControllerSpec("aminach", "AminachController"),
+    BED_TYPE_AMINACH_BASIC: _ControllerSpec("aminach", "AminachController", {"basic": True}),
     "sven": _ControllerSpec("richmat.sven", "SvenController"),
     "avek": _ControllerSpec("avek", "AvekController"),
     BED_TYPE_IFIT: _ControllerSpec("ifit.controller", "IfitController"),
@@ -408,6 +411,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_SLEEPYS_BOX15: _ControllerSpec("sleepys.controller", "SleepysBox15Controller"),
     BED_TYPE_SLEEPYS_BOX24: _ControllerSpec("sleepys.controller", "SleepysBox24Controller"),
     BED_TYPE_VIBRADORM: _ControllerSpec("vibradorm.controller", "VibradormController"),
+    BED_TYPE_ELECTROBED: _ControllerSpec("electrobed", "ElectrobedController"),
 }
 
 
