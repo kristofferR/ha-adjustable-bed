@@ -222,6 +222,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     "sealy_posturematic": SideProfile("Sealy Posturematic", frozenset({CONF_MOTOR_COUNT})),
     "agingplace": SideProfile("Aging in Place / Dawn House"),
+    "ergo_wellness": SideProfile("Ergo Wellness"),
     "sleep_assistant": SideProfile("Sleep Assist"),
     BED_TYPE_SLEEP_ASSIST_PRO: SideProfile("Sleep Assist Pro"),
     "onlysnore": SideProfile("Snore Monitor 2.3.8"),

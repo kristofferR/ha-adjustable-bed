@@ -184,6 +184,8 @@ from .const import (
     CONF_CB24_BED_SELECTION,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_ENSO2_PROPERTY_FALLBACK,
+    CONF_ERGO_WELLNESS_BED_ID,
+    CONF_ERGO_WELLNESS_TIMED_MODES,
     CONF_FSM_RELAX_MEMORY_NAMES,
     CONF_FURNIMOVE_REMOTE,
     CONF_GMMOTOR_SIDE,
@@ -302,6 +304,7 @@ from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
 from .profiles import enso2 as enso2_profiles
+from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
 from .profiles import jiecang as jiecang_profiles
 from .profiles import langjue as langjue_app
@@ -412,6 +415,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "truemotion": GENERIC_FIELDS,
     "suta_king_koil": GENERIC_FIELDS,
     "agingplace": GENERIC_FIELDS,
+    "ergo_wellness": GENERIC_FIELDS,
     "hush_sleep_mm": GENERIC_FIELDS,
     "hush_sleep_sxb": GENERIC_FIELDS,
     BED_TYPE_RESTONIC: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -1495,6 +1499,19 @@ def _isleep_products(_data: Mapping[str, Any]) -> Mapping[Any, str]:
     from .profiles.kaidi import ISLEEP_PRODUCTS
 
     return {product: str(product) for product in ISLEEP_PRODUCTS}
+
+
+def _ergo_wellness_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    from .bluetooth_transport import async_last_advertised_local_name
+
+    address = data.get(CONF_ADDRESS) or ""
+    bed_id = ergo_wellness_app.known_bed_id(data.get(CONF_ERGO_WELLNESS_BED_ID))
+    if bed_id is None:
+        return {CONF_ERGO_WELLNESS_BED_ID: "ergo_wellness_bed_id"}
+    name = async_last_advertised_local_name(context.hass, address)
+    if not ergo_wellness_app.matches_id(bed_id, name):
+        return {CONF_ERGO_WELLNESS_BED_ID: "ergo_wellness_name_mismatch"}
+    return {}
 
 
 def _isleep_seed(
@@ -3355,6 +3372,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         seed=_motion_bed_seed,
         title=lambda _data: "Aging in Place / Dawn House",
+    ),
+    "ergo_wellness": _asking(
+        "ergo_wellness",
+        owns={
+            CONF_MOTOR_COUNT: 4,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: ergo_wellness_app.TAP_MS // ergo_wellness_app.HOLD_MS,
+            CONF_MOTOR_PULSE_DELAY_MS: ergo_wellness_app.HOLD_MS,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+        },
+        questions=(
+            Question(CONF_ERGO_WELLNESS_BED_ID, text=True),
+            Question(CONF_ERGO_WELLNESS_TIMED_MODES, default=False),
+        ),
+        check=_ergo_wellness_check,
+        title=lambda _data: "Ergo Wellness",
     ),
     BED_TYPE_CUSTOMATIC_DEMO: SetupProfile(
         owns={

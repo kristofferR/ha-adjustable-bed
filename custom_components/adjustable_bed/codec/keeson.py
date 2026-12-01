@@ -158,8 +158,10 @@ def json_command(word: int, device_id: str, *, ctrm: int, km: int, keykt: int) -
     return json.dumps(payload, separators=(",", ":")).encode()
 
 
-def json_packet(code: int, command: Mapping[str, int | str], device_id: str | None) -> bytes:
-    """Encode Dawn House's typed JSON envelope, retaining declared zero fields.
+def json_packet(
+    code: int, command: Mapping[str, int | str], device_id: str | None, *, gson: bool = False
+) -> bytes:
+    """Encode the typed JSON envelope, retaining declared zero fields.
 
     Member order follows its frozen canonical vectors. Those vectors reconstruct
     Gson/JSONObject values, rather than recording Android reflection order.
@@ -168,7 +170,14 @@ def json_packet(code: int, command: Mapping[str, int | str], device_id: str | No
     payload: dict[str, object] = {"cmd": dict(command), "code": code}
     if device_id is not None:
         payload["dvid"] = device_id
-    return json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False).encode("utf-8")
+    text = json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
+    if gson:
+        text = text.translate(_GSON_ESCAPES)
+    return text.encode("utf-8")
+
+
+# Default Gson escapes HTML-sensitive characters and JavaScript line separators.
+_GSON_ESCAPES: Final = str.maketrans({char: f"\\u{ord(char):04x}" for char in "<>&='\u2028\u2029"})
 
 
 def parse_json_indication(data: bytes) -> Mapping[str, object] | None:

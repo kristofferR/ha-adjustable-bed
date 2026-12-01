@@ -652,6 +652,9 @@ BED_TYPE_AGINGPLACE: Final = "agingplace"
 CONF_AGINGPLACE_BED_MODE: Final = "agingplace_bed_mode"
 CONF_AGINGPLACE_BED_SIDE: Final = "agingplace_bed_side"
 CONF_AGINGPLACE_SELECTED_SIDE: Final = "agingplace_selected_side"
+BED_TYPE_ERGO_WELLNESS: Final = "ergo_wellness"
+CONF_ERGO_WELLNESS_BED_ID: Final = "ergo_wellness_bed_id"
+CONF_ERGO_WELLNESS_TIMED_MODES: Final = "ergo_wellness_timed_modes"
 # Explicit OKIN Bedding app profiles sharing the Serenity controller core.
 OKIN_BEDDING_APP_BED_TYPES: Final = frozenset(
     {BED_TYPE_SERENITY, BED_TYPE_TRANQUIL, BED_TYPE_RESTFUL, BED_TYPE_ZSERIES, BED_TYPE_RIZE_REMEDY_II, BED_TYPE_JOBS}
@@ -896,6 +899,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SMARTBED,
     BED_TYPE_CHEERSSLEEP,
     BED_TYPE_AGINGPLACE,
+    BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_ASSIST_PRO,
@@ -3213,6 +3217,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_SOMOS: (10, 300),
     BED_TYPE_COMFORTBASE: (10, 100),
     BED_TYPE_AGINGPLACE: (5, 200),
+    BED_TYPE_ERGO_WELLNESS: (5, 200),  # App refresh cadence, bounded HA tap.
     BED_TYPE_COMFORT_ENHANCEMENTS: (5, 200),  # app 200 ms refresh, bounded HA tap
     BED_TYPE_ALYA: (10, 300),
     BED_TYPE_ESHINE_OKIN: (10, 300),  # App refresh cadence; count bounds HA movement

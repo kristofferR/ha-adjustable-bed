@@ -668,6 +668,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "easyctrl": "EasyCtrl app",
     "cheerssleep": "CheersSleep app",
     "agingplace": "Aging in Place / Dawn House app",
+    "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
@@ -1753,6 +1754,10 @@ def _detect_with_first_pass(
         elif result.bed_type != "agingplace":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "agingplace"]))
             result.signals.append("name:agingplace")
+    # KSWF19S is shared by Dawn House. Offer Ergo Wellness only as an app choice.
+    if first.name("ergo_wellness") and not any(signal.startswith("excluded:") for signal in result.signals):
+        result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "ergo_wellness"]))
+        result.signals.append("name:ergo_wellness_app_candidate")
     # The app's scan filter is wider than the manifest gate, so it refines
     # advertisements another matcher admitted; it declares no hint of its own.
     if galaxy_scan_matches(service_info.name) and result.bed_type != BED_TYPE_GALAXY and not any(
