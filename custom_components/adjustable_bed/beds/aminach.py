@@ -1,4 +1,4 @@
-"""Platinum's session, opaque keys and cancellation-safe common release."""
+"""AMINACH UART session and profile-specific held controls."""
 
 from __future__ import annotations
 
@@ -6,14 +6,19 @@ import asyncio
 import logging
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from math import ceil
 from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
-from ..bluetooth_transport import TransportClass, async_path_for_source, client_source
+from ..bluetooth_transport import (
+    TransportClass,
+    async_path_for_source,
+    client_source,
+    is_esphome_proxy_path,
+)
 from ..card import CARD_HIDDEN
 from ..codec import aminach as codec
 from ..command_scheduler import CommandContext, current_command_context, note_frame_skipped
@@ -44,15 +49,17 @@ class _Link:
     adapter_address: str | None
     recognized: bool = False
     indicator: int | None = None
-    response_task: asyncio.Task[None] | None = None
+    address_requested: bool = False
+    response_tasks: set[asyncio.Task[None]] = field(default_factory=set)
+    hold_cancel: asyncio.Event | None = None
 
 
 class AminachController(ProfileExecution[app.AminachProfile], BedController):
     """One receiver, with no measured positions or wire side addressing."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+    def __init__(self, coordinator: AdjustableBedCoordinator, *, basic: bool = False) -> None:
         super().__init__(coordinator)
-        self.profile = app.PLATINUM
+        self.profile = app.BASIC if basic else app.PLATINUM
         self._link: _Link | None = None
         self._gesture_context: CommandContext | None = None
         self._release_generation: int | None = None
@@ -74,6 +81,10 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
     @property
     def commands_share_timer(self) -> bool:
         return True
+
+    @property
+    def auto_stops_on_idle(self) -> bool:
+        return "release" not in self.profile.controls
 
     @property
     def supports_preset_flat(self) -> bool:
@@ -98,6 +109,8 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        if self.auto_stops_on_idle:
+            return ()
         buttons = []
         for action, label, kind in (
             ("sleep", "Sleep", Kind.EXTRA),
@@ -132,9 +145,7 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
     @property
     def held_control_options(self) -> tuple[str, ...]:
         return (
-            "sleep",
-            "light",
-            "memo",
+            *(action for action in ("sleep", "light", "memo") if action in self.profile.controls),
             *(f"{axis}_{direction}" for axis in self.axes for direction in ("up", "down")),
         )
 
@@ -155,12 +166,14 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
         source = client_source(client)
         path = async_path_for_source(self._coordinator.hass, source)
         address = source if path is not None and path.transport is TransportClass.LOCAL else None
-        if path is not None and path.source_domain == "esphome":
+        if is_esphome_proxy_path(path):
             # ESPHome's source falls back to its Wi-Fi MAC on older firmware.
             # Only its explicit Bluetooth address is a proven initiator identity.
             info = getattr(getattr(client, "_backend", None), "_device_info", None)
             address = getattr(info, "bluetooth_mac_address", None)
-        if not isinstance(address, str):
+        if not isinstance(address, str) or address.upper() in {
+            "00:00:00:00:00:00", "02:00:00:00:00:00", "FF:FF:FF:FF:FF:FF",
+        }:
             return None
         try:
             codec.adapter_response(address)
@@ -223,6 +236,7 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
         command: bool = True,
         deadline: float | None = None,
         on_write: Callable[[], None] | None = None,
+        on_submit: Callable[[], None] | None = None,
     ) -> None:
         def check() -> None:
             self._live(link)
@@ -241,6 +255,7 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
             settle_write=True,
             write_timeout=15,
             on_write=on_write,
+            on_submit=on_submit,
         )
         self._live(link)
 
@@ -253,8 +268,12 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
 
     def on_disconnect(self) -> None:
         link, self._link = self._link, None
-        if link is not None and link.response_task is not None:
-            link.response_task.cancel()
+        if link is None:
+            return
+        if link.hold_cancel is not None:
+            link.hold_cancel.set()
+        for task in link.response_tasks:
+            task.cancel()
 
     def _notification(self, link: _Link, data: bytes) -> None:
         try:
@@ -265,29 +284,31 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
         if link.recognized:
             if (indicator := codec.title_indicator(data)) is not None:
                 link.indicator = indicator
-        elif (
-            data == codec.ADDRESS_REQUEST
-            and link.response_task is None
-            and link.adapter_address is not None
-        ):
-            address = link.adapter_address
+            return
+        if data != codec.ADDRESS_REQUEST:
+            return
+        link.address_requested = True
+        if link.adapter_address is None:
+            return
+        if link.response_tasks and not self.profile.recognize_on_dispatch:
+            return
+        frame = codec.adapter_response(link.adapter_address)
 
-            async def respond() -> None:
-                try:
-                    await self._frame(
-                        link,
-                        codec.adapter_response(address),
-                        asyncio.Event(),
-                        command=False,
-                    )
-                    self._live(link)
-                    link.recognized = True
-                finally:
-                    link.response_task = None
+        async def respond() -> None:
+            self._live(link)
+            if self.profile.recognize_on_dispatch:
+                # Basic changes receive phase when its handler launches the reply.
+                link.recognized = True
+            await self._frame(link, frame, asyncio.Event(), command=False)
+            link.recognized = True
 
-            link.response_task = self._coordinator.hass.async_create_task(
-                respond(), "AMINACH adapter response"
-            )
+        task = self._coordinator.hass.async_create_task(
+            respond(),
+            "AMINACH adapter response",
+            eager_start=not self.profile.recognize_on_dispatch,
+        )
+        link.response_tasks.add(task)
+        task.add_done_callback(link.response_tasks.discard)
 
     async def write_command(
         self,
@@ -342,7 +363,9 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
             duration_ms = max(duration_ms, self.profile.memo_minimum_ms)
         duration_ms = self.leased_hold_ms(duration_ms)
         link, cancel = self._live(), self._coordinator.cancel_command
-        context = self._gesture_context = current_command_context()
+        if self.auto_stops_on_idle:
+            link.hold_cancel = cancel
+        context = self._gesture_context = current_command_context() if control == "memo" else None
         self._release_generation = None
         loop = asyncio.get_running_loop()
         start = loop.time()
@@ -356,11 +379,16 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
             nonlocal armed
             armed = True
 
+        def schedule_next_refresh() -> None:
+            nonlocal next_tick
+            next_tick = loop.time() + interval
+
         try:
+            if cancel.is_set() and self.auto_stops_on_idle:
+                note_frame_skipped()
             while remaining > 0 and not cancel.is_set() and loop.time() < end:
                 remaining -= 1
-                tick = loop.time()
-                next_tick = tick + interval
+                schedule_next_refresh()
                 try:
                     await self._frame(
                         link,
@@ -368,13 +396,15 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
                         cancel,
                         deadline=end,
                         on_write=arm_gesture,
+                        on_submit=schedule_next_refresh if self.auto_stops_on_idle else None,
                     )
                 except _Expired:
                     note_frame_skipped()
                     break
-                if await self._pause(cancel, min(end, tick + interval) - loop.time()):
+                if await self._pause(cancel, min(end, next_tick) - loop.time()):
                     break
         finally:
+            link.hold_cancel = None
             operation_error = sys.exception()
             release_generation, self._release_generation = self._release_generation, None
             self._gesture_context = None
@@ -426,7 +456,8 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
                                 exc_info=True,
                             )
 
-            await settled(release())
+            if not self.auto_stops_on_idle:
+                await settled(release())
 
     async def press(self, action: str) -> None:
         await self.hold_control(
@@ -464,6 +495,8 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
         await self.move_legs_down()
 
     async def stop_all(self) -> None:
+        if self.auto_stops_on_idle:
+            return
         if CONTROLLER_GESTURE_RELEASE.get():
             # The admitted hold already owns its common release.
             return
@@ -496,6 +529,11 @@ class AminachController(ProfileExecution[app.AminachProfile], BedController):
         return {
             "recognized": bool(link and link.recognized),
             "initiator_address_available": bool(link and link.adapter_address),
+            **(
+                {"address_request_received": bool(link and link.address_requested)}
+                if self.profile.recognize_on_dispatch
+                else {}
+            ),
             "title_indicator": link.indicator if link else None,
         }
 

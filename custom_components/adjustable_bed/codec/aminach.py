@@ -1,4 +1,4 @@
-"""AMINACH Platinum's B0 keys and B1 initiator-address response."""
+"""AMINACH Platinum keys and the shared AMINACH address and status messages."""
 
 from typing import Final
 
@@ -10,7 +10,7 @@ def _checked(prefix: bytes) -> bytes:
 
 
 def control(key: int) -> bytes:
-    """Encode a little-endian 16-bit key with the low byte of the byte sum."""
+    """Encode a little-endian 16-bit Platinum key and its checksum."""
     return _checked(b"\xb0\x05\x10\x00\xc1" + key.to_bytes(2, "little"))
 
 

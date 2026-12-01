@@ -1663,6 +1663,11 @@ def default_scenario(bed_type: str) -> Scenario:
 
     if bed_type == "calma":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed")
+    if bed_type == "aminach_basic":
+        from custom_components.adjustable_bed.profiles.aminach import BASIC
+
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach",
+                        entry_data={const.CONF_MOTOR_COUNT: BASIC.default_motor_count})
     if bed_type == "cosyworld":
         return cosyworld_scenario()
     if bed_type == "vivasleep":
@@ -3039,6 +3044,11 @@ def build_scenarios() -> list[Scenario]:
         for count in (1, 2, 3)
     )
     scenarios.extend(
+        Scenario(id=f"aminach_basic:motors:{count}", bed_type="aminach_basic",
+                 entry_data={"motor_count": count}, layout_id="aminach")
+        for count in (1, 2)
+    )
+    scenarios.extend(
         Scenario(id=f"dunlopillo:{layout}", bed_type="dunlopillo", protocol_variant=layout,
                  layout_id="dunlopillo")
         for layout in ("b1", "b2", "c1", "d1")
@@ -3333,7 +3343,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = int(scenario.entry_data.get("motor_count", 2))
     if scenario.bed_type in {"dynasty_base_a", "movita"}:
         coordinator.motor_count = scenario.entry_data["motor_count"]
-    if scenario.bed_type == "aminach":
+    if scenario.bed_type in {"aminach", "aminach_basic"}:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
