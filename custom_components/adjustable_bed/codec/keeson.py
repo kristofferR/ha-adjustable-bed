@@ -400,6 +400,71 @@ JALON_NOTIFY_SERVICE: Final = "0000ffe0-0000-1000-8000-00805f9b34fb"
 JALON_NOTIFY: Final = "0000ffe4-0000-1000-8000-00805f9b34fb"
 JALON_PREFIX: Final = bytes.fromhex("f4fe16")
 
+# Ortho Falcon 1.0 queries its single alarm with E1, unlike the E2 table query.
+FALCON_ALARM_QUERY: Final = checked(b"\xe1\x80\x03")
+FALCON_ALARM_HEADER: Final = b"\xed\x80\x03"
+
+
+class FalconAssembler:
+    """Assemble Falcon reports on one link, consuming each fragment pair once."""
+
+    def __init__(self, *, complete_status: bool) -> None:
+        self._complete_status = complete_status
+        self._prefix: bytes | None = None
+
+    def feed(self, data: bytes) -> bytes | None:
+        if not data:
+            return None
+        if len(data) > 3 and data.startswith(JALON_PREFIX):
+            self._prefix = None
+            if self._complete_status and len(data) > 20:
+                return data if len(data) == 23 else None
+            if len(data) < 23:
+                self._prefix = data
+            return None
+        if len(data) in (10, 16):
+            return data
+        prefix, self._prefix = self._prefix, None
+        if prefix is not None and len(prefix) + len(data) == 23:
+            return prefix + data
+        return None
+
+
+@dataclass(frozen=True, slots=True)
+class FalconAlarm:
+    hour: int
+    minute: int
+    week: int
+    kind: int
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.hour or self.minute or self.week)
+
+    @property
+    def wake_action(self) -> str:
+        return {9: "massage", 17: "memory_1", 19: "memory_2"}.get(self.kind, "none")
+
+
+@dataclass(frozen=True, slots=True)
+class FalconMassage:
+    head_level: int
+    foot_level: int
+    wave: int
+
+
+def parse_falcon_report(data: bytes) -> FalconAlarm | FalconMassage | None:
+    """Decode the alarm branch before the length-based massage branches."""
+    if data.startswith(FALCON_ALARM_HEADER):
+        return FalconAlarm(*data[3:7]) if len(data) >= 7 else None
+    if len(data) == 16:
+        head, foot, wave = data[7], data[8], int.from_bytes(data[14:15], signed=True) >> 4
+    elif len(data) == 23:
+        head, foot, wave = data[11], data[12], int.from_bytes(data[21:22], signed=True)
+    else:
+        return None
+    return FalconMassage(((head & 15) + 1) // 2, ((foot & 15) + 1) // 2, wave)
+
 
 @dataclass(slots=True)
 class UltramaticState:

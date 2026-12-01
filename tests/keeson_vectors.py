@@ -25,6 +25,16 @@ from pathlib import Path
 from pathlib import Path as _Path
 
 FROZEN_FRAMES: dict[str, frozenset[str]] = {
+    "ortho_falcon": frozenset(
+        row["expected_bytes"].replace(" ", "").lower()
+        for row in json.loads((Path(__file__).parent / "fixtures/ortho_falcon/vectors.json").read_text())
+        if row["inputs"]["builder"] != "notification"
+    ),
+    "ortho_falcon_102": frozenset(
+        row["expected_bytes"].replace(" ", "").lower()
+        for row in json.loads((Path(__file__).parent / "fixtures/ortho_falcon/vectors_102.json").read_text())
+        if row["inputs"]["builder"] != "notification"
+    ),
     "okimattmotion": frozenset(
         row["expected_bytes"].replace(" ", "")
         for row in json.loads((Path(__file__).parent / "fixtures/okimattmotion/vectors.json").read_text())

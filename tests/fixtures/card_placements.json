@@ -95,6 +95,12 @@
  "binary_sensor:ergomotion4_light": {
   "card_section": "hidden"
  },
+ "binary_sensor:falcon_alarm_enabled": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:falcon_massage_on": {
+  "card_section": "massage"
+ },
  "binary_sensor:flexirest_alarm_enabled": {
   "card_section": "hidden"
  },
@@ -1496,6 +1502,9 @@
   "card_motor": "extra"
  },
  "button:factory_reset": {
+  "card_section": "utility"
+ },
+ "button:falcon_refresh_alarm": {
   "card_section": "utility"
  },
  "button:feet_down": {
@@ -6078,6 +6087,22 @@
  },
  "sensor:eshine_snore": {
   "card_section": "hidden"
+ },
+ "sensor:falcon_alarm_time": {
+  "card_section": "hidden"
+ },
+ "sensor:falcon_massage_foot_level": {
+  "card_section": "massage"
+ },
+ "sensor:falcon_massage_head_level": {
+  "card_section": "massage"
+ },
+ "sensor:falcon_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
+ "sensor:falcon_massage_wave": {
+  "card_section": "massage"
  },
  "sensor:feet_angle": {
   "card_section": "motors",

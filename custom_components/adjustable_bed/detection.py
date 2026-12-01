@@ -151,6 +151,8 @@ from .const import (
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK,
+    BED_TYPE_ORTHO_FALCON,
+    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_REMACRO,
@@ -836,6 +838,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_JALON: "OkinComfortBed II N app",
     BED_TYPE_SYMPHONY_SLEEP: "Symphony Sleep app",
     BED_TYPE_JALON_BED: "OkinComfortBed II app",
+    BED_TYPE_ORTHO_FALCON: "Ortho Falcon 1.0 app",
+    BED_TYPE_ORTHO_FALCON_102: "Ortho Falcon 1.0.2 app",
     BED_TYPE_SYMPHONY: "Symphony Sleep Sense app",
     BED_TYPE_ORMATEK: "OrmatekTechnoSmart app",
     BED_TYPE_JEROME_ADJUSTABLE_BASE: "Jerome's Adjustable Base app",
@@ -1996,6 +2000,22 @@ def _detect_shared_app_candidates(
 ) -> DetectionResult:
     """Append shared app hints while retaining earlier receiver priorities."""
     from .profiles.symphony import scan_matches as symphony_scan_matches
+
+    shared_okin_ffe = result.bed_type == BED_TYPE_OKIN_FFE and "uuid:ffe5" in result.signals
+    if (result.confidence < 0.8 or shared_okin_ffe) and first.name(BED_TYPE_ORTHO_FALCON) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        if result.bed_type is None:
+            result.bed_type = BED_TYPE_ORTHO_FALCON
+            result.confidence = 0.3
+        elif shared_okin_ffe:
+            result.confidence = 0.5
+        candidates = (BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102)
+        result.ambiguous_types = list(dict.fromkeys([
+            *(result.ambiguous_types or ()),
+            *(candidate for candidate in candidates if candidate != result.bed_type),
+        ]))
+        result.signals.append("hint:ortho_falcon_app_candidate")
 
     # Shared app keywords must not question an established receiver signature.
     if result.confidence < 0.8 and symphony_scan_matches(platform_name or "", service_info.manufacturer_data or {}) and not any(

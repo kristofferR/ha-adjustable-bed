@@ -136,6 +136,8 @@ from .const import (
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK,
+    BED_TYPE_ORTHO_FALCON,
+    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_REMACRO,
@@ -330,6 +332,12 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_GHOSTBED: _ControllerSpec("flexispot.ghostbed", "GhostBedController"),
     BED_TYPE_FLEXISPOT: _ControllerSpec("flexispot.controller", "FlexispotController"),
     BED_TYPE_JALON_BED: _ControllerSpec("jalon_bed.controller", "JalonBedController"),
+    BED_TYPE_ORTHO_FALCON: _ControllerSpec(
+        "ortho_falcon.controller", "OrthoFalconController", {"app_key": BED_TYPE_ORTHO_FALCON},
+    ),
+    BED_TYPE_ORTHO_FALCON_102: _ControllerSpec(
+        "ortho_falcon.controller", "OrthoFalconController", {"app_key": BED_TYPE_ORTHO_FALCON_102},
+    ),
     BED_TYPE_BF: _ControllerSpec("bf_cherish.controller", "BfCherishController"),
     BED_TYPE_CHERISH: _ControllerSpec("bf_cherish.controller", "BfCherishController", MappingProxyType({"cherish": True})),
     BED_TYPE_ESHINE: _ControllerSpec("eshine.controller", "EshineController"),
