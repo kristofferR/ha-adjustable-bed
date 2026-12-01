@@ -348,6 +348,45 @@ def parse_short_alarm(data: bytes) -> ShortAlarmReport | None:
 
 
 @dataclass(frozen=True, slots=True)
+class CalmaAlarmReport:
+    """The reported fields of the Calma receiver's single alarm slot."""
+
+    repeat: int
+    wake: int
+    hour: int
+    minute: int
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
+class CalmaStatusReport:
+    """Light and massage fields in the Calma receiver's bed status."""
+
+    light: bool
+    timer_bucket: int
+    mode: int
+    intensity_1: int
+    intensity_2: int
+
+
+def parse_calma_feedback(data: bytes) -> CalmaAlarmReport | CalmaStatusReport | bool | None:
+    """Decode one complete Calma notification, with no carry-over between records."""
+    if data.startswith(b"\xa5\x0c") and len(data) >= 17:
+        return CalmaAlarmReport(
+            data[4], data[5] if 1 <= data[5] <= 9 else 0, data[6], data[7], data[9] > 0,
+        )
+    if data.startswith(b"\xa5\xb0") and len(data) >= 16:
+        return bool(data[13] & 1)
+    if data.startswith(b"\xa5\x0b") and len(data) >= 16:
+        timer = int.from_bytes(data[4:6], "big")
+        return CalmaStatusReport(
+            bool(data[13] & 1), (timer + 599) // 600 if 0 < timer <= 1800 else 0,
+            data[6], data[7] & 1, data[8] & 1,
+        )
+    return None
+
+
+@dataclass(frozen=True, slots=True)
 class MassageReport:
     """A single-zone-pair A5 0B 0E status, in decoded app units."""
 

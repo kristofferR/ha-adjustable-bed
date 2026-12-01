@@ -360,6 +360,7 @@ from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.bobpowerbase import SCAN_KEYWORDS as BOB_SCAN_KEYWORDS
 from .profiles.calma import matches_advertisement as calma_advertisement
+from .profiles.calma import receiver_name as calma_receiver_name
 from .profiles.comfort_bed import SCAN_KEYWORDS as COMFORT_BED_SCAN_KEYWORDS
 from .profiles.customatic_demo import NAME_PREFIX as CUSTOMATIC_DEMO_NAME_PREFIX
 from .profiles.easyctrl import advertised_model as easyctrl_model
@@ -2193,7 +2194,10 @@ def _detect_shared_app_candidates(
         elif result.bed_type != "topcare":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "topcare"]))
         result.signals.append("name:topcare_app_candidate")
-    if calma_advertisement(service_info.manufacturer_data or {}) and not any(
+    if calma_advertisement(
+        service_info.manufacturer_data or {},
+        calma_receiver_name(local_name or service_info.name, platform_name),
+    ) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):
         if result.bed_type is None:

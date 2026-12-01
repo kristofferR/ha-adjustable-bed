@@ -2485,10 +2485,12 @@ class BedController(GattWriter):
         if reported is None:
             raise invalid("light_state_unknown")
         if reported is not on:
-            # Until the bed reports again the light shows what was sent, so a
-            # second request in between does not toggle it back.
-            with self.sent_state(UNDER_BED_LIGHTS_ON(on)):
-                await self.lights_toggle()
+            await self._apply_light_toggle(on)
+
+    async def _apply_light_toggle(self, on: bool) -> None:
+        """Toggle and publish the intended state until the next report."""
+        with self.sent_state(UNDER_BED_LIGHTS_ON(on)):
+            await self.lights_toggle()
 
     async def lights_toggle(self) -> None:
         """Toggle under-bed lights.
