@@ -180,14 +180,25 @@ def json_packet(
 _GSON_ESCAPES: Final = str.maketrans({char: f"\\u{ord(char):04x}" for char in "<>&='\u2028\u2029"})
 
 
-def parse_json_indication(data: bytes) -> Mapping[str, object] | None:
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields: dict[str, object] = {}
+    for name, value in pairs:
+        if name in fields:
+            raise ValueError("Duplicate JSON field")
+        fields[name] = value
+    return fields
+
+
+def parse_json_indication(data: bytes, *, require_unique_keys: bool = False) -> Mapping[str, object] | None:
     """Dawn House treats each indication as a complete UTF-8 JSON document.
 
     A truncated document is refused independently; it cannot poison the next
     indication. There is no source-proven reassembly or identity/ACK filter.
     """
     try:
-        decoded: object = json.loads(data.decode("utf-8"))
+        decoded: object = json.loads(
+            data.decode("utf-8"), object_pairs_hook=_unique_object if require_unique_keys else None
+        )
     except (UnicodeDecodeError, ValueError):
         return None
     if not isinstance(decoded, dict):

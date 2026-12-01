@@ -189,6 +189,8 @@
         "submit": "Finish setup",
         "data": {
           "action": "What next",
+          "check_ergo_wellness_unresolved": "Check: receiver not reachable",
+          "check_ergo_wellness_unverified": "Check: receiver not verified",
           "check_unresolved": "Check: not reachable",
           "check_not_advertising": "Check: not advertising",
           "check_not_found": "Check: not found",

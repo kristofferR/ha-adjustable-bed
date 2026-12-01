@@ -11,6 +11,7 @@ import pytest
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.builder import BuildContext
 from custom_components.adjustable_bed.beds.keeson import ergo_wellness as runtime
@@ -19,6 +20,7 @@ from custom_components.adjustable_bed.beds.keeson.ergo_wellness import (
     async_check_access,
     build_controller,
 )
+from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner
 from custom_components.adjustable_bed.bluetooth_freshness import FreshnessStatus
 from custom_components.adjustable_bed.codec import keeson
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow, CapabilityReport
@@ -26,6 +28,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_ERGO_WELLNESS,
     CONF_BED_TYPE,
     CONF_ERGO_WELLNESS_BED_ID,
+    DOMAIN,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
@@ -362,10 +365,6 @@ async def test_stale_queued_write_and_release_do_not_reach_a_replacement_link():
 async def test_public_stop_does_not_write_to_a_replacement_link(
     hass, mock_config_entry_data, monkeypatch, cover_stop
 ):
-    from pytest_homeassistant.common import MockConfigEntry
-
-    from custom_components.adjustable_bed.const import DOMAIN
-
     entry = MockConfigEntry(
         domain=DOMAIN, data={**mock_config_entry_data, CONF_BED_TYPE: BED_TYPE_ERGO_WELLNESS}
     )
@@ -499,7 +498,7 @@ async def test_stalled_write_releases_the_lane_and_ends_the_hold(monkeypatch):
     ]
 
 
-async def test_settings_and_timed_controls_do_not_inherit_dawn_house_features():
+async def test_settings_and_timed_controls_do_not_inherit_dawn_house_features(caplog):
     client = _client()
     coordinator = _coordinator(client)
     controller = ErgoWellnessController(coordinator, BED_ID, timed_modes=False)
@@ -528,9 +527,18 @@ async def test_settings_and_timed_controls_do_not_inherit_dawn_house_features():
     ]
     # A synthetic mode or telemetry indication cannot create entity state.
     coordinator.handle_controller_state_updates.reset_mock()
-    callback = client.start_notify.await_args.args[1]
-    for payload in (b'{"data":{"timer":45,"key":"0x20000000"}}', b'{"data":{"hr":62,"si":0}}'):
-        callback(None, bytearray(payload))
+    capture = Mock()
+    controller.set_raw_notify_callback(capture)
+    sender, callback = client.start_notify.await_args.args
+    payload = b'{"data":{"timer":45,"key":"0x20000000"}}'
+    with caplog.at_level("DEBUG", logger="custom_components.adjustable_bed.beds.base"):
+        callback(sender, bytearray(payload))
+    assert payload.hex() not in caplog.text
+    assert f"{len(payload)} bytes" in caplog.text
+    capture.assert_called_once_with(TRANSPORT.notify_uuid, payload)
+    coordinator.connection_generation += 1
+    callback(sender, bytearray(payload))
+    assert capture.call_count == 1
     coordinator.handle_controller_state_updates.assert_not_called()
 
     controller = ErgoWellnessController(coordinator, BED_ID, timed_modes=True)
@@ -541,4 +549,22 @@ async def test_settings_and_timed_controls_do_not_inherit_dawn_house_features():
     await controller.preset_flat()
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
         app.remote_frame(action, BED_ID) for action in (*app.TIMED_MODES, "flat")
+    ]
+
+
+async def test_support_capture_masks_private_json_indications(hass):
+    MockConfigEntry(domain=DOMAIN, data={CONF_ERGO_WELLNESS_BED_ID: BED_ID}).add_to_hass(hass)
+    runner = BLEDiagnosticRunner(hass, ADDRESS)
+    payloads = (
+        b'{"data":{"timer":45,"key":"0x20000000"}}',
+        json.dumps({"data": {"name": f"Bedroom-{BED_ID}"}}).encode(),
+        json.dumps({"data": {"name": f"Bedroom-{BED_ID}"}}).replace("123456789", "\\u003123456789").encode(),
+        b'{"dvid":"private","data":{"timer":45}}',
+        b'{"data":{"name":"' + BED_ID.encode() + b'","name":"Bedroom"}}',
+        b'{"data":{"incomplete"',
+    )
+    for payload in payloads:
+        await runner._handle_notification(TRANSPORT.notify_uuid, payload)
+    assert [notification.data_hex for notification in runner._notifications] == [
+        payloads[0].hex(), REDACTED, REDACTED, REDACTED, REDACTED, REDACTED,
     ]

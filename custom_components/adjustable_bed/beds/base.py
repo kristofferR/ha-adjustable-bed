@@ -203,7 +203,9 @@ class BedController(GattWriter):
         """
         self._raw_notify_callback = callback
 
-    def forward_raw_notification(self, characteristic_uuid: str, data: bytes) -> None:
+    def forward_raw_notification(
+        self, characteristic_uuid: str, data: bytes, *, log_payload: bool = True
+    ) -> None:
         """Forward raw notification data to the registered callback.
 
         Subclasses should call this from their notification handlers to
@@ -212,12 +214,13 @@ class BedController(GattWriter):
         Args:
             characteristic_uuid: The UUID of the characteristic that sent the notification.
             data: The raw notification data bytes.
+            log_payload: Include bytes in debug logs. Private channels log only their length.
         """
         _LOGGER.debug(
             "GATT notify from %s (%s): %s",
             self._coordinator.address,
             characteristic_uuid,
-            data.hex(),
+            data.hex() if log_payload else f"{len(data)} bytes",
         )
         if self._raw_notify_callback is not None:
             try:

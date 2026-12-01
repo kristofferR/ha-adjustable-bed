@@ -53,7 +53,7 @@ class _Link:
     ready: bool = False
 
     def fits(self, size: int) -> bool:
-        backend = self.client._backend
+        backend = getattr(self.client, "_backend", None)
         if callable(getattr(backend, "_acquire_mtu", None)):
             # BlueZ supplies MTU minus 3 through the characteristic callback
             # for every characteristic, even one with only acknowledged writes.
@@ -87,9 +87,14 @@ def _gatt_roles(
     return writer, indications, "write" in modes
 
 
-async def _prepare_gatt(link: _Link, device_id: str, is_current: Callable[[], bool]) -> None:
+async def _prepare_gatt(
+    link: _Link,
+    device_id: str,
+    is_current: Callable[[], bool],
+    receive: Callable[[BleakGATTCharacteristic, bytearray], None],
+) -> None:
     client = link.client
-    acquire_mtu = getattr(client._backend, "_acquire_mtu", None)
+    acquire_mtu = getattr(getattr(client, "_backend", None), "_acquire_mtu", None)
     # Brightness at zero is the longest supported request for this ID.
     required_size = len(app.brightness_frame(0, device_id))
     if (
@@ -107,7 +112,7 @@ async def _prepare_gatt(link: _Link, device_id: str, is_current: Callable[[], bo
     if not link.fits(required_size):
         raise failed("ergo_wellness_att_size")
     # Keep B004 enabled for the session without projecting its unclassified data.
-    await client.start_notify(link.indicate, lambda _sender, _data: None)
+    await client.start_notify(link.indicate, receive)
     await asyncio.sleep(app.INDICATION_WAIT)
     if not is_current():
         raise BedNotConnectedError
@@ -119,7 +124,7 @@ async def async_check_access(client: BleakClient, device_id: str) -> None:
     if not client.is_connected:
         raise BedNotConnectedError
     link = _Link(client, 0, *_gatt_roles(client))
-    await _prepare_gatt(link, device_id, lambda: client.is_connected)
+    await _prepare_gatt(link, device_id, lambda: client.is_connected, lambda _sender, _data: None)
 
 
 async def _move(controller: BedController, *, action: str) -> None:
@@ -218,8 +223,13 @@ class ErgoWellnessController(BedController):
                 raise BedNotConnectedError
             link = _Link(client, self._coordinator.connection_generation, *_gatt_roles(client))
             self._link = link
+
+            def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+                if self._is_current(link) and sender.handle == link.indicate.handle:
+                    self.forward_raw_notification(link.indicate.uuid, bytes(data), log_payload=False)
+
             try:
-                await _prepare_gatt(link, self._device_id, lambda: self._is_current(link))
+                await _prepare_gatt(link, self._device_id, lambda: self._is_current(link), receive)
                 link.ready = True
             except BaseException:
                 if self._link is link:
