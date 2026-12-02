@@ -166,7 +166,8 @@ export function bedEntitiesForDevice(
       };
     }
     const heldMotor = attributes?.paired_hold_motor;
-    if (heldMotor === "back" || heldMotor === "legs" || heldMotor === "lumbar") {
+    if (attributes?.timed_move !== false &&
+        (heldMotor === "back" || heldMotor === "legs" || heldMotor === "lumbar")) {
       item.timedMove = {
         deviceId,
         motor: heldMotor,
@@ -197,7 +198,8 @@ export function bedEntitiesForDevice(
     }
     if (typeof up === "string" && typeof down === "string" &&
         (typeof attributes?.hold_release_button_key !== "string" || item.releaseButton)) {
-      if (key === "back" || key === "legs" || key === "lumbar") {
+      if (attributes?.timed_move !== false &&
+          (key === "back" || key === "legs" || key === "lumbar")) {
         item.timedMove = { deviceId, motor: key };
       }
       const startDelayMs = attributes?.hold_start_delay_ms;

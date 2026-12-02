@@ -113,6 +113,7 @@ class GattWriter(ABC):
         settle_write: bool = False,
         write_timeout: float | None = None,
         on_submit: Callable[[], None] | None = None,
+        on_settled_write_cancel: Callable[[], None] | None = None,
     ) -> None:
         """Write a command to a GATT characteristic with retry support.
 
@@ -155,6 +156,8 @@ class GattWriter(ABC):
             write_timeout: Deadline for the backend write itself, including when
                      caller cancellation waits for that submitted write to settle.
             on_submit: Called immediately before invoking the backend write.
+            on_settled_write_cancel: Called when the caller is first cancelled
+                     during a submitted write, before waiting for it to finish.
 
         Raises:
             BedNotConnectedError: If not connected to the bed
@@ -257,7 +260,10 @@ class GattWriter(ABC):
                         )
                     try:
                         if settle_write:
-                            await settled(send(client, outbound), eager_start=True)
+                            await settled(
+                                send(client, outbound), eager_start=True,
+                                on_cancel=on_settled_write_cancel,
+                            )
                         else:
                             await send(client, outbound)
                     except asyncio.CancelledError:

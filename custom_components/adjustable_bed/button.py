@@ -1827,6 +1827,8 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                     hold_release_delay_ms=hold.release_delay_ms,
                     **_paired_hold_lease_attributes(self._coordinator, control=held),
                 )
+                if not hold.timed_move:
+                    attributes["timed_move"] = False
                 if hold.release_button_key is not None:
                     attributes["hold_release_button_key"] = hold.release_button_key
         return attributes
@@ -1886,8 +1888,13 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Advertise this common motor through the bounded paired action."""
         attributes = dict(getattr(self, "_attr_extra_state_attributes", None) or {})
-        attributes.update(_paired_hold_lease_attributes(self._coordinator, self._motor_key))
         hold = _paired_motor_hold_spec(self._coordinator, self._motor_key, self._direction)
+        control = None if hold is None else (
+            hold.up_control if self._direction == "up" else hold.down_control
+        )
+        attributes.update(
+            _paired_hold_lease_attributes(self._coordinator, self._motor_key, control=control)
+        )
         if (
             not isinstance(self._coordinator, SingleAddressPairedCoordinator)
             and len(self._coordinator.children) == 2
@@ -1899,6 +1906,8 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
             # OCTO already supports bounded pulses without a declared hold/release contract.
             attributes.update(paired_hold_motor=self._motor_key, paired_hold_side=SIDE_BOTH)
         if hold is not None:
+            if not hold.timed_move:
+                attributes["timed_move"] = False
             attributes.update(
                 **(
                     {
@@ -1908,7 +1917,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                     if self._motor_key in {"back", "legs"}
                     else {}
                 ),
-                held_control=(hold.up_control if self._direction == "up" else hold.down_control),
+                held_control=control,
                 hold_start_delay_ms=hold.start_delay_ms,
                 hold_release_delay_ms=hold.release_delay_ms,
             )
@@ -1941,7 +1950,7 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 resource=self._resource,
             )
             return
-        if self._hold_spec is not None:
+        if self._hold_spec is not None and self._hold_spec.press_hold_ms is not None:
             # Sequential/incompatible pairs omit card hold metadata. Their
             # ordinary button press must still finish each receiver's hold and
             # release, using current per-target validation and admission.
@@ -2084,6 +2093,7 @@ def _paired_motor_hold_spec(
             or spec.hold.release_delay_ms != common.release_delay_ms
             or spec.hold.stop_scope != common.stop_scope
             or spec.hold.release_button_key != common.release_button_key
+            or spec.hold.timed_move != common.timed_move
         ):
             return None
     return common

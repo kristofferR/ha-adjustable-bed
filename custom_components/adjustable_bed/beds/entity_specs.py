@@ -175,6 +175,8 @@ class ControllerMotorHoldSpec:
     # The controller's hold prepares the motor and times the press itself, so a
     # press skips movement preparation and the card's start/release delays.
     press_is_native: bool = field(default=False, kw_only=True)
+    # The card's bounded timed_move route is separate from named hold_control.
+    timed_move: bool = field(default=True, kw_only=True)
 
     def __post_init__(self) -> None:
         _validate_hold_metadata(self.up_control, self.start_delay_ms, self.release_delay_ms)

@@ -1,5 +1,7 @@
-"""Minamoto Bed 1.1.4 position words and manager query frames."""
+"""Minamoto Bed 1.1.4 control and alarm-query profiles."""
 
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Final
 
 from ..codec import keeson, okin_nframe
@@ -17,8 +19,24 @@ CONTROL_WORDS: Final = {
     "memory_1": 0x10000,
 }
 MEMORY_2: Final = {"p1": 0x40000, "p2": 0x2000}
+MOTOR_HOLDS: Final = {"back": ("head_up", "head_down"), "legs": ("foot_up", "foot_down")}
+PRESET_HOLDS: Final = ("flat", "zero_g", "tv", "anti_snore")
+HOLD_CONTROLS: Final = (*MOTOR_HOLDS["back"], *MOTOR_HOLDS["legs"], *PRESET_HOLDS)
+REFRESH_INTERVAL: Final = 0.3
 RELEASE_OFFSETS: Final = (0.1, 0.4)
 QUERY_GAP: Final = 0.3
+
+
+@dataclass(frozen=True, slots=True)
+class AlarmReport:
+    """Alarm fields as reported by the receiver, before app-local overlays."""
+
+    slot: int
+    hour: int
+    minute: int
+    weekdays: int
+    mode: int
+    enabled: bool
 
 
 def control_frame(route: str, action: str) -> bytes:
@@ -29,8 +47,37 @@ def control_frame(route: str, action: str) -> bytes:
     return okin_nframe.frame40(word)
 
 
+def clock_frame(route: str, now: datetime) -> bytes:
+    """Encode Home Assistant's local clock using the selected route's date fields."""
+    if route == "p1":
+        return keeson.clock(now)
+    return okin_nframe.clock((
+        (now.year - 2000) & 0xFF, now.month, now.day, now.isoweekday(),
+        now.hour, now.minute, now.second,
+    ))
+
+
 def query_frames(route: str) -> tuple[bytes, ...]:
     """Return the alarm list's single manager query."""
     if route == "p1":
         return (keeson.checked(bytes.fromhex("e18003")),)
     return (okin_nframe.request(0xC0), okin_nframe.request(0xD0))
+
+
+def alarm_reports(route: str, data: bytes) -> tuple[AlarmReport, ...]:
+    """Decode only the fields read by the selected route's alarm observers."""
+    if route == "p1":
+        if len(data) < 11 or not data.startswith(b"\xed\x80\x03"):
+            return ()
+        reports = []
+        for slot, offset in ((1, 3), (2, 7)):
+            hour, minute, weekdays, mode = data[offset:offset + 4]
+            reports.append(AlarmReport(slot, hour, minute, weekdays, mode, weekdays not in (0, 0x80)))
+        return tuple(reports)
+    # The app compares the third byte with 0x0e. Ten bytes cover all field reads.
+    if len(data) < 10 or data[:3] not in (b"\xa5\x0c\x0e", b"\xa5\x0d\x0e"):
+        return ()
+    weekdays, mode, hour, minute = data[4:8]
+    opened = data[9]
+    enabled = opened > 1 or (opened == 1 and any((weekdays, mode, hour, minute)))
+    return (AlarmReport(data[1] - 0x0B, hour, minute, weekdays, mode, enabled),)
