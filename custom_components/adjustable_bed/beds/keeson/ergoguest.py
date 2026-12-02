@@ -8,27 +8,26 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast
 
-from bleak.exc import BleakError
+from bleak.exc import BleakDBusError, BleakError
 
+from ...ble_auth import is_ble_authentication_error
+from ...card import CARD_MASSAGE_TIMER
+from ...codec import sleep_assistant as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
-from ...const import (
-    NORDIC_UART_READ_CHAR_UUID,
-    NORDIC_UART_SERVICE_UUID,
-    NORDIC_UART_WRITE_CHAR_UUID,
-)
-from ...controller_state import StateKey
-from ...errors import BedNotConnectedError
+from ...errors import BedGattAccessDeniedError, BedNotConnectedError, invalid
 from ...execution import STREAM_HOLD, ExecutionCapabilities
 from ...profiles import ergoguest as app
-from ...state_keys import UNDER_BED_LIGHTS_ON
-from ..base import BedController
+from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
+from ..base import LIGHT_REPORT_WAIT_SECONDS, BedController
 from ..cancellation import cancellable, settled
 from ..catalog_buttons import Kind, catalog_button, massage_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
+    ControllerStateSensorSpec,
     MotorCommandCallable,
     MotorControlSpec,
+    massage_timer_sensor_spec,
 )
 
 if TYPE_CHECKING:
@@ -40,7 +39,6 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 _IO_TIMEOUT: Final = 1.0
-TIMER_INDICATOR: Final = StateKey[int | None]("ergoguest_timer_indicator")
 
 
 class _ExpiredRefresh(Exception):
@@ -50,9 +48,26 @@ class _ExpiredRefresh(Exception):
 @dataclass(frozen=True)
 class _Link:
     client: BleakClient
+    address: str
     write: BleakGATTCharacteristic
     notify: BleakGATTCharacteristic | None
     response: bool
+
+
+def select_link(client: BleakClient, address: str) -> _Link:
+    """Resolve the selected receiver's write and optional status roles."""
+    address = address.upper()
+    if not client.is_connected or client.address.upper() != address:
+        raise BedNotConnectedError("ergoguest_gatt")
+    service = client.services.get_service(codec.SERVICE)
+    write = service.get_characteristic(codec.WRITE) if service else None
+    notify = service.get_characteristic(codec.NOTIFY) if service else None
+    if write is None or not {"write", "write-without-response"}.intersection(write.properties):
+        raise BedNotConnectedError("ergoguest_gatt")
+    if notify is not None and "notify" not in notify.properties:
+        notify = None
+    # FastBle uses Android's property-derived default write type.
+    return _Link(client, address, write, notify, "write-without-response" not in write.properties)
 
 
 def _action(action: str) -> MotorCommandCallable:
@@ -63,6 +78,8 @@ def _action(action: str) -> MotorCommandCallable:
 
 
 class ErgoGuestController(BedController):
+    """Fixed remote controls bound to one authorized receiver."""
+
     _link: _Link | None = None
     _subscription: tuple[int, object] | None = None
     _pending_subscription: tuple[int, object] | None = None
@@ -77,30 +94,40 @@ class ErgoGuestController(BedController):
             and self.client is link.client
             and link.client.is_connected
             and self._coordinator.controller is self
+            and self._coordinator.address.upper() == link.address == link.client.address.upper()
         )
 
     async def async_discover_capabilities(self) -> None:
         self.on_disconnect()
         client = self.client
-        if client is None or not client.is_connected:
+        if client is None:
             raise BedNotConnectedError
-        service = client.services.get_service(NORDIC_UART_SERVICE_UUID)
-        write = service.get_characteristic(NORDIC_UART_WRITE_CHAR_UUID) if service else None
-        notify = service.get_characteristic(NORDIC_UART_READ_CHAR_UUID) if service else None
-        if write is None or not {"write", "write-without-response"}.intersection(write.properties):
-            raise BedNotConnectedError
-        if notify is not None and "notify" not in notify.properties:
-            notify = None
-        self._link = _Link(client, write, notify, "write-without-response" not in write.properties)
+        self._link = select_link(client, self._coordinator.address)
 
     @property
     def requires_notification_channel(self) -> bool:
         return True
 
+    @property
+    def startup_verifies_control_access(self) -> bool:
+        # A discovered GATT route or a subscription does not prove command acceptance.
+        return False
+
     async def async_on_connect(self, session: ControllerSession) -> None:
         try:
             await session.async_start_notify()
-        except BleakError, OSError, RuntimeError:
+        except (BleakError, OSError, RuntimeError) as error:
+            if is_ble_authentication_error(error) or (
+                isinstance(error, BleakDBusError)
+                and (
+                    error.dbus_error == "org.bluez.Error.NotAuthorized"
+                    or (
+                        error.dbus_error == "org.bluez.Error.NotPermitted"
+                        and "not paired" in (error.dbus_error_details or "").lower()
+                    )
+                )
+            ):
+                raise BedGattAccessDeniedError from error
             _LOGGER.debug("ErgoGuest feedback channel unavailable", exc_info=True)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
@@ -122,9 +149,9 @@ class ErgoGuestController(BedController):
 
         def publish(packet: bytes) -> None:
             self.forward_raw_notification(notify.uuid, packet)
-            timer, light = app.remote_fields(packet)
+            timer, light = codec.ergoguest_remote_fields(packet)
             if timer is not None:
-                self.forward_controller_state_updates(TIMER_INDICATOR(timer))
+                self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(timer))
             if light is not None:
                 self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(light))
 
@@ -157,7 +184,7 @@ class ErgoGuestController(BedController):
 
     def _clear_feedback(self) -> None:
         self._subscription = self._pending_subscription = None
-        self.forward_controller_state_updates(TIMER_INDICATOR(None), UNDER_BED_LIGHTS_ON(None))
+        self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(None), UNDER_BED_LIGHTS_ON(None))
 
     async def stop_notify(self) -> None:
         link = self._link
@@ -203,8 +230,6 @@ class ErgoGuestController(BedController):
             if deadline is not None and asyncio.get_running_loop().time() >= deadline:
                 note_frame_skipped()
                 raise _ExpiredRefresh
-            if on_dispatch is not None:
-                on_dispatch()
 
         await self._write_gatt_with_retry(
             link.write.uuid,
@@ -214,6 +239,7 @@ class ErgoGuestController(BedController):
             expected_client=link.client,
             response=link.response,
             before_write=admit,
+            on_submit=on_dispatch,
             track_command_write=not cleanup,
             settle_write=True,
             write_timeout=_IO_TIMEOUT,
@@ -309,6 +335,10 @@ class ErgoGuestController(BedController):
             nonlocal dispatched_at
             if dispatched_at is None:
                 dispatched_at = loop.time()
+                if action == "light":
+                    self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
+                elif action == "massage_timer":
+                    self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(None))
 
         cancel = self._coordinator.cancel_command
         if not motion:
@@ -421,7 +451,39 @@ class ErgoGuestController(BedController):
 
     @property
     def control_characteristic_uuid(self) -> str:
-        return NORDIC_UART_WRITE_CHAR_UUID
+        return codec.WRITE
+
+    @property
+    def supports_lights(self) -> bool:
+        return True
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        return True
+
+    async def lights_toggle(self) -> None:
+        await self.run_action("light")
+
+    async def _toggle_light_to(self, on: bool) -> None:
+        """Use observed state to decide whether the relative key is needed."""
+        link, generation, token = self._session(gated=True)
+        state = self._coordinator.controller_state
+        cancel = self._coordinator.cancel_command
+        if state.get(UNDER_BED_LIGHTS_ON) is None:
+            await self.run_action("inquiry")
+            loop = asyncio.get_running_loop()
+            deadline = loop.time() + LIGHT_REPORT_WAIT_SECONDS
+            while state.get(UNDER_BED_LIGHTS_ON) is None and loop.time() < deadline:
+                if self._session(gated=True) != (link, generation, token):
+                    raise BedNotConnectedError
+                await cancellable(asyncio.sleep(0.05), cancel)
+        if self._session(gated=True) != (link, generation, token):
+            raise BedNotConnectedError
+        reported = state.get(UNDER_BED_LIGHTS_ON)
+        if reported is None:
+            raise invalid("light_state_unknown")
+        if reported is not on:
+            await self.lights_toggle()
 
     async def preset_flat(self) -> None:
         await self.run_action("flat")
@@ -487,7 +549,7 @@ class ErgoGuestController(BedController):
                 *(
                     massage_button(f"ergoguest_{action}", name, _action(action))
                     for action, name in (
-                        ("massage_all", "Toggle massage"),
+                        ("massage_all", "All-zone massage"),
                         ("massage_timer", "Cycle massage timer"),
                         ("massage_head_up", "Increase head massage"),
                         ("massage_head_down", "Decrease head massage"),
@@ -510,6 +572,14 @@ class ErgoGuestController(BedController):
     def protocol_diagnostics(self) -> dict[str, object]:
         return {
             "app": "ErgoGuest 2.1.1",
-            "massage_timer_indicator": self._coordinator.controller_state.get(TIMER_INDICATOR),
+            "massage_timer_minutes": self._coordinator.controller_state.get(MASSAGE_TIMER_MINUTES),
             "under_bed_light": self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON),
         }
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        return (
+            massage_timer_sensor_spec(
+                "massage_timer", "massage_timer", MASSAGE_TIMER_MINUTES, card=CARD_MASSAGE_TIMER
+            ),
+        )

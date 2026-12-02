@@ -96,6 +96,7 @@ from .detection import (
     refine_qrrm_protocol_from_device_info,
 )
 from .diagnostic_payloads import new_connection_attempt_details
+from .errors import BedGattAccessDeniedError
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
 from .runtime_data import DomainKey, domain_registry
 from .support_proxy_logs import capture_proxy_logs
@@ -705,6 +706,8 @@ class CoordinatorConnectionMixin:
         link's notify setup, handshakes and session opens would otherwise count
         as the command having reached the bed.
         """
+        if self._last_connection_error_type == BedGattAccessDeniedError.__name__:
+            self._last_connection_error = self._last_connection_error_type = None
         with command_frames_not_counted():
             return await self._async_connect_link_locked(reset_timer)
 
@@ -1936,7 +1939,7 @@ class CoordinatorConnectionMixin:
                 attempt_details["error_type"] = type(err).__name__
                 err_str = str(err).lower()
                 # Categorize the error for clearer diagnostics
-                if _is_ble_authentication_error(err):
+                if isinstance(err, BedGattAccessDeniedError) or _is_ble_authentication_error(err):
                     error_category = "AUTHENTICATION"
                 elif isinstance(err, TimeoutError) or "timeout" in err_str:
                     error_category = "CONNECTION TIMEOUT"
@@ -1985,6 +1988,8 @@ class CoordinatorConnectionMixin:
                 )
                 await self._async_cleanup_failed_connection()
                 self._connection_attempt_details.append(attempt_details)
+                if isinstance(err, BedGattAccessDeniedError):
+                    break
                 # Delay is handled at the start of the next iteration with progressive backoff
             except Exception as err:
                 # Track connection error for diagnostics (issue #168)

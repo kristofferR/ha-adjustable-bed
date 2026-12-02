@@ -189,6 +189,7 @@ from .detection import (
 from .errors import (
     BedCommandFailedError,
     BedCommandTimedOutError,
+    BedGattAccessDeniedError,
     BedNotConnectedError,
     bluetooth_errors_translated,
     invalid,
@@ -2102,7 +2103,9 @@ class AdjustableBedCoordinator(
             await stop()
 
     def _not_connected_error(self) -> BedNotConnectedError:
-        """Return why the bed could not be reached, naming a closed pairing window."""
+        """Return the specific reason the bed could not be reached when known."""
+        if self._last_connection_error_type == BedGattAccessDeniedError.__name__:
+            return BedGattAccessDeniedError()
         if self.refused_outside_pairing_window:
             return BedNotConnectedError("bed_pairing_window_closed")
         if self.stalls_on_host_adapter:

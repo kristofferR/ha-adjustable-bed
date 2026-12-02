@@ -60,6 +60,13 @@ class BedNotConnectedError(HomeAssistantError, ConnectionError):
         super().__init__(message, **keywords)
 
 
+class BedGattAccessDeniedError(BedNotConnectedError):
+    """A receiver explicitly denied startup access to a GATT operation."""
+
+    def __init__(self) -> None:
+        super().__init__("bed_gatt_access_denied")
+
+
 class BedCommandFailedError(HomeAssistantError, BleakError):
     """A Bluetooth error that ended a command, shown with the integration's wording.
 

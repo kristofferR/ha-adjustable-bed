@@ -196,6 +196,7 @@ from .const import (
     BED_TYPE_ENSO2,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_ERGOBED,
+    BED_TYPE_ERGOGUEST,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
@@ -2507,6 +2508,7 @@ class CapabilityReport:
     flexx_motion_transport_valid: bool | None = None
     langjue_receiver_valid: bool | None = None
     movita_transport_valid: bool | None = None
+    ergoguest_transport_valid: bool | None = None
     mattresspoint_uart_valid: bool | None = None
     sleeptime_uart_valid: bool | None = None
     calma_uart_valid: bool | None = None
@@ -2854,7 +2856,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_ELECTROBED,
-            BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
+            BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
             *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
@@ -3034,6 +3036,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 "**Automations and scripts that use removed controls:**\n{references}",
             )
             summary += "\n\n" + references.format(references=bullets(changes.references))
+        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOGUEST:
+            summary += "\n\n" + await self._ergoguest_receiver_note()
         assert self._migration is not None
         return self.async_show_form(
             step_id="migration_confirm",
@@ -4712,6 +4716,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         )
         return entry, errors
 
+    async def _ergoguest_receiver_note(self) -> str:
+        return await self._get_config_translation(
+            "step.finish_settings.data_description.ergoguest_receiver",
+            "Continue only if you already know this receiver works with ErgoGuest and you have permission to control it.",
+        )
+
     async def _new_bed_settings_notes(
         self, user_input: Mapping[str, Any] | None
     ) -> dict[str, str]:
@@ -4742,6 +4752,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         )
         if octo_split_note is not None:
             notes["setup_note"] = f"\n\n{octo_split_note}"
+        if bed_type == BED_TYPE_ERGOGUEST:
+            notes["setup_note"] = "\n\n" + await self._ergoguest_receiver_note()
         if info is not None and self._new_bed_origin == "discovered":
             # A one-click "this isn't my bed" report. The issue is public, so
             # build_misidentified_issue_url keeps only the address prefix.
@@ -7015,6 +7027,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOVITA
                 and report.movita_transport_valid is not True
             )
+            or report.ergoguest_transport_valid is False
+            or (
+                self._migration is not None
+                and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOGUEST
+                and report.ergoguest_transport_valid is not True
+            )
             or report.ortho_falcon_transport_valid is False
             or (
                 self._migration is not None
@@ -7131,6 +7149,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     async def _migration_probe_failure(self, report: CapabilityReport | None) -> str:
         """Explain why a guided change's connection check did not pass."""
         assert self._pending_entry is not None
+        if report is not None and report.ergoguest_transport_valid is False and report.error:
+            return report.error
         if report is not None and report.freshness is FreshnessStatus.DEVICE_UNRESOLVED:
             key, default = (
                 "unresolved",
@@ -7423,17 +7443,34 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     report.writable_count = writable
                     if bed_type == BED_TYPE_ELECTROBED and migration_check is None:
                         await async_import_modules(self.hass, "beds.electrobed")
-                        from .beds.electrobed import select_link
+                        from .beds.electrobed import select_link as select_electrobed_link
                         from .errors import BedNotConnectedError
 
                         if client.is_connected:
                             try:
-                                select_link(client)
+                                select_electrobed_link(client)
                             except BedNotConnectedError as err:
                                 report.electrobed_transport_valid = False
                                 report.error = str(err)
                             else:
                                 report.electrobed_transport_valid = True
+                        return report
+                    if bed_type == BED_TYPE_ERGOGUEST:
+                        await async_import_modules(self.hass, "beds.keeson.ergoguest")
+                        from .beds.keeson.ergoguest import select_link
+                        from .errors import BedNotConnectedError
+
+                        if not client.is_connected:
+                            report.connected = False
+                            return report
+                        try:
+                            select_link(client, address)
+                        except BedNotConnectedError as err:
+                            report.ergoguest_transport_valid = False
+                            report.error = str(err)
+                        else:
+                            report.ergoguest_transport_valid = True
+                            report.writable_count = 1
                         return report
                     if bed_type in ORTHO_APP_BED_TYPES:
                         await async_import_modules(self.hass, "beds.ortho_falcon.controller")
@@ -7909,6 +7946,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         if report.electrobed_transport_valid is False:
             return self.async_abort(reason="electrobed_receiver_mismatch")
+
+        if report.ergoguest_transport_valid is False and self._migration is None:
+            return self.async_abort(reason="ergoguest_receiver_mismatch")
 
         if report.ambient_transport_valid is False:
             return self.async_abort(reason="ambient_receiver_mismatch")

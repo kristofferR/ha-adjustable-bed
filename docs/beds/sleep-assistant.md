@@ -644,23 +644,35 @@ Frozen vectors and native Home Assistant paths are covered in
 
 ### ErgoGuest
 
-**App:** ErgoGuest 2.1.1, `com.keeson.hotelguest`
+**App:** ErgoGuest 2.1.1 (43), `com.keeson.hotelguest`
 
 #### Setup
 
-Select **ErgoGuest app** and choose the Bluetooth receiver for your bed.
-Matching uses manual selection because the app's scan name is dynamic and the
-Nordic UART service is shared by other remotes. The controller uses the
-receiver's live GATT properties to choose the write mode, preferring write
-without response when both are offered. Hardware validation is pending.
+Select **ErgoGuest app** for the exact Bluetooth address of a receiver you
+already know works with ErgoGuest and have permission to control. The profile
+has no automatic discovery rule. A KSBT name or Nordic UART service alone
+cannot establish compatibility.
+
+The profile uses the [Nordic UART characteristics](#transports) on the selected
+receiver. It writes without response when that property is available and uses
+write with response when the characteristic offers only that mode. This
+matches the default selection in Android's GATT stack. The actual receiver's
+ATT delivery and any initialization requirements still need hardware validation.
+Home Assistant connects through its own Bluetooth stack and leaves the
+receiver's authorization requirements in place.
 
 #### Controls
 
-Head and foot movement, Flat, Zero G, TV, and Anti-snore are available.
-Under-bed light and all-zone massage are toggles. The massage timer cycles
-through its settings. The head and foot massage controls adjust each zone.
-Use the controls that are present on your remote. Availability across L, M
-and H styles remains unverified.
+Head and foot covers and the shared `hold_control` action drive manual
+movement. Flat, Zero gravity, TV and Anti-snore recall fixed presets.
+Use **Stop all** to end a running Home Assistant movement gesture.
+
+Massage buttons adjust the head and foot zones, activate the all-zone key and cycle
+the timer. The **Current massage timer** sensor displays the reported setting.
+The under-bed light entity uses the reported light state to choose whether to
+send the toggle key. If no state is known, it requests status before acting.
+**Toggle under-bed light** sends the same key without requiring state feedback.
+The profile exposes one physical receiver per control action.
 
 #### Commands
 
@@ -701,16 +713,20 @@ bound to the connection where the command began.
 
 #### Notifications
 
-The controller uses Nordic UART notifications for touch controls and status
-inquiry. Direct motor movement and Stop remain available if subscription fails.
-Nineteen- and twenty-two-byte notifications carry the massage timer indicator.
-Notifications of those lengths beginning with DD also report under-bed light state. Both values appear in protocol diagnostics.
-The timer indicator has no verified mapping to minutes. Motor position
-feedback remains unverified.
+Touch controls and status inquiry require an active notification subscription.
+Direct motor movement and its release use the write characteristic. A GATT
+security error takes the normal Home Assistant Bluetooth error path.
+
+Nineteen- and twenty-two-byte notifications report the massage timer at
+offsets 15 and 16, respectively. Timer values `FF`, `01`, `02` and `03`
+mean Off, 10, 20 and 30 minutes. Other values leave the previous reading
+unchanged. When the first byte is `DD`, light bytes at offsets 14 and 15
+report on for `40` through `7F` inclusive and off otherwise. Feedback belongs
+to the active connection. The timer sensor displays Off as 0 minutes.
 
 #### Evidence
 
-The ErgoGuest 2.1.1 static analysis verified 19 fixed-frame vectors. It supports
-this local subset pending receiver testing. Style gates, independent sides,
-clock, alarms, version queries, advanced settings, storage, and sleep
-interpretation remain open.
+Based on ErgoGuest 2.1.1 (43). The profile shares the Sleep Assistant AA key
+carrier and uses its own fixed key map and reply decoding. Receiver acceptance,
+the effect of release on physical movement and behavior on disconnect still
+need hardware testing.
