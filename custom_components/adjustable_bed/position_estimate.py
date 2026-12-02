@@ -765,6 +765,13 @@ async def async_unload_position_estimates(hass: HomeAssistant, entry_id: str) ->
         await manager.async_unload()
 
 
+async def async_suspend_position_estimates(hass: HomeAssistant, entry_id: str, address: str) -> None:
+    """Keep stored calibration, but drop trust before untracked use of a profile."""
+    await async_unload_position_estimates(hass, entry_id)
+    if (session := domain_value(hass, _SESSION_KEY)) is not None:
+        session.pop(address.upper(), None)
+
+
 async def async_one_side_positions(
     hass: HomeAssistant, entry_id: str, beds: Iterable[tuple[str, str | None]]
 ) -> dict[str, tuple[str, str]]:
@@ -1011,6 +1018,8 @@ def _parent(hass: HomeAssistant, manager: PositionEstimates) -> Any:
     parent = loaded_runtime(hass, manager.entry_id)
     if parent is None:
         raise failed("bed_not_loaded")
+    if position_estimates(hass, manager.entry_id) is not manager:
+        raise invalid("position_estimate_not_enabled")
     return parent
 
 

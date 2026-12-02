@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from custom_components.adjustable_bed.codec import vibradorm as codec
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_LATTOFLEX,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
@@ -12,8 +13,8 @@ from custom_components.adjustable_bed.const import (
     VIBRADORM_APP_PROFILES,
     VMATBASIC_PROFILES,
 )
+from custom_components.adjustable_bed.profiles import lattoflex, vmatbasic
 from custom_components.adjustable_bed.profiles import vibradorm as profiles
-from custom_components.adjustable_bed.profiles import vmatbasic
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/vibradorm.md"
@@ -58,12 +59,16 @@ def render_vibradorm_profiles() -> str:
         )
         for key, label in VMATBASIC_PROFILES.items()
     ]
+    rows.append((
+        "`lattoflex`", f"`{BED_TYPE_LATTOFLEX}`",
+        "Explicit app and Bluetooth receiver", "[Lattoflex](#lattoflex)",
+    ))
     return _block(_table(("Profile key", "Bed type", "Chosen by", "Section"), rows))
 
 
 def render_vibradorm_transports() -> str:
     rows = (
-        ("Control service", codec.SERVICE_UUID, "generic; VMAT (exact service); V-MAT Basic"),
+        ("Control service", codec.SERVICE_UUID, "generic; VMAT (exact service); V-MAT Basic; Lattoflex (exact service)"),
         ("Motor", codec.MOTOR_CHAR_UUID, "generic; basic app layouts; V-MAT Basic"),
         ("Light", codec.LIGHT_CHAR_UUID, "generic; basic app layouts; V-MAT Basic CBI"),
         (
@@ -71,7 +76,7 @@ def render_vibradorm_transports() -> str:
             codec.CBI_CHAR_UUID,
             "every profile but V-MAT Basic `basic` and `cbi`",
         ),
-        ("Response", codec.RESPONSE_CHAR_UUID, "generic; nonbasic app layouts; VMAT"),
+        ("Response", codec.RESPONSE_CHAR_UUID, "generic; nonbasic app layouts; VMAT; Lattoflex (notify)"),
         (
             "Status service",
             codec.STATUS_SERVICE_UUID,
@@ -324,6 +329,26 @@ def render_vibradorm_vmatbasic_commands() -> str:
     return _block(motors, xt)
 
 
+def render_lattoflex_commands() -> str:
+    return _block(
+        _table(
+            ("Actuator", "Report mask bit", "Up", "Down"),
+            (
+                (axis.replace("_", " ").capitalize(), f"`0x{lattoflex.AXIS_BITS[axis]:02x}`",
+                 _hex(codec.command(up)), _hex(codec.command(down)))
+                for axis, (up, down) in lattoflex.DIRECTIONS.items()
+            ),
+        ),
+        _table(
+            ("Information request", "CBI frame"),
+            ((family.name.capitalize(), _hex(lattoflex.query(family))) for family in lattoflex.Family),
+        ),
+        f"Direction refresh is every {lattoflex.REFRESH_MS} ms during a hold. "
+        f"Each information request tries up to {lattoflex.QUERY_ATTEMPTS} times, "
+        f"with a {lattoflex.QUERY_INTERVAL * 1000:g} ms delay between attempts.",
+    )
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "vibradorm-profiles", render_vibradorm_profiles),
     (GUIDE, "vibradorm-transports", render_vibradorm_transports),
@@ -333,5 +358,6 @@ BLOCKS: list[Block] = [
     (GUIDE, "vibradorm-vmat-remotes", render_vibradorm_vmat_remotes),
     (GUIDE, "vibradorm-vmat-stages", render_vibradorm_vmat_stages),
     (GUIDE, "vibradorm-froli", render_vibradorm_froli),
+    (GUIDE, "vibradorm-lattoflex-commands", render_lattoflex_commands),
     (GUIDE, "vibradorm-vmatbasic-commands", render_vibradorm_vmatbasic_commands),
 ]
