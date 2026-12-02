@@ -44,6 +44,7 @@ from .bluetooth_transport import ConnectionPath, async_path_for_source, async_re
 
 if TYPE_CHECKING:
     from bleak.backends.device import BLEDevice
+    from habluetooth import BaseHaScanner
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -248,7 +249,7 @@ def has_fresh_complete_local_name_from_source(
     """Match an exact Complete Local Name in the selected scanner's raw packet."""
     raw = fresh_raw_advertisement_from_source(hass, address, source)
     expected = name.encode()
-    return raw is not None and _has_complete_local_name_matching(raw, lambda value: value == expected)
+    return raw is not None and raw_has_complete_local_name_matching(raw, lambda value: value == expected)
 
 
 def has_fresh_complete_local_name(
@@ -268,10 +269,11 @@ def has_fresh_complete_local_name_matching(
         return False
     if not has_fresh_advertisement_timestamp(info):
         return False
-    return _has_complete_local_name_matching(raw, matches)
+    return raw_has_complete_local_name_matching(raw, matches)
 
 
-def _has_complete_local_name_matching(raw: bytes, matches: Callable[[bytes], bool]) -> bool:
+def raw_has_complete_local_name_matching(raw: bytes, matches: Callable[[bytes], bool]) -> bool:
+    """Match a unique Complete Local Name in raw advertising data."""
     matched = False
     offset = 0
     while offset < len(raw):
@@ -285,6 +287,36 @@ def _has_complete_local_name_matching(raw: bytes, matches: Callable[[bytes], boo
             matched = True
         offset = end
     return matched
+
+
+@dataclass(frozen=True, slots=True)
+class FreshScannerAdvertisement:
+    """A raw packet and device from one scanner observation."""
+
+    device: BLEDevice
+    raw: bytes
+    age_seconds: float
+    rssi: int
+
+
+def fresh_scanner_advertisement(
+    scanner: BaseHaScanner, address: str,
+) -> FreshScannerAdvertisement | None:
+    """Read the raw packet and matching BLEDevice from a connectable scanner."""
+    if not scanner.connectable:
+        return None
+    snapshot = scanner.serialize_discovered_devices()
+    found = snapshot.discovered_device_advertisement_datas.get(address)
+    if found is None or found[0].address.casefold() != address.casefold():
+        return None
+    raw = snapshot.discovered_device_raw.get(address)
+    age = _coerce_age(snapshot.discovered_device_timestamps.get(address))
+    if not isinstance(raw, bytes) or age is None or age > MAX_ADVERTISEMENT_AGE_SECONDS:
+        return None
+    device, advertisement = found
+    if advertisement.rssi <= RSSI_INVALIDATED:
+        return None
+    return FreshScannerAdvertisement(device, raw, age, advertisement.rssi)
 
 
 @callback
@@ -554,6 +586,7 @@ async def async_wait_for_advertisement(
     seen_after: float | None = None,
     wait_timeout: float = ADVERTISEMENT_WAIT_SECONDS,
     on_progress: Callable[[float], None] | None = None,
+    gate: Callable[[], tuple[AdvertisementEvidence, BLEDevice | None]] | None = None,
 ) -> tuple[AdvertisementEvidence, BLEDevice | None]:
     """Gate a connection, listening a while longer before giving up.
 
@@ -571,7 +604,7 @@ async def async_wait_for_advertisement(
     ignored until a later advertisement arrives.
     """
 
-    def gate() -> tuple[AdvertisementEvidence, BLEDevice | None]:
+    def default_gate() -> tuple[AdvertisementEvidence, BLEDevice | None]:
         return async_gate_connection(
             hass, address, source=source, max_age=max_age, seen_after=seen_after
         )
@@ -581,7 +614,8 @@ async def async_wait_for_advertisement(
             with contextlib.suppress(Exception):
                 on_progress(fraction)
 
-    evidence, device = gate()
+    read = gate or default_gate
+    evidence, device = read()
     if evidence.is_fresh and device is not None:
         return evidence, device
     if wait_timeout <= 0:
@@ -606,7 +640,7 @@ async def async_wait_for_advertisement(
                 if not advertised.is_set():
                     continue
                 advertised.clear()
-                evidence, device = gate()
+                evidence, device = read()
                 if evidence.is_fresh and device is not None:
                     report(1.0)
                     return evidence, device
