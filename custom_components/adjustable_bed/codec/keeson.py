@@ -328,6 +328,7 @@ class MovitaReplyDecoder:
 
     def receive(self, chunk: bytes) -> MovitaAlarm | MovitaMassage | None:
         if len(chunk) < 3:
+            # The Movita app drops short notifications before consuming its carry.
             return None
         if len(chunk) == 20 and chunk[1:3] == b"\xfe\x16":
             self._carry = chunk

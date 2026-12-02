@@ -190,7 +190,7 @@ def test_f4_timer_slice_and_carry_replacement(ticks, timer):
     decoder = codec.MovitaReplyDecoder()
     assert decoder.receive(bytes.fromhex("edfe16") + bytes(17)) is None
     assert decoder.receive(frame[:20]) is None
-    assert decoder.receive(b"\x88\x99") is None
+    assert decoder.receive(frame[20:22]) is None
     expected = codec.MovitaMassage(timer, 2, 0xEE)
     assert decoder.receive(frame[20:]) == expected
     assert decoder.receive(frame[:21]) is None
