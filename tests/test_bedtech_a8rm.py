@@ -1,6 +1,8 @@
-"""Offline admission and wire behavior for the Bedtech Bed Control A8RM panel."""
+"""Offline admission and wire behavior for the fixed Bedtech and Easy Rest A8RM panels."""
 
 import asyncio
+import json
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -19,6 +21,7 @@ from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles import smart_base as app
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.test_atlas_lift import client_on, frames, packet_info, session_for
@@ -27,12 +30,26 @@ from tests.test_richmat_family_flow import ADDRESS, setup_flow
 from tests.test_smart_base import report, service
 
 BED_TYPE = const.BED_TYPE_BEDTECH_BED_CONTROL
-PROFILE = {const.CONF_BED_TYPE: BED_TYPE, const.CONF_PRODUCT_TYPE: app.PRODUCT}
 UNPROVEN_NAMES = ("bluez_rssi_only", "shortened_name")
 
 
-def advertisement(*, local_name="200IV2", address=ADDRESS, age=0, raw=True):
-    info = packet_info("200IV2", local_name, (app.SERVICE,))
+@pytest.fixture(params=[app.BEDTECH, app.EASY_REST], ids=lambda profile: profile.key)
+def verified_app(request):
+    return request.param
+
+
+def entry_profile(verified_app):
+    return {const.CONF_BED_TYPE: verified_app.key, const.CONF_PRODUCT_TYPE: verified_app.product}
+
+
+def retry_step(verified_app):
+    return "retry_bedtech_receiver" if verified_app is app.BEDTECH else "retry_richmat_easy_rest_receiver"
+
+
+def advertisement(*, local_name=None, address=ADDRESS, age=0, raw=True, verified_app=app.BEDTECH):
+    if local_name is None:
+        local_name = verified_app.receiver_name
+    info = packet_info(verified_app.receiver_name, local_name, (app.SERVICE,))
     info.address = address
     info.time = advertisement_time_marker() - age
     if raw:
@@ -42,18 +59,19 @@ def advertisement(*, local_name="200IV2", address=ADDRESS, age=0, raw=True):
     return info
 
 
-def unproven_name(kind):
-    info = advertisement()
+def unproven_name(kind, verified_app=app.BEDTECH):
+    info = advertisement(verified_app=verified_app)
     if kind == "bluez_rssi_only":
         # Bleak's callback includes cached Device1 properties on RSSI updates.
         info.raw = None
         info.advertisement.platform_data = (
             "/org/bluez/hci0/dev_" + ADDRESS.replace(":", "_"),
-            {"Address": ADDRESS, "Name": "200IV2", "RSSI": -53},
+            {"Address": ADDRESS, "Name": verified_app.receiver_name, "RSSI": -53},
         )
     else:
         assert kind == "shortened_name"
-        info.raw = bytes.fromhex("0708") + b"200IV2"
+        name = verified_app.receiver_name.encode()
+        info.raw = bytes((len(name) + 1, 8)) + name
     return info
 
 
@@ -68,12 +86,12 @@ def make_client(*services, address=ADDRESS):
     return client
 
 
-def make_controller(hass, client):
+def make_controller(hass, client, verified_app):
     coordinator = MagicMock(
         hass=hass, client=client, cancel_command=asyncio.Event(), motor_pulse_count=3
     )
-    coordinator.entry.data = PROFILE
-    controller = SmartBaseController(coordinator, app=app.BEDTECH)
+    coordinator.entry.data = entry_profile(verified_app)
+    controller = SmartBaseController(coordinator, app=verified_app)
     session = session_for(controller, client)
     session.address, session.hass = ADDRESS, hass
     return controller, session
@@ -101,35 +119,67 @@ def test_discovery_preserves_smart_base_fallback_without_offering_bedtech(kind):
     assert BED_TYPE not in choices
 
 
+@pytest.mark.parametrize("name", ["A8RM", "a8rm", "A8RM-extra", "200IV2", "200I", "FC200", "208A14", ""])
+def test_easy_rest_discovery_offers_only_the_complete_exact_name(name):
+    info = advertisement(local_name=name, verified_app=app.EASY_REST)
+    result = detect_bed_type_detailed(info)
+    options = {result.bed_type, *(result.ambiguous_types or ())}
+    assert (app.EASY_REST.key in options) == (name == "A8RM")
+    assert _confident_auto_detect(result) != app.EASY_REST.key
+    recommendation = recommend_profile({const.CONF_BED_TYPE: const.BED_TYPE_SMART_BASE}, info, {})
+    if recommendation is not None:
+        assert app.EASY_REST.key not in recommendation.choices
+        assert recommendation.suggested != app.EASY_REST.key
+
+
+@pytest.mark.parametrize("kind", [*UNPROVEN_NAMES, "stale_complete_name", "cached_name"])
+def test_easy_rest_discovery_rejects_unproven_packet_names(kind):
+    if kind in UNPROVEN_NAMES:
+        info = unproven_name(kind, app.EASY_REST)
+    else:
+        info = advertisement(verified_app=app.EASY_REST, age=120 if kind == "stale_complete_name" else 0,
+                             raw=kind != "cached_name")
+    result = detect_bed_type_detailed(info)
+    assert app.EASY_REST.key not in {result.bed_type, *(result.ambiguous_types or ())}
+
+
 @pytest.mark.parametrize("defect", [
-    "wrong_name", "cached_name", "old", "wrong_address", "newer_conflict", *UNPROVEN_NAMES,
+    "wrong_name", "other_app_name", "cached_name", "old", "wrong_address", "newer_conflict", *UNPROVEN_NAMES,
 ])
-async def test_runtime_requires_current_packet_local_identity(hass, defect):
+async def test_runtime_requires_current_packet_local_identity(hass, defect, verified_app):
     client = make_client()
-    controller, session = make_controller(hass, client)
+    controller, session = make_controller(hass, client, verified_app)
     kwargs = {
-        "wrong_name": {"local_name": "200IV2x"},
+        "wrong_name": {"local_name": verified_app.receiver_name + "x"},
+        "other_app_name": {
+            "local_name": app.EASY_REST.receiver_name
+            if verified_app is app.BEDTECH else app.BEDTECH.receiver_name
+        },
         "cached_name": {"raw": False},
         "old": {"age": 100},
         "wrong_address": {"address": "AA:BB:CC:DD:EE:FF"},
         "newer_conflict": {"age": 1},
     }.get(defect, {})
-    info = unproven_name(defect) if defect in UNPROVEN_NAMES else advertisement(**kwargs)
-    secondary = advertisement(local_name="Other") if defect == "newer_conflict" else None
+    info = unproven_name(defect, verified_app) if defect in UNPROVEN_NAMES else advertisement(verified_app=verified_app, **kwargs)
+    secondary = advertisement(local_name="Other", verified_app=verified_app) if defect == "newer_conflict" else None
     with (
         patch("homeassistant.components.bluetooth.async_last_service_info", side_effect=[info, secondary]),
-        raises_key("bedtech_a8rm_receiver"),
+        raises_key(verified_app.receiver_error),
     ):
         await controller.async_on_connect(session)
     client.start_notify.assert_not_awaited()
     client.write_gatt_char.assert_not_awaited()
 
 
-@pytest.mark.parametrize("defect", ["two_w1", "wrong_client", "duplicate_tx", "duplicate_rx", "write", "notify"])
-async def test_runtime_fails_before_subscribing_to_ambiguous_roles(hass, defect):
+@pytest.mark.parametrize(
+    "defect", ["wrong_service", "two_w1", "wrong_client", "duplicate_tx", "duplicate_rx", "write", "notify"],
+)
+async def test_runtime_fails_before_subscribing_to_ambiguous_roles(hass, defect, verified_app):
     gatt = service()
     tx, rx = gatt.characteristics
-    if defect == "duplicate_tx":
+    if defect == "wrong_service":
+        gatt.uuid = const.NORDIC_UART_SERVICE_UUID
+    elif defect == "duplicate_tx":
         gatt.characteristics.append(MagicMock(uuid=tx.uuid, properties=["read"]))
     elif defect == "duplicate_rx":
         gatt.characteristics.append(MagicMock(uuid=rx.uuid, properties=["indicate"]))
@@ -140,21 +190,21 @@ async def test_runtime_fails_before_subscribing_to_ambiguous_roles(hass, defect)
     client = make_client(gatt, *([service()] if defect == "two_w1" else []))
     if defect == "wrong_client":
         client.address = "AA:BB:CC:DD:EE:FF"
-    controller, session = make_controller(hass, client)
+    controller, session = make_controller(hass, client, verified_app)
     with (
-        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement()),
-        raises_key("bedtech_a8rm_receiver" if defect == "wrong_client" else "bedtech_a8rm_gatt"),
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(verified_app=verified_app)),
+        raises_key(verified_app.receiver_error if defect == "wrong_client" else verified_app.gatt_error),
     ):
         await controller.async_on_connect(session)
     client.start_notify.assert_not_awaited()
     client.write_gatt_char.assert_not_awaited()
 
 
-async def test_panel_timings_and_qualified_settings(hass):
+async def test_panel_timings_and_qualified_settings(hass, verified_app):
     client = make_client()
-    controller, session = make_controller(hass, client)
+    controller, session = make_controller(hass, client, verified_app)
     with (
-        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement()),
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(verified_app=verified_app)),
         virtual_clock() as clock,
     ):
         writes = []
@@ -189,25 +239,43 @@ async def test_panel_timings_and_qualified_settings(hass):
         assert "alarm" not in controller.protocol_diagnostics["settings_flags"]
         assert not controller.controller_button_available("smart_base_cancel_alarm")
         assert all(spec.key != "smart_base_cancel_alarm" for spec in controller.controller_button_specs)
+        assert controller.memory_slot_count == 0
+        assert controller.alarm_capability is None
         assert not controller.controller_number_specs
+        # A coalesced or invalid LED reply never admits controls.
+        for invalid_report in ("6e0e00017d6e07010177", "6e0e00037e", "6e0e", "00037f"):
+            report(controller, client, invalid_report)
+        assert not controller.supports_light_color_control
         with raises_key("smart_base_settings"):
             await controller._cancel_alarm()
-        report(controller, client, "6e0e00017d")
+        for packet, on in (("6e0e00017d", False), ("6e0e00037f", True)):
+            report(controller, client, packet)
+            assert any(
+                UNDER_BED_LIGHTS_ON(on) in call.args
+                for call in controller._coordinator.handle_controller_state_updates.call_args_list
+            )
         writes.clear()
         await controller.set_light_color((1, 2, 3))
         (timeout,) = controller.controller_number_specs
+        assert timeout.key == "smart_base_lamp_seconds"
+        translations = json.loads(
+            (Path(__file__).parents[1] / "custom_components/adjustable_bed/translations/en.json").read_text()
+        )
+        assert translations["entity"]["number"][timeout.translation_key]["name"] == (
+            "Light timeout" if verified_app is app.EASY_REST else "Light timeout (0 keeps on)"
+        )
         await timeout.set_fn(controller, 0)
         await timeout.set_fn(controller, 300)
         assert [wire for _, wire in writes] == ["6e0cff017a6e0d020380", "6e0b000079", "6e0b012ca6"]
 
 
 @pytest.mark.parametrize("action", ["move", "flat", "save"])
-async def test_cancelled_action_settles_and_releases_only_if_attempted(hass, action):
+async def test_cancelled_action_settles_and_releases_only_if_attempted(hass, action, verified_app):
     client = make_client()
-    controller, session = make_controller(hass, client)
+    controller, session = make_controller(hass, client, verified_app)
     entered = asyncio.Event()
     with (
-        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement()),
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(verified_app=verified_app)),
         virtual_clock() as clock,
     ):
         await controller.async_on_connect(session)
@@ -242,14 +310,14 @@ async def test_cancelled_action_settles_and_releases_only_if_attempted(hass, act
 
 
 @pytest.mark.parametrize("action", ["move", "save"])
-async def test_old_action_and_notification_cannot_reach_replacement_link(hass, action):
+async def test_old_action_and_notification_cannot_reach_replacement_link(hass, action, verified_app):
     client = make_client()
     replacement = make_client()
-    controller, session = make_controller(hass, client)
+    controller, session = make_controller(hass, client, verified_app)
     new_session = session_for(controller, replacement)
     new_session.address, new_session.hass = ADDRESS, hass
     with (
-        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement()),
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(verified_app=verified_app)),
         virtual_clock(),
     ):
         await controller.async_on_connect(session)
@@ -271,7 +339,7 @@ async def test_old_action_and_notification_cannot_reach_replacement_link(hass, a
 
 
 @pytest.mark.parametrize("live", ["valid", "wrong_gatt", "stale_name", *UNPROVEN_NAMES])
-async def test_new_setup_requires_explicit_product_and_successful_verification(hass, live):
+async def test_new_setup_requires_explicit_product_and_successful_verification(hass, live, verified_app):
     flow = setup_flow(hass)
     flow._verification_possible = lambda: False
     gatt = service()
@@ -281,19 +349,22 @@ async def test_new_setup_requires_explicit_product_and_successful_verification(h
     gate = _patch_gate("hci0", -55)
     gate._result[1].address = ADDRESS
     info = (
-        unproven_name(live) if live in UNPROVEN_NAMES
-        else advertisement(age=120 if live == "stale_name" else 0)
+        unproven_name(live, verified_app) if live in UNPROVEN_NAMES
+        else advertisement(verified_app=verified_app, age=120 if live == "stale_name" else 0)
     )
     with (
         gate,
         patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info),
         patch("bleak_retry_connector.establish_connection", AsyncMock(return_value=client)) as connect,
     ):
-        form = await flow.async_step_richmat_family({"choice": BED_TYPE})
+        form = await flow.async_step_richmat_family({"choice": verified_app.key})
         assert form["step_id"] == "profile_questions"
+        assert form["data_schema"] is not None
+        with pytest.raises(vol.Invalid):
+            form["data_schema"]({})
         invalid = await flow.async_step_profile_questions({const.CONF_PRODUCT_TYPE: "FC200"})
-        assert invalid["errors"] == {const.CONF_PRODUCT_TYPE: "bedtech_a8rm_product"}
-        progress = await flow.async_step_profile_questions({const.CONF_PRODUCT_TYPE: app.PRODUCT})
+        assert invalid["errors"] == {const.CONF_PRODUCT_TYPE: verified_app.product_error}
+        progress = await flow.async_step_profile_questions({const.CONF_PRODUCT_TYPE: verified_app.product})
         task = progress["progress_task"]
         assert task is not None
         await task
@@ -302,11 +373,13 @@ async def test_new_setup_requires_explicit_product_and_successful_verification(h
         result = await flow.async_step_verify_connection({"action": "finish"})
     if live == "valid":
         assert result["type"] is FlowResultType.CREATE_ENTRY
-        assert result["data"] | PROFILE == result["data"]
+        assert result["data"] | entry_profile(verified_app) == result["data"]
         assert result["data"][const.CONF_MOTOR_COUNT] == 2
     else:
         assert result["type"] is FlowResultType.FORM
-        assert form["step_id"] == "retry_bedtech_receiver"
+        assert form["step_id"] == retry_step(verified_app)
+        capabilities = form["description_placeholders"]["capabilities"]
+        assert ("FEE9" if live == "wrong_gatt" else verified_app.receiver_name) in capabilities
     if live in ("stale_name", *UNPROVEN_NAMES):
         connect.assert_not_awaited()
     else:
@@ -316,7 +389,7 @@ async def test_new_setup_requires_explicit_product_and_successful_verification(h
 
 
 @pytest.mark.parametrize("kind", ["valid", "wrong_gatt", *UNPROVEN_NAMES])
-async def test_reconfigure_requires_verified_bedtech_receiver(hass, enable_custom_integrations, kind):
+async def test_reconfigure_requires_verified_receiver(hass, enable_custom_integrations, kind, verified_app):
     entry = MockConfigEntry(
         domain=const.DOMAIN, title="Bed", unique_id=ADDRESS, version=5,
         data={CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: const.BED_TYPE_SMART_BASE,
@@ -326,7 +399,7 @@ async def test_reconfigure_requires_verified_bedtech_receiver(hass, enable_custo
     manager = hass.config_entries.flow
     result = await manager.async_init(const.DOMAIN, context=reconfigure_context(entry))
     flow_id = result["flow_id"]
-    result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: BED_TYPE})
+    result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: verified_app.key})
     assert result["step_id"] == "profile_questions"
     schema = result["data_schema"]
     assert schema is not None
@@ -338,26 +411,57 @@ async def test_reconfigure_requires_verified_bedtech_receiver(hass, enable_custo
     client = make_client(gatt)
     gate = _patch_gate("hci0", -55)
     gate._result[1].address = ADDRESS
-    info = unproven_name(kind) if kind in UNPROVEN_NAMES else advertisement()
+    info = unproven_name(kind, verified_app) if kind in UNPROVEN_NAMES else advertisement(verified_app=verified_app)
     with (
         gate,
         patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info),
         patch("bleak_retry_connector.establish_connection", AsyncMock(return_value=client)) as connect,
     ):
-        result = await manager.async_configure(flow_id, {const.CONF_PRODUCT_TYPE: app.PRODUCT})
+        result = await manager.async_configure(flow_id, {const.CONF_PRODUCT_TYPE: verified_app.product})
         result = await _advance_progress(hass, result)
     assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_SMART_BASE
     assert result["step_id"] == ("migration_confirm" if kind == "valid" else "migration_check_failed")
     if kind == "valid":
         await manager.async_configure(flow_id, {"action": "apply"})
-        assert entry.data | PROFILE == entry.data
-        assert entry.data[const.CONF_PROFILE_ID] == BED_TYPE
+        assert entry.data | entry_profile(verified_app) == entry.data
+        assert entry.data[const.CONF_PROFILE_ID] == verified_app.key
     if kind in UNPROVEN_NAMES:
         connect.assert_not_awaited()
     client.write_gatt_char.assert_not_awaited()
 
 
-async def test_new_setup_keeps_failed_probe_link_owned_until_retry_closes_it(hass):
+async def test_setup_rejects_complete_cached_gatt_when_proxy_cannot_clear_it(hass, verified_app):
+    flow = setup_flow(hass)
+    gate = _patch_gate("proxy", -55)
+    gate._result[1].address = ADDRESS
+    cached = make_client()
+    module = "custom_components.adjustable_bed.config_flow"
+    with (
+        gate,
+        patch("homeassistant.components.bluetooth.async_last_service_info",
+              return_value=advertisement(verified_app=verified_app)),
+        patch("bleak_retry_connector.establish_connection", AsyncMock(return_value=cached)) as connect,
+        patch(module + ".client_source", return_value="proxy"),
+        patch(module + ".client_uses_esphome_proxy", return_value=True),
+        patch(module + ".async_clear_proxy_gatt_cache", AsyncMock(return_value=False)) as clear,
+    ):
+        progress = await flow._finish_with_verify({CONF_ADDRESS: ADDRESS, **entry_profile(verified_app)}, "Bed")
+        task = progress["progress_task"]
+        assert task is not None
+        await task
+        await flow.async_step_setup_progress()
+        form = await flow.async_step_verify_connection()
+        assert form["step_id"] == retry_step(verified_app)
+        assert "GATT services" in form["description_placeholders"]["capabilities"]
+    connect.assert_awaited_once()
+    clear.assert_awaited_once()
+    assert clear.await_args.args[0] is cached and clear.await_args.kwargs["require_device_clear"]
+    assert not cached.is_connected
+    cached.start_notify.assert_not_awaited()
+    cached.write_gatt_char.assert_not_awaited()
+
+
+async def test_new_setup_keeps_failed_probe_link_owned_until_retry_closes_it(hass, verified_app):
     flow = setup_flow(hass)
     gate = _patch_gate("hci0", -55)
     gate._result[1].address = ADDRESS
@@ -381,10 +485,10 @@ async def test_new_setup_keeps_failed_probe_link_owned_until_retry_closes_it(has
 
     with (
         gate,
-        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement()),
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(verified_app=verified_app)),
         patch("bleak_retry_connector.establish_connection", AsyncMock(side_effect=connect)) as establish,
     ):
-        progress = await flow._finish_with_verify({CONF_ADDRESS: ADDRESS, **PROFILE}, "Bed")
+        progress = await flow._finish_with_verify({CONF_ADDRESS: ADDRESS, **entry_profile(verified_app)}, "Bed")
         task = progress["progress_task"]
         assert task is not None
         await task
@@ -394,10 +498,10 @@ async def test_new_setup_keeps_failed_probe_link_owned_until_retry_closes_it(has
         assert lock.retained_setup_client is old_client
         with pytest.raises(ConnectionError, match="still owns this address"):
             await lock.acquire()
-        assert (await flow.async_step_verify_connection())["step_id"] == "retry_bedtech_receiver"
+        assert (await flow.async_step_verify_connection())["step_id"] == retry_step(verified_app)
 
         retry_allowed = True
-        retry = await flow.async_step_retry_bedtech_receiver({"action": "retry"})
+        retry = await getattr(flow, f"async_step_{retry_step(verified_app)}")({"action": "retry"})
         retry_task = retry["progress_task"]
         assert retry_task is not None
         await retry_task
@@ -409,19 +513,22 @@ async def test_new_setup_keeps_failed_probe_link_owned_until_retry_closes_it(has
         assert establish.await_count == 2
 
 
-@pytest.mark.parametrize("fresh_valid", [False, True])
-async def test_proxy_runtime_uses_only_rediscovered_handles(hass, mock_establish_connection, fresh_valid):
-    entry = MockConfigEntry(domain=const.DOMAIN, data={CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", **PROFILE})
+@pytest.mark.parametrize("fresh_gatt", ["valid", "incomplete", "cache_not_cleared"])
+async def test_proxy_runtime_uses_only_rediscovered_handles(
+    hass, mock_establish_connection, fresh_gatt, verified_app,
+):
+    entry = MockConfigEntry(domain=const.DOMAIN, data={CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", **entry_profile(verified_app)})
     entry.add_to_hass(hass)
     cached = make_client()
     new_gatt = service()
-    if not fresh_valid:
+    if fresh_gatt == "incomplete":
         new_gatt.characteristics.pop()
     fresh = make_client(new_gatt)
-    mock_establish_connection.side_effect = [cached, fresh]
+    cache_cleared = fresh_gatt != "cache_not_cleared"
+    mock_establish_connection.side_effect = [cached, fresh] if cache_cleared else [cached]
     adapter = MagicMock(source="proxy", connectable=True, available_sources=["proxy"], rssi=-53)
     adapter.device.address = ADDRESS
-    adapter.device.name = app.NAME
+    adapter.device.name = verified_app.receiver_name
     coordinator = AdjustableBedCoordinator(hass, entry)
     coordinator._max_retries = 1
     module = "custom_components.adjustable_bed.coordinator_connection"
@@ -429,21 +536,21 @@ async def test_proxy_runtime_uses_only_rediscovered_handles(hass, mock_establish
         patch(module + ".select_adapter", AsyncMock(return_value=adapter)),
         patch(module + ".client_source", return_value="proxy"),
         patch(module + ".client_uses_esphome_proxy", return_value=True),
-        patch(module + ".async_clear_proxy_gatt_cache", AsyncMock(return_value=True)) as clear,
-        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement()),
+        patch(module + ".async_clear_proxy_gatt_cache", AsyncMock(return_value=cache_cleared)) as clear,
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(verified_app=verified_app)),
     ):
         try:
-            assert await coordinator.async_connect() is fresh_valid
+            assert await coordinator.async_connect() is (fresh_gatt == "valid")
         finally:
             await coordinator.async_shutdown()
     clear.assert_awaited_once()
     assert clear.await_args.args[0] is cached and clear.await_args.kwargs["require_device_clear"]
-    assert [call.kwargs["use_services_cache"] for call in mock_establish_connection.await_args_list] == [
-        False, False,
-    ]
+    assert [call.kwargs["use_services_cache"] for call in mock_establish_connection.await_args_list] == (
+        [False, False] if cache_cleared else [False]
+    )
     cached.start_notify.assert_not_awaited()
     cached.write_gatt_char.assert_not_awaited()
-    if fresh_valid:
+    if fresh_gatt == "valid":
         assert fresh.write_gatt_char.await_args.args[0] is new_gatt.characteristics[0]
     else:
         fresh.start_notify.assert_not_awaited()
@@ -452,11 +559,11 @@ async def test_proxy_runtime_uses_only_rediscovered_handles(hass, mock_establish
 
 @pytest.mark.parametrize("action", ["move", "flat"])
 async def test_preempting_stop_consumes_same_link_cleanup(
-    hass, mock_coordinator_connected, mock_bleak_client, action,
+    hass, mock_coordinator_connected, mock_bleak_client, action, verified_app,
 ):
     entry = MockConfigEntry(
         domain=const.DOMAIN,
-        data={CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", **PROFILE},
+        data={CONF_ADDRESS: ADDRESS, CONF_NAME: "Bed", **entry_profile(verified_app)},
     )
     entry.add_to_hass(hass)
     coordinator = AdjustableBedCoordinator(hass, entry)
@@ -476,7 +583,7 @@ async def test_preempting_stop_consumes_same_link_cleanup(
     try:
         with (
             patch("homeassistant.components.bluetooth.async_last_service_info",
-                  return_value=advertisement()),
+                  return_value=advertisement(verified_app=verified_app)),
             virtual_clock(),
         ):
             assert await coordinator.async_connect()

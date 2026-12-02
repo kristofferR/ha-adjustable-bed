@@ -56,6 +56,7 @@ from .const import (
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
+    BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SLEEP_ASSIST_PRO,
@@ -127,6 +128,7 @@ _APP_HINTS: Final = _GMMOTOR_APP_HINTS | {
     "intellibed",
     "smart_base",
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_RICHMAT_EASY_REST,
     "ai_bed",
     "instant_comfort", "berun", BED_TYPE_SIMMONS_BLUE, "dorsal", BED_TYPE_ENSO2, BED_TYPE_MOODBASE,
     BED_TYPE_ERGOBED, BED_TYPE_TRUEMOTION, BED_TYPE_SUTA_KING_KOIL, BED_TYPE_SLEEP_ASSIST_PRO, BED_TYPE_RONCO_MOTION,
@@ -330,6 +332,7 @@ def recommend_profile(
     # manufacturer or a high-confidence dedicated signature must corroborate it.
     receiver_ambiguities = set(detected.ambiguous_types or ()) - {
         BED_TYPE_BEDTECH_BED_CONTROL,
+        BED_TYPE_RICHMAT_EASY_REST,
         BED_TYPE_MLILY, BED_TYPE_HJBED, BED_TYPE_GOODVIBE, BED_TYPE_GALAXY, "bobpowerbase",
         BED_TYPE_ESHINE_OKIN, BED_TYPE_RICHMAT_CLASSIC_APPS,
         BED_TYPE_RESIDENT, BED_TYPE_MLINE, BED_TYPE_YAMADA, BED_TYPE_COMFORT_ENHANCEMENT3,
