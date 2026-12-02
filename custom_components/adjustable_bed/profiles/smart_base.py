@@ -1,13 +1,15 @@
-"""Smart Base and Bedtech Bed Control's selected 200IV2 / A8RM route.
+"""The fixed W1 A8RM panel for Smart Base, Bedtech Bed Control and Richmat Easy Rest.
 
 Accepted frozen report: com.richmat.smartbase-1.3.1-2026-11-27-queueA139-inputs01.
 Motor numbers do not establish physical geometry or a side selector.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
 from ..codec import richmat as codec
+from ..const import BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST
 from ..execution import STREAM_HOLD
 from .richmat import RichmatProfile
 
@@ -34,14 +36,27 @@ class A8rmApp:
     gatt_error: str
     zero_timeout: int
     alarm: bool
-    requires_verified_receiver: bool = False
+    product: str = PRODUCT
+    receiver_name: str = ""
+    receiver_error: str = "bed_not_connected"
+    timeout_translation_key: str = "smart_base_lamp_seconds"
+
+    @property
+    def requires_verified_receiver(self) -> bool:
+        return bool(self.receiver_name)
 
 
 SMART_BASE: Final = A8rmApp("smart_base", "smart_base_product", "smart_base_gatt", 0xFFFF, True)
 BEDTECH: Final = A8rmApp(
-    "bedtech_bed_control", "bedtech_a8rm_product", "bedtech_a8rm_gatt", 0, False,
-    requires_verified_receiver=True,
+    BED_TYPE_BEDTECH_BED_CONTROL, "bedtech_a8rm_product", "bedtech_a8rm_gatt", 0, False,
+    receiver_name=NAME, receiver_error="bedtech_a8rm_receiver",
 )
+EASY_REST: Final = A8rmApp(
+    BED_TYPE_RICHMAT_EASY_REST, "richmat_easy_rest_product", "richmat_easy_rest_gatt", 0, False,
+    product="a8rm", receiver_name="A8RM", receiver_error="richmat_easy_rest_receiver",
+    timeout_translation_key="richmat_easy_rest_light_timeout",
+)
+VERIFIED_APPS: Final[Mapping[str, A8rmApp]] = {app.key: app for app in (BEDTECH, EASY_REST)}
 PROFILE: Final = RichmatProfile(
     key="smart_base",
     execution=STREAM_HOLD,

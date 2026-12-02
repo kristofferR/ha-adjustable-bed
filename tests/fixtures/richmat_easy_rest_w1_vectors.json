@@ -1,0 +1,16 @@
+[
+  {"id": "control-wi_linke-0-24", "inputs": {"kind": "control", "code": 36, "transport": "WI_LINKE", "mode": 0}, "expected_bytes": "6e01002493"},
+  {"id": "control-wi_linke-0-25", "inputs": {"kind": "control", "code": 37, "transport": "WI_LINKE", "mode": 0}, "expected_bytes": "6e01002594"},
+  {"id": "control-wi_linke-0-26", "inputs": {"kind": "control", "code": 38, "transport": "WI_LINKE", "mode": 0}, "expected_bytes": "6e01002695"},
+  {"id": "control-wi_linke-0-27", "inputs": {"kind": "control", "code": 39, "transport": "WI_LINKE", "mode": 0}, "expected_bytes": "6e01002796"},
+  {"id": "control-wi_linke-0-31", "inputs": {"kind": "control", "code": 49, "transport": "WI_LINKE", "mode": 0}, "expected_bytes": "6e010031a0"},
+  {"id": "control-wi_linke-0-3c", "inputs": {"kind": "control", "code": 60, "transport": "WI_LINKE", "mode": 0}, "expected_bytes": "6e01003cab"},
+  {"id": "control-wi_linke-0-45", "inputs": {"kind": "control", "code": 69, "transport": "WI_LINKE", "mode": 0}, "expected_bytes": "6e010045b4"},
+  {"id": "control-wi_linke-0-66", "inputs": {"kind": "control", "code": 102, "transport": "WI_LINKE", "mode": 0}, "expected_bytes": "6e010066d5"},
+  {"id": "control-wi_linke-0-6e", "inputs": {"kind": "control", "code": 110, "transport": "WI_LINKE", "mode": 0}, "expected_bytes": "6e01006edd"},
+  {"id": "wi-init", "inputs": {"kind": "checksum", "body": "6e020100"}, "expected_bytes": "6e02010071"},
+  {"id": "led-query", "inputs": {"kind": "checksum", "body": "6e0a0001"}, "expected_bytes": "6e0a000179"},
+  {"id": "aroma-query", "inputs": {"kind": "checksum", "body": "6e1a0000"}, "expected_bytes": "6e1a000088"},
+  {"id": "led-timer-300", "inputs": {"kind": "checksum", "body": "6e0b012c"}, "expected_bytes": "6e0b012ca6"},
+  {"id": "led-rgb-color", "inputs": {"kind": "rgb", "rgb": "ff0080"}, "expected_bytes": "6e0cffff786e0d0080fb"}
+]
