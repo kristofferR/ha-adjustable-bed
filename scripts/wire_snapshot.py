@@ -1774,6 +1774,15 @@ def default_scenario(bed_type: str) -> Scenario:
                         entry_data={"motor_count": 4, "disable_angle_sensing": True,
                                     "motor_pulse_count": 1},
                         replies={"write:e180039b": "a50c0e061ebe0d"})
+    if bed_type == const.BED_TYPE_COMFORTBASE_A118:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={
+                "address": FakeClient.address,
+                const.CONF_COMFORTBASE_A118_RECEIVER: FakeClient.address,
+                const.CONF_PRODUCT_TYPE: "0",
+            },
+        )
     if bed_type == "soflier":
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3128,10 +3137,13 @@ def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
 def build_scenarios() -> list[Scenario]:
     """Every bed type once, plus the routes that change the controller or its bytes."""
     from custom_components.adjustable_bed.const import (
+        BED_TYPE_COMFORTBASE_A118,
         CONF_BEYOSA_RECEIVER,
+        CONF_PRODUCT_TYPE,
         RICHMAT_MH_APP_CATALOGS,
         SUPPORTED_BED_TYPES,
     )
+    from custom_components.adjustable_bed.profiles.comfortbase_a118 import MODELS as A118_MODELS
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
 
     scenarios = [default_scenario(bed_type) for bed_type in SUPPORTED_BED_TYPES
@@ -3183,6 +3195,15 @@ def build_scenarios() -> list[Scenario]:
         for layout in ("b1", "b2", "c1", "d1")
     )
     scenarios.extend(Scenario(id=f"ai_bed:{route}", bed_type="ai_bed", protocol_variant=route, layout_id=f"ai_bed:{route}") for route in ("limos", "hj001", "qrrm"))
+    a118 = default_scenario(BED_TYPE_COMFORTBASE_A118)
+    scenarios.extend(
+        replace(
+            a118, id=f"{a118.id}:{model}",
+            layout_id=a118.id if model != "1" else f"{a118.id}:tx_only",
+            entry_data={**a118.entry_data, CONF_PRODUCT_TYPE: model},
+        )
+        for model in A118_MODELS if model != "0"
+    )
     scenarios.append(dataclasses.replace(
         default_scenario("duroflex_wave"), id="duroflex_wave:g3", layout_id="duroflex_wave:g3",
     ))
@@ -3647,7 +3668,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
             return
-        if controller._coordinator.bed_type in {"easyctrl", "smart_sleep", "cheerssleep", "enso2", "relax_motion"}:
+        if controller._coordinator.bed_type in {"easyctrl", "smart_sleep", "cheerssleep", "enso2", "relax_motion", "comfortbase_a118"}:
             # These v5 profiles own startup in their hook, without session helpers.
             await controller.async_on_connect(None)
             return

@@ -396,6 +396,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Calma / 까르마 app | `calma` | 4 | 100 ms |
 | Comfort Enhancements app | `comfort_enhancements` | 5 | 200 ms |
 | Comfort Smart Bed app (Langjue) | `langjue` | 2 | 500 ms |
+| ComfortBase app (Elevation, Ascend, Triton, Regal, KD400, SS500) | `comfortbase_a118` | 1 | 100 ms |
 | Cosyworld Smart Control | `cosyworld` | 3 | 350 ms |
 | Customatic Clarity app (Rize Clarity) | `customatic_clarity` | 8 | 120 ms |
 | Customatic Jerome's C app | `customatic_jeromes` | 8 | 120 ms |
@@ -656,6 +657,7 @@ beds, Reconfigure that bed, then combine them again.
 | Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one standard two-motor, non-split bed. Enter the confirmed stock-app address and select its receiver service. |
 | Kaidi | [ISleep](beds/kaidi.md#isleep): product, room number and actuator number. [Floyd Home](beds/kaidi.md#floyd-home): product 139. |
 | Keeson | Answer the [Keeson question](beds/keeson.md#home-assistant-setup) with your app: [Adjustable Lite](beds/keeson.md#adjustable-lite-profile), [Simon Li / Heal Every Night / OKIN-Seating](beds/keeson.md#simon-li-heal-every-night-and-okin-seating-profiles), [INNOVA](beds/keeson.md#innova-profile), [MaxCoil Una / Dynasty Bases / Bedsense Bases / Avanti Bases / AMERICANSTAR](beds/keeson.md#ore-comfort-bed-profiles), or [Restonic BT](beds/keeson.md#restonic-bt-profiles). It then asks the app's 2M, 3M or 4M screen, or the Restonic remote style, where the app has one. |
+| [ComfortBase](beds/keeson.md#comfortbase-elevation-ascend-triton-regal-kd400-ss500) | Confirm the Bluetooth receiver and select the model shown in ComfortBase. The model sets the third movement control and whether the light is available. Change the selection in **Reconfigure**. |
 | [JD Jingzao](beds/keeson.md#jd-jingzao) | Confirm the selected stock app Bluetooth receiver and choose the Normal or Plus layout shown in the app. Change the selection in **Reconfigure**. |
 | Keeson app family | [Tempur Curve, Q-Plus Adjustable Remote, Serta MP Remote, Omazz Adjusto III, Ergomotion, ROW Control, Ergo Slim and TEMPUR AU](beds/keeson.md#keeson-layout-app-family): the exact app and the layout it shows; Q-Plus also has a Both/Side A/Side B selector. |
 | KomfyD / ComfyDS | See the [setup steps](beds/kaidi.md#komfyd-and-comfyds). |

@@ -64,6 +64,7 @@ from .const import (
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORTBASE,
+    BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_COMFYDS,
     BED_TYPE_COSYWORLD,
     BED_TYPE_CUSTOMATIC_DEMO,
@@ -197,6 +198,7 @@ from .const import (
     CONF_BEYOSA_RECEIVER,
     CONF_BLE_DEVICE_NAME,
     CONF_CB24_BED_SELECTION,
+    CONF_COMFORTBASE_A118_RECEIVER,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_EMONS_CONFIRMED_ADDRESS,
     CONF_ENSO2_PROPERTY_FALLBACK,
@@ -457,6 +459,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "kingkoil": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_JUNASLEEP: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_SOMOS: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_COMFORTBASE_A118: GENERIC_FIELDS,
     BED_TYPE_COMFORTBASE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_COMFORT_ENHANCEMENTS: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ALYA: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT, CONF_HAS_MASSAGE},
@@ -3215,6 +3218,26 @@ def _simmons_blue_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return {key: layout.label for key, layout in LAYOUTS.items()}
 
 
+def _comfortbase_a118_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.comfortbase_a118 import MODEL_CHOICES
+
+    return MODEL_CHOICES
+
+
+def _comfortbase_a118_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.comfortbase_a118 import selection_errors
+
+    return selection_errors(data, data.get(CONF_ADDRESS, ""))
+
+
+def _comfortbase_a118_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    from .profiles.comfortbase_a118 import MODELS
+
+    key = data.get(CONF_PRODUCT_TYPE)
+    model = MODELS.get(key) if isinstance(key, str) else None
+    return {CONF_HAS_LIGHT: model.light} if model is not None else {}
+
+
 def _jd_jingzao_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.keeson import JD_JINGZAO_LAYOUTS
 
@@ -4027,6 +4050,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         BED_TYPE_SOMOS,
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_SOMOS)),),
         derive=_somos_settings,
+    ),
+    BED_TYPE_COMFORTBASE_A118: _asking(
+        BED_TYPE_COMFORTBASE_A118,
+        questions=(
+            Question(
+                CONF_COMFORTBASE_A118_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: "Yes, ComfortBase controls this receiver"},
+            ),
+            Question(CONF_PRODUCT_TYPE, _comfortbase_a118_models),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        validate=_comfortbase_a118_errors,
+        derive=_comfortbase_a118_settings,
+        imports=("profiles.comfortbase_a118",),
     ),
     BED_TYPE_COMFORTBASE: _asking(
         BED_TYPE_COMFORTBASE,

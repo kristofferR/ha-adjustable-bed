@@ -60,6 +60,7 @@ from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEYOSA,
     BED_TYPE_COMFORT_BED,
+    BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
     BED_TYPE_EMONS,
@@ -111,7 +112,12 @@ from .detection import (
     refine_qrrm_protocol_from_device_info,
 )
 from .diagnostic_payloads import new_connection_attempt_details
-from .errors import BedGattAccessDeniedError, BedNotConnectedError, EmonsManagementBackendError
+from .errors import (
+    BedGattAccessDeniedError,
+    BedNotConnectedError,
+    ComfortBaseManagementBackendError,
+    EmonsManagementBackendError,
+)
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
@@ -785,7 +791,8 @@ class CoordinatorConnectionMixin:
         as the command having reached the bed.
         """
         if self._last_connection_error_type in (
-            BedGattAccessDeniedError.__name__, EmonsManagementBackendError.__name__,
+            BedGattAccessDeniedError.__name__, ComfortBaseManagementBackendError.__name__,
+            EmonsManagementBackendError.__name__,
         ):
             self._last_connection_error = self._last_connection_error_type = None
         with command_frames_not_counted():
@@ -1283,6 +1290,7 @@ class CoordinatorConnectionMixin:
                         *VERIFIED_A8RM_APPS,
                         BED_TYPE_BEYOSA,
                         BED_TYPE_COMFORT_BED,
+                        BED_TYPE_COMFORTBASE_A118,
                         BED_TYPE_EASY_REST,
                         BED_TYPE_EMONS,
                         BED_TYPE_FURNIMOVE,
@@ -1332,6 +1340,15 @@ class CoordinatorConnectionMixin:
                                     and device.address.upper() != self._address.upper()
                                 ):
                                     raise BedNotConnectedError
+                            if self._bed_type == BED_TYPE_COMFORTBASE_A118:
+                                await async_import_modules(self.hass, "beds.hestia.comfortbase_a118")
+                                from .beds.hestia.comfortbase_a118 import (
+                                    require_peer,
+                                    require_selection,
+                                )
+
+                                require_selection(self.entry.data, self._address)
+                                require_peer(self._address, device.address)
                             self._client = await establish_connection(
                                 BleakClient,
                                 device,
@@ -1346,6 +1363,10 @@ class CoordinatorConnectionMixin:
                                 pair=use_pairing and not pair_after_service_discovery,
                                 use_services_cache=not disable_cache,
                             )
+                        if self._bed_type == BED_TYPE_COMFORTBASE_A118 and (
+                            self._client.address.casefold() != self._address.casefold()
+                        ):
+                            raise BedNotConnectedError("comfortbase_a118_peer")
                         if self._bed_type == BED_TYPE_JD_JINGZAO and (
                             self._client.address.casefold() != self._address.casefold()
                         ):
@@ -1362,7 +1383,8 @@ class CoordinatorConnectionMixin:
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif self._bed_type in (
-                            BED_TYPE_BEYOSA, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS,
+                            BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
+                            BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
                         ):

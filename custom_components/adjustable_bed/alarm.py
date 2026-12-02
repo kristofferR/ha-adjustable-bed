@@ -105,6 +105,8 @@ class AlarmCapability:
     massage: bool = False
     massage_levels: int = 0
     massage_intensities: int = 0
+    # Some controllers gate the massage fields on intensity itself.
+    default_massage_intensity: int | None = None
     massage_durations: tuple[int, ...] = ()
     # Optional sleep selector sent with the alarm. Omitting it leaves sleep off.
     sleep_timers: tuple[int, ...] = ()
