@@ -1211,7 +1211,10 @@ def _should_add_button(
             return False
         if (
             not description.is_program_button
-            and description.memory_slot in controller.memory_slots_recalled_by_presets
+            and (
+                description.memory_slot in controller.memory_slots_recalled_by_presets
+                or not controller.is_memory_slot_recallable(description.memory_slot)
+            )
         ):
             return False
 

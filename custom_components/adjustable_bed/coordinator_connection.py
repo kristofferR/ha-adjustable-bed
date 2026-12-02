@@ -56,6 +56,7 @@ from .bond_verification import BondVerificationStatus
 from .command_scheduler import ALL_COMMAND_RESOURCES, CommandOutcome, command_frames_not_counted
 from .const import (
     ADAPTER_AUTO,
+    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEYOSA,
@@ -1306,6 +1307,7 @@ class CoordinatorConnectionMixin:
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
                     disable_cache = receiver is not None or bed_requires_pairing or self._bed_type in (
                         "topcare",
+                        BED_TYPE_ADJUSTABLE_BED_A136,
                         BED_TYPE_ATLAS_LIFT,
                         BED_TYPE_SHUS,
                         *VERIFIED_A8RM_APPS,
@@ -1369,6 +1371,13 @@ class CoordinatorConnectionMixin:
                                     and device.address.upper() != self._address.upper()
                                 ):
                                     raise BedNotConnectedError
+                            if self._bed_type == BED_TYPE_ADJUSTABLE_BED_A136:
+                                await async_import_modules(self.hass, "beds.adjustable_bed_a136")
+                                from .beds.adjustable_bed_a136 import require_selection
+
+                                require_selection(self.entry.data, self._address)
+                                if device.address.casefold() != self._address.casefold():
+                                    raise BedNotConnectedError("a136_receiver")
                             if self._bed_type == BED_TYPE_COMFORTBASE_A118:
                                 await async_import_modules(self.hass, "beds.hestia.comfortbase_a118")
                                 from .beds.hestia.comfortbase_a118 import (
@@ -1404,6 +1413,10 @@ class CoordinatorConnectionMixin:
                                 pair=use_pairing and not pair_after_service_discovery,
                                 use_services_cache=not disable_cache,
                             )
+                        if self._bed_type == BED_TYPE_ADJUSTABLE_BED_A136 and (
+                            self._client.address.casefold() != self._address.casefold()
+                        ):
+                            raise BedNotConnectedError("a136_receiver")
                         if self._bed_type == BED_TYPE_COMFORTBASE_A118 and (
                             self._client.address.casefold() != self._address.casefold()
                         ):
@@ -1437,7 +1450,8 @@ class CoordinatorConnectionMixin:
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif self._bed_type in (
-                            BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
+                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
+                            BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_ORTHO_TITAN_10, *IFLEX_RECEIVER_KEYS,
