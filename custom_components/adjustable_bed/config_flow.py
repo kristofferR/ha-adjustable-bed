@@ -152,9 +152,11 @@ from .bluetooth_transport import (
     async_describe_prediction,
     async_path_for_source,
     async_predict_path,
+    async_prepare_fresh_proxy_gatt,
     client_source,
     client_uses_esphome_proxy,
     is_esphome_proxy_path,
+    require_fresh_proxy_reconnect,
 )
 from .bond_verification import (
     CONF_BLE_BOND_CONTEXT,
@@ -179,6 +181,7 @@ from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEYOSA,
     BED_TYPE_BOBPOWERBASE,
     BED_TYPE_CALMA,
     BED_TYPE_COMFORT_BED,
@@ -1440,6 +1443,8 @@ def _checked_family(migrating: AppFamily, staged: Mapping[str, Any]) -> AppFamil
     """
     if staged.get(CONF_BED_TYPE) in LOGICDATA_FAMILY.managed:
         return LOGICDATA_FAMILY
+    if staged.get(CONF_BED_TYPE) == BED_TYPE_BEYOSA:
+        return JIECANG_FAMILY
     return migrating
 
 
@@ -2873,7 +2878,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_requires_check(self) -> bool:
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and staged.get(CONF_BED_TYPE) in (
-            BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_CALMA, BED_TYPE_DORSAL,
+            BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED, BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS,
             BED_TYPE_HASTENS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
@@ -2938,15 +2943,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             select_link(client)
             return
-        if self._migration_family is None:
+        if self._migration_family is None and data.get(CONF_BED_TYPE) != BED_TYPE_BEYOSA:
             return
-        check = _checked_family(self._migration_family, data).endpoint_check
+        check = _checked_family(self._migration_family or JIECANG_FAMILY, data).endpoint_check
         if check is not None:
             # The confirm step lists the controls of what the check resolved.
             self._migration_preview = dict(check(self.hass, client, data))
 
     async def _async_import_endpoint_check(self, data: Mapping[str, Any]) -> None:
         """Import what the staged route's family check reads, off the event loop."""
+        if data.get(CONF_BED_TYPE) == BED_TYPE_BEYOSA:
+            await async_import_modules(self.hass, "beds.jiecang.beyosa")
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_CALMA:
             await async_import_modules(self.hass, "beds.uart_roles")
         if data.get(CONF_BED_TYPE) == BED_TYPE_ELECTROBED:
@@ -2969,8 +2977,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
 
     def _migration_probe_check(self) -> Callable[[BleakClient], None] | None:
-        """Return the probe's strict migration check, or None outside a migration."""
-        if self._migration is None or self._pending_entry is None:
+        """Return the profile endpoint check for a migration or mandatory setup probe."""
+        if self._pending_entry is None or (
+            self._migration is None and self._pending_entry.get(CONF_BED_TYPE) != BED_TYPE_BEYOSA
+        ):
             return None
         data = self._pending_entry
         return lambda client: self._migration_endpoint_check(client, data)
@@ -6848,6 +6858,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, *, title: str, data: dict[str, Any]
     ) -> ConfigFlowResult:
         """Retain first-selection intent only in this running Home Assistant session."""
+        if data.get(CONF_BED_TYPE) == BED_TYPE_BEYOSA and (
+            self._pending_entry != data or (result := self.operation.result) is None
+            or not result.succeeded
+        ):
+            return self.async_abort(reason="beyosa_verification_required")
         if data.get(CONF_BED_TYPE) == BED_TYPE_HASTENS:
             result = self.operation.result
             report = result.payload if result is not None else None
@@ -6952,7 +6967,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
-                *VERIFIED_A8RM_APPS, BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS,
+                *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS,
                 BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             )
         ) or (
@@ -7427,7 +7442,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         ),
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
-                            *VERIFIED_A8RM_APPS, BED_TYPE_COMFORT_BED, BED_TYPE_EASY_REST,
+                            *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED, BED_TYPE_EASY_REST,
                             BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS,
                             BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
                         ),
@@ -7457,6 +7472,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.via_proxy = report.actual_path.transport is TransportClass.PROXY
                         if path_reporter is not None:
                             path_reporter(report.actual_path)
+                    if bed_type == BED_TYPE_BEYOSA and (
+                        proxy_source := await async_prepare_fresh_proxy_gatt(
+                            client, report.actual_path or (evidence.path if actual_source is None else None)
+                        )
+                    ) is not None:
+                        previous = client
+                        await previous.disconnect()
+                        if previous.is_connected:
+                            raise BedNotConnectedError("fresh_gatt_proxy_cache")
+                        client = await establish_connection(
+                            BleakClient, device, address, max_attempts=1,
+                            timeout=_PROBE_TIMEOUT_SECONDS, use_services_cache=False,
+                        )
+                        if client_tracker is not None:
+                            client_tracker(client)
+                        require_fresh_proxy_reconnect(client, previous, proxy_source)
                     if bed_type in (
                         *VERIFIED_A8RM_APPS, BED_TYPE_EASY_REST, BED_TYPE_HASTENS,
                         BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
@@ -7865,6 +7896,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         else:
                             report.leva_receiver_valid = True
                         return report
+                    if bed_type == BED_TYPE_BEYOSA:
+                        return report
                     _report(SetupAction.READING_CAPABILITIES)
                     report.manufacturer, report.model = await read_ble_device_info(client, address)
                     if bed_type == BED_TYPE_OCTO:
@@ -8218,6 +8251,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MPE_V2
             and (report.mpe_v2_receiver_valid is not True or not report.connected)
         )
+        beyosa_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEYOSA
+            and (result is None or not result.succeeded)
+        )
         easy_rest_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST
             and not report.easy_rest_receiver_valid
@@ -8227,8 +8264,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (not report.connected or not report.a8rm_receiver_verified)
         )
         transport_mismatch = (
-            easy_rest_unverified or a8rm_unverified or ergo_wellness_unverified
-            or movita_unverified or mpe_v2_unverified
+            beyosa_unverified or easy_rest_unverified or a8rm_unverified
+            or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified
         ) or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,
@@ -8339,6 +8376,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             step_id = "retry_ergo_wellness"
         elif movita_unverified:
             step_id = "retry_movita_receiver"
+        elif beyosa_unverified:
+            step_id = "retry_beyosa_receiver"
         elif a8rm_unverified:
             step_id = (
                 "retry_richmat_easy_rest_receiver"
@@ -8364,6 +8403,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Retry or change the app when Ergo Wellness did not pass its required check."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_beyosa_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry the required Beyosa endpoint check, or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_movita_receiver(

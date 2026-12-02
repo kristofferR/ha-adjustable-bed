@@ -1957,6 +1957,11 @@ def default_scenario(bed_type: str) -> Scenario:
     }.get(bed_type)
     kwargs: dict[str, Any] = {}
     replies: dict[str, str] = {}
+    if bed_type == const.BED_TYPE_BEYOSA:
+        return Scenario(id=bed_type, bed_type=bed_type, entry_data={
+            const.CONF_BEYOSA_CONFIRMED_ADDRESS: FakeClient.address,
+            const.CONF_BEYOSA_RECEIVER: "g1",
+        })
     if bed_type == "silksnow":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant=variant, replies={"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f"})
     if bed_type == const.BED_TYPE_JEROME_ADJUSTABLE_BASE:
@@ -3080,7 +3085,11 @@ def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
 
 def build_scenarios() -> list[Scenario]:
     """Every bed type once, plus the routes that change the controller or its bytes."""
-    from custom_components.adjustable_bed.const import RICHMAT_MH_APP_CATALOGS, SUPPORTED_BED_TYPES
+    from custom_components.adjustable_bed.const import (
+        CONF_BEYOSA_RECEIVER,
+        RICHMAT_MH_APP_CATALOGS,
+        SUPPORTED_BED_TYPES,
+    )
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
 
     scenarios = [default_scenario(bed_type) for bed_type in SUPPORTED_BED_TYPES
@@ -3089,7 +3098,12 @@ def build_scenarios() -> list[Scenario]:
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
+
+    beyosa = default_scenario("beyosa")
     scenarios.extend((
+        replace(beyosa, id="beyosa:g3", entry_data={
+            **beyosa.entry_data, CONF_BEYOSA_RECEIVER: "g3",
+        }),
         Scenario(id="minamoto:p2", bed_type="minamoto", protocol_variant="p2",
                  layout_id="ultramatic_smart_bed"),
         Scenario(id="progressive_sleep:elite", bed_type="progressive_sleep",
@@ -3564,7 +3578,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
             return
-        if controller._coordinator.bed_type in {"calma", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
+        if controller._coordinator.bed_type in {"beyosa", "calma", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit"}:
