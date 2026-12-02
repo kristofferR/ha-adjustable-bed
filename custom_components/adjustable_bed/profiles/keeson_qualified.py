@@ -24,11 +24,13 @@ from ..const import (
     BED_TYPE_SHERWOOD,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
+    BED_TYPE_TITAN_ENSO,
     CONF_GARDAFLEX_CONFIRMED_ADDRESS,
     CONF_HUGEL_CONFIRMED_ADDRESS,
     CONF_SHERWOOD_CONFIRMED_ADDRESS,
     CONF_SMARTREST_CONFIRMED_ADDRESS,
     CONF_SOFLIER_RECEIVER_CONFIRMED,
+    CONF_TITAN_ENSO_CONFIRMED_ADDRESS,
     KEESON_BASE_NOTIFY_CHAR_UUID,
     KEESON_BASE_WRITE_CHAR_UUID,
 )
@@ -216,8 +218,79 @@ HUGEL_RECEIVER: Final = HugelReceiver(
 )
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TitanRoles(Roles):
+    notify: BleakGATTCharacteristic | None
+
+
+class TitanReceiver(Receiver):
+    """An owner-selected address and live roles, with no advertised identity rule."""
+
+    def require_confirmation(self, confirmed: bool) -> None:
+        if not confirmed:
+            raise BedNotConnectedError("titan_enso_receiver")
+
+    def require_candidate(self, hass: HomeAssistant, address: str) -> None:
+        info = bluetooth.async_last_service_info(hass, address, connectable=True)
+        if (
+            info is None
+            or not info.connectable
+            or info.address.upper() != address.upper()
+            or not has_fresh_advertisement_timestamp(info)
+        ):
+            raise BedNotConnectedError("titan_enso_receiver")
+
+    def require_peer(self, client: BleakClient, address: str) -> None:
+        if not client.is_connected or client.address.upper() != address.upper():
+            raise BedNotConnectedError("titan_enso_receiver")
+
+    def require_route(self, client: BleakClient, expected_source: str | None) -> None:
+        actual_source = client_source(client)
+        if expected_source and actual_source and actual_source != expected_source:
+            raise BedNotConnectedError("titan_enso_receiver")
+
+    def resolve_roles(self, client: BleakClient, address: str) -> TitanRoles:
+        self.require_peer(client, address)
+        if client_uses_hci_management(client):
+            raise BedNotConnectedError("titan_enso_management_backend")
+        writers: list[BleakGATTCharacteristic] = []
+        receivers: list[BleakGATTCharacteristic] = []
+        for service in client.services:
+            for char in service.characteristics:
+                if char.uuid.lower() == KEESON_BASE_WRITE_CHAR_UUID:
+                    writers.append(char)
+                elif char.uuid.lower() == KEESON_BASE_NOTIFY_CHAR_UUID:
+                    receivers.append(char)
+        if len(writers) != 1 or not receivers:
+            raise BedNotConnectedError("titan_enso_gatt")
+        writer = writers[0]
+        if not {"write", "write-without-response"}.intersection(writer.properties):
+            raise BedNotConnectedError("titan_enso_gatt")
+        response = "write" in writer.properties
+        if client_uses_esphome_proxy(client):
+            # Proxy write replies match only address and handle. A start reply
+            # arriving after timeout could otherwise satisfy the release write.
+            if "write-without-response" not in writer.properties:
+                raise BedNotConnectedError("titan_enso_proxy_write")
+            response = False
+        # FFE4 presence is part of the app's gate. Feedback itself is optional
+        # and only used when the live table identifies an unambiguous source.
+        notify = (
+            receivers[0]
+            if len(receivers) == 1 and {"notify", "indicate"}.intersection(receivers[0].properties)
+            else None
+        )
+        return TitanRoles(writer, response, notify=notify)
+
+
+TITAN_RECEIVER: Final = TitanReceiver(
+    "Titan by Enso", (), CONF_TITAN_ENSO_CONFIRMED_ADDRESS, confirmed_address, strict_path=True,
+)
+
+
 RECEIVERS: Final = {
     BED_TYPE_HUGEL: HUGEL_RECEIVER,
+    BED_TYPE_TITAN_ENSO: TITAN_RECEIVER,
     BED_TYPE_SOFLIER: Receiver(
         "Soflier", ("base-", "smb-"), CONF_SOFLIER_RECEIVER_CONFIRMED,
         lambda answer, _address: answer is True,

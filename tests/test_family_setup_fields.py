@@ -600,6 +600,7 @@ async def test_the_quiet_bed_types_are_those_whose_controller_reads_positions(ha
             const.BED_TYPE_DYNASTY_BASE_A,
             const.BED_TYPE_MOVITA,
             const.BED_TYPE_JD_JINGZAO,
+            const.BED_TYPE_TITAN_ENSO,
         ):
             # These inherit Keeson's no-op; none of their layouts reports positions.
             assert type(controller).read_positions is KeesonController.read_positions
