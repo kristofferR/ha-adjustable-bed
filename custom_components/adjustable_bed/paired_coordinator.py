@@ -57,6 +57,7 @@ from .command_target import (
     require_single_command_target,
 )
 from .const import (
+    BED_TYPE_EASY_REST,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
@@ -611,20 +612,45 @@ class PairedBedCoordinator:
         command_targets = capture_command_targets(child for _, child in targets)
 
         async def stop() -> dict[str, BaseException]:
-            nonlocal targets
-            if not CONTROLLER_GESTURE_RELEASE.get():
-                await self._async_prepare_primary_flags(targets)
             with command_target_scope(command_targets):
-                targets, admitted, errors = self._admit_sequential_stops(targets, ALL_COMMAND_RESOURCES)
-                await self._collect_admitted_stops(admitted, errors)
-                if targets:
-                    async with self._connection_mode_transition_lock:
-                        errors.update(await self._topology.explicit_stop_children(targets))
+                pending, link_stops, errors = self._admit_easy_rest_stops(targets, ALL_COMMAND_RESOURCES)
+            try:
+                if not CONTROLLER_GESTURE_RELEASE.get():
+                    await self._async_prepare_primary_flags(pending)
+                with command_target_scope(command_targets):
+                    pending, admitted, failures = self._admit_sequential_stops(pending, ALL_COMMAND_RESOURCES)
+                    errors.update(failures)
+                    await self._collect_admitted_stops(admitted, errors)
+                    if pending:
+                        async with self._connection_mode_transition_lock:
+                            errors.update(await self._topology.explicit_stop_children(pending))
+            finally:
+                await self._collect_admitted_stops(link_stops, errors)
             return errors
 
         errors = await settled(stop(), eager_start=True)
         if errors:
             raise PairedSideError("stop", errors)
+
+    def _admit_easy_rest_stops(
+        self, targets: list[PairTarget], resources: Collection[str]
+    ) -> tuple[list[PairTarget], dict[str, asyncio.Task[None]], dict[str, BaseException]]:
+        """Bind Easy Rest STOPs to the receiver session before any pair wait."""
+        remaining: list[PairTarget] = []
+        tasks: dict[str, asyncio.Task[None]] = {}
+        errors: dict[str, BaseException] = {}
+        for side, child in targets:
+            if isinstance(child, SingleAddressSideCoordinator) or child.bed_type != BED_TYPE_EASY_REST:
+                remaining.append((side, child))
+                continue
+            try:
+                if child.is_connected:
+                    tasks[side] = child.admit_stop_command(current_link_only=True, resources=resources)
+                else:
+                    child.request_command_cancel(resources=resources)
+            except Exception as err:
+                errors[side] = err
+        return remaining, tasks, errors
 
     def _admit_sequential_stops(
         self, targets: list[PairTarget], resources: Collection[str]
@@ -741,17 +767,22 @@ class PairedBedCoordinator:
         command_targets = capture_command_targets(child for _, child in targets)
 
         async def stop() -> dict[str, BaseException]:
-            nonlocal targets
-            if not CONTROLLER_GESTURE_RELEASE.get():
-                await self._async_prepare_primary_flags(targets)
             with command_target_scope(command_targets):
-                targets, admitted, errors = self._admit_sequential_stops(targets, scope)
-                if active_stop is not None:
-                    errors.update(await active_stop[1])
-                await self._collect_admitted_stops(admitted, errors)
-                if targets:
-                    async with self._connection_mode_transition_lock:
-                        errors.update(await self._topology.stop_motor(targets, stop_fn, resource))
+                pending, link_stops, errors = self._admit_easy_rest_stops(targets, scope)
+            try:
+                if not CONTROLLER_GESTURE_RELEASE.get():
+                    await self._async_prepare_primary_flags(pending)
+                with command_target_scope(command_targets):
+                    pending, admitted, failures = self._admit_sequential_stops(pending, scope)
+                    errors.update(failures)
+                    if active_stop is not None:
+                        errors.update(await active_stop[1])
+                    await self._collect_admitted_stops(admitted, errors)
+                    if pending:
+                        async with self._connection_mode_transition_lock:
+                            errors.update(await self._topology.stop_motor(pending, stop_fn, resource))
+            finally:
+                await self._collect_admitted_stops(link_stops, errors)
             return errors
 
         errors = await settled(stop(), eager_start=True)
