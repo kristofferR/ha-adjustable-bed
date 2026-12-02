@@ -146,6 +146,7 @@ from .const import (
     BED_TYPE_SERTA_MP_REMOTE,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
+    BED_TYPE_SHUS,
     BED_TYPE_SILVERMOTION,
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
@@ -193,6 +194,7 @@ from .const import (
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_ERGOMOTION,
     KEESON_VARIANT_SINO,
+    OKIN_GATEWAY_APP_TYPES,
     ORE_COMFORT_BED_VARIANTS,
     ORE_GATT_ROUTED_VARIANTS,
     ORTHO_APP_BED_TYPES,
@@ -230,6 +232,8 @@ class BedTraits:
     cancellation_only_stop: bool = False
     # A bounded card press has a generation-scoped release.
     scoped_hold_release: bool = False
+    # Queue each command when a replacement could discard an unrelated action.
+    queue_conflicting_commands: bool = False
     # Controls keep state in the connection-scoped controller, so a new entry
     # keeps the link between commands by default.
     connection_scoped_state: bool = False
@@ -326,6 +330,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_AMADA: _NO_ANGLES_SCOPED,
     BED_TYPE_N32_MOTION_BED: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_SHUDA: replace(_NO_ANGLES, owns_device_info_reads=True, connection_timeout=5),
+    BED_TYPE_SHUS: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        allow_position_estimates=False, single_command_target=True, queue_conflicting_commands=True,
+    ),
     BED_TYPE_RESIDENT: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "mattresspoint": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleeptime": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
@@ -542,6 +550,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "progressive_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     BED_TYPE_DREAMOTION_SMART: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, cancellation_only_stop=True),
     BED_TYPE_VINDO: replace(_NO_ANGLES, owns_device_info_reads=True),
+    **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True,
+    )),
     BED_TYPE_HASTENS: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,

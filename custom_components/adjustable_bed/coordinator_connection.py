@@ -84,6 +84,7 @@ from .const import (
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
     BED_TYPE_REVERIE_PAIRLINK,
+    BED_TYPE_SHUS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
@@ -98,6 +99,7 @@ from .const import (
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
     OKIMAT_SERVICE_UUID,
+    OKIN_GATEWAY_APP_TYPES,
     PAIRLINK_ROLE_PERIPHERAL,
     STRICT_IFLEX_RECEIVER_TYPES,
     VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS,
@@ -1297,6 +1299,7 @@ class CoordinatorConnectionMixin:
                     disable_cache = receiver is not None or bed_requires_pairing or self._bed_type in (
                         "topcare",
                         BED_TYPE_ATLAS_LIFT,
+                        BED_TYPE_SHUS,
                         *VERIFIED_A8RM_APPS,
                         BED_TYPE_BEYOSA,
                         BED_TYPE_COMFORT_BED,
@@ -1308,6 +1311,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
                         BED_TYPE_HILDING_ANDERS,
+                        *OKIN_GATEWAY_APP_TYPES,
                         BED_TYPE_JD_JINGZAO,
                         *IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
@@ -1411,6 +1415,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_ORTHO_TITAN_10, *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
+                            *OKIN_GATEWAY_APP_TYPES,
                         ):
                             await self._async_refresh_proxy_gatt_client(
                                 device, ble_device_callback, adapter_result.source,

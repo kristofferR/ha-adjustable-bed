@@ -1,0 +1,399 @@
+[
+  {
+    "id": "C7-flat",
+    "inputs": {
+      "builder": "motors",
+      "args": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "expected_bytes": "aa 08 c7 00 00 00 00 14 12"
+  },
+  {
+    "id": "C7-tv",
+    "inputs": {
+      "builder": "motors",
+      "args": [
+        20,
+        9,
+        20,
+        9
+      ]
+    },
+    "expected_bytes": "aa 08 c7 14 09 14 09 14 12"
+  },
+  {
+    "id": "C7-voice-tv",
+    "inputs": {
+      "builder": "motors",
+      "args": [
+        20,
+        10,
+        20,
+        10
+      ]
+    },
+    "expected_bytes": "aa 08 c7 14 0a 14 0a 14 12"
+  },
+  {
+    "id": "C7-split",
+    "inputs": {
+      "builder": "motors",
+      "args": [
+        15,
+        9,
+        6,
+        9
+      ]
+    },
+    "expected_bytes": "aa 08 c7 0f 09 06 09 14 12"
+  },
+  {
+    "id": "C7-signed",
+    "inputs": {
+      "builder": "motors",
+      "args": [
+        3,
+        6,
+        -1,
+        6
+      ]
+    },
+    "expected_bytes": "aa 08 c7 03 06 ff ff ff ff 06 14 12"
+  },
+  {
+    "id": "C4-off",
+    "inputs": {
+      "builder": "heat",
+      "args": [
+        0
+      ]
+    },
+    "expected_bytes": "aa 05 c4 00"
+  },
+  {
+    "id": "C4-five",
+    "inputs": {
+      "builder": "heat",
+      "args": [
+        5
+      ]
+    },
+    "expected_bytes": "aa 05 c4 05"
+  },
+  {
+    "id": "C5-firmness",
+    "inputs": {
+      "builder": "pressure",
+      "args": [
+        40,
+        60
+      ]
+    },
+    "expected_bytes": "aa 06 c5 28 3c"
+  },
+  {
+    "id": "C5-section",
+    "inputs": {
+      "builder": "section_pressure",
+      "args": [
+        40,
+        60,
+        20,
+        15
+      ]
+    },
+    "expected_bytes": "aa 08 c5 28 3c 14 0f"
+  },
+  {
+    "id": "C5-traction",
+    "inputs": {
+      "builder": "section_pressure",
+      "args": [
+        40,
+        60,
+        20,
+        160
+      ]
+    },
+    "expected_bytes": "aa 08 c5 28 3c 14 a0"
+  },
+  {
+    "id": "D8-child",
+    "inputs": {
+      "builder": "mode",
+      "args": [
+        4
+      ]
+    },
+    "expected_bytes": "aa 0a d8 04 00 00 00 00 00"
+  },
+  {
+    "id": "D8-anti-snore",
+    "inputs": {
+      "builder": "mode",
+      "args": [
+        1
+      ]
+    },
+    "expected_bytes": "aa 0a d8 01 00 00 00 00 00"
+  },
+  {
+    "id": "D8-pregnancy",
+    "inputs": {
+      "builder": "mode",
+      "args": [
+        8
+      ]
+    },
+    "expected_bytes": "aa 0a d8 08 00 00 00 00 00"
+  },
+  {
+    "id": "C9-heartbeat",
+    "inputs": {
+      "builder": "heartbeat",
+      "args": []
+    },
+    "expected_bytes": "aa 07 c9 00 00 00 ce"
+  },
+  {
+    "id": "C3-clock",
+    "inputs": {
+      "builder": "clock",
+      "args": [
+        26,
+        12,
+        2,
+        8,
+        9,
+        10
+      ]
+    },
+    "expected_bytes": "aa 10 c3 1a 0c 02 08 09 0a f1 01 00 00 00 01 3d"
+  },
+  {
+    "id": "C8-inflate",
+    "inputs": {
+      "builder": "schedule",
+      "args": [
+        200,
+        8,
+        15,
+        1
+      ]
+    },
+    "expected_bytes": "aa 08 c8 08 0f 01 00 c6"
+  },
+  {
+    "id": "D1-awaken",
+    "inputs": {
+      "builder": "schedule",
+      "args": [
+        209,
+        6,
+        30,
+        31
+      ]
+    },
+    "expected_bytes": "aa 08 d1 06 1e 1f 00 de"
+  },
+  {
+    "id": "D1-disable",
+    "inputs": {
+      "builder": "schedule",
+      "args": [
+        209,
+        6,
+        30,
+        0
+      ]
+    },
+    "expected_bytes": "aa 08 d1 06 1e 00 00 c1"
+  },
+  {
+    "id": "BB31-5",
+    "inputs": {
+      "builder": "receive",
+      "chunks": [
+        "bb 12 31 05 03 07",
+        "09 0a 01 08 0f 01 00 77 06 1e 1f aa"
+      ]
+    },
+    "expected_bytes": "bb 12 31 05 03 07 09 0a 01 08 0f 01 00 77 06 1e 1f aa",
+    "expected_decode": [
+      {
+        "positions": [
+          3,
+          7,
+          9,
+          10
+        ],
+        "mode": 1,
+        "inflation": [
+          8,
+          15,
+          1
+        ],
+        "lift_time": 0,
+        "alarm": [
+          6,
+          30,
+          31
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BB31-1",
+    "inputs": {
+      "builder": "receive",
+      "chunks": [
+        "bb 12 31 01 03 14 1e 19 23 13 1d 00 00 00 00 00 00 ff"
+      ]
+    },
+    "expected_bytes": "bb 12 31 01 03 14 1e 19 23 13 1d 00 00 00 00 00 00 ff",
+    "expected_decode": [
+      {
+        "heat": 3,
+        "pressure_set": [
+          20,
+          30
+        ],
+        "pressure_saved": [
+          25,
+          35
+        ],
+        "pressure_current": [
+          19,
+          29
+        ]
+      }
+    ]
+  },
+  {
+    "id": "BB31-6",
+    "inputs": {
+      "builder": "receive",
+      "chunks": [
+        "bb 0b 31 06 05 0a 14 19 15 16 7e bb 05 24 01 ff bb 05 28 01 00"
+      ]
+    },
+    "expected_bytes": "bb 0b 31 06 05 0a 14 19 15 16 7e bb 05 24 01 ff bb 05 28 01 00",
+    "expected_decode": [
+      {
+        "waist_set": [
+          5,
+          10
+        ],
+        "waist_saved": [
+          20,
+          25
+        ],
+        "waist_current": [
+          21,
+          22
+        ]
+      },
+      {
+        "opcode": 36,
+        "status": 1
+      },
+      {
+        "opcode": 40,
+        "status": 1
+      }
+    ]
+  },
+  {
+    "id": "C7-whole-up",
+    "inputs": {
+      "builder": "motor_cleanup",
+      "action": 1,
+      "layout": "whole",
+      "cached_progress": [
+        57,
+        29
+      ]
+    },
+    "expected_bytes": "aa 08 c7 0b 05 0b 05 14 12"
+  },
+  {
+    "id": "C7-whole-cancel",
+    "inputs": {
+      "builder": "motor_cleanup",
+      "action": 3,
+      "layout": "whole",
+      "cached_progress": [
+        57,
+        29
+      ]
+    },
+    "expected_bytes": "aa 08 c7 0b 05 0b 05 14 12"
+  },
+  {
+    "id": "C7-split-up",
+    "inputs": {
+      "builder": "motor_cleanup",
+      "action": 1,
+      "layout": "split",
+      "cached_progress": [
+        36,
+        47,
+        72
+      ]
+    },
+    "expected_bytes": "aa 08 c7 07 09 0e 09 14 12"
+  },
+  {
+    "id": "C7-split-cancel",
+    "inputs": {
+      "builder": "motor_cleanup",
+      "action": 3,
+      "layout": "split",
+      "cached_progress": [
+        36,
+        47,
+        72
+      ]
+    },
+    "expected_bytes": "aa 08 c7 07 09 0e 09 14 12"
+  },
+  {
+    "id": "C5-voice-left",
+    "inputs": {
+      "builder": "voice_firmness",
+      "selected_side": "left",
+      "preset": 55,
+      "opposite_set_byte": 60,
+      "opposite_current_byte": 34
+    },
+    "expected_bytes": "aa 06 c5 37 3c"
+  },
+  {
+    "id": "C5-voice-right",
+    "inputs": {
+      "builder": "voice_firmness",
+      "selected_side": "right",
+      "preset": 55,
+      "opposite_set_byte": -117,
+      "opposite_current_byte": 42
+    },
+    "expected_bytes": "aa 06 c5 8b 37"
+  },
+  {
+    "id": "C7-odd-nibble",
+    "inputs": {
+      "builder": "motors",
+      "args": [
+        256,
+        2,
+        3,
+        4
+      ]
+    },
+    "expected_bytes": "aa 08 c7 10 00 20 30 41 41"
+  }
+]

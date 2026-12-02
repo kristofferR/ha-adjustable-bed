@@ -509,7 +509,9 @@ async def test_the_final_settings_save_each_beds_angle_sensing(hass, row, disabl
         for attempt in range(4):
             step = result["step_id"]
             followup = _answers(result, attempt)
-            if step == f"{bed_type}_confirm" and bed_type in const.IFLEX_RECEIVER_KEYS:
+            if step == "okin_gateway_confirm" or (
+                step == f"{bed_type}_confirm" and bed_type in const.IFLEX_RECEIVER_KEYS
+            ):
                 followup["confirm"] = True
             result = await getattr(flow, f"async_step_{step}")(followup)
     saved = finished.value.data

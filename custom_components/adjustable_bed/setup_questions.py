@@ -157,6 +157,7 @@ from .const import (
     BED_TYPE_SERENITY,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
+    BED_TYPE_SHUS,
     BED_TYPE_SILVERMOTION,
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
@@ -336,7 +337,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons
+from .profiles import emons, okin_gateway_apps
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -2848,6 +2849,12 @@ def _onlysnore_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return {model: model for model in MODELS}
 
 
+def _shus_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.shus import LAYOUTS
+
+    return dict(LAYOUTS)
+
+
 def _onlysnore_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -3433,6 +3440,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         questions=(Question(CONF_PRODUCT_TYPE, _onlysnore_models, "unKnow", searchable=True),),
         seed=_onlysnore_seed,
+    ),
+    BED_TYPE_SHUS: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,  # Compatibility field; SHUS exposes no lift motors.
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+            CONF_PROTOCOL_VARIANT: "auto",
+        },
+        questions=(Question(CONF_PRODUCT_TYPE, _shus_layouts),),
+        imports=("profiles.shus",),
     ),
     "smart_sleep": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
@@ -4867,6 +4886,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda data: {CONF_MOTOR_COUNT: 2 if data.get(CONF_PROTOCOL_VARIANT) == "m2" else 3},
         validate=_emons_errors,
     ),
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: SET_BY_PROFILE,
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: okin_gateway_apps.REFRESH_MS,
+            },
+            questions=(Question(CONF_PROTOCOL_VARIANT, okin_gateway_apps.LAYOUT_CHOICES[bed_type]),),
+            derive=lambda data, layouts=app.layouts: {
+                CONF_MOTOR_COUNT: len(layout.motors)
+            } if (layout := layouts.get(data.get(CONF_PROTOCOL_VARIANT))) is not None else {},
+        )
+        for bed_type, app in okin_gateway_apps.PROFILES.items()
+    },
     BED_TYPE_HASTENS: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
         questions=(Question(CONF_PROTOCOL_VARIANT, HASTENS_LAYOUTS),),
