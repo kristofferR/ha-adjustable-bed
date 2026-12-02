@@ -108,8 +108,17 @@ class Okin5ASessionController(Okin7ByteController):
         link = self._live()
         if self._active:
             return
-        await self._write_frame(link, self.profile.wake[0], asyncio.Event(), session_frame=True)
+        await self._activate(link)
+
+    async def _activate(
+        self, link: NusLink, *, require_route: Callable[[], None] | None = None,
+    ) -> None:
+        await self._write_frame(
+            link, self.profile.wake[0], asyncio.Event(), session_frame=True, on_submit=require_route,
+        )
         self._live(link)
+        if require_route is not None:
+            require_route()
         self._active = True
 
     async def async_prepare_disconnect(self, client: BleakClient) -> None:

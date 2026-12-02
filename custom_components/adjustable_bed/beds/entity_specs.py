@@ -37,6 +37,9 @@ class ControllerButtonSpec:
     # The parent of a separate-address pair offers the action when both sides
     # have it. False keeps it per side, where evidence rules out a Both press.
     combine_sides: bool = field(default=True, kw_only=True)
+    # A paired parent can dispatch one command for both links even when the
+    # individual devices use a light or switch for the same action.
+    combined_only: bool = field(default=False, kw_only=True)
     # Untimed movement without a hold still invalidates travel-time estimates.
     invalidates_position: bool = field(default=False, kw_only=True)
     # Cancel held admission; only the held task owns its protocol release frame.

@@ -3766,7 +3766,11 @@ async def _timed(awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock
 
 async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dict[str, Any]:
     """Replay the coordinator's post-connect hooks and record any handshake traffic."""
-    from custom_components.adjustable_bed.const import IFLEX_RECEIVER_KEYS, ORTHO_APP_BED_TYPES
+    from custom_components.adjustable_bed.const import (
+        BED_TYPE_POWER_BOB_ULTRA,
+        IFLEX_RECEIVER_KEYS,
+        ORTHO_APP_BED_TYPES,
+    )
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
     async def hooks() -> None:
@@ -3959,7 +3963,26 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 time=advertisement_time_marker(),
                 raw=bytes((len(name) + 1, 9)) + name,
             )
-            with patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info):
+            with contextlib.ExitStack() as stack:
+                if bed_type == BED_TYPE_POWER_BOB_ULTRA:
+                    scanner = SimpleNamespace(
+                        source=info.source,
+                        connectable=True,
+                        serialize_discovered_devices=lambda: SimpleNamespace(
+                            discovered_device_advertisement_datas={info.address: (info, info)},
+                            discovered_device_raw={info.address: info.raw},
+                            discovered_device_timestamps={info.address: info.time},
+                        ),
+                    )
+                    session.client._connected_scanner = scanner
+                    stack.enter_context(patch(
+                        "homeassistant.components.bluetooth.async_scanner_by_source",
+                        return_value=scanner,
+                    ))
+                else:
+                    stack.enter_context(patch(
+                        "homeassistant.components.bluetooth.async_last_service_info", return_value=info,
+                    ))
                 await controller.async_on_connect(session)
             return
         if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion"}:

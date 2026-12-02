@@ -505,6 +505,16 @@
         "description": "Confirm that {app} controls the receiver at {address} and that its app layout is {layout}.",
         "data": {"confirm": "I use this app and layout with this receiver"}
       },
+      "power_bob_ultra_confirm": {
+        "title": "Confirm your Power Bob Ultra receiver",
+        "description": "Confirm that the **Power Bob Ultra** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
+        "data": {"confirm": "I confirmed this address in the Power Bob Ultra app"}
+      },
+      "retry_power_bob_ultra_receiver": {
+        "title": "Verify your Power Bob Ultra receiver",
+        "description": "The Bluetooth adapter needs a recent packet with a complete iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
+        "data": {"action": "What would you like to do?"}
+      },
       "hastens_confirm": {
         "title": "Confirm your Hästens receiver",
         "description": "Use this setup only for the receiver at `{address}` that you already control with **Hästens remote 2.0** using the **{model}** layout. Confirm that the app's head, foot and combined controls move the intended sections on this receiver.",
@@ -1051,6 +1061,7 @@
       "rize_clarity_ii_receiver": "Home Assistant could not verify the selected Rize Clarity II receiver.",
       "jerome_c3_receiver": "Home Assistant could not verify the selected Jerome's C3 receiver.",
       "okin_gateway_receiver": "Home Assistant could not verify the receiver's address and Bluetooth control channels.",
+      "power_bob_ultra_receiver": "Home Assistant could not verify the selected Power Bob Ultra receiver.",
       "hastens_receiver_mismatch": "Home Assistant could not verify the selected Hästens receiver. Check its Bluetooth address and the exact model shown in the app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
@@ -1073,6 +1084,7 @@
       "rize_clarity_ii_confirm": "Confirm that this is the address of the receiver you control with the Rize Clarity II app.",
       "jerome_c3_confirm": "Confirm that this is the address of the receiver you control with the Jerome's C3 app.",
       "okin_gateway_confirmation_required": "Confirm that the selected app and layout control this receiver.",
+      "power_bob_ultra_confirm": "Confirm that this is the address of the receiver you control with the Power Bob Ultra app.",
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
       "emons_model_required": "Select the model shown in the Emons app.",
       "emons_address_confirmation": "Enter the selected Bluetooth address to confirm that the Emons app controls this bed.",
@@ -14069,6 +14081,12 @@
     "okin_gateway_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
     "okin_gateway_release_pending": {"message": "Stop the bed before sending another command."},
     "okin_gateway_save_locked": {"message": "The receiver reported the app's lock indicator. Clear it in the app before saving."},
+    "power_bob_ultra_native_backend": {
+      "message": "Power Bob Ultra cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
+    },
+    "power_bob_ultra_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Power Bob Ultra receiver."},
+    "power_bob_ultra_hold_control": {"message": "Choose a head or foot movement or massage intensity hold."},
+    "power_bob_ultra_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
     "hastens_receiver_mismatch": {"message": "Home Assistant could not verify this receiver's address, exact Hästens model and Bluetooth control channels."},
     "hastens_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "hastens_motor_only": {"message": "Choose a head, foot or combined movement control."},
