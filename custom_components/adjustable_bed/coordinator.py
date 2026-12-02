@@ -94,6 +94,7 @@ from .const import (
     BED_TYPE_LINAK,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
+    BED_TYPE_MATTRESS1ST,
     BED_TYPE_MOTOSLEEP,
     BED_TYPE_MOVITA,
     BED_TYPE_OCTO,
@@ -633,6 +634,7 @@ class AdjustableBedCoordinator(
         self._connection_success_count: int = 0
         self._last_connection_attempt: datetime | None = None
         self._last_connection_error: str | None = None
+        self._last_mattress1st_admission_error: BedNotConnectedError | None = None
         # Wait before the next recovery of a bed that asks for one; it grows
         # while the bed stays away.
         self._recovery_retry_delay = _AUTO_RECONNECT_DELAY_SECONDS
@@ -2033,6 +2035,14 @@ class AdjustableBedCoordinator(
             if isinstance(controller, MovitaController):
                 admitted_movita_stop = controller.capture_stop()
 
+        mattress1st = self._bed_type == BED_TYPE_MATTRESS1ST
+        admitted_mattress1st_stop = None
+        if mattress1st and self.is_connected:
+            from .beds.reverie.mattress1st import Mattress1stController
+
+            if isinstance(controller, Mattress1stController):
+                admitted_mattress1st_stop = controller.capture_stop()
+
         async def stop_current_session(context: CommandContext) -> None:
             if self._bed_type == BED_TYPE_MOVITA:
                 for owner in context.preempted_contexts:
@@ -2069,7 +2079,14 @@ class AdjustableBedCoordinator(
 
         async def stop_operation(context: CommandContext) -> None:
             with command_target_scope(targets):
-                if session_bound_abort or (cancellation_only and original_stop is not None):
+                if mattress1st:
+                    from .beds.reverie.mattress1st import require_stop_on_origin
+
+                    stop = require_stop_on_origin(context, admitted_mattress1st_stop)
+                    async with self._command_lock:
+                        with bluetooth_errors_translated():
+                            await stop()
+                elif session_bound_abort or (cancellation_only and original_stop is not None):
                     # The admitted controller owns release, including a no-op
                     # before its first write.
                     async with self._command_lock:
@@ -2133,6 +2150,8 @@ class AdjustableBedCoordinator(
 
     def _not_connected_error(self) -> BedNotConnectedError:
         """Return the specific reason the bed could not be reached when known."""
+        if self._bed_type == BED_TYPE_MATTRESS1ST and self._last_mattress1st_admission_error is not None:
+            return self._last_mattress1st_admission_error
         if self._last_connection_error_type == BedGattAccessDeniedError.__name__:
             return BedGattAccessDeniedError()
         if self._last_connection_error_type == ComfortBaseManagementBackendError.__name__:
@@ -2718,7 +2737,7 @@ class AdjustableBedCoordinator(
         runs ``stop_fn`` as an ordinary command runs it. With
         ``require_current_link``, STOP is bound to the link present at admission.
         """
-        if self._bed_type == BED_TYPE_MOVITA:
+        if self._bed_type in (BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA):
             await self.async_stop_command(current_link_only=require_current_link)
             return
         if stream_member and self.stop_stream_member(resource):

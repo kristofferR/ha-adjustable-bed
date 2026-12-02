@@ -153,7 +153,6 @@ from .const import (
     BED_TYPE_ZSERIES,
     CONF_BLE_DEVICE_NAME,
     CONF_DISABLE_ANGLE_SENSING,
-    CONF_FROLI_REMOTE_RECEIVER,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_HASTENS_RECEIVER_ADDRESS,
@@ -177,7 +176,6 @@ from .const import (
     CONF_PROTOCOL_VARIANT,
     CONF_RIZE_CLARITY_II_RECEIVER,
     CONF_RIZE_CONTEMPO_III_RECEIVER,
-    CONF_ROEWA_LEGACY_RECEIVER,
     CONF_SLEEPTRACKER_FOUNDATION,
     CONF_STARCODE_UI_SELECTOR,
     CONF_VIBRADORM_APP_METADATA,
@@ -282,10 +280,10 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "roewa": SideProfile("RÖWA Fernbedienung", variant_owned=True),
     BED_TYPE_FROLI_REMOTE: SideProfile(
-        "Froli remote 1.0", frozenset({CONF_FROLI_REMOTE_RECEIVER}), variant_owned=True,
+        "Froli remote 1.0", variant_owned=True,
     ),
     BED_TYPE_ROEWA_LEGACY: SideProfile(
-        "RÖWA remote 1.0", frozenset({CONF_ROEWA_LEGACY_RECEIVER}), variant_owned=True,
+        "RÖWA remote 1.0", variant_owned=True,
     ),
     "avek": SideProfile("AVEK Ergo System"),
     "active_sleep": SideProfile("Active Sleep"),

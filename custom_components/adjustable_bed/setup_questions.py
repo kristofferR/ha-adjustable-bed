@@ -119,6 +119,7 @@ from .const import (
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
+    BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -240,6 +241,7 @@ from .const import (
     CONF_MALOUF_APP_TRANSPORT,
     CONF_MALOUF_LAYOUT,
     CONF_MALOUF_MEMORY_SLOTS,
+    CONF_MATTRESS1ST_CONFIRMED_ADDRESS,
     CONF_MOTION_BED_MOVEMENT,
     CONF_MOTION_BED_PRESET,
     CONF_MOTION_BED_RESTORED,
@@ -461,6 +463,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_GARDAFLEX: GENERIC_FIELDS,
     BED_TYPE_SHERWOOD: GENERIC_FIELDS,
     BED_TYPE_SMARTREST: GENERIC_FIELDS,
+    BED_TYPE_MATTRESS1ST: GENERIC_FIELDS,
     "hush_sleep_mm": GENERIC_FIELDS,
     "hush_sleep_sxb": GENERIC_FIELDS,
     BED_TYPE_RESTONIC: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -824,6 +827,14 @@ def _jiecang_title(data: Mapping[str, Any]) -> str:
     from .const import JIECANG_APP_PROFILES
 
     return JIECANG_APP_PROFILES.get(data.get(CONF_JIECANG_APP_PROFILE, ""), "Jiecang app")
+
+
+def _mattress1st_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.mattress1st import confirmed_address
+
+    if confirmed_address(data, data.get(CONF_ADDRESS)):
+        return {}
+    return {CONF_MATTRESS1ST_CONFIRMED_ADDRESS: "mattress1st_address_confirmation"}
 
 
 def _emons_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -4116,6 +4127,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         derive=_movita_settings,
         imports=("profiles.movita",),
+    ),
+    BED_TYPE_MATTRESS1ST: _asking(
+        BED_TYPE_MATTRESS1ST,
+        questions=(Question(CONF_MATTRESS1ST_CONFIRMED_ADDRESS, text=True),),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        validate=_mattress1st_errors,
+        imports=("profiles.mattress1st",),
     ),
     BED_TYPE_GARDAFLEX: _address_qualified_keeson(
         BED_TYPE_GARDAFLEX, CONF_GARDAFLEX_CONFIRMED_ADDRESS,

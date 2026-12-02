@@ -78,6 +78,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LIMOSS_REMOTE,
+    BED_TYPE_MATTRESS1ST,
     BED_TYPE_MPE_V2,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
@@ -751,7 +752,7 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[self._bed_type])
         source = client_source(client)
         check_cache_features = self._bed_type in (
-            BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS, BED_TYPE_ORTHO_TITAN_10,
+            BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS, BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10,
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
         strict = receiver is not None and receiver.strict_path
@@ -785,6 +786,10 @@ class CoordinatorConnectionMixin:
             ble_device_callback=ble_device_callback,
             use_services_cache=False,
         )
+        if self._bed_type == BED_TYPE_MATTRESS1ST:
+            from .beds.reverie.mattress1st import require_selected_route
+
+            require_selected_route(refreshed, source)
         if check_cache_features or strict_iflex or strict:
             require_fresh_proxy_reconnect(refreshed, client, source)
         elif (
@@ -808,6 +813,7 @@ class CoordinatorConnectionMixin:
             EmonsManagementBackendError.__name__, HildingAndersResponseBackendError.__name__,
         ):
             self._last_connection_error = self._last_connection_error_type = None
+        self._last_mattress1st_admission_error = None
         with command_frames_not_counted():
             return await self._async_connect_link_locked(reset_timer)
 
@@ -1315,6 +1321,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_HILDING_ANDERS,
                         *OKIN_GATEWAY_APP_TYPES,
                         BED_TYPE_JD_JINGZAO,
+                        BED_TYPE_MATTRESS1ST,
                         *IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
                         BED_TYPE_DUROFLEX_WAVE,
@@ -1370,6 +1377,14 @@ class CoordinatorConnectionMixin:
 
                                 require_selection(self.entry.data, self._address)
                                 require_peer(self._address, device.address)
+                            if self._bed_type == BED_TYPE_MATTRESS1ST:
+                                await async_import_modules(self.hass, "beds.reverie.mattress1st")
+                                from .beds.reverie import mattress1st
+
+                                mattress1st.require_confirmation(self.entry.data, self._address)
+                                mattress1st.require_name(self.hass, self._address, adapter_result.source)
+                                if device.address.upper() != self._address.upper():
+                                    raise BedNotConnectedError(mattress1st.RECEIVER_ERROR)
                             if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and (
                                 device.address.casefold() != self._address.casefold()
                             ):
@@ -1404,6 +1419,15 @@ class CoordinatorConnectionMixin:
                             receiver.require_peer(self._client, self._address)
                             if receiver.strict_path:
                                 receiver.require_route(self._client, adapter_result.source)
+                        if self._bed_type == BED_TYPE_MATTRESS1ST:
+                            from .beds.reverie.mattress1st import require_selected_route
+
+                            require_selected_route(self._client, adapter_result.source)
+                            if not self._client.is_connected or self._client.address.upper() != self._address.upper():
+                                raise BedNotConnectedError("mattress1st_receiver")
+                            await self._async_refresh_proxy_gatt_client(
+                                device, ble_device_callback, adapter_result.source,
+                            )
                         if a8rm_app is not None:
                             if self._client.address.upper() != self._address.upper():
                                 raise BedNotConnectedError(a8rm_app.receiver_error)
@@ -1625,6 +1649,7 @@ class CoordinatorConnectionMixin:
                 self._connection_path = async_path_for_source(self.hass, actual_adapter)
                 self._last_connection_error = None
                 self._last_connection_error_type = None
+                self._last_mattress1st_admission_error = None
                 attempt_details["actual_source"] = actual_adapter
 
                 connect_elapsed = time.monotonic() - connect_start
@@ -2163,6 +2188,8 @@ class CoordinatorConnectionMixin:
 
                 # Track connection error for diagnostics (issue #168)
                 self._connecting = False
+                if self._bed_type == BED_TYPE_MATTRESS1ST and isinstance(err, BedNotConnectedError):
+                    self._last_mattress1st_admission_error = err
                 self._last_connection_error = str(err)
                 self._last_connection_error_type = type(err).__name__
 
