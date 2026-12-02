@@ -109,6 +109,7 @@ from .const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT,
+    BED_TYPE_SHUS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SOLACE,
@@ -2095,10 +2096,13 @@ class AdjustableBedCoordinator(
                         await self._async_fence_refresh_stop(lambda: stop_current_session(context))
                 elif cancellation_only and not self.reconnect_for_explicit_stop:
                     await self._async_fence_refresh_stop(lambda: stop_current_session(context))
-                elif self._bed_type == BED_TYPE_AMBIENT:
+                elif self._bed_type in (BED_TYPE_AMBIENT, BED_TYPE_SHUS):
                     # Settle an admitted write without opening a link for STOP.
                     async with self._command_lock:
-                        raise invalid("ambient_stop_unavailable")
+                        raise invalid(
+                            "shus_motion_unavailable" if self._bed_type == BED_TYPE_SHUS
+                            else "ambient_stop_unavailable"
+                        )
                 elif original_stop is not None:
                     await self._async_send_stop_command(original_stop)
                 elif current_link_only or cleanup is not None:
@@ -3040,7 +3044,11 @@ class AdjustableBedCoordinator(
         controller = self.capability_controller
         shared_timer = controller is not None and controller.commands_share_timer is True
         inspection = kind is CommandKind.INSPECTION
-        cancel_running = False if inspection else cancel_running or shared_timer
+        cancel_running = (
+            not inspection
+            and (cancel_running or shared_timer)
+            and not bed_traits(self._bed_type).queue_conflicting_commands
+        )
         if (
             kind is not CommandKind.SAFETY
             and cancel_running

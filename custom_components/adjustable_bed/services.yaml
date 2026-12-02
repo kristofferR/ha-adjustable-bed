@@ -5379,3 +5379,67 @@ vibradorm_set_mood_color:
       required: true
       selector:
         color_rgb: {}
+
+shus_set_inflation:
+  name: Set automatic inflation (SHUS)
+  description: Set or turn off the receiver's repeating inflation schedule.
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    enabled:
+      required: true
+      selector:
+        boolean:
+    hour:
+      selector:
+        number:
+          min: 0
+          max: 23
+          mode: box
+    minute:
+      selector:
+        number:
+          min: 0
+          max: 59
+          mode: box
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+
+shus_run_firmness_gauge:
+  name: Run firmness gauge (SHUS)
+  description: Run the feedback-driven firmness sequence on one side of a ONE layout mattress.
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    mattress_side:
+      required: true
+      selector:
+        select:
+          options: [left, right]
+    level:
+      required: true
+      selector:
+        number:
+          min: 30
+          max: 85
+          step: 5
+          mode: box
+
+shus_cancel_firmness_gauge:
+  name: Cancel firmness gauge (SHUS)
+  description: Cancel the remaining steps of the active firmness gauge.
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
