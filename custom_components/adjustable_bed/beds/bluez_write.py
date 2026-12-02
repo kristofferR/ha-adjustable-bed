@@ -36,6 +36,7 @@ async def write_bluez_with_admission(
     response: bool,
     admit: Callable[[], None],
     on_submit: Callable[[], None] | None,
+    on_rejected: Callable[[], None] | None = None,
 ) -> None:
     """Settle each WriteValue before retrying a rejected attempt under admission."""
     from bleak.backends.bluezdbus import defs
@@ -65,6 +66,8 @@ async def write_bluez_with_admission(
             assert_gatt_reply(reply)
             return
         # BlueZ rejected this call. Check admission again before the next poll.
+        if on_rejected is not None:
+            on_rejected()
         admit()
         await asyncio.sleep(0.01)
     note_frame_skipped()

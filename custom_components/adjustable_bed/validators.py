@@ -36,6 +36,7 @@ from .const import (
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_GALAXY,
@@ -125,6 +126,7 @@ from .profiles.comfort_enhancement3 import CHOICES as APEX_CHOICES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
 from .profiles.dunlopillo import CHOICES as DUNLOPILLO_CHOICES
 from .profiles.dynasty_base_a import CHOICES as DYNASTY_BASE_A_CHOICES
+from .profiles.emons import MODELS as EMONS_MODELS
 from .profiles.enso2 import LAYOUT_CHOICES as ENSO2_LAYOUT_CHOICES
 from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
@@ -207,6 +209,7 @@ MLINE_PROTOCOL_LABELS: Final = {
 # Single source of truth for bed types with variants
 VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_HASTENS: dict(HASTENS_LAYOUTS),
+    BED_TYPE_EMONS: dict(EMONS_MODELS),
     "flexx_motion": FLEXX_CHOICES,
     "askona": ASKONA_MODELS,
     "intellibed": {"old": "Old / white remote", "hhc": "HHC / silver remote"},

@@ -73,6 +73,7 @@ from .const import (
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EASY_REST,
     BED_TYPE_ELECTROBED,
+    BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE,
@@ -193,6 +194,7 @@ from .const import (
     CONF_BLE_DEVICE_NAME,
     CONF_CB24_BED_SELECTION,
     CONF_DISABLE_ANGLE_SENSING,
+    CONF_EMONS_CONFIRMED_ADDRESS,
     CONF_ENSO2_PROPERTY_FALLBACK,
     CONF_ERGO_WELLNESS_BED_ID,
     CONF_ERGO_WELLNESS_TIMED_MODES,
@@ -316,6 +318,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
+from .profiles import emons
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -797,6 +800,16 @@ def _jiecang_title(data: Mapping[str, Any]) -> str:
     from .const import JIECANG_APP_PROFILES
 
     return JIECANG_APP_PROFILES.get(data.get(CONF_JIECANG_APP_PROFILE, ""), "Jiecang app")
+
+
+def _emons_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    errors = {}
+    if data.get(CONF_PROTOCOL_VARIANT) not in emons.MODELS:
+        errors[CONF_PROTOCOL_VARIANT] = "emons_model_required"
+    address = data.get(CONF_ADDRESS)
+    if not isinstance(address, str) or not emons.confirms_address(data, address):
+        errors[CONF_EMONS_CONFIRMED_ADDRESS] = "emons_address_confirmation"
+    return errors
 
 
 def _gardaflex_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -4688,6 +4701,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_leva_errors, derive=_leva_settings,
         title=lambda _data: "Leva Bed Remote",
         imports=("profiles.leva",),
+    ),
+    BED_TYPE_EMONS: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, emons.MODELS),
+            Question(CONF_EMONS_CONFIRMED_ADDRESS, text=True),
+        ),
+        derive=lambda data: {CONF_MOTOR_COUNT: 2 if data.get(CONF_PROTOCOL_VARIANT) == "m2" else 3},
+        validate=_emons_errors,
     ),
     BED_TYPE_HASTENS: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
