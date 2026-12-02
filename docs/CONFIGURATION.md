@@ -439,6 +439,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Simmons Blue app | `simmons_blue` | 5 | 200 ms |
 | Sleep Assist Pro | `sleep_assist_pro` | 10 | 200 ms |
 | Sleeptime Australia app (SmartBed205, 402, 404, 405) | `sleeptime` | 4 | 300 ms |
+| Soflier app | `soflier` | 1 | 100 ms |
 | Softide app | `softide` | 3 | 300 ms |
 | Somos / SomosBeds app | `somos` | 10 | 300 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |

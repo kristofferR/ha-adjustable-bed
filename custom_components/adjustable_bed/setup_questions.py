@@ -155,6 +155,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SOFLIER,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
@@ -235,6 +236,7 @@ from .const import (
     CONF_SLEEPTRACKER_SNAPSHOT_SIDE,
     CONF_SLEEPTRACKER_UNIT,
     CONF_SLEEPYS_ELITE_SELECTOR,
+    CONF_SOFLIER_RECEIVER_CONFIRMED,
     CONF_STARCODE_COMMAND_SELECTOR,
     CONF_STARCODE_LIFT_ENTRIES,
     CONF_STARCODE_M1X12_PROFILE,
@@ -420,6 +422,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "suta_king_koil": GENERIC_FIELDS,
     "agingplace": GENERIC_FIELDS,
     "ergo_wellness": GENERIC_FIELDS,
+    BED_TYPE_SOFLIER: GENERIC_FIELDS,
     "hush_sleep_mm": GENERIC_FIELDS,
     "hush_sleep_sxb": GENERIC_FIELDS,
     BED_TYPE_RESTONIC: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -3878,6 +3881,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         derive=_movita_settings,
         imports=("profiles.movita",),
+    ),
+    BED_TYPE_SOFLIER: _asking(
+        BED_TYPE_SOFLIER,
+        questions=(Question(CONF_SOFLIER_RECEIVER_CONFIRMED, default=False),),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        validate=lambda data: (
+            {} if data.get(CONF_SOFLIER_RECEIVER_CONFIRMED) is True
+            else {CONF_SOFLIER_RECEIVER_CONFIRMED: "soflier_receiver_confirmation_required"}
+        ),
     ),
     BED_TYPE_SOMOS: _asking(
         BED_TYPE_SOMOS,

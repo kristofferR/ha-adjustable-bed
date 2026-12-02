@@ -75,9 +75,11 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
+    BED_TYPE_SOFLIER,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
     CONF_PAIRLINK_ROLE,
+    CONF_SOFLIER_RECEIVER_CONFIRMED,
     CONF_VIBRADORM_APP_PROFILE,
     CONNECTION_MODE_ALWAYS,
     CONNECTION_MODE_IDLE,
@@ -102,6 +104,7 @@ from .detection import (
 from .diagnostic_payloads import new_connection_attempt_details
 from .errors import BedGattAccessDeniedError
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
+from .profiles import soflier
 from .runtime_data import DomainKey, domain_registry
 from .support_proxy_logs import capture_proxy_logs
 from .unsupported import delete_pairing_required_issue
@@ -1245,6 +1248,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_MPE_V2,
                         BED_TYPE_ORTHO_TITAN,
+                        BED_TYPE_SOFLIER,
                     )
                     onboarding_deadline = (
                         asyncio.get_running_loop().time() + (
@@ -1264,6 +1268,11 @@ class CoordinatorConnectionMixin:
                     try:
                         await self._async_cancel_furnimove_bond_request()
                         async with asyncio.timeout_at(connection_deadline):
+                            strict_soflier = self._bed_type == BED_TYPE_SOFLIER
+                            if strict_soflier:
+                                if self.entry.data.get(CONF_SOFLIER_RECEIVER_CONFIRMED) is not True:
+                                    raise BleakError("Soflier owner confirmation is required")
+                                soflier.require_candidate(self.hass, self._address)
                             self._client = await establish_connection(
                                 BleakClient,
                                 device,
@@ -1278,8 +1287,12 @@ class CoordinatorConnectionMixin:
                                 pair=use_pairing and not pair_after_service_discovery,
                                 use_services_cache=not disable_cache,
                             )
-                        if self._bed_type == BED_TYPE_MPE_V2:
+                        if strict_soflier:
+                            soflier.require_peer(self._client, self._address)
+                        if self._bed_type in (BED_TYPE_MPE_V2, BED_TYPE_SOFLIER):
                             await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
+                        if strict_soflier:
+                            soflier.require_peer(self._client, self._address)
                         attempt_details["link_up"] = True
                         self._start_furnimove_bond_request(device)
                         if self._bed_type == BED_TYPE_VIBRADORM_APP:
@@ -1519,6 +1532,8 @@ class CoordinatorConnectionMixin:
                     BED_TYPE_SLEEP_NUMBER,
                     BED_TYPE_JENSEN,
                     BED_TYPE_SLEEPYS_ELITE_APP,
+                    # Its clock is written immediately after role verification.
+                    BED_TYPE_SOFLIER,
                     BED_TYPE_VIBRADORM_APP,
                 }:
                     await asyncio.sleep(self._post_connect_delay)

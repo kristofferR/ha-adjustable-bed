@@ -143,6 +143,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SOFLIER,
     BED_TYPE_SOMOS,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -373,6 +374,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_DUNLOPILLO: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, cancellation_only_stop=True),
     BED_TYPE_JUNASLEEP: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, cancellation_only_stop=True),
     BED_TYPE_MOVITA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
+    BED_TYPE_SOFLIER: replace(
+        _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False, single_command_target=True,
+    ),
     BED_TYPE_SOMOS: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_COMFORTBASE: _NO_ANGLES_SCOPED,
     BED_TYPE_DYNASTY_BASE_A: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),

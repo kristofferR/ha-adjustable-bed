@@ -283,12 +283,15 @@ def async_check_advertisement(
     source: str | None = None,
     max_age: float = MAX_ADVERTISEMENT_AGE_SECONDS,
     seen_after: float | None = None,
+    connectable_only: bool = False,
 ) -> AdvertisementEvidence:
     """Return whether ``address`` has recent, valid connectable advertising.
 
     ``source`` restricts the check to one scanner, so a preferred adapter that
     can no longer hear the bed is reported as not advertising even while another
     proxy still sees it.
+
+    ``connectable_only`` requires a sighting from connectable scanner history.
 
     ``seen_after`` additionally requires a newer scanner timestamp. This is
     useful after BlueZ removes a device object, when otherwise-fresh history
@@ -301,7 +304,7 @@ def async_check_advertisement(
         # stale record cannot hide the live one.
         sighting = _newest_sighting(
             _async_sighting_from_scanner(hass, normalized, source),
-            _async_sighting_from_scanner(
+            None if connectable_only else _async_sighting_from_scanner(
                 hass, normalized, source, connectable=False
             ),
         )
@@ -322,7 +325,7 @@ def async_check_advertisement(
         # that is actively advertising.
         sighting = _newest_sighting(
             _async_sighting(hass, normalized),
-            _async_sighting(hass, normalized, connectable=False),
+            None if connectable_only else _async_sighting(hass, normalized, connectable=False),
         )
         if sighting is None:
             _LOGGER.debug("No advertisement history for %s", address)

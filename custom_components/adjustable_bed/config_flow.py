@@ -260,6 +260,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTRACKER,
+    BED_TYPE_SOFLIER,
     BED_TYPE_SOLACE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M5X5,
@@ -311,6 +312,7 @@ from .const import (
     CONF_READ_POSITIONS,
     CONF_REVERSE_MOTORS,
     CONF_RMCONTROL_PRODUCT,
+    CONF_SOFLIER_RECEIVER_CONFIRMED,
     CONF_STARCODE_LIFT_ENTRIES,
     CONF_STARCODE_M1X12_PROFILE,
     CONF_STARCODE_M5X5_PROFILE,
@@ -435,6 +437,7 @@ from .profile_migration import (
     async_control_changes,
     reconfigure_family,
 )
+from .profiles import soflier
 from .runtime_data import loaded_runtime
 from .setup_operation import (
     BluetoothOperationMixin,
@@ -1452,6 +1455,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         # The layout is BedSense's own question.
         BED_TYPE_BEDSENSE,
         # Each app's own answers.
+        BED_TYPE_SOFLIER,
         BED_TYPE_LANGJUE,
         BED_TYPE_COMFORT_ENHANCEMENT3,
         BED_TYPE_MOTION_BED,
@@ -2510,6 +2514,7 @@ class CapabilityReport:
     flexx_motion_transport_valid: bool | None = None
     langjue_receiver_valid: bool | None = None
     movita_transport_valid: bool | None = None
+    soflier_transport_valid: bool | None = None
     ergoguest_transport_valid: bool | None = None
     mattresspoint_uart_valid: bool | None = None
     sleeptime_uart_valid: bool | None = None
@@ -2860,7 +2865,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_ELECTROBED,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
-            BED_TYPE_MPE_V2, *ORTHO_APP_BED_TYPES,
+            BED_TYPE_MPE_V2, BED_TYPE_SOFLIER, *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
             return True
@@ -6906,7 +6911,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
-            entry_data.get(CONF_BED_TYPE) in (BED_TYPE_ERGO_WELLNESS, BED_TYPE_MOVITA, BED_TYPE_MPE_V2)
+            entry_data.get(CONF_BED_TYPE) in (BED_TYPE_ERGO_WELLNESS, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER)
         ) or (
             entry_data.get(CONF_BED_TYPE) in (BED_TYPE_AMBIENT, "roewa") and self._verification_possible()
         ) or (
@@ -7005,6 +7010,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             starcode_transport_selector=starcode_transport,
             leva_profile=leva_profile,
             ergo_wellness_bed_id=self._pending_entry.get(CONF_ERGO_WELLNESS_BED_ID),
+            soflier_confirmed=self._pending_entry.get(CONF_SOFLIER_RECEIVER_CONFIRMED) is True,
             migration_check=self._migration_probe_check(),
         )
         if report.starcode_transport_selector is not None:
@@ -7029,6 +7035,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOVITA
                 and report.movita_transport_valid is not True
+            )
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SOFLIER
+                and report.soflier_transport_valid is not True
             )
             or report.ergoguest_transport_valid is False
             or (
@@ -7203,6 +7213,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         starcode_transport_selector: str | None = None,
         leva_profile: LevaProfile | None = None,
         ergo_wellness_bed_id: str | None = None,
+        soflier_confirmed: bool = False,
         migration_check: Callable[[BleakClient], None] | None = None,
     ) -> CapabilityReport:
         """Connect once and report device information and Octo PIN acceptance.
@@ -7240,7 +7251,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         has_position_feedback = bed_type_has_position_feedback(bed_type, protocol_variant)
         report = CapabilityReport(position_feedback=has_position_feedback)
-        must_release_client = migration_check is not None or bed_type == BED_TYPE_MPE_V2
+        must_release_client = migration_check is not None or bed_type in (BED_TYPE_MPE_V2, BED_TYPE_SOFLIER)
+        if bed_type == BED_TYPE_SOFLIER:
+            report.soflier_transport_valid = False
         if bed_type == BED_TYPE_STARCODE_ABM5_4:
             report.starcode_transport_selector = starcode_transport_selector
 
@@ -7308,6 +7321,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         try:
             async with async_get_connect_lock(self.hass, address):
                 try:
+                    if bed_type == BED_TYPE_SOFLIER:
+                        if not soflier_confirmed:
+                            raise BleakError("Soflier owner confirmation is required")
+                        soflier.require_candidate(self.hass, address)
                     _report(SetupAction.CONNECTING)
                     client = await establish_connection(
                         BleakClient,
@@ -7322,7 +7339,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                             BED_TYPE_COMFORT_BED, BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE,
-                            BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
+                            BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7348,7 +7365,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.via_proxy = report.actual_path.transport is TransportClass.PROXY
                         if path_reporter is not None:
                             path_reporter(report.actual_path)
-                    if bed_type in (BED_TYPE_MOVITA, BED_TYPE_MPE_V2) and (
+                    if bed_type == BED_TYPE_SOFLIER:
+                        soflier.require_peer(client, address)
+                    if bed_type in (BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER) and (
                         client_uses_esphome_proxy(client) or is_esphome_proxy_path(report.actual_path)
                     ):
                         # ESPHome can reuse an old table regardless of the
@@ -7386,6 +7405,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.connected = bool(client.is_connected)
                         if not report.connected:
                             return report
+                    if bed_type == BED_TYPE_SOFLIER:
+                        _report(SetupAction.DISCOVERING_SERVICES)
+                        soflier.resolve_roles(client, address)
+                        report.writable_count = 1
+                        report.soflier_transport_valid = True
+                        return report
                     _report(SetupAction.DISCOVERING_SERVICES)
                     await discover_services(client, address)
                     if bed_type == BED_TYPE_MPE_V2:
@@ -7759,9 +7784,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
             if migration_check is not None or bed_type in (
-                BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
+                BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL, BED_TYPE_SOFLIER, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
             ):
                 report.connected = False
+            if bed_type == BED_TYPE_SOFLIER:
+                report.soflier_transport_valid = False
             if bed_type == BED_TYPE_ERGO_WELLNESS and (
                 isinstance(err, HomeAssistantError) and err.translation_domain == DOMAIN
             ):
@@ -7885,6 +7912,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.topcare_transport_valid is True
             or report.comfort_bed_transport_valid is True
             or report.flexx_motion_transport_valid is True
+            or report.soflier_transport_valid is True
         ):
             lines.append(await line("check_transport_ok"))
 
@@ -8060,11 +8088,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOVITA
             and (not report.connected or report.movita_transport_valid is not True)
         )
+        soflier_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SOFLIER
+            and (not report.connected or report.soflier_transport_valid is not True)
+        )
         mpe_v2_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MPE_V2
             and (report.mpe_v2_receiver_valid is not True or not report.connected)
         )
-        transport_mismatch = ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or any(valid is False for valid in (
+        transport_mismatch = ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or soflier_unverified or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,
             report.roewa_profile_valid,
@@ -8171,6 +8203,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             step_id = "retry_ergo_wellness"
         elif movita_unverified:
             step_id = "retry_movita_receiver"
+        elif soflier_unverified:
+            step_id = "retry_soflier_receiver"
         return self.async_show_form(
             step_id=step_id,
             data_schema=vol.Schema(schema),
@@ -8194,6 +8228,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Retry the required Movita receiver check, or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_soflier_receiver(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Retry the required Soflier receiver check or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_roomi_receiver(

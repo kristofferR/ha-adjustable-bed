@@ -1752,6 +1752,11 @@ def default_scenario(bed_type: str) -> Scenario:
                         entry_data={"motor_count": 4, "disable_angle_sensing": True,
                                     "motor_pulse_count": 1},
                         replies={"write:e180039b": "a50c0e061ebe0d"})
+    if bed_type == "soflier":
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_SOFLIER_RECEIVER_CONFIRMED: True},
+        )
     if bed_type == "dynasty_base_a":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="40",
                         layout_id="dynasty_base_a:p1",
@@ -3482,7 +3487,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 persist_capability_snapshot=lambda: None,
             ))
             return
-        if controller._coordinator.bed_type in ("softide", *ORTHO_APP_BED_TYPES):
+        if controller._coordinator.bed_type in ("softide", "soflier", *ORTHO_APP_BED_TYPES):
             controller._coordinator.connection_generation += 1
             session = SimpleNamespace(client=controller.client, is_current=lambda: True,
                                       async_start_notify=controller.start_notify)
