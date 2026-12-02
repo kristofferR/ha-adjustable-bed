@@ -7,7 +7,12 @@ from custom_components.adjustable_bed.const import (
     KEESON_BASE_NOTIFY_CHAR_UUID,
     KEESON_BASE_WRITE_CHAR_UUID,
 )
-from custom_components.adjustable_bed.profiles import gardaflex, keeson_qualified, soflier
+from custom_components.adjustable_bed.profiles import (
+    gardaflex,
+    keeson_qualified,
+    smartrest,
+    soflier,
+)
 from scripts.codec_docs._common import _block, _hex, _table
 
 
@@ -55,7 +60,34 @@ def render_gardaflex() -> str:
     )
 
 
+def render_smartrest() -> str:
+    actions = [
+        *((key.replace("_", " ").capitalize(), word) for key, word in smartrest.MOVES.items()),
+        ("Release / STOP", codec.RELEASE),
+        *((label, word) for word, label in smartrest.PRESETS.values()),
+        *((f"Memory {slot}", word) for slot, word in smartrest.MEMORY.items()),
+        *((f"Save Memory {slot}", word) for slot, word in smartrest.SAVE_MEMORY.items()),
+        ("Save Zero gravity", smartrest.SAVE_ZERO_G),
+    ]
+    return _block(
+        _table(
+            ("Role", "Characteristic"),
+            [("Writer", f"`{KEESON_BASE_WRITE_CHAR_UUID}`")],
+        ),
+        _table(
+            ("Control", "Word", "Frame"),
+            [(label, f"`0x{word:08X}`", _hex(codec.frame(word, order="big")))
+             for label, word in actions],
+        ),
+        _table(
+            ("Timing", "Value"),
+            [("Home Assistant movement start deadline", f"{keeson_qualified.TAP_MS} ms")],
+        ),
+    )
+
+
 BLOCKS = [
     ("docs/beds/keeson.md", "keeson-soflier", render_soflier),
     ("docs/beds/keeson.md", "keeson-gardaflex", render_gardaflex),
+    ("docs/beds/keeson.md", "keeson-smartrest", render_smartrest),
 ]

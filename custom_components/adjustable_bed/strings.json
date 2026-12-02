@@ -212,6 +212,21 @@
           "action": "What next"
         }
       },
+      "retry_smartrest_receiver": {
+        "title": "Check the Smartrest Motion Bed receiver",
+        "description": "Wake **{name}** and close Smartrest Motion Bed before trying again. Home Assistant needs a fresh Bluetooth advertisement with a name containing `FWH` and exactly one FFE9 characteristic with one usable write mode.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
+      "retry_smartrest_backend": {
+        "title": "Change the Bluetooth route for Smartrest",
+        "description": "**{name}** needs a different Bluetooth route.\n\n{capabilities}",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_bedtech_receiver": {
         "title": "Check the Bedtech receiver",
         "description": "**{name}** must send its complete Bluetooth name, 200IV2, in a raw advertisement and pass the receiver check. Wake the bed, close its app and try again.\n\n{capabilities}",
@@ -483,6 +498,7 @@
           "mline_child_mode": "Child mode",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
           "agingplace_bed_side": "Sensor side",
@@ -552,6 +568,7 @@
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
@@ -957,6 +974,7 @@
       "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
       "soflier_receiver_confirmation_required": "Confirm that Soflier controls the selected Bluetooth address.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
+      "smartrest_address_confirmation": "Enter the selected Bluetooth address to confirm that Smartrest Motion Bed controls this bed.",
       "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
       "same_device": "Pick two different beds. You chose the same one for both sides.",
       "mismatched_bed_types": "These two beds are different models, so they can't be combined. Keep them as separate beds.",
@@ -1077,6 +1095,7 @@
         "data": {
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "softide_sensors": "Sleep sensor selection",
           "softide_prepare_massage": "Initialize massage frequency before first use",
           "ergosportive_controls": "Controls available on your bed",
@@ -1346,6 +1365,7 @@
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
           "softide_sensors": "Sleep sensor selection",
@@ -1546,6 +1566,7 @@
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
           "softide_sensors": "Sleep sensor selection",
@@ -5273,6 +5294,9 @@
       },
       "ormatek_both": {
         "name": "Head + feet"
+      },
+      "smartrest_all_sections": {
+        "name": "All sections"
       },
       "betterliving2_all_sections": {
         "name": "All sections"
@@ -14397,6 +14421,9 @@
     },
     "ergoguest_gatt": {
       "message": "The selected ErgoGuest receiver did not provide its Bluetooth command channel."
+    },
+    "smartrest_management_backend": {
+      "message": "Smartrest Motion Bed cannot use Home Assistant's HCI management backend. Use a BlueZ adapter or an ESPHome Bluetooth proxy that can refresh its GATT cache, then check again. Home Assistant must also receive a fresh raw Bluetooth advertisement for the bed."
     },
     "bed_gatt_access_denied": {
       "message": "The receiver denied access to its Bluetooth feedback channel."

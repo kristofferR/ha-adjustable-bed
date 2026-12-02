@@ -46,9 +46,7 @@ export function hasHoldLease(motor: MotorEntity, direction: Direction): boolean 
   return !!(motor.timedMove ?? motor.holdLease.motor);
 }
 
-// Whether a press renews its hold instead of repeating finite pulses. Every
-// held control does: without a declared hold the service holds the control as
-// it always has and ends that hold, with its release, once renewals stop.
+// Whether the press uses the hold service instead of repeating finite pulses.
 export function renewsHold(motor: MotorEntity, direction: Direction): boolean {
   return !!(motor.heldControls?.[direction] ?? motor.heldControl) || hasHoldLease(motor, direction);
 }
@@ -630,13 +628,11 @@ export class MotorHold {
   private _leaseHold(motor: MotorEntity, dir: Direction, generation: number): void {
     const lease = { owner: this._leaseOwner, generation };
     // The starting call settles when the hold ends: the lease expired, a STOP
-    // or replacement ended it, or the bed refused it. A refused renewal means
-    // the same. Stop renewing, but keep the captured lease for its eventual release.
-    // A held control without a declared hold
-    // runs the bed's own hold, which has released itself by then: forget the
-    // press, so its release cannot stop a later move.
+    // or replacement ended it, or the bed refused it. Keep the originating
+    // identity for a scoped release. Finite controls retire when they settle.
     const declared = hasHoldLease(motor, dir);
-    this._leasedRelease = declared ? { motor, direction: dir, call: lease } : undefined;
+    const scoped = (motor.heldControls?.[dir] ?? motor.heldControl)?.scopedRelease === true;
+    this._leasedRelease = declared || scoped ? { motor, direction: dir, call: lease } : undefined;
     let live = true;
     const ended = (): void => {
       live = false;
@@ -655,6 +651,7 @@ export class MotorHold {
     const starting = this.actions.lease?.(motor, dir, lease, true);
     if (!starting) return;
     void starting.then(settled, settled);
+    if (scoped) return;
     const renew = (): void => {
       this._renewTimer = undefined;
       // A side Stop of a Both hold blocks repeats but keeps the release owner.

@@ -151,6 +151,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOMOS,
     BED_TYPE_STARCODE_ABM5_4,
@@ -217,6 +218,8 @@ class BedTraits:
     # STOP fences admitted refresh and runs controller cleanup on the current
     # link, without connecting or preparing a replacement link.
     cancellation_only_stop: bool = False
+    # A bounded card press has a generation-scoped release.
+    scoped_hold_release: bool = False
     # Controls keep state in the connection-scoped controller, so a new entry
     # keeps the link between commands by default.
     connection_scoped_state: bool = False
@@ -395,6 +398,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_GARDAFLEX: replace(
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, single_command_target=True,
+    ),
+    BED_TYPE_SMARTREST: replace(
+        _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False, single_command_target=True, scoped_hold_release=True,
     ),
     BED_TYPE_SOMOS: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_COMFORTBASE: _NO_ANGLES_SCOPED,

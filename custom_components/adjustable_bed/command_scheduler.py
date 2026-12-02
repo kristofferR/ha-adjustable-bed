@@ -132,7 +132,7 @@ class HoldLease:
 class HoldWindow:
     """One press's hold of a control, and the route its renewals follow."""
 
-    control: str
+    control: str | None
     generation: int
     deadline: float
     windowed: bool = True
@@ -146,9 +146,16 @@ class HoldWindow:
         """Whether renewals stopped, even before the deadline keeper notices."""
         return self.expired or asyncio.get_running_loop().time() >= self.deadline
 
+    def cancel(self) -> None:
+        """End this press and let its admitted commands release their links."""
+        self.expired = True
+        for context in self.commands:
+            if context.active and not context.cancel_event.is_set():
+                context.request_cancel(CommandOutcome.STOPPED)
+
 
 class HoldWindows:
-    """One bed's presses by (side, owner), kept by the runtime they describe.
+    """One bed's presses keyed by side, owner and generation.
 
     Ended presses are remembered, bounded, so a late renewal of an ended press
     never starts motion again. A reloaded bed gets a new runtime and starts empty.
@@ -158,13 +165,30 @@ class HoldWindows:
     ENDED_KEPT: Final = 64
 
     def __init__(self) -> None:
-        self._presses: OrderedDict[tuple[str, str], HoldWindow] = OrderedDict()
+        self._presses: OrderedDict[tuple[str, str, int], HoldWindow] = OrderedDict()
 
     def get(self, side: str, owner: str) -> HoldWindow | None:
-        return self._presses.get((side, owner))
+        """Return this scope's latest press."""
+        return next(
+            (press for key, press in reversed(self._presses.items()) if key[:2] == (side, owner)),
+            None,
+        )
+
+    def release(self, side: str, owner: str, generation: int) -> None:
+        """Release this generation, including a start still on its way to admission."""
+        if (press := self._presses.get((side, owner, generation))) is not None:
+            if not press.ended:
+                press.cancel()
+            return
+        latest = self.get(side, owner)
+        if latest is None or generation > latest.generation:
+            self.remember(side, owner, HoldWindow(None, generation, 0.0, ended=True))
 
     def remember(self, side: str, owner: str, press: HoldWindow) -> None:
-        key = (side, owner)
+        key = (side, owner, press.generation)
+        for prior, previous in tuple(self._presses.items()):
+            if prior[:2] == key[:2] and prior != key and previous.ended:
+                del self._presses[prior]
         self._presses[key] = press
         self._presses.move_to_end(key)
         ended = [k for k, w in self._presses.items() if w.ended]

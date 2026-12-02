@@ -166,6 +166,12 @@ def advertisement_time_marker() -> float:
     return _monotonic()
 
 
+def has_fresh_advertisement_timestamp(info: bluetooth.BluetoothServiceInfoBleak) -> bool:
+    """Check the timestamp and signal of this packet, independent of other sightings."""
+    age = _coerce_age(info.time)
+    return age is not None and age <= MAX_ADVERTISEMENT_AGE_SECONDS and info.rssi > RSSI_INVALIDATED
+
+
 def has_fresh_complete_local_name(
     info: bluetooth.BluetoothServiceInfoBleak, name: str,
 ) -> bool:
@@ -173,8 +179,7 @@ def has_fresh_complete_local_name(
     raw = getattr(info, "raw", None)
     if not isinstance(raw, bytes) or not info.address or not info.source:
         return False
-    age = _coerce_age(info.time)
-    if age is None or age > MAX_ADVERTISEMENT_AGE_SECONDS or info.rssi <= RSSI_INVALIDATED:
+    if not has_fresh_advertisement_timestamp(info):
         return False
 
     expected = name.encode()

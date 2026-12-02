@@ -67,6 +67,13 @@ class BedGattAccessDeniedError(BedNotConnectedError):
         super().__init__("bed_gatt_access_denied")
 
 
+class SmartrestManagementBackendError(BedNotConnectedError):
+    """The Smartrest profile cannot fence writes from HA's management backend."""
+
+    def __init__(self) -> None:
+        super().__init__("smartrest_management_backend")
+
+
 class BedCommandFailedError(HomeAssistantError, BleakError):
     """A Bluetooth error that ended a command, shown with the integration's wording.
 

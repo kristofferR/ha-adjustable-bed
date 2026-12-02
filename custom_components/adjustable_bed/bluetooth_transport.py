@@ -524,6 +524,13 @@ def client_uses_esphome_proxy(client: Any) -> bool:
     return backend_class is not None and isinstance(getattr(client, "_backend", None), backend_class)
 
 
+def client_uses_hci_management(client: Any) -> bool:
+    """Identify HA's native HCI management backend without loading it."""
+    module = sys.modules.get("habluetooth.client_mgmt")
+    backend_class = getattr(module, "HaMgmtClient", None)
+    return backend_class is not None and isinstance(getattr(client, "_backend", None), backend_class)
+
+
 async def async_clear_proxy_gatt_cache(
     client: Any, path: ConnectionPath | None, *, require_device_clear: bool = False,
 ) -> bool:
