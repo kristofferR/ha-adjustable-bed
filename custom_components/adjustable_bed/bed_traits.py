@@ -184,6 +184,7 @@ from .const import (
     CONNECTION_MODE_ALWAYS,
     CONNECTION_MODE_IDLE,
     CONNECTION_MODE_RELEASE,
+    IFLEX_RECEIVER_KEYS,
     KEESON_LAYOUT_APP_BED_TYPES,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_ERGOMOTION,
@@ -195,7 +196,6 @@ from .const import (
     QPLUS_HEAD_MAX_ANGLE,
     REVERIE_BACK_MAX_ANGLE,
     RICHMAT_MH_BED_TYPES,
-    RIZE_IFLEX_RECEIVER_KEYS,
     SERTA_MP_REMOTE_BACK_MAX_ANGLE,
     SERTA_MP_REMOTE_LEGS_MAX_ANGLE,
     STARCODE_APP_CONNECTION_TIMEOUT_SECONDS,
@@ -474,7 +474,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False,
         cancellation_only_stop=True,
     ),
-    **dict.fromkeys(RIZE_IFLEX_RECEIVER_KEYS, replace(
+    **dict.fromkeys(IFLEX_RECEIVER_KEYS, replace(
         _NO_ANGLES_SCOPED,
         owns_device_info_reads=True,
         single_address_native_both=False,
