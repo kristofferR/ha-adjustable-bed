@@ -1,0 +1,4664 @@
+[
+  {
+    "id": "head-up",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Head up",
+    "inputs": {
+      "kind": "key",
+      "key": "00000001"
+    },
+    "expected_bytes": "e5fe160000000105",
+    "evidence": [
+      "E10",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:354–360"
+    ]
+  },
+  {
+    "id": "head-down",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Head down",
+    "inputs": {
+      "kind": "key",
+      "key": "00000002"
+    },
+    "expected_bytes": "e5fe160000000204",
+    "evidence": [
+      "E10",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:463–469"
+    ]
+  },
+  {
+    "id": "foot-up",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Foot up",
+    "inputs": {
+      "kind": "key",
+      "key": "00000004"
+    },
+    "expected_bytes": "e5fe160000000402",
+    "evidence": [
+      "E10",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:572–578"
+    ]
+  },
+  {
+    "id": "foot-down",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Foot down",
+    "inputs": {
+      "kind": "key",
+      "key": "00000008"
+    },
+    "expected_bytes": "e5fe1600000008fe",
+    "evidence": [
+      "E10",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:681–687"
+    ]
+  },
+  {
+    "id": "alternate-up",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Elevate / unio up",
+    "inputs": {
+      "kind": "key",
+      "key": "00000005"
+    },
+    "expected_bytes": "e5fe160000000501",
+    "evidence": [
+      "E10",
+      "E16",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:962–968"
+    ]
+  },
+  {
+    "id": "alternate-down",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Elevate / unio down",
+    "inputs": {
+      "kind": "key",
+      "key": "0000000a"
+    },
+    "expected_bytes": "e5fe160000000afc",
+    "evidence": [
+      "E10",
+      "E16",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1307–1313"
+    ]
+  },
+  {
+    "id": "motor-release",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Motor button release",
+    "inputs": {
+      "kind": "key",
+      "key": "00000000"
+    },
+    "expected_bytes": "e5fe160000000006",
+    "evidence": [
+      "E10",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:147–153",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:413–419",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:522–528",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:631–637",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:794–800",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1139–1145"
+    ]
+  },
+  {
+    "id": "preset-1",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Zero gravity",
+    "inputs": {
+      "kind": "key",
+      "key": "21000001"
+    },
+    "expected_bytes": "e5fe1621000001e4",
+    "evidence": [
+      "E11",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1452–1458"
+    ]
+  },
+  {
+    "id": "preset-2",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Flat",
+    "inputs": {
+      "kind": "key",
+      "key": "21000002"
+    },
+    "expected_bytes": "e5fe1621000002e3",
+    "evidence": [
+      "E11",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1568–1574"
+    ]
+  },
+  {
+    "id": "preset-3",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Anti-snore",
+    "inputs": {
+      "kind": "key",
+      "key": "21000003"
+    },
+    "expected_bytes": "e5fe1621000003e2",
+    "evidence": [
+      "E11",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1684–1690"
+    ]
+  },
+  {
+    "id": "preset-4",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Memory A recall",
+    "inputs": {
+      "kind": "key",
+      "key": "21000004"
+    },
+    "expected_bytes": "e5fe1621000004e1",
+    "evidence": [
+      "E11",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1818–1824"
+    ]
+  },
+  {
+    "id": "preset-5",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Memory B recall",
+    "inputs": {
+      "kind": "key",
+      "key": "21000006"
+    },
+    "expected_bytes": "e5fe1621000006df",
+    "evidence": [
+      "E11",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1952–1958"
+    ]
+  },
+  {
+    "id": "preset-cancel",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Repeat selected preset to cancel",
+    "inputs": {
+      "kind": "key",
+      "key": "21000000"
+    },
+    "expected_bytes": "e5fe1621000000e5",
+    "evidence": [
+      "E11",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1431–1437",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1547–1553",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1663–1669",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1795–1801",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:1929–1935"
+    ]
+  },
+  {
+    "id": "memory-a-save",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Save memory A",
+    "inputs": {
+      "kind": "key",
+      "key": "21000014"
+    },
+    "expected_bytes": "e5fe1621000014d1",
+    "evidence": [
+      "E11",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$1;->onLongClick(Landroid/view/View;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$1.smali:79–103"
+    ]
+  },
+  {
+    "id": "memory-b-save",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Save memory B",
+    "inputs": {
+      "kind": "key",
+      "key": "21000016"
+    },
+    "expected_bytes": "e5fe1621000016cf",
+    "evidence": [
+      "E11",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$2;->onLongClick(Landroid/view/View;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$2.smali:79–103"
+    ]
+  },
+  {
+    "id": "light-0",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Light off",
+    "inputs": {
+      "kind": "key",
+      "key": "31000000"
+    },
+    "expected_bytes": "e5fe1631000000d5",
+    "evidence": [
+      "E03",
+      "E11",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:2057–2063"
+    ]
+  },
+  {
+    "id": "light-1",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Light on",
+    "inputs": {
+      "kind": "key",
+      "key": "31000001"
+    },
+    "expected_bytes": "e5fe1631000001d4",
+    "evidence": [
+      "E03",
+      "E11",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView1$mTouchListener.smali:2084–2090"
+    ]
+  },
+  {
+    "id": "wave-0",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage wave level 0",
+    "inputs": {
+      "kind": "key",
+      "key": "10000020"
+    },
+    "expected_bytes": "e5fe1610000020d6",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->send()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:321–327",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->sendWave()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:554–560"
+    ]
+  },
+  {
+    "id": "wave-1",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage wave level 1",
+    "inputs": {
+      "kind": "key",
+      "key": "10000021"
+    },
+    "expected_bytes": "e5fe1610000021d5",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->send()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:335–341",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->sendWave()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:568–574"
+    ]
+  },
+  {
+    "id": "wave-2",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage wave level 2",
+    "inputs": {
+      "kind": "key",
+      "key": "10000022"
+    },
+    "expected_bytes": "e5fe1610000022d4",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->send()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:349–355",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->sendWave()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:582–588"
+    ]
+  },
+  {
+    "id": "wave-3",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage wave level 3",
+    "inputs": {
+      "kind": "key",
+      "key": "10000023"
+    },
+    "expected_bytes": "e5fe1610000023d3",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->send()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:363–369",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->sendWave()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:596–602"
+    ]
+  },
+  {
+    "id": "intensity-0",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage intensity 0 / Massage Off",
+    "inputs": {
+      "kind": "key",
+      "key": "10000010"
+    },
+    "expected_bytes": "e5fe1610000010e6",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->send()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:377–383",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->sendInte()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:471–477",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2$mTouchListener.smali:343–349"
+    ]
+  },
+  {
+    "id": "intensity-1",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage intensity 1",
+    "inputs": {
+      "kind": "key",
+      "key": "10000011"
+    },
+    "expected_bytes": "e5fe1610000011e5",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->send()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:391–397",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->sendInte()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:485–491"
+    ]
+  },
+  {
+    "id": "intensity-2",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage intensity 2",
+    "inputs": {
+      "kind": "key",
+      "key": "10000012"
+    },
+    "expected_bytes": "e5fe1610000012e4",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->send()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:405–411",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->sendInte()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:499–505"
+    ]
+  },
+  {
+    "id": "intensity-3",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage intensity 3",
+    "inputs": {
+      "kind": "key",
+      "key": "10000013"
+    },
+    "expected_bytes": "e5fe1610000013e3",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->send()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:419–425",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2;->sendInte()V | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2.smali:513–519"
+    ]
+  },
+  {
+    "id": "timer-10",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage timer 10 min",
+    "inputs": {
+      "kind": "key",
+      "key": "10000030"
+    },
+    "expected_bytes": "e5fe1610000030c6",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2$mTouchListener.smali:1070–1076"
+    ]
+  },
+  {
+    "id": "timer-20",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage timer 20 min",
+    "inputs": {
+      "kind": "key",
+      "key": "10000031"
+    },
+    "expected_bytes": "e5fe1610000031c5",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2$mTouchListener.smali:1219–1225"
+    ]
+  },
+  {
+    "id": "timer-30",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage timer 30 min",
+    "inputs": {
+      "kind": "key",
+      "key": "10000032"
+    },
+    "expected_bytes": "e5fe1610000032c4",
+    "evidence": [
+      "E12",
+      "E09",
+      "classes.dex!Lcom/ore/yorkfeng/comfortbase/Fragment/RemoteView2$mTouchListener;->onTouch(Landroid/view/View;Landroid/view/MotionEvent;)Z | work/smali/smali/com/ore/yorkfeng/comfortbase/Fragment/RemoteView2$mTouchListener.smali:1368–1374"
+    ]
+  },
+  {
+    "id": "massage-on-0-0",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 0,
+      "intensity": 0
+    },
+    "expected_bytes": "e5fe1610000020d6 / e5fe1610000010e6",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-0-1",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 0,
+      "intensity": 1
+    },
+    "expected_bytes": "e5fe1610000020d6 / e5fe1610000011e5",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-0-2",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 0,
+      "intensity": 2
+    },
+    "expected_bytes": "e5fe1610000020d6 / e5fe1610000012e4",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-0-3",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 0,
+      "intensity": 3
+    },
+    "expected_bytes": "e5fe1610000020d6 / e5fe1610000013e3",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-1-0",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 1,
+      "intensity": 0
+    },
+    "expected_bytes": "e5fe1610000021d5 / e5fe1610000010e6",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-1-1",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 1,
+      "intensity": 1
+    },
+    "expected_bytes": "e5fe1610000021d5 / e5fe1610000011e5",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-1-2",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 1,
+      "intensity": 2
+    },
+    "expected_bytes": "e5fe1610000021d5 / e5fe1610000012e4",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-1-3",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 1,
+      "intensity": 3
+    },
+    "expected_bytes": "e5fe1610000021d5 / e5fe1610000013e3",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-2-0",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 2,
+      "intensity": 0
+    },
+    "expected_bytes": "e5fe1610000022d4 / e5fe1610000010e6",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-2-1",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 2,
+      "intensity": 1
+    },
+    "expected_bytes": "e5fe1610000022d4 / e5fe1610000011e5",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-2-2",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 2,
+      "intensity": 2
+    },
+    "expected_bytes": "e5fe1610000022d4 / e5fe1610000012e4",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-2-3",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 2,
+      "intensity": 3
+    },
+    "expected_bytes": "e5fe1610000022d4 / e5fe1610000013e3",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-3-0",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 3,
+      "intensity": 0
+    },
+    "expected_bytes": "e5fe1610000023d3 / e5fe1610000010e6",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-3-1",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 3,
+      "intensity": 1
+    },
+    "expected_bytes": "e5fe1610000023d3 / e5fe1610000011e5",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-3-2",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 3,
+      "intensity": 2
+    },
+    "expected_bytes": "e5fe1610000023d3 / e5fe1610000012e4",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "massage-on-3-3",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Massage On",
+    "inputs": {
+      "kind": "massage_on",
+      "wave": 3,
+      "intensity": 3
+    },
+    "expected_bytes": "e5fe1610000023d3 / e5fe1610000013e3",
+    "evidence": [
+      "E12",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-0-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-0-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-0-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-0-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-0-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-0-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-0-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-0-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-0-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-1-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 1,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-1-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 1,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-1-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 1,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-1-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 1,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-1-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 1,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-1-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 1,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-1-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 1,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-1-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 1,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-1-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 1,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-2-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 2,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-2-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 2,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-2-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 2,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-2-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 2,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-2-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 2,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-2-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 2,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-2-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 2,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-2-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 2,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-2-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 2,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-3-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 3,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-3-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 3,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-3-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 3,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-3-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 3,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-3-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 3,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-3-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 3,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-3-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 3,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906ffffffff71",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-3-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 3,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff046c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-0-3-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 0,
+      "wave": 3,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a111906ffffff066a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-0-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 0,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112030ff0d",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-0-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 0,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061120300408",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-0-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 0,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061120300606",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-0-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 0,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112031ff0c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-0-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 0,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061120310407",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-0-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 0,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061120310605",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-0-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 0,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112032ff0b",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-0-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 0,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061120320406",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-0-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 0,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061120320604",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-1-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 1,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112130ff0c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-1-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 1,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061121300407",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-1-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 1,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061121300605",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-1-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 1,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112131ff0b",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-1-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 1,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061121310406",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-1-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 1,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061121310604",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-1-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 1,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112132ff0a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-1-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 1,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061121320405",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-1-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 1,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061121320603",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-2-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 2,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112230ff0b",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-2-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 2,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061122300406",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-2-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 2,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061122300604",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-2-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 2,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112231ff0a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-2-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 2,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061122310405",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-2-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 2,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061122310603",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-2-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 2,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112232ff09",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-2-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 2,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061122320404",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-2-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 2,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061122320602",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-3-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 3,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112330ff0a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-3-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 3,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061123300405",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-3-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 3,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061123300603",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-3-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 3,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112331ff09",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-3-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 3,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061123310404",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-3-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 3,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061123310602",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-3-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 3,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906112332ff08",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-3-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 3,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061123320403",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-1-3-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 1,
+      "wave": 3,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061123320601",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-0-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 0,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122030ff0c",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-0-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 0,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061220300407",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-0-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 0,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061220300605",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-0-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 0,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122031ff0b",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-0-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 0,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061220310406",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-0-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 0,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061220310604",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-0-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 0,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122032ff0a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-0-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 0,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061220320405",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-0-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 0,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061220320603",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-1-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 1,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122130ff0b",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-1-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 1,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061221300406",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-1-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 1,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061221300604",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-1-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 1,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122131ff0a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-1-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 1,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061221310405",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-1-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 1,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061221310603",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-1-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 1,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122132ff09",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-1-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 1,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061221320404",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-1-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 1,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061221320602",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-2-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 2,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122230ff0a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-2-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 2,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061222300405",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-2-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 2,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061222300603",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-2-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 2,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122231ff09",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-2-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 2,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061222310404",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-2-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 2,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061222310602",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-2-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 2,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122232ff08",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-2-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 2,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061222320403",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-2-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 2,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061222320601",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-3-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 3,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122330ff09",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-3-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 3,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061223300404",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-3-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 3,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061223300602",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-3-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 3,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122331ff08",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-3-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 3,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061223310403",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-3-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 3,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061223310601",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-3-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 3,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906122332ff07",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-3-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 3,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061223320402",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-2-3-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 2,
+      "wave": 3,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061223320600",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-0-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 0,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132030ff0b",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-0-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 0,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061320300406",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-0-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 0,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061320300604",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-0-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 0,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132031ff0a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-0-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 0,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061320310405",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-0-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 0,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061320310603",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-0-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 0,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132032ff09",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-0-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 0,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061320320404",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-0-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 0,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061320320602",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-1-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 1,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132130ff0a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-1-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 1,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061321300405",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-1-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 1,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061321300603",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-1-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 1,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132131ff09",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-1-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 1,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061321310404",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-1-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 1,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061321310602",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-1-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 1,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132132ff08",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-1-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 1,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061321320403",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-1-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 1,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061321320601",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-2-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 2,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132230ff09",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-2-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 2,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061322300404",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-2-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 2,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061322300602",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-2-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 2,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132231ff08",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-2-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 2,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061322310403",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-2-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 2,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061322310601",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-2-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 2,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132232ff07",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-2-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 2,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061322320402",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-2-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 2,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061322320600",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-3-10-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 3,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132330ff08",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-3-10-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 3,
+      "minutes": 10,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061323300403",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-3-10-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 3,
+      "minutes": 10,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061323300601",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-3-20-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 3,
+      "minutes": 20,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132331ff07",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-3-20-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 3,
+      "minutes": 20,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061323310402",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-3-20-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 3,
+      "minutes": 20,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a1119061323310600",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-3-30-none",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 3,
+      "minutes": 30,
+      "wake": null
+    },
+    "expected_bytes": "eafe162a3a111906132332ff06",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-3-30-A",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 3,
+      "minutes": 30,
+      "wake": "A"
+    },
+    "expected_bytes": "eafe162a3a1119061323320401",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-set-3-3-30-B",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Set alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        17,
+        58,
+        42
+      ],
+      "at": [
+        6,
+        25
+      ],
+      "intensity": 3,
+      "wave": 3,
+      "minutes": 30,
+      "wake": "B"
+    },
+    "expected_bytes": "eafe162a3a11190613233206ff",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-cancel-0",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Cancel alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        0,
+        0,
+        0
+      ],
+      "at": null,
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe16000000ffffffffffff07",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  },
+  {
+    "id": "alarm-cancel-1",
+    "protocol": "P1",
+    "fixture_only": true,
+    "action": "Cancel alarm and send current RTC time",
+    "inputs": {
+      "kind": "alarm",
+      "now": [
+        23,
+        59,
+        59
+      ],
+      "at": null,
+      "intensity": 0,
+      "wave": 0,
+      "minutes": 10,
+      "wake": null
+    },
+    "expected_bytes": "eafe163b3b17ffffffffffff7a",
+    "evidence": [
+      "E13",
+      "E09"
+    ]
+  }
+]
