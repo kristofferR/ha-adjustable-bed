@@ -8,6 +8,7 @@ from homeassistant.const import CONF_ADDRESS
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.keeson.movita import MovitaController
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.profiles import movita as profile_data
 from custom_components.adjustable_bed.setup_questions import setup_profile
 from tests.test_dynasty_base_a import entry, gatt, written
 
@@ -15,9 +16,19 @@ STOP = bytes.fromhex("e6 fe 16 00 00 00 00 00 05")
 FRAMES = {
     "head": ("010000000004", "020000000003"),
     "feet": ("040000000001", "0800000000fd"),
+    "back_legs": ("050000000000", "0a00000000fb"),
     "tilt": ("1000000000f5", "2000000000e5"),
     "lumbar": ("4000000000c5", "800000000085"),
 }
+
+@pytest.fixture(autouse=True)
+def fast_clock_repeat(monkeypatch):
+    monkeypatch.setattr(profile_data, "CLOCK_REPEAT_S", 0)
+
+
+async def ready(target, client):
+    assert await target.async_connect()
+    client.write_gatt_char.reset_mock()
 
 
 async def connect(hass, client, layout, *, writable=True, address=None):
@@ -52,25 +63,29 @@ async def connect(hass, client, layout, *, writable=True, address=None):
 @pytest.mark.parametrize(
     ("layout", "axes"),
     [
-        ("2", {"head", "feet"}),
-        ("3", {"head", "feet", "tilt"}),
+        ("2", {"head", "feet", "back_legs"}),
+        ("3", {"head", "feet", "back_legs", "tilt"}),
         ("4", set(FRAMES)),
     ],
 )
 async def test_motion(hass, mock_coordinator_connected, mock_bleak_client, layout, axes):
     client = mock_bleak_client
     target, char = await connect(hass, client, layout)
-    assert await target.async_connect()
+    await ready(target, client)
     controller = target.controller
     assert isinstance(controller, MovitaController)
     specs = {spec.key: spec for spec in controller.motor_control_specs}
     assert specs.keys() == axes
-    assert not controller.supports_preset_flat
-    assert not controller.supports_preset_zero_g
-    assert not controller.supports_memory_presets
-    assert not controller.execution.declared
-    assert not controller.held_control_options
-    client.start_notify.assert_not_awaited()
+    assert controller.supports_preset_flat
+    assert controller.supports_preset_zero_g
+    assert controller.supports_memory_presets is (layout == "4")
+    assert controller.execution.hold_for("head_up") == "stream"
+    assert (controller.execution.hold_for("tilt_up") == "stream") is (layout != "2")
+    assert ("tilt_up" in controller.held_control_options) is (layout != "2")
+    assert ("memory_1" in controller.held_control_options) is (layout == "4")
+    assert ("lumbar_up" in controller.held_control_options) is (layout == "4")
+    client.start_notify.assert_awaited_once()
+    assert client.start_notify.await_args.args[0] is client.services[1].characteristics[0]
     assert not written(client)
 
     for key, spec in specs.items():
@@ -97,7 +112,7 @@ async def test_cancelled_movement_releases_once(
 ):
     client = mock_bleak_client
     target, _ = await connect(hass, client, "2")
-    assert await target.async_connect()
+    await ready(target, client)
     entered = asyncio.Event()
     finish = asyncio.Event()
 
@@ -154,7 +169,7 @@ async def test_cleanup_cannot_write_on_rebound_link(
 ):
     client = mock_bleak_client
     target, _ = await connect(hass, client, "2")
-    assert await target.async_connect()
+    await ready(target, client)
     controller = target.controller
     assert isinstance(controller, MovitaController)
 
@@ -178,7 +193,7 @@ async def test_write_timeout_is_bounded(
     from custom_components.adjustable_bed.errors import BedCommandTimedOutError
 
     target, _ = await connect(hass, mock_bleak_client, "2")
-    assert await target.async_connect()
+    await ready(target, mock_bleak_client)
     monkeypatch.setattr(movita, "WRITE_TIMEOUT", 0.01)
 
     async def write(_char, frame, *, response):
@@ -220,7 +235,7 @@ async def test_public_stop_reports_failed_movement_release(
         monkeypatch.setattr(movita, "WRITE_TIMEOUT", 0.05)
 
     target, old_char = await connect(hass, mock_bleak_client, "2")
-    assert await target.async_connect()
+    await ready(target, mock_bleak_client)
     controller = target.controller
     assert isinstance(controller, MovitaController)
     pair = None
@@ -313,7 +328,7 @@ async def test_public_idle_stop_is_bound_to_admitted_session(
     from tests.test_langjue import register_bed_device
 
     target, _ = await connect(hass, mock_bleak_client, "2")
-    assert await target.async_connect()
+    await ready(target, mock_bleak_client)
     controller = target.controller
     assert isinstance(controller, MovitaController)
     fence = target._async_fence_refresh_stop
@@ -347,8 +362,11 @@ async def test_public_idle_stop_is_bound_to_admitted_session(
     mock_bleak_client.write_gatt_char.assert_not_awaited()
 
 
-@pytest.mark.parametrize("role", ["exact", "response-only", "wrong-service"])
-async def test_setup_and_reconfigure_use_exact_write_role(hass, mock_bleak_client, monkeypatch, role):
+@pytest.mark.parametrize(
+    "role",
+    ["exact", "indicate", "response-only", "wrong-write-service", "wrong-notify-service", "read-only", "disconnected"],
+)
+async def test_setup_and_reconfigure_use_exact_roles(hass, mock_bleak_client, monkeypatch, role):
     from unittest.mock import AsyncMock
 
     from bleak.exc import BleakError
@@ -360,27 +378,160 @@ async def test_setup_and_reconfigure_use_exact_write_role(hass, mock_bleak_clien
     services[0].characteristics[0].properties = (
         ["write"] if role == "response-only" else ["write-without-response"]
     )
-    if role == "wrong-service":
+    if role == "wrong-write-service":
         services[0].uuid = services[1].uuid
+    if role == "wrong-notify-service":
+        services[1].uuid = services[0].uuid
+    if role in ("read-only", "indicate"):
+        services[1].characteristics[0].properties = [role if role == "indicate" else "read"]
     mock_bleak_client.services = services
     flow = config_flow.AdjustableBedConfigFlow()
     flow.hass = hass
     freshness, device = _fresh_gate("hci0", -55)
     monkeypatch.setattr(config_flow, "async_gate_connection", lambda *a, **kw: (freshness, device))
-    monkeypatch.setattr(
-        "bleak_retry_connector.establish_connection", AsyncMock(return_value=mock_bleak_client)
-    )
-    monkeypatch.setattr(config_flow, "discover_services", AsyncMock())
+    establish = AsyncMock(return_value=mock_bleak_client)
+    monkeypatch.setattr("bleak_retry_connector.establish_connection", establish)
+
+    async def discover_services(*_):
+        if role == "disconnected":
+            mock_bleak_client.is_connected = False
+
+    monkeypatch.setattr(config_flow, "discover_services", discover_services)
     report = await flow._probe_capabilities(device.address, "auto", const.BED_TYPE_MOVITA, "2")
-    assert report.movita_transport_valid is (role == "exact")
+    assert establish.await_args.kwargs["use_services_cache"] is False
+    assert report.movita_transport_valid is (
+        None if role == "disconnected" else role in ("exact", "indicate")
+    )
+    if role == "disconnected":
+        assert not report.connected
+    else:
+        mock_bleak_client.is_connected = True
 
     data = {const.CONF_BED_TYPE: const.BED_TYPE_MOVITA}
-    if role == "exact":
+    if role in ("exact", "indicate"):
         flow._migration_endpoint_check(mock_bleak_client, data)
     else:
-        with pytest.raises(BleakError, match="FFE5/FFE9"):
+        with pytest.raises(BleakError, match="FFE5/FFE9|FFE0/FFE4|disconnected"):
             flow._migration_endpoint_check(mock_bleak_client, data)
     mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+
+async def test_movita_setup_requires_positive_roles_even_after_an_unreachable_retry(hass, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from custom_components.adjustable_bed.bluetooth_freshness import FreshnessStatus
+    from custom_components.adjustable_bed.config_flow import (
+        AdjustableBedConfigFlow,
+        CapabilityReport,
+    )
+    from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
+
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    data = {CONF_ADDRESS: "AA:BB:CC:DD:EE:01", const.CONF_BED_TYPE: const.BED_TYPE_MOVITA}
+    create = AsyncMock(return_value={"type": "create_entry"})
+    monkeypatch.setattr(flow, "_verification_possible", lambda: False)
+    monkeypatch.setattr(flow, "_async_create_selected_app_entry", create)
+    with monkeypatch.context() as setup:
+        probe = AsyncMock()
+        setup.setattr(flow, "async_step_setup_progress", probe)
+        await flow._finish_with_verify(data, "Movita")
+        probe.assert_awaited_once()
+    flow.async_begin_operation()
+
+    for report in (
+        CapabilityReport(device_found=True, connected=True, movita_transport_valid=False),
+        CapabilityReport(device_found=True, connected=False, movita_transport_valid=True),
+        CapabilityReport(freshness=FreshnessStatus.MISSING),
+    ):
+        flow.operation.result = OperationResult(
+            outcome=OperationOutcome.CONNECTION_FAILED, payload=report
+        )
+        form = await flow.async_step_verify_connection()
+        assert form["step_id"] == "retry_movita_receiver"
+        result = await flow.async_step_retry_movita_receiver({"action": "finish"})
+        assert result["type"] == "form"
+    create.assert_not_awaited()
+
+    flow.operation.result = OperationResult(
+        outcome=OperationOutcome.SUCCESS,
+        payload=CapabilityReport(
+            device_found=True, connected=True, writable_count=1, movita_transport_valid=True
+        ),
+    )
+    assert (await flow.async_step_verify_connection())["step_id"] == "verify_connection"
+    assert (await flow.async_step_verify_connection({}))["type"] == "create_entry"
+
+
+@pytest.mark.parametrize("registered", [True, False], ids=["registered", "unregistered"])
+@pytest.mark.parametrize(
+    "fresh_result", ["admitted", "missing_roles", "rerouted", "clear_failed", "host_only"],
+)
+async def test_movita_proxy_validation_reconnects_before_reading_roles(
+    hass, monkeypatch, fresh_result, registered
+):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from aioesphomeapi.model import BluetoothProxyFeature
+    from bleak_esphome.backend.client import ESPHomeClient
+
+    from custom_components.adjustable_bed import config_flow
+    from custom_components.adjustable_bed.bluetooth_transport import ConnectionPath, TransportClass
+    from tests.test_config_flow import _fresh_gate
+
+    path = ConnectionPath(
+        "proxy", TransportClass.PROXY, source_domain="esphome" if registered else None,
+    )
+
+    def client_with_services(services, source="proxy"):
+        backend = Mock(spec=ESPHomeClient)
+        backend._feature_flags = (
+            0 if fresh_result == "host_only" else BluetoothProxyFeature.CACHE_CLEARING
+        )
+        client = SimpleNamespace(
+            is_connected=True,
+            services=services,
+            _connected_scanner=SimpleNamespace(source=source),
+            _backend=backend,
+            clear_cache=AsyncMock(return_value=fresh_result != "clear_failed"),
+        )
+
+        async def disconnect():
+            client.is_connected = False
+
+        client.disconnect = AsyncMock(side_effect=disconnect)
+        return client
+
+    roles = gatt("p1")
+    roles[0].characteristics[0].properties = ["write-without-response"]
+    cached = client_with_services(roles)
+    fresh_roles = gatt("p1")
+    fresh_roles[0].characteristics[0].properties = [
+        "read" if fresh_result == "missing_roles" else "write-without-response"
+    ]
+    fresh = client_with_services(
+        fresh_roles,
+        source="other_proxy" if fresh_result == "rerouted" else "proxy",
+    )
+    establish = AsyncMock(side_effect=[cached, fresh])
+    flow = config_flow.AdjustableBedConfigFlow()
+    flow.hass = hass
+    freshness, device = _fresh_gate("proxy", -55)
+    monkeypatch.setattr(config_flow, "async_gate_connection", lambda *a, **kw: (freshness, device))
+    monkeypatch.setattr(config_flow, "async_path_for_source", lambda *a, **kw: path)
+    monkeypatch.setattr(config_flow, "discover_services", AsyncMock())
+    monkeypatch.setattr("bleak_retry_connector.establish_connection", establish)
+
+    report = await flow._probe_capabilities(device.address, "auto", const.BED_TYPE_MOVITA, "2")
+    assert cached.clear_cache.await_count == (0 if fresh_result == "host_only" else 1)
+    cached.disconnect.assert_awaited_once()
+    assert establish.await_count == (1 if fresh_result in ("clear_failed", "host_only") else 2)
+    assert all(not call.kwargs["use_services_cache"] for call in establish.await_args_list)
+    assert report.movita_transport_valid is {
+        "admitted": True, "missing_roles": False, "rerouted": None, "clear_failed": None,
+        "host_only": None,
+    }[fresh_result]
 
 
 async def test_public_timed_move_is_rejected_before_writing(
@@ -392,7 +543,7 @@ async def test_public_timed_move_is_rejected_before_writing(
     from tests.test_langjue import register_bed_device
 
     target, _ = await connect(hass, mock_bleak_client, "2")
-    assert await target.async_connect()
+    await ready(target, mock_bleak_client)
     device_id = register_bed_device(hass, target, target.address)
     await async_register_services(hass)
     with pytest.raises(ServiceValidationError, match="timed movement"):
@@ -418,9 +569,9 @@ async def test_paired_abort_reuses_movement_release(
     from tests.test_langjue import make_pair
 
     left, left_char = await connect(hass, mock_bleak_client, "2")
-    assert await left.async_connect()
+    await ready(left, mock_bleak_client)
     right, _ = await connect(hass, mock_bleak_client, "2", address="AA:BB:CC:DD:16:31")
-    assert await right.async_connect()
+    await ready(right, mock_bleak_client)
     left_controller = left.controller
     assert isinstance(left_controller, MovitaController)
     pair, _ = make_pair(hass, left, right)
@@ -458,3 +609,261 @@ async def test_paired_abort_reuses_movement_release(
         [bytes.fromhex("e6fe16010000000004")]
         if release == "predispatch_loss" else [bytes.fromhex("e6fe16010000000004"), STOP]
     )
+
+
+async def test_startup_subscribes_then_calibrates_clock(
+    hass, mock_coordinator_connected, mock_bleak_client, monkeypatch
+):
+    from datetime import datetime
+
+    from homeassistant.util import dt as dt_util
+
+    from tests.test_movita_vectors import WIRE
+
+    client = mock_bleak_client
+    target, char = await connect(hass, client, "2")
+    now = datetime(2026, 12, 1, 7, 8, 9)
+    monkeypatch.setattr(dt_util, "now", lambda: now)
+
+    async def write(writer, frame, *, response):
+        nonlocal now
+        client.start_notify.assert_awaited_once()
+        assert writer is char and not response
+        now = now.replace(second=10)
+
+    client.write_gatt_char.side_effect = write
+    assert await target.async_connect()
+    assert written(client) == [bytes.fromhex(WIRE["W41"])] * 2
+    client.pair.assert_not_awaited()
+
+
+async def test_notify_retry_uses_same_characteristic(
+    hass, mock_coordinator_connected, mock_bleak_client, monkeypatch
+):
+    from bleak.exc import BleakError
+
+    client = mock_bleak_client
+    target, _ = await connect(hass, client, "2")
+    monkeypatch.setattr(profile_data, "NOTIFY_RETRY_S", 0)
+    client.start_notify.side_effect = [BleakError("Subscription rejected"), None]
+    assert await target.async_connect()
+    receiver = client.services[1].characteristics[0]
+    first, second = client.start_notify.await_args_list
+    assert first.args[0] is second.args[0] is receiver
+    assert first.args[1] is second.args[1]
+
+
+@pytest.mark.parametrize("name", ["SmArTbEd 001", "OkIn 001"])
+def test_shared_name_offers_movita_as_a_choice(name):
+    from custom_components.adjustable_bed.detection import detect_new_bed
+    from tests.test_detection import _make_service_info
+
+    detected = detect_new_bed(_make_service_info(name))
+    assert const.BED_TYPE_MOVITA in {detected.bed_type, *(detected.ambiguous_types or ())}
+    assert detected.confidence < 0.7
+
+
+def test_movita_candidate_uses_bluetooth_names_and_shared_ffe5():
+    from custom_components.adjustable_bed.detection import detect_new_bed
+    from tests.test_detection import _make_service_info
+
+    info = _make_service_info("Bedroom bed")
+    info.device.name = "SMARTBED 001"
+    result = detect_new_bed(info)
+    assert const.BED_TYPE_MOVITA in {result.bed_type, *(result.ambiguous_types or ())}
+
+    info = _make_service_info("OkIn 001", service_uuids=[const.KEESON_BASE_SERVICE_UUID])
+    result = detect_new_bed(info)
+    assert result.bed_type == const.BED_TYPE_OKIN_FFE
+    assert const.BED_TYPE_MOVITA in result.ambiguous_types
+    assert result.confidence < 0.7
+
+
+@pytest.mark.parametrize("with_ffe5", [False, True])
+async def test_movita_packet_name_reaches_bluetooth_setup(
+    hass, enable_custom_integrations, mock_bluetooth_service_info, with_ffe5
+):
+    from homeassistant.config_entries import SOURCE_BLUETOOTH
+
+    from tests.form_helpers import select_options
+    from tests.test_bluetooth_matchers import _gate
+
+    info = mock_bluetooth_service_info
+    info.name = info.device.name = info.address if with_ffe5 else "Bedroom bed"
+    info.service_uuids = [const.KEESON_BASE_SERVICE_UUID] if with_ffe5 else []
+    packet_name = b"OKIN 001" if with_ffe5 else b"SMARTBED 001"
+    info.raw = bytes((len(packet_name) + 1, 0x09)) + packet_name
+    # HA matches its normalized scan record before it starts the integration flow.
+    assert const.DOMAIN in _gate().match_domains(info)
+    result = await hass.config_entries.flow.async_init(
+        const.DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
+    )
+    assert result["type"] == "form"
+    assert result["step_id"] == "bluetooth_disambiguate"
+    choices = select_options(result, "bed_type_choice")
+    assert const.BED_TYPE_MOVITA in choices
+    if with_ffe5:
+        assert const.BED_TYPE_OKIN_FFE in choices
+    hass.config_entries.flow.async_abort(result["flow_id"])
+
+
+def test_movita_setup_hint_is_not_a_repair_choice():
+    from custom_components.adjustable_bed.profile_recommendations import recommend_profile
+    from tests.test_profile_recommendations import advertisement
+
+    result = recommend_profile(
+        {const.CONF_BED_TYPE: const.BED_TYPE_KEESON},
+        advertisement("OKIN-ABC123", [const.LEGGETT_OKIN_SERVICE_UUID]),
+        {},
+    )
+    assert result is None or const.BED_TYPE_MOVITA not in result.choices
+    shared_ffe = recommend_profile(
+        {const.CONF_BED_TYPE: const.BED_TYPE_KEESON},
+        advertisement("OKIN-ABC123", [const.KEESON_BASE_SERVICE_UUID]),
+        {},
+    )
+    assert shared_ffe is not None
+    assert const.BED_TYPE_OKIN_FFE in shared_ffe.choices
+
+
+async def test_held_refresh_stops_on_original_connection(
+    hass, mock_coordinator_connected, mock_bleak_client, monkeypatch
+):
+    client = mock_bleak_client
+    target, char = await connect(hass, client, "3")
+    await ready(target, client)
+    monkeypatch.setattr(profile_data, "REFRESH_MS", 2)
+    repeated = asyncio.Event()
+    tilt_up = bytes.fromhex("e6fe161000000000f5")
+
+    async def write(writer, frame, *, response):
+        assert writer is char and not response
+        if written(client).count(tilt_up) == 2:
+            repeated.set()
+
+    client.write_gatt_char.side_effect = write
+    async with asyncio.timeout(2):
+        hold = asyncio.create_task(target.async_execute_controller_command(
+            lambda ctrl: ctrl.hold_control("tilt_up", 30_000)
+        ))
+        await repeated.wait()
+        await target.async_stop_command()
+        await hold
+    assert written(client)[:-1] == [tilt_up] * (len(written(client)) - 1)
+    assert written(client)[-1] == STOP
+
+
+async def test_reset_requires_confirmation_and_releases(
+    hass, mock_coordinator_connected, mock_bleak_client, monkeypatch
+):
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.adjustable_bed.button import ControllerActionButton
+    from tests.test_movita_vectors import WIRE
+
+    target, _ = await connect(hass, mock_bleak_client, "2")
+    await ready(target, mock_bleak_client)
+    monkeypatch.setattr(profile_data, "SAVE_HOLD_MS", 0)
+    spec = next(spec for spec in target.controller.controller_button_specs
+                if spec.key == "movita_reset_presets")
+    assert spec.hold is None
+    button = ControllerActionButton(target, spec)
+    button.hass = hass
+    with pytest.raises(ServiceValidationError, match="Confirm"):
+        await button.async_press()
+    assert not written(mock_bleak_client)
+    await button.async_press_confirmed(True)
+    assert written(mock_bleak_client) == [bytes.fromhex(WIRE["W14"]), STOP]
+
+
+@pytest.mark.parametrize("enable", [True, False])
+async def test_shared_alarm_action_checks_post_write_reply(
+    hass, mock_coordinator_connected, mock_bleak_client, monkeypatch, enable
+):
+    from custom_components.adjustable_bed.beds.keeson.movita import ALARM_ENABLED, ALARM_TIME
+    from custom_components.adjustable_bed.services import async_register_services
+    from tests.test_langjue import register_bed_device
+    from tests.test_movita_vectors import WIRE
+
+    client = mock_bleak_client
+    target, _ = await connect(hass, client, "2")
+    await ready(target, client)
+    device_id = register_bed_device(hass, target, target.address)
+    await async_register_services(hass)
+    monkeypatch.setattr(profile_data, "ALARM_SETTLE_S", 0)
+    monkeypatch.setattr(profile_data, "ALARM_REPLY_S", 0.01)
+    frame = bytes.fromhex(WIRE["W33"] if enable else WIRE["W34"])
+    query = bytes.fromhex(WIRE["W32"])
+    sender, notify = client.start_notify.await_args.args
+
+    async def write(_writer, payload, *, response):
+        if payload == frame:
+            # Matching readback before the query is not its reply.
+            notify(sender, bytearray(frame[:7]))
+        if payload == query and written(client).count(query) == 1:
+            notify(sender, bytearray.fromhex("edfe16000000000006000000000032"))
+            notify(sender, bytearray.fromhex("ed8003061e040d"))
+        if payload == query and written(client).count(query) == 2:
+            answer = b"\xa5\x0c\x0e" + frame[3:7] if enable else bytes.fromhex("ed8003ffff0000")
+            notify(sender, bytearray(answer))
+
+    client.write_gatt_char.side_effect = write
+    fields = {
+        "time": "06:30",
+        "wake_action": "zero_g",
+        "weekdays": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+    } if enable else {"time": "22:05", "wake_action": "anti_snore"}
+    await hass.services.async_call(
+        const.DOMAIN, "set_alarm", {"device_id": device_id, "enabled": enable, **fields},
+        blocking=True,
+    )
+    assert written(client) == [frame, query, query]
+    assert target.controller_state.get(ALARM_ENABLED) is enable
+    assert target.controller_state.get(ALARM_TIME) == ("06:30" if enable else None)
+
+
+async def test_massaging_controls_and_fragmented_feedback(
+    hass, mock_coordinator_connected, mock_bleak_client, monkeypatch
+):
+    from custom_components.adjustable_bed.beds.keeson.movita import MASSAGE_LEVEL, MASSAGE_MODE
+    from custom_components.adjustable_bed.state_keys import MASSAGE_ACTIVE, MASSAGE_TIMER_MINUTES
+    from tests.test_movita_vectors import WIRE
+
+    client = mock_bleak_client
+    target, _ = await connect(hass, client, "2")
+    await ready(target, client)
+    assert isinstance(target.controller, MovitaController)
+    assert len(target.controller.controller_select_specs) == 1
+    monkeypatch.setattr(profile_data, "REFRESH_MS", 0)
+
+    async def massage(ctrl):
+        await ctrl.massage_toggle()
+        await ctrl.set_massage_intensity("all", 3)
+        await ctrl.set_massage_timer(20)
+        await ctrl.controller_select_specs[0].select_fn(ctrl, "4")
+        await ctrl.refresh_massage()
+
+    await target.async_execute_controller_command(massage)
+    assert written(client) == [bytes.fromhex(WIRE[key])
+                               for key in ("W20", "W26", "W22", "W30", "W31", "W31", "W31")]
+    sender, notify = client.start_notify.await_args.args
+    frame = bytes.fromhex("f4fe16000000000000000000030061ea00000000000200")
+    notify(sender, bytearray(frame[:20]))
+    notify(sender, bytearray(frame[20:]))
+    assert target.controller_state.get(MASSAGE_ACTIVE) is True
+    assert target.controller_state.get(MASSAGE_TIMER_MINUTES) == 20
+    assert target.controller_state.get(MASSAGE_LEVEL) == 2
+    assert target.controller_state.get(MASSAGE_MODE) == "2"
+
+    async def report_during_write(_writer, _frame, **_kwargs):
+        notify(sender, bytearray(frame[:20]))
+        notify(sender, bytearray(frame[20:]))
+
+    client.write_gatt_char.side_effect = report_during_write
+    await target.async_execute_controller_command(lambda ctrl: ctrl.set_massage_intensity("all", 3))
+    assert target.controller_state.get(MASSAGE_LEVEL) == 2
+
+    await target.controller.stop_notify()
+    await target.controller.start_notify()
+    notify(sender, bytearray.fromhex("a50b0e"))
+    assert target.controller_state.get(MASSAGE_ACTIVE) is True

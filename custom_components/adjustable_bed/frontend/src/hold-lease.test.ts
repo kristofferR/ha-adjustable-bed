@@ -368,6 +368,30 @@ test("discovery reads the advertised hold from covers and combined motors", () =
 
 // Tap to move (#609): a tap starts a motor, the next tap stops it.
 
+test("named cover and combined holds keep their lease without a timed move", () => {
+  const hass = hassWith([
+    entry("cover.back", "back", "bed"),
+    entry("button.pair_back_up", "back_up", "pair"),
+  ], {
+    "cover.back": {
+      timed_move: false, held_control_up: "head_up", held_control_down: "head_down",
+      hold_start_delay_ms: 0, hold_release_delay_ms: 0, held_stop_scope: "side",
+      hold_lease_mode: "stream", hold_lease_motor: "back",
+    },
+    "button.pair_back_up": {
+      timed_move: false, held_control: "head_up", paired_hold_motor: "back",
+      paired_hold_side: "both", hold_start_delay_ms: 0, hold_release_delay_ms: 0,
+      hold_lease_mode: "stream", hold_lease_motor: "back", bed_side: "both",
+    },
+  });
+  for (const deviceId of ["bed", "pair"]) {
+    const motor = bedEntitiesForDevice(hass, deviceId).motors[0];
+    expect(motor.timedMove).toBeUndefined();
+    expect(motor.holdLease?.deviceId).toBe(deviceId);
+    expect(motor.heldControls?.up?.control).toBe("head_up");
+  }
+});
+
 test("a tap leases the motor until the next tap, which stops it and starts nothing", () => {
   const { bed, timers, hold, events, changes } = rig();
   hold.tap(leasedCover, "up");

@@ -43,13 +43,15 @@ def uart_roles(
     return write, notify
 
 
-async def timed_release(offsets: Iterable[float], send_stop: Callable[[], Awaitable[None]]) -> None:
+async def timed_release(
+    offsets: Iterable[float], send_stop: Callable[[], Awaitable[None]], *, started_at: float | None = None,
+) -> None:
     """Attempt every scheduled STOP and wait for cleanup despite cancellation."""
 
     async def release() -> None:
         failure: Exception | None = None
         loop = asyncio.get_running_loop()
-        started = loop.time()
+        started = loop.time() if started_at is None else started_at
         for offset in offsets:
             await asyncio.sleep(max(0, started + offset - loop.time()))
             try:

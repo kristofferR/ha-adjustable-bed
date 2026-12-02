@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 
 
-async def settled[T](operation: Coroutine[object, object, T], *, eager_start: bool | None = None) -> T:
+async def settled[T](
+    operation: Coroutine[object, object, T], *,
+    eager_start: bool | None = None,
+    on_cancel: Callable[[], None] | None = None,
+) -> T:
     """Finish ``operation`` even when the caller is cancelled meanwhile, then re-raise.
 
     An in-flight write or release completes before cancellation can hand its
     wire lane to STOP. A failure of the operation itself takes precedence.
     ``eager_start`` lets safety work reserve its lane before this caller yields.
+    ``on_cancel`` observes the first cancellation before the operation settles.
     """
     task = asyncio.create_task(operation, eager_start=eager_start)
     interrupted: asyncio.CancelledError | None = None
@@ -21,6 +26,8 @@ async def settled[T](operation: Coroutine[object, object, T], *, eager_start: bo
             # that can report the failure before we retrieve it (CPython #156321).
             await asyncio.wait((task,))
         except asyncio.CancelledError as err:
+            if interrupted is None and on_cancel is not None:
+                on_cancel()
             interrupted = err
     result = task.result()
     if interrupted is not None:

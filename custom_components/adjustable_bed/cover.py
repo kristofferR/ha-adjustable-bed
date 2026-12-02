@@ -358,6 +358,8 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
         ):
             attributes.update(lease)
         if hold is not None:
+            if not hold.timed_move:
+                attributes["timed_move"] = False
             attributes.update(
                 held_control_up=hold.up_control,
                 held_control_down=hold.down_control,

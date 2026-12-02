@@ -147,11 +147,14 @@ from .bluetooth_transport import (
     PathPrediction,
     TransportClass,
     advertised_local_name,
+    async_clear_proxy_gatt_cache,
     async_describe_actual,
     async_describe_prediction,
     async_path_for_source,
     async_predict_path,
     client_source,
+    client_uses_esphome_proxy,
+    is_esphome_proxy_path,
 )
 from .bond_verification import (
     CONF_BLE_BOND_CONTEXT,
@@ -2880,9 +2883,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             select_link(client)
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_MOVITA:
-            from .profiles.movita import resolve_write
+            from bleak.exc import BleakError
 
-            resolve_write(client.services)
+            from .profiles.movita import resolve_roles
+
+            if not client.is_connected:
+                raise BleakError("Movita receiver disconnected before GATT verification")
+            resolve_roles(client.services)
             return
 
         if data.get(CONF_BED_TYPE) == "flexx_motion":
@@ -6514,7 +6521,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             connect_kwargs: dict[str, Any] = {
                 "use_services_cache": not (
                     pair_after_service_discovery
-                    or bed_type in (BED_TYPE_FURNIMOVE, BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102)
+                    or bed_type in (
+                        BED_TYPE_FURNIMOVE, BED_TYPE_MOVITA, BED_TYPE_ORTHO_FALCON,
+                        BED_TYPE_ORTHO_FALCON_102,
+                    )
                 ),
             }
             if request_bond and not pair_after_service_discovery:
@@ -6898,7 +6908,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
-            entry_data.get(CONF_BED_TYPE) == BED_TYPE_ERGO_WELLNESS
+            entry_data.get(CONF_BED_TYPE) in (BED_TYPE_ERGO_WELLNESS, BED_TYPE_MOVITA)
         ) or (
             entry_data.get(CONF_BED_TYPE) in (BED_TYPE_AMBIENT, "roewa") and self._verification_possible()
         ) or (
@@ -7018,7 +7028,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_motion_transport_valid is False)
             or report.langjue_receiver_valid is False
-            or report.movita_transport_valid is False
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOVITA
+                and report.movita_transport_valid is not True
+            )
             or report.ergoguest_transport_valid is False
             or (
                 self._migration is not None
@@ -7306,8 +7319,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                             BED_TYPE_COMFORT_BED, BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE,
-                            BED_TYPE_ORTHO_FALCON,
-                            BED_TYPE_ORTHO_FALCON_102, BED_TYPE_VINDO,
+                            BED_TYPE_MOVITA, BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102,
+                            BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7333,6 +7346,44 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.via_proxy = report.actual_path.transport is TransportClass.PROXY
                         if path_reporter is not None:
                             path_reporter(report.actual_path)
+                    if bed_type == BED_TYPE_MOVITA and (
+                        client_uses_esphome_proxy(client) or is_esphome_proxy_path(report.actual_path)
+                    ):
+                        # ESPHome can reuse an old table regardless of the
+                        # connector flag. Clear it on the admitted link, then
+                        # require a new connection through the same proxy.
+                        if not actual_source or not await async_clear_proxy_gatt_cache(
+                            client, report.actual_path, require_device_clear=True,
+                        ):
+                            report.error = "Could not refresh the Bluetooth proxy's GATT services"
+                            return report
+                        await client.disconnect()
+                        if client.is_connected:
+                            report.error = "Could not release the Bluetooth proxy connection"
+                            return report
+                        client = None
+                        report.connected = False
+                        if client_tracker is not None:
+                            client_tracker(None)
+                        client = await establish_connection(
+                            BleakClient,
+                            device,
+                            address,
+                            max_attempts=1,
+                            timeout=_PROBE_TIMEOUT_SECONDS,
+                            use_services_cache=False,
+                        )
+                        if client_tracker is not None:
+                            client_tracker(client)
+                        if (
+                            client_source(client) != actual_source
+                            or not client_uses_esphome_proxy(client)
+                        ):
+                            report.error = "Bluetooth routed through a different proxy during verification"
+                            return report
+                        report.connected = bool(client.is_connected)
+                        if not report.connected:
+                            return report
                     _report(SetupAction.DISCOVERING_SERVICES)
                     await discover_services(client, address)
                     if bed_type == BED_TYPE_DORSAL:
@@ -7596,10 +7647,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if not report.starcode_transport_valid:
                                 report.error = f"Selected app transport {selected_transport} is missing required GATT roles"
                     if bed_type == BED_TYPE_MOVITA:
-                        from .profiles.movita import resolve_write
+                        from .profiles.movita import resolve_roles
 
+                        report.connected = bool(client.is_connected)
+                        if not report.connected:
+                            return report
                         try:
-                            resolve_write(client.services)
+                            resolve_roles(client.services)
                         except BleakError as err:
                             report.movita_transport_valid = False
                             report.error = str(err)
@@ -7984,8 +8038,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ergo_wellness_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGO_WELLNESS and not report.connected
         )
-        transport_mismatch = ergo_wellness_unverified or any(valid is False for valid in (
-            report.movita_transport_valid,
+        movita_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOVITA
+            and (not report.connected or report.movita_transport_valid is not True)
+        )
+        transport_mismatch = ergo_wellness_unverified or movita_unverified or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,
             report.roewa_profile_valid,
@@ -8087,12 +8144,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
 
         self._verify_form_shown = True
+        step_id = "verify_connection"
+        if ergo_wellness_unverified:
+            step_id = "retry_ergo_wellness"
+        elif movita_unverified:
+            step_id = "retry_movita_receiver"
         return self.async_show_form(
-            step_id="retry_ergo_wellness" if ergo_wellness_unverified else "verify_connection",
+            step_id=step_id,
             data_schema=vol.Schema(schema),
             description_placeholders={
                 "name": self._pending_entry.get(CONF_NAME) or self._pending_entry[CONF_ADDRESS],
-                "capabilities": await self._format_capabilities(report),
+                "capabilities": (
+                    await self._format_capabilities(report)
+                    if not movita_unverified or report.movita_transport_valid is False
+                    else ""
+                ),
             },
         )
 
@@ -8100,6 +8166,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Retry or change the app when Ergo Wellness did not pass its required check."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_movita_receiver(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Retry the required Movita receiver check, or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_roomi_receiver(
