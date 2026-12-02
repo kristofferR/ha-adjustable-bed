@@ -166,6 +166,33 @@ def advertisement_time_marker() -> float:
     return _monotonic()
 
 
+def has_fresh_complete_local_name(
+    info: bluetooth.BluetoothServiceInfoBleak, name: str,
+) -> bool:
+    """Match an exact Complete Local Name AD field on a recent raw packet."""
+    raw = getattr(info, "raw", None)
+    if not isinstance(raw, bytes) or not info.address or not info.source:
+        return False
+    age = _coerce_age(info.time)
+    if age is None or age > MAX_ADVERTISEMENT_AGE_SECONDS or info.rssi <= RSSI_INVALIDATED:
+        return False
+
+    expected = name.encode()
+    matched = False
+    offset = 0
+    while offset < len(raw):
+        length = raw[offset]
+        end = offset + 1 + length
+        if end > len(raw):
+            return False
+        if length and raw[offset + 1] == 0x09:
+            if matched or raw[offset + 2:end] != expected:
+                return False
+            matched = True
+        offset = end
+    return matched
+
+
 @callback
 def _async_sighting_from_scanner(
     hass: HomeAssistant,
