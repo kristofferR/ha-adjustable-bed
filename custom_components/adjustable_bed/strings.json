@@ -1269,6 +1269,8 @@
         "title": "Left side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
+          "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
+          "beyosa_receiver": "Bluetooth receiver service",
           "softide_sensors": "Sleep sensor selection",
           "softide_prepare_massage": "Initialize massage frequency before first use",
           "ergosportive_controls": "Controls available on your bed",
@@ -1464,6 +1466,8 @@
         "title": "Right side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
+          "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
+          "beyosa_receiver": "Bluetooth receiver service",
           "softide_sensors": "Sleep sensor selection",
           "softide_prepare_massage": "Initialize massage frequency before first use",
           "ergosportive_controls": "Controls available on your bed",
