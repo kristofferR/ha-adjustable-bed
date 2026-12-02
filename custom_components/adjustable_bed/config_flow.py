@@ -192,6 +192,7 @@ from .const import (
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_EASY_REST,
     BED_TYPE_EASYCTRL,
     BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
@@ -566,6 +567,10 @@ async def _async_selector_labels(hass: HomeAssistant, selector: str) -> dict[str
 # English fallbacks for the connection check's lines; the shipped text lives in
 # strings.json under step.verify_connection.data_description.
 _CHECK_FALLBACKS: Final[dict[str, str]] = {
+    "check_easy_rest_receiver": (
+        "❌ The selected address could not be verified as an Easy Rest ER-800 receiver. "
+        "Wake the bed, close the Easy Rest app, and select **Check again**."
+    ),
     "check_unresolved": (
         "⚠️ The bed is advertising, but Home Assistant couldn't open a connection just "
         "now. This is usually momentary. Select **Check again**, or finish setup and let "
@@ -2529,6 +2534,7 @@ class CapabilityReport:
     calma_uart_valid: bool | None = None
     electrobed_transport_valid: bool | None = None
     mpe_v2_receiver_valid: bool | None = None
+    easy_rest_receiver_valid: bool = False
     ambient_transport_valid: bool | None = None
     vindo_transport_valid: bool | None = None
     sven_transport_valid: bool | None = None
@@ -2871,9 +2877,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_requires_check(self) -> bool:
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and staged.get(CONF_BED_TYPE) in (
-            BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_ELECTROBED,
-            BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS, BED_TYPE_LANGJUE,
-            BED_TYPE_MOVITA, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER, *ORTHO_APP_BED_TYPES,
+            BED_TYPE_AMBIENT, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_CALMA, BED_TYPE_DORSAL,
+            BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED, BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS,
+            BED_TYPE_HASTENS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER, *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
             return True
@@ -6859,6 +6865,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             ):
                 return self.async_abort(reason="hastens_receiver_mismatch")
             data[CONF_HASTENS_RECEIVER_ADDRESS] = data[CONF_ADDRESS].upper()
+        if data.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST:
+            operation = self._operation
+            result = operation.result if operation is not None else None
+            report = result.payload if result is not None else None
+            if (
+                self._pending_entry is not data
+                or operation is None
+                or operation.address != data.get(CONF_ADDRESS)
+                or not isinstance(report, CapabilityReport)
+                or not report.easy_rest_receiver_valid
+            ):
+                return await self._finish_with_verify(data, title)
         if self._migration is not None:
             if self._migration_requires_check and not self._migration_verified:
                 return self.async_abort(reason="migration_verification_required")
@@ -6938,8 +6956,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
-                BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_ERGO_WELLNESS, BED_TYPE_MOVITA,
-                BED_TYPE_MPE_V2, BED_TYPE_SOFLIER,
+                BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS,
+                BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER,
             )
         ) or (
             entry_data.get(CONF_BED_TYPE) in (BED_TYPE_AMBIENT, "roewa") and self._verification_possible()
@@ -6974,6 +6992,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._pending_entry = entry_data
         self._pending_title = title
         self._octo_pin_form_shown = False
+        if entry_data.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST:
+            self._async_start_probe_operation()
         return await self.async_step_setup_progress()
 
     async def async_step_hastens_confirm(
@@ -7126,6 +7146,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MPE_V2
                 and report.mpe_v2_receiver_valid is not True
+            )
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST
+                and not report.easy_rest_receiver_valid
             )
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AMBIENT
@@ -7324,7 +7348,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         bedtech_a8rm = bed_type == BED_TYPE_BEDTECH_BED_CONTROL
         must_release_client = (
             migration_check is not None or bedtech_a8rm
-            or bed_type in (BED_TYPE_MPE_V2, BED_TYPE_SOFLIER)
+            or bed_type in (BED_TYPE_EASY_REST, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER)
         )
         if bed_type == BED_TYPE_SOFLIER:
             report.soflier_transport_valid = False
@@ -7419,10 +7443,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         ),
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
-                            BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_COMFORT_BED,
-                            BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE,
-                            BED_TYPE_HASTENS, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER,
-                            *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
+                            BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_COMFORT_BED, BED_TYPE_EASY_REST,
+                            BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS,
+                            BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7453,8 +7476,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     if bed_type == BED_TYPE_SOFLIER:
                         soflier.require_peer(client, address)
                     if bed_type in (
-                        BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_HASTENS, BED_TYPE_MOVITA,
-                        BED_TYPE_MPE_V2, BED_TYPE_SOFLIER,
+                        BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_EASY_REST, BED_TYPE_HASTENS,
+                        BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER,
                     ) and (
                         client_uses_esphome_proxy(client) or is_esphome_proxy_path(report.actual_path)
                     ):
@@ -7525,6 +7548,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.bedtech_a8rm_verified = True
                         report.service_count = len(list(client.services))
                         report.writable_count = 1
+                        return report
+                    if bed_type == BED_TYPE_EASY_REST:
+                        await async_import_modules(self.hass, "beds.easy_rest")
+                        from .beds.easy_rest import resolve_receiver
+
+                        link = resolve_receiver(self.hass, address, client)
+                        await client.start_notify(link.notify, lambda _sender, _data: None)
+                        if not client.is_connected:
+                            raise BedNotConnectedError("easy_rest_receiver")
+                        report.writable_count = 1
+                        report.easy_rest_receiver_valid = True
                         return report
                     if bed_type == BED_TYPE_DORSAL:
                         await async_import_modules(self.hass, "beds.dorsal.transport")
@@ -7888,6 +7922,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if must_release_client and client.is_connected:
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
+            if bed_type == BED_TYPE_EASY_REST:
+                report.easy_rest_receiver_valid = False
+                report.connected = False
             if migration_check is not None or bed_type in (
                 BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL, BED_TYPE_SOFLIER, BED_TYPE_VINDO,
@@ -7945,6 +7982,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return await line("check_not_advertising")
             return await line("check_ergo_wellness_unverified")
 
+        if (
+            self._pending_entry is not None
+            and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST
+            and not report.easy_rest_receiver_valid
+        ):
+            return await line("check_easy_rest_receiver")
         if report.freshness is FreshnessStatus.DEVICE_UNRESOLVED:
             # The bed answered a scan, so "wake it up" would be wrong advice.
             return await line("check_unresolved")
@@ -8209,12 +8252,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MPE_V2
             and (report.mpe_v2_receiver_valid is not True or not report.connected)
         )
+        easy_rest_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST
+            and not report.easy_rest_receiver_valid
+        )
         bedtech_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEDTECH_BED_CONTROL
             and (not report.connected or not report.bedtech_a8rm_verified)
         )
         transport_mismatch = (
-            ergo_wellness_unverified or movita_unverified or mpe_v2_unverified
+            easy_rest_unverified or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified
             or bedtech_unverified or soflier_unverified
         ) or any(valid is False for valid in (
             report.sven_transport_valid,

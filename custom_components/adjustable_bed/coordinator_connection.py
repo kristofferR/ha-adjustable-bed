@@ -58,6 +58,7 @@ from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_COMFORT_BED,
+    BED_TYPE_EASY_REST,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GMMOTOR_SLEEP_MM,
@@ -1248,6 +1249,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_ATLAS_LIFT,
                         BED_TYPE_BEDTECH_BED_CONTROL,
                         BED_TYPE_COMFORT_BED,
+                        BED_TYPE_EASY_REST,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
                         BED_TYPE_MPE_V2,
@@ -1300,7 +1302,7 @@ class CoordinatorConnectionMixin:
                                 await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                             except ConnectionError as err:
                                 raise BedNotConnectedError("bedtech_a8rm_gatt") from err
-                        elif self._bed_type in (BED_TYPE_HASTENS, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER):
+                        elif self._bed_type in (BED_TYPE_EASY_REST, BED_TYPE_HASTENS, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER):
                             await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                         if strict_soflier:
                             soflier.require_peer(self._client, self._address)

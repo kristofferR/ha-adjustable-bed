@@ -432,9 +432,14 @@ def plan_commands(controller: Any) -> list[Command]:
     for spec in specs:
         # These STOP paths consume the interrupted command's release receipt.
         # Keep older synthetic STOP rows stable.
-        scheduled = controller._coordinator.bed_type in {"calma", "shuda", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "bedtech_bed_control", "ergoguest"}
-        # Stop between OkimattMotion refresh ticks so equal deadlines cannot race.
-        after_s = 0.35 if controller._coordinator.bed_type == "okimattmotion" else STOP_AFTER_S
+        scheduled = controller._coordinator.bed_type in {
+            "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
+            "ergoguest", "purely_sleep", "shuda", "smart_base", "topcare",
+        }
+        # Stop between refresh ticks, during each profile's bounded tap.
+        after_s = {"easy_rest": 0.15, "okimattmotion": 0.35}.get(
+            controller._coordinator.bed_type, STOP_AFTER_S
+        )
         plan.append(Command(
             f"stop:{spec.key}_open", _stopped(spec.open_fn, scheduled=scheduled, after_s=after_s), True, movement=True
         ))
@@ -1681,7 +1686,7 @@ def default_scenario(bed_type: str) -> Scenario:
 
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
-    if bed_type == "calma":
+    if bed_type in {"calma", "easy_rest"}:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed")
     if bed_type == const.BED_TYPE_BEDTECH_BED_CONTROL:
         from custom_components.adjustable_bed.profiles.smart_base import PRODUCT
@@ -3502,6 +3507,29 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
 
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
+        if controller._coordinator.bed_type == "easy_rest":
+            from unittest.mock import patch
+
+            from homeassistant.components import bluetooth
+
+            from custom_components.adjustable_bed.bluetooth_freshness import (
+                advertisement_time_marker,
+            )
+
+            address = controller._coordinator.address
+            advertisement = SimpleNamespace(
+                address=address,
+                device=SimpleNamespace(address=address),
+                raw=b"\x0a\x09SMARTBED0",
+                manufacturer_data={},
+                rssi=-60,
+                time=advertisement_time_marker(),
+            )
+            with patch.object(bluetooth, "async_last_service_info", return_value=advertisement):
+                await controller.async_discover_capabilities()
+            controller._coordinator.connection_generation += 1
+            await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
+            return
         discovery = controller.async_discover_capabilities()
         if inspect.isawaitable(discovery):
             await discovery
