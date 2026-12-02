@@ -6,7 +6,8 @@ import asyncio
 import inspect
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
@@ -94,6 +95,23 @@ class GattWriter(ABC):
             controller_class=type(self).__name__,
         )
 
+    @asynccontextmanager
+    async def _gatt_write_lane(self, skip_if_busy: bool) -> AsyncGenerator[bool]:
+        if not skip_if_busy:
+            async with self._ble_lock:
+                yield True
+            return
+        try:
+            async with asyncio.timeout(0):
+                await self._ble_lock.acquire()
+        except TimeoutError:
+            yield False
+            return
+        try:
+            yield True
+        finally:
+            self._ble_lock.release()
+
     async def _write_gatt_with_retry(
         self,
         char_uuid: str,
@@ -114,6 +132,7 @@ class GattWriter(ABC):
         write_timeout: float | None = None,
         on_submit: Callable[[], None] | None = None,
         on_settled_write_cancel: Callable[[], None] | None = None,
+        skip_if_busy: bool = False,
         write_operation: Callable[[bytes], Awaitable[None]] | None = None,
     ) -> None:
         """Write a command to a GATT characteristic with retry support.
@@ -159,6 +178,8 @@ class GattWriter(ABC):
             on_submit: Called immediately before invoking the backend write.
             on_settled_write_cancel: Called when the caller is first cancelled
                      during a submitted write, before waiting for it to finish.
+            skip_if_busy: Probe for an available write slot. The caller owns
+                     delivery accounting if all eligible slots are busy.
             write_operation: Optional backend write whose retries need their own
                      admission checks. Runs under the same lock and timeout.
 
@@ -190,7 +211,7 @@ class GattWriter(ABC):
         if caller_frame is not None and caller_frame.f_back is not None:
             command_origin = caller_frame.f_back.f_code.co_name
 
-        if command_factory is None:
+        if command_factory is None and not skip_if_busy:
             self._record_command_trace(
                 char_uuid,
                 command,
@@ -235,7 +256,9 @@ class GattWriter(ABC):
             try:
                 # Acquire BLE lock for each individual write to prevent conflicts
                 # with concurrent position reads during movement
-                async with self._ble_lock:
+                async with self._gatt_write_lane(skip_if_busy) as acquired:
+                    if not acquired:
+                        return
                     # A read may have held this lane while STOP invalidated the
                     # movement. Do not send a stale write or acknowledge a no-op.
                     if effective_cancel is not None and effective_cancel.is_set():
@@ -252,7 +275,7 @@ class GattWriter(ABC):
                     if before_write is not None:
                         before_write()
                     outbound = command_factory() if command_factory is not None else command
-                    if command_factory is not None:
+                    if command_factory is not None or skip_if_busy:
                         self._record_command_trace(
                             char_uuid,
                             outbound,
