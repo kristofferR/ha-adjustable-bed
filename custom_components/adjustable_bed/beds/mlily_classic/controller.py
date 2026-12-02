@@ -512,9 +512,7 @@ class MlilyClassicController(BedController):
             nonlocal second
             minutes = action = 0
             if alarm.enabled:
-                now = dt_util.now()
-                target = alarm.hour * 60 + alarm.minute if alarm.time_provided else None
-                minutes = protocol.alarm_delay(now.hour * 60 + now.minute, target)
+                minutes = alarm.minutes_until(dt_util.now()) if alarm.time_provided else 24 * 60
                 action = _ALARM_ACTIONS[alarm.wake_action]
             first, second = richmat.countdown(minutes, action)
             return first

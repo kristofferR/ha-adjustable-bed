@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 import voluptuous as vol
@@ -405,15 +406,36 @@ async def test_movement_paces_from_each_submission_after_queueing(slow_ms, clock
     assert times == [340, 340 + tick, 340 + 2 * tick, 390 + 2 * tick + slow_ms]
 
 
-async def test_alarm_countdown_uses_dispatch_time_for_both_words(clock):
+@pytest.mark.parametrize(
+    ("call_time", "dispatch_time", "hour", "minute", "low_word"),
+    [
+        (
+            datetime(2026, 12, 1, 12, 55, tzinfo=UTC),
+            datetime(2026, 12, 1, 13, 6, tzinfo=UTC),
+            17, 20, "6e05fe0071",
+        ),
+        (
+            datetime(2026, 3, 29, 0, 30, tzinfo=ZoneInfo("Europe/London")),
+            datetime(2026, 3, 29, 0, 30, tzinfo=ZoneInfo("Europe/London")),
+            2, 30, "6e053c00af",
+        ),
+        (
+            datetime(2026, 12, 1, 12, 55, tzinfo=UTC),
+            datetime(2026, 12, 1, 13, 6, tzinfo=UTC),
+            13, 0, "6e05010074",
+        ),
+    ],
+    ids=("queued", "spring-forward", "occurrence-passed"),
+)
+async def test_alarm_countdown_uses_dispatch_time_for_both_words(
+    clock, call_time, dispatch_time, hour, minute, low_word,
+):
     controller, coordinator = make()
     await controller.start_notify()
     rx, callback = coordinator.client.start_notify.call_args.args
     callback(rx, bytearray.fromhex("6e09010078"))
-    call_time = datetime(2026, 12, 1, 12, 55, tzinfo=UTC)
-    dispatch_time = datetime(2026, 12, 1, 13, 6, tzinfo=UTC)
     alarm = AlarmRequest(
-        enabled=True, hour=17, minute=20, wake_action="memory_1", reference_time=call_time,
+        enabled=True, hour=hour, minute=minute, wake_action="memory_1", reference_time=call_time,
     )
     with patch("homeassistant.util.dt.now", return_value=call_time) as now:
         async with controller._ble_lock:
@@ -430,7 +452,7 @@ async def test_alarm_countdown_uses_dispatch_time_for_both_words(clock):
         coordinator.client.write_gatt_char.side_effect = write
         await pending
         now.assert_called_once()
-    assert frames(coordinator.client) == ["6e05fe0071", "6e06002ea2"]
+    assert frames(coordinator.client) == [low_word, "6e06002ea2"]
 
 
 @pytest.mark.parametrize("code", FACEPLATES)
