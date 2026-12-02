@@ -1715,6 +1715,11 @@ def default_scenario(bed_type: str) -> Scenario:
         )
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
+    if bed_type == const.BED_TYPE_HILDING_ANDERS:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_HILDING_ANDERS_RECEIVER_ADDRESS: FakeClient.address},
+        )
     if bed_type in {"calma", "easy_rest"}:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed")
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
@@ -3724,7 +3729,9 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             # These v5 profiles own startup in their hook, without session helpers.
             await controller.async_on_connect(None)
             return
-        if controller._coordinator.bed_type in {"customatic_demo", "askona", "roewa", "hastens"}:
+        if controller._coordinator.bed_type in {
+            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders",
+        }:
             session = SimpleNamespace(
                 async_start_notify=controller.start_notify, store_device_info=lambda *_: None,
                 is_current=lambda: True, client=controller.client,
