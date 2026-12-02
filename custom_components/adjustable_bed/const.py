@@ -669,6 +669,7 @@ CONF_OKIN_GATEWAY_RECEIVER: Final = "okin_gateway_receiver"
 CONF_RIZE_CONTEMPO_III_RECEIVER: Final = "rize_contempo_iii_receiver"
 CONF_RIZE_CLARITY_II_RECEIVER: Final = "rize_clarity_ii_receiver"
 CONF_JEROME_C3_RECEIVER: Final = "jerome_c3_receiver"
+CONF_POWER_BOB_ULTRA_RECEIVER: Final = "power_bob_ultra_receiver"
 CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
 BED_TYPE_LANGJUE: Final = "langjue"
 BED_TYPE_LINX: Final = "linx"
@@ -730,13 +731,17 @@ BED_TYPE_SUPERIOR_SLEEP: Final = "superior_sleep"
 BED_TYPE_RIZE_CONTEMPO_III: Final = "rize_contempo_iii"
 BED_TYPE_RIZE_CLARITY_II: Final = "rize_clarity_ii"
 BED_TYPE_JEROME_C3: Final = "jerome_c3"
+BED_TYPE_POWER_BOB_ULTRA: Final = "power_bob_ultra"
 IFLEX_RECEIVER_KEYS: Final = {
     BED_TYPE_RIZE_CONTEMPO_III: CONF_RIZE_CONTEMPO_III_RECEIVER,
     BED_TYPE_RIZE_CLARITY_II: CONF_RIZE_CLARITY_II_RECEIVER,
     BED_TYPE_JEROME_C3: CONF_JEROME_C3_RECEIVER,
+    BED_TYPE_POWER_BOB_ULTRA: CONF_POWER_BOB_ULTRA_RECEIVER,
 }
 # Check identity before connecting and require a new client after proxy cache clearing.
-STRICT_IFLEX_RECEIVER_TYPES: Final = frozenset({BED_TYPE_RIZE_CLARITY_II, BED_TYPE_JEROME_C3})
+STRICT_IFLEX_RECEIVER_TYPES: Final = frozenset(
+    {BED_TYPE_RIZE_CLARITY_II, BED_TYPE_JEROME_C3, BED_TYPE_POWER_BOB_ULTRA}
+)
 BED_TYPE_RIZE_HOME: Final = "rize_home"
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
 BED_TYPE_OKIMATTMOTION: Final = "okimattmotion"
@@ -1107,6 +1112,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_CLARITY_II,
     BED_TYPE_JEROME_C3,
+    BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_CALMA,
