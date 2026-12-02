@@ -51,6 +51,7 @@ from .const import (
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MOVITA,
+    BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
@@ -141,6 +142,7 @@ from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.movita import LAYOUTS as MOVITA_LAYOUTS
+from .profiles.mpe_v2 import MODEL_CHOICES as MPE_V2_MODELS
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.personal_comfort import ROUTES as PERSONAL_COMFORT_ROUTES
@@ -246,6 +248,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "hush_base": HUSH_BASE_VARIANTS,
     "silksnow": SILKSNOW_CHOICES,
     "ai_bed": AI_BED_VARIANTS,
+    BED_TYPE_MPE_V2: MPE_V2_MODELS,
     "ronco_motion": RONCO_MOTION_VARIANTS,
     "luuna": LUUNA_VARIANTS,
     "thrivesleep": THRIVESLEEP_VARIANTS,

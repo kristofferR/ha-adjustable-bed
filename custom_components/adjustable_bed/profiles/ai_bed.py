@@ -1,4 +1,4 @@
-"""AI Bed 5.7.9 route data. All routes remain hardware unverified."""
+"""AI Bed 5.7.9 and MPE Smart Bedding 5.8.0 route data."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ class Profile:
     write: str
     notify: str
     release_count: int = 0
+    heartbeat: bool = False
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -89,13 +90,17 @@ HJ001_ACTIONS: Final = {
     "head_down": Action("Head Down (id102)", 0x25, (), motion=True, save=False),
 }
 
-PRIMARY_ACTIONS: Final = {
+AA_MOTION: Final = {
     "both_down": Action("Both down", 0x8, (2, 0, 2, 0), motion=True, save=False),
     "foot_down": Action("Foot down", 0x8, (0, 0, 2, 0), motion=True, save=False),
     "head_down": Action("Head down", 0x8, (2, 0, 0, 0), motion=True, save=False),
     "both_up": Action("Both up", 0x8, (1, 0, 1, 0), motion=True, save=False),
     "foot_up": Action("Foot up", 0x8, (0, 0, 1, 0), motion=True, save=False),
     "head_up": Action("Head up", 0x8, (1, 0, 0, 0), motion=True, save=False),
+}
+
+PRIMARY_ACTIONS: Final = {
+    **AA_MOTION,
     "wake_up_recall": Action("Wake-up recall", 0x14, (12, 0), motion=False, save=False),
     "leisure_program": Action("Leisure program", 0x14, (3, 0), motion=False, save=True),
     "leisure_recall": Action("Leisure recall", 0x14, (4, 0), motion=False, save=False),
@@ -106,6 +111,31 @@ PRIMARY_ACTIONS: Final = {
     "deep_program": Action("Deep program", 0x14, (5, 0), motion=False, save=True),
     "deep_recall": Action("Deep recall", 0x14, (6, 0), motion=False, save=False),
     "sleep_recall": Action("Sleep recall", 0x14, (2, 0), motion=False, save=False),
+}
+
+V2_RECALLS: Final = {
+    **{
+        key: PRIMARY_ACTIONS[key]
+        for key in ("sleep_recall", "leisure_recall", "deep_recall", "relax_recall", "sleep_aid_recall")
+    },
+    "decomp_recall": Action("Decompression recall", 0x14, (17, 0)),
+}
+
+MPE_V2_PROFILES: Final = {
+    "mpe_v2_201": Profile(
+        "mpe_v2_201", "ai_bed", 300, AA_MOTION, FFE0, FFE1, FFE1, release_count=2, heartbeat=True
+    ),
+    "mpe_v2_202": Profile(
+        "mpe_v2_202", "ai_bed", 500, AA_MOTION | V2_RECALLS, FFE0, FFE1, FFE1,
+        release_count=2, heartbeat=True,
+    ),
+}
+MPE_V2_MODEL_PROFILES: Final = {
+    "201": MPE_V2_PROFILES["mpe_v2_201"],
+    "203": MPE_V2_PROFILES["mpe_v2_201"],
+    "202": MPE_V2_PROFILES["mpe_v2_202"],
+    "207": MPE_V2_PROFILES["mpe_v2_202"],
+    "209": MPE_V2_PROFILES["mpe_v2_202"],
 }
 
 PROFILES: Final = {

@@ -42,10 +42,13 @@ from .bluetooth_freshness import async_check_advertisement
 from .bluetooth_transport import (
     TransportClass,
     advertised_local_name,
+    async_clear_proxy_gatt_cache,
     async_connection_paths,
     async_last_advertised_local_name,
     async_path_for_source,
     client_source,
+    client_uses_esphome_proxy,
+    is_esphome_proxy_path,
 )
 from .bond_verification import BondVerificationStatus
 from .command_scheduler import ALL_COMMAND_RESOURCES, CommandOutcome, command_frames_not_counted
@@ -63,6 +66,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LIMOSS_REMOTE,
+    BED_TYPE_MPE_V2,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_REVERIE_PAIRLINK,
@@ -698,6 +702,45 @@ class CoordinatorConnectionMixin:
             self._intentional_disconnect = False
             self._connection_creator_task = None
 
+    async def _async_refresh_proxy_gatt_client(
+        self: AdjustableBedCoordinator,
+        device: BLEDevice,
+        ble_device_callback: Callable[[], BLEDevice] | None,
+    ) -> None:
+        """Refresh services on the proxy before handing its link to a controller."""
+        client = self._client
+        if client is None or not client.is_connected:
+            raise ConnectionError("Bluetooth disconnected before service verification")
+        source = client_source(client)
+        path = async_path_for_source(self.hass, source) if source else None
+        if not (client_uses_esphome_proxy(client) or is_esphome_proxy_path(path)):
+            return
+        if not source or not await async_clear_proxy_gatt_cache(
+            client, path, require_device_clear=True,
+        ):
+            raise ConnectionError("Could not refresh the Bluetooth proxy's GATT services")
+        # The first link never becomes ready. While connecting, its disconnect
+        # callback cannot end command leases or start an automatic reconnect.
+        await client.disconnect()
+        if client.is_connected:
+            raise ConnectionError("Could not release the Bluetooth proxy connection")
+        self._client = refreshed = await establish_connection(
+            BleakClient,
+            device,
+            self._name,
+            disconnected_callback=self._on_disconnect,
+            max_attempts=1,
+            timeout=self._connection_timeout,
+            ble_device_callback=ble_device_callback,
+            use_services_cache=False,
+        )
+        if (
+            not refreshed.is_connected
+            or client_source(refreshed) != source
+            or not client_uses_esphome_proxy(refreshed)
+        ):
+            raise ConnectionError("Bluetooth proxy changed during service verification")
+
     async def _async_connect_locked(self: AdjustableBedCoordinator, reset_timer: bool = True) -> bool:
         """Connect under ``self._lock``; startup writes are never a command's frames.
 
@@ -1199,6 +1242,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_ATLAS_LIFT,
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_FURNIMOVE,
+                        BED_TYPE_MPE_V2,
                     )
                     onboarding_deadline = (
                         asyncio.get_running_loop().time() + (
@@ -1232,6 +1276,8 @@ class CoordinatorConnectionMixin:
                                 pair=use_pairing and not pair_after_service_discovery,
                                 use_services_cache=not disable_cache,
                             )
+                        if self._bed_type == BED_TYPE_MPE_V2:
+                            await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                         attempt_details["link_up"] = True
                         self._start_furnimove_bond_request(device)
                         if self._bed_type == BED_TYPE_VIBRADORM_APP:
