@@ -1198,7 +1198,10 @@ def _should_add_button(
         if (
             controller.supports_discrete_light_control
             or controller.supports_light_color_control
-            or controller.supports_light_state_feedback
+            or (
+                controller.supports_light_state_feedback
+                and controller.exposes_light_toggle_with_feedback is not True
+            )
         ):
             return False
 
@@ -1378,6 +1381,12 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         attributes = dict(getattr(self, "_attr_extra_state_attributes", None) or {})
         controller = self._coordinator.capability_controller
+        if (
+            self.entity_description.key == "toggle_light"
+            and controller is not None
+            and controller.exposes_light_toggle_with_feedback is True
+        ):
+            attributes["light_toggle_fallback"] = True
         hold = (
             controller.standard_button_hold_spec(self.entity_description.key)
             if controller

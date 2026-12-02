@@ -1128,6 +1128,11 @@ class BedController(GattWriter):
         return False
 
     @property
+    def exposes_light_toggle_with_feedback(self) -> bool:
+        """Offer the native toggle alongside a light that needs feedback for on/off."""
+        return False
+
+    @property
     def supports_discrete_light_control(self) -> bool:
         """Return True if bed has separate on/off light commands."""
         return False

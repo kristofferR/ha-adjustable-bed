@@ -35,8 +35,13 @@ async def settled[T](
     return result
 
 
-async def cancellable[T](operation: Coroutine[object, object, T], event: asyncio.Event | None) -> T:
-    """Await ``operation`` unless ``event`` is set first; then cancel it and raise."""
+async def cancellable[T](
+    operation: Coroutine[object, object, T],
+    event: asyncio.Event | None,
+    *,
+    preserve_error: bool = False,
+) -> T:
+    """Cancel on the event and optionally preserve a failure while the operation settles."""
     if event is None:
         return await operation
     if event.is_set():
@@ -53,4 +58,12 @@ async def cancellable[T](operation: Coroutine[object, object, T], event: asyncio
         for pending in (task, cancellation):
             if not pending.done():
                 pending.cancel()
-        await asyncio.gather(task, cancellation, return_exceptions=True)
+        if preserve_error:
+            async def finish() -> None:
+                await asyncio.gather(task, cancellation, return_exceptions=True)
+                if not task.cancelled() and (error := task.exception()) is not None:
+                    raise error
+
+            await settled(finish())
+        else:
+            await asyncio.gather(task, cancellation, return_exceptions=True)
