@@ -98,6 +98,7 @@ _KEESON_NAMES: dict[str, str] = {
     "ortho_falcon": "Ortho Falcon 1.0",
     "ortho_falcon_102": "Ortho Falcon 1.0.2",
     "ortho_titan": "Ortho Titan 1.0.2",
+    "ortho_titan_10": "Ortho Titan 1.0",
     "yamada_p1": "アシステック P1",
     "yamada_p2": "アシステック P2",
 }
@@ -115,6 +116,7 @@ _KEESON_CONTROLLERS: dict[str, tuple[str, str]] = {
     "ortho_falcon": ("`ortho_falcon`", "[Ortho Falcon](#ortho-falcon)"),
     "ortho_falcon_102": ("`ortho_falcon_102`", "[Ortho Falcon](#ortho-falcon)"),
     "ortho_titan": ("`ortho_titan`", "[Ortho Titan](#ortho-titan)"),
+    "ortho_titan_10": ("`ortho_titan_10`", "[Ortho Titan](#ortho-titan)"),
     "glideaway_motion": ("`glideaway_motion`", "[Glideaway Motion](#glideaway-motion)"),
     "malouf_legacy_okin": ("`malouf_legacy_okin`", "[Malouf](malouf.md)"),
     "sleepys_box15": ("`sleepys_box15`", "[Sleepy's](sleepys.md)"),
@@ -206,7 +208,9 @@ def _carrier(profile: keeson_profiles.KeesonProfile) -> str:
             "p2_checked": "P2 7-byte, checksum end",
             "json": "JSON",
         }[profile.carrier]
-    label = "model" if profile.key in ("jalon_bed", "ortho_falcon", "ortho_falcon_102", "ortho_titan") else "side"
+    label = "model" if profile.key in (
+        "jalon_bed", "ortho_falcon", "ortho_falcon_102", "ortho_titan", "ortho_titan_10",
+    ) else "side"
     side = f", {label} `{profile.side:02X}`" if profile.side is not None else ""
     return f"K1 `{profile.header:02X}`, {profile.order}-endian{side}"
 
@@ -811,7 +815,8 @@ def _render_ortho(*keys: str) -> str:
         ]),
         _table(("App version", "Motor count", "Memory A", "Memory B", "Complete 23-byte report"), [
             (profile.version, str(profile.motor_count), _kframe(profile.wire, profile.wire.memory[1]),
-             _kframe(profile.wire, profile.wire.memory[2]), "Yes" if profile.complete_status else "No")
+             _kframe(profile.wire, profile.wire.memory[2]),
+             "Yes" if profile.report_mode is keeson_codec.FalconReportMode.COMPLETE_OR_SPLIT else "No")
             for profile in profiles
         ]),
         _table(("Wake alarm operation", "Frame"), [
@@ -833,7 +838,7 @@ def render_ortho_falcon() -> str:
 
 
 def render_ortho_titan() -> str:
-    return _render_ortho("ortho_titan")
+    return _render_ortho("ortho_titan_10", "ortho_titan")
 
 
 def render_keeson_controllers() -> str:

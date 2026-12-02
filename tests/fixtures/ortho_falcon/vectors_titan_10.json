@@ -1,0 +1,318 @@
+[
+  {
+    "id": "V01",
+    "action": "Head up",
+    "inputs": {
+      "key_word": 1,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 01 00 00 00 00 04"
+  },
+  {
+    "id": "V02",
+    "action": "Head down",
+    "inputs": {
+      "key_word": 2,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 02 00 00 00 00 03"
+  },
+  {
+    "id": "V03",
+    "action": "Foot up",
+    "inputs": {
+      "key_word": 4,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 04 00 00 00 00 01"
+  },
+  {
+    "id": "V04",
+    "action": "Foot down",
+    "inputs": {
+      "key_word": 8,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 08 00 00 00 00 fd"
+  },
+  {
+    "id": "V05",
+    "action": "Movement release / timer finish",
+    "inputs": {
+      "key_word": 0,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 00 00 00 05"
+  },
+  {
+    "id": "V06",
+    "action": "Flat",
+    "inputs": {
+      "key_word": 134217728,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 00 08 00 fd"
+  },
+  {
+    "id": "V07",
+    "action": "Zero gravity / hold-to-save gesture",
+    "inputs": {
+      "key_word": 4096,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 10 00 00 00 f5"
+  },
+  {
+    "id": "V08",
+    "action": "Reading / hold-to-save gesture",
+    "inputs": {
+      "key_word": 8192,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 20 00 00 00 e5"
+  },
+  {
+    "id": "V09",
+    "action": "Anti-snore / hold-to-save gesture",
+    "inputs": {
+      "key_word": 32768,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 80 00 00 00 85"
+  },
+  {
+    "id": "V10",
+    "action": "Memory A / hold-to-save gesture",
+    "inputs": {
+      "key_word": 65536,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 01 00 00 04"
+  },
+  {
+    "id": "V11",
+    "action": "Memory B / hold-to-save gesture",
+    "inputs": {
+      "key_word": 262144,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 04 00 00 01"
+  },
+  {
+    "id": "V12",
+    "action": "Light toggle",
+    "inputs": {
+      "key_word": 131072,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 02 00 00 03"
+  },
+  {
+    "id": "V13",
+    "action": "Massage master toggle",
+    "inputs": {
+      "key_word": 256,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 01 00 00 00 04"
+  },
+  {
+    "id": "V14",
+    "action": "Massage timer cycle",
+    "inputs": {
+      "key_word": 512,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 02 00 00 00 03"
+  },
+  {
+    "id": "V15",
+    "action": "Foot massage main button",
+    "inputs": {
+      "key_word": 1024,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 04 00 00 00 01"
+  },
+  {
+    "id": "V16",
+    "action": "Foot massage decrease",
+    "inputs": {
+      "key_word": 16777216,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 00 01 00 04"
+  },
+  {
+    "id": "V17",
+    "action": "Head massage main button",
+    "inputs": {
+      "key_word": 2048,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 08 00 00 00 fd"
+  },
+  {
+    "id": "V18",
+    "action": "Head massage decrease",
+    "inputs": {
+      "key_word": 8388608,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 80 00 00 85"
+  },
+  {
+    "id": "V19",
+    "action": "Wave center button",
+    "inputs": {
+      "key_word": 268435456,
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 00 10 00 f5"
+  },
+  {
+    "id": "V20",
+    "action": "Read alarm",
+    "inputs": {},
+    "expected_bytes": "e1 80 03 9b"
+  },
+  {
+    "id": "V21",
+    "action": "Sync current bed clock",
+    "inputs": {
+      "local_datetime": "2026-12-01T23:58:59"
+    },
+    "expected_bytes": "e7 80 01 7e 0b 01 17 3a 3b 81"
+  },
+  {
+    "id": "V22",
+    "action": "Sync current bed clock",
+    "inputs": {
+      "local_datetime": "2025-01-02T00:01:02"
+    },
+    "expected_bytes": "e7 80 01 7d 00 02 00 01 02 15"
+  },
+  {
+    "id": "V23",
+    "action": "Program one-shot massage alarm",
+    "inputs": {
+      "hour": 7,
+      "minute": 30,
+      "mask": 4,
+      "type": 9
+    },
+    "expected_bytes": "ed 80 03 07 1e 04 09 00 00 00 00 00 00 00 00 5d"
+  },
+  {
+    "id": "V24",
+    "action": "Program one-shot massage alarm",
+    "inputs": {
+      "hour": 6,
+      "minute": 0,
+      "mask": 1,
+      "type": 9
+    },
+    "expected_bytes": "ed 80 03 06 00 01 09 00 00 00 00 00 00 00 00 7f"
+  },
+  {
+    "id": "V25",
+    "action": "Clear bed alarm",
+    "inputs": {
+      "hour": 0,
+      "minute": 0,
+      "mask": 0,
+      "type": 0
+    },
+    "expected_bytes": "ed 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8f"
+  },
+  {
+    "id": "V26",
+    "action": "Excluded dormant rename builder",
+    "inputs": {
+      "encoded_name_hex": "41"
+    },
+    "expected_bytes": "ef 02 41 00 00 00 00 00 00 00 00 00 00 00 00 00 00 cd"
+  },
+  {
+    "id": "V27",
+    "action": "Excluded dormant rename builder",
+    "inputs": {
+      "encoded_name_hex": "c3a9c3a9c3a9c3a9c3a9c3a9c3a9c3a9"
+    },
+    "expected_bytes": "ef 02 c3 a9 c3 a9 c3 a9 c3 a9 c3 a9 c3 a9 c3 a9 c3 57"
+  },
+  {
+    "id": "V28",
+    "action": "10-byte generic",
+    "inputs": {
+      "synthetic_received_chunks": [
+        "00 00 00 00 00 00 00 ff 02 00"
+      ]
+    },
+    "expected_bytes": "none"
+  },
+  {
+    "id": "V29",
+    "action": "16-byte generic",
+    "inputs": {
+      "synthetic_received_chunks": [
+        "00 00 00 00 00 00 00 a5 c3 00 00 00 00 80 43 00"
+      ]
+    },
+    "expected_bytes": "none"
+  },
+  {
+    "id": "V30",
+    "action": "16-byte signed wave",
+    "inputs": {
+      "synthetic_received_chunks": [
+        "00 00 00 00 00 00 00 00 00 00 00 00 00 41 f1 00"
+      ]
+    },
+    "expected_bytes": "none"
+  },
+  {
+    "id": "V31",
+    "action": "23-byte merged",
+    "inputs": {
+      "synthetic_received_chunks": [
+        "f4 fe 16 00 00 00 00 00 00 00 00 a4 61 00 00 00 00 00 ff 03 00",
+        "04 00"
+      ]
+    },
+    "expected_bytes": "none"
+  },
+  {
+    "id": "V32",
+    "action": "23-byte repeated merge",
+    "inputs": {
+      "synthetic_received_chunks": [
+        "f4 fe 16 00 00 00 00 00 00 00 00 a4 61 00 00 00 00 00 ff 03 00",
+        "04 00",
+        "00 00 00 00 00 00 00 ff 02 00",
+        "ff 00"
+      ]
+    },
+    "expected_bytes": "none"
+  },
+  {
+    "id": "V33",
+    "action": "Alarm feedback",
+    "inputs": {
+      "synthetic_received_chunks": [
+        "ed 80 03 07 1e 44 13 00 00 00 00 00 00 00 00 00"
+      ]
+    },
+    "expected_bytes": "e6 fe 16 00 00 00 00 00 05"
+  },
+  {
+    "id": "V34",
+    "action": "Clear alarm feedback",
+    "inputs": {
+      "synthetic_received_chunks": [
+        "ed 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8f"
+      ]
+    },
+    "expected_bytes": "e6 fe 16 00 00 00 00 00 05"
+  }
+]

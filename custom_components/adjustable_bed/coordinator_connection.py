@@ -80,6 +80,7 @@ from .const import (
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORTHO_TITAN,
+    BED_TYPE_ORTHO_TITAN_10,
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_SLEEP_NUMBER,
@@ -737,7 +738,9 @@ class CoordinatorConnectionMixin:
         if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("duroflex_address")
         source = client_source(client)
-        check_cache_features = self._bed_type in (BED_TYPE_BEYOSA, BED_TYPE_EMONS)
+        check_cache_features = self._bed_type in (
+            BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_ORTHO_TITAN_10,
+        )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
         strict = receiver is not None and receiver.strict_path
         path_source = source or (planned_source if check_cache_features or strict else None)
@@ -778,6 +781,8 @@ class CoordinatorConnectionMixin:
             or not client_uses_esphome_proxy(refreshed)
         ):
             raise ConnectionError("Bluetooth proxy changed during service verification")
+        if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and refreshed.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("ortho_titan_10_address")
 
     async def _async_connect_locked(self: AdjustableBedCoordinator, reset_timer: bool = True) -> bool:
         """Connect under ``self._lock``; startup writes are never a command's frames.
@@ -1297,6 +1302,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_MPE_V2,
                         BED_TYPE_DUROFLEX_WAVE,
                         BED_TYPE_ORTHO_TITAN,
+                        BED_TYPE_ORTHO_TITAN_10,
                     )
                     onboarding_deadline = (
                         asyncio.get_running_loop().time() + (
@@ -1335,6 +1341,10 @@ class CoordinatorConnectionMixin:
 
                                 require_selection(self.entry.data, self._address)
                                 require_peer(self._address, device.address)
+                            if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and (
+                                device.address.casefold() != self._address.casefold()
+                            ):
+                                raise BedNotConnectedError("ortho_titan_10_address")
                             self._client = await establish_connection(
                                 BleakClient,
                                 device,
@@ -1357,6 +1367,10 @@ class CoordinatorConnectionMixin:
                             self._client.address.casefold() != self._address.casefold()
                         ):
                             raise BedNotConnectedError("jd_jingzao_address")
+                        if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and (
+                            self._client.address.casefold() != self._address.casefold()
+                        ):
+                            raise BedNotConnectedError("ortho_titan_10_address")
                         if receiver is not None:
                             receiver.require_peer(self._client, self._address)
                             if receiver.strict_path:
@@ -1372,7 +1386,8 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
-                            BED_TYPE_RIZE_CONTEMPO_III, *QUALIFIED_KEESON_RECEIVERS,
+                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_CONTEMPO_III,
+                            *QUALIFIED_KEESON_RECEIVERS,
                         ):
                             await self._async_refresh_proxy_gatt_client(
                                 device, ble_device_callback, adapter_result.source,
