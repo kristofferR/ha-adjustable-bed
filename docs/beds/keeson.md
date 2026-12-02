@@ -264,6 +264,7 @@ only through **Reconfigure**, and the app review in Repairs opens it.
 | Ortho Falcon 1.0 | bed type `ortho_falcon` | K1 `E6`, little-endian, model `00` | app controller | app controller | app controller | renewable lease |
 | Ortho Falcon 1.0.2 | bed type `ortho_falcon_102` | K1 `E6`, little-endian, model `00` | app controller | app controller | app controller | renewable lease |
 | Ortho Titan 1.0.2 | bed type `ortho_titan` | K1 `E6`, little-endian, model `00` | app controller | app controller | app controller | renewable lease |
+| Ortho Titan 1.0 | bed type `ortho_titan_10` | K1 `E6`, little-endian, model `00` | app controller | app controller | app controller | renewable lease |
 | OkinComfortBed Ⅱ (Jalon) | bed type `jalon_bed` | K1 `E6`, little-endian, model `00` | app controller | app controller | app controller | renewable lease |
 | アシステック P1 | bed type `yamada`, P1 | K1 `E6`, little-endian, side `00` | app controller | app controller | app controller | renewable lease |
 | アシステック P2 | bed type `yamada`, P2 | P2 7-byte (`05`) | app controller | app controller | app controller | renewable lease |
@@ -327,9 +328,9 @@ Comfort Enhancements, ComfortBaseForBluetooth, ComfortFurniture, Cool Base,
 Dynasty Bases, Glideaway Motion, Heal Every Night, INNOVA, OkinComfortBed II P1,
 OkinComfortBed II P2, OkinComfortBed II P3, OkinComfortBed Ⅱ (Jalon), Leva Sleep,
 Malouf legacy OKIN, MaxCoil Una, OkimattMotion, OKIN Comfort Bed, OKIN-Seating,
-ORE Ultramatic, Ortho Falcon 1.0, Ortho Falcon 1.0.2, Ortho Titan 1.0.2, Rondure,
-Scott Living, Simon Li, Sleepy's BOX15, アシステック P1, アシステック P2 keep their key tables
-with their app controllers; see their sections.
+ORE Ultramatic, Ortho Falcon 1.0, Ortho Falcon 1.0.2, Ortho Titan 1.0.2, Ortho
+Titan 1.0, Rondure, Scott Living, Simon Li, Sleepy's BOX15, アシステック P1, アシステック P2
+keep their key tables with their app controllers; see their sections.
 
 | Profile | Flat | Zero G | Lounge | TV | Anti-snore | Memory recall | Memory save |
 |---|---|---|---|---|---|---|---|
@@ -452,7 +453,7 @@ family's codec exists.
 
 | Frame | Layout | Head up | Profiles |
 |---|---|---|---|
-| K1 `E6`, little-endian, side `00` | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 00 04` | OkinComfortBed II P1, OkinComfortBed II P2, Sleep Harmony (base-i5), Glideaway Motion, Malouf legacy OKIN, Sleepy's BOX15, AdjustaMattress P1, ComfortBaseForBluetooth, Ortho Falcon 1.0, Ortho Falcon 1.0.2, Ortho Titan 1.0.2, OkinComfortBed Ⅱ (Jalon), アシステック P1, BetterLiving2 P2, 2 motors, BetterLiving2 P2, 3 motors |
+| K1 `E6`, little-endian, side `00` | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 00 04` | OkinComfortBed II P1, OkinComfortBed II P2, Sleep Harmony (base-i5), Glideaway Motion, Malouf legacy OKIN, Sleepy's BOX15, AdjustaMattress P1, ComfortBaseForBluetooth, Ortho Falcon 1.0, Ortho Falcon 1.0.2, Ortho Titan 1.0.2, Ortho Titan 1.0, OkinComfortBed Ⅱ (Jalon), アシステック P1, BetterLiving2 P2, 2 motors, BetterLiving2 P2, 3 motors |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | OkinComfortBed II P3, アシステック P2 |
 | K1 `E5`, little-endian | `header FE 16` + word + checksum | `E5 FE 16 01 00 00 00 05` | Base (BaseI4/I5), Ergomotion, Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Rondure, Cool Base |
 | K1 `E6`, little-endian | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 04` | OKIN FFE, BetterLiving CB1322 |
@@ -2481,6 +2482,7 @@ frames of other families and keep it.
 | Ortho Falcon 1.0 | `ortho_falcon` | K1 `E6`, little-endian, model `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Ortho Falcon](#ortho-falcon) |
 | Ortho Falcon 1.0.2 | `ortho_falcon_102` | K1 `E6`, little-endian, model `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Ortho Falcon](#ortho-falcon) |
 | Ortho Titan 1.0.2 | `ortho_titan` | K1 `E6`, little-endian, model `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Ortho Titan](#ortho-titan) |
+| Ortho Titan 1.0 | `ortho_titan_10` | K1 `E6`, little-endian, model `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Ortho Titan](#ortho-titan) |
 | Glideaway Motion | `glideaway_motion` | K1 `E6`, little-endian, side `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Glideaway Motion](#glideaway-motion) |
 | Malouf legacy OKIN | `malouf_legacy_okin` | K1 `E6`, little-endian, side `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Malouf](malouf.md) |
 | Sleepy's BOX15 | `sleepys_box15` | K1 `E6`, little-endian, side `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | no | [Sleepy's](sleepys.md) |
@@ -8402,20 +8404,22 @@ confirmation on hardware.
 
 ### Ortho Titan
 
-**App:** Ortho Titan 1.0.2 (4), `com.ore.titan.otromattresss`
+**Apps:** Ortho Titan 1.0 (1), `com.ore.jalon.otromattresss2motor`, and
+Ortho Titan 1.0.2 (4), `com.ore.titan.otromattresss`
 
 **Status:** Not yet tested on hardware
 
 #### Setup
 
-Choose **Ortho Titan 1.0.2 app** for a bed known to work with that app. Select
-its Bluetooth address or enter it manually. Home Assistant may suggest the
-app when a name contains `OKIN-BLE`. That name and the GATT roles are shared
-with other apps, so you choose the profile. The layout is fixed to head and feet.
+Choose **Ortho Titan 1.0 app** or **Ortho Titan 1.0.2 app** to match the app
+version you use with the bed. Select its Bluetooth address or enter it
+manually. A name containing `OKIN-BLE` can suggest both versions. The app
+version determines the memory commands and how split reports are assembled.
+Both versions have a fixed head and feet layout.
 
-The selected receiver must expose both GATT roles below. Home Assistant uses
-acknowledged writes when available and subscribes to reports before accepting
-commands. There is no app initialization write or bond handshake.
+Setup for 1.0 checks both GATT roles at the selected address. On every control
+connection Home Assistant checks the roles, uses acknowledged writes when
+available, and subscribes to reports before accepting commands.
 
 #### Controls
 
@@ -8449,6 +8453,7 @@ commands. There is no app initialization write or bond handshake.
 
 | App version | Motor count | Memory A | Memory B | Complete 23-byte report |
 |---|---|---|---|---|
+| 1.0 (1) | 2 | `E6 FE 16 00 00 01 00 00 04` | `E6 FE 16 00 00 04 00 00 01` | No |
 | 1.0.2 (4) | 2 | `E6 FE 16 00 40 00 00 00 C5` | `E6 FE 16 00 00 01 00 00 04` | Yes |
 
 | Wake alarm operation | Frame |
@@ -8480,11 +8485,13 @@ by stopping the refresh.
 
 #### Notifications
 
-Massage state can arrive in standalone 16-byte reports or complete or split
-23-byte reports. Home Assistant shows whether massage is running, the head
-and foot intensity steps, wave markers and the 10, 20 or 30 minute timer
-choice. The raw UBB field and ordinary 10-byte reports remain diagnostic.
-Motor positions are unavailable.
+Massage state can arrive in standalone 16-byte reports or split 23-byte
+reports. Version 1.0 can reuse the start of a split report for later suffixes
+on the same subscription. Version 1.0.2 also accepts complete 23-byte reports.
+Home Assistant shows whether massage is running, the head and foot intensity
+steps, wave markers and the 10, 20 or 30 minute timer choice. The raw UBB
+field and ordinary 10-byte reports remain diagnostic. Motor positions are
+unavailable.
 
 Standalone 10- or 16-byte alarm reports show the enabled state, time,
 weekdays and reported wake action. Notifications update state without sending
@@ -8505,9 +8512,9 @@ Use `adjustable_bed.sync_clock` to set the clock independently or enable the
 
 #### Evidence
 
-Based on Ortho Titan 1.0.2 (4). Offline vectors cover the command frames and
-synthetic report formats. Receiver compatibility, physical control effects
-and the receiver's need for the alarm STOP writes remain unverified.
+Offline vectors from the signed 1.0 (1) and 1.0.2 (4) apps cover the command
+frames and synthetic report formats. Receiver compatibility, physical
+control effects, preset persistence and alarm behavior remain unverified.
 
 ### Soflier
 

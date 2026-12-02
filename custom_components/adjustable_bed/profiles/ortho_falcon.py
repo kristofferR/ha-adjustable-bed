@@ -5,7 +5,8 @@ from datetime import datetime
 from typing import Final
 
 from ..codec import keeson as codec
-from .keeson import ORTHO_FALCON, ORTHO_FALCON_102, ORTHO_TITAN, KeesonProfile
+from ..codec.keeson import FalconReportMode
+from .keeson import ORTHO_FALCON, ORTHO_FALCON_102, ORTHO_TITAN, ORTHO_TITAN_10, KeesonProfile
 
 SCAN_NAME: Final = "OKIN-BLE"
 REFRESH_MS: Final = 100
@@ -30,7 +31,7 @@ ACCESSORIES: Final = {
 class FalconProfile:
     wire: KeesonProfile
     version: str
-    complete_status: bool
+    report_mode: FalconReportMode
     wave_word: int | None = None
 
     @property
@@ -46,9 +47,14 @@ class FalconProfile:
 
 
 PROFILES: Final = {
-    ORTHO_FALCON.key: FalconProfile(ORTHO_FALCON, "1.0 (1)", complete_status=False),
-    ORTHO_FALCON_102.key: FalconProfile(ORTHO_FALCON_102, "1.0.2 (3)", complete_status=True),
-    ORTHO_TITAN.key: FalconProfile(ORTHO_TITAN, "1.0.2 (4)", complete_status=True, wave_word=0x10000000),
+    ORTHO_FALCON.key: FalconProfile(ORTHO_FALCON, "1.0 (1)", FalconReportMode.SPLIT),
+    ORTHO_FALCON_102.key: FalconProfile(ORTHO_FALCON_102, "1.0.2 (3)", FalconReportMode.COMPLETE_OR_SPLIT),
+    ORTHO_TITAN.key: FalconProfile(
+        ORTHO_TITAN, "1.0.2 (4)", FalconReportMode.COMPLETE_OR_SPLIT, wave_word=0x10000000,
+    ),
+    ORTHO_TITAN_10.key: FalconProfile(
+        ORTHO_TITAN_10, "1.0 (1)", FalconReportMode.REPEATED_PREFIX, wave_word=0x10000000,
+    ),
 }
 
 
