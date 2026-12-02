@@ -15,6 +15,7 @@ from typing import Final
 
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
+    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
@@ -355,6 +356,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
             "legs": BEDJET_POWERLAYER_FOOT_MAX_ANGLE,
             "feet": BEDJET_POWERLAYER_FOOT_MAX_ANGLE,
         },
+    ),
+    BED_TYPE_ADJUSTABLE_BED_A136: replace(
+        _NO_ANGLES, cancellation_only_stop=True, single_address_native_both=False,
     ),
     BED_TYPE_BEDSENSE: _NO_ANGLES,
     BED_TYPE_BF: _NO_ANGLES,
@@ -802,7 +806,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
     {
      BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_PURELY_SLEEP, BED_TYPE_TOPCARE, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST,
      "adjustable_bed", "adjustable_lumbar", "adjustamattress", "bailey_bed_control",
-     BED_TYPE_ERGOBED, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "l2motion", "bedgear", "bedjet_powerlayer", "bedsense", "bf", "casper_base", "casper_remote",
+     BED_TYPE_ERGOBED, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "l2motion", "bedgear", "bedjet_powerlayer", BED_TYPE_ADJUSTABLE_BED_A136, "bedsense", "bf", "casper_base", "casper_remote",
      "casper_sleep_mm", "casper_sleep_sxb", "cherish", "comfort_enhancement3",
      "comfortbase", "coolbase", "customatic_clarity", "customatic_jeromes", BED_TYPE_CUSTOMATIC_DEMO,
      "customatic_remedy", "customatic_zseries", "diagnostic", "doublesleep", "ergo_slim",

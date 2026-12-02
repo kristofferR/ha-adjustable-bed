@@ -239,6 +239,13 @@ async def _create_controller_for_bed_type(
     """Create a controller through the factory for a bed type and optional variant."""
     coordinator = _FactoryCoordinator()
     client = _make_connected_client()
+    if bed_type == const.BED_TYPE_ADJUSTABLE_BED_A136:
+        variant = variant or "a136_1"
+        coordinator.entry.data.update({
+            "address": coordinator.address,
+            const.CONF_A136_RECEIVER: coordinator.address,
+            const.CONF_PROTOCOL_VARIANT: variant,
+        })
     if bed_type in const.IFLEX_RECEIVER_KEYS:
         coordinator.entry.data[const.IFLEX_RECEIVER_KEYS[bed_type]] = coordinator.address
     if bed_type in const.OKIN_GATEWAY_APP_TYPES:
