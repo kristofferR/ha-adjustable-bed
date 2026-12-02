@@ -538,6 +538,7 @@ BED_TYPE_TOPCARE: Final = "topcare"
 BED_TYPE_COMFORT_BED: Final = "comfort_bed"
 BED_TYPE_SMART_BASE: Final = "smart_base"
 BED_TYPE_BEDTECH_BED_CONTROL: Final = "bedtech_bed_control"
+BED_TYPE_RICHMAT_EASY_REST: Final = "richmat_easy_rest"
 BED_TYPE_RICHMAT: Final = "richmat"
 BED_TYPE_RONCO_MOTION: Final = "ronco_motion"
 BED_TYPE_SOLACE: Final = "solace"
@@ -991,6 +992,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_COMFORT_BED,
     BED_TYPE_SMART_BASE,
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_THRIVESLEEP,
     BED_TYPE_SUPER_COLCHONES,
     BED_TYPE_SONICSLEEP,

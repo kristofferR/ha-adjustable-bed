@@ -1,4 +1,4 @@
-"""The two fixed A8RM profile tables."""
+"""The fixed A8RM profile tables."""
 
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles import smart_base as p
@@ -26,7 +26,10 @@ def render(app: p.A8rmApp = p.SMART_BASE) -> str:
         ("LED query", _hex(p.QUERIES[0])),
         ("Aroma capability probe", _hex(p.QUERIES[1])),
         ("RGB white (one write)", _hex(codec.rgb(255, 255, 255))),
-        ("Timeout: keep on", _hex(codec.light_timer(app.zero_timeout >> 8, app.zero_timeout & 255))),
+        (
+            "Timeout: 0 seconds" if app is p.EASY_REST else "Timeout: keep on",
+            _hex(codec.light_timer(app.zero_timeout >> 8, app.zero_timeout & 255)),
+        ),
         ("Timeout: 300 seconds", _hex(codec.light_timer(1, 44))),
     ]
     query_timing = ("Initialization delay / query spacing", f"{p.STARTUP_MS} / {p.QUERY_MS} ms")
@@ -44,7 +47,7 @@ def render(app: p.A8rmApp = p.SMART_BASE) -> str:
         query_timing,
     ])
     return (
-        "\n".join(_table(("Action", "P1 value"), rows))
+        "\n".join(_table(("Action", "W1 value" if app is p.EASY_REST else "P1 value"), rows))
         + "\n\n"
         + "\n".join(_table(("Setting", "Value"), settings))
     )
@@ -53,4 +56,5 @@ def render(app: p.A8rmApp = p.SMART_BASE) -> str:
 BLOCKS = [
     ("docs/beds/richmat.md", "smart-base", render),
     ("docs/beds/richmat.md", "bedtech-bed-control", lambda: render(p.BEDTECH)),
+    ("docs/beds/richmat.md", "richmat-easy-rest", lambda: render(p.EASY_REST)),
 ]

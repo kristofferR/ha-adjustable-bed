@@ -35,3 +35,24 @@ def test_existing_codec_reproduces_every_frozen_literal(row):
     assert [frame.hex() for frame in frames] == row.get(
         "expected_gatt_values", [row["expected_bytes"]]
     )
+
+
+EASY_REST_VECTORS = json.loads(
+    (Path(__file__).parent / "fixtures/richmat_easy_rest_w1_vectors.json").read_text()
+)
+
+
+@pytest.mark.parametrize("row", EASY_REST_VECTORS, ids=lambda row: row["id"])
+def test_easy_rest_a8rm_w1_literals(row):
+    """Replay the selected vectors from Easy Rest 1.1.1 (3), APK 190."""
+    inputs = row["inputs"]
+    match inputs["kind"]:
+        case "control":
+            frame = codec.command(inputs["code"], side=inputs["mode"])
+        case "checksum":
+            frame = codec.frame(*bytes.fromhex(inputs["body"]))
+        case "rgb":
+            frame = codec.rgb(*bytes.fromhex(inputs["rgb"]))
+        case kind:
+            raise AssertionError(kind)
+    assert frame.hex() == row["expected_bytes"]
