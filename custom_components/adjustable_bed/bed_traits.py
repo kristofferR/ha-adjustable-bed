@@ -65,6 +65,7 @@ from .const import (
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
     BED_TYPE_GOODVIBE,
+    BED_TYPE_HASTENS,
     BED_TYPE_HJBED,
     BED_TYPE_HUSH_BASE,
     BED_TYPE_HUSH_SLEEP_MM,
@@ -473,6 +474,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "progressive_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     BED_TYPE_DREAMOTION_SMART: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, cancellation_only_stop=True),
     BED_TYPE_VINDO: replace(_NO_ANGLES, owns_device_info_reads=True),
+    BED_TYPE_HASTENS: replace(
+        _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True,
+    ),
     "ar_connect": replace(_NO_ANGLES_SCOPED, persistent_connection=True, owns_device_info_reads=True, cancellation_only_stop=True, single_address_native_both=False, single_command_target=True),
     BED_TYPE_LINAK: BedTraits(
         position_feedback=True,
