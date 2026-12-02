@@ -77,6 +77,7 @@ from .const import (
     BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COSYWORLD,
     BED_TYPE_DIAGNOSTIC,
+    BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
@@ -1177,9 +1178,15 @@ class AdjustableBedCoordinator(
         neither exists (e.g. an auto-detected-variant bed that has never
         connected) — in which case behaviour is exactly as before.
         """
-        if self._controller is not None:
-            return self._controller
-        return self._offline_controller
+        controller = self._controller
+        if (
+            self._bed_type == BED_TYPE_DUROFLEX_WAVE
+            and self._offline_controller is not None
+            and controller is not None
+            and not controller.controller_entity_discovery_complete
+        ):
+            return self._offline_controller
+        return controller if controller is not None else self._offline_controller
 
     async def async_prime_offline_controller(self, *, preview: bool = False) -> None:
         """Best-effort mint of a client-free controller for capability reads.
@@ -2306,14 +2313,13 @@ class AdjustableBedCoordinator(
             )
 
             context = current_command_context()
-            # A lease running out is a hold's normal end (#483). Only
-            # controllers whose loop leaves on the event may hold, so let the
-            # operation finish its release schedule instead of cutting it short.
+            # A lease's controller finishes its wire cleanup on expiry. Some
+            # protocols also own a distinct release sequence for normal touch-up.
             lease_ended = (
                 cancel_wait_task in done
                 and context is not None
                 and context.cancel_event is cancel_event
-                and context.cancel_reason is CommandOutcome.EXPIRED
+                and context.cancel_reason in (CommandOutcome.EXPIRED, CommandOutcome.RELEASED)
             )
             for task in pending:
                 if not (lease_ended and task is operation_task):

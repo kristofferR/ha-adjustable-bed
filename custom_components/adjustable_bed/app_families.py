@@ -32,6 +32,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_CLARITY,
     BED_TYPE_CUSTOMATIC_JEROMES,
     BED_TYPE_CUSTOMATIC_REMEDY,
+    BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ERGOMOTION_APP,
@@ -790,7 +791,7 @@ JIECANG_FAMILY: Final = AppFamily(
     row=BED_TYPE_JIECANG_APP,
     name="Jiecang",
     apps=(
-        "Beyosa, ERGOBALANCE, Dream Motion, Dream Motion HD and Comfort Motion apps, Glide and Lierda"
+        "Beyosa, ERGOBALANCE, Dream Motion, Dream Motion HD Comfort Motion and Duroflex Wave apps, Glide and Lierda"
         " remotes"
     ),
     answers={
@@ -802,6 +803,7 @@ JIECANG_FAMILY: Final = AppFamily(
             )
             for profile in JIECANG_APP_PROFILES
         },
+        "duroflex_wave": Answer(BED_TYPE_DUROFLEX_WAVE, member=False),
         "legacy_jiecang": Answer(BED_TYPE_JIECANG, keeps_settings=True),
         "legacy_lierda": Answer(BED_TYPE_COMFORT_MOTION, keeps_settings=True),
         "beyosa": Answer(BED_TYPE_BEYOSA),
@@ -815,6 +817,7 @@ JIECANG_FAMILY: Final = AppFamily(
     guided=True,
     route_keys=_JIECANG_ROUTE_KEYS,
     requires_check=lambda data: data.get(CONF_BED_TYPE) in (BED_TYPE_JIECANG_APP, BED_TYPE_BEYOSA),
+    asks_for=lambda data: data.get(CONF_BED_TYPE) == BED_TYPE_DUROFLEX_WAVE,
     endpoint_check=_jiecang_transport,
     check_imports=("beds.jiecang.app", "beds.comfort_motion"),
 )
