@@ -170,6 +170,14 @@
           "bond_state": "What this Home Assistant host already knows about a bond for this bed."
         }
       },
+      "retry_movita_receiver": {
+        "title": "Check the Movita receiver",
+        "description": "**{name}** must pass a Bluetooth connection check. Wake the bed and close its app before checking again.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_roomi_receiver": {
         "title": "Check the Roomi receiver",
         "description": "Setup needs a Bluetooth connection to the QRRM receiver. Close the Roomi app, wake the bed with its remote, and check again.",
@@ -5276,6 +5284,9 @@
       }
     },
     "sensor": {
+      "movita_alarm_time": {
+        "name": "Bed alarm time"
+      },
       "falcon_massage_timer": {"name": "Massage timer"},
       "falcon_massage_wave": {"name": "Massage wave"},
       "falcon_massage_head_level": {"name": "Head massage intensity"},
@@ -7149,6 +7160,12 @@
       }
     },
     "binary_sensor": {
+      "movita_alarm_enabled": {
+        "name": "Bed alarm enabled"
+      },
+      "movita_massage_active": {
+        "name": "Massage active"
+      },
       "falcon_massage_on": {"name": "Massage running"},
       "falcon_alarm_enabled": {"name": "Bed alarm enabled"},
       "roewa_memory_store": {"name": "Memory storage active"},
@@ -8030,6 +8047,15 @@
       }
     },
     "select": {
+      "movita_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "1": "Mode 1",
+          "2": "Mode 2",
+          "3": "Mode 3",
+          "4": "Mode 4"
+        }
+      },
       "flexx_motion_color": {
         "name": "Light color",
         "state": {

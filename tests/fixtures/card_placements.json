@@ -182,6 +182,12 @@
  "binary_sensor:motion_bed_thermal_timer_enabled": {
   "card_section": "hidden"
  },
+ "binary_sensor:movita_alarm_enabled": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:movita_massage_active": {
+  "card_section": "hidden"
+ },
  "binary_sensor:nerum_massage": {
   "card_section": "hidden"
  },
@@ -5445,6 +5451,9 @@
  "select:motomotion_side": {
   "card_section": "motors"
  },
+ "select:movita_massage_mode": {
+  "card_section": "massage"
+ },
  "select:muuegm_color": {
   "card_section": "lighting"
  },
@@ -6406,6 +6415,9 @@
   "card_section": "utility"
  },
  "sensor:motomotion_status": {
+  "card_section": "hidden"
+ },
+ "sensor:movita_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:n32_alarm_1": {
