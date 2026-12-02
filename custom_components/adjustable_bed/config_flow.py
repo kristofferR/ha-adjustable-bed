@@ -146,6 +146,7 @@ from .bluetooth_transport import (
     ConnectionPath,
     PathPrediction,
     TransportClass,
+    advertised_local_name,
     async_describe_actual,
     async_describe_prediction,
     async_path_for_source,
@@ -7239,6 +7240,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         report.via_proxy = bool(
             evidence.path is not None and evidence.path.transport is TransportClass.PROXY
         )
+        if bed_type == BED_TYPE_CALMA:
+            from .profiles.calma import is_other_receiver, receiver_name
+
+            info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
+            advertised_name = advertised_local_name(info) or (info.name if info else None)
+            if is_other_receiver(receiver_name(advertised_name, device.name)):
+                report.calma_uart_valid = False
+                report.error = "calma_incompatible_receiver"
+                return report
 
         client: BleakClient | None = None
         # Hold the address lock until the probe has fully released the client,

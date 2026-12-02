@@ -312,7 +312,6 @@ class _BuilderSpec:
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "ergoguest": _ControllerSpec("keeson.ergoguest", "ErgoGuestController"),
-    BED_TYPE_CALMA: _ControllerSpec("calma", "CalmaController"),
     BED_TYPE_TOPCARE: _ControllerSpec("richmat.topcare", "TopcareController"),
     BED_TYPE_SMART_BASE: _ControllerSpec("richmat.smart_base", "SmartBaseController"),
     BED_TYPE_COMFORT_BED: _ControllerSpec("comfort_bed.controller", "ComfortBedController"),
@@ -418,6 +417,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
 # Bed types whose controller needs the variant, entry data, the advertisement
 # or the live GATT table. Each builder lives in its bed module.
 _BUILDERS: Final[dict[str, _BuilderSpec]] = {
+    BED_TYPE_CALMA: _BuilderSpec("calma"),
     "ar_connect": _BuilderSpec("ar_connect.controller"),
     "roewa": _BuilderSpec("roewa.controller"),
     "thrivesleep": _BuilderSpec("thrivesleep.controller"),

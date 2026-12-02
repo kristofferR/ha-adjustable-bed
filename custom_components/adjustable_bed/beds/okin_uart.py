@@ -77,7 +77,7 @@ class OkinUartController(OkinNFrameController):
         self._link: Link | None = None
         self._pending_stop: Link | None = None
         self._cleanup_stop: tuple[Link, CommandContext] | None = None
-        self._parser: codec.SingleRecordParser | None = None
+        self._notification_receiver: Callable[[bytes], None] | None = None
         self._subscribed = False
 
     async def async_validate_linked_readiness(self) -> None:
@@ -85,6 +85,10 @@ class OkinUartController(OkinNFrameController):
 
     def _receive(self, report: codec.MassageReport | codec.ShortAlarmReport | None) -> None:
         """Let the app profile interpret a complete record."""
+
+    def _new_notification_receiver(self) -> Callable[[bytes], None]:
+        parser = codec.SingleRecordParser()
+        return lambda data: self._receive(parser.feed(data))
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -133,23 +137,23 @@ class OkinUartController(OkinNFrameController):
         if self._subscribed:
             return
         for attempt in range(2):
-            parser = codec.SingleRecordParser()
-            self._parser = parser
+            receiver = self._new_notification_receiver()
+            self._notification_receiver = receiver
 
             def receive(
                 _sender: BleakGATTCharacteristic,
                 data: bytearray,
-                parser: codec.SingleRecordParser = parser,
+                receiver: Callable[[bytes], None] = receiver,
             ) -> None:
                 if (
                     self._link is link
-                    and self._parser is parser
+                    and self._notification_receiver is receiver
                     and self.client is link.client
                     and link.client.is_connected
                 ):
                     raw = bytes(data)
                     self.forward_raw_notification(link.notify.uuid, raw)
-                    self._receive(parser.feed(raw))
+                    receiver(raw)
 
             try:
                 async with self._ble_lock:
@@ -157,8 +161,8 @@ class OkinUartController(OkinNFrameController):
                     await link.client.start_notify(link.notify, receive)
                 self._live(link)
             except BleakError, TimeoutError:
-                if self._parser is parser:
-                    self._parser = None
+                if self._notification_receiver is receiver:
+                    self._notification_receiver = None
                 if attempt:
                     raise
                 await asyncio.sleep(self.notify_retry_ms / 1000)
@@ -168,7 +172,7 @@ class OkinUartController(OkinNFrameController):
 
     async def stop_notify(self) -> None:
         link, subscribed = self._link, self._subscribed
-        self._parser = None
+        self._notification_receiver = None
         self._subscribed = False
         if link is not None and subscribed and link.client.is_connected:
             async with self._ble_lock:
@@ -178,7 +182,7 @@ class OkinUartController(OkinNFrameController):
     def on_disconnect(self) -> None:
         self._link = self._pending_stop = None
         self._cleanup_stop = None
-        self._parser = None
+        self._notification_receiver = None
         self._subscribed = False
         super().on_disconnect()
 

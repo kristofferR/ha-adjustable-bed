@@ -796,6 +796,10 @@
   "card_role": "up",
   "card_motor": "both"
  },
+ "button:calma_reset_memory": {
+  "card_section": "presets",
+  "card_role": "save"
+ },
  "button:catalog_action": {
   "card_section": "utility"
  },
@@ -5862,6 +5866,9 @@
  },
  "sensor:breathing_rate_right": {
   "card_section": "utility"
+ },
+ "sensor:calma_alarm_time": {
+  "card_section": "hidden"
  },
  "sensor:casper_base": {
   "card_section": "hidden"

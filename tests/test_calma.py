@@ -1,22 +1,30 @@
 """Calma's frozen vectors, discovery and session-local write timing."""
 
 import asyncio
+import json
+from dataclasses import asdict
+from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
-from custom_components.adjustable_bed.beds.calma import CalmaController
-from custom_components.adjustable_bed.codec.okin_nframe import frame40
+from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.beds.calma import ALARM_ENABLED, ALARM_TIME, CalmaController
+from custom_components.adjustable_bed.codec import okin_nframe as codec
 from custom_components.adjustable_bed.command_scheduler import CommandIntent, DeviceCommandScheduler
 from custom_components.adjustable_bed.config_flow import (
     AdjustableBedConfigFlow,
     _confident_auto_detect,
 )
+from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
 from custom_components.adjustable_bed.errors import BedCommandTimedOutError, BedNotConnectedError
@@ -26,6 +34,7 @@ from custom_components.adjustable_bed.paired_coordinator import (
 )
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import calma
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _patch_gate
 from tests.test_controller_contract import _FactoryCoordinator
@@ -33,17 +42,20 @@ from tests.test_detection import _make_service_info
 from tests.test_sleeptime import _client
 from tests.test_vmatbasic_public import close, invoke
 
-FROZEN = (
-    "05 02 00 00 00 01 00",
-    "05 02 00 00 00 02 00",
-    "05 02 00 00 00 04 00",
-    "05 02 00 00 00 08 00",
-    "05 02 00 00 00 00 00",
+_VECTORS = {
+    vector_id: (bytes.fromhex(frame), expected)
+    for vector_id, frame, *expected in json.loads(
+        Path(__file__).with_name("fixtures").joinpath("calma_vectors.json").read_text()
+    )
+}
+FROZEN = tuple(
+    _VECTORS[key][0].hex() for key in ("head-up", "head-down", "foot-up", "foot-down", "stop")
 )
+SUNDAY = datetime(2026, 11, 29, 6, 30, 51, tzinfo=UTC)
 
 
 def test_frozen_frames():
-    assert tuple(frame40(key) for key in (*calma.MOVEMENT.values(), calma.STOP)) == tuple(
+    assert tuple(codec.frame40(key) for key in (*calma.MOVEMENT.values(), calma.STOP)) == tuple(
         bytes.fromhex(frame) for frame in FROZEN
     )
 
@@ -59,6 +71,49 @@ def test_discovery_offers_explicit_app_choice(suffix):
 @pytest.mark.parametrize("payload", [b"DOT\0", b"DOT\0\x03", b"DOT\x01\x05", b"DOX\0\0"])
 def test_unknown_discovery_payload(payload):
     assert not calma.matches_advertisement({65534: payload})
+
+
+@pytest.mark.parametrize(
+    ("advertised", "platform", "payload", "offered"),
+    [
+        ("sMaRtBeD5", "sMaRtBeD5", b"xDOT\0\0", True),
+        ("SMARTBED", "SMARTBED4-Room", b"xDOT\0\x04", True),
+        ("SmArTbEd94", "SMARTBED94", b"DOT\0\0", False),
+        ("SMARTBED", "SMARTBED94", b"DOT\0\0", False),
+        ("star254205", "Remembered", b"DOT\0\0", False),
+        ("SMARTBED4", "SMARTBED4", b"", False),
+        ("Other", "Other", b"xDOT\0\0", False),
+    ],
+)
+def test_selector_preserves_safe_discovery(advertised, platform, payload, offered):
+    info = _make_service_info(
+        name=platform, service_uuids=[const.NORDIC_UART_SERVICE_UUID],
+        manufacturer_data={65534: payload},
+    )
+    info.advertisement.local_name = advertised
+    result = detect_new_bed(info)
+    assert ("calma" in (result.bed_type, *(result.ambiguous_types or ()))) is offered
+    assert _confident_auto_detect(result) != "calma"
+
+
+def test_classifier_name_only_extends_an_exact_case_prefix():
+    assert calma.receiver_name("SMARTBED", "smartbed4-Room") == "SMARTBED"
+    assert calma.receiver_name(None, "sMaRtBeD0") == "SMARTBED0"
+    assert calma.receiver_name("Other", "SMARTBED94") == "OTHER"
+
+
+@pytest.mark.parametrize("name", ["SmArTbEd94", "star254205"])
+async def test_factory_rejects_known_other_receiver_even_on_valid_uart(name):
+    coordinator = _FactoryCoordinator()
+    coordinator.client = _client()
+    with pytest.raises(BedNotConnectedError) as error:
+        await create_controller(
+            coordinator, const.BED_TYPE_CALMA, "auto", coordinator.client,
+            device_name="Remembered", advertisement_local_name=name,
+        )
+    assert error.value.translation_key == "calma_incompatible_receiver"
+    coordinator.client.start_notify.assert_not_awaited()
+    coordinator.client.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.parametrize("wrong_service", [False, True])
@@ -293,6 +348,287 @@ def _receiver(hass, address):
     return coordinator
 
 
+@pytest.mark.parametrize(
+    ("vector", "action", "argument", "attempts"),
+    [
+        ("flat", "preset_flat", (), 1),
+        ("recall-m1", "preset_memory", (1,), 1),
+        ("recall-m2", "preset_memory", (2,), 1),
+        ("recall-zg", "preset_zero_g", (), 1),
+        ("recall-as", "preset_anti_snore", (), 1),
+        ("recall-tv", "preset_tv", (), 1),
+        ("save-m1", "program_memory", (1,), 55),
+        ("save-m2", "program_memory", (2,), 55),
+        ("save-zg", "calma_save_zero_g", (), 55),
+        ("save-as", "calma_save_anti_snore", (), 55),
+        ("save-tv", "calma_save_tv", (), 55),
+        ("reset-memory", "calma_reset_memory", (), 55),
+    ],
+)
+async def test_frozen_presets_on_sender_ticks(vector, action, argument, attempts):
+    coordinator = _FactoryCoordinator()
+    client = coordinator.client = _client()
+    coordinator.record_command_trace = MagicMock()
+    controller = CalmaController(coordinator)
+    frames = []
+
+    async def write(_char, data, *, response):
+        assert not response
+        frames.append((round(asyncio.get_running_loop().time() * 1000), data))
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        if action.startswith("calma_"):
+            spec = next(spec for spec in controller.controller_button_specs if spec.key == action)
+            assert spec.hold is None
+            assert spec.enforce_confirmation is (action == "calma_reset_memory")
+            await spec.press_fn(controller)
+        else:
+            await getattr(controller, action)(*argument)
+
+    assert frames == [(100 * (index + 1), _VECTORS[vector][0]) for index in range(attempts)]
+
+
+async def test_cancelled_memory_save_drops_queued_attempts(hass):
+    coordinator = _receiver(hass, "AA:BB:CC:DD:EE:01")
+    controller = coordinator.controller
+    try:
+        with virtual_clock():
+            await controller.async_discover_capabilities()
+            save = asyncio.create_task(controller.program_memory(1))
+            await asyncio.sleep(0.35)
+            coordinator.cancel_command.set()
+            await save
+        assert [call.args[1] for call in coordinator.client.write_gatt_char.await_args_list] == [
+            _VECTORS["save-m1"][0]
+        ] * 3
+    finally:
+        await close(coordinator)
+
+
+@pytest.mark.parametrize(
+    ("vector", "now"),
+    [("clock-sun", SUNDAY), ("clock-tue", datetime(2026, 12, 1, 15, 7, 8, tzinfo=UTC))],
+)
+def test_frozen_clock_vector(vector, now):
+    assert calma.clock_frame(now) == _VECTORS[vector][0]
+
+
+@pytest.mark.parametrize("vector", ["rx-alarm", "rx-light", "rx-status"])
+def test_frozen_notifications(vector):
+    frame, (expected,) = _VECTORS[vector]
+    report = codec.parse_calma_feedback(frame)
+    if vector == "rx-alarm":
+        assert {"alarm": 0, **asdict(report)} == expected
+    elif vector == "rx-light":
+        assert {"light": report} == expected
+    else:
+        assert asdict(report) == expected
+    assert codec.parse_calma_feedback(frame[:-1]) is None
+    assert codec.parse_calma_feedback(b"\x05" + frame[1:]) is None
+
+
+async def test_startup_and_reconnect_subscribe_before_clock_and_query(hass):
+    coordinator = _receiver(hass, "AA:BB:CC:DD:EE:01")
+    controller = coordinator.controller
+    old_client = coordinator.client
+    events = []
+
+    async def subscribe(_char, _callback):
+        events.append(("notify", round(asyncio.get_running_loop().time() * 1000)))
+        await asyncio.sleep(0.035)
+
+    async def write(_char, data, *, response):
+        assert not response
+        events.append((data, round(asyncio.get_running_loop().time() * 1000)))
+
+    try:
+        with virtual_clock(), patch(
+            "custom_components.adjustable_bed.beds.calma.dt_util.now", return_value=SUNDAY,
+        ):
+            for client in (old_client, _client()):
+                coordinator._client = client
+                client.start_notify.side_effect = subscribe
+                client.write_gatt_char.side_effect = write
+                await controller.async_discover_capabilities()
+                await controller.async_on_connect(coordinator)
+        assert events == [
+            ("notify", 0), (_VECTORS["clock-sun"][0], 135), (_VECTORS["alarm-read"][0], 635),
+            ("notify", 635), (_VECTORS["clock-sun"][0], 770), (_VECTORS["alarm-read"][0], 1270),
+        ]
+        assert controller.supports_clock_sync
+    finally:
+        await close(coordinator)
+
+
+@pytest.mark.parametrize(
+    ("vector", "cached", "enabled", "action", "time", "weekdays", "changed_alarm_byte"),
+    [
+        ("alarm-enable-as", False, True, "anti_snore", "06:30:00", ["sunday"], None),
+        ("alarm-enable-flat", False, True, "flat", "23:59:00", ["saturday"], None),
+        ("alarm-enable-flat", False, True, "flat", "23:59:00", ["saturday"], 4),
+        ("alarm-enable-flat", False, True, "flat", "23:59:00", ["saturday"], 5),
+        ("alarm-disable", True, False, None, None, [], None),
+        ("alarm-disable-empty", False, False, None, None, [], None),
+    ],
+)
+async def test_shared_alarm_action_sends_and_verifies_frozen_settings(
+    hass, vector, cached, enabled, action, time, weekdays, changed_alarm_byte,
+):
+    coordinator = _receiver(hass, "AA:BB:CC:DD:EE:01")
+    controller, client = coordinator.controller, coordinator.client
+    frames = []
+    expected = _VECTORS[vector][0]
+    query = _VECTORS["alarm-read"][0]
+    report = b"\xa5\x0c\0\0" + expected[2:6] + b"\0" + expected[7:8] + bytes(7)
+
+    async def write(_char, data, *, response):
+        assert not response
+        frames.append(data)
+        if data == _VECTORS["clock-sun"][0]:
+            old = bytearray(report if action == "flat" else _VECTORS["rx-alarm"][0])
+            if action != "flat":
+                old[9] = 0
+            client.start_notify.await_args.args[1](None, old)
+        if data == (expected if enabled else query):
+            # The app accepts eligible feedback before its delayed query. The query still runs.
+            feedback = bytearray(report)
+            if changed_alarm_byte is not None:
+                feedback[changed_alarm_byte] = 0x81 if changed_alarm_byte == 4 else 4
+            client.start_notify.await_args.args[1](None, feedback)
+
+    fields = {
+        "time": time, "wake_action": action, "weekdays": weekdays,
+        "confirm_custom_position": True,
+    } if enabled else {}
+    client.write_gatt_char.side_effect = write
+    try:
+        with virtual_clock(), patch(
+            "custom_components.adjustable_bed.beds.calma.dt_util.now", return_value=SUNDAY,
+        ):
+            await controller.async_discover_capabilities()
+            await controller.start_notify()
+            if cached:
+                client.start_notify.await_args.args[1](None, bytearray(_VECTORS["rx-alarm"][0]))
+            if action == "anti_snore":
+                with pytest.raises(ServiceValidationError) as error:
+                    await invoke(
+                        hass, [(coordinator, const.SIDE_BOTH)], "set_alarm", enabled=True,
+                        **{**fields, "confirm_custom_position": False},
+                    )
+                assert error.value.translation_key == "alarm_confirmation_required"
+                assert frames == []
+            if changed_alarm_byte is not None:
+                with pytest.raises(ServiceValidationError) as error:
+                    await invoke(hass, [(coordinator, const.SIDE_BOTH)], "set_alarm", enabled=enabled, **fields)
+                assert error.value.translation_key == "calma_alarm_not_confirmed"
+            else:
+                await invoke(hass, [(coordinator, const.SIDE_BOTH)], "set_alarm", enabled=enabled, **fields)
+        assert frames == ([_VECTORS["clock-sun"][0]] if enabled else []) + [expected, query]
+        assert coordinator.controller_state.get(ALARM_ENABLED) is enabled
+        assert coordinator.controller_state.get(ALARM_TIME) == f"{expected[4]:02}:{expected[5]:02}"
+    finally:
+        await close(coordinator)
+
+
+@pytest.mark.parametrize("mismatch", [False, True])
+async def test_alarm_reply_timeout_and_mismatch_are_reported(hass, mismatch):
+    coordinator = _receiver(hass, "AA:BB:CC:DD:EE:01")
+    controller, client = coordinator.controller, coordinator.client
+    alarm = AlarmRequest(enabled=False, reference_time=SUNDAY)
+
+    async def write(_char, data, *, response):
+        if mismatch and data == _VECTORS["alarm-read"][0]:
+            client.start_notify.await_args.args[1](None, bytearray(_VECTORS["rx-alarm"][0]))
+
+    client.write_gatt_char.side_effect = write
+    try:
+        with virtual_clock():
+            await controller.async_discover_capabilities()
+            await controller.start_notify()
+            with pytest.raises(ServiceValidationError if mismatch else TimeoutError):
+                await controller.configure_alarm(alarm)
+            assert asyncio.get_running_loop().time() == pytest.approx(0.6 if mismatch else 5.5)
+    finally:
+        await close(coordinator)
+
+
+@pytest.mark.parametrize("receiver_toggles", [False, True])
+async def test_light_query_and_toggle_use_reported_state(hass, receiver_toggles):
+    coordinator = _receiver(hass, "AA:BB:CC:DD:EE:01")
+    controller, client = coordinator.controller, coordinator.client
+    toggle, query = (_VECTORS[key][0] for key in ("light-toggle", "light-read"))
+    frames = []
+    on = False
+
+    async def write(_char, data, *, response):
+        nonlocal on
+        frames.append(data)
+        if data == toggle:
+            if receiver_toggles:
+                on = not on
+            else:
+                return
+        elif receiver_toggles and len(frames) > 1:
+            # The status arrived during the toggle write, before the refresh.
+            return
+        reply = bytearray(_VECTORS["rx-light"][0])
+        reply[13] = int(on)
+        client.start_notify.await_args.args[1](None, reply)
+
+    client.write_gatt_char.side_effect = write
+    try:
+        with virtual_clock():
+            await controller.async_discover_capabilities()
+            await controller.start_notify()
+            await controller.lights_on()
+            assert frames == [query, toggle, query]
+            assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is receiver_toggles
+            if receiver_toggles:
+                await controller.lights_on()
+                await controller.lights_off()
+                assert frames == [query, toggle, query, toggle, query]
+                assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is False
+    finally:
+        await close(coordinator)
+
+
+async def test_session_deduplication_keeps_old_subscriptions_out():
+    coordinator = _FactoryCoordinator()
+    coordinator.client = _client()
+    coordinator.handle_controller_state_updates = MagicMock(
+        side_effect=lambda *updates: coordinator.controller_state.update(
+            (update.key, update.value) for update in updates
+        )
+    )
+    controller = CalmaController(coordinator)
+    status_frame = bytearray(_VECTORS["rx-status"][0])
+    alarm_frame = bytearray(_VECTORS["rx-alarm"][0])
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        old = coordinator.client.start_notify.await_args.args[1]
+        old(None, status_frame)
+        await asyncio.sleep(0.19)
+        old(None, status_frame)
+        assert coordinator.handle_controller_state_updates.call_count == 1
+        await asyncio.sleep(0.02)
+        old(None, status_frame)
+        assert coordinator.handle_controller_state_updates.call_count == 2
+        assert controller.protocol_diagnostics["bed_status"]["timer_bucket"] == 2
+
+        coordinator.client = _client()
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        old(None, alarm_frame)
+        assert coordinator.handle_controller_state_updates.call_count == 3
+        assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is None
+        assert controller.protocol_diagnostics == {}
+        coordinator.client.start_notify.await_args.args[1](None, status_frame)
+        assert coordinator.handle_controller_state_updates.call_count == 4
+
+
 @pytest.mark.parametrize("successor, stop_times_out", [(False, False), (True, False), (False, True)])
 async def test_paired_abort_releases_original_once_and_never_writes_to_successor(
     hass, successor, stop_times_out
@@ -439,6 +775,23 @@ async def test_setup_checks_exact_uart_roles_without_writes(hass, write_property
     assert report.calma_uart_valid is (write_property == "write-without-response")
     client.write_gatt_char.assert_not_awaited()
     client.start_notify.assert_not_awaited()
+
+
+async def test_setup_rejects_other_receiver_before_connecting(hass):
+    flow = AdjustableBedConfigFlow()
+    flow.hass = hass
+    with (
+        _patch_gate("hci0", -55),
+        patch(
+            "custom_components.adjustable_bed.config_flow.bluetooth.async_last_service_info",
+            return_value=SimpleNamespace(name="SmArTbEd94"),
+        ),
+        patch("bleak_retry_connector.establish_connection", AsyncMock()) as connect,
+    ):
+        report = await flow._probe_capabilities("AA:BB:CC:DD:EE:FF", "auto", const.BED_TYPE_CALMA)
+    assert report.calma_uart_valid is False
+    assert report.error == "calma_incompatible_receiver"
+    connect.assert_not_awaited()
 
 
 async def test_reconfigure_does_not_save_confirmed_uart_mismatch(hass, enable_custom_integrations):
