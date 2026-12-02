@@ -273,6 +273,7 @@
           "check_connected": "Check: connected",
           "check_connected_via": "Check: connected through",
           "check_no_commands": "Check: no commands",
+          "check_emons_receiver": "Check: Emons receiver",
           "check_easy_rest_receiver": "Check: Easy Rest receiver",
           "check_topcare_transport_missing": "❌ TOP CARE needs exactly one supported Bluetooth service with its writable command characteristic.",
           "check_comfort_bed_transport_missing": "❌ Comfort Bed needs exactly one supported Bluetooth service with its writable command characteristic and a notification channel.",
@@ -299,6 +300,7 @@
           "check_connected": "✅ Connected",
           "check_connected_via": "✅ Connected through {source}",
           "check_no_commands": "⚠️ The device connected but accepts no commands. It may not be your bed's controller. Check that you chose the right device.",
+          "check_emons_receiver": "❌ Home Assistant could not verify the selected Emons receiver's advertised service and Bluetooth writer. Wake the receiver and close the Emons app before checking again.",
           "check_easy_rest_receiver": "❌ The selected address could not be verified as an Easy Rest ER-800 receiver. Wake the bed, close the Easy Rest app, and select **Check again**.",
           "check_transport_missing": "❌ The connection type chosen for this app isn't available on this bed. Choose Automatic, or another type.",
           "check_transport_ok": "✅ The app's connection type is available",
@@ -501,6 +503,7 @@
           "symphony_side": "Side for a standalone split-head bed",
           "mline_child_mode": "Child mode",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
+          "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
@@ -571,6 +574,7 @@
           "comfort_enhancement3_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
+          "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
@@ -944,6 +948,7 @@
       "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
+      "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
       "hastens_receiver_mismatch": "Home Assistant could not verify the selected Hästens receiver. Check its Bluetooth address and the exact model shown in the app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
@@ -964,6 +969,8 @@
       "richmat_easy_rest_product": "Choose the A8RM receiver.",
       "rize_contempo_iii_confirm": "Confirm that this is the address of the receiver you control with the Rize Contempo III app.",
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
+      "emons_model_required": "Select the model shown in the Emons app.",
+      "emons_address_confirmation": "Enter the selected Bluetooth address to confirm that the Emons app controls this bed.",
       "hastens_model_required": "Select the exact receiver model shown in Hästens remote 2.0.",
       "vivasleep_profile": "Enter the exact 14-character Bluetooth name shown in VivaSleep, including uppercase HHC.",
       "ergosportive_selection": "Choose a release mode, sensor stream and controls matching your ErgoSportive bed.",
@@ -1100,6 +1107,7 @@
         "description": "Adjust the settings for your adjustable bed. To change the bed type or app, open **Reconfigure** from this entry's three-dot menu.",
         "data": {
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
+          "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "softide_sensors": "Sleep sensor selection",
           "softide_prepare_massage": "Initialize massage frequency before first use",
@@ -1372,6 +1380,7 @@
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
+          "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
@@ -1573,6 +1582,7 @@
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
+          "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
@@ -2044,6 +2054,9 @@
       },
       "meisemobell_reset_settings": {
         "name": "Reset settings"
+      },
+      "emons_cancel_preset": {
+        "name": "Cancel preset"
       },
       "hestia_cancel_preset": {
         "name": "Cancel preset"
@@ -13637,6 +13650,10 @@
     "softide_control": {"message": "This control is unavailable for the selected Softide model or route."},
     "softide_memory": {"message": "Softide has no verified memory recall or save command. Use Reading mode for its named preset."},
     "roewa_setup_required": {"message": "The bed must provide model, firmware, movement and feedback characteristics before RÖWA setup can finish."},
+    "emons_receiver": {"message": "Home Assistant needs the confirmed Emons Bluetooth address, its advertised service, and one live write-without-response characteristic."},
+    "emons_advertisement": {"message": "Home Assistant needs a recent raw Bluetooth advertisement containing the Emons service. Wake the bed and use a scanner that supplies raw advertisements, such as a compatible ESPHome Bluetooth proxy."},
+    "emons_management_backend": {"message": "The Home Assistant Bluetooth management backend cannot safely time Emons movement. Select a compatible ESPHome Bluetooth proxy in Bluetooth adapter settings and try again."},
+    "emons_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "rize_contempo_iii_native_backend": {
       "message": "Rize Contempo III cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },

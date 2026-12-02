@@ -1787,6 +1787,11 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_SOFLIER_RECEIVER_CONFIRMED: True},
         )
+    if bed_type == "emons":
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="m0", layout_id="emons",
+            entry_data={const.CONF_EMONS_CONFIRMED_ADDRESS: FakeClient.address, "motor_count": 3},
+        )
     if bed_type == "gardaflex":
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="soflier",
@@ -3142,6 +3147,15 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(route_scenarios())
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
 
+    emons = default_scenario("emons")
+    scenarios.extend(
+        replace(
+            emons, id=f"emons:{model}", protocol_variant=model,
+            entry_data={**emons.entry_data, "motor_count": count},
+        )
+        for model, count in (("m1", 3), ("m2", 2))
+    )
+
     beyosa = default_scenario("beyosa")
     scenarios.extend((
         replace(beyosa, id="beyosa:g3", entry_data={
@@ -3574,6 +3588,27 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
 
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
+        if controller._coordinator.bed_type == "emons":
+            from unittest.mock import patch
+
+            from homeassistant.components import bluetooth
+
+            from custom_components.adjustable_bed.bluetooth_freshness import (
+                advertisement_time_marker,
+            )
+            coordinator = controller._coordinator
+            address = coordinator.address
+            advertisement = SimpleNamespace(
+                address=address, device=SimpleNamespace(address=address),
+                raw=bytes.fromhex("11 07 e8 e5 a7 f8 ad 00 14 02 10 97 41 7e e5 ff 8e 51"),
+                rssi=-60, time=advertisement_time_marker(),
+            )
+            coordinator.connection_generation += 1
+            with patch.object(bluetooth, "async_last_service_info", return_value=advertisement):
+                await controller.async_on_connect(SimpleNamespace(
+                    client=controller.client, address=address, is_current=lambda: True,
+                ))
+            return
         if controller._coordinator.bed_type == "easy_rest":
             from unittest.mock import patch
 

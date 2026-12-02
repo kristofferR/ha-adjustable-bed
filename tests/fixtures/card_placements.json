@@ -1419,6 +1419,9 @@
   "card_role": "up",
   "card_motor": "elevate_both"
  },
+ "button:emons_cancel_preset": {
+  "card_section": "presets"
+ },
  "button:enso_foot_massage_decrease": {
   "card_section": "massage"
  },
