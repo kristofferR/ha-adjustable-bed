@@ -163,6 +163,7 @@ from .const import (
     DEFAULT_PROTOCOL_VARIANT,
     DOMAIN,
     IDLE_DISCONNECT_KEEP_CONNECTED,
+    IFLEX_RECEIVER_KEYS,
     LEGGETT_OKIN_SUPERSEDED_PULSE_DEFAULTS,
     LINAK_VARIANT_PERFORMANCE,
     NAME_RULE_VARIANTS_BY_BED_TYPE,
@@ -173,7 +174,6 @@ from .const import (
     PAIRLINK_ROLE_PERIPHERAL,
     RICHMAT_MH_BED_TYPES,
     RICHMAT_REMOTE_AUTO,
-    RIZE_IFLEX_RECEIVER_KEYS,
     SIDE_BOTH,
     SOLACE_VARIANT_WOOSA,
     STARCODE_GROUP_BED_TYPES,
@@ -1161,7 +1161,7 @@ class AdjustableBedCoordinator(
         if (controller := self.capability_controller) is not None:
             return controller.reconnect_for_explicit_stop is True
         return (
-            self._profile_id == "linak:tempur_relax" or self._bed_type in RIZE_IFLEX_RECEIVER_KEYS
+            self._profile_id == "linak:tempur_relax" or self._bed_type in IFLEX_RECEIVER_KEYS
         ) and not CONTROLLER_GESTURE_RELEASE.get()
 
     @property

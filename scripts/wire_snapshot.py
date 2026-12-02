@@ -1750,10 +1750,10 @@ def default_scenario(bed_type: str) -> Scenario:
                 "write:003d35": "35000001",
             },
         )
-    if bed_type in const.RIZE_IFLEX_RECEIVER_KEYS:
+    if bed_type in const.IFLEX_RECEIVER_KEYS:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="ifit",
-            entry_data={const.RIZE_IFLEX_RECEIVER_KEYS[bed_type]: FakeClient.address},
+            entry_data={const.IFLEX_RECEIVER_KEYS[bed_type]: FakeClient.address},
         )
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
@@ -3686,7 +3686,7 @@ async def _timed(awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock
 
 async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dict[str, Any]:
     """Replay the coordinator's post-connect hooks and record any handshake traffic."""
-    from custom_components.adjustable_bed.const import ORTHO_APP_BED_TYPES
+    from custom_components.adjustable_bed.const import IFLEX_RECEIVER_KEYS, ORTHO_APP_BED_TYPES
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
     async def hooks() -> None:
@@ -3798,7 +3798,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             return
         bed_type = controller._coordinator.bed_type
-        if bed_type in {"rize_contempo_iii", "rize_clarity_ii"} or bed_type in VERIFIED_APPS:
+        if bed_type in IFLEX_RECEIVER_KEYS or bed_type in VERIFIED_APPS:
             from unittest.mock import patch
 
             from custom_components.adjustable_bed.bluetooth_freshness import (
@@ -3932,6 +3932,8 @@ async def capture_scenario(
 async def _capture(
     scenario: Scenario, layout: dict[str, Any], frozen: Any, baseline: set[asyncio.Task[Any]]
 ) -> dict[str, Any]:
+    from custom_components.adjustable_bed.const import IFLEX_RECEIVER_KEYS
+
     clock = FakeClock(frozen)
     recorder = Recorder(clock)
     with deterministic_process_state(), virtual_time(clock):
@@ -4015,7 +4017,7 @@ async def _capture(
                 "writes": _collapse(recorder.background),
             }
 
-        if scenario.bed_type in {"rize_contempo_iii", "rize_clarity_ii"}:
+        if scenario.bed_type in IFLEX_RECEIVER_KEYS:
             clock.begin_phase()
             recorder.events.clear()
             commands["disconnect"] = await _timed(
