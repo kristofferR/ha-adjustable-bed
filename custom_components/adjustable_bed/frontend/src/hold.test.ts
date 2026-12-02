@@ -23,6 +23,7 @@ import {
 import { bedEntitiesForDevice } from "./discovery";
 import type { HomeAssistant, MotorEntity } from "./types";
 import { pointerTrace } from "./fixtures/motomotion-hold-driver";
+import { smartrestPressTrace } from "./fixtures/smartrest-press-driver";
 import { placed } from "./test-placements";
 
 interface Recorder {
@@ -1581,6 +1582,34 @@ test("combined ELEVATE without common hold metadata uses the finite parent butto
   expect(calls).toEqual([[
     "button", "press", { entity_id: "button.elevate_actuator_1_up" },
   ]]);
+});
+
+test("Smartrest releases only the pending press and keeps explicit STOP separate", async () => {
+  const attributes = {
+    card_section: "motors", card_motor: "back", held_control_up: "back_up",
+    held_control_down: "back_down", hold_start_delay_ms: 0, hold_release_delay_ms: 0,
+    held_stop_scope: "side", timed_move: false, hold_scoped_release: true,
+  };
+  const [start, release, explicitStop] = await smartrestPressTrace(attributes, false);
+  expect(start).toEqual({
+    domain: "adjustable_bed", service: "hold_control",
+    data: {
+      device_id: ["bed"], control: "back_up", duration: 0.75,
+      hold_owner: expect.any(String), hold_generation: expect.any(Number),
+    },
+  });
+  expect(release).toEqual({
+    domain: "adjustable_bed", service: "stop_all",
+    data: {
+      device_id: "bed", hold_owner: start.data?.hold_owner,
+      hold_generation: start.data?.hold_generation,
+    },
+  });
+  expect(explicitStop).toEqual({
+    domain: "button", service: "press", data: { entity_id: "button.smartrest_stop" },
+  });
+  const settled = await smartrestPressTrace(attributes, true);
+  expect(settled.map(({ service }) => service)).toEqual(["hold_control", "press"]);
 });
 
 test("M1X12 cover hold starts one bounded shared service window", async () => {

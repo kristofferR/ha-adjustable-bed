@@ -358,6 +358,11 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
         ):
             attributes.update(lease)
         if hold is not None:
+            if any(
+                controller is not None and controller.static_traits.scoped_hold_release is True
+                for controller in controllers
+            ):
+                attributes["hold_scoped_release"] = True
             if not hold.timed_move:
                 attributes["timed_move"] = False
             attributes.update(

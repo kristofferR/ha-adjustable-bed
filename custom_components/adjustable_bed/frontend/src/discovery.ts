@@ -211,9 +211,10 @@ export function bedEntitiesForDevice(
           Number.isFinite(releaseDelayMs) && releaseDelayMs >= 0) {
         item.deviceId = ownerDeviceId;
         item.holdEntityId = id;
+        const scoped = attributes.hold_scoped_release === true ? { scopedRelease: true } : {};
         item.heldControls = {
-          up: { control: up, startDelayMs, releaseDelayMs },
-          down: { control: down, startDelayMs, releaseDelayMs },
+          up: { control: up, startDelayMs, releaseDelayMs, ...scoped },
+          down: { control: down, startDelayMs, releaseDelayMs, ...scoped },
         };
       }
     }

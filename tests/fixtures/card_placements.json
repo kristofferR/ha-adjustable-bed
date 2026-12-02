@@ -3303,6 +3303,16 @@
  "button:smartbed_alarm_refresh": {
   "card_section": "utility"
  },
+ "button:smartrest_all_sections_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "smartrest_all_sections"
+ },
+ "button:smartrest_all_sections_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "smartrest_all_sections"
+ },
  "button:softide_section_a_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -4525,6 +4535,10 @@
  "cover:smartbed_right": {
   "card_section": "motors",
   "card_motor": "smartbed_right"
+ },
+ "cover:smartrest_all_sections": {
+  "card_section": "motors",
+  "card_motor": "smartrest_all_sections"
  },
  "cover:softide_section_a": {
   "card_section": "motors",

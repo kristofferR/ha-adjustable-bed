@@ -207,7 +207,6 @@ from .const import (
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
-    BED_TYPE_GARDAFLEX,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HASTENS,
@@ -422,7 +421,7 @@ from .discovery_settings import (
     async_is_discovery_disabled,
     async_set_discovery_disabled,
 )
-from .errors import BedNotConnectedError
+from .errors import BedNotConnectedError, SmartrestManagementBackendError
 from .import_executor import async_import_modules
 from .pairing import (
     KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS,
@@ -2553,6 +2552,7 @@ class CapabilityReport:
     langjue_receiver_valid: bool | None = None
     movita_transport_valid: bool | None = None
     qualified_keeson_receiver_valid: bool | None = None
+    smartrest_backend_error: SmartrestManagementBackendError | None = None
     a8rm_receiver_verified: bool = False
     ergoguest_transport_valid: bool | None = None
     mattresspoint_uart_valid: bool | None = None
@@ -7414,6 +7414,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     async def _migration_probe_failure(self, report: CapabilityReport | None) -> str:
         """Explain why a guided change's connection check did not pass."""
         assert self._pending_entry is not None
+        if report is not None and report.smartrest_backend_error is not None:
+            return await self._smartrest_backend_failure(report.smartrest_backend_error)
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_JD_JINGZAO:
             return await self._jd_jingzao_failure_reason(report)
         if report is not None and report.error and (
@@ -7450,6 +7452,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         return text.format(
             name=self._pending_entry.get(CONF_NAME) or self._pending_entry[CONF_ADDRESS],
             selection=self._migration_selection_label(self._pending_entry),
+        )
+
+    async def _smartrest_backend_failure(self, error: SmartrestManagementBackendError) -> str:
+        return await _async_translation(
+            self.hass, "exceptions", f"{error.translation_key}.message", str(error)
         )
 
     async def _jd_jingzao_failure_reason(self, report: CapabilityReport | None) -> str:
@@ -7636,7 +7643,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     if receiver is not None:
                         receiver.require_confirmation(qualified_keeson_confirmed)
                         receiver.require_candidate(self.hass, address)
-                        if bed_type == BED_TYPE_GARDAFLEX and device.address.upper() != address.upper():
+                        if receiver.strict_path and device.address.upper() != address.upper():
                             raise BedNotConnectedError
                     if bed_type == BED_TYPE_EMONS:
                         await async_import_modules(self.hass, "beds.emons")
@@ -7699,7 +7706,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError("jd_jingzao_address")
                     if receiver is not None:
                         receiver.require_peer(client, address)
-                        if bed_type == BED_TYPE_GARDAFLEX:
+                        if receiver.strict_path:
                             receiver.require_route(client, evidence.source)
                     if bed_type == BED_TYPE_EMONS and client.address.upper() != address.upper():
                         raise BedNotConnectedError("emons_receiver")
@@ -7724,7 +7731,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA,
                         BED_TYPE_MPE_V2, BED_TYPE_RIZE_CONTEMPO_III, *QUALIFIED_KEESON_RECEIVERS,
                     ) and (
-                        client_uses_esphome_proxy(client) or is_esphome_proxy_path(report.actual_path)
+                        client_uses_esphome_proxy(client)
+                        or is_esphome_proxy_path(
+                            report.actual_path or (
+                                evidence.path if receiver is not None and receiver.strict_path else None
+                            )
+                        )
                     ):
                         # ESPHome can reuse an old table regardless of the
                         # connector flag. Clear it on the admitted link, then
@@ -7757,7 +7769,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
                         if client_tracker is not None:
                             client_tracker(client)
-                        if bed_type == BED_TYPE_GARDAFLEX:
+                        if receiver is not None and receiver.strict_path:
                             require_fresh_proxy_reconnect(client, previous, actual_source)
                         elif (
                             client_source(client) != actual_source
@@ -8203,6 +8215,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.octo_pin_status = await async_verify_octo_pin(
                             client, octo_pin, protocol_variant
                         )
+                except SmartrestManagementBackendError as err:
+                    report.smartrest_backend_error = err
+                    raise
                 finally:
                     if client is not None:
                         _report(SetupAction.DISCONNECTING)
@@ -8254,7 +8269,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and err.translation_key == "rize_contempo_iii_native_backend"
             ):
                 report.rize_contempo_iii_error = err.translation_key
-            report.error = str(err) or err.__class__.__name__
+            report.error = str(report.smartrest_backend_error or err) or err.__class__.__name__
             if bed_type == BED_TYPE_EMONS and isinstance(err, BedNotConnectedError) and err.translation_key:
                 report.emons_receiver_problem = report.error = await _async_translation(
                     self.hass, "exceptions", f"{err.translation_key}.message", report.error,
@@ -8731,12 +8746,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             step_id = "retry_ergo_wellness"
         elif movita_unverified:
             step_id = "retry_movita_receiver"
+        elif report.smartrest_backend_error is not None:
+            step_id = "retry_smartrest_backend"
         elif qualified_keeson_unverified:
-            step_id = (
-                "retry_gardaflex_receiver"
-                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_GARDAFLEX
-                else "retry_soflier_receiver"
-            )
+            step_id = f"retry_{self._pending_entry[CONF_BED_TYPE]}_receiver"
         elif beyosa_unverified:
             step_id = "retry_beyosa_receiver"
         elif a8rm_unverified:
@@ -8750,7 +8763,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         elif rize_contempo_unverified:
             step_id = "retry_rize_contempo_iii_receiver"
         capabilities = ""
-        if a8rm_unverified:
+        if report.smartrest_backend_error is not None:
+            capabilities = await self._smartrest_backend_failure(report.smartrest_backend_error)
+        elif a8rm_unverified:
             if report.freshness is FreshnessStatus.FRESH:
                 capabilities = report.error or ""
         elif jingzao_unverified:
@@ -8799,6 +8814,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Retry the required Soflier receiver check or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_smartrest_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry the required Smartrest receiver check or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_smartrest_backend(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry the check after changing Bluetooth adapters or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_bedtech_receiver(
