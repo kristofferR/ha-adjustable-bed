@@ -32,6 +32,7 @@ from ..const import (
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_HASTENS,
+    BED_TYPE_HILDING_ANDERS,
     BED_TYPE_JOBS,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_OKIN_64BIT,
@@ -50,6 +51,7 @@ from ..const import (
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_TRANQUIL,
     BED_TYPE_ZSERIES,
+    CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
     OKIN_CST_VARIANT_AVIADA,
     OKIN_CST_VARIANT_BOB,
     OKIN_CST_VARIANT_CAREFREE,
@@ -158,6 +160,34 @@ HASTENS: Final = OkinNFrameProfile(
     hold=Hold(repeat_ms=HASTENS_REFRESH_MS, releases=11, release_ms=HASTENS_REFRESH_MS),
     execution=ExecutionCapabilities(hold="stream", concurrent=frozenset({"motor:back", "motor:legs"})),
 )
+
+# HILDING ANDERS 1.0 (1), de.dewertokin.hildinganders.
+# The signed characteristic matches the Okin write UUID. Its service is
+# discovered by enumeration, independently of other gateway profiles.
+HILDING_ANDERS_WRITE_UUID: Final = "62741525-52f9-8864-b1ab-3b3a8d65950b"
+HILDING_ANDERS_REFRESH_MS: Final = 90
+HILDING_ANDERS: Final = OkinNFrameProfile(
+    key=BED_TYPE_HILDING_ANDERS,
+    name="HILDING ANDERS",
+    bed_types=(BED_TYPE_HILDING_ANDERS,),
+    write="characteristic",
+    envelope="gateway",
+    axes=("back", "legs"),
+    keys=MappingProxyType({
+        "back_up": 0x01, "back_down": 0x02,
+        "legs_up": 0x04, "legs_down": 0x08,
+        "combined_down": 0x0A,
+    }),
+    # One immediate attempt also covers the app's simultaneous first idle tick.
+    hold=Hold(repeat_ms=HILDING_ANDERS_REFRESH_MS, releases=11, release_ms=HILDING_ANDERS_REFRESH_MS),
+    execution=STREAM_HOLD,
+)
+
+
+def hilding_anders_confirms_address(data: Mapping[str, object], address: str) -> bool:
+    """Require the address the owner entered for this app."""
+    confirmed = data.get(CONF_HILDING_ANDERS_RECEIVER_ADDRESS)
+    return isinstance(confirmed, str) and confirmed.strip().upper() == address.upper()
 
 
 # OKIN Motion Bed 1.0 (2), com.okin.motionbed. These are
