@@ -60,6 +60,7 @@ _KEESON_NAMES: dict[str, str] = {
     "sleep_harmony_base_i5": "Sleep Harmony (base-i5)",
     "purple": "Purple Premium",
     "purple_plus": "Purple Premium Plus",
+    "jd_jingzao": "JD Jingzao",
     "adjustable_lite": "Adjustable Lite (KSBT01C)",
     "adjustable_lite_ksbt03c": "Adjustable Lite (KSBT03C)",
     "restonic_a": "Restonic BT remote A",
@@ -183,6 +184,8 @@ def keeson_aliases() -> dict[str, tuple[str, ...]]:
 
 
 def _route(key: str) -> str:
+    if key == "jd_jingzao":
+        return "bed type `jd_jingzao`"
     if key in _KEESON_CONTROLLERS:
         return f"bed type {_KEESON_CONTROLLERS[key][0]}"
     if key in KEESON_SUB_ROUTES:
@@ -233,6 +236,8 @@ def _lease(profile: keeson_profiles.KeesonProfile | keeson_profiles.AppProfile) 
 
 
 def _hold(profile: keeson_profiles.KeesonProfile) -> str:
+    if profile.key == "jd_jingzao" and profile.hold:
+        return f"{profile.hold[0]} × {profile.hold[1]} ms per tap; {profile.refresh_ms} ms per refresh"
     if profile.refresh_ms:
         return f"pulse count × {profile.refresh_ms} ms"
     if profile.hold:
@@ -1155,7 +1160,28 @@ def render_comfortbase() -> str:
     ))
 
 
+def render_jd_jingzao() -> str:
+    profile = keeson_profiles.JD_JINGZAO
+    actions = {
+        **{key: word for key, (word, _) in profile.held_controls.items()},
+        **profile.presets,
+        "stretch": keeson_profiles.JD_JINGZAO_STRETCH,
+        "stop": keeson_codec.RELEASE,
+    }
+    labels = {"zero_g": "Zero gravity", "anti_snore": "Anti-snore", "tv": "TV"}
+    return _block(
+        _table(("Layout", "App value"), (
+            (label, f"`{value}`") for value, label in keeson_profiles.JD_JINGZAO_LAYOUTS.items()
+        )),
+        _table(("Action", "Frame"), (
+            (labels.get(action, action.replace("_", " ").capitalize()), _kframe(profile, word))
+            for action, word in actions.items()
+        )),
+    )
+
+
 BLOCKS: list[Block] = [
+    (GUIDE, "keeson-jd-jingzao", render_jd_jingzao),
     *_OKIMATTMOTION_BLOCKS,
     (GUIDE, "keeson-jalon-bed", render_jalon_bed),
     (GUIDE, "keeson-ortho-falcon", render_ortho_falcon),

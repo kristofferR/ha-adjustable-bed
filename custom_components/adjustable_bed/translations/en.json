@@ -172,6 +172,22 @@
           "bond_state": "What this Home Assistant host already knows about a bond for this bed."
         }
       },
+      "retry_jd_jingzao_receiver": {
+        "title": "Check the JD Jingzao receiver",
+        "description": "Setup needs to verify the selected Bluetooth receiver for **{name}**.\n\n{capabilities}\n\nSelect **Check again** to retry, or **Choose another app** to change the setup.",
+        "submit": "Continue",
+        "data": {
+          "action": "What next",
+          "receiver_unreachable": "Check: receiver not reachable",
+          "receiver_not_advertising": "Check: receiver not advertising",
+          "receiver_connection_failed": "Check: receiver connection failed"
+        },
+        "data_description": {
+          "receiver_unreachable": "The receiver is advertising, but Home Assistant couldn't open a Bluetooth connection.",
+          "receiver_not_advertising": "The receiver hasn't advertised recently. Wake the bed with its remote, or move it closer to a Bluetooth adapter or proxy.",
+          "receiver_connection_failed": "Home Assistant couldn't verify the selected receiver. Close the bed's app and make sure the receiver is in Bluetooth range."
+        }
+      },
       "retry_movita_receiver": {
         "title": "Check the Movita receiver",
         "description": "**{name}** must pass a Bluetooth connection check. Wake the bed and close its app before checking again.\n\n{capabilities}",
@@ -417,6 +433,7 @@
           "vmatbasic_profile": "V-MAT Basic product profile",
           "vmatbasic_floor_level": "Saved floor brightness",
           "vmatbasic_floor_minutes": "Saved floor timer (minutes)",
+          "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
           "sleepys_elite_selector": "Control box the app lists",
           "logicdata_app_profile": "Bed app",
@@ -489,6 +506,7 @@
           "vmatbasic_profile": "The product the V-MAT Basic app shows.",
           "vmatbasic_floor_level": "Optional. CBI accepts 0 to 255; XT-Box accepts 1 to 6.",
           "vmatbasic_floor_minutes": "CBI accepts 0 to 1439 minutes; XT-Box accepts 0 to 255.",
+          "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "has_massage": "Show the massage controls.",
           "sleepys_elite_selector": "The control box the MFRM Sleepy's Elite app shows for this bed. Choose none if it names none.",
@@ -924,6 +942,8 @@
       "invalid_pin": "PIN must be empty or exactly 4 digits.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
+      "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
+      "jd_jingzao_choose_layout": "Choose the Normal or Plus Bluetooth layout shown in the app.",
       "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
       "soflier_receiver_confirmation_required": "Confirm that Soflier controls the selected Bluetooth address.",
       "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
@@ -1114,6 +1134,7 @@
           "motion_bed_restored": "Use a profile restored by the app",
           "starcode_lift_entries": "Independently addressed lifts",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
+          "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
           "fsm_relax_memory_names": "Memory names",
           "reverse_motor_1": "Reverse motor 1",
@@ -1236,6 +1257,7 @@
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "starcode_abm5_4_command_selector": "Automatic works for most beds. Choose the control box type only if the bed responds wrongly.",
           "starcode_abm5_4_transport_selector": "Automatic follows the bed's Bluetooth name. Change it only if the bed doesn't respond.",
+          "jd_jingzao_receiver": "Confirm this receiver in Reconfigure.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
@@ -1309,6 +1331,7 @@
         "title": "Left side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
+          "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
@@ -1507,6 +1530,7 @@
         "title": "Right side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
+          "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
@@ -14338,6 +14362,24 @@
     },
     "avek_identity_required": {
       "message": "The bed has not completed its identity exchange. Reconnect before using Initial."
+    },
+    "jd_jingzao_selection": {
+      "message": "Reconfigure the bed to confirm the stock JD Jingzao app receiver and its Bluetooth layout."
+    },
+    "jd_jingzao_address": {
+      "message": "The Bluetooth connection did not reach the selected JD Jingzao receiver."
+    },
+    "jd_jingzao_gatt": {
+      "message": "The JD Jingzao receiver must expose one KSBT command channel with a single write mode and a notification channel."
+    },
+    "jd_jingzao_proxy_cache": {
+      "message": "Home Assistant couldn't refresh the JD Jingzao receiver's Bluetooth services on this proxy. Use a proxy that supports clearing its Bluetooth service cache or a direct Bluetooth adapter."
+    },
+    "jd_jingzao_proxy_reconnect": {
+      "message": "Home Assistant couldn't reopen the JD Jingzao receiver on the same Bluetooth proxy to check its fresh Bluetooth services."
+    },
+    "jd_jingzao_notify": {
+      "message": "The selected JD Jingzao receiver does not have an active notification subscription."
     },
     "ergoguest_gatt": {
       "message": "The selected ErgoGuest receiver did not provide its Bluetooth command channel."

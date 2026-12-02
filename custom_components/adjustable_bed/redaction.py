@@ -21,6 +21,7 @@ from .const import (
     CONF_BLE_DEVICE_NAME,
     CONF_ERGO_WELLNESS_BED_ID,
     CONF_FSM_RELAX_MEMORY_NAMES,
+    CONF_JD_JINGZAO_RECEIVER,
     CONF_JENSEN_PIN,
     CONF_OCTO_PIN,
     CONF_PAIRLINK_PASSWORD_HEX,
@@ -50,7 +51,7 @@ _CREDENTIAL_KEYS = {
     "password",
 }
 # Text the user typed or renamed: often a person's name, never needed to debug.
-_USER_TEXT_KEYS = {"title", "origin_title", CONF_BLE_DEVICE_NAME, CONF_ERGO_WELLNESS_BED_ID, CONF_FSM_RELAX_MEMORY_NAMES}
+_USER_TEXT_KEYS = {CONF_JD_JINGZAO_RECEIVER, "title", "origin_title", CONF_BLE_DEVICE_NAME, CONF_ERGO_WELLNESS_BED_ID, CONF_FSM_RELAX_MEMORY_NAMES}
 KEYS_TO_REDACT = {
     CONF_NAME,
     "serial",

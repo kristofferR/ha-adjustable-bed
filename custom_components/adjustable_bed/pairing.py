@@ -47,6 +47,7 @@ from .const import (
     BED_TYPE_GOODVIBE,
     BED_TYPE_HJBED,
     BED_TYPE_ISLEEP,
+    BED_TYPE_JD_JINGZAO,
     BED_TYPE_JUNASLEEP,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
@@ -230,6 +231,7 @@ PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
     BED_TYPE_AMBIENT: "M3 Ambient",
+    BED_TYPE_JD_JINGZAO: "JD Jingzao",
     BED_TYPE_SOFLIER: "Soflier",
     BED_TYPE_BEYOSA: "Beyosa",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
