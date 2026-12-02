@@ -3381,7 +3381,9 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
-    if scenario.bed_type in {"konfurt", "movita", "roewa"} or (scenario.bed_type == "solace" and scenario.protocol_variant == "flexirest"):
+    if scenario.bed_type in {"ergoguest", "konfurt", "movita", "roewa"} or (
+        scenario.bed_type == "solace" and scenario.protocol_variant == "flexirest"
+    ):
         # New profile gates are driven by its scripted notifications, not by
         # invented initial state. Keep all pre-existing scenarios unchanged.
         from custom_components.adjustable_bed.controller_state import StateUpdate
@@ -3646,6 +3648,15 @@ async def _capture(
                 # A new report is supplied for each independent action.
                 status = ("edfe0000000000000000000000000000" if command.name.endswith("=on")
                           or command.name == "lights_on" else "edfe0000000000050400000000023200")
+                for target, callback in controller.client._subscribers:
+                    callback(target, bytearray.fromhex(status))
+            if scenario.bed_type == "ergoguest" and command.name in {"lights_on", "lights_off"}:
+                # Each action starts with the opposite state from a frozen DD report.
+                status = (
+                    "dd0000000000000000000000000000c0ff0000000000"
+                    if command.name == "lights_on"
+                    else "dd000000000000000000000000004002000000"
+                )
                 for target, callback in controller.client._subscribers:
                     callback(target, bytearray.fromhex(status))
             if scenario.bed_type == "flexispot":

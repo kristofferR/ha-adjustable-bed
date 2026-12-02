@@ -1,16 +1,27 @@
 """ErgoGuest A142 vectors, notification admission and scheduler behavior."""
 
 import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
+from bleak.exc import BleakDBusError, BleakError
+from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.keeson.ergoguest import ErgoGuestController
-from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.codec import sleep_assistant as codec
+from custom_components.adjustable_bed.command_target import command_targets_allowed
+from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.errors import BedGattAccessDeniedError, BedNotConnectedError
 from custom_components.adjustable_bed.profiles import ergoguest as app
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from tests.hold_lease_wire import _tool, virtual_clock
+
+ADDRESS = "AA:BB:CC:DD:01:42"
 
 VECTORS = {
     "head_up": "aa03000a00040101000000f9f355",
@@ -44,19 +55,32 @@ def test_frozen_key(action, literal):
 @pytest.mark.parametrize(
     ("header", "level", "timer", "expected"),
     [
-        (0xDD, 0x3F, 255, (-1, False)),
-        (0xDD, 0x40, 1, (0, True)),
-        (0xDD, 0x7F, 2, (1, True)),
-        (0xDD, 0x80, 3, (2, False)),
+        (0xDD, 0x3F, 255, (0, False)),
+        (0xDD, 0x40, 1, (10, True)),
+        (0xDD, 0x7F, 2, (20, True)),
+        (0xDD, 0x80, 3, (30, False)),
         (0xDD, 0xFF, 0, (None, False)),
-        (0x89, 0x40, 3, (2, None)),
+        (0x89, 0x40, 3, (30, None)),
     ],
 )
 def test_remote_fields(length, offset, header, level, timer, expected):
     packet = bytearray(length)
     packet[0], packet[offset - 1], packet[offset] = header, level, timer
-    assert app.remote_fields(bytes(packet)) == expected
-    assert app.remote_fields(bytes(packet) + b"\x00") == (None, None)
+    assert codec.ergoguest_remote_fields(bytes(packet)) == expected
+    assert codec.ergoguest_remote_fields(bytes(packet) + b"\x00") == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("packet", "expected"),
+    [
+        ("dd000000000000000000000000004002000000", (20, True)),
+        ("dd0000000000000000000000000000c0ff0000000000", (0, False)),
+        ("88000000000000000000000000000040030000000000", (30, None)),
+        ("dd000000000000000000000000007ffd000000", (None, True)),
+    ],
+)
+def test_frozen_remote_status(packet, expected):
+    assert codec.ergoguest_remote_fields(bytes.fromhex(packet)) == expected
 
 
 @pytest.fixture
@@ -64,6 +88,7 @@ async def bed(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, request
 ):
     client = mock_bleak_client
+    client.address = ADDRESS
     if getattr(request, "param", False):
         client.start_notify.side_effect = RuntimeError("CCCD failed at setup")
     write = const.NORDIC_UART_WRITE_CHAR_UUID
@@ -74,12 +99,11 @@ async def bed(
             "properties": {write: ["write-without-response"], notify: ["notify"]},
         }
     )
-    address = "AA:BB:CC:DD:01:42"
     entry = MockConfigEntry(
         domain=const.DOMAIN,
-        unique_id=address,
+        unique_id=ADDRESS,
         data={
-            "address": address,
+            "address": ADDRESS,
             "name": "ErgoGuest",
             const.CONF_BED_TYPE: const.BED_TYPE_ERGOGUEST,
             const.CONF_DISABLE_ANGLE_SENSING: True,
@@ -89,7 +113,7 @@ async def bed(
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    coordinator = entry_runtime(hass, entry.entry_id)
     assert isinstance(coordinator.controller, ErgoGuestController)
     return coordinator, client
 
@@ -134,6 +158,101 @@ async def test_subscription_failure_blocks_touch(bed):
     client.write_gatt_char.assert_not_awaited()
 
 
+@pytest.mark.parametrize(
+    "denial",
+    [
+        BleakError("Insufficient authorization"),
+        BleakDBusError("org.bluez.Error.NotAuthorized", []),
+        BleakDBusError("org.bluez.Error.NotPermitted", ["Not paired"]),
+    ],
+    ids=["att", "bluez-not-authorized", "bluez-not-paired"],
+)
+async def test_subscription_access_denial_reaches_command_caller(
+    bed, mock_establish_connection, denial
+):
+    coordinator, client = bed
+    await coordinator.async_disconnect()
+    mock_establish_connection.reset_mock()
+    client.start_notify.side_effect = denial
+
+    with pytest.raises(BedGattAccessDeniedError, match="denied access"):
+        await coordinator.async_execute_controller_command(lambda c: c.preset_flat())
+
+    mock_establish_connection.assert_awaited_once()
+    assert not coordinator.is_connected
+    client.pair.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("properties", "response"),
+    [(["write"], True), (["write-without-response", "write"], False), (["read"], None)],
+)
+async def test_write_mode_follows_selected_gatt_properties(bed, properties, response):
+    coordinator, client = bed
+    controller = coordinator.controller
+    client.services = _tool().FakeServices(
+        {
+            "services": {codec.SERVICE: [codec.WRITE, codec.NOTIFY]},
+            "properties": {codec.WRITE: properties, codec.NOTIFY: ["notify"]},
+        }
+    )
+    if response is None:
+        with pytest.raises(BedNotConnectedError):
+            await controller.async_discover_capabilities()
+        client.write_gatt_char.assert_not_awaited()
+        return
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    with virtual_clock():
+        await coordinator.async_execute_controller_command(lambda c: c.preset_zero_g())
+    assert [(call.args[0].uuid, call.kwargs["response"]) for call in client.write_gatt_char.await_args_list] == [
+        (codec.WRITE, response),
+        (codec.WRITE, response),
+    ]
+
+
+async def test_rejects_replacement_address_and_wrong_service(bed):
+    coordinator, client = bed
+    controller = coordinator.controller
+    client.address = "AA:BB:CC:DD:01:43"
+    with pytest.raises(BedNotConnectedError):
+        await controller.async_discover_capabilities()
+    client.address = ADDRESS
+    client.services = _tool().FakeServices(
+        {"services": {codec.SERVICE: [codec.NOTIFY], "fff0": [codec.WRITE]}}
+    )
+    with pytest.raises(BedNotConnectedError):
+        await controller.async_discover_capabilities()
+    client.write_gatt_char.assert_not_awaited()
+
+
+async def test_indication_cannot_admit_touch_control(bed):
+    coordinator, client = bed
+    controller = coordinator.controller
+    client.services = _tool().FakeServices(
+        {
+            "services": {codec.SERVICE: [codec.WRITE, codec.NOTIFY]},
+            "properties": {codec.WRITE: ["write"], codec.NOTIFY: ["indicate"]},
+        }
+    )
+    await controller.async_discover_capabilities()
+    with pytest.raises(BedNotConnectedError):
+        await controller.start_notify()
+    with pytest.raises(BedNotConnectedError):
+        await controller.preset_zero_g()
+    client.write_gatt_char.assert_not_awaited()
+
+
+def test_combined_command_cannot_include_ergoguest(bed):
+    coordinator, _ = bed
+    another_receiver = SimpleNamespace(
+        operation_identity=coordinator.operation_identity + 1, capability_controller=None
+    )
+    assert command_targets_allowed((coordinator,))
+    assert not command_targets_allowed((coordinator, another_receiver))
+
+
 async def test_cancelled_motor_releases_only_on_captured_link(bed):
     coordinator, client = bed
     controller = coordinator.controller
@@ -170,8 +289,6 @@ async def test_cancelled_motor_keeps_direct_release_when_notifications_end(bed):
 
 
 async def test_manual_profile_selection(hass):
-    from unittest.mock import AsyncMock
-
     from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
     from custom_components.adjustable_bed.detection import BED_TYPE_DISPLAY_NAMES
     from custom_components.adjustable_bed.profile_id import resolve_profile_id
@@ -183,11 +300,95 @@ async def test_manual_profile_selection(hass):
     flow._finish_with_verify = AsyncMock(return_value={"type": "create_entry"})
     await flow.async_step_select_app()
     await flow.async_step_select_app({const.CONF_BED_TYPE: BED_TYPE_DISPLAY_NAMES["ergoguest"]})
-    result = await flow.async_step_manual_entry({"address": "AA:BB:CC:DD:01:42"})
+    result = await flow.async_step_manual_entry({"address": ADDRESS})
+    assert "you have permission to control it" in result["description_placeholders"]["setup_note"]
     await finish_new_bed(flow, result)
     saved = flow._finish_with_verify.await_args.args[0]
     assert saved[const.CONF_BED_TYPE] == "ergoguest"
     assert resolve_profile_id(saved) == "ergoguest"
+
+
+@pytest.mark.parametrize("problem", [None, "wrong_service", "wrong_address"])
+@pytest.mark.parametrize("reconfigure", [False, True], ids=["setup", "reconfigure"])
+async def test_live_probe_checks_selected_receiver(
+    hass, enable_custom_integrations, monkeypatch, mock_bleak_client, problem, reconfigure
+):
+    from custom_components.adjustable_bed import config_flow
+    from custom_components.adjustable_bed.profile_migration import reconfigure_context
+    from tests.test_config_flow import _advance_only_progress, _patch_gate
+
+    client = mock_bleak_client
+    client.address = "AA:BB:CC:DD:01:43" if problem == "wrong_address" else ADDRESS
+    service = "0000180a-0000-1000-8000-00805f9b34fb" if problem == "wrong_service" else codec.SERVICE
+    client.services = _tool().FakeServices(
+        {"services": {service: [codec.WRITE]}, "properties": {codec.WRITE: ["write"]}}
+    )
+    monkeypatch.setattr(
+        "bleak_retry_connector.establish_connection", AsyncMock(return_value=client)
+    )
+    monkeypatch.setattr(config_flow.AdjustableBedConfigFlow, "_verification_possible", lambda _: True)
+    with _patch_gate("hci0", -50):
+        if reconfigure:
+            entry = MockConfigEntry(
+                domain=const.DOMAIN,
+                title="Working bed",
+                unique_id=ADDRESS,
+                data={"address": ADDRESS, const.CONF_BED_TYPE: const.BED_TYPE_LINAK},
+            )
+            entry.add_to_hass(hass)
+            manager = hass.config_entries.flow
+            result = await manager.async_init(const.DOMAIN, context=reconfigure_context(entry))
+            result = await manager.async_configure(
+                result["flow_id"], {const.CONF_BED_TYPE: const.BED_TYPE_ERGOGUEST}
+            )
+            assert result["step_id"] == "migration_check"
+            result = await _advance_only_progress(hass, result)
+            assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_LINAK
+            if problem is None:
+                assert result["step_id"] == "migration_confirm"
+                assert "you have permission" in result["description_placeholders"]["summary"]
+            else:
+                assert result["step_id"] == "migration_check_failed"
+                assert "Bluetooth command channel" in result["description_placeholders"]["detail"]
+            manager.async_abort(result["flow_id"])
+        else:
+            flow = config_flow.AdjustableBedConfigFlow()
+            flow.hass, flow.context = hass, {}
+            progress = await flow._finish_with_verify(
+                {"address": ADDRESS, const.CONF_BED_TYPE: const.BED_TYPE_ERGOGUEST}, "ErgoGuest"
+            )
+            task = progress["progress_task"]
+            assert task is not None
+            await task
+            await flow.async_step_setup_progress()
+            result = await flow.async_step_verify_connection()
+            if problem is None:
+                assert result["step_id"] == "verify_connection"
+                assert (await flow.async_step_verify_connection({}))["type"] == "create_entry"
+            else:
+                assert result["reason"] == "ergoguest_receiver_mismatch"
+    client.write_gatt_char.assert_not_awaited()
+    client.start_notify.assert_not_awaited()
+
+
+def test_shared_advertisement_does_not_select_ergoguest():
+    info = BluetoothServiceInfoBleak(
+        name="KSBT123456789",
+        address=ADDRESS,
+        rssi=-55,
+        manufacturer_data={},
+        service_data={},
+        service_uuids=[codec.SERVICE],
+        source="scanner",
+        device=None,
+        advertisement=None,
+        connectable=True,
+        time=0,
+        tx_power=None,
+    )
+    result = detect_bed_type_detailed(info)
+    assert result.bed_type != const.BED_TYPE_ERGOGUEST
+    assert const.BED_TYPE_ERGOGUEST not in (result.ambiguous_types or ())
 
 
 async def test_public_stop_uses_one_release(bed):
@@ -322,17 +523,84 @@ async def test_feedback_staged_and_cleared_on_stop(bed):
 
     async def subscribe(_, receive):
         receive(notify, packet)
-        assert controller.protocol_diagnostics["massage_timer_indicator"] is None
+        assert controller.protocol_diagnostics["massage_timer_minutes"] is None
 
     client.start_notify.side_effect = subscribe
     await controller.start_notify()
-    assert controller.protocol_diagnostics["massage_timer_indicator"] == 1
+    assert controller.protocol_diagnostics["massage_timer_minutes"] == 20
     assert controller.protocol_diagnostics["under_bed_light"] is True
     receive = client.start_notify.await_args.args[1]
     await controller.stop_notify()
     receive(notify, packet)
-    assert controller.protocol_diagnostics["massage_timer_indicator"] is None
+    assert controller.protocol_diagnostics["massage_timer_minutes"] is None
     assert controller.protocol_diagnostics["under_bed_light"] is None
+
+
+async def test_native_light_and_timer_only_show_reported_state(hass, bed):
+    coordinator, client = bed
+    receive = client.start_notify.await_args.args[1]
+    notify = client.services.get_characteristic(codec.NOTIFY)
+    light = "light.ergoguest_under_bed_lights"
+    timer = "sensor.ergoguest_current_massage_timer"
+
+    receive(notify, bytearray.fromhex("dd000000000000000000000000004002000000"))
+    assert hass.states.get(light).state == "on"
+    assert hass.states.get(timer).state == "20"
+    assert hass.states.get(timer).attributes["unit_of_measurement"] == "min"
+    receive(notify, bytearray.fromhex("dd000000000000000000000000007ffd000000"))
+    assert hass.states.get(timer).state == "20"
+
+    with virtual_clock():
+        await hass.services.async_call("button", "press", {
+            "entity_id": "button.ergoguest_toggle_under_bed_light",
+        }, blocking=True)
+    assert hass.states.get(light).state == "unknown"
+    receive(notify, bytearray.fromhex("dd0000000000000000000000000000c0ff0000000000"))
+    assert hass.states.get(light).state == "off"
+    assert hass.states.get(timer).state == "0"
+
+    async def report_on(_, frame, **_kwargs):
+        if frame == app.frame("light"):
+            receive(notify, bytearray.fromhex("dd000000000000000000000000004001000000"))
+
+    client.write_gatt_char.side_effect = report_on
+    with virtual_clock():
+        await hass.services.async_call("light", "turn_on", {"entity_id": light}, blocking=True)
+        await hass.services.async_call("light", "turn_on", {"entity_id": light}, blocking=True)
+    assert hass.states.get(light).state == "on"
+    assert hass.states.get(timer).state == "10"
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        app.frame("light"), app.frame("release"), app.frame("light"), app.frame("release"),
+    ]
+
+    await coordinator.controller.stop_notify()
+    assert hass.states.get(light).state == "unknown"
+    assert hass.states.get(timer).state == "unknown"
+
+
+async def test_timer_cycle_invalidates_old_duration_until_report(hass, bed):
+    coordinator, client = bed
+    receive = client.start_notify.await_args.args[1]
+    notify = client.services.get_characteristic(codec.NOTIFY)
+    timer = "sensor.ergoguest_current_massage_timer"
+    receive(notify, bytearray.fromhex("dd000000000000000000000000004002000000"))
+    assert hass.states.get(timer).state == "20"
+    with virtual_clock():
+        await coordinator.async_execute_controller_command(lambda c: c.run_action("massage_timer"))
+    assert hass.states.get(timer).state == "unknown"
+    receive(notify, bytearray.fromhex("dd000000000000000000000000004003000000"))
+    assert hass.states.get(timer).state == "30"
+
+
+async def test_light_on_without_status_does_not_guess(hass, bed):
+    _, client = bed
+    light = {"entity_id": "light.ergoguest_under_bed_lights"}
+    with virtual_clock(), pytest.raises(HomeAssistantError) as exc:
+        await hass.services.async_call("light", "turn_on", light, blocking=True)
+    assert exc.value.translation_key == "light_state_unknown"
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        app.frame("release"),
+    ] * 3
 
 
 @pytest.mark.parametrize("bed", [True], indirect=True)

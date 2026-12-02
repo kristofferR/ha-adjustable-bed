@@ -59,6 +59,19 @@ def aa_key(value: int) -> bytes:
     return body + bytes((~sum(body[5:11]) & 255, 0xF3, 0x55))
 
 
+_ERGOGUEST_TIMER_MINUTES: Final = {0xFF: 0, 0x01: 10, 0x02: 20, 0x03: 30}
+
+
+def ergoguest_remote_fields(data: bytes) -> tuple[int | None, bool | None]:
+    """Decode the displayed timer duration and, on DD frames, the light state."""
+    if len(data) not in (19, 22):
+        return None, None
+    light_offset = 14 if len(data) == 19 else 15
+    # The app arithmetic-shifts a signed byte, so 0xC0 is off.
+    light = 0x40 <= data[light_offset] <= 0x7F if data[0] == 0xDD else None
+    return _ERGOGUEST_TIMER_MINUTES.get(data[light_offset + 1]), light
+
+
 def rgb(mode: int, value: int, red: int = 0, green: int = 0, blue: int = 0) -> bytes:
     body = b"\xaa\x01\x00\x10\x00\x0a\x01\x00\x00\x00\x00" + bytes(
         (mode & 255, value & 255, 0xBB, red & 255, green & 255, blue & 255)

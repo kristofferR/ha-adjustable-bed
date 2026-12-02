@@ -50,6 +50,7 @@ from .const import (
     BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
+    BED_TYPE_ERGOGUEST,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE,
@@ -356,7 +357,13 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     BED_TYPE_RESTONIC: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, single_address_native_both=False),
     "konfurt": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
-    "ergoguest": replace(_NO_ANGLES_SCOPED, single_address_native_both=False, cancellation_only_stop=True),
+    BED_TYPE_ERGOGUEST: replace(
+        _NO_ANGLES_SCOPED,
+        single_address_native_both=False,
+        single_command_target=True,
+        cancellation_only_stop=True,
+        owns_device_info_reads=True,
+    ),
     "ergosportive": _NO_ANGLES_SCOPED,
     "softide": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, connection_timeout=10, cancellation_only_stop=True),
     "kingkoil": replace(
