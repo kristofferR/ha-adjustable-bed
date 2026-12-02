@@ -85,7 +85,6 @@ from .const import (
     BED_TYPE_ORTHO_TITAN_10,
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_RIZE_AVIADA,
-    BED_TYPE_RIZE_CLARITY_II,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
@@ -93,15 +92,15 @@ from .const import (
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
     CONF_PAIRLINK_ROLE,
-    CONF_RIZE_CLARITY_II_RECEIVER,
     CONF_VIBRADORM_APP_PROFILE,
     CONNECTION_MODE_ALWAYS,
     CONNECTION_MODE_IDLE,
     CONNECTION_MODE_RELEASE,
     IDLE_DISCONNECT_KEEP_CONNECTED,
+    IFLEX_RECEIVER_KEYS,
     OKIMAT_SERVICE_UUID,
     PAIRLINK_ROLE_PERIPHERAL,
-    RIZE_IFLEX_RECEIVER_KEYS,
+    STRICT_IFLEX_RECEIVER_TYPES,
     VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS,
     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS,
     grants_one_connection_per_pairing_window,
@@ -749,16 +748,16 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("hilding_anders_receiver")
         if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("duroflex_address")
-        clarity = self._bed_type == BED_TYPE_RIZE_CLARITY_II
-        if clarity and client.address.upper() != self.address.upper():
-            raise BedNotConnectedError(CONF_RIZE_CLARITY_II_RECEIVER)
+        strict_iflex = self._bed_type in STRICT_IFLEX_RECEIVER_TYPES
+        if strict_iflex and client.address.upper() != self.address.upper():
+            raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[self._bed_type])
         source = client_source(client)
         check_cache_features = self._bed_type in (
             BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS, BED_TYPE_ORTHO_TITAN_10,
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
         strict = receiver is not None and receiver.strict_path
-        path_source = source or (planned_source if check_cache_features or clarity or strict else None)
+        path_source = source or (planned_source if check_cache_features or strict_iflex or strict else None)
         path = async_path_for_source(self.hass, path_source) if path_source else None
         if check_cache_features:
             source = await async_prepare_fresh_proxy_gatt(client, path)
@@ -788,7 +787,7 @@ class CoordinatorConnectionMixin:
             ble_device_callback=ble_device_callback,
             use_services_cache=False,
         )
-        if check_cache_features or clarity or strict or self._bed_type == BED_TYPE_RIZE_AVIADA:
+        if check_cache_features or strict_iflex or strict or self._bed_type == BED_TYPE_RIZE_AVIADA:
             require_fresh_proxy_reconnect(refreshed, client, source)
         elif (
             not refreshed.is_connected
@@ -1321,7 +1320,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_HILDING_ANDERS,
                         BED_TYPE_JD_JINGZAO,
                         BED_TYPE_RIZE_AVIADA,
-                        *RIZE_IFLEX_RECEIVER_KEYS,
+                        *IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
                         BED_TYPE_DUROFLEX_WAVE,
                         BED_TYPE_ORTHO_TITAN,
@@ -1345,13 +1344,14 @@ class CoordinatorConnectionMixin:
                     try:
                         await self._async_cancel_furnimove_bond_request()
                         async with asyncio.timeout_at(connection_deadline):
-                            if self._bed_type == BED_TYPE_RIZE_CLARITY_II:
+                            if self._bed_type in STRICT_IFLEX_RECEIVER_TYPES:
                                 address = self._address.upper()
+                                confirmation_key = IFLEX_RECEIVER_KEYS[self._bed_type]
                                 if (
-                                    self.entry.data.get(CONF_RIZE_CLARITY_II_RECEIVER) != address
+                                    self.entry.data.get(confirmation_key) != address
                                     or device.address.upper() != address
                                 ):
-                                    raise BedNotConnectedError(CONF_RIZE_CLARITY_II_RECEIVER)
+                                    raise BedNotConnectedError(confirmation_key)
                                 await async_import_modules(self.hass, "beds.rize_contempo_iii")
                                 from .beds.rize_contempo_iii import require_receiver
 
@@ -1424,9 +1424,8 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
-                            BED_TYPE_ORTHO_TITAN_10,
-                            BED_TYPE_RIZE_AVIADA,
-                            *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
+                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, *IFLEX_RECEIVER_KEYS,
+                            *QUALIFIED_KEESON_RECEIVERS,
                         ):
                             await self._async_refresh_proxy_gatt_client(
                                 device, ble_device_callback, adapter_result.source,
@@ -1629,8 +1628,8 @@ class CoordinatorConnectionMixin:
                 actual_adapter = client_source(self._client) or "unknown"
 
                 # Track successful connection for diagnostics (issue #168)
-                rize_session = self._bed_type in (BED_TYPE_RIZE_AVIADA, *RIZE_IFLEX_RECEIVER_KEYS)
-                if not rize_session:
+                guarded_session = self._bed_type in (BED_TYPE_RIZE_AVIADA, *IFLEX_RECEIVER_KEYS)
+                if not guarded_session:
                     self._connection_success_count += 1
                 self._actual_adapter = actual_adapter
                 self._connection_path = async_path_for_source(self.hass, actual_adapter)
@@ -2050,7 +2049,7 @@ class CoordinatorConnectionMixin:
                 self._recovery_retry_delay = _AUTO_RECONNECT_DELAY_SECONDS
                 self._retained_session_client = None
                 self._link_ready = True
-                if rize_session:
+                if guarded_session:
                     self._connection_success_count += 1
                 if self._reconciles_persistent_entities():
                     self._schedule_pending_capability_reload()

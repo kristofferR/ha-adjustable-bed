@@ -61,6 +61,8 @@ from custom_components.adjustable_bed.pairing import (
 )
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles import rize_aviada as profile
+from custom_components.adjustable_bed.profiles.jerome_c3 import JEROME_C3
+from custom_components.adjustable_bed.switch import _switch_entities_for
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import leased_hold, virtual_clock
 from tests.rize_aviada_vectors import SCAN_VECTORS, VECTORS
@@ -595,7 +597,7 @@ async def test_proxy_probe_checks_the_refreshed_client(hass, monkeypatch, raw_sc
         monkeypatch.setattr(config_flow, "async_clear_proxy_gatt_cache", clear)
         monkeypatch.setattr(bluetooth, "async_last_service_info", lambda *_a, **_kw: packet())
         report = await flow._probe_capabilities(ADDRESS, None, BED, wait_progress=lambda _: None)
-    assert (report.rize_verified_bed_type == BED) is not reused_client
+    assert (report.iflex_verified_bed_type == BED) is not reused_client
     assert connect.await_count == 2
     assert clear.await_args.args[0] is first
     assert clear.await_args.kwargs == {"require_device_clear": True}
@@ -831,7 +833,7 @@ def proxy_runtime(
     ("bed", "bounded"),
     (
         (BED, False), (BED, True), (const.BED_TYPE_RIZE_CONTEMPO_III, False),
-        (const.BED_TYPE_RIZE_CLARITY_II, False),
+        (const.BED_TYPE_RIZE_CLARITY_II, False), (const.BED_TYPE_JEROME_C3, False),
     ),
 )
 async def test_verified_proxy_recovery_uses_clean_session_and_fresh_request(
@@ -1038,7 +1040,8 @@ async def test_proxy_reserves_before_suspending_for_response(proxy_runtime, loca
 
 
 @pytest.mark.parametrize(
-    "bed", [BED, const.BED_TYPE_RIZE_CONTEMPO_III, const.BED_TYPE_RIZE_CLARITY_II],
+    "bed",
+    (BED, const.BED_TYPE_RIZE_CONTEMPO_III, const.BED_TYPE_RIZE_CLARITY_II, const.BED_TYPE_JEROME_C3),
 )
 async def test_proxy_transport_operation_closes_locked_session(proxy_runtime, bed):
     coordinator, wire = proxy_runtime(bed)
@@ -1069,5 +1072,32 @@ async def test_same_handle_gatt_rejection_settles_only_that_command(proxy_runtim
         await coordinator.async_execute_controller_command(lambda c: c.preset_lounge())
         assert len(wire.clients) == 1 and wire.disconnect_requests == 0
         assert wire.frames == [FRAMES["session_open"], FRAMES["flat"], FRAMES["lounge"]]
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    ("reply", "error", "state"),
+    (("timeout", BedCommandTimedOutError, None), ("reject", BedCommandFailedError, False)),
+)
+async def test_jerome_massage_reflects_unconfirmed_proxy_write(proxy_runtime, reply, error, state):
+    coordinator, wire = proxy_runtime(const.BED_TYPE_JEROME_C3)
+    try:
+        assert await coordinator.async_connect()
+        massage, = _switch_entities_for(coordinator.hass, coordinator)
+        await massage.async_turn_off()
+        assert massage.is_on is False
+
+        wire.timeout_frame = JEROME_C3.frame("massage_on")
+        wire.write_reply = reply
+        wire.timeout_reply.set()
+        with pytest.raises(error):
+            await massage.async_turn_on()
+
+        assert wire.frames == [
+            FRAMES["session_open"], JEROME_C3.frame("massage_off"), wire.timeout_frame,
+        ]
+        assert wire.disconnect_requests == 0
+        assert massage.is_on is state
     finally:
         await coordinator.async_shutdown()

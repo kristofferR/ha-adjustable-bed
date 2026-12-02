@@ -1,4 +1,4 @@
-"""Direct Rize iFlex controls bound to a qualified Okin 5A session."""
+"""Direct iFlex controls bound to a qualified Okin 5A session."""
 
 from __future__ import annotations
 
@@ -9,19 +9,23 @@ from typing import TYPE_CHECKING, Final, cast
 from homeassistant.components import bluetooth
 
 from ..bluetooth_freshness import has_fresh_complete_local_name_matching
-from ..card import CARD_HIDDEN, CARD_LIGHTING, CARD_UTILITY
-from ..const import BED_TYPE_RIZE_CONTEMPO_III, RIZE_IFLEX_RECEIVER_KEYS
+from ..card import CARD_HIDDEN, CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
+from ..const import BED_TYPE_RIZE_CONTEMPO_III, IFLEX_RECEIVER_KEYS
+from ..controller_state import StateUpdate
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS
 from ..profiles import rize_contempo_iii as profile
+from ..profiles.jerome_c3 import JEROME_C3
 from ..profiles.okin_5a import Action, Okin5AProfile
 from ..profiles.rize_clarity_ii import RIZE_CLARITY_II
+from ..state_keys import MASSAGE_ACTIVE
 from .base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from .catalog_buttons import EXTRA_KEY, Kind, catalog_button, massage_button, save_button, save_name
 from .entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
 )
 from .okin_5a_session import NusLink, Okin5ASessionController, WriteEnded, select_nus_writer
@@ -60,18 +64,18 @@ def require_receiver(
     if not sightings or not has_fresh_complete_local_name_matching(
         max(sightings, key=lambda info: info.time), _matches_name
     ):
-        raise BedNotConnectedError(RIZE_IFLEX_RECEIVER_KEYS[bed_type])
+        raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[bed_type])
 
 
 def select_write_role(
     client: BleakClient, address: str, *, bed_type: str = BED_TYPE_RIZE_CONTEMPO_III,
 ) -> BleakGATTCharacteristic:
     """Resolve the single writable RX instance from this client's Nordic UART service."""
-    error = RIZE_IFLEX_RECEIVER_KEYS[bed_type]
+    error = IFLEX_RECEIVER_KEYS[bed_type]
     if not client.is_connected or client.address.upper() != address.upper():
         raise BedNotConnectedError(error)
     # This backend can queue and retry behind its own ATT lock after our
-    # admission callback. Qualify only paths where Rize's hold remains bounded.
+    # admission callback. Qualify only paths where a hold remains bounded.
     try:
         from habluetooth.client_mgmt import HaMgmtClient
     except ImportError:
@@ -84,13 +88,37 @@ def select_write_role(
 
 def _press(action: Action):
     async def press(controller: BedController) -> None:
-        await require_controller(controller, _RizeIFlexController)._send(action)
+        await require_controller(controller, _IFlexController)._send(action)
 
     return press
 
 
-class _RizeIFlexController(Okin5ASessionController):
-    """The qualified link and bounded refresh shared by the two Rize apps."""
+async def _set_massage(controller: BedController, on: bool) -> None:
+    ctrl = require_controller(controller, _IFlexController)
+    link = ctrl._live()
+    try:
+        with ctrl.sent_state(MASSAGE_ACTIVE(on), is_current=link.is_current):
+            await ctrl._send("massage_on" if on else "massage_off")
+    finally:
+        # An unconfirmed write may already have changed the receiver.
+        if ctrl._unconfirmed_response_link is link and link.is_current():
+            ctrl.forward_controller_state_updates(StateUpdate(MASSAGE_ACTIVE, None))
+
+
+_MASSAGE_SWITCH: Final = ControllerSwitchSpec(
+    "jerome_c3_massage",
+    "jerome_c3_massage",
+    _set_massage,
+    state_key=MASSAGE_ACTIVE,
+    icon="mdi:vibrate",
+    assumed_state=True,
+    combine_sides=True,
+    card=CARD_MASSAGE,
+)
+
+
+class _IFlexController(Okin5ASessionController):
+    """Qualified per-address links and bounded refresh for iFlex app profiles."""
 
     _back_axis = "head"
 
@@ -142,6 +170,14 @@ class _RizeIFlexController(Okin5ASessionController):
         return False
 
     @property
+    def supports_massage_off_control(self) -> bool:
+        return not self.controller_switch_specs
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        return (_MASSAGE_SWITCH,) if "massage_on" in self.profile.frames else ()
+
+    @property
     def supports_head_massage_toggle_control(self) -> bool:
         return False
 
@@ -170,6 +206,13 @@ class _RizeIFlexController(Okin5ASessionController):
         write = select_write_role(client, session.address, bed_type=self.profile.key)
         return NusLink(client, write, session.is_current)
 
+    def on_disconnect(self) -> None:
+        was_active = self._active
+        super().on_disconnect()
+        # Intentional teardown already deactivates the session before closing.
+        if was_active and self.profile.key == JEROME_C3.key:
+            self.forward_controller_state_updates(StateUpdate(MASSAGE_ACTIVE, None))
+
     async def write_command(
         self,
         command: bytes,
@@ -179,9 +222,9 @@ class _RizeIFlexController(Okin5ASessionController):
         *,
         on_write: Callable[[], None] | None = None,
     ) -> None:
-        """Each discrete Rize action is exactly one write."""
+        """Each discrete iFlex action is exactly one write."""
         if repeat_count != 1:
-            raise ValueError("Rize iFlex discrete actions do not repeat")
+            raise ValueError("iFlex discrete actions do not repeat")
         try:
             await self._write_frame(
                 self._live(),
@@ -253,10 +296,10 @@ class _RizeIFlexController(Okin5ASessionController):
             MotorControlSpec(
                 key=self._back_axis if axis == "head" else axis,
                 translation_key=self._back_axis if axis == "head" else axis,
-                open_fn=lambda c, a=axis: require_controller(c, _RizeIFlexController)._move(
+                open_fn=lambda c, a=axis: require_controller(c, _IFlexController)._move(
                     cast(Action, f"{a}_up"),
                 ),
-                close_fn=lambda c, a=axis: require_controller(c, _RizeIFlexController)._move(
+                close_fn=lambda c, a=axis: require_controller(c, _IFlexController)._move(
                     cast(Action, f"{a}_down"),
                 ),
                 stop_fn=lambda c: c.stop_all(),
@@ -358,12 +401,12 @@ class _RizeIFlexController(Okin5ASessionController):
         return tuple(specs)
 
 
-class RizeContempoIIIController(_RizeIFlexController):
+class RizeContempoIIIController(_IFlexController):
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, profile.RIZE_CONTEMPO_III)
 
 
-class RizeClarityIIController(_RizeIFlexController):
+class RizeClarityIIController(_IFlexController):
     _back_axis = "back"
 
     move_lumbar_up = BedController.move_lumbar_up
@@ -375,7 +418,7 @@ class RizeClarityIIController(_RizeIFlexController):
 
 
 def _require_address_confirmation(ctx: BuildContext, bed_type: str) -> None:
-    key = RIZE_IFLEX_RECEIVER_KEYS[bed_type]
+    key = IFLEX_RECEIVER_KEYS[bed_type]
     if ctx.data.get(key) != ctx.coordinator.address.upper():
         raise BedNotConnectedError(key)
 
@@ -389,3 +432,8 @@ async def build_controller(ctx: BuildContext) -> RizeContempoIIIController:
 async def build_clarity_ii_controller(ctx: BuildContext) -> RizeClarityIIController:
     _require_address_confirmation(ctx, RIZE_CLARITY_II.key)
     return RizeClarityIIController(ctx.coordinator)
+
+
+async def build_jerome_c3_controller(ctx: BuildContext) -> _IFlexController:
+    _require_address_confirmation(ctx, JEROME_C3.key)
+    return _IFlexController(ctx.coordinator, JEROME_C3)

@@ -27,6 +27,7 @@ from tests.test_rize_contempo_iii import (
     BED,
     CLARITY,
     CLARITY_FRAMES,
+    JEROME,
     RIGHT,
     packet,
     receiver,
@@ -34,8 +35,6 @@ from tests.test_rize_contempo_iii import (
     written,
 )
 from tests.test_vibradorm_family_flow import bluetooth_patches
-
-CONFIRMED = const.CONF_RIZE_CLARITY_II_RECEIVER
 
 
 @pytest.mark.parametrize(
@@ -83,10 +82,12 @@ async def test_catalog_and_entity_surface(hass):
     }
 
 
+@pytest.mark.parametrize("bed_type", (CLARITY, JEROME))
 @pytest.mark.parametrize("lookalike", [b"iFlex", b"iflex"])
 async def test_reconfigure_requires_new_owner_confirmation_and_live_probe(
-    hass, enable_custom_integrations, lookalike,
+    hass, enable_custom_integrations, lookalike, bed_type,
 ):
+    confirmation_key = const.IFLEX_RECEIVER_KEYS[bed_type]
     entry = MockConfigEntry(domain=const.DOMAIN, data=selection(bed_type=BED), unique_id=ADDRESS)
     entry.add_to_hass(hass)
     before = dict(entry.data)
@@ -102,11 +103,11 @@ async def test_reconfigure_requires_new_owner_confirmation_and_live_probe(
         )
         flow_id = result["flow_id"]
         assert result["step_id"] == "reconfigure_bed_type"
-        result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: CLARITY})
-        assert result["step_id"] == "rize_clarity_ii_confirm"
+        result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: bed_type})
+        assert result["step_id"] == f"{bed_type}_confirm"
         assert result["description_placeholders"] == {"address": ADDRESS}
         result = await manager.async_configure(flow_id, {"confirm": False})
-        assert result["errors"] == {"confirm": "rize_clarity_ii_confirm"}
+        assert result["errors"] == {"confirm": f"{bed_type}_confirm"}
         connect.assert_not_awaited()
         result = await manager.async_configure(flow_id, {"confirm": True})
         result = await finish_check(hass, result)
@@ -118,8 +119,8 @@ async def test_reconfigure_requires_new_owner_confirmation_and_live_probe(
             with patch.object(hass.config_entries, "async_schedule_reload"):
                 result = await manager.async_configure(flow_id, {"action": "apply"})
             assert result["reason"] == "migration_applied"
-            assert entry.data[CONFIRMED] == ADDRESS
-            assert entry.data[const.CONF_PROFILE_ID] == CLARITY
+            assert entry.data[confirmation_key] == ADDRESS
+            assert entry.data[const.CONF_PROFILE_ID] == bed_type
             assert const.CONF_RIZE_CONTEMPO_III_RECEIVER not in entry.data
         else:
             connect.assert_not_awaited()
@@ -128,18 +129,20 @@ async def test_reconfigure_requires_new_owner_confirmation_and_live_probe(
             assert result["reason"] == "migration_kept"
             assert entry.data[const.CONF_BED_TYPE] == BED
             assert entry.data[const.CONF_RIZE_CONTEMPO_III_RECEIVER] == ADDRESS
-            assert CONFIRMED not in entry.data
+            assert confirmation_key not in entry.data
     client.write_gatt_char.assert_not_awaited()
     client.read_gatt_char.assert_not_awaited()
     client.start_notify.assert_not_awaited()
 
 
+@pytest.mark.parametrize("bed_type", (CLARITY, JEROME))
 @pytest.mark.parametrize("confirmation", (None, RIGHT))
 async def test_runtime_cannot_borrow_contempo_confirmation(
     hass, monkeypatch, mock_coordinator_connected, mock_establish_connection,
-    mock_async_ble_device_from_address, confirmation,
+    mock_async_ble_device_from_address, confirmation, bed_type,
 ):
-    data = {**selection(), const.CONF_BED_TYPE: CLARITY, CONFIRMED: confirmation}
+    confirmation_key = const.IFLEX_RECEIVER_KEYS[bed_type]
+    data = {**selection(), const.CONF_BED_TYPE: bed_type, confirmation_key: confirmation}
     entry = MockConfigEntry(domain=const.DOMAIN, data=data)
     entry.add_to_hass(hass)
     coordinator = AdjustableBedCoordinator(hass, entry)
@@ -147,17 +150,18 @@ async def test_runtime_cannot_borrow_contempo_confirmation(
     monkeypatch.setattr(bluetooth, "async_last_service_info", lambda *_a, **_kw: packet())
     mock_async_ble_device_from_address.return_value.address = ADDRESS
     with pytest.raises(BedNotConnectedError):
-        await create_controller(coordinator, CLARITY, None, None)
+        await create_controller(coordinator, bed_type, None, None)
     assert not await coordinator.async_connect()
     mock_establish_connection.assert_not_awaited()
     await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize("bed_type", (CLARITY, JEROME))
 @pytest.mark.parametrize("runtime", (False, True), ids=("setup", "runtime"))
 @pytest.mark.parametrize("outcome", ("fresh", "wrong_source", "wrong_role", "host_cache_only"))
 async def test_admission_uses_only_fresh_proxy_table(
     hass, monkeypatch, mock_coordinator_connected, mock_establish_connection,
-    mock_async_ble_device_from_address, runtime, outcome,
+    mock_async_ble_device_from_address, runtime, outcome, bed_type,
 ):
     old = receiver(properties=("write",))
     fresh = receiver(properties=("read",) if outcome == "wrong_role" else ("write",))
@@ -178,7 +182,7 @@ async def test_admission_uses_only_fresh_proxy_table(
     mock_async_ble_device_from_address.return_value.address = ADDRESS
     expected = outcome == "fresh"
     if runtime:
-        entry = MockConfigEntry(domain=const.DOMAIN, data=selection(bed_type=CLARITY))
+        entry = MockConfigEntry(domain=const.DOMAIN, data=selection(bed_type=bed_type))
         entry.add_to_hass(hass)
         coordinator = AdjustableBedCoordinator(hass, entry)
         coordinator._max_retries = 1
@@ -197,8 +201,8 @@ async def test_admission_uses_only_fresh_proxy_table(
         device.address = ADDRESS
         monkeypatch.setattr(config_flow, "async_gate_connection", lambda *_a, **_kw: (evidence, device))
         monkeypatch.setattr("bleak_retry_connector.establish_connection", mock_establish_connection)
-        report = await flow._probe_capabilities(ADDRESS, "auto", CLARITY)
-        assert report.rize_verified_bed_type == (CLARITY if expected else None)
+        report = await flow._probe_capabilities(ADDRESS, "auto", bed_type)
+        assert report.iflex_verified_bed_type == (bed_type if expected else None)
         fresh.write_gatt_char.assert_not_awaited()
     assert old.clear_cache.await_count == (0 if outcome == "host_cache_only" else 1)
     assert mock_establish_connection.await_count == (1 if outcome == "host_cache_only" else 2)

@@ -7173,6 +7173,9 @@
  "switch:hestia_massage": {
   "card_section": "massage"
  },
+ "switch:jerome_c3_massage": {
+  "card_section": "massage"
+ },
  "switch:jerome_massage": {
   "card_section": "massage"
  },
