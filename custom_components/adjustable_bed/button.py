@@ -1499,7 +1499,7 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
                 self._handle_controller_state_update
             )
         )
-        if self._spec.key.startswith("timotion_ahf_"):
+        if self._spec.requires_live_connection or self._spec.key.startswith("timotion_ahf_"):
             self.async_on_remove(
                 self._coordinator.register_connection_state_callback(
                     self._handle_connection_state_update
@@ -1513,12 +1513,14 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
 
     @callback
     def _handle_connection_state_update(self, _connected: bool) -> None:
-        """Refresh AHF availability when its on-demand link opens or closes."""
+        """Refresh negotiated availability when the link opens or closes."""
         self.async_write_ha_state()
 
     @property
     def available(self) -> bool:
         controller = self._coordinator.capability_controller
+        if self._spec.requires_live_connection and (controller is None or not self._coordinator.is_connected):
+            return False
         if controller is None:
             return super().available
         # Home Assistant also reads availability outside state writes.

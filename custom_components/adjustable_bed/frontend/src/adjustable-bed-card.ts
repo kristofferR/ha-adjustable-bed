@@ -1413,8 +1413,13 @@ export class AdjustableBedCard extends LitElement {
   ): TemplateResult {
     const entityId = m.cover ?? m[direction];
     const canStop = !!m.cover || !!stopId;
+    const coverFeatures = m.cover ? this.hass?.states[m.cover]?.attributes.supported_features : undefined;
+    // Home Assistant CoverEntityFeature.OPEN and CLOSE.
+    const directionFeature = direction === "up" ? 1 : 2;
+    const coverDirectionDisabled = typeof coverFeatures === "number" &&
+      (coverFeatures & directionFeature) === 0;
     // Without a cover, Stop or release control, letting go would send nothing.
-    const disabled = !entityId || (!canStop && !m.releaseButton) ||
+    const disabled = !entityId || coverDirectionDisabled || (!canStop && !m.releaseButton) ||
       (this._config?.layout === "compact" && (!canStop || !this._available(entityId)));
     if (!m.cover && entityId &&
         this.hass?.states[entityId]?.attributes.requires_confirmation === true) {
