@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass
+from math import floor
 from typing import TYPE_CHECKING
 
 from bleak import BleakClient
@@ -64,7 +65,10 @@ class OkinUartController(OkinNFrameController):
     settle_writes = False
     write_timeout: float | None = None
     require_movement_write = False
+    require_subscription_for_writes = False
+    skip_busy_ticks = False
     release_unwritten_hold = False
+    respect_lease_deadline = False
     refresh_ms = 300
     release_ms = 100
     notify_retry_ms = 1000
@@ -192,12 +196,13 @@ class OkinUartController(OkinNFrameController):
         frame: bytes,
         cancel: asyncio.Event,
         *,
-        deadline: float | None = None,
+        deadline: Callable[[], float] | None = None,
         track: bool = True,
         before_send: Callable[[], None] | None = None,
         on_write: Callable[[], None] | None = None,
         on_submit: Callable[[], None] | None = None,
-    ) -> None:
+        skip_if_busy: bool = False,
+    ) -> bool:
         dispatched = False
 
         def mark_dispatched() -> None:
@@ -208,7 +213,9 @@ class OkinUartController(OkinNFrameController):
 
         def validate() -> None:
             self._live(link)
-            if deadline is not None and asyncio.get_running_loop().time() + 1e-9 >= deadline:
+            if self.require_subscription_for_writes and not self._subscribed:
+                raise BedNotConnectedError()
+            if deadline is not None and asyncio.get_running_loop().time() + 1e-9 >= deadline():
                 raise _HoldEnded
             if before_send is not None:
                 before_send()
@@ -227,11 +234,13 @@ class OkinUartController(OkinNFrameController):
                 settle_write=self.settle_writes,
                 write_timeout=self.write_timeout,
                 on_submit=mark_dispatched,
+                skip_if_busy=skip_if_busy,
             )
         except ConnectionError as error:
             if dispatched:
                 raise
             raise BedNotConnectedError() from error
+        return dispatched
 
     async def write_command(
         self,
@@ -256,8 +265,15 @@ class OkinUartController(OkinNFrameController):
     async def _stop_link(
         self, link: Link, *, track: bool, on_submit: Callable[[], None] | None = None
     ) -> None:
-        await asyncio.sleep(self._stop_delay(asyncio.get_running_loop().time()))
-        await self._write(link, self.stop_frame, asyncio.Event(), track=track, on_submit=on_submit)
+        release = asyncio.Event()
+        while True:
+            await asyncio.sleep(self._stop_delay(asyncio.get_running_loop().time()))
+            self._live(link)
+            if await self._write(
+                link, self.stop_frame, release, track=track, on_submit=on_submit,
+                skip_if_busy=self.skip_busy_ticks,
+            ):
+                break
         if self._pending_stop is link:
             self._pending_stop = None
 
@@ -298,14 +314,26 @@ class OkinUartController(OkinNFrameController):
     async def stop_all(self) -> None:
         await self._send_stop()
 
-    async def _held(self, frame: bytes, duration_ms: int) -> None:
+    async def _held(self, frame: bytes, duration_ms: int, *, single: bool = False) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        started_at = loop.time()
         # After a failed release, clear the same live receiver before moving again.
         if self._pending_stop is link and not cancel.is_set():
             await self._stop_link(link, track=False)
-        loop = asyncio.get_running_loop()
-        deadline = loop.time() + duration_ms / 1000
+        context = current_command_context() if self.respect_lease_deadline else None
+        end_at = (started_at if self.respect_lease_deadline else loop.time()) + duration_ms / 1000
+
+        def deadline() -> float:
+            if (
+                context is not None
+                and context.cancel_event is cancel
+                and context.hold_deadline is not None
+            ):
+                return min(end_at, context.hold_deadline)
+            return end_at
+
         attempted = written = released = False
         submitted = self.release_unwritten_hold and not cancel.is_set()
 
@@ -341,21 +369,24 @@ class OkinUartController(OkinNFrameController):
 
         async with self.releasing(release):
             now = loop.time()
-            if await _wait(cancel, min(deadline - now, self._refresh_delay(now, now))):
+            if await _wait(cancel, min(end_at - now, self._refresh_delay(now, now))):
                 note_frame_skipped()
                 return
-            while not cancel.is_set() and (started := loop.time()) + 1e-9 < deadline:
+            while not cancel.is_set() and (started := loop.time()) + 1e-9 < deadline():
                 try:
-                    await self._write(
+                    dispatched = await self._write(
                         link, frame, cancel, deadline=deadline, before_send=mark_attempt,
-                        on_write=mark_written,
+                        on_write=mark_written, skip_if_busy=self.skip_busy_ticks,
                     )
                 except _HoldEnded:
-                    note_frame_skipped()
+                    if not self.skip_busy_ticks:
+                        note_frame_skipped()
+                    break
+                if single and dispatched:
                     break
                 now = loop.time()
                 if await _wait(cancel, min(
-                    deadline - now, self._refresh_delay(now, started + self.refresh_ms / 1000)
+                    end_at - now, self._refresh_delay(now, started + self.refresh_ms / 1000)
                 )):
                     note_frame_skipped()
                     return
@@ -363,3 +394,26 @@ class OkinUartController(OkinNFrameController):
             if self.require_movement_write and not written and not cancel.is_set():
                 note_frame_skipped()
                 raise BedCommandTimedOutError()
+
+
+class PeriodicOkinUartController(OkinUartController):
+    """Dispatch on a session-local clock and skip ticks while the writer is busy."""
+
+    settle_writes = True
+    write_timeout = 1.0
+    _phase: float = 0
+
+    async def async_discover_capabilities(self) -> None:
+        await super().async_discover_capabilities()
+        self._phase = asyncio.get_running_loop().time()
+
+    def _tick_delay(self, now: float) -> float:
+        interval = self.refresh_ms / 1000
+        tick = floor((now - self._phase) / interval + 1e-8) + 1
+        return self._phase + tick * interval - now
+
+    def _refresh_delay(self, now: float, earliest: float) -> float:
+        return self._tick_delay(now)
+
+    def _stop_delay(self, now: float) -> float:
+        return self._tick_delay(now)
