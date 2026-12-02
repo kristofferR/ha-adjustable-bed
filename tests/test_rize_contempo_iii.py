@@ -1,0 +1,694 @@
+"""Offline Rize setup, physical-link lifecycle and command admission tests."""
+
+from __future__ import annotations
+
+import asyncio
+from contextlib import ExitStack
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+import pytest
+from bleak.exc import BleakError
+from homeassistant.components import bluetooth
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.adjustable_bed import _build_paired_children, const
+from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
+from custom_components.adjustable_bed.beds.rize_contempo_iii import (
+    RizeContempoIIIController,
+    require_receiver,
+    select_write_role,
+)
+from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
+from custom_components.adjustable_bed.button import (
+    ControllerActionButton,
+    PairedBedCombinedMotorButton,
+    PairedBedGestureReleaseButton,
+    _combined_button_entities_for,
+)
+from custom_components.adjustable_bed.codec.okin_5a import TRANSPORTS
+from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+from custom_components.adjustable_bed.controller_factory import create_controller
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.light import _light_entities_for
+from custom_components.adjustable_bed.paired_coordinator import (
+    PairedBedCoordinator,
+    PairedSideError,
+)
+from custom_components.adjustable_bed.paired_topology import ConcurrentTwoLinkTopology
+from custom_components.adjustable_bed.pairing import (
+    build_pair_entry_data,
+    supports_single_address_pairing,
+)
+from custom_components.adjustable_bed.profiles.rize_contempo_iii import RIZE_CONTEMPO_III, TEARDOWN
+from scripts.wire_snapshot import FakeServices
+from tests.hold_lease_wire import leased_hold, virtual_clock
+from tests.rize_contempo_iii_vectors import VECTORS
+from tests.test_okin_family_flow import ADDRESS, finish_check
+from tests.test_vibradorm_family_flow import bluetooth_patches
+
+BED = const.BED_TYPE_RIZE_CONTEMPO_III
+RIGHT = "11:22:33:44:55:67"
+NUS = TRANSPORTS["nus"]
+FRAMES = {action: bytes.fromhex(frame) for _, action, frame in VECTORS}
+
+
+def selection(address: str = ADDRESS):
+    return {
+        CONF_ADDRESS: address,
+        const.CONF_BED_TYPE: BED,
+        const.CONF_RIZE_CONTEMPO_III_RECEIVER: address,
+        const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS,
+    }
+
+
+def packet(address: str = ADDRESS, name: bytes = b"Bed iFlex 1", *, age: float = 1):
+    return SimpleNamespace(
+        address=address,
+        name="Home Assistant alias",
+        advertisement=SimpleNamespace(local_name=name.decode()),
+        service_uuids=[],
+        service_data={},
+        manufacturer_data={},
+        rssi=-55,
+        source="hci0",
+        time=advertisement_time_marker() - age,
+        raw=bytes((len(name) + 1, 9)) + name,
+    )
+
+
+def receiver(address: str = ADDRESS, properties=("write-without-response",)):
+    services = FakeServices(
+        {
+            "services": {NUS.service_uuid: [NUS.write_uuid]},
+            "properties": {NUS.write_uuid: properties},
+        }
+    )
+    client = SimpleNamespace(
+        address=address,
+        is_connected=True,
+        services=services,
+        read_gatt_char=AsyncMock(),
+        write_gatt_char=AsyncMock(),
+        start_notify=AsyncMock(),
+        stop_notify=AsyncMock(),
+    )
+
+    async def disconnect():
+        client.is_connected = False
+
+    client.disconnect = AsyncMock(side_effect=disconnect)
+    return client
+
+
+def written(client):
+    return [call.args[1] for call in client.write_gatt_char.await_args_list]
+
+
+@pytest.mark.parametrize(("vector", "action", "expected"), VECTORS, ids=[row[0] for row in VECTORS])
+def test_frozen_profile_vectors(vector, action, expected):
+    if action == "activate":
+        frame = RIZE_CONTEMPO_III.wake[0]
+    elif action == "teardown":
+        frame = TEARDOWN
+    else:
+        frame = RIZE_CONTEMPO_III.frame(action.removeprefix("join_"))
+    assert frame == bytes.fromhex(expected), vector
+
+
+def test_packet_name_offers_a_choice_without_auto_selecting_rize():
+    result = detect_bed_type_detailed(packet())
+    assert result.bed_type == const.BED_TYPE_OKIN_NORDIC
+    assert result.confidence < 0.8
+    assert BED in result.ambiguous_types
+    legacy = detect_bed_type_detailed(packet(name=b"iflex"))
+    assert BED not in (legacy.ambiguous_types or ())
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "stale",
+        "future",
+        "alias",
+        "wrong_case",
+        "malformed",
+        "duplicate",
+        "invalid_signal",
+        "wrong_address",
+    ],
+)
+def test_rejects_unqualified_advertisement(hass, case):
+    info = packet()
+    if case == "stale":
+        info = packet(age=1000)
+    elif case == "future":
+        info = packet(age=-10)
+    elif case == "alias":
+        info.raw = None
+        info.name = "iFlex Base"
+    elif case == "wrong_case":
+        info = packet(name=b"iflex")
+    elif case == "malformed":
+        info.raw += b"\x09\x09"
+    elif case == "duplicate":
+        info.raw *= 2
+    elif case == "invalid_signal":
+        info.rssi = -127
+    elif case == "wrong_address":
+        info.address = RIGHT
+    with (
+        patch.object(bluetooth, "async_last_service_info", return_value=info),
+        pytest.raises(BedNotConnectedError),
+    ):
+        require_receiver(hass, ADDRESS)
+
+
+@pytest.mark.parametrize(
+    "case", ["missing", "wrong_service", "not_writable", "duplicate", "wrong_address"]
+)
+def test_write_role_must_be_unique_on_the_selected_address(case):
+    client = receiver(properties=("read",) if case == "not_writable" else ("write",))
+    service = client.services.get_service(NUS.service_uuid)
+    if case == "missing":
+        service.characteristics.clear()
+    elif case == "wrong_service":
+        service.uuid = "0000ffff-0000-1000-8000-00805f9b34fb"
+    elif case == "duplicate":
+        service.characteristics.append(service.characteristics[0])
+    elif case == "wrong_address":
+        client.address = RIGHT
+    with pytest.raises(BedNotConnectedError):
+        select_write_role(client, ADDRESS)
+    client.write_gatt_char.assert_not_called()
+
+
+async def test_factory_cannot_use_another_receivers_confirmation(hass):
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        data={
+            **selection(),
+            const.CONF_RIZE_CONTEMPO_III_RECEIVER: RIGHT,
+        },
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    with pytest.raises(BedNotConnectedError):
+        await create_controller(coordinator, BED, None, None)
+    assert not supports_single_address_pairing(BED)
+
+
+@pytest.mark.parametrize("receiver_mode", ("writable", "read_only", "native_management"))
+async def test_manual_setup_requires_confirmation_and_a_read_only_probe(
+    hass, enable_custom_integrations, receiver_mode
+):
+    from habluetooth.client_mgmt import HaMgmtClient
+
+    valid = receiver_mode == "writable"
+    client = receiver(properties=("write",) if receiver_mode != "read_only" else ("read",))
+    if receiver_mode == "native_management":
+        client._backend = Mock(spec=HaMgmtClient)
+    manager = hass.config_entries.flow
+    with ExitStack() as stack:
+        connect = bluetooth_patches(stack, client)
+        stack.enter_context(
+            patch.object(bluetooth, "async_last_service_info", return_value=packet())
+        )
+        stack.enter_context(
+            patch(
+                "custom_components.adjustable_bed.config_flow.get_discovered_service_info",
+                return_value=[],
+            )
+        )
+        stack.enter_context(
+            patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False)
+        )
+        stack.enter_context(
+            patch(
+                "custom_components.adjustable_bed.async_setup_entry",
+                new=AsyncMock(return_value=True),
+            )
+        )
+        result = await manager.async_init(const.DOMAIN, context={"source": SOURCE_USER})
+        flow_id = result["flow_id"]
+        await manager.async_configure(flow_id, {CONF_ADDRESS: "select_by_app"})
+        result = await manager.async_configure(
+            flow_id, {const.CONF_BED_TYPE: "Rize Contempo III app (iFlex)"}
+        )
+        assert result["step_id"] == "manual_entry"
+        result = await manager.async_configure(flow_id, {CONF_ADDRESS: ADDRESS})
+        assert result["step_id"] == "finish_settings"
+        result = await manager.async_configure(flow_id, {CONF_NAME: "Bed"})
+        assert result["step_id"] == "rize_contempo_iii_confirm"
+        assert result["description_placeholders"]["address"] == ADDRESS
+        result = await manager.async_configure(flow_id, {"confirm": False})
+        assert "confirm" in result["errors"]
+        connect.assert_not_called()
+        result = await manager.async_configure(flow_id, {"confirm": True})
+        result = await finish_check(hass, result)
+        connect.assert_awaited_once()
+        assert not connect.await_args.kwargs["use_services_cache"]
+        client.write_gatt_char.assert_not_called()
+        client.start_notify.assert_not_called()
+        client.read_gatt_char.assert_not_called()
+        if valid:
+            assert result["step_id"] == "verify_connection"
+            result = await manager.async_configure(flow_id, {})
+            assert result["type"] is FlowResultType.CREATE_ENTRY
+            assert result["data"][const.CONF_RIZE_CONTEMPO_III_RECEIVER] == ADDRESS
+        else:
+            assert result["step_id"] == "retry_rize_contempo_iii_receiver"
+            reason = result["description_placeholders"]["capabilities"]
+            if receiver_mode == "native_management":
+                assert "compatible Bluetooth proxy or adapter" in reason
+            else:
+                assert not reason
+            assert set(result["data_schema"].schema["action"].config["options"]) == {
+                "retry",
+                "change_app",
+            }
+
+
+@pytest.fixture
+def rize_runtime(hass, monkeypatch, mock_coordinator_connected, mock_establish_connection):
+    def sightings(_hass, address, *, connectable=True):
+        return packet(address)
+
+    monkeypatch.setattr(bluetooth, "async_last_service_info", sightings)
+    client = receiver()
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = client
+    entry = MockConfigEntry(domain=const.DOMAIN, data=selection())
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    coordinator._max_retries = 1
+    return coordinator, client
+
+
+async def test_runtime_controls_and_graceful_close(rize_runtime):
+    coordinator, client = rize_runtime
+    assert await coordinator.async_connect()
+    ctrl = coordinator.controller
+    assert isinstance(ctrl, RizeContempoIIIController)
+    assert written(client) == [FRAMES["activate"]]
+    assert not _light_entities_for(coordinator.hass, coordinator)
+    assert not ctrl.memory_slot_count
+    for method in ("flat", "anti_snore", "lounge", "zero_g", "incline"):
+        await coordinator.async_execute_controller_command(
+            lambda c, a=method: getattr(c, f"preset_{a}")()
+        )
+        assert written(client)[-1] == FRAMES[method]
+    specs = {spec.key.removeprefix(BED + "_"): spec for spec in ctrl.controller_button_specs}
+    for action in ("save_zero_g", "save_incline", "save_lounge"):
+        button = ControllerActionButton(coordinator, specs[action])
+        assert specs[action].requires_confirmation and specs[action].hold is None
+        with pytest.raises(ServiceValidationError):
+            await button.async_press()
+        with pytest.raises(ServiceValidationError):
+            await button.async_press_confirmed(False)
+        await button.async_press_confirmed(True)
+        assert written(client)[-1] == FRAMES[action]
+    for action in (
+        "head_up_max",
+        "head_down_max",
+        "feet_up_max",
+        "feet_down_max",
+        "lumbar_up_max",
+        "lumbar_down_max",
+        "massage_wave_1",
+        "massage_wave_2",
+        "massage_wave_3",
+        "light_off",
+    ):
+        await ControllerActionButton(coordinator, specs[action]).async_press()
+        assert written(client)[-1] == FRAMES[action]
+    for method, action in (
+        ("massage_intensity_up", "massage_up"),
+        ("massage_intensity_down", "massage_down"),
+        ("massage_off", "massage_off"),
+        ("lights_toggle", "light_toggle"),
+    ):
+        await coordinator.async_execute_controller_command(lambda c, m=method: getattr(c, m)())
+        assert written(client)[-1] == FRAMES[action]
+    await coordinator.async_stop_command()
+    assert written(client)[-1] == FRAMES["stop"]
+    count = len(written(client))
+    await ControllerActionButton(coordinator, specs["release_held_control"]).async_press()
+    assert len(written(client)) == count
+    assert await coordinator.async_disconnect()
+    assert written(client)[-1] == FRAMES["teardown"]
+    assert len(written(client)) == 25
+    assert all(call.kwargs["response"] is False for call in client.write_gatt_char.await_args_list)
+    client.start_notify.assert_not_called()
+    client.read_gatt_char.assert_not_called()
+    await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("end", ["expire", "stop"])
+@pytest.mark.parametrize(
+    "control",
+    [
+        "head_up",
+        "head_down",
+        "feet_up",
+        "feet_down",
+        "lumbar_up",
+        "lumbar_down",
+        "massage_up_held",
+        "massage_down_held",
+    ],
+)
+async def test_hold_cadence_and_packet_free_release(end, control):
+    wire = await leased_hold(BED, lambda c: c.hold_control(control, 350), end_after_s=0.65, end=end)
+    assert [write.at_ms for write in wire.held] == [0, 200, 400, 600]
+    assert all(write.data == FRAMES[control] for write in wire.held)
+    assert [write.data for write in wire.after] == ([FRAMES["stop"]] if end == "stop" else [])
+
+
+def test_native_management_backend_is_rejected_before_a_write():
+    from habluetooth.client_mgmt import HaMgmtClient
+
+    client = receiver()
+    client._backend = object.__new__(HaMgmtClient)
+    with pytest.raises(BedNotConnectedError) as error:
+        select_write_role(client, ADDRESS)
+    assert error.value.translation_key == "rize_contempo_iii_native_backend"
+    client.write_gatt_char.assert_not_awaited()
+
+
+async def test_gesture_release_does_not_connect_but_explicit_stop_does(
+    rize_runtime, mock_establish_connection,
+):
+    coordinator, client = rize_runtime
+    try:
+        token = CONTROLLER_GESTURE_RELEASE.set(True)
+        try:
+            await coordinator.async_stop_command()
+        finally:
+            CONTROLLER_GESTURE_RELEASE.reset(token)
+        mock_establish_connection.assert_not_awaited()
+        await coordinator.async_stop_command()
+        mock_establish_connection.assert_awaited_once()
+        assert written(client) == [FRAMES["activate"], FRAMES["stop"]]
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_stalled_hold_paces_from_the_last_dispatch(rize_runtime):
+    coordinator, client = rize_runtime
+    assert await coordinator.async_connect()
+    controller = coordinator.controller
+    assert isinstance(controller, RizeContempoIIIController)
+    sent = []
+    try:
+        with virtual_clock() as clock:
+            start = clock.time()
+
+            async def write(_char, frame, *, response):
+                assert frame == FRAMES["head_up"]
+                sent.append(round((clock.time() - start) * 1000))
+                if len(sent) == 1:
+                    clock.advance_to(start + 0.361)
+
+            client.write_gatt_char.side_effect = write
+            await controller.hold_control("head_up", 700)
+        assert sent == [0, 361, 561]
+    finally:
+        client.write_gatt_char.side_effect = None
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("detach_bus", (False, True))
+async def test_cancelled_busy_teardown_propagates_cancellation(rize_runtime, monkeypatch, detach_bus):
+    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
+
+    from custom_components.adjustable_bed.beds import bluez_write
+
+    coordinator, client = rize_runtime
+    assert await coordinator.async_connect()
+    controller = coordinator.controller
+    assert isinstance(controller, RizeContempoIIIController)
+    characteristic = select_write_role(client, ADDRESS)
+    characteristic.obj = ("/org/bluez/hci0/dev_11_22_33_44_55_66/service0001/char0002",)
+    started, reply = asyncio.Event(), asyncio.Event()
+
+    async def call(message):
+        assert bytes(message.body[0]) == FRAMES["teardown"]
+        started.set()
+        await reply.wait()
+        return SimpleNamespace(error_name="org.bluez.Error.InProgress")
+
+    bus = AsyncMock(side_effect=call)
+    client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=bus))
+    retry_sleeping, retry_ready = asyncio.Event(), asyncio.Event()
+
+    async def retry_sleep(_delay):
+        retry_sleeping.set()
+        await retry_ready.wait()
+
+    monkeypatch.setattr(bluez_write, "asyncio", SimpleNamespace(sleep=retry_sleep))
+    try:
+        teardown = asyncio.create_task(controller.async_prepare_disconnect(client))
+        await started.wait()
+        if detach_bus:
+            reply.set()
+            await retry_sleeping.wait()
+            client._backend._bus = None
+        teardown.cancel()
+        reply.set()
+        retry_ready.set()
+        with pytest.raises(asyncio.CancelledError):
+            await teardown
+        bus.assert_awaited_once()
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_bluez_teardown_timeout_still_closes_owning_link(rize_runtime):
+    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
+
+    coordinator, client = rize_runtime
+    assert await coordinator.async_connect()
+    characteristic = select_write_role(client, ADDRESS)
+    characteristic.obj = ("/org/bluez/hci0/dev_11_22_33_44_55_66/service0001/char0002",)
+
+    async def call(message):
+        assert bytes(message.body[0]) == FRAMES["teardown"]
+        await asyncio.Event().wait()
+
+    write = AsyncMock(side_effect=call)
+    client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=write))
+    with virtual_clock() as clock:
+        start = clock.time()
+        assert await coordinator.async_disconnect()
+        assert clock.time() - start == pytest.approx(1.0)
+    write.assert_awaited_once()
+    client.disconnect.assert_awaited_once()
+    assert written(client) == [FRAMES["activate"]]
+    await coordinator.async_shutdown()
+
+
+async def test_failed_close_rearms_owning_link_before_next_command(rize_runtime):
+    coordinator, client = rize_runtime
+    assert await coordinator.async_connect()
+    disconnect = client.disconnect.side_effect
+    client.disconnect.side_effect = BleakError("busy")
+    assert not await coordinator.async_disconnect()
+    assert written(client) == [FRAMES["activate"], FRAMES["teardown"], FRAMES["activate"]]
+    await coordinator.async_execute_controller_command(lambda c: c.preset_lounge())
+    assert written(client)[-1] == FRAMES["lounge"]
+    client.disconnect.side_effect = disconnect
+    await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("end", ["stop", "duration", "lease", "replacement"])
+async def test_bluez_busy_retry_checks_ownership_and_deadlines(rize_runtime, end, monkeypatch):
+    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
+    from dbus_fast import MessageType
+
+    coordinator, client = rize_runtime
+    assert await coordinator.async_connect()
+    ctrl = coordinator.controller
+    characteristic = select_write_role(client, ADDRESS)
+    characteristic.obj = ("/org/bluez/hci0/dev_11_22_33_44_55_66/service0001/char0002",)
+    original_frames = []
+
+    async def call(message):
+        original_frames.append(bytes(message.body[0]))
+        if original_frames[-1] != FRAMES["head_up"]:
+            return SimpleNamespace(error_name=None, message_type=MessageType.METHOD_RETURN, body=[])
+        await asyncio.sleep(0.03)
+        return SimpleNamespace(error_name="org.bluez.Error.InProgress")
+
+    client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=call))
+    replacement = receiver(ADDRESS)
+    control = {"control": "head_up", "duration_ms": 200}
+    if end == "duration":
+        control["duration_ms"] = 35
+    with virtual_clock():
+        if end == "lease":
+            from custom_components.adjustable_bed.command_scheduler import (
+                _CURRENT_COMMAND_CONTEXT,
+                CommandContext,
+                CommandKind,
+            )
+
+            ctx = CommandContext(
+                scheduler_token=object(),
+                cancel_event=coordinator.cancel_command,
+                admitted_stop_epoch=0,
+                intent_id="test",
+                kind=CommandKind.HOLD,
+                group_id=None,
+                resources=frozenset({"*"}),
+                hold_deadline=asyncio.get_running_loop().time() + 0.035,
+            )
+            token = _CURRENT_COMMAND_CONTEXT.set(ctx)
+            try:
+                await ctrl.hold_control(**control)
+            finally:
+                _CURRENT_COMMAND_CONTEXT.reset(token)
+        elif end == "duration":
+            await ctrl.hold_control(**control)
+        else:
+            movement = asyncio.create_task(
+                coordinator.async_execute_controller_command(lambda c: c.hold_control(**control))
+            )
+            await asyncio.sleep(0.035)
+            if end == "stop":
+                await coordinator.async_stop_command()
+                await movement
+            else:
+                monkeypatch.setattr(coordinator, "_client", replacement)
+                with pytest.raises(BedNotConnectedError):
+                    await movement
+    assert original_frames == [FRAMES["head_up"]] + ([FRAMES["stop"]] if end == "stop" else [])
+    replacement.write_gatt_char.assert_not_called()
+    coordinator._client = client
+    await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("right_qualified", [True, False])
+async def test_two_link_group_qualifies_each_side_before_moving(
+    hass,
+    monkeypatch,
+    mock_coordinator_connected,
+    mock_establish_connection,
+    right_qualified,
+):
+    left, right = receiver(), receiver(RIGHT)
+    addresses = {ADDRESS: left, RIGHT: right}
+    monkeypatch.setattr(
+        bluetooth,
+        "async_last_service_info",
+        lambda _hass, address, **_kw: packet(
+            address,
+            name=b"iFlex" if address == ADDRESS or right_qualified else b"Other bed",
+        ),
+    )
+    mock_establish_connection.side_effect = lambda _cls, device, *_a, **_kw: addresses[
+        device.address
+    ]
+    from bleak.backends.device import BLEDevice
+
+    from custom_components.adjustable_bed.adapter import AdapterSelectionResult
+
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.coordinator_connection.select_adapter",
+        AsyncMock(
+            side_effect=lambda _hass, address, *_a, **_kw: AdapterSelectionResult(
+                device=BLEDevice(address, "Test", {}),
+                source="hci0",
+                rssi=-55,
+                connectable=True,
+                available_sources=["hci0"],
+            )
+        ),
+    )
+    data = build_pair_entry_data(selection(), selection(RIGHT), name="Pair")
+    entry = MockConfigEntry(domain=const.DOMAIN, data=data)
+    entry.add_to_hass(hass)
+    children = _build_paired_children(hass, entry)
+    pair = PairedBedCoordinator(hass, entry, children)
+    assert isinstance(pair._topology, ConcurrentTwoLinkTopology)
+    for child in children.values():
+        child._max_retries = 1
+        await child.async_prime_offline_controller()
+    try:
+        motors = [
+            button for button in _combined_button_entities_for(pair, list(children.values()))
+            if isinstance(button, PairedBedCombinedMotorButton)
+        ]
+        assert motors
+        for button in motors:
+            attributes = button.extra_state_attributes
+            assert attributes["hold_release_button_key"] == "release_held_control"
+            assert attributes["hold_start_delay_ms"] == 500
+        await PairedBedGestureReleaseButton(pair).async_press()
+        assert not written(left) and not written(right)
+        operation = pair.async_execute_controller_command(
+            lambda c: c.preset_flat(), side=const.SIDE_BOTH
+        )
+        if right_qualified:
+            await operation
+            assert written(left) == written(right) == [FRAMES["activate"], FRAMES["flat"]]
+            token = CONTROLLER_GESTURE_RELEASE.set(True)
+            try:
+                await pair.async_stop_command(side=const.SIDE_BOTH)
+            finally:
+                CONTROLLER_GESTURE_RELEASE.reset(token)
+            assert written(left) == written(right) == [FRAMES["activate"], FRAMES["flat"]]
+        else:
+            with pytest.raises(PairedSideError):
+                await operation
+            assert set(written(left)) <= {FRAMES["activate"], FRAMES["teardown"]}
+            assert not written(right)
+    finally:
+        await pair.async_shutdown()
+
+
+async def test_shared_movement_actions_use_native_hold_frames(rize_runtime, monkeypatch):
+    from custom_components.adjustable_bed.services import async_register_services
+
+    coordinator, client = rize_runtime
+    hass = coordinator.hass
+    assert await coordinator.async_connect()
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        lambda *_: ([(coordinator, "both")], []),
+    )
+    await async_register_services(hass)
+    with virtual_clock():
+        await hass.services.async_call(
+            const.DOMAIN,
+            "timed_move",
+            {"device_id": ["bed"], "motor": "lumbar", "direction": "up", "duration_ms": 401},
+            blocking=True,
+        )
+        await hass.services.async_call(
+            const.DOMAIN,
+            "hold_control",
+            {"device_id": ["bed"], "control": "massage_down_held", "duration": 0.21},
+            blocking=True,
+        )
+    assert written(client) == [
+        FRAMES["activate"],
+        *([FRAMES["lumbar_up"]] * 3),
+        *([FRAMES["massage_down_held"]] * 2),
+    ]
+    await coordinator.async_shutdown()
+
+
+async def test_link_loss_cannot_send_teardown(rize_runtime):
+    coordinator, client = rize_runtime
+    assert await coordinator.async_connect()
+    client.is_connected = False
+    coordinator._on_disconnect(client)
+    await coordinator.async_shutdown()
+    assert written(client) == [FRAMES["activate"]]
