@@ -369,10 +369,16 @@ def plan_commands(controller: Any) -> list[Command]:
         specs = tuple(_value(controller, "motor_control_specs", ()))
 
     plan: list[Command] = []
-    for motor in MOTORS:
-        for action in ("up", "down", "stop"):
-            plan.append(Command(f"{motor}_{action}", _method(f"move_{motor}_{action}")))
+    mattress1st_without_release = (
+        controller._coordinator.bed_type == "mattress1st" and not controller.supports_held_control
+    )
+    if not mattress1st_without_release:
+        for motor in MOTORS:
+            for action in ("up", "down", "stop"):
+                plan.append(Command(f"{motor}_{action}", _method(f"move_{motor}_{action}")))
     for name in ("stop_all", "preset_flat", "preset_zero_g", "preset_anti_snore", "preset_tv"):
+        if mattress1st_without_release and name in {"stop_all", "preset_zero_g"}:
+            continue
         plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS[name])))
     plan.append(
         Command(
@@ -416,6 +422,8 @@ def plan_commands(controller: Any) -> list[Command]:
             plan.append(
                 Command(f"recall_memory_{slot}", _method("recall_memory", slot, hold_ms=1000), True)
             )
+    if mattress1st_without_release:
+        specs = ()
     # The cover entities the integration creates, through their own callables.
     for spec in specs:
         plan.append(Command(f"cover:{spec.key}_open", spec.open_fn, True, movement=True))
@@ -428,6 +436,11 @@ def plan_commands(controller: Any) -> list[Command]:
     late_clock = type(controller).__name__ in LATE_CLOCK_SYNC
     if late_clock:
         done.add("sync_clock")
+    if mattress1st_without_release:
+        done |= {
+            "stop_all", "preset_zero_g",
+            "massage_head_up", "massage_head_down", "massage_foot_up", "massage_foot_down",
+        }
     for name in _base_actions():
         if name not in done and _overrides(controller, name):
             plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
@@ -438,11 +451,11 @@ def plan_commands(controller: Any) -> list[Command]:
         # Keep older synthetic STOP rows stable.
         scheduled = controller._coordinator.bed_type in {
             "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
-            "ergoguest", "gardaflex", "purely_sleep", "richmat_easy_rest", "shuda",
+            "ergoguest", "gardaflex", "mattress1st", "purely_sleep", "richmat_easy_rest", "shuda",
             "sherwood", "smart_base", "smartrest", "topcare",
         }
         # Stop between refresh ticks, during each profile's bounded tap.
-        after_s = {"easy_rest": 0.15, "gardaflex": 0.05, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05}.get(
+        after_s = {"easy_rest": 0.15, "gardaflex": 0.05, "mattress1st": 0.05, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05}.get(
             controller._coordinator.bed_type, STOP_AFTER_S
         )
         plan.append(Command(
@@ -465,6 +478,8 @@ def plan_commands(controller: Any) -> list[Command]:
                 await button.press_fn(ctrl)
 
             plan.append(Command(f"hold_mode:button:{spec.key}", hold_mode_save, True))
+            continue
+        if spec.requires_live_connection and not controller.controller_button_available(spec.key):
             continue
         press = spec.confirmed_press_fn if spec.enforce_confirmation else None
         plan.append(Command(f"button:{spec.key}", press or spec.press_fn, True))
@@ -1440,7 +1455,7 @@ class Coordinator:
         self.cancel_counter = 0
         self.connection_generation = 0
         # A scripted bed never moves: a queued command ends a followed move at once.
-        self.command_scheduler = SimpleNamespace(token=object(), stop_epoch=0, has_pending=True)
+        self.command_scheduler = SimpleNamespace(token=object(), stop_epoch=0, has_pending=True, active=None)
         self.register_position_callback = lambda _callback: lambda: None
         self._command_lock = asyncio.Lock()
         self.address = "AA:BB:CC:DD:EE:FF"
@@ -1866,6 +1881,11 @@ def default_scenario(bed_type: str) -> Scenario:
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="m0", layout_id="emons",
             entry_data={const.CONF_EMONS_CONFIRMED_ADDRESS: FakeClient.address, "motor_count": 3},
+        )
+    if bed_type == "mattress1st":
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_MATTRESS1ST_CONFIRMED_ADDRESS: FakeClient.address},
         )
     if bed_type == "gardaflex":
         return Scenario(
@@ -3248,6 +3268,10 @@ def build_scenarios() -> list[Scenario]:
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
+    scenarios.append(replace(
+        default_scenario("mattress1st"),
+        id="mattress1st:without-response", layout_id="mattress1st:without-response",
+    ))
     scenarios.extend(
         okin_gateway_scenario(bed_type, layout, f"{bed_type}:{layout}")
         for bed_type, app in GATEWAY_APPS.items()
@@ -3830,6 +3854,37 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             return
         bed_type = controller._coordinator.bed_type
+        if bed_type == "mattress1st":
+            from unittest.mock import Mock, patch
+
+            from bleak_esphome.backend.client import ESPHomeClient
+
+            from custom_components.adjustable_bed.bluetooth_freshness import (
+                advertisement_time_marker,
+            )
+
+            coordinator = controller._coordinator
+            client = controller.client
+            client._backend = Mock(spec=ESPHomeClient)
+            client._connected_scanner = SimpleNamespace(source="wire-snapshot")
+            session = SimpleNamespace(
+                client=client, is_current=lambda: coordinator.client is client,
+                address=coordinator.address, hass=coordinator.hass,
+            )
+            scanner = SimpleNamespace(
+                source="wire-snapshot",
+                connectable=True,
+                serialize_discovered_devices=lambda: SimpleNamespace(
+                    discovered_device_advertisement_datas={
+                        session.address: (client, SimpleNamespace(rssi=-53)),
+                    },
+                    discovered_device_timestamps={session.address: advertisement_time_marker()},
+                    discovered_device_raw={session.address: b"\x08\x09Reverie"},
+                ),
+            )
+            with patch("homeassistant.components.bluetooth.async_scanner_by_source", return_value=scanner):
+                await controller.async_on_connect(session)
+            return
         if bed_type in IFLEX_RECEIVER_KEYS or bed_type in VERIFIED_APPS:
             from unittest.mock import patch
 

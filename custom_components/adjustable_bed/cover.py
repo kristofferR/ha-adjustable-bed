@@ -22,6 +22,7 @@ from .bed_traits import bed_traits
 from .beds.entity_specs import ControllerMotorHoldSpec
 from .beds.octo.runtime import octo_controller, octo_controls_locked
 from .card import motor_card
+from .controller_state import AnyStateKey, StateKey
 from .entity import AdjustableBedEntity, hold_lease_attributes
 from .entity_discovery import async_setup_dynamic_entities
 from .entity_runtime import EntityRuntime
@@ -52,6 +53,9 @@ class AdjustableBedCoverEntityDescription(CoverEntityDescription):
     scheduler_resource: str | None = None
     hold: ControllerMotorHoldSpec | None = None
     stop_scope: Literal["motor", "side"] | None = None
+    requires_live_connection: bool = False
+    reconnect_direction_state: StateKey[bool] | None = None
+    stop_only_state: AnyStateKey | None = None
 
 
 # Note: For Linak beds:
@@ -298,6 +302,9 @@ def _build_cover_description(
         scheduler_resource=spec.scheduler_resource,
         hold=spec.hold,
         stop_scope=spec.stop_scope,
+        requires_live_connection=spec.requires_live_connection,
+        reconnect_direction_state=spec.reconnect_direction_state,
+        stop_only_state=spec.stop_only_state,
     )
 
 
@@ -325,10 +332,20 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
         self._movement_generation: int = 0  # Track active movement to handle cancellation
 
     async def async_added_to_hass(self) -> None:
-        """Refresh availability when an Octo PIN lock changes."""
+        """Refresh availability when the negotiated motor route changes."""
         await super().async_added_to_hass()
         controller = self._coordinator.capability_controller
-        if octo_controller(controller) is not None:
+        if self.entity_description.requires_live_connection:
+            self.async_on_remove(
+                self._coordinator.register_connection_state_callback(
+                    lambda _connected: self.async_write_ha_state()
+                )
+            )
+        if (
+            self.entity_description.stop_only_state is not None
+            or self.entity_description.reconnect_direction_state is not None
+            or octo_controller(controller) is not None
+        ):
             self.async_on_remove(
                 self._coordinator.register_controller_state_callback(
                     lambda _state: self.async_write_ha_state()
@@ -336,17 +353,55 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
             )
 
     @property
-    def available(self) -> bool:
-        """Hide Octo motor controls while the live PIN gate is locked."""
-        return super().available and not octo_controls_locked(
-            self._coordinator.capability_controller
+    def _directions_available(self) -> bool:
+        if not self.entity_description.requires_live_connection:
+            return True
+        if self._coordinator.is_connected:
+            controller = self._coordinator.capability_controller
+            return controller is not None and controller.supports_held_control
+        reconnect_state = self.entity_description.reconnect_direction_state
+        return (
+            reconnect_state is not None
+            and self._coordinator.last_disconnect_reason in (None, "idle_timeout", "connect_failed")
+            and not self._stop_available_without_directions
+            and self._coordinator.controller_state.get(reconnect_state) is not False
         )
+
+    @property
+    def _stop_available_without_directions(self) -> bool:
+        stop_only_state = self.entity_description.stop_only_state
+        return (
+            stop_only_state is not None
+            and self._coordinator.controller_state.get(stop_only_state) is not None
+        )
+
+    @property
+    def available(self) -> bool:
+        """Expose directions in standby and STOP during unresolved cleanup."""
+        return (
+            super().available
+            and not octo_controls_locked(self._coordinator.capability_controller)
+            and (self._directions_available or self._stop_available_without_directions)
+        )
+
+    @property
+    def supported_features(self) -> CoverEntityFeature | None:
+        """Turn off direction features when only STOP is usable."""
+        if self.entity_description.stop_only_state is not None and not self._directions_available:
+            return CoverEntityFeature.STOP
+        return self._attr_supported_features
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Expose bounded hold metadata to the existing card/service path."""
         attributes = dict(getattr(self, "_attr_extra_state_attributes", None) or {})
         hold = self.entity_description.hold
+        if self.entity_description.requires_live_connection and (
+            not self._coordinator.is_connected or not self._directions_available or not self.available
+        ):
+            if self.available:
+                attributes["held_stop_scope"] = self._stop_scope
+            return attributes
         controllers = [self._coordinator.capability_controller]
         lease = hold_lease_attributes(
             controllers,
@@ -453,6 +508,8 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
 
     async def _async_start_movement(self, direction: str) -> None:
         """Start moving the cover."""
+        if not self._directions_available:
+            return
         controller = self._coordinator.capability_controller
         if controller is not None and not controller.command_start_allowed((self._motor_resource,)):
             return

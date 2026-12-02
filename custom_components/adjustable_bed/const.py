@@ -551,6 +551,8 @@ BED_TYPE_SOLACE: Final = "solace"
 BED_TYPE_MOTOSLEEP: Final = "motosleep"
 
 BED_TYPE_REVERIE: Final = "reverie"
+BED_TYPE_MATTRESS1ST: Final = "mattress1st"
+CONF_MATTRESS1ST_CONFIRMED_ADDRESS: Final = "mattress1st_confirmed_address"
 BED_TYPE_LEGGETT_PLATT: Final = "leggett_platt"  # Finds Gen2 or MlRM when it connects
 BED_TYPE_KEESON: Final = "keeson"
 BED_TYPE_ERGOMOTION: Final = "ergomotion"
@@ -1071,6 +1073,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SOLACE,
     BED_TYPE_MOTOSLEEP, BED_TYPE_RONCO_MOTION,
     BED_TYPE_REVERIE,
+    BED_TYPE_MATTRESS1ST,
     BED_TYPE_KEESON,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_JIECANG,
@@ -3316,6 +3319,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_GARDAFLEX: (1, 100),
     BED_TYPE_SHERWOOD: (1, 100),
     BED_TYPE_SMARTREST: (1, 100),
+    BED_TYPE_MATTRESS1ST: (1, 100),
     BED_TYPE_COMFORT_ENHANCEMENTS: (5, 200),  # app 200 ms refresh, bounded HA tap
     BED_TYPE_ALYA: (10, 300),
     BED_TYPE_ESHINE_OKIN: (10, 300),  # App refresh cadence; count bounds HA movement
