@@ -99,6 +99,7 @@ from .const import (
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_JENSEN,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
+    BED_TYPE_JEROME_C3,
     BED_TYPE_JIECANG_APP,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
@@ -4718,7 +4719,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 90,
         },
     ),
-    BED_TYPE_RIZE_CONTEMPO_III: SetupProfile(
+    **dict.fromkeys((BED_TYPE_RIZE_CONTEMPO_III, BED_TYPE_JEROME_C3), SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 3,
             CONF_HAS_MASSAGE: True,
@@ -4726,7 +4727,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
-    ),
+    )),
     BED_TYPE_RIZE_CLARITY_II: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
