@@ -1950,10 +1950,9 @@ class PairedBedCombinedMotorButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 resource=self._resource,
             )
             return
-        if self._hold_spec is not None and self._hold_spec.press_hold_ms is not None:
-            # Sequential/incompatible pairs omit card hold metadata. Their
-            # ordinary button press must still finish each receiver's hold and
-            # release, using current per-target validation and admission.
+        if self._hold_spec is not None and self._hold_spec.timed_move:
+            # Sequential pairs can still press the finite control without
+            # offering a card hold. Validate both sides before moving either.
             from .services import _async_timed_move
 
             await _async_timed_move(
