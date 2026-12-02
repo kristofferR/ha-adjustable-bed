@@ -64,6 +64,7 @@ from .const import (
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HASTENS,
+    BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
@@ -263,6 +264,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_HASTENS: SideProfile(
         "Hästens remote", frozenset({CONF_HASTENS_RECEIVER_ADDRESS}), variant_owned=True
     ),
+    BED_TYPE_HILDING_ANDERS: SideProfile("HILDING ANDERS app"),
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "roewa": SideProfile("RÖWA Fernbedienung", variant_owned=True),
     "avek": SideProfile("AVEK Ergo System"),

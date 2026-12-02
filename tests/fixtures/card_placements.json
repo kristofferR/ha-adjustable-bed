@@ -1728,6 +1728,9 @@
  "button:hestia_cancel_preset": {
   "card_section": "presets"
  },
+ "button:hilding_anders_lower_both": {
+  "card_section": "utility"
+ },
  "button:hip_down": {
   "card_section": "motors",
   "card_role": "down",
