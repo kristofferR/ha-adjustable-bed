@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Coroutine
 from dataclasses import asdict
-from math import floor
 from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.util import dt as dt_util
@@ -28,7 +27,7 @@ from .entity_specs import (
     MotorCommandCallable,
     MotorControlSpec,
 )
-from .okin_uart import Link, OkinUartController, _wait
+from .okin_uart import Link, PeriodicOkinUartController, _wait
 
 if TYPE_CHECKING:
     from .builder import BuildContext
@@ -59,35 +58,17 @@ def _timed_move(motor: str) -> Callable[[BedController, bool, int], Coroutine[An
     return move
 
 
-class CalmaController(OkinUartController):
+class CalmaController(PeriodicOkinUartController):
     """Two motor branches on a single command lane with a session-local tick."""
 
-    settle_writes = True
-    write_timeout = 1.0
+    refresh_ms = calma.TICK_MS
     require_movement_write = True
     release_unwritten_hold = True
     stop_frame = codec.frame40(calma.STOP)
     gatt_error_key = "calma_gatt"
-    _phase: float = 0
     _alarm: codec.CalmaAlarmReport | None = None
     _alarm_reply: asyncio.Future[codec.CalmaAlarmReport | None] | None = None
     _status: codec.CalmaStatusReport | None = None
-
-    async def async_discover_capabilities(self) -> None:
-        await super().async_discover_capabilities()
-        self._phase = asyncio.get_running_loop().time()
-
-    def _tick_delay(self, now: float) -> float:
-        interval = calma.TICK_MS / 1000
-        tick = floor((now - self._phase) / interval + 1e-8) + 1
-        return self._phase + tick * interval - now
-
-    def _refresh_delay(self, now: float, earliest: float) -> float:
-        # Busy ticks are dropped. The next eligible tick uses the same phase.
-        return self._tick_delay(now)
-
-    def _stop_delay(self, now: float) -> float:
-        return self._tick_delay(now)
 
     async def _send(
         self, link: Link, frame: bytes, cancel: asyncio.Event, *, repeat: int = 1,
@@ -247,7 +228,7 @@ class CalmaController(OkinUartController):
     async def move_feet_down(self) -> None:
         raise self.not_supported("feet movement")
 
-    move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = OkinUartController.stop_all
+    move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = PeriodicOkinUartController.stop_all
 
     async def preset_flat(self) -> None:
         await self._key(calma.PRESETS["flat"])

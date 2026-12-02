@@ -468,6 +468,7 @@ BED_TYPE_NERUM: Final = "nerum"
 BED_TYPE_RELAX_MOTION: Final = "relax_motion"
 BED_TYPE_SMARTBED: Final = "smartbed"  # The SmartBed app's receivers (Okin CB24 family and others)
 BED_TYPE_EASYCTRL: Final = "easyctrl"
+BED_TYPE_EASY_REST: Final = "easy_rest"
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
@@ -1041,6 +1042,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_CALMA,
+    BED_TYPE_EASY_REST,
     BED_TYPE_ULTRAMATIC_SMART_BED,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIMATTMOTION,
@@ -3261,6 +3263,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_RESIDENT: (4, 300),  # Resident 300 ms refresh; four pulses bound an HA tap.
     BED_TYPE_SLEEPTIME: (4, 300),
     BED_TYPE_CALMA: (4, 100),
+    BED_TYPE_EASY_REST: (2, 100),
     BED_TYPE_ULTRAMATIC_SMART_BED: (4, 300),  # HA finite tap; app held refresh is 300 ms.
     BED_TYPE_ADJUSTABLE_LUMBAR: (10, 100),  # APK 100 ms hold refresh; ~1 s HA movement
     # Richmat MH apps: KEEP repeats at each control's own interval (100 ms for
