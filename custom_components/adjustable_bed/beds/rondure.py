@@ -162,7 +162,8 @@ class RondureController(ProfileExecution[keeson_profiles.KeesonProfile], BedCont
         packet = self._build_packet(command)
         await self.write_command(packet, repeat_count=repeat_count)
 
-    async def _move_with_stop(self, command: int) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+    # BedController never calls this helper; only this family does, with its own command type.
+    async def _move_with_stop(self, command: int) -> None:  # ty: ignore[incompatible-method-override]
         """Execute a movement command and always send STOP at the end."""
         async with self.releasing(
             lambda: self.write_command(

@@ -308,9 +308,7 @@ class CasperSleepController(BedController, CasperBaseActions):
                 + (f"-{r.day:02}" if r.report_type == 1 else "")
                 + f"-{r.part}"
             )
-            self.forward_controller_state_update(
-                REPORT, {"key": key, "data": report}
-            )
+            self.forward_controller_state_updates(REPORT({"key": key, "data": report}))
             return
         names = {
             "s_time": "time",

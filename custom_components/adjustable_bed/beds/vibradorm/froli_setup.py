@@ -7,7 +7,7 @@ import contextlib
 import logging
 import sys
 from collections.abc import Callable, Coroutine
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -139,7 +139,7 @@ async def async_prepare_froli_pairing(
     def report(field: str, value: str) -> None:
         values[field] = value
         if metadata_progress is not None:
-            metadata_progress(cast(VibradormAppMetadataProgress, {field: value}))
+            metadata_progress({field: value})
 
     def advance() -> None:
         nonlocal timer

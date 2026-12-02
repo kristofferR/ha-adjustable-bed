@@ -374,6 +374,7 @@ class KaidiController(BedController):
         self,
         _sender: BleakGATTCharacteristic,
         data: bytearray,
+        /,
     ) -> None:
         """Handle Kaidi notifications."""
         payload = bytes(data)

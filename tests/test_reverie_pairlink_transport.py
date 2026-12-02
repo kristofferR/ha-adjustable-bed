@@ -307,7 +307,8 @@ class FakeBlueZBus:
 
 
 class _WriteValueMethod(Protocol):
-    __wrapped__: Callable[[object, object, Mapping[str, object]], Awaitable[None]]
+    @property
+    def __wrapped__(self) -> Callable[[object, object, Mapping[str, object]], Awaitable[None]]: ...
 
 
 class _WriteValueCharacteristic(Protocol):
@@ -315,7 +316,8 @@ class _WriteValueCharacteristic(Protocol):
 
 
 class _ReadValueMethod(Protocol):
-    __wrapped__: Callable[[object, Mapping[str, object]], Awaitable[bytes]]
+    @property
+    def __wrapped__(self) -> Callable[[object, Mapping[str, object]], Awaitable[bytes]]: ...
 
 
 class _ReadValueDescriptor(Protocol):
@@ -323,7 +325,8 @@ class _ReadValueDescriptor(Protocol):
 
 
 class _GetManagedObjectsMethod(Protocol):
-    __wrapped__: Callable[[object], dict[str, dict[str, dict[str, object]]]]
+    @property
+    def __wrapped__(self) -> Callable[[object], dict[str, dict[str, dict[str, object]]]]: ...
 
 
 class _ObjectManager(Protocol):
@@ -1331,7 +1334,7 @@ async def test_peer_write_callback_failure_does_not_echo_identity_or_payload() -
 
 def test_peer_identity_cannot_guess_a_connection_generation() -> None:
     with pytest.raises(TypeError):
-        transport.PairlinkPeerIdentity(_ADAPTER_PATH, _PEER_PATH, _PEER_ADDRESS)  # type: ignore[call-arg]
+        transport.PairlinkPeerIdentity(_ADAPTER_PATH, _PEER_PATH, _PEER_ADDRESS)  # ty: ignore[missing-argument]
 
 
 @pytest.mark.parametrize(

@@ -680,7 +680,8 @@ class ActiveSleepController(ProfileExecution, BedController):
             raise
         finally:
             future.cancel()
-            if self._pending and self._pending[1] is future:
+            # A reply or disconnect may already have cleared it while awaiting.
+            if self._pending and self._pending[1] is future:  # ty: ignore[redundant-condition]
                 self._pending = None
 
     def _notification(self, data: bytes) -> None:

@@ -39,7 +39,7 @@ class AlarmController(_ContractController):
     """A bed whose alarm writes are recorded instead of framed."""
 
     def __init__(self, coordinator: Bed, capability: AlarmCapability) -> None:
-        super().__init__(coordinator)  # type: ignore[arg-type]
+        super().__init__(coordinator)
         self._capability = capability
         self.bed = coordinator
         self._slots = coordinator.slots
@@ -193,7 +193,7 @@ def gate(bed: Bed) -> tuple[asyncio.Event, asyncio.Event]:
         entered.set()
         await release.wait()
 
-    bed.on_check = on_check  # type: ignore[method-assign]
+    bed.on_check = on_check
     return entered, release
 
 
@@ -302,7 +302,7 @@ async def test_failed_read_on_a_concurrent_pair_stops_no_side(hass) -> None:
         async def refuse(_controller: AlarmController) -> None:
             raise ValueError("The bed did not report its alarms; try again")
 
-        right.on_check = refuse  # type: ignore[method-assign]
+        right.on_check = refuse
         with virtual_clock(), pytest.raises(ServiceValidationError) as raised:
             await set_alarm(hass, [(made.pair, "both")])
         # The side's own message, not the combined bed's side summary.
@@ -321,8 +321,8 @@ async def test_two_write_errors_on_a_combined_bed_name_both(hass) -> None:
         async def plain(alarm: AlarmRequest) -> None:
             raise ConnectionError("left link failed")
 
-        left._controller.configure_alarm = plain  # type: ignore[union-attr,method-assign]
-        right._controller.configure_alarm = refuse  # type: ignore[union-attr,method-assign]
+        left._controller.configure_alarm = plain
+        right._controller.configure_alarm = refuse
         with virtual_clock(), pytest.raises(PairedSideError) as raised:
             await set_alarm(hass, [(made.pair, "both")])
         # Two failures keep the combined error, which names each side's reason.
@@ -378,7 +378,7 @@ async def test_stop_while_set_position_connects_moves_no_bed(hass, topology) -> 
         for bed in made.items:
             # Nothing to check offline, so preflight has to connect.
             bed._offline_controller = None
-            bed.async_seek_position = AsyncMock()  # type: ignore[method-assign]
+            bed.async_seek_position = AsyncMock()
         first = made.items[0]
         entered, release = asyncio.Event(), asyncio.Event()
         first.connect_gate = (entered, release)
@@ -493,11 +493,11 @@ async def test_bed_changed_while_a_write_waits_for_its_lane_writes_none(hass) ->
 
         async def occupy_first(_controller: AlarmController) -> None:
             # The first bed's lane is busy when its write is queued.
-            made.occupied = asyncio.create_task(  # type: ignore[attr-defined]
+            made.occupied = asyncio.create_task(
                 first.async_execute_controller_command(hold, cancel_running=False)
             )
 
-        second.on_check = occupy_first  # type: ignore[method-assign]
+        second.on_check = occupy_first
         with virtual_clock():
             task = asyncio.create_task(set_alarm(hass, [(first, "both"), (second, "both")]))
             await until(lambda: first._command_scheduler.has_pending)
@@ -505,7 +505,7 @@ async def test_bed_changed_while_a_write_waits_for_its_lane_writes_none(hass) ->
             busy.set()
             with pytest.raises(ServiceValidationError) as raised:
                 await task
-            await made.occupied  # type: ignore[attr-defined]
+            await made.occupied
         assert raised.value.translation_key == "bed_changed"
         assert first.writes == second.writes == []
 
@@ -539,7 +539,7 @@ async def test_stop_on_another_bed_while_a_seek_connects_moves_neither(hass) -> 
     async with beds(hass, connected=False) as made:
         first, second = made.items
         for bed in made.items:
-            bed.async_seek_position = AsyncMock()  # type: ignore[method-assign]
+            bed.async_seek_position = AsyncMock()
         entered, release = asyncio.Event(), asyncio.Event()
         # Preflight checks offline; the first bed connects when its seek starts.
         first.connect_gate = (entered, release)
@@ -584,7 +584,7 @@ def test_whole_number_keeps_large_integers_for_the_range_check() -> None:
 async def test_every_axis_is_checked_live_before_the_first_one_moves(hass) -> None:
     async with beds(hass, 1) as made:
         bed = made.items[0]
-        bed.async_seek_position = AsyncMock()  # type: ignore[method-assign]
+        bed.async_seek_position = AsyncMock()
         planned: list[str] = []
 
         def plan(_target: Any, _controller: Any, motor: str, _position: float) -> dict:

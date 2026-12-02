@@ -93,7 +93,7 @@ def test_invalid_alarm_fields_and_naive_clock() -> None:
     with pytest.raises(ValueError):
         build_alarm_time_sync(datetime(2026, 1, 1))
     with pytest.raises(ValueError):
-        build_anti_snore_switch(1)  # type: ignore[arg-type]
+        build_anti_snore_switch(1)
 
 
 @pytest.mark.parametrize(

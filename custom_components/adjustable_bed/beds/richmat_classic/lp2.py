@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -193,7 +193,7 @@ class Lp2Controller(RichmatClassicController):
         return super()._button(node)
 
     @contextmanager
-    def _transaction(self) -> Iterator[Transport]:
+    def _transaction(self) -> Generator[Transport]:
         session = self._session
         if session is None or self.client is not session.client or not session.client.is_connected:
             raise ConnectionError("The bed is disconnected")

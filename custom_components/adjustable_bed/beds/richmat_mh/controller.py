@@ -1287,7 +1287,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         return ()
 
     @staticmethod
-    def _waist_repeat(alarm: AlarmRequest) -> str:
+    def _waist_repeat(alarm: AlarmRequest) -> Literal["once", "daily"]:
         if not alarm.weekdays:
             return "once"
         if len(alarm.weekdays) == 7:
@@ -1501,8 +1501,9 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         self._write_char = write
         self._notify_chars = notifies
 
+    # Nothing assigns the write mode here; it follows the characteristic.
     @property
-    def _write_with_response(self) -> bool:
+    def _write_with_response(self) -> bool:  # ty: ignore[incompatible-property-override]
         # The app keeps the characteristic's own write type (Android defaults
         # to write-without-response only when that is the advertised property).
         props = set(self._write_char.properties) if self._write_char is not None else set()
@@ -1666,8 +1667,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
             stem = DETECTION_DEVICE_TYPES.get(device_type)
             if stem is not None:
                 self._detection_results[f"{stem}_{number}"] = DETECTION_STATUS.get(code, code)
-                self.forward_controller_state_update(
-                    DETECTION_RESULTS_KEY, dict(self._detection_results)
+                self.forward_controller_state_updates(
+                    DETECTION_RESULTS_KEY(dict(self._detection_results))
                 )
         elif kind == "waist_init":
             if self._pending is not None:

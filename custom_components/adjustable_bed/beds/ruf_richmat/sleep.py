@@ -253,7 +253,7 @@ class RufRichmatSleepController(BedController):
         self._replies.add(task)
         task.add_done_callback(self._replies.discard)
 
-    def _notify(self, _sender: object, data: bytearray) -> None:
+    def _notify(self, _sender: object, data: bytearray, /) -> None:
         self.forward_raw_notification(CHARACTERISTIC, bytes(data))
         if data and data[0] == 0xFA:
             self._buffer.clear()

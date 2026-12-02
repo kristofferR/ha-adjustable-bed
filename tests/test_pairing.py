@@ -91,7 +91,7 @@ class TestMakePairId:
         with pytest.raises(ValueError):
             make_pair_id([])
         with pytest.raises(ValueError):
-            make_pair_id(["", None])  # type: ignore[list-item]
+            make_pair_id(["", None])
 
 
 class TestIsPaired:

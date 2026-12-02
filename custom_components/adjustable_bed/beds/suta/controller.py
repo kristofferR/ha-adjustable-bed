@@ -658,7 +658,7 @@ class SutaController(BedController):
             HEATING_LIGHT_ON(light == 1 if light in (0, 1) else None),
             *(AUTOMATIC_ADJUSTMENT[side](value if isinstance(value, bool) else None) for side, value in automatic.items()),
             *(
-                MASSAGE_STRENGTH[side](value if value in (1, 2, 3) else None)
+                MASSAGE_STRENGTH[side](value if isinstance(value, int) and value in (1, 2, 3) else None)
                 for side in (1, 2)
                 for value in (self.observations.get(f"side_{side}_strength"),)
             ),

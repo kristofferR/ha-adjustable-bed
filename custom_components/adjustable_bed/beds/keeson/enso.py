@@ -44,11 +44,13 @@ class _Link:
 class EnsoController(KeesonController):
     """Share the family's entity APIs, with only Enso-proven controls."""
 
+    profile: app.EnsoProfile
+
     def __init__(self, coordinator: AdjustableBedCoordinator, layout: str = "2") -> None:
         if layout not in app.PROFILES:
             raise invalid("enso_control_invalid")
         super().__init__(coordinator, char_uuid=app.WRITE_UUID)
-        self.profile: app.EnsoProfile = app.PROFILES[layout]
+        self.profile = app.PROFILES[layout]
         self._link: _Link | None = None
         self._subscribed: _Link | None = None
         self._subscription_token: object | None = None

@@ -297,7 +297,7 @@ async def test_held_entity_metadata_reaches_real_bounded_service_and_controller(
         writes.append(bytes(data))
         first_write.set()
 
-    client.write_gatt_char = cancel_after_first_refresh  # type: ignore[method-assign]
+    client.write_gatt_char = cancel_after_first_refresh
     held_service = asyncio.create_task(
         hass.services.async_call(
             DOMAIN,

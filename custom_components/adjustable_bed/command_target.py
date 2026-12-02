@@ -1,6 +1,6 @@
 """Capture app-local routing choices before a command waits for its wire lane."""
 
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Generator, Iterable, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Protocol
@@ -69,7 +69,7 @@ def admitted_command_target(owner: CommandTargetOwner) -> str | None:
 
 
 @contextmanager
-def command_target_scope(targets: Mapping[int, str] | None) -> Iterator[None]:
+def command_target_scope(targets: Mapping[int, str] | None) -> Generator[None]:
     if targets is None:
         yield
         return

@@ -49,8 +49,8 @@ MASSAGE: Final = {
 }
 LIGHT: Final = 0x20000
 HELD: Final = {
-    **{f"{axis}_{direction}": values[i + 1] for axis, values in AXES.items()
-       for i, direction in enumerate(("up", "down"))},
+    **{f"{axis}_{direction}": code for axis, (_, up, down) in AXES.items()
+       for direction, code in (("up", up), ("down", down))},
     **PRESETS, "memory_1": MEMORY[1], "memory_2": MEMORY[2], "light_toggle": LIGHT,
     **MASSAGE,
 }

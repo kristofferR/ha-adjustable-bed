@@ -496,7 +496,7 @@ async def test_each_bed_button_follows_its_own_part(
     )
     pair = SimpleNamespace(device_info={}, entity_unique_id=lambda key: f"pair_{key}")
 
-    _async_adopt_position_buttons(hass, entry, pair, manager)  # type: ignore[arg-type]
+    _async_adopt_position_buttons(hass, entry, pair, manager)
 
     read = manager.positions[1]
     left_row, right_row = registry.async_get(rows[LEFT]), registry.async_get(rows[RIGHT])

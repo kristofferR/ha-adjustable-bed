@@ -118,7 +118,7 @@ def parse_response(obj: dict[str, Value], command: str, variant: str) -> dict[st
             "ver": _string(val.get("ver"), optional),
         }
         if variant.endswith("hj") or command == "s_init":
-            cast(dict[str, Value], result["val"])["type"] = _string(val.get("type"), optional)
+            result["val"]["type"] = _string(val.get("type"), optional)
     elif command == "q_time":
         ts = val.get("ts")
         if ts is not None and type(ts) not in (int, float):

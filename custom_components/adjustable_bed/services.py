@@ -16,7 +16,7 @@ import dataclasses
 import logging
 import math
 from collections.abc import (
-    AsyncIterator,
+    AsyncGenerator,
     Awaitable,
     Callable,
     Collection,
@@ -863,7 +863,7 @@ async def _side_validation(
     parent: BedTarget,
     coordinator: BedChild,
     preflighted: PreflightedSides,
-) -> AsyncIterator[BedController]:
+) -> AsyncGenerator[BedController]:
     """Yield one side's validation controller, bound to that side.
 
     Release a bed reconnected for a per-motor service if validation fails.
@@ -1158,6 +1158,7 @@ def _position_config(
         bool(specs)
         and all(spec.native_unit_of_measurement == POSITION_UNIT_PERCENT for spec in specs)
     )
+    motor_configs: dict[str, dict[str, Any]]
     # Q-Plus reports back/legs only, within its pulse tables.
     if bed_type in (BED_TYPE_ASKONA, BED_TYPE_SLEEP_NUMBER_MCR, BED_TYPE_SERTA_MP_REMOTE, BED_TYPE_QPLUS_APP, "active_sleep") or (
         percentage_targets and (supports_direct_position_control or not specs)
@@ -1361,9 +1362,9 @@ async def _execute_position_requests(
         await target.async_seek_position(
             position_key=cast(str, config["position_key"]),
             target_angle=position,
-            move_up_fn=config["move_up_fn"],  # type: ignore[arg-type]
-            move_down_fn=config["move_down_fn"],  # type: ignore[arg-type]
-            move_stop_fn=config["move_stop_fn"],  # type: ignore[arg-type]
+            move_up_fn=config["move_up_fn"],
+            move_down_fn=config["move_down_fn"],
+            move_stop_fn=config["move_stop_fn"],
         )
 
     def seek_all(

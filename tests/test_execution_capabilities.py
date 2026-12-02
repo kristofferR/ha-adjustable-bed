@@ -75,7 +75,7 @@ def test_a_scoped_hold_admits_only_its_controls() -> None:
 )
 def test_invalid_declarations_are_rejected(kwargs: dict[str, object]) -> None:
     with pytest.raises(ValueError):
-        ExecutionCapabilities(**kwargs)  # type: ignore[arg-type]
+        ExecutionCapabilities(**kwargs)
 
 
 @pytest.mark.parametrize("selector", ("KSBT03CK", "KSBT03CL"))

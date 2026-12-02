@@ -1037,7 +1037,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                 sleep_rate_sensor_spec(
                     kind,
                     str(fields[name]),
-                    cast(StateKey[int | None], fields[name]),
+                    fields[name],
                     side,
                     has_unit=False,
                 )

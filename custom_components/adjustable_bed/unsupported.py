@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -267,7 +267,7 @@ _PAIRING_REPAIRS = DomainKey[dict[str, int]]("active_pairing_repairs")
 
 
 @contextmanager
-def defer_pairing_issue_deletion(hass: HomeAssistant, address: str) -> Iterator[None]:
+def defer_pairing_issue_deletion(hass: HomeAssistant, address: str) -> Generator[None]:
     """Let a repair own issue completion across runtime replacement and reload."""
     active = domain_registry(hass, _PAIRING_REPAIRS, dict)
     address = address.upper()

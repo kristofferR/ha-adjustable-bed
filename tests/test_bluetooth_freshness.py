@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import timedelta
 from types import SimpleNamespace
@@ -400,7 +400,7 @@ class TestWaitForAdvertisement:
 
     @staticmethod
     @contextmanager
-    def _packets() -> Iterator[dict[str, Any]]:
+    def _packets() -> Generator[dict[str, Any]]:
         """Capture the per-packet callback the wait registers."""
         registered: dict[str, Any] = {"unsubscribe": MagicMock()}
 

@@ -686,7 +686,7 @@ class OctoController(BedController, OctoPacketCodec):
             return False
         return self._memory_slot_class(memory_num) != "lock"
 
-    def _on_notification(self, _sender: BleakGATTCharacteristic, data: bytearray) -> None:
+    def _on_notification(self, _sender: BleakGATTCharacteristic, data: bytearray, /) -> None:
         """Handle BLE notifications from the bed."""
         _LOGGER.debug("Received notification: %s", data.hex())
         self.forward_raw_notification(OCTO_CHAR_UUID, bytes(data))

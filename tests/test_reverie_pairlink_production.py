@@ -73,7 +73,8 @@ _BACKUP_SESSION_KEY = bytes.fromhex("A1A2A3A4")
 
 
 class _ReadValueMethod(Protocol):
-    __wrapped__: Callable[[object, Mapping[str, object]], bytes]
+    @property
+    def __wrapped__(self) -> Callable[[object, Mapping[str, object]], bytes]: ...
 
 
 class _ReadValueCharacteristic(Protocol):

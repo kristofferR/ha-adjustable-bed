@@ -163,15 +163,16 @@ class HushSleepController(CasperSleepController):
                 return
             decoded = report(data, kind=self.kind, monthly=request.report_type == 2)
             if decoded is not None:
-                self.forward_controller_state_update(
-                    REPORT,
-                    {
-                        "part": request.part,
-                        "year": request.year,
-                        "month": request.month,
-                        "day": request.day,
-                        "data": decoded,
-                    },
+                self.forward_controller_state_updates(
+                    REPORT(
+                        {
+                            "part": request.part,
+                            "year": request.year,
+                            "month": request.month,
+                            "day": request.day,
+                            "data": decoded,
+                        }
+                    )
                 )
             return
         schemas = {

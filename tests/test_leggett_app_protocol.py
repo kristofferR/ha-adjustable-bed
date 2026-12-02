@@ -16,12 +16,12 @@ from custom_components.adjustable_bed.profiles.okin_nframe import (
 
 def build_sleep_timer(profile: str, minutes: int, action: int) -> int | bytes:
     """Prodigy packets bypass the envelope, so they are whole frames."""
-    word, plain = leggett_sleep_timer(LEGGETT_PROFILES[profile], minutes, action)  # type: ignore[index]
+    word, plain = leggett_sleep_timer(LEGGETT_PROFILES[profile], minutes, action)
     return frame(word) if plain else word
 
 
 def build_alarm(profile: str, minutes: int | None) -> int:
-    return leggett_alarm(LEGGETT_PROFILES[profile], minutes)  # type: ignore[index]
+    return leggett_alarm(LEGGETT_PROFILES[profile], minutes)
 
 
 @pytest.mark.parametrize("profile", ["prodigy2l", "prodigy2", "prodigy4"])

@@ -17,7 +17,7 @@ import dataclasses
 import logging
 from collections.abc import Mapping
 from functools import partial
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, TypedDict, cast
 
 from bleak import BleakClient
 from bleak.exc import BleakError
@@ -159,7 +159,8 @@ class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
         if self.profile.stop is not None:
             await self.write_command(self._build_stop_command(), cancel_event=asyncio.Event())
 
-    async def _move_with_stop(self, command_byte: int) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+    # BedController never calls this helper; only this family does, with its own command type.
+    async def _move_with_stop(self, command_byte: int) -> None:  # ty: ignore[incompatible-method-override]
         """Pulse a movement code at the entry's pulse settings, then always STOP."""
         delay_ms = self.profile.motor_repeat_ms or self._coordinator.motor_pulse_delay_ms
         async with self.releasing(self._send_stop):
@@ -958,13 +959,19 @@ _CONFIGURED_PROTOCOLS: dict[str | None, str] = {
 }
 
 
+class _ControllerNames(TypedDict):
+    entry_title: str | None
+    configured_name: str | None
+    device_name: str | None
+
+
 async def build_controller(ctx: BuildContext) -> BedController:
     """Build the Richmat or RMControl controller for the configured or detected transport."""
     coordinator = ctx.coordinator
     variant = ctx.variant
     client = ctx.client
     remote = _remote_code(ctx)
-    names = {
+    names: _ControllerNames = {
         "entry_title": coordinator.entry.title,
         "configured_name": coordinator.name,
         "device_name": ctx.device_name,

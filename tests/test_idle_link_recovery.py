@@ -291,7 +291,7 @@ async def test_drop_during_recovery_keeps_its_window(
     coordinator._idle_deadline = hass.loop.time() - 1
     coordinator._recovered_link_window = True
     in_flight = hass.loop.create_future()
-    coordinator._reconnect_task = in_flight  # type: ignore[assignment]
+    coordinator._reconnect_task = in_flight
 
     _drop(coordinator, mock_bleak_client)
 

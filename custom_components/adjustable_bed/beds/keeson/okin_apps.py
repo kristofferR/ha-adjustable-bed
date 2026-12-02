@@ -27,7 +27,7 @@ import contextlib
 import logging
 from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakError
@@ -996,7 +996,7 @@ class OkinAppKeesonController(KeesonController):
 
         def number(zone: str, low: int, high: int) -> ControllerNumberSpec:
             async def set_level(ctrl: BedController, value: float) -> None:
-                await ctrl.set_heal_massage_level(zone, int(value))  # type: ignore[attr-defined]
+                await cast(OkinAppKeesonController, ctrl).set_heal_massage_level(zone, int(value))
 
             return ControllerNumberSpec(
                 key=STATE_HEAL_MASSAGE[zone],
@@ -1034,7 +1034,7 @@ class OkinAppKeesonController(KeesonController):
             off, on = HEAL_SETTING_OPTIONS[setting]
 
             async def apply(ctrl: BedController, enabled: bool) -> None:
-                ctrl.select_heal_setting(setting, on if enabled else off)  # type: ignore[attr-defined]
+                cast(OkinAppKeesonController, ctrl).select_heal_setting(setting, on if enabled else off)
 
             return ControllerSwitchSpec(
                 f"{ACTION_NAMESPACE}{setting}",

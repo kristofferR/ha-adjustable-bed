@@ -493,6 +493,15 @@ coordinator's connection retry and post-connect delays (opt out with
 `@pytest.mark.real_connect_delays`) and shortens discovery probes that mocked
 beds never answer. Patch any other long protocol wait in the test that hits it.
 
+### Type checking
+
+`uv run --no-sync ty check` checks the whole repository in about a second, so
+run it after every edit, not only before a commit. CI runs the same command and
+fails on any error; keep warnings at zero too. Its settings live in
+`[tool.ty]` in `pyproject.toml`. Fix what it reports; where ty is wrong,
+suppress that one rule on that line with `# ty: ignore[<rule>]` and a comment
+saying why. ty ignores mypy-style `# type: ignore[<code>]` comments.
+
 ### Testing in Home Assistant
 
 Copy `custom_components/adjustable_bed` to `config/custom_components/`, restart

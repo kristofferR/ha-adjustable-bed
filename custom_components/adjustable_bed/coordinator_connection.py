@@ -1,10 +1,5 @@
 """BLE connection lifecycle for the bed coordinator."""
 
-# Each method annotates self as the coordinator so pyright checks its body
-# against the full class. Pyright reports that annotation on a mixin as a
-# general type issue, the only diagnostic this disables.
-# pyright: reportGeneralTypeIssues=false
-
 from __future__ import annotations
 
 import asyncio
@@ -13,7 +8,7 @@ import logging
 import random
 import time
 import traceback
-from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
+from collections.abc import AsyncGenerator, Callable, Coroutine, Generator
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, TypedDict
 
@@ -255,7 +250,7 @@ class CoordinatorConnectionMixin:
     @contextlib.asynccontextmanager
     async def async_connection_operation_guard(
         self: AdjustableBedCoordinator,
-    ) -> AsyncIterator[Callable[[str], Coroutine[object, object, bool]]]:
+    ) -> AsyncGenerator[Callable[[str], Coroutine[object, object, bool]]]:
         """Keep the connection lane idle and expose its locked disconnect."""
         async with self._lock:
             yield self._async_disconnect_locked
@@ -480,7 +475,7 @@ class CoordinatorConnectionMixin:
         return self._idle_disconnect_seconds
 
     @contextlib.contextmanager
-    def hold_command_connection(self: AdjustableBedCoordinator) -> Iterator[None]:
+    def hold_command_connection(self: AdjustableBedCoordinator) -> Generator[None]:
         """Start the idle timeout only after every side of a linked action settles."""
         if self._uses_persistent_connection():
             yield
@@ -564,7 +559,7 @@ class CoordinatorConnectionMixin:
     @contextlib.asynccontextmanager
     async def _command_demand_scope(
         self: AdjustableBedCoordinator, demand: bool = True
-    ) -> AsyncIterator[None]:
+    ) -> AsyncGenerator[None]:
         """Count a command as needing the link from before it waits for the lock."""
         if not demand:
             yield
@@ -579,7 +574,7 @@ class CoordinatorConnectionMixin:
     @contextlib.asynccontextmanager
     async def _link_read_scope(
         self: AdjustableBedCoordinator, link_read: bool
-    ) -> AsyncIterator[None]:
+    ) -> AsyncGenerator[None]:
         """Mark the command lock's holder as a read for the duration."""
         self._link_read_active = link_read
         try:
@@ -749,7 +744,7 @@ class CoordinatorConnectionMixin:
             if self._has_unresolved_auth_failure():
                 await self._async_raise_pairing_issue()
 
-    async def _async_connect_attempts_locked(  # pyright: ignore[reportGeneralTypeIssues]
+    async def _async_connect_attempts_locked(
         self: AdjustableBedCoordinator, reset_timer: bool = True
     ) -> bool:
         """Connect to the bed (must hold lock)."""
@@ -2537,7 +2532,7 @@ class CoordinatorConnectionMixin:
         self._schedule_pending_capability_reload()
 
     @contextlib.asynccontextmanager
-    async def async_transport_operation(self: AdjustableBedCoordinator, operation: str) -> AsyncIterator[None]:
+    async def async_transport_operation(self: AdjustableBedCoordinator, operation: str) -> AsyncGenerator[None]:
         """Hold the bed out of use for the whole of a transport operation.
 
         Removing or recreating a Bluetooth bond must not race a command or a

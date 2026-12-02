@@ -233,8 +233,9 @@ class AdjustableLumbarController(
     def table(self) -> Table | None:
         return self._table
 
+    # ProfileExecution only reads profile; this controller derives it.
     @property
-    def profile(self) -> OkinNFrameProfile | AdjustableAppProfile | None:
+    def profile(self) -> OkinNFrameProfile | AdjustableAppProfile | None:  # ty: ignore[incompatible-property-override]
         """The N-frame table's profile; ``None`` on 35_22_01 or with no table."""
         return ADJUSTABLE_LUMBAR_PROFILES.get(self._table) if self._table else None
 

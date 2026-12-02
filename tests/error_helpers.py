@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 
 import pytest
@@ -12,7 +12,7 @@ from homeassistant.exceptions import HomeAssistantError
 @contextmanager
 def raises_key(
     key: str | set[str], error: type[HomeAssistantError] = HomeAssistantError
-) -> Iterator[pytest.ExceptionInfo[HomeAssistantError]]:
+) -> Generator[pytest.ExceptionInfo[HomeAssistantError]]:
     """Expect ``error`` with translation ``key``, or one of a set of keys."""
     with pytest.raises(error) as raised:
         yield raised

@@ -1,10 +1,5 @@
 """Motor position state, hydration and seeking for the bed coordinator."""
 
-# Each method annotates self as the coordinator so pyright checks its body
-# against the full class. Pyright reports that annotation on a mixin as a
-# general type issue, the only diagnostic this disables.
-# pyright: reportGeneralTypeIssues=false
-
 from __future__ import annotations
 
 import asyncio

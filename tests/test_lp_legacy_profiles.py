@@ -114,7 +114,7 @@ def test_profiles_are_immutable_and_unknown_codes_never_fall_back() -> None:
     profile = get_lp_legacy_profile(" a7rm ")
     assert profile is get_lp_legacy_profile("A7RM")
     with pytest.raises(FrozenInstanceError):
-        profile.code = "6BRM"  # type: ignore[misc]
+        profile.code = "6BRM"
     for code in ("auto", "QRRM", "LP-QRRM", "A7RM-more"):
         with pytest.raises(ValueError, match="Unknown legacy L&P profile"):
             get_lp_legacy_profile(code)

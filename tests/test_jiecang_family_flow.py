@@ -212,4 +212,4 @@ def test_transport_check_is_the_controllers_own_selection():
         const.CONF_JIECANG_APP_LAYOUT: "standard_2",
     }
     with pytest.raises(ConnectionError):
-        require_app_transport(jiecang_client(), data)  # type: ignore[arg-type]
+        require_app_transport(jiecang_client(), data)

@@ -8,7 +8,7 @@ import logging
 import math
 from collections import deque
 from collections.abc import (
-    AsyncIterator,
+    AsyncGenerator,
     Awaitable,
     Callable,
     Collection,
@@ -16,7 +16,7 @@ from collections.abc import (
     Mapping,
 )
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Literal, Self, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Literal, Self, TypeGuard, TypeVar, cast
 from uuid import uuid4
 from weakref import WeakKeyDictionary
 
@@ -862,7 +862,7 @@ class AdjustableBedCoordinator(
                     controller.restore_retained_app_state(retained)
 
     @contextlib.asynccontextmanager
-    async def async_defer_capability_reload(self) -> AsyncIterator[None]:
+    async def async_defer_capability_reload(self) -> AsyncGenerator[None]:
         """Keep a multi-phase service's coordinators alive while releasing BLE links."""
         self._capability_reload_deferrals += 1
         try:
@@ -873,7 +873,7 @@ class AdjustableBedCoordinator(
                 self._schedule_pending_capability_reload()
 
     @contextlib.asynccontextmanager
-    async def async_command_operation_guard(self) -> AsyncIterator[None]:
+    async def async_command_operation_guard(self) -> AsyncGenerator[None]:
         """Wait for this child's command lane and keep it idle."""
         async with self._command_lock:
             yield
@@ -1681,7 +1681,7 @@ class AdjustableBedCoordinator(
         """Get manufacturer name based on bed type."""
         # Use BLE value if available and useful
         if self._is_useful_ble_value(self._ble_manufacturer):
-            return self._ble_manufacturer  # type: ignore[return-value]
+            return self._ble_manufacturer
 
         # Fall back to hardcoded values based on bed type
         manufacturers = {
@@ -1715,7 +1715,7 @@ class AdjustableBedCoordinator(
     def _get_model(self) -> str:
         """Get model name based on bed type."""
         if self._is_useful_ble_value(self._ble_model):
-            return self._ble_model  # type: ignore[return-value]
+            return self._ble_model
         return f"Adjustable Bed ({self._motor_count} motors)"
 
     def _get_model_id(self) -> str | None:
@@ -1736,7 +1736,7 @@ class AdjustableBedCoordinator(
         }
         return labels.get(raw_variant, raw_variant.replace("_", " ").title())
 
-    def _is_useful_ble_value(self, value: str | None) -> bool:
+    def _is_useful_ble_value(self, value: str | None) -> TypeGuard[str]:
         """Check if a BLE value is useful (not generic/unhelpful).
 
         Some devices return generic strings like "BLE Device" or the chipset

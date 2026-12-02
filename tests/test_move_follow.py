@@ -363,7 +363,7 @@ def _mock_controller[T: BedController](cls: Callable[[Any], T]) -> tuple[T, Asyn
     coordinator.cancel_command = asyncio.Event()
     controller = cls(coordinator)
     follow = AsyncMock()
-    controller.follow_autonomous_move = follow  # type: ignore[method-assign]
+    controller.follow_autonomous_move = follow
     return controller, follow
 
 
@@ -445,7 +445,7 @@ async def test_serta_mp_remote_target_and_recall_follow() -> None:
 async def test_starcode_m5x5_recalls_follow(hass: HomeAssistant) -> None:
     controller = m5x5_controller(hass)
     follow = AsyncMock()
-    controller.follow_autonomous_move = follow  # type: ignore[method-assign]
+    controller.follow_autonomous_move = follow
     with (
         patch.object(controller, "write_command", AsyncMock()),
         patch(
@@ -469,8 +469,8 @@ async def test_starcode_m5x5_recalls_follow(hass: HomeAssistant) -> None:
 async def test_qplus_follows_only_one_frame_presets(key: str, follows: bool) -> None:
     """Massage and light keys are sent once too, but move nothing."""
     controller, _coordinator = await ready("qplus_app", "H")
-    controller.follow_autonomous_move = AsyncMock()  # type: ignore[method-assign]
-    controller.hold_control = AsyncMock()  # type: ignore[method-assign]
+    controller.follow_autonomous_move = AsyncMock()
+    controller.hold_control = AsyncMock()
 
     await controller._run_action(key)
 

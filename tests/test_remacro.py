@@ -318,8 +318,8 @@ def make_controller(
         clock.now += max(seconds, 0)
         return False
 
-    controller._sleep = sleep  # type: ignore[method-assign]
-    controller._pause = pause  # type: ignore[method-assign]
+    controller._sleep = sleep
+    controller._pause = pause
     return controller, clock, writes
 
 
@@ -380,7 +380,7 @@ async def test_cancelled_movement_still_sends_release_stop() -> None:
         cancel_event.set()
         return True
 
-    controller._pause = cancelled_pause  # type: ignore[method-assign]
+    controller._pause = cancelled_pause
     await controller.move_legs_up()
     assert writes == [(0, "02 01 05 01 00 00 00 00"), (120, "03 01 04 01 00 00 00 00")]
 

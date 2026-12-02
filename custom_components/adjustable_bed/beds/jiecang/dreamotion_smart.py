@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
@@ -234,7 +234,7 @@ class DreamotionSmartController(JiecangProfileController):
         opcode: int,
         updates: tuple[StateUpdate, ...],
         remember: Callable[[bool], None],
-    ) -> Iterator[None]:
+    ) -> Generator[None]:
         revision = self._revisions.get(opcode, 0)
 
         def current() -> bool:

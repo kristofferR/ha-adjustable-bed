@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
 from homeassistant.const import EntityCategory
@@ -981,19 +982,19 @@ class RufRichmatController(RichmatMhController):
                 for action, option in _ALARM_POSITIONS.items()
                 if ALARM_OPTION_CODES[option] in codes
             )
-            bed: dict[str, object] = {"wake_actions": wake_actions, "slots": 7}
+            bed = AlarmCapability(wake_actions=wake_actions, slots=7)
         elif inherited is not None:
-            bed = {
-                "wake_actions": inherited.wake_actions,
-                "slots": inherited.slots,
-                "massage": inherited.massage,
-                "massage_zones": inherited.massage_zones,
-            }
+            bed = AlarmCapability(
+                wake_actions=inherited.wake_actions,
+                slots=inherited.slots,
+                massage=inherited.massage,
+                massage_zones=inherited.massage_zones,
+            )
         else:
-            bed = {}
+            bed = AlarmCapability()
         sides = ("left", "right") if mattress else inherited.mattress_sides if inherited else ()
-        return AlarmCapability(
-            **bed,  # type: ignore[arg-type]
+        return replace(
+            bed,
             # Turning a calendar slot off first reads it from every bed.
             live_check=calendar,
             # The app asks for a position before saving a calendar alarm.
@@ -1019,7 +1020,7 @@ class RufRichmatController(RichmatMhController):
                 hour=alarm.hour,
                 minute=alarm.minute,
                 mattress_side="left" if alarm.mattress_side == "left" else "right",
-                repeat=self._waist_repeat(alarm),  # type: ignore[arg-type]
+                repeat=self._waist_repeat(alarm),
                 intensity=alarm.massage_intensity,
             )
         if not self._calendar_page():

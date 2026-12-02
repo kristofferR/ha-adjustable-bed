@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -161,7 +161,7 @@ class SilkSnowController(CasperBaseController):
         return link
 
     @contextmanager
-    def _transaction(self) -> Iterator[Operation]:
+    def _transaction(self) -> Generator[Operation]:
         existing = self._operation.get()
         if existing is not None:
             self._live(existing.link)

@@ -350,7 +350,7 @@ class KaidiAppController(BedController):
     async def read_positions(self, motor_count: int = 2) -> None:
         return
 
-    def _notification(self, _sender: BleakGATTCharacteristic, data: bytearray) -> None:
+    def _notification(self, _sender: BleakGATTCharacteristic, data: bytearray, /) -> None:
         frame = bytes(data)
         self.forward_raw_notification(codec.NOTIFY_CHAR_UUID, frame)
         match codec.parse_notification(frame):

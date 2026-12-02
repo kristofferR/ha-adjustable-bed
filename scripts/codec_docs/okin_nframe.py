@@ -1055,10 +1055,45 @@ def render_jobs_settings() -> str:
 
 
 def render_calma() -> str:
+    from datetime import datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
     labels = ("Extend motor 1", "Retract motor 1", "Extend motor 2", "Retract motor 2", "STOP")
     rows = [(label, _hex(okin_codec.frame40(key))) for label, key in zip(
         labels, (*calma.MOVEMENT.values(), calma.STOP), strict=True
     )]
+    rows.extend(
+        (label, _hex(okin_codec.frame40(calma.PRESETS[preset])))
+        for preset, label in (
+            ("flat", "Flat"),
+            ("memory_1", "Recall or save memory 1"),
+            ("memory_2", "Recall or save memory 2"),
+            ("zero_g", "Recall or save zero gravity"),
+            ("anti_snore", "Recall or save anti-snore"),
+            ("tv", "Recall or save TV"),
+        )
+    )
+    sunday = datetime(2026, 11, 29, 6, 30, 51)
+    enabled = AlarmRequest(
+        enabled=True, hour=6, minute=30, weekdays=(6,), wake_action="anti_snore",
+        reference_time=sunday,
+    )
+    disabled = AlarmRequest(enabled=False, reference_time=sunday)
+    cached = okin_codec.CalmaAlarmReport(0x81, calma.WAKE_ACTIONS["anti_snore"], 6, 30, True)
+    rows.extend(
+        (label, _hex(frame))
+        for label, frame in (
+            ("Reset saved positions", okin_codec.frame40(calma.RESET_MEMORY)),
+            ("Toggle under-bed light", okin_codec.frame40(calma.LIGHT_TOGGLE)),
+            ("Read light state", calma.LIGHT_QUERY),
+            ("Read alarm", calma.ALARM_QUERY),
+            ("Sync local clock (Sunday 2026-11-29 06:30:51)", calma.clock_frame(sunday)),
+            ("Enable anti-snore alarm at 06:30 on Sundays", calma.alarm_frame(enabled, None)),
+            ("Disable alarm, retaining schedule", calma.alarm_frame(disabled, cached)),
+            ("Disable alarm, schedule unknown", calma.alarm_frame(disabled, None)),
+        )
+    )
     return _block(_table(("Control", "Okin N-frame"), rows))
 
 

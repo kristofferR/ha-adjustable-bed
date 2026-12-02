@@ -1177,8 +1177,8 @@ def render_symphony_sleep() -> str:
 
     from custom_components.adjustable_bed.profiles import symphony_sleep as app
 
-    words = {**{f"{axis}_{direction}": row[index + 1] for axis, row in app.AXES.items()
-                for index, direction in enumerate(("up", "down"))},
+    words = {**{f"{axis}_{direction}": code for axis, (_, up, down) in app.AXES.items()
+                for direction, code in (("up", up), ("down", down))},
              **app.PRESETS, "memory_A_recall_and_hold_save": app.MEMORY[1],
              "memory_B_recall_and_hold_save": app.MEMORY[2], "stop": 0,
              "light_toggle": app.LIGHT, **app.MASSAGE}

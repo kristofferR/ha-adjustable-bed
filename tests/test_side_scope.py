@@ -29,20 +29,20 @@ def test_side_scope_binds_nests_and_restores() -> None:
 def test_runtime_scope_binds_live_and_capability_controllers() -> None:
     live, offline = _controller(), _controller()
     runtime = SimpleNamespace(controller=live, capability_controller=offline, controller_side="right")
-    with controller_side_scope(runtime):  # type: ignore[arg-type]
+    with controller_side_scope(runtime):
         assert (live.command_side, offline.command_side) == ("right", "right")
     assert (live.command_side, offline.command_side) == (None, None)
 
     standalone = SimpleNamespace(controller=live, capability_controller=live, controller_side=None)
-    with controller_side_scope(standalone):  # type: ignore[arg-type]
+    with controller_side_scope(standalone):
         assert live.command_side is None
 
 
 def test_own_sides_keeps_only_the_bound_side() -> None:
     sides = ("left", "right")
-    assert own_sides(SimpleNamespace(controller_side=None), sides) == sides  # type: ignore[arg-type]
-    assert own_sides(SimpleNamespace(controller_side="left"), sides) == ("left",)  # type: ignore[arg-type]
-    assert own_sides(SimpleNamespace(controller_side="both"), sides) == ()  # type: ignore[arg-type]
+    assert own_sides(SimpleNamespace(controller_side=None), sides) == sides
+    assert own_sides(SimpleNamespace(controller_side="left"), sides) == ("left",)
+    assert own_sides(SimpleNamespace(controller_side="both"), sides) == ()
 
 
 def test_action_button_availability_reads_its_own_side() -> None:
@@ -51,7 +51,7 @@ def test_action_button_availability_reads_its_own_side() -> None:
     from custom_components.adjustable_bed.button import ControllerActionButton
 
     controller = _controller()
-    type(controller).controller_button_available = (  # type: ignore[method-assign]
+    type(controller).controller_button_available = (
         lambda self, key: self.command_side == "right"
     )
     runtime = MagicMock(controller=controller, capability_controller=controller)

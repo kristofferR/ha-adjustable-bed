@@ -381,10 +381,7 @@ def iter_children(entry_data: Mapping[str, Any]) -> list[ChildDescriptor]:
     children = entry_data.get(CONF_PAIR_CHILDREN)
     if not isinstance(children, list):
         return []
-    return cast(
-        "list[ChildDescriptor]",
-        [child for child in children if isinstance(child, dict)],
-    )
+    return [child for child in children if isinstance(child, dict)]
 
 
 def get_child(entry_data: Mapping[str, Any], side: str) -> ChildDescriptor | None:

@@ -95,8 +95,9 @@ class OkinCstController(ProfileExecution[OkinNFrameProfile], BedController):
 
         _LOGGER.debug("OkinCstController initialized with profile %s", self._profile.key)
 
+    # ProfileExecution only reads profile; this controller derives it.
     @property
-    def profile(self) -> OkinNFrameProfile:
+    def profile(self) -> OkinNFrameProfile:  # ty: ignore[incompatible-property-override]
         """The selected product's 96-bit profile: its words and timing."""
         return self._nframe_profile
 

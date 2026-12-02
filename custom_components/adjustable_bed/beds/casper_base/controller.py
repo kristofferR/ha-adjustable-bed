@@ -405,7 +405,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         self._receive = MainReceive()
         self._write_char = self._notify_char = None
 
-    def _on_notification(self, _sender: BleakGATTCharacteristic, data: bytearray) -> None:
+    def _on_notification(self, _sender: BleakGATTCharacteristic, data: bytearray, /) -> None:
         self.forward_raw_notification(
             self._notify_char.uuid if self._notify_char else "", bytes(data)
         )

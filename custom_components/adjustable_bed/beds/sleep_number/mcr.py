@@ -13,7 +13,7 @@ import secrets
 import struct
 import time
 import zlib
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable, Mapping
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
@@ -1286,7 +1286,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
     @contextlib.asynccontextmanager
     async def _foundation_motion(
         self, sides: tuple[str, ...], *, release_on_complete: bool
-    ) -> AsyncIterator[None]:
+    ) -> AsyncGenerator[None]:
         """Release the sides on failure, and on completion only when asked.
 
         The app sends MFHL/MFHR only to end a held adjustment or cancel motion.

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -174,7 +174,7 @@ async def _interrupt(controller: BedController) -> None:
 
 
 @contextmanager
-def _group_dispatch() -> Iterator[None]:
+def _group_dispatch() -> Generator[None]:
     """Suppress cross-interrupt only inside this scheduled group command."""
     token = _GROUP_DISPATCH.set(True)
     try:

@@ -8,7 +8,7 @@ import importlib.abc
 import sys
 import threading
 import traceback
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager, suppress
 from unittest.mock import AsyncMock, patch
 
@@ -47,7 +47,7 @@ class _LoopImportRecorder(importlib.abc.MetaPathFinder):
 
 
 @contextmanager
-def _loop_import_guard() -> Iterator[None]:
+def _loop_import_guard() -> Generator[None]:
     """Fail when integration code imports one of its modules on the event loop.
 
     Recording instead of raising keeps a broad ``except`` from hiding an import.

@@ -184,7 +184,7 @@ class RichmatMHAppSleepController(RufRichmatSleepController):
                 if self.client is owner and owner.is_connected:
                     await owner.stop_notify(characteristic)
 
-    def _notify(self, _sender: object, data: bytearray) -> None:
+    def _notify(self, _sender: object, data: bytearray, /) -> None:
         self.forward_raw_notification(CHARACTERISTIC, bytes(data))
         if data and data[0] == 0xFA:
             self._buffer.clear()

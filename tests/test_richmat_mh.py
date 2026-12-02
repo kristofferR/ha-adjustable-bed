@@ -969,7 +969,7 @@ async def test_only_one_frame_moves_on_the_ver1_pages_are_followed() -> None:
     controller = make(snapshot=vers1("7irm"))
     await controller.async_discover_capabilities()
     follow = AsyncMock()
-    controller.follow_autonomous_move = follow  # type: ignore[method-assign]
+    controller.follow_autonomous_move = follow
 
     await controller.preset_flat()
     await controller.preset_zero_g()

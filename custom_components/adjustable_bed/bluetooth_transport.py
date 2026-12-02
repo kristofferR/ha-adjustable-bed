@@ -173,7 +173,7 @@ def classify_scanner(scanner: Any) -> TransportClass:
     try:
         from habluetooth import BaseHaRemoteScanner, HaScanner
     except ImportError:  # pragma: no cover - habluetooth ships with HA
-        BaseHaRemoteScanner = HaScanner = None  # type: ignore[assignment]
+        BaseHaRemoteScanner = HaScanner = None
 
     if BaseHaRemoteScanner is not None and isinstance(scanner, BaseHaRemoteScanner):
         return TransportClass.PROXY

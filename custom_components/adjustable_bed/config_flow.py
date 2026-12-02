@@ -8,7 +8,14 @@ import copy
 import dataclasses
 import logging
 import sys
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Iterable, Mapping
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Collection,
+    Iterable,
+    Mapping,
+)
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
@@ -44,6 +51,7 @@ from homeassistant.helpers.selector import (
     NumberSelectorConfig,
     NumberSelectorMode,
     SelectOptionDict,
+    Selector,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -138,6 +146,7 @@ from .bluetooth_transport import (
     ConnectionPath,
     PathPrediction,
     TransportClass,
+    advertised_local_name,
     async_describe_actual,
     async_describe_prediction,
     async_path_for_source,
@@ -928,7 +937,7 @@ def _searchable(choices: Mapping[Any, str]) -> bool:
     )
 
 
-def _choice_field(choices: Mapping[str, str]) -> SelectSelector:
+def _choice_field(choices: Mapping[str, str]) -> Selector:
     """Return a dropdown of labelled choices, searchable when it is long."""
     options = [SelectOptionDict(value=key, label=label) for key, label in choices.items()]
     if _searchable(choices):
@@ -936,7 +945,7 @@ def _choice_field(choices: Mapping[str, str]) -> SelectSelector:
     return SelectSelector(SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN))
 
 
-def _shown(field: SelectSelector, choice: str) -> object:
+def _shown(field: Selector, choice: str) -> object:
     """Return the value a choice field shows for a choice."""
     return field.shown(choice) if isinstance(field, _SearchableSelect) else choice
 
@@ -1068,7 +1077,9 @@ def _bed_type_selector(
     )
 
 
-class _SearchableSelect(SelectSelector):
+# HA registers selectors with a decorator typed as returning type[Selector],
+# so ty sees the concrete selector names as variables, not classes.
+class _SearchableSelect(SelectSelector):  # ty: ignore[unsupported-base]
     """A long select users can search by label, showing labels only.
 
     Home Assistant 2026.11 filters a select only when it allows a custom value,
@@ -2221,7 +2232,7 @@ _IDLE_SECONDS_SELECTOR: Final = NumberSelector(
 )
 
 
-def _pulse_count_selector(bed_type: str, saved: object) -> NumberSelector:
+def _pulse_count_selector(bed_type: str, saved: object) -> Selector:
     """Return Movement per tap's field, keeping room for a larger saved or default count."""
     high = _PULSE_COUNT_RANGE[1]
     if bed_type in {BED_TYPE_ZSERIES, BED_TYPE_RIZE_REMEDY_II}:
@@ -2935,7 +2946,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         return lambda client: self._migration_endpoint_check(client, data)
 
     @contextlib.asynccontextmanager
-    async def _migration_transport_operation(self) -> AsyncIterator[None]:
+    async def _migration_transport_operation(self) -> AsyncGenerator[None]:
         """Release the old runtime under its normal locks for one validation task."""
         if self._migration is None:
             yield
@@ -7229,6 +7240,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         report.via_proxy = bool(
             evidence.path is not None and evidence.path.transport is TransportClass.PROXY
         )
+        if bed_type == BED_TYPE_CALMA:
+            from .profiles.calma import is_other_receiver, receiver_name
+
+            info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
+            advertised_name = advertised_local_name(info) or (info.name if info else None)
+            if is_other_receiver(receiver_name(advertised_name, device.name)):
+                report.calma_uart_valid = False
+                report.error = "calma_incompatible_receiver"
+                return report
 
         client: BleakClient | None = None
         # Hold the address lock until the probe has fully released the client,
@@ -9394,7 +9414,7 @@ class AdjustableBedOptionsFlow(
                 }
                 if CONF_READ_POSITIONS in changed:
                     changed[CONF_DISABLE_ANGLE_SENSING] = not changed.pop(CONF_READ_POSITIONS)
-                new_data = {**self.config_entry.data, **changed}
+                new_data: dict[str, Any] = {**self.config_entry.data, **changed}
                 if pulse_user_set:
                     new_data[CONF_MOTOR_PULSE_USER_SET] = True
                 if self.config_entry.data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS:
@@ -9484,7 +9504,7 @@ class AdjustableBedOptionsFlow(
                             mark_vibradorm_app_selection(
                                 self.hass,
                                 address,
-                                app_profile=new_data[CONF_VIBRADORM_APP_PROFILE],
+                                app_profile=cast(str, new_data[CONF_VIBRADORM_APP_PROFILE]),
                                 control_type="other" if control == "other" else int(control),
                                 remembered_floor_default=new_data[CONF_VIBRADORM_FLOOR_DEFAULT],
                             )

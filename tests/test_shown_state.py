@@ -50,8 +50,8 @@ class SettingsController(AlarmController):
             self.client.write_gatt_char = AsyncMock(side_effect=self._frame)
 
     async def _frame(self, _char: str, data: bytes, **_kwargs: Any) -> None:
-        self.bed.sent.append(data.decode())  # type: ignore[attr-defined]
-        await self.bed.after_frame(self)  # type: ignore[attr-defined]
+        self.bed.sent.append(data.decode())
+        await self.bed.after_frame(self)
 
     @property
     def supports_synchro(self) -> bool:
@@ -71,19 +71,19 @@ class SettingsController(AlarmController):
 
     async def _write(self, name: str) -> None:
         """Send ``name`` through the shared writer, as many times as the bed repeats."""
-        await self.bed.before_write(self)  # type: ignore[attr-defined]
-        stop: asyncio.Event | None = self.bed.local_stop  # type: ignore[attr-defined]
+        await self.bed.before_write(self)
+        stop: asyncio.Event | None = self.bed.local_stop
         # The shared writer returns without sending once the command is cancelled,
         # or once the controller's own stop (which never cancels the scheduler) is set.
         with command_frames_counted() if stop is not None else contextlib.nullcontext():
             await self._write_gatt_with_retry(
                 "0000fff1-0000-1000-8000-00805f9b34fb",
                 name.encode(),
-                repeat_count=self.bed.frames,  # type: ignore[attr-defined]
+                repeat_count=self.bed.frames,
                 repeat_delay_ms=0,
                 cancel_event=stop,
             )
-        await self.bed.after_write(self)  # type: ignore[attr-defined]
+        await self.bed.after_write(self)
 
     async def set_synchro(self, enabled: bool) -> None:
         await self._write(f"synchro {enabled}")
@@ -122,10 +122,10 @@ async def _cancel_while_writing(controller: SettingsController) -> None:
 
 
 def _settings(bed: Bed) -> None:
-    bed.sent = []  # type: ignore[attr-defined]
-    bed.frames = 1  # type: ignore[attr-defined]
-    bed.local_stop = None  # type: ignore[attr-defined]
-    bed.before_write = bed.after_frame = bed.after_write = _nothing  # type: ignore[attr-defined]
+    bed.sent = []
+    bed.frames = 1
+    bed.local_stop = None
+    bed.before_write = bed.after_frame = bed.after_write = _nothing
     bed.controller_class = SettingsController
     for name in ("_controller", "_offline_controller"):
         if getattr(bed, name) is not None:
@@ -151,13 +151,13 @@ async def test_cancelled_command_keeps_the_previous_state(hass, make, action) ->
         _settings(bed)
         entity = _entity(make(bed))
         before = entity.is_on
-        bed.before_write = _cancel_while_writing  # type: ignore[attr-defined]
+        bed.before_write = _cancel_while_writing
         with virtual_clock():
             await getattr(entity, action)()
-        assert bed.sent == []  # type: ignore[attr-defined]
+        assert bed.sent == []
         assert entity.is_on == before
         # The estimate still matches the light, so the next toggle is right.
-        bed.before_write = _nothing  # type: ignore[attr-defined]
+        bed.before_write = _nothing
         with virtual_clock():
             await getattr(entity, action)()
         assert entity.is_on is True
@@ -193,7 +193,7 @@ async def test_switch_keeps_its_sent_value_until_the_link_drops_on_its_own(hass)
         ]
         with virtual_clock():
             await switch.async_turn_on()
-        assert made.items[0].sent == ["massage True"]  # type: ignore[attr-defined]
+        assert made.items[0].sent == ["massage True"]
         assert not made.items[0].is_connected
         # Releasing the side is the integration's own doing, not news from the bed.
         assert made.items[0].last_disconnect_reason == "sequential_switch"
@@ -249,8 +249,8 @@ async def test_stop_after_a_frame_went_out_shows_what_reached_the_bed(
     async with beds(hass, 1) as made:
         bed = made.items[0]
         _settings(bed)
-        bed.frames = frames  # type: ignore[attr-defined]
-        bed.after_frame = _cancel_while_writing  # type: ignore[attr-defined]
+        bed.frames = frames
+        bed.after_frame = _cancel_while_writing
         switch = _entity(AdjustableBedSwitch(bed, SYNCHRO))
         light = _entity(AdjustableBedAssumedLight(bed))
         with virtual_clock():
@@ -259,7 +259,7 @@ async def test_stop_after_a_frame_went_out_shows_what_reached_the_bed(
         assert switch.is_on is switch_state
         # The toggle's first frame is the toggle, so the light did change.
         assert light.is_on is True
-        assert bed.sent == ["synchro True", "toggle"]  # type: ignore[attr-defined]
+        assert bed.sent == ["synchro True", "toggle"]
 
 
 async def _cancel_and_end_in_cleanup(controller: SettingsController) -> None:
@@ -281,15 +281,15 @@ async def test_cancellation_during_cleanup_keeps_the_sent_state(hass, make, acti
         bed = made.items[0]
         _settings(bed)
         entity = _entity(make(bed))
-        bed.after_write = _cancel_and_end_in_cleanup  # type: ignore[attr-defined]
+        bed.after_write = _cancel_and_end_in_cleanup
         with virtual_clock():
             await getattr(entity, action)()
-        assert len(bed.sent) == 1  # type: ignore[attr-defined]
+        assert len(bed.sent) == 1
         assert entity.is_on is True
-        bed.after_write = _nothing  # type: ignore[attr-defined]
+        bed.after_write = _nothing
         with virtual_clock():
             await entity.async_turn_off()
-        assert len(bed.sent) == 2  # type: ignore[attr-defined]
+        assert len(bed.sent) == 2
         assert entity.is_on is False
 
 
@@ -305,11 +305,11 @@ async def test_cleanup_or_preparation_does_not_acknowledge_an_unsent_toggle(
         async def cancel_and_release(controller: SettingsController) -> None:
             if preparation:
                 # A link probe goes out; STOP lands while it is on the wire.
-                bed.after_frame = _cancel_while_writing  # type: ignore[attr-defined]
+                bed.after_frame = _cancel_while_writing
                 await controller._write_gatt_with_retry(
                     "0000fff1-0000-1000-8000-00805f9b34fb", b"probe", track_command_write=False
                 )
-                bed.after_frame = _nothing  # type: ignore[attr-defined]
+                bed.after_frame = _nothing
             else:
                 # STOP, then a release frame with its own event during cleanup.
                 bed.request_command_cancel()
@@ -319,10 +319,10 @@ async def test_cleanup_or_preparation_does_not_acknowledge_an_unsent_toggle(
                     cancel_event=asyncio.Event(),
                 )
 
-        bed.before_write = cancel_and_release  # type: ignore[attr-defined]
+        bed.before_write = cancel_and_release
         with virtual_clock():
             await light.async_turn_on()
-        assert bed.sent == ["probe" if preparation else "release"]  # type: ignore[attr-defined]
+        assert bed.sent == ["probe" if preparation else "release"]
         assert light.is_on is False
 
 
@@ -336,7 +336,7 @@ async def test_power_on_sent_without_its_color_leaves_the_light_unknown(hass, mo
         light._attr_color_mode = previous_mode
         previous_rgb, previous_rgbw = light.rgb_color, light.rgbw_color
         # STOP lands while the power frame is on the wire.
-        bed.after_frame = _cancel_while_writing  # type: ignore[attr-defined]
+        bed.after_frame = _cancel_while_writing
         color = (
             {"rgb_color": (10, 20, 30)} if mode == ColorMode.RGB else {"rgbw_color": (1, 2, 3, 4)}
         )
@@ -350,7 +350,7 @@ async def test_power_on_sent_without_its_color_leaves_the_light_unknown(hass, mo
             ),
         ):
             await light.async_turn_on(**color)
-        assert bed.sent == ["on"]  # type: ignore[attr-defined]
+        assert bed.sent == ["on"]
         # The light came on, but its color never went out: show it as unknown.
         assert light.is_on is None
         assert light.color_mode == previous_mode
@@ -370,7 +370,7 @@ async def test_queued_turn_on_uses_the_last_sent_color_mode(hass, mode) -> None:
             entered.set()
             await release.wait()
 
-        bed.after_frame = hold  # type: ignore[attr-defined]
+        bed.after_frame = hold
         original_execute = bed.async_execute_controller_command
 
         async def execute(*args: Any, **kwargs: Any) -> None:
@@ -384,13 +384,13 @@ async def test_queued_turn_on_uses_the_last_sent_color_mode(hass, mode) -> None:
             first = asyncio.create_task(light.async_turn_on(**color))
             await entered.wait()
             # A turn-on without a color while the colored one is still on the wire.
-            bed.async_execute_controller_command = execute  # type: ignore[method-assign]
+            bed.async_execute_controller_command = execute
             second = asyncio.create_task(light.async_turn_on())
             await queued.wait()
             release.set()
             await asyncio.gather(first, second)
         assert light.color_mode == mode
-        assert bed.sent == [f"{mode} {next(iter(color.values()))}"] * 2  # type: ignore[attr-defined]
+        assert bed.sent == [f"{mode} {next(iter(color.values()))}"] * 2
 
 
 async def test_controller_publishes_setting_sent_during_cancellation() -> None:
@@ -476,20 +476,20 @@ async def test_link_startup_on_reconnect_is_not_the_commands_frame(hass, startup
             await bed.fake_connect()
             if startup:
                 # A session open the link sends on connect, through the shared writer.
-                await bed.controller._write_gatt_with_retry(  # type: ignore[union-attr]
+                await bed.controller._write_gatt_with_retry(
                     "0000fff1-0000-1000-8000-00805f9b34fb", b"startup", repeat_delay_ms=0
                 )
             return True
 
-        bed._async_connect_link_locked = connect_link  # type: ignore[method-assign]
+        bed._async_connect_link_locked = connect_link
         if cancelled:
             # STOP lands after the link is up, before the command's own frame.
-            bed.before_write = _cancel_while_writing  # type: ignore[attr-defined]
+            bed.before_write = _cancel_while_writing
         light = _entity(AdjustableBedAssumedLight(bed))
         with virtual_clock():
             await light.async_turn_on()
         expected = (["startup"] if startup else []) + ([] if cancelled else ["toggle"])
-        assert bed.sent == expected  # type: ignore[attr-defined]
+        assert bed.sent == expected
         # Only the toggle itself moves the estimate.
         assert light.is_on is not cancelled
 
@@ -564,14 +564,14 @@ async def test_sent_state_helper_after_a_reconnect_publishes_only_the_commands_f
 
         async def connect_link(reset_timer: bool = True) -> bool:
             await bed.fake_connect()
-            await bed.controller._write_gatt_with_retry(  # type: ignore[union-attr]
+            await bed.controller._write_gatt_with_retry(
                 "0000fff1-0000-1000-8000-00805f9b34fb", b"startup", repeat_delay_ms=0
             )
             return True
 
-        bed._async_connect_link_locked = connect_link  # type: ignore[method-assign]
+        bed._async_connect_link_locked = connect_link
         if cancelled:
-            bed.before_write = _cancel_while_writing  # type: ignore[attr-defined]
+            bed.before_write = _cancel_while_writing
 
         async def set_level(controller: SettingsController) -> None:
             # A select or number that publishes the value it commanded.
@@ -587,13 +587,13 @@ async def test_sent_state_helper_after_a_reconnect_publishes_only_the_commands_f
 
 async def _fail_after_frame(controller: SettingsController) -> None:
     """The link drops on the second frame of a two-frame value."""
-    if len(controller.bed.sent) > 1:  # type: ignore[attr-defined]
+    if len(controller.bed.sent) > 1:
         raise BleakError("link lost after the first frame")
 
 
 async def _fail_after_frame_during_stop(controller: SettingsController) -> None:
     """STOP arrives while the second frame is in flight, and that write fails."""
-    if len(controller.bed.sent) > 1:  # type: ignore[attr-defined]
+    if len(controller.bed.sent) > 1:
         controller.bed.request_command_cancel()
         raise BleakError("link lost after the first frame")
 
@@ -636,13 +636,13 @@ async def test_a_command_that_raises_after_its_frame_still_shows_what_was_sent(
     async with beds(hass, 1) as made:
         bed = made.items[0]
         _settings(bed)
-        bed.frames = 1 if ending == "cancelled" else 2  # type: ignore[attr-defined]
+        bed.frames = 1 if ending == "cancelled" else 2
         if ending == "cancelled":
-            bed.after_write = _cancel_and_end_in_cleanup  # type: ignore[attr-defined]
+            bed.after_write = _cancel_and_end_in_cleanup
         elif ending == "failed":
-            bed.after_frame = _fail_after_frame  # type: ignore[attr-defined]
+            bed.after_frame = _fail_after_frame
         else:
-            bed.after_frame = _fail_after_frame_during_stop  # type: ignore[attr-defined]
+            bed.after_frame = _fail_after_frame_during_stop
         bed.controller_state[LIGHT_LEVEL] = 3
         entity = (
             _on_off_light(bed)
@@ -660,7 +660,7 @@ async def test_a_command_that_raises_after_its_frame_still_shows_what_was_sent(
             else:
                 await run
         # The frame went out (the failed second write was attempted, not sent).
-        assert len(bed.sent) == (1 if ending == "cancelled" else 2)  # type: ignore[attr-defined]
+        assert len(bed.sent) == (1 if ending == "cancelled" else 2)
         if entity is None:
             value = bed.controller_state.get(LIGHT_LEVEL)
             assert value == (5 if shown == "new" else None)
@@ -737,22 +737,22 @@ async def test_a_controller_that_stops_itself_shows_only_what_reached_the_bed(ha
     async with beds(hass, 1) as made:
         bed = made.items[0]
         _settings(bed)
-        bed.frames = 2  # type: ignore[attr-defined]
+        bed.frames = 2
 
         async def bed_reports_done(_controller: SettingsController) -> None:
             # A notification ends the operation after its first frame.
-            bed.local_stop.set()  # type: ignore[attr-defined]
+            bed.local_stop.set()
 
-        bed.after_frame = bed_reports_done  # type: ignore[attr-defined]
+        bed.after_frame = bed_reports_done
         switch = _entity(AdjustableBedSwitch(bed, SYNCHRO))
         light = _entity(AdjustableBedAssumedLight(bed))
         bed.controller_state[LIGHT_LEVEL] = 3
         with virtual_clock():
             for run in (switch.async_turn_on, light.async_toggle, lambda: _set_level(bed)):
-                bed.local_stop = asyncio.Event()  # type: ignore[attr-defined]
+                bed.local_stop = asyncio.Event()
                 await run()
         # One of each two frames went out, and nothing cancelled the commands.
-        assert bed.sent == ["synchro True", "toggle", "level 5"]  # type: ignore[attr-defined]
+        assert bed.sent == ["synchro True", "toggle", "level 5"]
         assert all(
             record.outcome is CommandOutcome.COMPLETED
             for record in bed._command_scheduler.recent_records

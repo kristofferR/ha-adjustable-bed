@@ -104,7 +104,7 @@ async def test_a_folded_timer_button_an_automation_presses_is_named(hass: HomeAs
     )
     await async_migrate_entry(hass, entry)
     coordinator = AdjustableBedCoordinator(hass, entry)
-    coordinator._controller = BedSenseController(coordinator, variant="bedsense_3")  # type: ignore[assignment]
+    coordinator._controller = BedSenseController(coordinator, variant="bedsense_3")
 
     await async_setup_platforms_and_sweep(hass, entry, coordinator)
     await hass.async_block_till_done()
@@ -163,7 +163,7 @@ async def test_a_device_action_by_registry_id_is_found_and_a_deleted_bed_forgott
         hass, entry, _coordinator(hass, entry, make_controller_mock())
     )
     await hass.async_block_till_done()
-    assert "automation.by_device" in _issue(hass, entry).translation_placeholders["entities"]  # type: ignore[union-attr]
+    assert "automation.by_device" in _issue(hass, entry).translation_placeholders["entities"]
 
     await async_remove_entry(hass, entry)
     assert entry.entry_id not in hass.data[_STORE][1]
@@ -236,5 +236,5 @@ def _coordinator(
     hass: HomeAssistant, entry: MockConfigEntry, controller: object
 ) -> AdjustableBedCoordinator:
     coordinator = AdjustableBedCoordinator(hass, entry)
-    coordinator._controller = controller  # type: ignore[assignment]
+    coordinator._controller = controller
     return coordinator

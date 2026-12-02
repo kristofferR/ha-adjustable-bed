@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections import deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager, nullcontext
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -28,7 +28,8 @@ from .support_logs import (
 )
 
 if TYPE_CHECKING:
-    from aioesphomeapi.api_pb2 import SubscribeLogsResponse  # type: ignore[attr-defined]
+    # Generated protobuf members are invisible to static analysis.
+    from aioesphomeapi.api_pb2 import SubscribeLogsResponse  # ty: ignore[missing-module-member]
     from aioesphomeapi.client import APIClient
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -42,7 +43,7 @@ DATA_PAIRING_PROXY_LOGS: HassKey[dict[str, list[dict[str, Any]]]] = HassKey("adj
 async def capture_proxy_logs(
     hass: HomeAssistant, address: str, preferred_source: str | None = None,
     *, retain: bool = False,
-) -> AsyncIterator[list[dict[str, Any]]]:
+) -> AsyncGenerator[list[dict[str, Any]]]:
     """Best-effort capture from proxies that see this bed, without altering HA's API stream."""
     reports: list[dict[str, Any]] = []
     clients: list[APIClient] = []

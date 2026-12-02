@@ -35,7 +35,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Coroutine
+from collections.abc import AsyncGenerator, Awaitable, Callable, Coroutine
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from enum import StrEnum
@@ -319,7 +319,7 @@ async def _async_recovery_transaction(
     from .address_lock import async_get_connect_lock
 
     @contextlib.asynccontextmanager
-    async def _transport_gate() -> AsyncIterator[None]:
+    async def _transport_gate() -> AsyncGenerator[None]:
         if transport_operation is not None:
             async with transport_operation("stale_bond_recovery"):
                 yield
