@@ -1763,6 +1763,9 @@ def default_scenario(bed_type: str) -> Scenario:
                                     "has_massage": True, "disable_angle_sensing": True})
     if bed_type == "ai_bed":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="305", entry_data={"ble_device_name": "MpeV3B-5-M2"})
+    if bed_type == "mpe_v2":
+        return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="201",
+                        entry_data={"ble_device_name": "MpeV2B-3"})
     if bed_type == "ergobq":
         from custom_components.adjustable_bed.codec import ergobq as codec
         status = codec.publish((codec.boolean(18, False), codec.raw(12, codec.Massage().encode()),
@@ -3088,6 +3091,8 @@ def build_scenarios() -> list[Scenario]:
         for layout in ("b1", "b2", "c1", "d1")
     )
     scenarios.extend(Scenario(id=f"ai_bed:{route}", bed_type="ai_bed", protocol_variant=route, layout_id=f"ai_bed:{route}") for route in ("limos", "hj001", "qrrm"))
+    scenarios.append(Scenario(id="mpe_v2:202", bed_type="mpe_v2", protocol_variant="202",
+                              layout_id="mpe_v2", entry_data={"ble_device_name": "MpeV2B-2"}))
     scenarios.extend(dataclasses.replace(default_scenario("roewa"), id=f"roewa:{layout}",
         protocol_variant=layout, entry_data={"protocol_variant": layout})
         for layout in ("remote2Drive", "remote3Drive", "remote4Drive"))
@@ -3381,6 +3386,12 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
+    if scenario.bed_type == "mpe_v2":
+        from bleak.backends.device import BLEDevice
+
+        client._connected_device = BLEDevice(
+            client.address, scenario.entry_data["ble_device_name"], {}
+        )
     if scenario.bed_type in {"ergoguest", "konfurt", "movita", "roewa"} or (
         scenario.bed_type == "solace" and scenario.protocol_variant == "flexirest"
     ):
