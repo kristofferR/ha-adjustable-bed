@@ -40,6 +40,7 @@ APPS = [
     "okimiki",
     "mlily_remote",
     "mlily0",
+    "mlily_classic",
     "revive",
     "best_mattress",
     "blvd_home",

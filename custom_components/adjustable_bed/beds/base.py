@@ -1639,6 +1639,11 @@ class BedController(GattWriter):
         )
 
     @property
+    def supports_head_massage_intensity_up_control(self) -> bool:
+        """Return True if the head-zone intensity can be increased."""
+        return self.supports_head_massage_intensity_step_control
+
+    @property
     def supports_foot_massage_toggle_control(self) -> bool:
         """Return True if the controller exposes foot-zone massage toggle control."""
         return type(self).massage_foot_toggle is not BedController.massage_foot_toggle
@@ -1650,6 +1655,11 @@ class BedController(GattWriter):
             type(self).massage_foot_up is not BedController.massage_foot_up
             and type(self).massage_foot_down is not BedController.massage_foot_down
         )
+
+    @property
+    def supports_foot_massage_intensity_up_control(self) -> bool:
+        """Return True if the foot-zone intensity can be increased."""
+        return self.supports_foot_massage_intensity_step_control
 
     @property
     def supports_massage_mode_step_control(self) -> bool:

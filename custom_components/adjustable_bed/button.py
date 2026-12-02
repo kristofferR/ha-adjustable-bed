@@ -556,7 +556,7 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         requires_massage=True,
         cancel_movement=True,
         press_fn=lambda ctrl: ctrl.massage_head_up(),
-        is_supported=lambda c: c.supports_head_massage_intensity_step_control,
+        is_supported=lambda c: c.supports_head_massage_intensity_up_control,
     ),
     AdjustableBedButtonEntityDescription(
         key="massage_head_down",
@@ -583,7 +583,7 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         requires_massage=True,
         cancel_movement=True,
         press_fn=lambda ctrl: ctrl.massage_foot_up(),
-        is_supported=lambda c: c.supports_foot_massage_intensity_step_control,
+        is_supported=lambda c: c.supports_foot_massage_intensity_up_control,
     ),
     AdjustableBedButtonEntityDescription(
         key="massage_foot_down",

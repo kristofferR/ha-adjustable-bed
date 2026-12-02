@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from bleak import BleakClient
@@ -41,7 +42,10 @@ class Transport:
         return "write" in self.write.properties
 
 
-def select(client: BleakClient, *, third_service: bool = False) -> Transport:
+def select(
+    client: BleakClient, *, third_service: bool = False,
+    excluded_fallback_services: Collection[str] = (),
+) -> Transport:
     for service_uuid, write_uuid, notify_uuid, wire in ROUTES:
         service = client.services.get_service(service_uuid)
         if service is None:
@@ -54,7 +58,7 @@ def select(client: BleakClient, *, third_service: bool = False) -> Transport:
             raise ValueError("The app's command characteristic is not writable")
         return Transport(client, write, notify, wire)
     services = list(client.services)
-    if third_service and len(services) > 2:
+    if third_service and len(services) > 2 and services[2].uuid not in excluded_fallback_services:
         writes = [c for c in services[2].characteristics if set(c.properties) & {"write", "write-without-response"}]
         reads = [c for c in services[2].characteristics if set(c.properties) & {"read", "notify", "indicate"}]
         if writes and reads:

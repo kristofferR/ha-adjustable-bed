@@ -122,6 +122,7 @@ from .const import (
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
+    BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
     BED_TYPE_MOTION_BED,
@@ -368,6 +369,8 @@ from .profiles.likimio import CHOICES as LIKIMIO_CHOICES
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily0 import VARIANTS as MLILY0_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
+from .profiles.mlily_classic import FACEPLATES as MLILY_CLASSIC_PROFILES
+from .profiles.mlily_classic import VARIANTS as MLILY_CLASSIC_FACEPLATES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.muuegm import CHOICES as MUUEGM_CHOICES
@@ -495,6 +498,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "saatva": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "bobpowerbase": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_MLILY0: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    BED_TYPE_MLILY_CLASSIC: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_MLILY_REMOTE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_RONCO_MOTION: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_HJBED: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -4240,6 +4244,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, MOTIONFLEX_CHOICES),),
         derive=lambda data: {CONF_MOTOR_COUNT: {"sn300": 2, "sn500": 4, "hc800": 3}[str(data[CONF_PROTOCOL_VARIANT])]},
         title=lambda _data: "MotionFlex",
+    ),
+    BED_TYPE_MLILY_CLASSIC: _asking(
+        BED_TYPE_MLILY_CLASSIC,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, MLILY_CLASSIC_FACEPLATES, lambda _data: REQUIRED),
+            Question(CONF_RICHMAT_CLASSIC_THIRD_SERVICE, default=False, advanced=True),
+        ),
+        validate=lambda data: (
+            {} if data.get(CONF_PROTOCOL_VARIANT) in MLILY_CLASSIC_FACEPLATES
+            else {CONF_PROTOCOL_VARIANT: "mlily_classic_faceplate"}
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: MLILY_CLASSIC_PROFILES[str(data[CONF_PROTOCOL_VARIANT])].massage_up is not None,
+            CONF_DISABLE_ANGLE_SENSING: True,
+        },
     ),
     BED_TYPE_MLILY0: _asking(
         BED_TYPE_MLILY0,
