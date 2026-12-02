@@ -88,6 +88,13 @@ class EmonsManagementBackendError(BedNotConnectedError):
         super().__init__("emons_management_backend")
 
 
+class HildingAndersResponseBackendError(BedNotConnectedError):
+    """This transport cannot distinguish a late motion reply from a release reply."""
+
+    def __init__(self) -> None:
+        super().__init__("hilding_anders_response_backend")
+
+
 class BedCommandFailedError(HomeAssistantError, BleakError):
     """A Bluetooth error that ended a command, shown with the integration's wording.
 
