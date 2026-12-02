@@ -677,10 +677,16 @@ BED_TYPE_CALMA: Final = "calma"
 BED_TYPE_DANDY_HOME: Final = "dandy_home"
 CONF_DANDY_HOME_CONFIRMED_ADDRESS: Final = "dandy_home_confirmed_address"
 BED_TYPE_MPE_V2: Final = "mpe_v2"
+BED_TYPE_FROLI_REMOTE: Final = "froli_remote"
+BED_TYPE_ROEWA_LEGACY: Final = "roewa_legacy"
+OKIN_LEGACY_REMOTE_BED_TYPES: Final = (BED_TYPE_FROLI_REMOTE, BED_TYPE_ROEWA_LEGACY)
+CONF_FROLI_REMOTE_RECEIVER: Final = "froli_remote_receiver"
+CONF_ROEWA_LEGACY_RECEIVER: Final = "roewa_legacy_receiver"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         "intellibed",
         BED_TYPE_HASTENS,
+        *OKIN_LEGACY_REMOTE_BED_TYPES,
         BED_TYPE_EMONS,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
@@ -1144,6 +1150,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_COMFORT_MOTION,
     # Limoss / Stawett
     BED_TYPE_LATTOFLEX,
+    *OKIN_LEGACY_REMOTE_BED_TYPES,
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
     # BedTech
@@ -3381,6 +3388,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # Limoss: 80ms delay → 12 repeats = 0.96s total
     # Source: com.limoss.limossremote ANALYSIS.md (LIMOSS_SENDING_INTERVAL = 80ms)
     BED_TYPE_LATTOFLEX: (1, 100),
+    **dict.fromkeys(OKIN_LEGACY_REMOTE_BED_TYPES, (1, 90)),
     BED_TYPE_LIMOSS: (12, 80),
     # Linak: 100ms delay → 10 repeats = 1.0s total
     # Source: com.linak.linakbed.ble.memory ANALYSIS.md

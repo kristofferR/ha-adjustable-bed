@@ -1166,6 +1166,47 @@ def render_hastens() -> str:
     )
 
 
+def render_legacy_remote(bed_type: str) -> str:
+    from custom_components.adjustable_bed.execution import HOLD_CEILING_MS
+    from custom_components.adjustable_bed.profiles import okin_legacy_remotes as app
+
+    profile = app.PROFILES[bed_type]
+    controls = [
+        (f"{axis.capitalize()} {direction}", mask, ", ".join(
+            key for key, layout in profile.layouts.items() if axis in layout.axes
+        ))
+        for axis, masks in profile.directions.items()
+        for direction, mask in zip(("up", "down"), masks, strict=True)
+    ]
+    controls.append(("Neutral", 0, ", ".join(profile.layouts)))
+    roles = [
+        ("Direction and neutral", okin_codec.SERVICE_UUID, okin_codec.WRITE_UUID),
+        ("LED notifications", okin_codec.SERVICE_UUID, okin_codec.STATUS_UUID),
+        ("R1 marker", okin_codec.SERVICE_UUID, okin_codec.REVISION_SELECTOR_UUID),
+    ]
+    if profile.auxiliary_status:
+        roles.extend((
+            ("AUX notifications", app.AUX_SERVICE, app.AUX_NOTIFY),
+            (f"AUX startup {_hex(app.AUX_STARTUP)}", app.AUX_SERVICE, app.AUX_WRITE),
+        ))
+    return _block(
+        _table(("Layout", "Motors"), [
+            (layout.label, ", ".join(layout.axes)) for layout in profile.layouts.values()
+        ]),
+        _table(("Control", "Layouts", "R0", "R1"), [
+            (label, layouts, _hex(okin_codec.gateway_frame(mask)), _hex(okin_codec.frame(mask)))
+            for label, mask, layouts in controls
+        ]),
+        _table(("Role", "Service", "Characteristic"), roles),
+        _table(("Operation", "Timing"), [
+            ("Direction refresh", f"{app.REFRESH_MS} ms"),
+            ("Maximum hold", f"{HOLD_CEILING_MS / 1000:g} seconds"),
+            ("Neutral burst", f"Immediate zero, then {app.RELEASE_AFTER_REFRESH - 1} at {app.REFRESH_MS} ms "
+                f"({app.RELEASE_BEFORE_REFRESH - 1} before the first held refresh)"),
+        ]),
+    )
+
+
 def render_easy_rest() -> str:
     rows = [
         (control.replace("_", " ").capitalize(), _hex(okin_codec.frame40(key)))
@@ -1202,6 +1243,8 @@ BLOCKS: list[Block] = [
     (GUIDE, "calma-controls", render_calma),
     (GUIDE, "hastens-controls", render_hastens),
     (GUIDE, "hilding-anders-controls", render_hilding_anders),
+    (GUIDE, "froli-remote-controls", lambda: render_legacy_remote("froli_remote")),
+    (GUIDE, "roewa-legacy-controls", lambda: render_legacy_remote("roewa_legacy")),
     (GUIDE, "easy-rest-controls", render_easy_rest),
     (GUIDE, "roewa-controls", render_roewa),
     (GUIDE, "leva-routes", render_leva_routes),

@@ -372,6 +372,7 @@ from .const import (
     OKIN_BEDDING_APP_BED_TYPES,
     OKIN_CST_THREE_MOTOR_VARIANTS,
     OKIN_DOT_FURNIMOVE_VARIANTS,
+    OKIN_LEGACY_REMOTE_BED_TYPES,
     ORTHO_APP_BED_TYPES,
     PAIR_MODE_SEPARATE_ADDRESS,
     PAIR_MODE_SINGLE_ADDRESS,
@@ -1484,6 +1485,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_COMFORTBASE_A118,
         BED_TYPE_HILDING_ANDERS,
         BED_TYPE_LATTOFLEX,
+        *OKIN_LEGACY_REMOTE_BED_TYPES,
         # The app is its variant, chosen from the bed-type list.
         BED_TYPE_RICHMAT_CLASSIC_APPS,
         *KEESON_LAYOUT_APP_BED_TYPES,
@@ -2934,7 +2936,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
-            BED_TYPE_EMONS,
+            BED_TYPE_EMONS, *OKIN_LEGACY_REMOTE_BED_TYPES,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
@@ -2948,6 +2950,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_endpoint_check(self, client: BleakClient, data: dict[str, Any]) -> None:
         """Run the staged route's family check on the candidate link."""
         self._migration_preview = {}
+        if data.get(CONF_BED_TYPE) in OKIN_LEGACY_REMOTE_BED_TYPES:
+            from .beds.okin_legacy_remotes import verify_receiver
+
+            verify_receiver(client, data[CONF_ADDRESS], data)
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_CALMA:
             from .beds.uart_roles import gatt_roles
 
@@ -3009,6 +3016,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
     async def _async_import_endpoint_check(self, data: Mapping[str, Any]) -> None:
         """Import what the staged route's family check reads, off the event loop."""
+        if data.get(CONF_BED_TYPE) in OKIN_LEGACY_REMOTE_BED_TYPES:
+            await async_import_modules(self.hass, "beds.okin_legacy_remotes")
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_BEYOSA:
             await async_import_modules(self.hass, "beds.jiecang.beyosa")
             return
@@ -3038,7 +3048,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_probe_check(self) -> Callable[[BleakClient], None] | None:
         """Return the profile endpoint check for a migration or mandatory setup probe."""
         if self._pending_entry is None or (
-            self._migration is None and self._pending_entry.get(CONF_BED_TYPE) != BED_TYPE_BEYOSA
+            self._migration is None
+            and self._pending_entry.get(CONF_BED_TYPE) not in (
+                BED_TYPE_BEYOSA, *OKIN_LEGACY_REMOTE_BED_TYPES,
+            )
         ):
             return None
         data = self._pending_entry
@@ -7115,6 +7128,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_ORTHO_TITAN_10,
+                *OKIN_LEGACY_REMOTE_BED_TYPES,
                 *QUALIFIED_KEESON_RECEIVERS,
             )
         ) or (
@@ -7526,7 +7540,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self._jd_jingzao_failure_reason(report)
         if report is not None and report.error and (
             report.ergoguest_transport_valid is False
-            or self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_COMFORTBASE_A118, BED_TYPE_LATTOFLEX, *VERIFIED_A8RM_APPS)
+            or self._pending_entry.get(CONF_BED_TYPE) in (
+                BED_TYPE_COMFORTBASE_A118, BED_TYPE_LATTOFLEX, *VERIFIED_A8RM_APPS,
+                *OKIN_LEGACY_REMOTE_BED_TYPES,
+            )
             and report.freshness is FreshnessStatus.FRESH
         ):
             return report.error
@@ -7811,6 +7828,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             BED_TYPE_EMONS,
                             BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO,
                             BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *RIZE_IFLEX_RECEIVER_KEYS,
+                            *OKIN_LEGACY_REMOTE_BED_TYPES,
                             *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
                         ),
                     )
@@ -8108,6 +8126,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         return report
                     if migration_check is not None:
                         migration_check(client)
+                        if bed_type in OKIN_LEGACY_REMOTE_BED_TYPES:
+                            report.service_count = len(list(client.services))
+                            report.writable_count = 1
+                            return report
                     service_table = client.services
                     services = list(service_table) if service_table else []
                     report.service_count = len(services)
@@ -8466,7 +8488,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             ):
                 report.rize_receiver_error = err.translation_key
             report.error = str(report.smartrest_backend_error or err) or err.__class__.__name__
-            if is_lattoflex and isinstance(err, BedNotConnectedError) and err.translation_key:
+            if (
+                (is_lattoflex or bed_type in OKIN_LEGACY_REMOTE_BED_TYPES)
+                and isinstance(err, BedNotConnectedError)
+                and err.translation_key
+            ):
                 report.error = await _async_translation(
                     self.hass, "exceptions", f"{err.translation_key}.message", report.error,
                 )
@@ -8858,6 +8884,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (not report.connected or not report.jd_jingzao_receiver_valid)
         )
         bed_type = self._pending_entry.get(CONF_BED_TYPE)
+        legacy_remote_unverified = bed_type in OKIN_LEGACY_REMOTE_BED_TYPES and not report.connected
         emons_unverified = bed_type == BED_TYPE_EMONS and not report.emons_receiver_valid
         rize_unverified = (
             bed_type in RIZE_IFLEX_RECEIVER_KEYS
@@ -8870,6 +8897,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         transport_mismatch = (
             rize_unverified or emons_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or comfortbase_a118_unverified or dandy_home_unverified or lattoflex_unverified
+            or legacy_remote_unverified
             or duroflex_unverified or jingzao_unverified or qualified_keeson_unverified
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
             or (
@@ -9009,7 +9037,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         capabilities = ""
         if report.smartrest_backend_error is not None:
             capabilities = await self._smartrest_backend_failure(report.smartrest_backend_error)
-        elif a8rm_unverified or comfortbase_a118_unverified or lattoflex_unverified:
+        elif a8rm_unverified or comfortbase_a118_unverified or lattoflex_unverified or legacy_remote_unverified:
             if report.freshness is FreshnessStatus.FRESH:
                 capabilities = report.error or ""
         elif jingzao_unverified:
