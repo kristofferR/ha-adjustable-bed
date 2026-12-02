@@ -542,6 +542,36 @@ def render_jiecang_queries() -> str:
     )
 
 
+def render_beyosa() -> str:
+    profile = jiecang_profiles.BEYOSA
+    flat, release = profile.flat
+    return _block(
+        _table(
+            ("Service", "Command", "Notifications", "Name role"),
+            (
+                (f"`{route.service_uuid}`", f"`{route.write_uuid}`",
+                 f"`{route.notify_uuid}`", f"`{route.name_uuid}`")
+                for route in profile.receivers.values()
+            ),
+        ),
+        _table(
+            ("Control", "Bytes (hex)", "Timing"),
+            (
+                *(
+                    (
+                        name.replace("_", " ").capitalize(),
+                        _hex(frame),
+                        f"One write per tap. Every {profile.hold.repeat_ms} ms during a hold",
+                    )
+                    for name, frame in profile.directions.items()
+                ),
+                ("Direction release", _hex(profile.hold.releases[0][1]), _schedule(profile.hold.releases)),
+                ("Flat tap", _hex(flat[1]), f"One write, then long release at +{release[0]} ms"),
+            ),
+        ),
+    )
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "jiecang-profiles", render_jiecang_profiles),
     (GUIDE, "jiecang-transports", render_jiecang_transports),
@@ -552,6 +582,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "jiecang-lights", render_jiecang_lights),
     (GUIDE, "jiecang-queries", render_jiecang_queries),
     (GUIDE, "jiecang-wake", render_jiecang_wake),
+    (GUIDE, "beyosa", render_beyosa),
 ]
 
 BLOCKS.append((GUIDE, 'dreamotion-smart', _dreamotion_smart.render))

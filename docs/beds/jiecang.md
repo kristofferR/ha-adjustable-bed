@@ -4,8 +4,8 @@
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
-One wire codec (`F1 F1 ... 7E` frames over three GATT transports) serves a legacy
-route, six Jiecang app profiles and three LOGICDATA app profiles.
+One wire codec (`F1 F1 ... 7E` frames over three GATT transports) serves the legacy
+remotes, Jiecang apps including Beyosa, and the LOGICDATA apps.
 This guide covers the codec first, then one section per profile. See
 [Protocol codecs and app profiles](../design/protocol-codecs.md) for the architecture.
 
@@ -22,6 +22,7 @@ Brands using Jiecang actuators:
 - Dream Motion / Dreamotion Smart
 - Dream Motion HD tablet app beds
 - Progressive Sleep Drift Classic, Pro and Elite (A80)
+- Beyosa beds with the stock app's standard two-motor, non-split layout
 - Duroflex Wave (Standard with two motors)
 - ERGOBALANCE beds (app package name: Dreamask)
 - Glide adjustable beds
@@ -42,6 +43,7 @@ the same over Bluetooth, so pick the app you use in setup (see
 | ✅ | [Dreamotion Smart](https://play.google.com/store/apps/details?id=com.sendinfo.dreammotionpro) 1.1.8 (8) | `com.sendinfo.dreammotionpro` | [Dreamotion Smart](#dreamotion-smart) |
 | ✅ | Duroflex Wave 1.0.2 (3) | `com.droflex.app.android.bed` | [Duroflex Wave](#duroflex-wave) |
 | ◐ | Progressive Sleep 1.4.8 (148) | `progressive.app` | [Progressive Sleep A80](#progressive-sleep-a80) |
+| ✅ | Beyosa 1.0.0 (1) | `com.beyosa.bed` | [Beyosa](#beyosa) |
 | ✅ | [Jiecang Bed / Comfort Motion](https://play.google.com/store/apps/details?id=com.jiecang.app.android.jiecangbed) 2.2.1 (28) | `com.jiecang.app.android.jiecangbed` | [Comfort Motion](#comfort-motion-app); the legacy route covers the same beds |
 | ✅ | LOGICDATA MOTIONrelax | `com.logicdata.motionrelax` | [Legacy route](#legacy-route); app profiles in the [LOGICDATA app family](#logicdata-app-family) |
 | ✅ | [MOTIONrelax phone](https://play.google.com/store/apps/details?id=com.logicdata.app.android.bed) 1.0.6 (7) | `com.logicdata.app.android.bed` | [MOTIONrelax phone and tablet](#motionrelax-phone-and-tablet) |
@@ -86,6 +88,9 @@ The LOGICDATA app profiles:
 
 Enable massage and light controls only when fitted.
 
+Beyosa has independent back and leg movement, renewable directional holds,
+and a Flat button. See the [Beyosa profile](#beyosa) for receiver requirements.
+
 ## Choosing a profile
 
 Detection suggests the legacy route (see its [Setup](#legacy-route)); the app
@@ -93,14 +98,14 @@ profiles are explicit choices.
 
 ### Home Assistant setup
 
-The bed-type list has one **ERGOBALANCE, Dream Motion, Dream Motion HD and
-Comfort Motion apps, Glide and Lierda remotes · Jiecang** choice. Setup then asks which
+The bed-type list groups **Beyosa, ERGOBALANCE, Dream Motion, Dream Motion HD and
+Comfort Motion apps, Glide and Lierda remotes** under **Jiecang**. Setup then asks which
 app or remote you use; the bed's name and services never decide it.
 
 1. Choose the app on your phone: **ERGOBALANCE app (Dreamask)**, **Dream Motion
    app**, **Dream Motion HD app** or **Comfort Motion app**. Then choose the layout
    the app shows and whether the bed has a light. The transport stays **Automatic (recommended)**
-   unless you open **Advanced**.
+   unless you open **Advanced**. For **Beyosa**, follow the separate [receiver setup](#beyosa).
 2. Without an app, choose the remote's legacy controls: **No app: Glide or Comfort
    Motion remote** (`jiecang`) or **No app: Comfort Motion remote with a Lierda receiver**
    (`comfort_motion`), then the motor count. See the [legacy route](#legacy-route).
@@ -1594,6 +1599,70 @@ The Android bridge attempts notification registration and a CCCD write, and its
 JavaScript callback does not establish CCCD completion. The app's cached reconnect
 restores the route without reissuing subscriptions or queries. Bluetooth write
 acceptance, notification delivery and alarm persistence remain unverified on both routes.
+
+### Beyosa
+
+**App:** Beyosa 1.0.0 (1), `com.beyosa.bed`
+
+**Status:** Not yet tested on hardware
+
+#### Setup
+
+Under **Jiecang**, select **Beyosa app (two motors, non-split)**. Use the address
+shown in the stock app after confirming the app controls the same physical bed
+with a standard two-motor layout. Select the receiver service shown for that
+address in a Bluetooth scanner. Close both apps before the connection check.
+Use **Reconfigure** to change the receiver choice. The Bluetooth name and
+advertised services never select this profile. The bed must stay a standalone
+entry.
+
+Setup, Reconfigure and each control session verify the selected address and
+one complete receiver tuple. Two matching services, mixed or duplicate roles,
+and the Peilin receiver fail this check. When an ESPHome proxy can reuse a
+cached GATT table, Home Assistant clears the proxy's cache and reconnects
+through the same proxy before using its services.
+
+#### Controls
+
+Back and legs each have Up, Down and Stop. The Flat button sends a tap.
+
+<!-- generated:beyosa -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Service | Command | Notifications | Name role |
+|---|---|---|---|
+| `0000ff12-0000-1000-8000-00805f9b34fb` | `0000ff01-0000-1000-8000-00805f9b34fb` | `0000ff02-0000-1000-8000-00805f9b34fb` | `0000ff06-0000-1000-8000-00805f9b34fb` |
+| `0000fe60-0000-1000-8000-00805f9b34fb` | `0000fe61-0000-1000-8000-00805f9b34fb` | `0000fe62-0000-1000-8000-00805f9b34fb` | `0000fe63-0000-1000-8000-00805f9b34fb` |
+
+| Control | Bytes (hex) | Timing |
+|---|---|---|
+| Back up | `F1 F1 01 01 01 03 7E` | One write per tap. Every 100 ms during a hold |
+| Back down | `F1 F1 02 01 01 04 7E` | One write per tap. Every 100 ms during a hold |
+| Legs up | `F1 F1 03 01 01 05 7E` | One write per tap. Every 100 ms during a hold |
+| Legs down | `F1 F1 04 01 01 06 7E` | One write per tap. Every 100 ms during a hold |
+| Direction release | `F1 F1 4E 02 00 00 50 7E` | +50 ms long release, +150 ms long release |
+| Flat tap | `F1 F1 08 01 01 0A 7E` | One write, then long release at +800 ms |
+<!-- /generated -->
+
+#### Timing
+
+Release offsets for a direction hold start when the hold ends. STOP or lease
+expiry ends the refresh stream and releases only on the original connection.
+A normal Flat tap waits for its own release offset. If interrupted, it uses
+the direction release schedule on the original connection.
+
+#### Notifications
+
+Home Assistant waits for a successful subscription to the receiver's main
+notification characteristic before issuing commands. The profile has no
+position feedback. It uses acknowledged writes when the command characteristic
+offers them and write without response otherwise. The stock app's effective
+ATT write mode is unknown.
+
+#### Evidence
+
+Based on Beyosa 1.0.0 (1). Receiver identity and physical movement remain
+unverified on hardware.
 
 ### Duroflex Wave
 

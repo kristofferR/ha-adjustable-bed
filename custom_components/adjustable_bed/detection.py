@@ -53,6 +53,7 @@ from .const import (
     BED_TYPE_BEDTECH,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEYOSA,
     BED_TYPE_BF,
     BED_TYPE_CALMA,
     BED_TYPE_CASPER_BASE,
@@ -881,9 +882,10 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_ERGOMOTION_4: "Ergomotion 4.0 app",
     BED_TYPE_JIECANG: "Glide and Comfort Motion remotes (Jiecang)",
     BED_TYPE_JIECANG_APP: (
-        "Jiecang: ERGOBALANCE, Dream Motion, Dream Motion HD and Comfort Motion apps, "
+        "Jiecang: Beyosa, ERGOBALANCE, Dream Motion, Dream Motion HD and Comfort Motion apps, "
         "Glide and Lierda remotes"
     ),
+    BED_TYPE_BEYOSA: "Beyosa app",
     BED_TYPE_JENSEN: "Jensen Adjustable Sleep app, JMC400 bed",
     BED_TYPE_KEESON: (
         "Keeson (Member's Mark, Purple, Sleep Harmony and Linx / Juna Sleep apps, "
