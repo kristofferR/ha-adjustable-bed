@@ -253,6 +253,7 @@ from .const import (
     BED_TYPE_OKIN_ORE,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_ORTHO_TITAN_10,
     BED_TYPE_REMACRO,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
@@ -2583,6 +2584,7 @@ class CapabilityReport:
     kingkoil_transport_valid: bool | None = None
     scott_living_transport_valid: bool | None = None
     ortho_falcon_transport_valid: bool | None = None
+    ortho_titan_10_address: str | None = None
     starcode_transport_selector: str | None = None
     starcode_ble_device_name: str | None = None
     dorsal_endpoint_error: str | None = None
@@ -6912,6 +6914,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, *, title: str, data: dict[str, Any]
     ) -> ConfigFlowResult:
         """Retain first-selection intent only in this running Home Assistant session."""
+        if data.get(CONF_BED_TYPE) == BED_TYPE_ORTHO_TITAN_10 and not (
+            data is self._pending_entry and self._ortho_titan_10_verified()
+        ):
+            self._operation = None
+            return await self._finish_with_verify(data, title)
         if data.get(CONF_BED_TYPE) == BED_TYPE_BEYOSA and (
             self._pending_entry != data or (result := self.operation.result) is None
             or not result.succeeded
@@ -7071,7 +7078,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) in (
                 *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_JD_JINGZAO,
-                BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS,
+                BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_ORTHO_TITAN_10,
+                *QUALIFIED_KEESON_RECEIVERS,
             )
         ) or (
             entry_data.get(CONF_BED_TYPE) in (BED_TYPE_AMBIENT, "roewa") and self._verification_possible()
@@ -7102,6 +7110,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or _skips_setup_connection_probe(entry_data.get(CONF_BED_TYPE))
         ):
             return await self._async_create_selected_app_entry(title=title, data=entry_data)
+        if entry_data.get(CONF_BED_TYPE) == BED_TYPE_ORTHO_TITAN_10 and entry_data is not self._pending_entry:
+            self._operation = None
         self._pending_entry = entry_data
         self._pending_title = title
         self._octo_pin_form_shown = False
@@ -7307,6 +7317,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and report.ergoguest_transport_valid is not True
             )
             or report.ortho_falcon_transport_valid is False
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ORTHO_TITAN_10
+                and report.ortho_titan_10_address != self._pending_entry[CONF_ADDRESS]
+            )
             or (
                 self._migration is not None
                 and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_LANGJUE
@@ -7577,10 +7591,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_jingzao = bed_type == BED_TYPE_JD_JINGZAO
         rize_bed_type = bed_type or ""
         rize_receiver = RIZE_IFLEX_RECEIVER_KEYS.get(rize_bed_type)
+        is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
         a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
         receiver = QUALIFIED_KEESON_RECEIVERS.get(bed_type or "")
         must_release_client = (
             migration_check is not None or a8rm_app is not None or is_jingzao or is_comfortbase_a118 or rize_receiver
+            or is_titan_10
             or receiver is not None
             or bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS, BED_TYPE_MPE_V2)
         )
@@ -7639,6 +7655,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # the handle to a bed that is advertising fine".
             report.error = evidence.error_key
             _LOGGER.debug("Skipping the capability probe for %s: %s", address, evidence.status)
+            return report
+        if is_titan_10 and device.address.casefold() != address.casefold():
+            report.ortho_falcon_transport_valid = False
+            report.error = str(BedNotConnectedError("ortho_titan_10_address"))
             return report
 
         report.device_found = True
@@ -7758,7 +7778,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             receiver.require_route(client, evidence.source)
                     if bed_type == BED_TYPE_EMONS and client.address.upper() != address.upper():
                         raise BedNotConnectedError("emons_receiver")
-                    if bed_type in (BED_TYPE_BEYOSA, BED_TYPE_EMONS) and (
+                    if is_titan_10 and client.address.casefold() != address.casefold():
+                        raise BedNotConnectedError("ortho_titan_10_address")
+                    if bed_type in (BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_ORTHO_TITAN_10) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
                             client, report.actual_path or (evidence.path if actual_source is None else None)
                         )
@@ -7774,6 +7796,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         if client_tracker is not None:
                             client_tracker(client)
                         require_fresh_proxy_reconnect(client, previous, proxy_source)
+                        if is_titan_10 and client.address.casefold() != address.casefold():
+                            raise BedNotConnectedError("ortho_titan_10_address")
                     if bed_type in (
                         *VERIFIED_A8RM_APPS, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                         BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA,
@@ -8035,12 +8059,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         if not report.connected:
                             return report
                         try:
-                            select_roles(client)
+                            select_roles(client, address=address if is_titan_10 else None)
                         except BedNotConnectedError as error:
                             report.ortho_falcon_transport_valid = False
                             report.error = str(error)
                         else:
                             report.ortho_falcon_transport_valid = True
+                            if is_titan_10:
+                                report.writable_count = 1
+                                report.ortho_titan_10_address = address
                         return report
                     if bed_type == BED_TYPE_HASTENS:
                         await async_import_modules(self.hass, "beds.hastens")
@@ -8305,6 +8332,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if must_release_client and client.is_connected:
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
+            if is_titan_10:
+                report.ortho_falcon_transport_valid = False
+                report.ortho_titan_10_address = None
+                report.connected = False
             if bed_type == BED_TYPE_EASY_REST:
                 report.easy_rest_receiver_valid = False
                 report.connected = False
@@ -8491,6 +8522,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(await line("check_positions"))
 
         return "\n".join(lines)
+
+    def _ortho_titan_10_verified(self) -> bool:
+        """Require a successful probe for the exact staged address."""
+        operation = self._operation
+        result = operation.result if operation is not None else None
+        report = result.payload if result is not None else None
+        return (
+            self._pending_entry is not None
+            and operation is not None
+            and operation.address == self._pending_entry.get(CONF_ADDRESS)
+            and result is not None
+            and result.succeeded
+            and isinstance(report, CapabilityReport)
+            and report.ortho_titan_10_address == operation.address
+        )
 
     async def async_step_verify_connection(
         self, user_input: dict[str, Any] | None = None
@@ -8700,10 +8746,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             bed_type in RIZE_IFLEX_RECEIVER_KEYS
             and (not report.connected or report.rize_verified_bed_type != bed_type)
         )
+        titan_10_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ORTHO_TITAN_10
+            and not self._ortho_titan_10_verified()
+        )
         transport_mismatch = (
             rize_unverified or emons_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or comfortbase_a118_unverified or dandy_home_unverified or duroflex_unverified or jingzao_unverified or qualified_keeson_unverified
-            or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified
+            or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
         ) or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,

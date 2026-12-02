@@ -30,6 +30,7 @@ from ..const import (
 )
 from ..errors import (
     BedNotConnectedError,
+    SherwoodManagementBackendError,
     SherwoodProxyResponseError,
     SmartrestManagementBackendError,
 )
@@ -181,6 +182,6 @@ RECEIVERS: Final = {
     BED_TYPE_SHERWOOD: _SherwoodReceiver(
         "Sherwood Bedding", (), CONF_SHERWOOD_CONFIRMED_ADDRESS, confirmed_address,
         strict_path=True,
-        management_backend_error=lambda: BedNotConnectedError("sherwood_management_backend"),
+        management_backend_error=SherwoodManagementBackendError,
     ),
 }

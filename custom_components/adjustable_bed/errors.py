@@ -81,6 +81,13 @@ class SmartrestManagementBackendError(BedNotConnectedError):
         super().__init__("smartrest_management_backend")
 
 
+class SherwoodManagementBackendError(BedNotConnectedError):
+    """The management backend cannot fence Sherwood writes before submission."""
+
+    def __init__(self) -> None:
+        super().__init__("sherwood_management_backend")
+
+
 class SherwoodProxyResponseError(BedNotConnectedError):
     """A proxy write response cannot identify which Sherwood frame it acknowledges."""
 

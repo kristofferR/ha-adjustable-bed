@@ -214,6 +214,8 @@ async def test_runtime_rejects_unqualified_links(runtime, role):
             RECEIVERS[TYPE].resolve_roles(client, ADDRESS)
         assert err.value.translation_key == "sherwood_management_backend"
     assert not await target.async_connect()
+    if role == "management":
+        assert target._not_connected_error().translation_key == "sherwood_management_backend"
     client.write_gatt_char.assert_not_awaited()
     client.start_notify.assert_not_awaited()
 
@@ -367,13 +369,20 @@ async def test_feedback_uses_only_the_current_subscription_and_exact_frames(runt
     client.write_gatt_char.assert_not_awaited()
 
 
-@pytest.mark.parametrize("mode", ["read", "notify"])
+@pytest.mark.parametrize("mode", ["read", "notify", "timeout"])
 async def test_no_subscription_leaves_controls_available(runtime, mode):
     target, client = runtime
-    _configure(client, notification=mode)
-    client.start_notify.side_effect = BleakError("Notifications unavailable")
-    assert await target.async_connect()
-    assert client.start_notify.await_count == (mode == "notify")
+    _configure(client, notification="read" if mode == "read" else "notify")
+
+    async def never_subscribes(*_args):
+        await asyncio.Event().wait()
+
+    client.start_notify.side_effect = (
+        never_subscribes if mode == "timeout" else BleakError("Notifications unavailable")
+    )
+    with virtual_clock():
+        assert await target.async_connect()
+    assert client.start_notify.await_count == (mode != "read")
     await target.async_execute_controller_command(lambda c: c.preset_flat())
     assert written(client) == [bytes.fromhex(SINGLE["preset_flat"])]
     assert target.controller_state.get(APP_TIMER_STATUS) is None
