@@ -358,6 +358,11 @@
           "name": "Name for the combined bed"
         }
       },
+      "hastens_confirm": {
+        "title": "Confirm your Hästens receiver",
+        "description": "Use this setup only for the receiver at `{address}` that you already control with **Hästens remote 2.0** using the **{model}** layout. Confirm that the app's head, foot and combined controls move the intended sections on this receiver.",
+        "data": {"confirm": "I confirmed all three movement controls on this receiver"}
+      },
       "profile_questions": {
         "title": "{profile} settings",
         "description": "Answer what Home Assistant can't learn from the bed for **{profile}**. Settings the app sets itself, such as its motor count and timing, aren't asked.",
@@ -859,6 +864,7 @@
       "calma_receiver_mismatch": "This Bluetooth receiver does not match Calma. Check the device and selected app.",
       "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
+      "hastens_receiver_mismatch": "Home Assistant could not verify the selected Hästens receiver. Check its Bluetooth address and the exact model shown in the app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
       "diagnostic_browser_ready": "**{name}** ({address})\n\nFound by: {source}. {connectable}\n\nTo capture its data for a support request, open **Developer tools > Actions**, choose **Adjustable Bed: Create support bundle**, and enter `{address}` as the **Target address**.",
@@ -874,6 +880,8 @@
     },
     "error": {
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
+      "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
+      "hastens_model_required": "Select the exact receiver model shown in Hästens remote 2.0.",
       "vivasleep_profile": "Enter the exact 14-character Bluetooth name shown in VivaSleep, including uppercase HHC.",
       "ergosportive_selection": "Choose a release mode, sensor stream and controls matching your ErgoSportive bed.",
       "scan_failed": "Bluetooth scanning is unavailable. Check your adapters and try again, or choose a device from the list.",
@@ -13497,6 +13505,10 @@
     "softide_control": {"message": "This control is unavailable for the selected Softide model or route."},
     "softide_memory": {"message": "Softide has no verified memory recall or save command. Use Reading mode for its named preset."},
     "roewa_setup_required": {"message": "The bed must provide model, firmware, movement and feedback characteristics before RÖWA setup can finish."},
+    "hastens_receiver_mismatch": {"message": "Home Assistant could not verify this receiver's address, exact Hästens model and Bluetooth control channels."},
+    "hastens_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
+    "hastens_motor_only": {"message": "Choose a head, foot or combined movement control."},
+    "hastens_mixed_direction": {"message": "Release the active controls before moving the two sections in opposite directions."},
     "roewa_rename_unavailable": {"message": "This bed does not expose the RÖWA Bluetooth name control."},
     "roewa_hold_duration": {"message": "Choose a hold duration from 1 to 60000 milliseconds."},
     "roewa_layout": {"message": "Choose a RÖWA remote with two, three or four motors."},

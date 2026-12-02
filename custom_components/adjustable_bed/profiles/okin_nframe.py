@@ -31,6 +31,7 @@ from ..const import (
     BED_TYPE_CUSTOMATIC_REMEDY,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_HASTENS,
     BED_TYPE_JOBS,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_OKIN_64BIT,
@@ -136,6 +137,27 @@ class OkinNFrameProfile:
     """Lights and massage keys."""
     product: CstProduct | None = None
     """A 96-bit CST product's capabilities and field routing."""
+
+
+# Hästens remote 2.0 (200), de.okin.hastens.remote. Both exact app layouts
+# have the same movement keys. Live GATT selects the envelope independently.
+HASTENS_LAYOUTS: Final = MappingProxyType({"HE150": "HE150", "RF eco BT": "RF eco BT"})
+HASTENS_REFRESH_MS: Final = 90
+HASTENS: Final = OkinNFrameProfile(
+    key="hastens",
+    name="Hästens remote",
+    bed_types=(BED_TYPE_HASTENS,),
+    write="characteristic",
+    envelope="revision_selector",
+    axes=("back", "legs"),
+    keys=MappingProxyType({
+        "back_up": 0x01, "back_down": 0x02,
+        "legs_up": 0x04, "legs_down": 0x08,
+        "combined_up": 0x05, "combined_down": 0x0A,
+    }),
+    hold=Hold(repeat_ms=HASTENS_REFRESH_MS, releases=11, release_ms=HASTENS_REFRESH_MS),
+    execution=ExecutionCapabilities(hold="stream", concurrent=frozenset({"motor:back", "motor:legs"})),
+)
 
 
 # OKIN Motion Bed 1.0 (2), com.okin.motionbed. These are
