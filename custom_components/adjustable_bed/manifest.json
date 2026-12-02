@@ -4152,6 +4152,9 @@
       "local_name": "hhc*"
     },
     {
+      "local_name": "iFlex*"
+    },
+    {
       "local_name": "kSB[tT]*",
       "connectable": true
     },
