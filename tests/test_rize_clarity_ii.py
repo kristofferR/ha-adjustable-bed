@@ -30,6 +30,7 @@ from tests.test_rize_contempo_iii import (
     CLARITY_FRAMES,
     JEROME,
     MFIRM,
+    POWER_BOB,
     RIGHT,
     packet,
     receiver,
@@ -168,7 +169,7 @@ async def test_runtime_cannot_borrow_contempo_confirmation(
     await coordinator.async_shutdown()
 
 
-@pytest.mark.parametrize("bed_type", (CLARITY, JEROME, MFIRM))
+@pytest.mark.parametrize("bed_type", (CLARITY, JEROME, MFIRM, POWER_BOB))
 @pytest.mark.parametrize("runtime", (False, True), ids=("setup", "runtime"))
 @pytest.mark.parametrize("outcome", ("fresh", "wrong_source", "wrong_role", "host_cache_only"))
 async def test_admission_uses_only_fresh_proxy_table(
@@ -197,6 +198,7 @@ async def test_admission_uses_only_fresh_proxy_table(
     monkeypatch.setattr(bluetooth, "async_scanner_devices_by_address",
                         lambda *_a, **_kw: [sighting])
     mock_async_ble_device_from_address.return_value.address = ADDRESS
+    mock_async_ble_device_from_address.return_value.details = {"source": info.source}
     expected = outcome == "fresh"
     if runtime:
         entry = MockConfigEntry(domain=const.DOMAIN, data=selection(bed_type=bed_type))

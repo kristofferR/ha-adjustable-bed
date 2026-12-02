@@ -86,6 +86,7 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_SHUS,
     BED_TYPE_SLEEP_NUMBER,
@@ -138,6 +139,7 @@ from .unsupported import delete_pairing_required_issue
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
+    from .beds.power_bob_ultra_connection import PowerBobConnectOptions, PowerBobRoute
     from .beds.reverie.pairlink_runtime import PairlinkRuntime
     from .coordinator import AdjustableBedCoordinator
 
@@ -737,11 +739,19 @@ class CoordinatorConnectionMixin:
         device: BLEDevice,
         ble_device_callback: Callable[[], BLEDevice] | None,
         planned_source: str | None = None,
+        *,
+        power_bob_route: PowerBobRoute | None = None,
     ) -> None:
         """Refresh services on the proxy before handing its link to a controller."""
         client = self._client
         if client is None or not client.is_connected:
             raise ConnectionError("Bluetooth disconnected before service verification")
+        connection_class = BleakClient
+        if power_bob_route is not None:
+            power_bob_route.require_connected(self.hass, client)
+            from .beds.power_bob_ultra_connection import PowerBobBleakClient
+
+            connection_class = PowerBobBleakClient
         if self._bed_type == BED_TYPE_EMONS and client.address.upper() != self._address.upper():
             raise BedNotConnectedError("emons_receiver")
         if self._bed_type == BED_TYPE_HILDING_ANDERS and client.address.upper() != self._address.upper():
@@ -791,8 +801,10 @@ class CoordinatorConnectionMixin:
             if check_cache_features:
                 raise BedNotConnectedError("fresh_gatt_proxy_cache")
             raise ConnectionError("Could not release the Bluetooth proxy connection")
-        reconnect_client = BleakClient
-        reconnect_kwargs: dict[str, Any] = {}
+        reconnect_client = connection_class
+        reconnect_kwargs: dict[str, Any] = (
+            {"power_bob_route": power_bob_route} if power_bob_route is not None else {}
+        )
         if m_firm_scanner is not None:
             from .beds.m_firm_900 import MFirm900BleakClient, require_m_firm_900_device
 
@@ -832,6 +844,8 @@ class CoordinatorConnectionMixin:
             raise ConnectionError("Bluetooth proxy changed during service verification")
         if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and refreshed.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("ortho_titan_10_address")
+        if power_bob_route is not None:
+            power_bob_route.require_connected(self.hass, refreshed)
 
     async def _async_connect_locked(self: AdjustableBedCoordinator, reset_timer: bool = True) -> bool:
         """Connect under ``self._lock``; startup writes are never a command's frames.
@@ -1069,7 +1083,26 @@ class CoordinatorConnectionMixin:
 
                 # Select best adapter and get device, excluding any adapters
                 # that previously ran out of connection slots
-                if self._bed_type == BED_TYPE_M_FIRM_900:
+                power_bob_route = None
+                connection_class = BleakClient
+                if self._bed_type == BED_TYPE_POWER_BOB_ULTRA:
+                    await async_import_modules(self.hass, "beds.power_bob_ultra_connection")
+                    from .beds.power_bob_ultra_connection import (
+                        PowerBobBleakClient,
+                        select_power_bob_route,
+                    )
+
+                    connection_class = PowerBobBleakClient
+                    power_bob_route = select_power_bob_route(
+                        self.hass, self._address, self._preferred_adapter, excluded=exhausted_adapters,
+                    )
+                    adapter_result = AdapterSelectionResult(
+                        power_bob_route.packet.device, power_bob_route.source,
+                        power_bob_route.packet.rssi, True, [power_bob_route.source],
+                    ) if power_bob_route is not None else AdapterSelectionResult(
+                        None, None, None, None, [],
+                    )
+                elif self._bed_type == BED_TYPE_M_FIRM_900:
                     await async_import_modules(self.hass, "beds.rize_contempo_iii")
                     from .beds.rize_contempo_iii import matches_iflex_name
 
@@ -1151,7 +1184,7 @@ class CoordinatorConnectionMixin:
                 if hasattr(device, "details") and isinstance(device.details, dict):
                     device_source = device.details.get("source")
                 # Local BlueZ devices carry no "source" in their details.
-                if self._bed_type == BED_TYPE_M_FIRM_900:
+                if self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None:
                     device_source = adapter_result.source
                 else:
                     device_source = device_source or adapter_result.source
@@ -1276,7 +1309,11 @@ class CoordinatorConnectionMixin:
                     return fallback
 
                 ble_device_callback: Callable[[], BLEDevice] | None = (
-                    None if self._bed_type == BED_TYPE_M_FIRM_900 else _get_fresh_device_for_connection
+                    None if self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None
+                    else _get_fresh_device_for_connection
+                )
+                connection_options: PowerBobConnectOptions = (
+                    {"power_bob_route": power_bob_route} if power_bob_route is not None else {}
                 )
 
                 # Determine if this bed type needs pairing and if pairing is supported.
@@ -1396,7 +1433,7 @@ class CoordinatorConnectionMixin:
                     try:
                         await self._async_cancel_furnimove_bond_request()
                         async with asyncio.timeout_at(connection_deadline):
-                            connection_client = BleakClient
+                            connection_client = connection_class
                             connection_kwargs: dict[str, Any] = {}
                             if self._bed_type in STRICT_IFLEX_RECEIVER_TYPES:
                                 address = self._address.upper()
@@ -1471,6 +1508,7 @@ class CoordinatorConnectionMixin:
                                 ble_device_callback=ble_device_callback,
                                 pair=use_pairing and not pair_after_service_discovery,
                                 use_services_cache=not disable_cache,
+                                **connection_options,
                                 **connection_kwargs,
                             )
                         if self._bed_type == BED_TYPE_ADJUSTABLE_BED_A136 and (
@@ -1520,6 +1558,7 @@ class CoordinatorConnectionMixin:
                         ):
                             await self._async_refresh_proxy_gatt_client(
                                 device, ble_device_callback, adapter_result.source,
+                                power_bob_route=power_bob_route,
                             )
                         if receiver is not None:
                             receiver.require_peer(self._client, self._address)

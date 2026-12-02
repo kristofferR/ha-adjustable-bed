@@ -71,6 +71,7 @@ from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import leased_hold, virtual_clock
 from tests.jerome_c3_vectors import VECTORS as JEROME_VECTORS
 from tests.m_firm_900_vectors import VECTORS as MFIRM_VECTORS
+from tests.power_bob_ultra_vectors import VECTORS as POWER_BOB_VECTORS
 from tests.rize_clarity_ii_vectors import VECTORS as CLARITY_VECTORS
 from tests.rize_contempo_iii_vectors import VECTORS
 from tests.test_okin_family_flow import ADDRESS, finish_check
@@ -78,6 +79,7 @@ from tests.test_vibradorm_family_flow import bluetooth_patches
 
 BED = const.BED_TYPE_RIZE_CONTEMPO_III
 CLARITY = const.BED_TYPE_RIZE_CLARITY_II
+POWER_BOB = const.BED_TYPE_POWER_BOB_ULTRA
 JEROME = const.BED_TYPE_JEROME_C3
 MFIRM = const.BED_TYPE_M_FIRM_900
 IFLEX_APPS = (BED, CLARITY, JEROME, MFIRM)
@@ -89,7 +91,14 @@ CLARITY_FRAMES = {
 }
 JEROME_FRAMES = {action: bytes.fromhex(frame) for _, action, frame in JEROME_VECTORS}
 MFIRM_FRAMES = {action: bytes.fromhex(frame) for _, action, frame in MFIRM_VECTORS}
-APP_FRAMES = {BED: FRAMES, CLARITY: CLARITY_FRAMES, JEROME: JEROME_FRAMES, MFIRM: MFIRM_FRAMES}
+POWER_BOB_FRAMES = {action: bytes.fromhex(frame) for _, action, frame in POWER_BOB_VECTORS}
+APP_FRAMES = {
+    BED: FRAMES,
+    CLARITY: CLARITY_FRAMES,
+    JEROME: JEROME_FRAMES,
+    MFIRM: MFIRM_FRAMES,
+    POWER_BOB: POWER_BOB_FRAMES,
+}
 
 
 def selection(address: str = ADDRESS, *, bed_type: str = BED):
@@ -133,6 +142,18 @@ def scanner_device(info):
 
     scanner.serialize_discovered_devices = snapshot
     return device
+
+
+def scanner_view(*packets):
+    return SimpleNamespace(
+        source=packets[0].source,
+        connectable=True,
+        serialize_discovered_devices=lambda: SimpleNamespace(
+            discovered_device_advertisement_datas={info.address: (info, info) for info in packets},
+            discovered_device_raw={info.address: info.raw for info in packets},
+            discovered_device_timestamps={info.address: info.time for info in packets},
+        ),
+    )
 
 
 def receiver(address: str = ADDRESS, properties=("write-without-response",)):
@@ -199,7 +220,7 @@ def test_packet_name_offers_a_choice_without_auto_selecting_rize():
         "wrong_address",
     ],
 )
-@pytest.mark.parametrize("bed_type", IFLEX_APPS)
+@pytest.mark.parametrize("bed_type", (*IFLEX_APPS, POWER_BOB))
 def test_rejects_unqualified_advertisement(hass, case, bed_type):
     info = packet()
     if case == "stale":
@@ -231,7 +252,7 @@ def test_rejects_unqualified_advertisement(hass, case, bed_type):
 @pytest.mark.parametrize(
     "case", ["missing", "wrong_service", "not_writable", "duplicate", "wrong_address"]
 )
-@pytest.mark.parametrize("bed_type", IFLEX_APPS)
+@pytest.mark.parametrize("bed_type", (*IFLEX_APPS, POWER_BOB))
 def test_write_role_must_be_unique_on_the_selected_address(case, bed_type):
     client = receiver(properties=("read",) if case == "not_writable" else ("write",))
     service = client.services.get_service(NUS.service_uuid)
@@ -263,7 +284,7 @@ async def test_factory_cannot_use_another_receivers_confirmation(hass):
     assert not supports_single_address_pairing(BED)
 
 
-@pytest.mark.parametrize("bed_type", IFLEX_APPS)
+@pytest.mark.parametrize("bed_type", (*IFLEX_APPS, POWER_BOB))
 @pytest.mark.parametrize("receiver_mode", ("writable", "read_only", "native_management"))
 async def test_manual_setup_requires_confirmation_and_a_read_only_probe(
     hass, enable_custom_integrations, receiver_mode, bed_type,
@@ -287,6 +308,14 @@ async def test_manual_setup_requires_confirmation_and_a_read_only_probe(
         stack.enter_context(patch.object(
             bluetooth, "async_scanner_by_source", return_value=client._connected_scanner,
         ))
+        if bed_type == POWER_BOB:
+            async def wait_for_packet(*_args, gate, **_kwargs):
+                return gate()
+
+            stack.enter_context(patch(
+                "custom_components.adjustable_bed.config_flow.async_wait_for_advertisement",
+                side_effect=wait_for_packet,
+            ))
         stack.enter_context(
             patch(
                 "custom_components.adjustable_bed.config_flow.get_discovered_service_info",

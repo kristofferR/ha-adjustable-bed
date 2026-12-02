@@ -14,33 +14,57 @@ from ..bluetooth_freshness import (
     has_fresh_complete_local_name_matching,
     raw_has_complete_local_name_matching,
 )
-from ..card import CARD_HIDDEN, CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
+from ..card import (
+    CARD_HIDDEN,
+    CARD_LIGHTING,
+    CARD_MASSAGE,
+    CARD_UTILITY,
+    CardPlacement,
+    CardRole,
+    CardSection,
+)
 from ..codec.okin_5a import TRANSPORTS
 from ..command_scheduler import (
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
 )
-from ..const import BED_TYPE_M_FIRM_900, BED_TYPE_RIZE_CONTEMPO_III, IFLEX_RECEIVER_KEYS
+from ..const import (
+    BED_TYPE_M_FIRM_900,
+    BED_TYPE_POWER_BOB_ULTRA,
+    BED_TYPE_RIZE_CONTEMPO_III,
+    IFLEX_RECEIVER_KEYS,
+)
 from ..controller_state import StateUpdate
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS
 from ..profiles import rize_contempo_iii as profile
 from ..profiles.jerome_c3 import JEROME_C3
 from ..profiles.okin_5a import Action, Okin5AProfile
+from ..profiles.power_bob_ultra import POWER_BOB_ULTRA
 from ..profiles.rize_clarity_ii import RIZE_CLARITY_II
-from ..state_keys import MASSAGE_ACTIVE
+from ..state_keys import MASSAGE_ACTIVE, UNDER_BED_LIGHTS_ON
 from .base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
-from .catalog_buttons import EXTRA_KEY, Kind, catalog_button, massage_button, save_button, save_name
+from .catalog_buttons import (
+    EXTRA_KEY,
+    Kind,
+    catalog_button,
+    massage_button,
+    on_off_switch,
+    save_button,
+    save_name,
+)
 from .entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
     ControllerSwitchSpec,
+    MotorCommandCallable,
     MotorControlSpec,
 )
 from .okin_7byte import Okin7ByteController
+from .power_bob_ultra_connection import require_connected_power_bob_receiver, select_power_bob_route
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -107,6 +131,10 @@ def require_receiver(
         scanner = bluetooth.async_scanner_by_source(hass, source) if source else None
         raw = fresh_raw_advertisement_from_scanner(hass, address, scanner) if scanner else None
         if raw is None or not raw_has_complete_local_name_matching(raw, matches_iflex_name):
+            raise BedNotConnectedError(error)
+        return
+    if bed_type == BED_TYPE_POWER_BOB_ULTRA:
+        if not source or select_power_bob_route(hass, address, source) is None:
             raise BedNotConnectedError(error)
         return
     sightings = [
@@ -196,6 +224,10 @@ class _IFlexController(Okin7ByteController):
     """Qualified per-address links and bounded refresh for iFlex app profiles."""
 
     _back_axis = "head"
+    _massage_holds: tuple[tuple[Action, str], ...] = (
+        ("massage_up_held", "Hold to increase massage intensity"),
+        ("massage_down_held", "Hold to decrease massage intensity"),
+    )
 
     def __init__(self, coordinator: AdjustableBedCoordinator, catalog: Okin5AProfile) -> None:
         super().__init__(coordinator, profile=catalog)
@@ -268,11 +300,11 @@ class _IFlexController(Okin7ByteController):
 
     @property
     def supports_discrete_light_control(self) -> bool:
-        return False
+        return "light_on" in self.profile.frames and "light_off" in self.profile.frames
 
     @property
     def supports_light_toggle_control(self) -> bool:
-        return True
+        return "light_toggle" in self.profile.frames
 
     @property
     def exposes_assumed_toggle_light(self) -> bool:
@@ -290,16 +322,35 @@ class _IFlexController(Okin7ByteController):
         return link
 
     async def async_validate_linked_readiness(self) -> None:
-        self._live()
+        link = self._live()
         if not self._active:
             raise BedNotConnectedError()
+        self._require_command_route(link)
+
+    def _require_command_route(self, link: _Link) -> None:
+        bed_type = self.profile.key
+        if bed_type not in (BED_TYPE_M_FIRM_900, BED_TYPE_POWER_BOB_ULTRA):
+            return
+        scanner = link.qualified_scanner
+        if scanner is None:
+            raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[bed_type])
+        hass, address = self._coordinator.hass, self._coordinator.address
+        if bed_type == BED_TYPE_POWER_BOB_ULTRA:
+            require_connected_power_bob_receiver(
+                hass, link.client, address, expected_scanner=scanner, require_fresh=False,
+            )
+        else:
+            require_m_firm_900_scanner(
+                hass, address, link.client, expected_scanner=scanner, require_fresh=False,
+            )
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self.on_disconnect()
         client = session.client
         if client is None or not session.is_current():
             raise BedNotConnectedError()
-        require_receiver(session.hass, session.address, bed_type=self.profile.key, client=client)
+        if self.profile.key != BED_TYPE_POWER_BOB_ULTRA:
+            require_receiver(session.hass, session.address, bed_type=self.profile.key, client=client)
         write = select_write_role(client, session.address, bed_type=self.profile.key)
         self._link = _Link(client, write, session.is_current)
         await self.async_resume_session()
@@ -309,11 +360,12 @@ class _IFlexController(Okin7ByteController):
         if self._active and not is_m_firm:
             return
         link = self._live()
+        if not is_m_firm:
+            await self._activate(link)
+            return
         hass, address = self._coordinator.hass, self._coordinator.address
         qualified = link.qualified_scanner
-        scanner = qualified
-        if is_m_firm and scanner is None:
-            scanner = require_m_firm_900_scanner(hass, address, link.client, require_fresh=False)
+        scanner = qualified or require_m_firm_900_scanner(hass, address, link.client, require_fresh=False)
 
         def require_route() -> None:
             require_m_firm_900_scanner(
@@ -323,15 +375,19 @@ class _IFlexController(Okin7ByteController):
         if self._active:
             require_route()
             return
+        await self._activate(link, require_route=require_route)
+        if qualified is None:
+            self._link = replace(link, qualified_scanner=scanner)
+
+    async def _activate(
+        self, link: _Link, *, require_route: Callable[[], None] | None = None,
+    ) -> None:
         await self._write_frame(
-            link, self.profile.wake[0], asyncio.Event(), session_frame=True,
-            on_submit=require_route if is_m_firm else None,
+            link, self.profile.wake[0], asyncio.Event(), session_frame=True, on_submit=require_route,
         )
         self._live(link)
-        if is_m_firm:
+        if require_route is not None:
             require_route()
-            if qualified is None:
-                self._link = replace(link, qualified_scanner=scanner)
         self._active = True
 
     async def async_prepare_disconnect(self, client: BleakClient) -> None:
@@ -387,6 +443,8 @@ class _IFlexController(Okin7ByteController):
             ):
                 note_frame_skipped()
                 raise _WriteEnded
+            if not session_frame:
+                self._require_command_route(link)
 
         def submit() -> None:
             admit()
@@ -550,15 +608,16 @@ class _IFlexController(Okin7ByteController):
                 release_only=True,
                 card=CARD_HIDDEN,
             ),
-            ControllerButtonSpec(
+        ]
+        if not self.supports_discrete_light_control:
+            specs.append(ControllerButtonSpec(
                 f"{self.profile.key}_light_off",
                 "Turn off under-bed light",
                 _press("light_off"),
                 translation_key="catalog_light",
                 translation_placeholders={"action": "Turn off under-bed light"},
                 card=CARD_LIGHTING,
-            ),
-        ]
+            ))
         for action in profile.MAX_ACTIONS:
             if action not in self.profile.frames:
                 continue
@@ -589,15 +648,13 @@ class _IFlexController(Okin7ByteController):
                 scheduler_resource="configuration",
             )
             for action, preset in profile.SAVE_PRESETS.items()
+            if action in self.profile.frames
         )
         specs.extend(
             massage_button(f"{self.profile.key}_{action}", f"Massage wave {index}", _press(action))
             for index, action in enumerate(profile.WAVES, start=1)
         )
-        for action, label in (
-            ("massage_up_held", "Hold to increase massage intensity"),
-            ("massage_down_held", "Hold to decrease massage intensity"),
-        ):
+        for action, label in self._massage_holds:
 
             async def hold(
                 controller: BedController, control: str = action, refresh_ms: int = self._refresh_ms,
@@ -632,6 +689,142 @@ class RizeClarityIIController(_IFlexController):
         super().__init__(coordinator, RIZE_CLARITY_II)
 
 
+class PowerBobUltraController(_IFlexController):
+    """Power Bob Ultra's two-zone massage and discrete under-bed lighting."""
+
+    _massage_holds = (
+        ("massage_head_up_held", "Hold to increase head massage intensity"),
+        ("massage_head_down_held", "Hold to decrease head massage intensity"),
+        ("massage_foot_up_held", "Hold to increase foot massage intensity"),
+        ("massage_foot_down_held", "Hold to decrease foot massage intensity"),
+    )
+
+    move_lumbar_up = BedController.move_lumbar_up
+    move_lumbar_down = BedController.move_lumbar_down
+    move_lumbar_stop = BedController.move_lumbar_stop
+
+    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+        super().__init__(coordinator, POWER_BOB_ULTRA)
+
+    async def async_resume_session(self) -> None:
+        link = self._live()
+        hass, address = self._coordinator.hass, self._coordinator.address
+        qualified = link.qualified_scanner
+        scanner = qualified or require_connected_power_bob_receiver(
+            hass, link.client, address, require_fresh=False,
+        )
+
+        def require_route() -> None:
+            require_connected_power_bob_receiver(
+                hass, link.client, address, expected_scanner=scanner,
+                require_fresh=qualified is None,
+            )
+
+        if self._active:
+            require_route()
+            return
+        await self._activate(link, require_route=require_route)
+        if qualified is None:
+            self._link = replace(link, qualified_scanner=scanner)
+
+    @property
+    def supports_massage_off_control(self) -> bool:
+        return False  # The massage switch sends the separate on and off frames.
+
+    @property
+    def light_state_is_assumed(self) -> bool:
+        return True
+
+    def on_disconnect(self) -> None:
+        was_active = self._active
+        super().on_disconnect()
+        # Intentional teardown already deactivates the owning session.
+        if was_active:
+            self.forward_controller_state_updates(
+                UNDER_BED_LIGHTS_ON(None), StateUpdate(MASSAGE_ACTIVE, None)
+            )
+
+    async def _send_accessory(self, action: Action, update: StateUpdate) -> None:
+        link = self._live()
+        with self.sent_state(
+            update, is_current=lambda: self._link is link and self._active and link.is_current()
+        ):
+            await self._send(action)
+
+    async def lights_on(self) -> None:
+        await self._send_accessory("light_on", UNDER_BED_LIGHTS_ON(True))
+
+    async def lights_off(self) -> None:
+        await self._send_accessory("light_off", UNDER_BED_LIGHTS_ON(False))
+
+    async def massage_on(self) -> None:
+        await self._send_accessory("massage_on", MASSAGE_ACTIVE(True))
+
+    async def massage_off(self) -> None:
+        await self._send_accessory("massage_off", MASSAGE_ACTIVE(False))
+
+    async def massage_head_up(self) -> None:
+        await self._send("massage_head_up")
+
+    async def massage_head_down(self) -> None:
+        await self._send("massage_head_down")
+
+    async def massage_foot_up(self) -> None:
+        await self._send("massage_foot_up")
+
+    async def massage_foot_down(self) -> None:
+        await self._send("massage_foot_down")
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        return (
+            on_off_switch(
+                "massage", "massage", _power_bob_massage_on, lambda c: c.massage_off(),
+                card=CARD_MASSAGE, icon="mdi:vibrate", state_key=MASSAGE_ACTIVE,
+                assumed_state=True,
+            ),
+        )
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return (
+            *super().controller_button_specs,
+            ControllerButtonSpec(
+                "light_cycle", "Cycle under-bed light color", _press("light_color"),
+                translation_key="light_cycle",
+                icon="mdi:lightbulb-multiple",
+                card=CardPlacement(CardSection.LIGHTING, CardRole.CYCLE),
+                cancel_movement=False,
+            ),
+            # The paired parent admits both links together. A pair of separate
+            # entity calls could deliver to one receiver before the other qualifies.
+            *(
+                ControllerButtonSpec(
+                    f"{self.profile.key}_{action}", label, press,
+                    translation_key=translation_key,
+                    translation_placeholders={"action": label},
+                    card=card, combined_only=True,
+                    cancel_movement=card == CARD_MASSAGE,
+                )
+                for action, label, translation_key, card, press in _PAIRED_ACCESSORIES
+            ),
+        )
+
+
+async def _power_bob_massage_on(controller: BedController) -> None:
+    await require_controller(controller, PowerBobUltraController).massage_on()
+
+
+_PAIRED_ACCESSORIES: Final[
+    tuple[tuple[Action, str, str, CardPlacement, MotorCommandCallable], ...]
+] = (
+    ("massage_on", "Turn on massage", "catalog_massage", CARD_MASSAGE, _power_bob_massage_on),
+    ("massage_off", "Turn off massage", "catalog_massage", CARD_MASSAGE, lambda c: c.massage_off()),
+    ("light_on", "Turn on under-bed light", "catalog_light", CARD_LIGHTING, lambda c: c.lights_on()),
+    ("light_off", "Turn off under-bed light", "catalog_light", CARD_LIGHTING, lambda c: c.lights_off()),
+)
+
+
 # Keep the published controller identity used by the Jerome C3 route.
 QualifiedIFlexController = _IFlexController
 
@@ -656,3 +849,8 @@ async def build_clarity_ii_controller(ctx: BuildContext) -> RizeClarityIIControl
 async def build_jerome_c3_controller(ctx: BuildContext) -> _IFlexController:
     require_address_confirmation(ctx, JEROME_C3.key)
     return _IFlexController(ctx.coordinator, JEROME_C3)
+
+
+async def build_power_bob_ultra_controller(ctx: BuildContext) -> PowerBobUltraController:
+    require_address_confirmation(ctx, POWER_BOB_ULTRA.key)
+    return PowerBobUltraController(ctx.coordinator)

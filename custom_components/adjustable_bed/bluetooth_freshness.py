@@ -250,11 +250,38 @@ def raw_has_complete_local_name_matching(raw: bytes, matches: Callable[[bytes], 
 
 
 @dataclass(frozen=True, slots=True)
-class _RawScannerPacket:
+class FreshScannerAdvertisement:
+    """A raw packet and device from one scanner observation."""
+
     device: BLEDevice
     raw: bytes
-    rssi: int
     age_seconds: float
+    rssi: int
+
+
+def fresh_scanner_advertisement(
+    scanner: BaseHaScanner, address: str, *,
+    max_age: float = MAX_ADVERTISEMENT_AGE_SECONDS,
+    seen_after: float | None = None,
+) -> FreshScannerAdvertisement | None:
+    """Read the raw packet and matching BLEDevice from a connectable scanner."""
+    if not scanner.connectable:
+        return None
+    snapshot = scanner.serialize_discovered_devices()
+    found = snapshot.discovered_device_advertisement_datas.get(address)
+    if found is None or found[0].address.casefold() != address.casefold():
+        return None
+    raw = snapshot.discovered_device_raw.get(address)
+    seen_at = snapshot.discovered_device_timestamps.get(address)
+    age = _coerce_age(seen_at)
+    if not isinstance(raw, bytes) or age is None or age > max_age:
+        return None
+    if seen_after is not None and (seen_at is None or seen_at <= seen_after):
+        return None
+    device, advertisement = found
+    if advertisement.rssi <= RSSI_INVALIDATED:
+        return None
+    return FreshScannerAdvertisement(device, raw, age, advertisement.rssi)
 
 
 def _fresh_raw_scanner_packet(
@@ -264,21 +291,10 @@ def _fresh_raw_scanner_packet(
     *,
     max_age: float = MAX_ADVERTISEMENT_AGE_SECONDS,
     seen_after: float | None = None,
-) -> _RawScannerPacket | None:
-    if bluetooth.async_scanner_by_source(hass, scanner.source) is not scanner or not scanner.connectable:
+) -> FreshScannerAdvertisement | None:
+    if bluetooth.async_scanner_by_source(hass, scanner.source) is not scanner:
         return None
-    snapshot = scanner.serialize_discovered_devices()
-    found = snapshot.discovered_device_advertisement_datas.get(address)
-    if found is None or found[0].address.upper() != address or found[1].rssi <= RSSI_INVALIDATED:
-        return None
-    raw = snapshot.discovered_device_raw.get(address)
-    seen_at = snapshot.discovered_device_timestamps.get(address)
-    age = _coerce_age(seen_at)
-    if not isinstance(raw, bytes) or age is None or age > max_age:
-        return None
-    if seen_after is not None and (seen_at is None or seen_at <= seen_after):
-        return None
-    return _RawScannerPacket(found[0], raw, found[1].rssi, age)
+    return fresh_scanner_advertisement(scanner, address, max_age=max_age, seen_after=seen_after)
 
 
 def fresh_raw_advertisement_from_scanner(
@@ -306,7 +322,7 @@ def _async_gate_raw_scanner(
     except Exception:
         _LOGGER.debug("Per-scanner freshness lookup failed for %s", address, exc_info=True)
         sightings = ()
-    candidates: list[tuple[_RawScannerPacket, str]] = []
+    candidates: list[tuple[FreshScannerAdvertisement, str]] = []
     for sighting in sightings:
         scanner = sighting.scanner
         if (source is not None and scanner.source != source) or scanner.source in exclude_sources:
@@ -607,6 +623,7 @@ async def async_wait_for_advertisement(
     raw_name_matches: Callable[[bytes], bool] | None = None,
     wait_timeout: float = ADVERTISEMENT_WAIT_SECONDS,
     on_progress: Callable[[float], None] | None = None,
+    gate: Callable[[], tuple[AdvertisementEvidence, BLEDevice | None]] | None = None,
 ) -> tuple[AdvertisementEvidence, BLEDevice | None]:
     """Gate a connection, listening a while longer before giving up.
 
@@ -626,7 +643,7 @@ async def async_wait_for_advertisement(
     A raw name matcher waits for a qualifying packet on a live connectable scanner.
     """
 
-    def gate() -> tuple[AdvertisementEvidence, BLEDevice | None]:
+    def default_gate() -> tuple[AdvertisementEvidence, BLEDevice | None]:
         if raw_name_matches is not None:
             return _async_gate_raw_scanner(hass, address, source, max_age, seen_after, raw_name_matches, ())
         return async_gate_connection(
@@ -638,7 +655,8 @@ async def async_wait_for_advertisement(
             with contextlib.suppress(Exception):
                 on_progress(fraction)
 
-    evidence, device = gate()
+    read = gate or default_gate
+    evidence, device = read()
     if evidence.is_fresh and device is not None:
         return evidence, device
     if wait_timeout <= 0:
@@ -663,7 +681,7 @@ async def async_wait_for_advertisement(
                 if not advertised.is_set():
                     continue
                 advertised.clear()
-                evidence, device = gate()
+                evidence, device = read()
                 if evidence.is_fresh and device is not None:
                     report(1.0)
                     return evidence, device
