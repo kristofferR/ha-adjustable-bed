@@ -9,11 +9,13 @@ from unittest.mock import AsyncMock
 
 import pytest
 from bleak.exc import BleakError
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 
-from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed import button, const
 from custom_components.adjustable_bed.beds.okin_gateway_apps import (
     OkinGatewayAppController,
     select_roles,
@@ -23,6 +25,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import okin_gateway_apps as p
+from custom_components.adjustable_bed.services import async_register_services
 from scripts.wire_snapshot import FakeClock, virtual_time
 from tests.test_jd_jingzao import bluez_transport as bluez_transport
 from tests.test_okin_family_flow import ADDRESS, entry_for, finish_check
@@ -124,6 +127,62 @@ async def test_signed_layout_and_literals(app, layout, motor_names, slots, combi
             client.write_gatt_char.reset_mock()
             await controller.program_memory_confirmed(i)
             assert frames(client) == [ARM] * 9 + [recall] * 5
+
+
+@pytest.mark.parametrize(("bed_type", "layout", "slots"), [(SWISS, "81", 4), (RUMMEL, "typ2", 2)])
+@pytest.mark.parametrize("entry_point", ["button", "service"])
+async def test_memory_recall_through_home_assistant(hass, bed_type, layout, slots, entry_point):
+    entry = entry_for(hass, {
+        const.CONF_BED_TYPE: bed_type,
+        const.CONF_PROTOCOL_VARIANT: layout,
+        const.CONF_OKIN_GATEWAY_RECEIVER: p.receiver_confirmation(bed_type, layout, ADDRESS),
+        const.CONF_CONNECTION_MODE: "always",
+    })
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    client = make_client()
+    coordinator._client = client
+    coordinator._link_ready = True
+    controller = await create_controller(coordinator, bed_type, layout, client)
+    assert isinstance(controller, OkinGatewayAppController)
+    coordinator._controller = controller
+    await controller.async_on_connect(session(client))
+    hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
+
+    try:
+        if entry_point == "button":
+            entities = []
+            await button.async_setup_entry(hass, entry, entities.extend)
+            recalls = {
+                entity.entity_description.key: entity
+                for entity in entities
+                if isinstance(entity, button.AdjustableBedButton)
+                and entity.entity_description.memory_slot is not None
+            }
+            assert set(recalls) == {f"preset_memory_{slot}" for slot in range(1, slots + 1)}
+
+            async def recall(slot):
+                entity = recalls[f"preset_memory_{slot}"]
+                entity.hass = hass
+                await entity.async_press()
+        else:
+            await async_register_services(hass)
+            entry._async_set_state(hass, ConfigEntryState.LOADED, None)
+            device = dr.async_get(hass).async_get_or_create(
+                config_entry_id=entry.entry_id, identifiers={(const.DOMAIN, ADDRESS)},
+            )
+
+            async def recall(slot):
+                await hass.services.async_call(
+                    const.DOMAIN, "goto_preset", {"device_id": device.id, "preset": slot}, blocking=True,
+                )
+
+        with virtual_time(FakeClock()):
+            for slot in range(1, slots + 1):
+                client.write_gatt_char.reset_mock()
+                await recall(slot)
+                assert frames(client) == [MEMORY[slot - 1]] * 12 + [IDLE] * 12
+    finally:
+        await coordinator.async_shutdown()
 
 
 async def test_four_refresh_tap_does_not_admit_a_fifth_at_the_deadline():
