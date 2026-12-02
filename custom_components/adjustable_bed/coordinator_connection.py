@@ -58,7 +58,6 @@ from .const import (
     ADAPTER_AUTO,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ATLAS_LIFT,
-    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BEYOSA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_EASY_REST,
@@ -111,6 +110,7 @@ from .diagnostic_payloads import new_connection_attempt_details
 from .errors import BedGattAccessDeniedError, BedNotConnectedError
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
 from .profiles import soflier
+from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
 from .runtime_data import DomainKey, domain_registry
 from .support_proxy_logs import capture_proxy_logs
 from .unsupported import delete_pairing_required_issue
@@ -816,6 +816,7 @@ class CoordinatorConnectionMixin:
         self: AdjustableBedCoordinator, reset_timer: bool = True
     ) -> bool:
         """Connect to the bed (must hold lock)."""
+        a8rm_app = VERIFIED_A8RM_APPS.get(self._bed_type)
         if self._capability_reload_blocks_connection():
             _LOGGER.debug(
                 "Deferring connection to %s until its capability reload completes",
@@ -1262,7 +1263,7 @@ class CoordinatorConnectionMixin:
                     disable_cache = bed_requires_pairing or self._bed_type in (
                         "topcare",
                         BED_TYPE_ATLAS_LIFT,
-                        BED_TYPE_BEDTECH_BED_CONTROL,
+                        *VERIFIED_A8RM_APPS,
                         BED_TYPE_BEYOSA,
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_EASY_REST,
@@ -1311,13 +1312,13 @@ class CoordinatorConnectionMixin:
                             )
                         if strict_soflier:
                             soflier.require_peer(self._client, self._address)
-                        if self._bed_type == BED_TYPE_BEDTECH_BED_CONTROL:
+                        if a8rm_app is not None:
                             if self._client.address.upper() != self._address.upper():
-                                raise BedNotConnectedError("bedtech_a8rm_receiver")
+                                raise BedNotConnectedError(a8rm_app.receiver_error)
                             try:
                                 await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                             except ConnectionError as err:
-                                raise BedNotConnectedError("bedtech_a8rm_gatt") from err
+                                raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif self._bed_type in (
                             BED_TYPE_BEYOSA, BED_TYPE_EASY_REST, BED_TYPE_HASTENS, BED_TYPE_SOFLIER, BED_TYPE_MPE_V2,
                         ):
@@ -1594,8 +1595,8 @@ class CoordinatorConnectionMixin:
                 attempt_details["service_discovery"]["attempted"] = True
                 service_discovery_success = await discover_services(self._client, self._address)
                 attempt_details["service_discovery"]["success"] = service_discovery_success
-                if self._bed_type == BED_TYPE_BEDTECH_BED_CONTROL and not service_discovery_success:
-                    raise BedNotConnectedError("bedtech_a8rm_gatt")
+                if a8rm_app is not None and not service_discovery_success:
+                    raise BedNotConnectedError(a8rm_app.gatt_error)
                 attempt_details["service_discovery"]["service_count"] = (
                     len(list(self._client.services)) if self._client.services else 0
                 )

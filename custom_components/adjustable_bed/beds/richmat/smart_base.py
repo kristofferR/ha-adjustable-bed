@@ -42,7 +42,7 @@ if TYPE_CHECKING:
 LAMP_SECONDS: Final = StateKey[int | None]("smart_base_lamp_seconds")
 
 
-def require_bedtech_receiver(hass: HomeAssistant, address: str) -> None:
+def require_receiver(hass: HomeAssistant, address: str, app: p.A8rmApp) -> None:
     """Require an exact packet-local name on a recent sighting of this address."""
     address = address.upper()
     now = advertisement_time_marker()
@@ -55,9 +55,9 @@ def require_bedtech_receiver(hass: HomeAssistant, address: str) -> None:
         and info.rssi > RSSI_INVALIDATED
     ]
     if not sightings or not has_fresh_complete_local_name(
-        max(sightings, key=lambda info: info.time), p.NAME,
+        max(sightings, key=lambda info: info.time), app.receiver_name,
     ):
-        raise BedNotConnectedError("bedtech_a8rm_receiver")
+        raise BedNotConnectedError(app.receiver_error)
 
 
 def select_link(client: BleakClient, app: p.A8rmApp, *, address: str = "") -> _Link:
@@ -65,7 +65,7 @@ def select_link(client: BleakClient, app: p.A8rmApp, *, address: str = "") -> _L
     if app.requires_verified_receiver and (
         not client.is_connected or client.address.upper() != address.upper()
     ):
-        raise BedNotConnectedError("bedtech_a8rm_receiver")
+        raise BedNotConnectedError(app.receiver_error)
     services = [service for service in client.services if service.uuid.lower() == p.SERVICE]
     if len(services) != 1:
         raise failed(app.gatt_error)
@@ -87,7 +87,7 @@ class SmartBaseController(AtlasLiftController):
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, app: p.A8rmApp = p.SMART_BASE
     ) -> None:
-        if coordinator.entry.data.get(CONF_PRODUCT_TYPE) != p.PRODUCT:
+        if coordinator.entry.data.get(CONF_PRODUCT_TYPE) != app.product:
             raise invalid(app.product_error)
         super().__init__(coordinator, profile=p.PROFILE)
         self._app = app
@@ -98,7 +98,7 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def persisted_app_state_key(self) -> str:
-        return f"{self._app.key}:{p.PRODUCT}"
+        return f"{self._app.key}:{self._app.product}"
 
     @property
     def persisted_app_state(self) -> Mapping[str, object]:
@@ -113,7 +113,7 @@ class SmartBaseController(AtlasLiftController):
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
         return {
-            "product": p.PRODUCT,
+            "product": self._app.product,
             "settings_flags": sorted(self._flags),
             "hardware": "UNVERIFIED",
         }
@@ -130,7 +130,7 @@ class SmartBaseController(AtlasLiftController):
         if client is None or not session.is_current():
             raise BedNotConnectedError
         if self._app.requires_verified_receiver:
-            require_bedtech_receiver(session.hass, session.address)
+            require_receiver(session.hass, session.address, self._app)
             link = select_link(client, self._app, address=session.address)
         else:
             link = select_link(client, self._app)
@@ -443,7 +443,7 @@ class SmartBaseController(AtlasLiftController):
         return (
             ControllerNumberSpec(
                 "smart_base_lamp_seconds",
-                "smart_base_lamp_seconds",
+                self._app.timeout_translation_key,
                 LAMP_SECONDS,
                 0,
                 300,
@@ -487,5 +487,5 @@ class SmartBaseController(AtlasLiftController):
             )
 
 
-async def build_bedtech(ctx: BuildContext) -> SmartBaseController:
-    return SmartBaseController(ctx.coordinator, app=p.BEDTECH)
+async def build_verified_app(ctx: BuildContext) -> SmartBaseController:
+    return SmartBaseController(ctx.coordinator, app=p.VERIFIED_APPS[ctx.bed_type])

@@ -5101,6 +5101,9 @@
  "number:richmat_app_intensity": {
   "card_section": "utility"
  },
+ "number:richmat_easy_rest_light_timeout": {
+  "card_section": "lighting"
+ },
  "number:richmat_mh_back_angle": {
   "card_section": "motors",
   "card_motor": "back"

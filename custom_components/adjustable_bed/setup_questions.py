@@ -54,7 +54,6 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
-    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
@@ -359,7 +358,8 @@ from .profiles.restonic import LAYOUT_CHOICES as RESTONIC_LAYOUTS
 from .profiles.richmat import ATLAS_LIFT, BEDTECH_APP_PROFILES, BEDTECH_VARIANTS
 from .profiles.saatva import CHOICES as SAATVA_CHOICES
 from .profiles.saatva import LAYOUTS as SAATVA_LAYOUTS
-from .profiles.smart_base import PRODUCT as A8RM_PRODUCT
+from .profiles.smart_base import BEDTECH as BEDTECH_A8RM
+from .profiles.smart_base import EASY_REST as EASY_REST_A8RM
 from .profiles.smart_base import TICK_MS as A8RM_TICK_MS
 from .validators import MLINE_PROTOCOL_LABELS, SMART_SLEEP_CONTROLS
 
@@ -4431,16 +4431,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_PROTOCOL_VARIANT: "auto"},
         questions=(Question(CONF_PRODUCT_TYPE, {"200iv2_a8rm": "200IV2 / A8RM (FEE9)"}, "200iv2_a8rm"),),
     ),
-    BED_TYPE_BEDTECH_BED_CONTROL: SetupProfile(
-        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
-              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: A8RM_TICK_MS,
-              CONF_PROTOCOL_VARIANT: "auto"},
-        questions=(Question(CONF_PRODUCT_TYPE, {A8RM_PRODUCT: "200IV2 / A8RM (FEE9)"}, REQUIRED),),
-        validate=lambda data: (
-            {} if data.get(CONF_PRODUCT_TYPE) == A8RM_PRODUCT
-            else {CONF_PRODUCT_TYPE: "bedtech_a8rm_product"}
-        ),
-    ),
+    **{
+        app.key: SetupProfile(
+            owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
+                  CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: A8RM_TICK_MS,
+                  CONF_PROTOCOL_VARIANT: "auto"},
+            questions=(Question(CONF_PRODUCT_TYPE, {app.product: label}, REQUIRED),),
+            validate=lambda data, app=app: (
+                {} if data.get(CONF_PRODUCT_TYPE) == app.product
+                else {CONF_PRODUCT_TYPE: app.product_error}
+            ),
+        )
+        for app, label in (
+            (BEDTECH_A8RM, "200IV2 / A8RM (FEE9)"),
+            (EASY_REST_A8RM, "A8RM (FEE9)"),
+        )
+    },
     BED_TYPE_COMFORT_BED: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100,
