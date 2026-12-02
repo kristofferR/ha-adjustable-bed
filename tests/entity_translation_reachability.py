@@ -84,6 +84,7 @@ async def factory_controllers() -> list[BedController]:
         FoundationFeatures,
     )
     from custom_components.adjustable_bed.config_flow import _motor_count_options
+    from custom_components.adjustable_bed.const import OKIN_GATEWAY_APP_TYPES
     from custom_components.adjustable_bed.controller_factory import create_controller
     from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES
     from custom_components.adjustable_bed.validators import get_variants_for_bed_type
@@ -124,6 +125,9 @@ async def factory_controllers() -> list[BedController]:
         for variant in get_variants_for_bed_type(bed_type) or ():
             if variant == VARIANT_AUTO:
                 # Auto selection needs a live advertisement; the default covers it.
+                continue
+            if bed_type in OKIN_GATEWAY_APP_TYPES:
+                controllers.append(await _create_controller_for_bed_type(bed_type, variant))
                 continue
             for motor_count in _motor_count_options(bed_type, variant):
                 coordinator = _FactoryCoordinator()
