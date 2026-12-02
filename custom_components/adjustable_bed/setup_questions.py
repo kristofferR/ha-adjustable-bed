@@ -47,6 +47,7 @@ from .const import (
     ALYA_LAYOUTS,
     AUTOMATIC_LABEL,
     BED_TYPE_ADJUSTABLE_BED,
+    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
@@ -196,6 +197,7 @@ from .const import (
     CB24_BED_SELECTION_A,
     CB24_BED_SELECTION_B,
     CB24_BED_SELECTION_DEFAULT,
+    CONF_A136_RECEIVER,
     CONF_AGINGPLACE_BED_MODE,
     CONF_AGINGPLACE_BED_SIDE,
     CONF_AGINGPLACE_SELECTED_SIDE,
@@ -515,6 +517,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "smart_comfort_synargy": _APP_DEFINED - {CONF_DISABLE_ANGLE_SENSING},
     "smart_comfort_synergy": _APP_DEFINED - {CONF_DISABLE_ANGLE_SENSING},
     BED_TYPE_RIZE: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_ADJUSTABLE_BED_A136: frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     BED_TYPE_BEDSENSE: frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     BED_TYPE_SERENITY: _FIXED_LAYOUT,
     BED_TYPE_JOBS: _FIXED_LAYOUT | _ALWAYS_MASSAGE,
@@ -3264,6 +3267,18 @@ def _simmons_blue_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return {key: layout.label for key, layout in LAYOUTS.items()}
 
 
+def _a136_model_choices(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.adjustable_bed_a136 import MODEL_CHOICES
+
+    return MODEL_CHOICES
+
+
+def _a136_selection_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.adjustable_bed_a136 import selection_errors
+
+    return selection_errors(data, data.get(CONF_ADDRESS, ""))
+
+
 def _okin_legacy_remote_questions(bed_type: str) -> SetupProfile:
     from .profiles.okin_legacy_remotes import PROFILES, REFRESH_MS
 
@@ -4536,6 +4551,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda _data: {CONF_PRODUCT_TYPE: "one"},
         title=lambda _data: "SonicSleep IQRM",
         imports=("profiles.sonicsleep",),
+    ),
+    BED_TYPE_ADJUSTABLE_BED_A136: _asking(
+        BED_TYPE_ADJUSTABLE_BED_A136,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _a136_model_choices),
+            Question(
+                CONF_A136_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: data[CONF_ADDRESS]},
+            ),
+        ),
+        validate=_a136_selection_errors,
+        imports=("profiles.adjustable_bed_a136",),
     ),
     # The layout owns the motion controls; Auto reads it from the Bluetooth name.
     BED_TYPE_BEDSENSE: _asking(
