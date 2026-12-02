@@ -296,6 +296,61 @@ def alarm_table(table: int, records: bytes) -> bytes:
     return checked(bytes((0xED, 0x80, table)) + records.ljust(12, b"\x00"))
 
 
+MOVITA_ALARM_QUERY: Final = checked(b"\xe1\x80\x03")
+
+
+@dataclass(frozen=True, slots=True)
+class MovitaAlarm:
+    hour: int
+    minute: int
+    days: int
+    wake: int
+
+    def encode(self) -> bytes:
+        return alarm_table(3, bytes((self.hour, self.minute, self.days, self.wake)))
+
+
+@dataclass(frozen=True, slots=True)
+class MovitaMassage:
+    timer: int
+    intensity: int
+    mode: int
+
+
+_MOVITA_INTENSITY: Final = {0: 0, 1: 1, 3: 2, 6: 3}
+
+
+class MovitaReplyDecoder:
+    """Decode the receive-side formats carried on Movita's K1 GATT link."""
+
+    def __init__(self) -> None:
+        self._carry = b""
+
+    def receive(self, chunk: bytes) -> MovitaAlarm | MovitaMassage | None:
+        if len(chunk) < 3:
+            return None
+        if len(chunk) == 20 and chunk[1:3] == b"\xfe\x16":
+            self._carry = chunk
+            return None
+        frame, self._carry = self._carry + chunk, b""
+        match frame[:3]:
+            case b"\xed\x80\x03" | b"\xa5\x0c\x0e" if len(frame) >= 7:
+                return MovitaAlarm(*frame[3:7])
+            case b"\xa5\x0b\x0e":
+                # The app passes the three header bytes into its massage callback.
+                return MovitaMassage(*frame[:3])
+            case b"\xed\xfe\x16" if len(frame) >= 15:
+                return MovitaMassage(
+                    frame[14] & 0x0F, _MOVITA_INTENSITY.get(frame[8], 0), frame[14] >> 4
+                )
+            case b"\xf4\xfe\x16" if len(frame) >= 22:
+                # The F4 classifier is selected by prefix. Its board ID is unproven.
+                ticks = int.from_bytes(frame[14:18], "little")
+                timer = (ticks + 59_999) // 60_000 if 0 < ticks <= 180_000 else 0
+                return MovitaMassage(timer, _MOVITA_INTENSITY.get(frame[12], 0), frame[21])
+        return None
+
+
 def ore_alarm_p1(
     now: datetime, *, enabled: bool, hour: int, minute: int, repeat: int, kind: int
 ) -> bytes:

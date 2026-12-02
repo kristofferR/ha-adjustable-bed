@@ -515,6 +515,12 @@ def plan_commands(controller: Any) -> list[Command]:
             alarm = AlarmRequest(enabled=enabled, hour=7, minute=30, weekdays=(0, 1, 2, 3, 4),
                                  wake_action=wake, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", alarm), True))
+    if controller._coordinator.bed_type == "movita":
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        alarm = AlarmRequest(enabled=True, hour=6, minute=30, weekdays=(0, 1, 2, 3, 4),
+                             wake_action="zero_g", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
+        plan.append(Command("set_alarm:weekdays", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "ronco_motion":
         from custom_components.adjustable_bed.alarm import AlarmRequest
         for enabled, wake_action in ((True, "zero_g"), (True, "anti_snore"), (True, "memory_1"), (False, "none")):
@@ -1742,7 +1748,8 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "movita":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="4",
                         entry_data={"motor_count": 4, "disable_angle_sensing": True,
-                                    "motor_pulse_count": 1})
+                                    "motor_pulse_count": 1},
+                        replies={"write:e180039b": "a50c0e061ebe0d"})
     if bed_type == "dynasty_base_a":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="40",
                         layout_id="dynasty_base_a:p1",
@@ -3372,7 +3379,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
-    if scenario.bed_type in {"konfurt", "roewa"} or (scenario.bed_type == "solace" and scenario.protocol_variant == "flexirest"):
+    if scenario.bed_type in {"konfurt", "movita", "roewa"} or (scenario.bed_type == "solace" and scenario.protocol_variant == "flexirest"):
         # New profile gates are driven by its scripted notifications, not by
         # invented initial state. Keep all pre-existing scenarios unchanged.
         from custom_components.adjustable_bed.controller_state import StateUpdate
@@ -3518,7 +3525,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 await startup_task
         if controller._coordinator.bed_type == "richmat_classic_apps" and getattr(controller, "app", None) == "maxprime":
             await controller.async_after_connect(SimpleNamespace(is_current=lambda: True))
-        if controller._coordinator.bed_type in {"komfyd", "comfyds", "suta", "ai_bed"}:
+        if controller._coordinator.bed_type in {"komfyd", "comfyds", "suta", "ai_bed", "movita"}:
             await controller.async_after_connect(None)
         if controller._coordinator.bed_type == "solace" and controller.profile.key in ("sophie", "flexirest"):
             session = SimpleNamespace(is_current=lambda: True)

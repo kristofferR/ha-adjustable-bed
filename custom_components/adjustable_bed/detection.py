@@ -1585,15 +1585,40 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     needs a name, which the non-bed exclusions have checked, and is uncertain.
     A configured bed's route is reviewed with detect_bed_type_detailed().
     """
+    from .profiles.movita import NAME_PREFIXES as MOVITA_NAMES
+
     # The SmartBed app's headboards. Only a new setup is offered them, so a bed
     # already set up on another route is not asked to change.
     if (service_info.name or "").startswith(("Headboard126", "Headboard265")):
         return DetectionResult("smartbed", 0.9, ["name:smartbed_headboard"])
     first = first_pass(service_info)
     result = _detect_with_first_pass(service_info, first)
+    shared_okin_ffe = result.bed_type == BED_TYPE_OKIN_FFE and "uuid:ffe5" in result.signals
+    movita_candidate = (
+        (result.confidence < 0.8 or shared_okin_ffe)
+        and any(
+            isinstance(name, str) and name.lower().startswith(MOVITA_NAMES)
+            for name in (
+                service_info.name,
+                getattr(getattr(service_info, "device", None), "name", None),
+                advertised_local_name(service_info),
+            )
+        )
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    )
+    if movita_candidate:
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_MOVITA, 0.3, result.signals)
+        else:
+            if shared_okin_ffe:
+                result.confidence = 0.5
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_MOVITA,
+            ]))
+        result.signals.append("hint:movita_app_candidate")
     service_uuids = [str(uuid).lower() for uuid in service_info.service_uuids or ()]
     if result.bed_type is not None and _rests_on_shared_service(service_uuids, first, result):
-        if is_mac_like_name(service_info.name):
+        if is_mac_like_name(service_info.name) and not movita_candidate:
             calma_dot = "manufacturer:calma_dot" in result.signals
             if "app_hint:ergobed" in result.signals:
                 return DetectionResult(

@@ -24,6 +24,7 @@ Home Assistant actually takes.
 from __future__ import annotations
 
 import logging
+import sys
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, TypeGuard
@@ -513,7 +514,17 @@ def is_esphome_proxy_path(path: ConnectionPath | None) -> TypeGuard[ConnectionPa
     )
 
 
-async def async_clear_proxy_gatt_cache(client: Any, path: ConnectionPath | None) -> bool:
+def client_uses_esphome_proxy(client: Any) -> bool:
+    """Identify the connected backend before its scanner entry is registered."""
+    # A live ESPHome backend has already loaded this optional module.
+    module = sys.modules.get("bleak_esphome.backend.client")
+    backend_class = getattr(module, "ESPHomeClient", None)
+    return backend_class is not None and isinstance(getattr(client, "_backend", None), backend_class)
+
+
+async def async_clear_proxy_gatt_cache(
+    client: Any, path: ConnectionPath | None, *, require_device_clear: bool = False,
+) -> bool:
     """Drop the cached GATT table of a bed reached through an ESPHome proxy.
 
     The proxy keeps a bonded device's table in flash, Home Assistant keeps
@@ -523,19 +534,33 @@ async def async_clear_proxy_gatt_cache(client: Any, path: ConnectionPath | None)
     bond (issue #660). Clearing needs the live link; the next connection
     rediscovers. Limited to ESPHome because Home Assistant's wrapper falls back
     to BlueZ ``RemoveDevice`` for other backends, which deletes a host bond.
+
+    Set ``require_device_clear`` when a host-only clear cannot verify fresh roles.
     """
-    if not is_esphome_proxy_path(path) or not getattr(client, "is_connected", False):
+    if not getattr(client, "is_connected", False):
         return False
+    if require_device_clear:
+        if not client_uses_esphome_proxy(client):
+            return False
+        from aioesphomeapi.model import BluetoothProxyFeature
+
+        flags = getattr(getattr(client, "_backend", None), "_feature_flags", None)
+        if not isinstance(flags, int) or not flags & BluetoothProxyFeature.CACHE_CLEARING:
+            # Older clients report success after clearing only their host cache.
+            return False
+    elif not is_esphome_proxy_path(path):
+        return False
+    route = path.display_name if path is not None else client_source(client)
     try:
         cleared = bool(await client.clear_cache())
     except Exception:
-        _LOGGER.debug("Could not clear the proxy GATT cache via %s", path.source, exc_info=True)
+        _LOGGER.debug("Could not clear the proxy GATT cache via %s", route, exc_info=True)
         return False
     if cleared:
         _LOGGER.warning(
             "Cleared the cached GATT services for this bed on %s; "
             "the next connection rediscovers them",
-            path.display_name,
+            route,
         )
     return cleared
 

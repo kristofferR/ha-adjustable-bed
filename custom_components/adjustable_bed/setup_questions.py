@@ -3845,7 +3845,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, _movita_choices),),
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
-            CONF_HAS_MASSAGE: False,
+            CONF_HAS_MASSAGE: True,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
