@@ -269,8 +269,9 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
         # Every release writes the all-zero STOP, so axes share one resource.
         return tuple(replace(spec, scheduler_resource="*") for spec in super().motor_control_specs)
 
+    # ProfileExecution only reads profile; this controller derives it.
     @property
-    def profile(self) -> OkinNFrameProfile:
+    def profile(self) -> OkinNFrameProfile:  # ty: ignore[incompatible-property-override]
         """The name-selected protocol's profile: its masks, write mode and timing."""
         return SIMMONS_PROFILES[self._protocol]
 

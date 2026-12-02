@@ -146,7 +146,7 @@ def make_controller(
 
 
 async def connected(name: str = "OKIN-123456", **kwargs: object) -> AdjustableLumbarController:
-    controller = make_controller(name, **kwargs)  # type: ignore[arg-type]
+    controller = make_controller(name, **kwargs)
     await controller.async_discover_capabilities()
     return controller
 

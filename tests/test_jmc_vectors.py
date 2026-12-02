@@ -146,7 +146,7 @@ def test_frame_is_built_from_its_inputs(frame: bytes, expected: str) -> None:
 
 def test_motion_rejects_a_non_boolean_axis() -> None:
     with pytest.raises(ValueError, match="boolean"):
-        jmc.motion(1, None)  # type: ignore[arg-type]
+        jmc.motion(1, None)
 
 
 def test_goto_needs_four_position_bytes() -> None:

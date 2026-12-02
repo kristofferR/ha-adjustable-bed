@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from copy import copy
@@ -133,7 +133,7 @@ class SupportLogBuffer(logging.Handler):
             self.release()
 
     @contextmanager
-    def capture_pairing(self, address: str) -> Iterator[None]:
+    def capture_pairing(self, address: str) -> Generator[None]:
         """Keep a bounded, sanitized attempt trace for the next support bundle."""
         address = address.upper()
         entries: deque[dict[str, str]] = deque(maxlen=MAX_PAIRING_LOG_ENTRIES)
@@ -171,7 +171,7 @@ class SupportLogBuffer(logging.Handler):
                 self.release()
 
     @contextmanager
-    def capture_debug(self) -> Iterator[None]:
+    def capture_debug(self) -> Generator[None]:
         """Temporarily enable debug logs, sharing ownership across captures."""
         if self._captures == 0:
             for name in _LOGGER_NAMES:

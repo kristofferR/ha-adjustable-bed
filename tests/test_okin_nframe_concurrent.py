@@ -68,7 +68,7 @@ async def make_runtime(hass: HomeAssistant) -> AsyncIterator[Callable[[str], Run
             entry.add_to_hass(hass)
             coordinator = AdjustableBedCoordinator(hass, entry)
             frames: list[str] = []
-            coordinator._client = _client(frames)  # type: ignore[assignment]
+            coordinator._client = _client(frames)
             coordinator._controller = LeggettOkinController(coordinator, app_profile=app_profile)
             hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
             stack.enter_context(

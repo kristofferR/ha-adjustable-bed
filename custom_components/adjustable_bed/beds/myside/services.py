@@ -1,5 +1,7 @@
 """Validated My Side repeat alarms and bed-side sleep-name query."""
 
+from typing import TypedDict
+
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
@@ -8,6 +10,14 @@ from ...const import DOMAIN
 from ...errors import invalid
 from ...import_executor import async_import_modules
 from ...profiles.myside import ALARM_MODES
+
+
+class _AlarmOptions(TypedDict):
+    alarm_id: int
+    hour: int
+    minute: int
+    mode: str
+    weekdays: tuple[int, ...]
 
 
 def register_services(hass: HomeAssistant) -> None:
@@ -28,7 +38,7 @@ def register_services(hass: HomeAssistant) -> None:
         from .controller import AlarmAdmission, MySideController
 
         data = call.data
-        options = {
+        options: _AlarmOptions = {
             "alarm_id": data["alarm_id"],
             "hour": data["hour"],
             "minute": data["minute"],

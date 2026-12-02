@@ -2872,7 +2872,7 @@ class TestPairBedsConversion:
         assert not await coord.async_connect()
         coord.finish_pairing_transfer()
         connect_attempts = AsyncMock(return_value=True)
-        coord._async_connect_attempts_locked = connect_attempts  # type: ignore[method-assign]
+        coord._async_connect_attempts_locked = connect_attempts
         assert await coord.async_connect()
         connect_attempts.assert_awaited_once_with(True)
         # ...but the original entry is still present (released, not removed).
@@ -2991,8 +2991,8 @@ class TestPairBedsConversion:
         single.add_to_hass(hass)
         coord = AdjustableBedCoordinator(hass, single)
         coord._client = MagicMock(is_connected=True)
-        coord.async_release_for_pairing_transfer = AsyncMock(return_value=True)  # type: ignore[method-assign]
-        coord.finish_pairing_transfer = MagicMock()  # type: ignore[method-assign]
+        coord.async_release_for_pairing_transfer = AsyncMock(return_value=True)
+        coord.finish_pairing_transfer = MagicMock()
         hass.data.setdefault(DOMAIN, {})[single.entry_id] = coord
         pair_data = build_pair_entry_data(
             {CONF_ADDRESS: LEFT_ADDR, CONF_BED_TYPE: BED_TYPE_OCTO},
@@ -3428,10 +3428,10 @@ class TestSideServiceRouting:
             await child.async_prime_offline_controller()
             assert child.capability_controller is not None
             # Spy on the preflight's connect path (idle reconnect).
-            child.async_ensure_connected = AsyncMock(return_value=True)  # type: ignore[method-assign]
+            child.async_ensure_connected = AsyncMock(return_value=True)
         coordinator = PairedBedCoordinator(hass, entry, children)
         # Skip the real fan-out (Phase 2 execution) — we're asserting on preflight.
-        coordinator.async_execute_controller_command = AsyncMock()  # type: ignore[method-assign]
+        coordinator.async_execute_controller_command = AsyncMock()
         hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
         _async_ensure_paired_device_registry(hass, entry, coordinator)
         await async_register_services(hass)
@@ -3512,9 +3512,9 @@ class TestSideServiceRouting:
         children = _build_paired_children(hass, entry)
         for child in children.values():
             await child.async_prime_offline_controller()
-            child.async_ensure_connected = AsyncMock(return_value=True)  # type: ignore[method-assign]
+            child.async_ensure_connected = AsyncMock(return_value=True)
         coordinator = PairedBedCoordinator(hass, entry, children)
-        coordinator.async_execute_controller_command = AsyncMock()  # type: ignore[method-assign]
+        coordinator.async_execute_controller_command = AsyncMock()
         hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
         _async_ensure_paired_device_registry(hass, entry, coordinator)
         await async_register_services(hass)

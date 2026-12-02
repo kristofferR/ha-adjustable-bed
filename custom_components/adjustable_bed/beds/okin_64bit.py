@@ -240,8 +240,9 @@ class Okin64BitController(ProfileExecution[OkinNFrameProfile], BedController):
     def supports_massage_mode_step_control(self) -> bool:
         return "wave_mode" in self.profile.keys
 
+    # ProfileExecution only reads profile; this controller derives it.
     @property
-    def profile(self) -> OkinNFrameProfile:
+    def profile(self) -> OkinNFrameProfile:  # ty: ignore[incompatible-property-override]
         """The variant's profile: its words and write mode."""
         return self._profile
 

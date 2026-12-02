@@ -157,7 +157,7 @@ def _shown(entity: Entity, domain: str, strings: Mapping[str, Any]) -> ShownEnti
         unique_id=entity.unique_id,
         translation_key=entity.translation_key,
         name=_shown_name(entity, domain, strings),
-        card=tuple(sorted(entity._card.attributes.items())),  # type: ignore[attr-defined]
+        card=tuple(sorted(entity._card.attributes.items())),
         enabled=entity.entity_registry_enabled_default,
         requires_confirmation=bool(attributes.get("requires_confirmation")),
         held="held_control" in attributes,
@@ -175,7 +175,7 @@ def _devices(controllers: list[BedController]) -> Iterator[Device]:
         entities = tuple(
             _shown(entity, domain, strings)
             for domain, build in _PLATFORMS.items()
-            for entity in build(hass, runtime)  # type: ignore[arg-type]
+            for entity in build(hass, runtime)
         )
         signature = (runtime.bed_type, entities)
         if signature not in seen:

@@ -116,8 +116,8 @@ async def test_public_hold_interrupts_accessory_peer_and_clears_progress(
         del response
         peer_writes.append(bytes(data))
 
-    source.client.write_gatt_char = source_writer  # type: ignore[method-assign]
-    peer.client.write_gatt_char = peer_writer  # type: ignore[method-assign]
+    source.client.write_gatt_char = source_writer
+    peer.client.write_gatt_char = peer_writer
     device = dr.async_get(hass).async_get_or_create_from_info(
         config_entry_id=source.entry.entry_id, device_info=source.device_info
     )
@@ -424,8 +424,8 @@ def test_advanced_alarm_first_record_uses_accepted_630_time(profile: str) -> Non
     payload[3:14] = bytes((127, 0, 1, 4, 99, 3, 2, 6, 30, 0, 1))
     payload[14:25] = bytes((1, 6, 7, 6, 0, 0, 3, 7, 45, 0, 0))
     state = parse_notification(bytes(payload), profile=profile, dialect="legacy")
-    assert state["alarm_0_details"]["hour"] == 6  # type: ignore[index]
-    assert state["alarm_0_details"]["minute"] == 30  # type: ignore[index]
+    assert state["alarm_0_details"]["hour"] == 6
+    assert state["alarm_0_details"]["minute"] == 30
 
 
 async def test_cb25_alarm_entities_and_records_are_not_gated_by_outbound_dialect(
@@ -502,7 +502,7 @@ async def test_m1x12_elevate_hold_cannot_write_after_owned_session_disconnect(
         del response
         replacement_writes.append(bytes(data))
 
-    replacement.write_gatt_char = replacement_writer  # type: ignore[method-assign]
+    replacement.write_gatt_char = replacement_writer
     source._client = replacement
     replacement_controller = StarElevateM1X12Controller(source)
     replacement_controller._initialized = True
@@ -544,7 +544,7 @@ async def test_m1x12_elevate_hold_skips_sender_ticks_elapsed_during_slow_write(
             if len(starts) == 3:
                 source.cancel_command.set()
 
-    source.client.write_gatt_char = slow_write  # type: ignore[method-assign]
+    source.client.write_gatt_char = slow_write
     monkeypatch.setattr(
         module,
         "asyncio",

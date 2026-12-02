@@ -6,7 +6,7 @@ import asyncio
 import logging
 import sys
 from collections.abc import Callable
-from typing import Final, cast
+from typing import Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -87,7 +87,7 @@ async def async_read_vmat_dis(
         raw = await cancellable(client.read_gatt_char(vmat_characteristic(client, uuid, "read")), cancel_event)
         values[field] = codec.decode_text(bytes(raw))
         if progress is not None:
-            progress(cast(VibradormAppMetadataProgress, {field: values[field]}))
+            progress({field: values[field]})
     return VibradormAppMetadata(values["model"], values["firmware"], values["software"])
 
 
@@ -137,7 +137,7 @@ async def async_prepare_vmat_pairing(
                         pass  # Missing replies do not create an acknowledgment.
                     else:
                         if metadata_progress is not None:
-                            metadata_progress(cast(VibradormAppMetadataProgress, {field: value}))
+                            metadata_progress({field: value})
                         if field == "main_firmware_article":
                             article = value
                 finally:

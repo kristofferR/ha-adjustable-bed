@@ -104,7 +104,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
         self._layout: Layout = cast(Layout, layout)
         self._transport_choice = transport
         self._transport_id: TransportChoice | None = (
-            None if transport == "auto" else cast(TransportChoice, transport)
+            None if transport == "auto" else transport
         )
         self._has_light = has_light
         self._has_massage = has_massage and command_family in app.massage_families
@@ -449,7 +449,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
         if axis not in self._axes:
             raise ValueError("Motor axis is absent from the selected layout")
         packet = profiles.motion_command(
-            self.profile, self._family, self._layout, cast("Axis", axis), up
+            self.profile, self._family, self._layout, axis, up
         )
         if self._coordinator.cancel_command.is_set():
             return
@@ -629,7 +629,7 @@ class LogicdataAppController(ProfileExecution[LogicdataProfile], BedController):
             tuple(day in weekdays for day in range(7)),
             hour,
             minute,
-            cast(profiles.Wake, preset),
+            preset,
             head_level,
             foot_level,
         )

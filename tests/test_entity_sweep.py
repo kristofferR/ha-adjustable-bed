@@ -124,7 +124,7 @@ def _entry(hass: HomeAssistant, **data: Any) -> MockConfigEntry:
 
 def _coordinator(hass: HomeAssistant, entry: MockConfigEntry, controller: object) -> AdjustableBedCoordinator:
     coordinator = AdjustableBedCoordinator(hass, entry)
-    coordinator._controller = controller  # type: ignore[assignment]
+    coordinator._controller = controller
     return coordinator
 
 
@@ -505,7 +505,7 @@ def _pair(
     entry = _paired_entry(hass)
     children = _build_paired_children(hass, entry)
     for side, child in children.items():
-        child._controller = controllers.get(side)  # type: ignore[assignment]
+        child._controller = controllers.get(side)
     present = {side: child for side, child in children.items() if side in controllers}
     return entry, PairedBedCoordinator(hass, entry, present)
 

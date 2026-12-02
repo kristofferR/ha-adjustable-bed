@@ -51,12 +51,14 @@ class _Link:
 class AskonaController(KeesonController):
     """Use shared family actions only where the frozen app proves equivalence."""
 
+    profile: app.AskonaProfile
+
     def __init__(self, coordinator: AdjustableBedCoordinator, model: str) -> None:
         if model not in app.PROFILES:
             raise invalid("askona_model_required")
         super().__init__(coordinator, char_uuid=app.WRITE_UUID)
         self.model = model
-        self.profile: app.AskonaProfile = app.PROFILES[model]
+        self.profile = app.PROFILES[model]
         self._link: _Link | None = None
         self._subscribed: _Link | None = None
         self._subscription_token: object | None = None

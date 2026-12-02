@@ -16,7 +16,10 @@ class MuuegmProfile(DreamSenseProfile):
 
 
 PROFILES: Final = {
-    key: MuuegmProfile(**{**row, "controls": tuple(Action(**a) for a in row["controls"])})
+    key: MuuegmProfile(
+        **{k: v for k, v in row.items() if k != "controls"},
+        controls=tuple(Action(**a) for a in row["controls"]),
+    )
     for key, row in json.loads(Path(__file__).with_suffix(".json").read_text()).items()
 }
 CHOICES: Final = {key: key for key in PROFILES}

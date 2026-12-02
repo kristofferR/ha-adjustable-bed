@@ -54,7 +54,7 @@ class ControllerState(dict[str, object]):
     def get[T, D](self, key: StateKey[T], default: D, /) -> T | D: ...
     @overload
     def get(self, key: str, default: object = None, /) -> object: ...
-    def get(self, key: str, default: object = None, /) -> object:  # pyright: ignore[reportIncompatibleMethodOverride]
+    def get(self, key: str, default: object = None, /) -> object:  # ty: ignore[incompatible-method-override]
         return super().get(key, default)
 
     @overload

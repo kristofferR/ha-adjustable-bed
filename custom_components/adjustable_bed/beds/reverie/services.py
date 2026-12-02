@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -198,7 +198,7 @@ def _reverie_comfort_physical_targets(
 @contextlib.asynccontextmanager
 async def _reverie_comfort_pair_lanes(
     targets: list[_ReverieComfortPhysicalTarget],
-) -> AsyncIterator[None]:
+) -> AsyncGenerator[None]:
     """Acquire paired side lanes in stable order around reservation and commit."""
     grouped: dict[PairedBedCoordinator, list[tuple[str, BedChild]]] = {}
     for target in targets:

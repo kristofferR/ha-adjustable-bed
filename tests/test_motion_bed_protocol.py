@@ -159,7 +159,7 @@ def test_literal_catalogue_is_complete_and_immutable() -> None:
     assert len(protocol.SOURCE_COMMANDS) == 714
     assert set(protocol.SOURCE_COMMANDS) == set(_FIXTURE["literal_commands"])
     with pytest.raises(TypeError):
-        protocol.SOURCE_COMMANDS["injected"] = b""  # type: ignore[index]
+        protocol.SOURCE_COMMANDS["injected"] = b""
 
 
 def test_checksums_preserve_minimal_width_and_full_crc_header() -> None:

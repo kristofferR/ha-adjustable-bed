@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from typing import Any
 from unittest.mock import patch
@@ -24,7 +24,7 @@ COORDINATOR_MODULES = (
 
 
 @contextmanager
-def patch_coordinator_global(name: str, *args: Any, **kwargs: Any) -> Iterator[Any]:
+def patch_coordinator_global(name: str, *args: Any, **kwargs: Any) -> Generator[Any]:
     """Patch ``name`` in every coordinator module that binds it, with one mock.
 
     Each module resolves its own binding, so one mock must replace all of them

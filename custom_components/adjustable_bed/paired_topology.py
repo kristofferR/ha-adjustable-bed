@@ -27,12 +27,12 @@ import contextlib
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import (
-    AsyncIterator,
+    AsyncGenerator,
     Awaitable,
     Callable,
     Collection,
     Coroutine,
-    Iterator,
+    Generator,
     Mapping,
 )
 from dataclasses import dataclass
@@ -268,7 +268,7 @@ def manual_disconnect_would_strand(child: BedChild) -> bool:
 
 
 @contextlib.contextmanager
-def hold_command_connections(targets: Collection[PairTarget]) -> Iterator[None]:
+def hold_command_connections(targets: Collection[PairTarget]) -> Generator[None]:
     """Keep early-finishing sides available through combined action cleanup."""
     with contextlib.ExitStack() as stack:
         for _, child in targets:
@@ -555,7 +555,7 @@ class _SideLaneTopology(PairTopology):
         )
 
     @contextlib.asynccontextmanager
-    async def locked_target_sides(self, targets: Collection[PairTarget]) -> AsyncIterator[None]:
+    async def locked_target_sides(self, targets: Collection[PairTarget]) -> AsyncGenerator[None]:
         """Lock selected physical side lanes in stable order."""
         target_by_side = dict(targets)
         async with contextlib.AsyncExitStack() as stack:

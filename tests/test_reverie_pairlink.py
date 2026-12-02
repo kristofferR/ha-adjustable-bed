@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable, Coroutine
 from contextlib import nullcontext
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -382,8 +383,8 @@ async def test_clock_query_is_one_shot_and_rearmed_only_by_source_response() -> 
     assert fake_loop.calls[-1].delay == 5
     assert runtime.joined
 
-    current_status_timer = controller._status_sync_timer
-    current_clock_timer = controller._clock_sync_timer
+    current_status_timer = cast(_ScheduledCall, controller._status_sync_timer)
+    current_clock_timer = cast(_ScheduledCall, controller._clock_sync_timer)
     assert current_status_timer is not None
     assert current_clock_timer is not None
     await controller.stop_notify()
@@ -738,11 +739,11 @@ async def test_pairlink_raw_integer_setters_reject_non_integer_values(invalid: o
     controller.async_send_payload = AsyncMock()
 
     with pytest.raises(ValueError):
-        await controller.set_motor_position("back", invalid)  # type: ignore[arg-type]
+        await controller.set_motor_position("back", invalid)
     with pytest.raises(ValueError):
-        await controller.set_light_level(invalid)  # type: ignore[arg-type]
+        await controller.set_light_level(invalid)
     with pytest.raises(ValueError):
-        await controller.set_light_color((1, invalid, 3))  # type: ignore[arg-type]
+        await controller.set_light_color((1, invalid, 3))
 
     controller.async_send_payload.assert_not_awaited()
 

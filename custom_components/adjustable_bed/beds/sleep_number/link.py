@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -84,7 +84,7 @@ class SleepIQLink:
         return link
 
     @contextmanager
-    def operation(self, controller: BedController, profile: object) -> Iterator[Link]:
+    def operation(self, controller: BedController, profile: object) -> Generator[Link]:
         """Keep every query, control and cleanup of an operation on its original link."""
         link = self.capture(controller, profile)
         token = self._operation.set(self._operation.get() or _Operation(link))

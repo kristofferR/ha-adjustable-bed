@@ -125,7 +125,7 @@ def _controller(bed_type: str, coordinator: AdjustableBedCoordinator) -> BedCont
         sequence=LimossRemoteSequence(),
     )
     # The live receiver session is ready; preflight only re-queries it.
-    remote.start_notify = AsyncMock()  # type: ignore[method-assign]
+    remote.start_notify = AsyncMock()
     return remote
 
 
@@ -212,7 +212,7 @@ async def _started(bed: Bed) -> None:
 
 
 def _tick_s(bed: Bed) -> float:
-    profile = bed.controller.profile  # type: ignore[attr-defined]
+    profile = bed.controller.profile
     return profile.tick_ms / 1000
 
 

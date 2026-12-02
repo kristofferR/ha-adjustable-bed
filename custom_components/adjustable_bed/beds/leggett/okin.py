@@ -19,7 +19,7 @@ import contextlib
 import logging
 from collections.abc import Callable
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
@@ -47,6 +47,7 @@ from ...profiles.okin_nframe import (
     LEGGETT_REFRESH_MS,
     LEGGETT_STORE_HOLD_MS,
     USERIES_SLEEP_MINUTES,
+    LeggettKey,
     OkinNFrameProfile,
     leggett_alarm,
     leggett_sleep_timer,
@@ -107,7 +108,7 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
         super().__init__(coordinator)
         if app_profile not in LEGGETT_PROFILES:
             raise ValueError(f"Unknown Leggett app profile: {app_profile}")
-        self.profile = LEGGETT_PROFILES[app_profile]  # type: ignore[index]
+        self.profile = LEGGETT_PROFILES[cast(LeggettKey, app_profile)]
         self._app_profile = self.profile.key
         self._device_information: dict[str, str] = {}
         self._device_information_read: set[str] = set()

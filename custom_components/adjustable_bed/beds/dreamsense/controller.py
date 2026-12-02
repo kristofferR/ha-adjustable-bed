@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
@@ -207,7 +207,7 @@ class DreamSenseController(BedController):
         return int(side == SIDE_RIGHT)
 
     @contextmanager
-    def _transaction(self, startup: Session | None = None) -> Iterator[Session]:
+    def _transaction(self, startup: Session | None = None) -> Generator[Session]:
         token = _SCOPE.set((self, startup or self._live()))
         try:
             yield self._live()
@@ -246,7 +246,7 @@ class DreamSenseController(BedController):
     @contextmanager
     def sent_state(
         self, *updates: StateUpdate, is_current: Callable[[], bool] | None = None
-    ) -> Iterator[None]:
+    ) -> Generator[None]:
         session = self._live()
 
         def show(delivery: Delivery) -> None:
@@ -426,7 +426,7 @@ class DreamSenseController(BedController):
             raise
 
     def _notification(
-        self, session: Session, _sender: BleakGATTCharacteristic, data: bytearray
+        self, session: Session, _sender: BleakGATTCharacteristic, data: bytearray, /
     ) -> None:
         if not self._current(session):
             return

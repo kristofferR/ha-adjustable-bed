@@ -184,7 +184,7 @@ class AdjustaMattressController(
                 or parts[1] not in tuple(map(str, range(7)))
             ):
                 raise ValueError("Choose an AdjustaMattress model and layout")
-            self.model = cast(Model, parts[0])
+            self.model = parts[0]
             self.layout = int(parts[1])
         self.state = State()
         self._sleep_status = asyncio.Event()
@@ -199,8 +199,9 @@ class AdjustaMattressController(
             Preferences,
         )
 
+    # ProfileExecution only reads profile; this controller derives it.
     @property
-    def profile(self) -> keeson_profiles.KeesonProfile | None:
+    def profile(self) -> keeson_profiles.KeesonProfile | None:  # ty: ignore[incompatible-property-override]
         """The Keeson profile of models P1 and P2; P3 and P4 send Okin N-frames."""
         return {
             "P1": keeson_profiles.ADJUSTAMATTRESS,

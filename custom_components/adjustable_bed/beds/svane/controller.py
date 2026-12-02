@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -131,7 +131,7 @@ class SvaneHoldAdmission:
         return current > self.release_epochs[index]
 
     @contextmanager
-    def activate(self, controller: BedController) -> Iterator[None]:
+    def activate(self, controller: BedController) -> Generator[None]:
         if not isinstance(controller, SvaneController) or controller.session is not self.session:
             raise ValueError("Svane physical session changed before held command admission")
         token = _hold_admission.set(self)

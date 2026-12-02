@@ -13,7 +13,7 @@ class InstantComfortProfile(PersonalComfortProfile):
     """The Instant Comfort app's route, separate from Personal Comfort settings."""
 
 
-MODELS: Final = {
+MODELS: Final[dict[str, str]] = {
     key.lower(): key for key in ("PF2", "PF3", "PF4", "PF42", "PFE", "PFD", "PFB", "PFA", "Other")
 }
 ROUTES: Final = {

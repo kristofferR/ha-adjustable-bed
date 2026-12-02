@@ -314,4 +314,4 @@ async def async_get_config_entry_diagnostics(
     data["reachability"] = connection_reachability(hass, coordinator.address) if coordinator else None
 
     # Redact sensitive data (partial MAC redaction - keeps OUI for debugging)
-    return redact_data(data, ergo_wellness_ids=configured_ergo_wellness_ids(hass))  # type: ignore[no-any-return]
+    return redact_data(data, ergo_wellness_ids=configured_ergo_wellness_ids(hass))

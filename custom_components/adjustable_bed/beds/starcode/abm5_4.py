@@ -140,8 +140,9 @@ def _state_key(field: str) -> AnyStateKey:
 class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], BedController):
     """C builds/parses, D selects roles/write mode, U consumes state/releases."""
 
+    # ProfileExecution only reads profile; this controller derives it.
     @property
-    def profile(self) -> OkinNFrameProfile | None:
+    def profile(self) -> OkinNFrameProfile | None:  # ty: ignore[incompatible-property-override]
         """The command selector's key profile; ``None`` for BOX25_STAR's StarCode."""
         return STARCODE_ABM5_4_PROFILES.get(self.command_selector)
 

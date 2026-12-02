@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from time import monotonic
@@ -217,7 +217,7 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
     @contextmanager
     def _sent(
         self, *updates: StateUpdate, commit: Callable[[], None] | None = None
-    ) -> Iterator[None]:
+    ) -> Generator[None]:
         link = self._live()
 
         def committed(delivery: Delivery) -> None:

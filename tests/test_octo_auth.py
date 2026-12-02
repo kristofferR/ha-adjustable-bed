@@ -66,7 +66,7 @@ def virtual_setup_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     ) -> _WaitResult:
         if isinstance(awaitable, asyncio.Future):
             if awaitable.done():
-                return cast(_WaitResult, awaitable.result())
+                return awaitable.result()
             raise TimeoutError
 
         frame = getattr(awaitable, "cr_frame", None)

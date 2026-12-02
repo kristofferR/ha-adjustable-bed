@@ -76,7 +76,7 @@ class Bed:
         self.hass = hass
         self.writes: list[tuple[int, str]] = []
         self.coordinator = AdjustableBedCoordinator(hass, entry)
-        self.coordinator._client = self._client()  # type: ignore[assignment]
+        self.coordinator._client = self._client()
         self.controller = CustomaticController(self.coordinator, profile=profile)
         self.coordinator._controller = self.controller
         hass.data.setdefault(DOMAIN, {})[entry.entry_id] = self.coordinator
@@ -183,7 +183,7 @@ def _members(*held: str) -> tuple[StreamMember, ...]:
 @pytest.mark.parametrize("profile", sorted(CUSTOMATIC_PROFILES))
 def test_every_composed_mask_is_the_apps(profile: str) -> None:
     """A composed tick is the app's shared OR mask: frozen literal or exact builder."""
-    controller = CustomaticController(SimpleNamespace(), profile=profile)  # type: ignore[arg-type]
+    controller = CustomaticController(SimpleNamespace(), profile=profile)
     axes = controller.simultaneous_movement_axes
     assert controller.execution.concurrent == {f"motor:{axis}" for axis in axes}
     frozen = FROZEN_FRAMES[profile]

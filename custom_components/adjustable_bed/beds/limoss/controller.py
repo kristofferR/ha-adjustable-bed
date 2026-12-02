@@ -348,7 +348,8 @@ class LimossController(ProfileExecution[LimossProfile], BedController):
             codec.body(stop.opcode), repeat_count=stop.frames, cancel_event=asyncio.Event()
         )
 
-    async def _move_with_stop(self, opcode: int) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+    # BedController never calls this helper; only this family does, with its own command type.
+    async def _move_with_stop(self, opcode: int) -> None:  # ty: ignore[incompatible-method-override]
         """Send a hold-style movement command and then stop."""
         try:
             await self.write_command(

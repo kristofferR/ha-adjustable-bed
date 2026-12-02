@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, field
@@ -152,7 +152,7 @@ class Selection:
         self.check()
 
     @contextmanager
-    def scope(self) -> Iterator[None]:
+    def scope(self) -> Generator[None]:
         token = SELECTION.set(self)
         try:
             yield
@@ -161,7 +161,7 @@ class Selection:
             SELECTION.reset(token)
 
     @contextmanager
-    def bind_operation(self) -> Iterator[None]:
+    def bind_operation(self) -> Generator[None]:
         """Bind this admission in the actual scheduler worker, without retiring it."""
         token = SELECTION.set(self)
         try:
@@ -214,7 +214,9 @@ class Selection:
         current = {
             side: parent.pair_cancel_generation(side, batch.admission.resources) for side in before
         }
-        admitted = {side: (value[0] + 1,) for side, value in before.items()}
+        admitted: dict[str, tuple[int, ...]] = {
+            side: (value[0] + 1,) for side, value in before.items()
+        }
         if not batch.preemption_admitted and current == admitted and self._owned(batch):
             batch.preemption_admitted = True
         return current, admitted if batch.preemption_admitted else before

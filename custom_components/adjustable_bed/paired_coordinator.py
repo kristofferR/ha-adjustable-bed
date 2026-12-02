@@ -21,7 +21,14 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Coroutine, Mapping
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Collection,
+    Coroutine,
+    Mapping,
+)
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -213,7 +220,7 @@ class PairedBedCoordinator:
         return self._children.get(side)
 
     @contextlib.asynccontextmanager
-    async def async_capability_reload_guard(self) -> AsyncIterator[None]:
+    async def async_capability_reload_guard(self) -> AsyncGenerator[None]:
         """Wait for every side to become idle before reloading the pair."""
         targets = list(self._children.items())
         async with contextlib.AsyncExitStack() as stack:
@@ -815,7 +822,7 @@ class PairedBedCoordinator:
                 )
             )
 
-    def _on_child_connection_change(self, _connected: bool) -> None:
+    def _on_child_connection_change(self, _connected: bool, /) -> None:
         aggregate = self.is_connected
         for callback_fn in list(self._connection_state_callbacks):
             try:
@@ -1508,7 +1515,7 @@ class SingleAddressPairedCoordinator(PairedBedCoordinator):
         await self._single_inner.async_disconnect(reason)
 
     @contextlib.asynccontextmanager
-    async def async_transport_operation(self, operation: str) -> AsyncIterator[None]:
+    async def async_transport_operation(self, operation: str) -> AsyncGenerator[None]:
         """Hold the one physical link still for a whole transport operation.
 
         This surface keeps the entry's own address, so it is offered the bond

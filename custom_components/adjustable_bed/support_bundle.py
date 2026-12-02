@@ -254,7 +254,7 @@ async def generate_support_bundle(
                 {**log, "message": names.sub(lambda match: "*" * len(match.group(0)), log["message"])}
                 for log in report[section]
             ]
-    return redact_bundle(report, ergo_wellness_ids=configured_ergo_wellness_ids(hass))  # type: ignore[no-any-return]
+    return redact_bundle(report, ergo_wellness_ids=configured_ergo_wellness_ids(hass))
 
 
 def _advertised_names(data: Any) -> Iterator[str]:

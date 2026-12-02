@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -493,12 +494,11 @@ async def test_enabled_peer_with_same_time_or_mode_is_rejected(hour, minute, mod
     controller = make_controller()
     await controller.async_discover_capabilities()
     _known(controller, AlarmSlot(6, 0, 0, 0, False), AlarmSlot(8, 45, 132, 28, True))
-    with pytest.raises(ValueError, match="same alarm timing"):
+    with pytest.raises(ValueError, match=re.escape(PEER_CONFLICT_ERROR)):
         await controller.configure_simmons_alarm(
             slot=1, enabled=True, hour=hour, minute=minute, mode=mode, confirm_custom_mode=True
         )
     assert written(controller) == []
-    assert PEER_CONFLICT_ERROR
 
 
 def test_custom_mode_needs_confirmation_and_anti_snore_needs_regular_layout():

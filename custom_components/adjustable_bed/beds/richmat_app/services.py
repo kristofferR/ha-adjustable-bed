@@ -86,7 +86,11 @@ async def handle(call: ServiceCall) -> None:
     data = call.data
     s = data.get("sleep")
     schedule = (
-        BlanketSleep(**{**s, "days": tuple(s["days"]), "temperatures": tuple(s["temperatures"])})
+        BlanketSleep(
+            **{k: v for k, v in s.items() if k not in ("days", "temperatures")},
+            days=tuple(s["days"]),
+            temperatures=tuple(s["temperatures"]),
+        )
         if s is not None
         else None
     )

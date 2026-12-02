@@ -78,7 +78,7 @@ def test_a_family_route_is_named_by_its_family_row(detected, family):
     with patch(
         "custom_components.adjustable_bed.config_flow.detect_bed_type", return_value=detected
     ):
-        assert _family_name(object()) == family  # type: ignore[arg-type]
+        assert _family_name(object()) == family
 
 
 @pytest.mark.parametrize(

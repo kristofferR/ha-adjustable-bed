@@ -2388,7 +2388,9 @@ class LinakController(BedController):
     async def _held_preset(self, command: bytes | Callable[[], bytes]) -> None:
         """Hold a favorite-like command for at most 30 seconds after startup."""
         if self._uses_raw_references:
-            await self._carpe_move(command() if callable(command) else command, duration_ms=30_000)
+            await self._carpe_move(
+                command if isinstance(command, bytes) else command(), duration_ms=30_000
+            )
             return
         interval_ms = (
             LINAK_PERFORMANCE_HOLD_INTERVAL_MS
@@ -2397,7 +2399,7 @@ class LinakController(BedController):
         )
         repeat_count = max(1, LINAK_MEMORY_RECALL_DURATION_S * 1000 // interval_ms)
         await self._await_control_ready()
-        if callable(command):
+        if not isinstance(command, bytes):
             command = command()
         # Counting repeats alone adds every proxy acknowledgement to the hold
         # duration. The elapsed ceiling must still release the bed promptly.
@@ -2786,7 +2788,7 @@ class LinakController(BedController):
             if not self.supports_alarm:
                 raise NotImplementedError("Alarm programming is unavailable for this model")
             await self.set_automatic_drive(True)
-        if callable(seconds):
+        if not isinstance(seconds, int):
             seconds = seconds()
         for packet in (
             build_timer_event(seconds, alarm_steps),

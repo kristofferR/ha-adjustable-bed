@@ -340,7 +340,7 @@ class Ergomotion4Controller(AppController):
                 raise ValueError("This bed has no sides. Leave out the side")
             return p2_frame(mask)
         if self.command_side in ("left", "right"):
-            return codec.side_frame(mask & 0xFFFFFFFF, cast(codec.Side, self.command_side))
+            return codec.side_frame(mask & 0xFFFFFFFF, self.command_side)
         return codec.frame(mask & 0xFFFFFFFF)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:

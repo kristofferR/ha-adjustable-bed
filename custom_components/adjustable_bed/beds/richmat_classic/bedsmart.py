@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -144,7 +144,7 @@ class BedSmartController(Lp2Controller):
         self._restore_wire(state)
 
     @contextmanager
-    def _transaction(self, *, stop: bool = False) -> Iterator[Transport]:
+    def _transaction(self, *, stop: bool = False) -> Generator[Transport]:
         previous = _SCOPE.get()
         if previous is None:
             if self._scope is None:

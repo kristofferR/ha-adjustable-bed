@@ -68,7 +68,7 @@ class Case:
 
 def profiles_for(case: Case) -> dict[str, int]:
     if case.bed_type == BED_TYPE_LEGGETT_OKIN:
-        return dict(profiles.LEGGETT_PROFILES[case.profile].keys)  # type: ignore[index]
+        return dict(profiles.LEGGETT_PROFILES[case.profile].keys)
     return dict(profiles.CUSTOMATIC_PROFILES[case.profile].keys)
 
 
@@ -120,7 +120,7 @@ async def runtime(
     entry.add_to_hass(hass)
     coordinator = AdjustableBedCoordinator(hass, entry)
     frames: list[str] = []
-    coordinator._client = _client(frames)  # type: ignore[assignment]
+    coordinator._client = _client(frames)
     coordinator._controller = case.controller(coordinator)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await async_register_services(hass)

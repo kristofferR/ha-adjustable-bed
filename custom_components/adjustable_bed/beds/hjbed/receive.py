@@ -7,7 +7,7 @@ Desk/firmware-only leaves are not handled.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from typing import cast
+from typing import TypedDict
 
 from ...codec import richmat as codec
 
@@ -16,7 +16,15 @@ type Event = tuple[str, Value]
 type EventSink = Callable[[str, Value], None]
 
 
-STATIC = [
+class _StaticRow(TypedDict):
+    frame: str
+    line: int
+    event: str
+    logs: list[str]
+    checksum_valid: bool
+
+
+STATIC: list[_StaticRow] = [
     {
         "frame": "6e09010078",
         "line": 5244,
@@ -128,12 +136,14 @@ def parse_frame(
             return out
         if group == 10:
             if sel in range(1, 7):
-                emit("deviceCheckEvent", [sel, cast(list[Value], list(f))])
+                emit("deviceCheckEvent", [sel, list(f)])
             return out
         if group == 5:
             if sel == 1 and n >= 13:
-                data = f[12:-1] if n > 13 and (f[7] == 1 or (f[7] == 0 and f[10] == 255)) else []
-                bean = {
+                data: list[Value] = (
+                    list(f[12:-1]) if n > 13 and (f[7] == 1 or (f[7] == 0 and f[10] == 255)) else []
+                )
+                bean: dict[str, Value] = {
                     "number": f[6],
                     "kind": f[7],
                     "hour": f[8],
@@ -217,7 +227,7 @@ def parse_frame(
             if sel == 2 and n > 7:
                 emit("deviceGetOffBedStatusEvent", f[7] == 1)
             if sel == 3:
-                emit("deviceSleepAdvNameEvent", cast(list[Value], list(f[7:-1])))
+                emit("deviceSleepAdvNameEvent", list(f[7:-1]))
             if sel == 4 and n > 8 and f[7] == 1 and f[8] == 1:
                 emit("deviceCharacteristicsSubscriptionSnoreStopPlayMusicEvent")
             if sel == 5 and n > 7:
@@ -319,13 +329,8 @@ def parse_common(values: Sequence[int], _event_sink: EventSink | None = None) ->
     # Common handler has no generic integrity check.
     if n == 5:
         for row in STATIC:
-            raw = row.get("bytes", row.get("frame"))
-            if isinstance(raw, str):
-                raw = list(bytes.fromhex(raw))
-            if f == raw:
-                for e in row.get("events", [row.get("event")]):
-                    if e:
-                        emit(e)
+            if f == list(bytes.fromhex(row["frame"])):
+                emit(row["event"])
         if f[:2] == [0x6E, 0x90]:
             b, v = f[2:4]
             hi = b >> 4

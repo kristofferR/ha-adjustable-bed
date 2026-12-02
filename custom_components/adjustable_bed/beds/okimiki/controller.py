@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict
@@ -228,7 +228,7 @@ class OkimikiController(GoodVibeController):
         self._publish()
 
     @contextmanager
-    def _transaction(self, deadline: float | None = None) -> Iterator[Link]:
+    def _transaction(self, deadline: float | None = None) -> Generator[Link]:
         link = self._current_link()
         errors: list[BleakError] = []
         token = _SCOPE.set((self, link, deadline, errors))

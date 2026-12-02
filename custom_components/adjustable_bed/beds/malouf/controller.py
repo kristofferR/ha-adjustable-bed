@@ -557,7 +557,8 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
         """Build a nine-byte E6 frame through the Keeson codec (side byte ``00``)."""
         return keeson_profiles.encode(self.profile, command_value & 0xFFFFFFFF)
 
-    async def _move_with_stop(self, command_value: int) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+    # BedController never calls this helper; only this family does, with its own command type.
+    async def _move_with_stop(self, command_value: int) -> None:  # ty: ignore[incompatible-method-override]
         """Execute a movement command and always send STOP at the end."""
         command = self._build_command(command_value)
         async with self.releasing(

@@ -96,7 +96,7 @@ STARTUP_ACCELERATION_UP: Final = 0.0
 PROBE_DIRECTION_S: Final = 2.0
 SIDE_DIRECTION_S: Final = 5.0
 SIDE_GAP_S: Final = 0.5  # PP ja@4707a1 stores 500000 microseconds.
-LAYOUTS: Final = {
+LAYOUTS: Final[dict[str, tuple[Axis, ...]]] = {
     "back_legs": ("back", "legs"),
     "back_legs_head": ("back", "legs", "head"),
     "back_legs_feet": ("back", "legs", "feet"),

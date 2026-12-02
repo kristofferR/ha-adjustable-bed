@@ -123,8 +123,9 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         self._query_task: asyncio.Task[None] | None = None
         _LOGGER.debug("SolaceController initialized")
 
+    # ProfileExecution only reads profile; this controller derives it.
     @property
-    def profile(self) -> SolaceProfile:
+    def profile(self) -> SolaceProfile:  # ty: ignore[incompatible-property-override]
         """Return the profile for the latest observed BLE name."""
         return resolve_solace_profile(self._coordinator.ble_device_name)
 

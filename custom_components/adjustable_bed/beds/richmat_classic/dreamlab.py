@@ -186,7 +186,7 @@ class DreamlabController(SessionController):
         )
 
     def _notification(
-        self, session: Transport, _sender: BleakGATTCharacteristic, data: bytearray
+        self, session: Transport, _sender: BleakGATTCharacteristic, data: bytearray, /
     ) -> None:
         if (
             self._session is not session

@@ -68,7 +68,7 @@ def _held(profile: str, gesture: str) -> frozenset[str]:
 def _controller(profile: str) -> GoodVibeController:
     coordinator = _FactoryCoordinator()
     coordinator.address = "AA:BB:CC:DD:EE:16"
-    return GoodVibeController(coordinator, profile=profile)  # type: ignore[arg-type]
+    return GoodVibeController(coordinator, profile=profile)
 
 
 def _packet(control: str, side: int = 0, legacy: bool = False) -> bytes:

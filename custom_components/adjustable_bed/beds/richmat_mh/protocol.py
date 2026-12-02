@@ -367,7 +367,7 @@ class Classifier:
                            (RX_HEAD_MASSAGE, "MASSAGE"), (RX_HEAD_UBL_LOCK, "UBL_LOCK"),
                            (RX_HEAD_MEMORY_ARRIVAL, "MEMORY_ARRIVAL"), (RX_HEAD_ERROR, "ERROR")):
             if buf.startswith(prefix):
-                self.rx_type = rx  # type: ignore[assignment]
+                self.rx_type = rx
                 break
         else:
             if self.group == "revive" and buf.startswith(RX_STOP_MUSIC):

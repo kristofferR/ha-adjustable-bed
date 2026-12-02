@@ -275,7 +275,7 @@ class MotoMotionController(BedController):
             raise ValueError("Invalid MotoMotion binding")
         self._bind_code = bind
         side = state.get("side", "left")
-        if side not in ("left", "right"):
+        if not isinstance(side, str) or side not in ("left", "right"):
             raise ValueError("Invalid MotoMotion saved side")
         self._side = side if self.profile.sides else "left"
         selected_posture = state.get("posture", "upright")

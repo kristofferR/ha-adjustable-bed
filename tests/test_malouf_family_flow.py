@@ -234,10 +234,10 @@ def test_transport_check_matches_the_apps_own_selection(name, services, ok):
     data = {const.CONF_MALOUF_APP_PROFILE: "malouf", const.CONF_MALOUF_APP_MODEL: "S755"}
     client = gatt_client(*services)
     if ok:
-        require_app_transport(client, data, name)  # type: ignore[arg-type]
+        require_app_transport(client, data, name)
     else:
         with pytest.raises(ConnectionError):
-            require_app_transport(client, data, name)  # type: ignore[arg-type]
+            require_app_transport(client, data, name)
 
 
 RICHMAT_FRAMED = ("0000fee9-0000-1000-8000-00805f9b34fb", "d44bc439-abfd-45a2-b575-925416129600")

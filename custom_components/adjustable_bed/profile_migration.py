@@ -23,7 +23,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import logging
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import import_module
@@ -144,7 +144,8 @@ def reconfigure_context(entry: ConfigEntry, suggested: str | None = None) -> Con
     """
     context = ConfigFlowContext(source=SOURCE_RECONFIGURE, entry_id=entry.entry_id)
     if suggested is not None:
-        context[SUGGESTED_CHOICE] = suggested  # type: ignore[typeddict-unknown-key]
+        # HA passes extra context keys through to the flow.
+        context[SUGGESTED_CHOICE] = suggested  # ty: ignore[invalid-typed-dict-key]
     return context
 
 
@@ -177,7 +178,7 @@ _PLATFORMS: Final = (
 
 
 @contextmanager
-def _read_only_entity_registry(hass: HomeAssistant) -> Iterator[None]:
+def _read_only_entity_registry(hass: HomeAssistant) -> Generator[None]:
     """Ignore entity registry writes while entities are only being listed.
 
     Entity builders migrate legacy unique IDs as they build. A preview of a

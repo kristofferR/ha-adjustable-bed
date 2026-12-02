@@ -711,7 +711,7 @@ class TestSideRouting:
             await asyncio.Event().wait()
             return await original_prepare(*args, **kwargs)
 
-        right.async_prepare_command_operation = delayed_prepare  # type: ignore[method-assign]
+        right.async_prepare_command_operation = delayed_prepare
         group_task = asyncio.create_task(
             coord.async_execute_controller_command(
                 _noop,

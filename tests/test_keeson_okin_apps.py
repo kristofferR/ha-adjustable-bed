@@ -838,7 +838,7 @@ async def test_simon_memory_recall_stays_below_the_save_threshold(
     coordinator, mock_bleak_client: MagicMock, no_sleep, pulses, writes
 ):
     controller = _ctrl(coordinator, KEESON_VARIANT_SIMON_LI)
-    controller.motor_pulse_settings = lambda: pulses  # type: ignore[method-assign]
+    controller.motor_pulse_settings = lambda: pulses
     await controller.preset_memory(1)
     assert _written(mock_bleak_client) == ["e5fe1600000040c6"] * writes + [ZERO]
     assert (writes - 1) * pulses[1] < 2100
@@ -935,7 +935,7 @@ async def test_simon_memory_recall_is_bounded_by_elapsed_time(
 
     mock_bleak_client.write_gatt_char = AsyncMock(side_effect=slow_write)
     controller = _ctrl(coordinator, KEESON_VARIANT_SIMON_LI)
-    controller.motor_pulse_settings = lambda: pulses  # type: ignore[method-assign]
+    controller.motor_pulse_settings = lambda: pulses
     begin = loop.time()
     await controller.preset_memory(1)
     keys = [at - begin for at, frame in starts if frame == "e5fe1600000040c6"]

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Collection, Coroutine, Iterator, Sequence
+from collections.abc import Callable, Collection, Coroutine, Generator, Sequence
 from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from datetime import datetime
@@ -160,7 +160,7 @@ class EntityRuntime(Protocol):
 
 
 @contextmanager
-def controller_side_scope(runtime: EntityRuntime) -> Iterator[None]:
+def controller_side_scope(runtime: EntityRuntime) -> Generator[None]:
     """Bind the runtime's logical side to its live and capability controllers."""
     side = runtime.controller_side
     with ExitStack() as stack:

@@ -255,7 +255,7 @@ def render_malouf_models() -> str:
         return ", ".join(apps) or "stored entries only"
 
     def functions(model: malouf_profiles.MaloufAppModel) -> str:
-        names = [_MALOUF_FUNCTIONS[f] for f in model.functions if _MALOUF_FUNCTIONS[f]]
+        names = [name for f in model.functions if (name := _MALOUF_FUNCTIONS[f])]
         return ", ".join(names) or "none"
 
     return _block(

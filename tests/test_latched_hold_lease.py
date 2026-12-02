@@ -74,7 +74,7 @@ async def test_standalone_latched_controllers_declare(bed_type: str) -> None:
 @pytest.mark.parametrize("variant", [KAIDI_VARIANT_FLOYD, KAIDI_VARIANT_SEAT_1_2])
 async def test_kaidi_floyd_and_dual_seat_declare_nothing(variant: str) -> None:
     controller = await _create_controller_for_bed_type(BED_TYPE_KAIDI)
-    controller._variant = variant  # type: ignore[attr-defined]
+    controller._variant = variant
     assert controller.execution == NO_EXECUTION_CAPABILITIES
 
 
@@ -104,9 +104,9 @@ def test_bedsense_and_motion_bed_frames_are_frozen() -> None:
 def test_a_leased_plan_is_clamped_to_the_controller_ceiling() -> None:
     """Services bound every leased timed move and held control by the ceiling."""
     stream, latched = _Declared(STREAM_HOLD), _Declared(LATCHED)
-    assert _hold_ceiling(latched, HOLD_CEILING_MS) == LATCHED_HOLD_CEILING_MS  # type: ignore[arg-type]
-    assert _hold_ceiling(stream, HOLD_CEILING_MS) == HOLD_CEILING_MS  # type: ignore[arg-type]
-    assert _hold_ceiling(latched, 750) == 750  # type: ignore[arg-type]
+    assert _hold_ceiling(latched, HOLD_CEILING_MS) == LATCHED_HOLD_CEILING_MS
+    assert _hold_ceiling(stream, HOLD_CEILING_MS) == HOLD_CEILING_MS
+    assert _hold_ceiling(latched, 750) == 750
 
 
 @dataclass(frozen=True)

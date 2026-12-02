@@ -216,7 +216,7 @@ class BedJetPowerLayerController(ProfileExecution[PowerLayerProfile], BedControl
         self._notifications_started = False
 
     def _handle_status_notification(
-        self, _characteristic: BleakGATTCharacteristic, data: bytearray
+        self, _characteristic: BleakGATTCharacteristic | None, data: bytearray
     ) -> None:
         """Decode head and foot positions from a status frame."""
         payload = bytes(data)
@@ -265,7 +265,7 @@ class BedJetPowerLayerController(ProfileExecution[PowerLayerProfile], BedControl
             return
 
         if data:
-            self._handle_status_notification(None, bytearray(data))  # type: ignore[arg-type]
+            self._handle_status_notification(None, bytearray(data))
 
     async def _send_stop(self) -> None:
         """Release the motor by ending the refresh.
