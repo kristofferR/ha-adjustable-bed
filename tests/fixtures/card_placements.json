@@ -95,6 +95,12 @@
  "binary_sensor:ergomotion4_light": {
   "card_section": "hidden"
  },
+ "binary_sensor:falcon_alarm_enabled": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:falcon_massage_on": {
+  "card_section": "massage"
+ },
  "binary_sensor:flexirest_alarm_enabled": {
   "card_section": "hidden"
  },
@@ -174,6 +180,12 @@
   "card_section": "hidden"
  },
  "binary_sensor:motion_bed_thermal_timer_enabled": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:movita_alarm_enabled": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:movita_massage_active": {
   "card_section": "hidden"
  },
  "binary_sensor:nerum_massage": {
@@ -795,6 +807,10 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "both"
+ },
+ "button:calma_reset_memory": {
+  "card_section": "presets",
+  "card_role": "save"
  },
  "button:catalog_action": {
   "card_section": "utility"
@@ -1506,6 +1522,9 @@
   "card_motor": "extra"
  },
  "button:factory_reset": {
+  "card_section": "utility"
+ },
+ "button:falcon_refresh_alarm": {
   "card_section": "utility"
  },
  "button:feet_down": {
@@ -5432,6 +5451,9 @@
  "select:motomotion_side": {
   "card_section": "motors"
  },
+ "select:movita_massage_mode": {
+  "card_section": "massage"
+ },
  "select:muuegm_color": {
   "card_section": "lighting"
  },
@@ -5863,6 +5885,9 @@
  "sensor:breathing_rate_right": {
   "card_section": "utility"
  },
+ "sensor:calma_alarm_time": {
+  "card_section": "hidden"
+ },
  "sensor:casper_base": {
   "card_section": "hidden"
  },
@@ -6095,6 +6120,22 @@
  },
  "sensor:eshine_snore": {
   "card_section": "hidden"
+ },
+ "sensor:falcon_alarm_time": {
+  "card_section": "hidden"
+ },
+ "sensor:falcon_massage_foot_level": {
+  "card_section": "massage"
+ },
+ "sensor:falcon_massage_head_level": {
+  "card_section": "massage"
+ },
+ "sensor:falcon_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
+ "sensor:falcon_massage_wave": {
+  "card_section": "massage"
  },
  "sensor:feet_angle": {
   "card_section": "motors",
@@ -6374,6 +6415,9 @@
   "card_section": "utility"
  },
  "sensor:motomotion_status": {
+  "card_section": "hidden"
+ },
+ "sensor:movita_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:n32_alarm_1": {

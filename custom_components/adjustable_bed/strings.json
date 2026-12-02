@@ -846,7 +846,7 @@
       "configured_retrying_suffix": "(already added, still starting)",
       "configured_retrying": "**{name}** is already configured at `{address}`, but Home Assistant is still retrying its previous setup.\n\nOpen the existing bed under **Settings > Devices & services** and reload it, or open **Reconfigure** from its three-dot menu, instead of adding it again. If it keeps failing, run **Adjustable Bed: Create support bundle** for that bed from **Developer tools > Actions**.",
       "not_supported": "This device is not a bed the integration recognizes. If it is a bed, add the integration and set it up by app or remote.",
-      "calma_receiver_mismatch": "The Bluetooth device lacks the write and notification channels Calma needs. Check the device and selected app.",
+      "calma_receiver_mismatch": "This Bluetooth receiver does not match Calma. Check the device and selected app.",
       "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
@@ -1849,6 +1849,7 @@
   },
   "entity": {
     "button": {
+      "falcon_refresh_alarm": {"name": "Refresh alarm"},
       "release_held_control": {"name": "Release held control"},
       "tss_refresh": {"name": "Refresh bed features"},
       "softide_section_a_up": {"name": "A section up"},
@@ -2398,6 +2399,9 @@
         "name": "Refresh alarm"
       },
       "sleeptime_reset_memory": {
+        "name": "Reset saved positions"
+      },
+      "calma_reset_memory": {
         "name": "Reset saved positions"
       },
       "sleeptime_release": {
@@ -5283,6 +5287,11 @@
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },
+      "falcon_massage_timer": {"name": "Massage timer"},
+      "falcon_massage_wave": {"name": "Massage wave"},
+      "falcon_massage_head_level": {"name": "Head massage intensity"},
+      "falcon_massage_foot_level": {"name": "Foot massage intensity"},
+      "falcon_alarm_time": {"name": "Bed alarm time"},
       "vivasleep_alarm_strength": {
         "name": "Alarm strength"
       },
@@ -6771,6 +6780,9 @@
       "amada_alarm_time": {
         "name": "Bed alarm time"
       },
+      "calma_alarm_time": {
+        "name": "Bed alarm time"
+      },
       "amada_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
@@ -7154,6 +7166,8 @@
       "movita_massage_active": {
         "name": "Massage active"
       },
+      "falcon_massage_on": {"name": "Massage running"},
+      "falcon_alarm_enabled": {"name": "Bed alarm enabled"},
       "roewa_memory_store": {"name": "Memory storage active"},
       "powersbedding_alarm_enabled": {"name": "Bed alarm enabled"},
       "berun_massage_on": {
@@ -13405,6 +13419,9 @@
     }
   },
   "exceptions": {
+    "ortho_falcon_gatt": {
+      "message": "Ortho Falcon requires a writable FFE5/FFE9 characteristic and an FFE0/FFE4 report channel."
+    },
     "ergo_wellness_bed_id": {
       "message": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name."
     },
@@ -14766,6 +14783,12 @@
     },
     "calma_gatt": {
       "message": "The Bluetooth device lacks the write and notification channels Calma needs."
+    },
+    "calma_incompatible_receiver": {
+      "message": "This receiver uses a different Bluetooth protocol. Check which app controls your bed."
+    },
+    "calma_alarm_not_confirmed": {
+      "message": "The bed reported a different alarm setting."
     },
     "sleeptime_gatt": {
       "message": "The Bluetooth device lacks the write and status channels Sleeptime needs."

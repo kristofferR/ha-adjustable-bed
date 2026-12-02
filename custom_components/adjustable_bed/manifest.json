@@ -2960,7 +2960,15 @@
       "connectable": true
     },
     {
+      "local_name": "OKI[nN]-[bB][lL][eE]*",
+      "connectable": true
+    },
+    {
       "local_name": "OKi[nN] *",
+      "connectable": true
+    },
+    {
+      "local_name": "OKi[nN]-[bB][lL][eE]*",
       "connectable": true
     },
     {
@@ -3010,7 +3018,15 @@
       "connectable": true
     },
     {
+      "local_name": "OkI[nN]-[bB][lL][eE]*",
+      "connectable": true
+    },
+    {
       "local_name": "Oki[nN] *",
+      "connectable": true
+    },
+    {
+      "local_name": "Oki[nN]-[bB][lL][eE]*",
       "connectable": true
     },
     {
@@ -4189,7 +4205,15 @@
       "connectable": true
     },
     {
+      "local_name": "oKI[nN]-[bB][lL][eE]*",
+      "connectable": true
+    },
+    {
       "local_name": "oKi[nN] *",
+      "connectable": true
+    },
+    {
+      "local_name": "oKi[nN]-[bB][lL][eE]*",
       "connectable": true
     },
     {
@@ -4197,7 +4221,15 @@
       "connectable": true
     },
     {
+      "local_name": "okI[nN]-[bB][lL][eE]*",
+      "connectable": true
+    },
+    {
       "local_name": "oki[nN] *",
+      "connectable": true
+    },
+    {
+      "local_name": "oki[nN]-[bB][lL][eE]*",
       "connectable": true
     },
     {

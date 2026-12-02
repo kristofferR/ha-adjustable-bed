@@ -171,6 +171,21 @@ async def test_axes_main_release_tail_and_offline_no_stop_frame(monkeypatch) -> 
     assert len(written(offline)) == 2
 
 
+async def test_held_refresh_keeps_its_period_when_writes_are_slow(monkeypatch) -> None:
+    """A write acknowledged after 62.5 ms leaves 38 ms of the 100 ms period (#633)."""
+    controller = await fast_controller("93558")
+    loop = asyncio.get_running_loop()
+    now = [1000.0]
+    monkeypatch.setattr(loop, "time", lambda: now[0])
+
+    async def slow_write(*_args, **_kwargs) -> None:
+        now[0] += 0.0625
+
+    controller.client.write_gatt_char.side_effect = slow_write
+    await controller.move_head_up()
+    assert controller._pause.call_args_list[0].args == (38,)
+
+
 async def test_cancellation_uses_fresh_cleanup_and_dot_query_without_affirm() -> None:
     controller = await fast_controller(characteristics=[char(DOT_WRITE)])
 

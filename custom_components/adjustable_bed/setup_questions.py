@@ -124,6 +124,8 @@ from .const import (
     BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_ORTHO_FALCON,
+    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_RESIDENT,
@@ -3345,6 +3347,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             data.get(CONF_PRODUCT_TYPE, "40"), 4)},
         title=lambda _data: "OkinComfortBed Ⅱ (Jalon)",
     ),
+    **dict.fromkeys((BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102), SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 3,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+            CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
+        },
+        derive=lambda _data: {CONF_HAS_LIGHT: True},
+    )),
     **_BASE,
     "suta_king_koil": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
