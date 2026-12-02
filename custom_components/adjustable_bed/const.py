@@ -788,6 +788,8 @@ BED_TYPE_OKIN_FFE: Final = "okin_ffe"  # OKIN 13/15 series via FFE5 service (0xE
 BED_TYPE_REVERIE_NIGHTSTAND: Final = "reverie_nightstand"  # Reverie Protocol 110
 BED_TYPE_REVERIE_PAIRLINK: Final = "reverie_pairlink"  # Reverie R510L/Harmoniq mesh
 BED_TYPE_COMFORT_MOTION: Final = "comfort_motion"  # Comfort Motion / Lierda protocol
+BED_TYPE_LATTOFLEX: Final = "lattoflex"
+CONF_LATTOFLEX_RECEIVER: Final = "lattoflex_receiver"
 BED_TYPE_LIMOSS: Final = "limoss"  # Limoss / Stawett TEA-encrypted protocol
 BED_TYPE_LIMOSS_REMOTE: Final = "limoss_remote"  # Explicit Limoss Remote app
 CONF_LIMOSS_REMOTE_THEME: Final = "limoss_remote_theme"
@@ -1141,6 +1143,7 @@ SUPPORTED_BED_TYPES: Final = [
     # Comfort Motion / Lierda protocol
     BED_TYPE_COMFORT_MOTION,
     # Limoss / Stawett
+    BED_TYPE_LATTOFLEX,
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
     # BedTech
@@ -3379,6 +3382,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_COMFORT_MOTION: (10, 100),
     # Limoss: 80ms delay → 12 repeats = 0.96s total
     # Source: com.limoss.limossremote ANALYSIS.md (LIMOSS_SENDING_INTERVAL = 80ms)
+    BED_TYPE_LATTOFLEX: (1, 100),
     BED_TYPE_LIMOSS: (12, 80),
     # Linak: 100ms delay → 10 repeats = 1.0s total
     # Source: com.linak.linakbed.ble.memory ANALYSIS.md
