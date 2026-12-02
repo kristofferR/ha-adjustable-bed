@@ -705,7 +705,7 @@ async def test_registered_stop_keeps_its_generation_when_next_press_reserves(
 ):
     target, client, _writer, _notify, bus = runtime
     monkeypatch.setattr(target, "_auto_reconnect_enabled", lambda: False)
-    with virtual_clock():  # Only skip the signed setup delays.
+    with virtual_clock():
         assert await target.async_connect()
     monkeypatch.setattr(hugel, "_IO_TIMEOUT_S", .25)
     bus.call.reset_mock()
@@ -736,61 +736,62 @@ async def test_registered_stop_keeps_its_generation_when_next_press_reserves(
 
     client.disconnect.side_effect = disconnect
     bus.call.side_effect = reply
-    try:
-        async with asyncio.timeout(3):
-            first = asyncio.create_task(
-                registered_bed("hold_control", control="back_up", duration=.75, **old)
-            )
-            await first_submitted.wait()
-            active = target.command_scheduler.active
-            assert active is not None
-            await registered_bed("stop_all", hold_owner="other", hold_generation=1)
-            await registered_bed("stop_all", **new)
-            assert not active.context.cancel_event.is_set()
-            stop = asyncio.create_task(registered_bed("stop_all", **old))
-            # STOP starts first, but resolves its child in a separate task.
-            second = asyncio.create_task(
-                registered_bed("hold_control", control="back_up", duration=.75, **new)
-            )
-            try:
-                done, _ = await asyncio.wait((stop,), timeout=.025)
-                assert not done
-                assert _writes(bus) == [MOVE]
-                if settles:
-                    allow_first_reply.set()
-                    await release_submitted.wait()
-                    assert not stop.done()
-                    allow_release_reply.set()
-                    await stop
-                    await second_submitted.wait()
-                    await registered_bed("stop_all", **old)
-                    assert _writes(bus) == [MOVE, STOP, MOVE]
-                    await registered_bed("stop_all", **new)
-            finally:
-                allow_release_reply.set()
-                movement, stopped, next_movement = await asyncio.gather(
-                    first, stop, second, return_exceptions=True,
+    with virtual_clock():
+        try:
+            async with asyncio.timeout(3):
+                first = asyncio.create_task(
+                    registered_bed("hold_control", control="back_up", duration=.75, **old)
                 )
+                await first_submitted.wait()
+                active = target.command_scheduler.active
+                assert active is not None
+                await registered_bed("stop_all", hold_owner="other", hold_generation=1)
+                await registered_bed("stop_all", **new)
+                assert not active.context.cancel_event.is_set()
+                stop = asyncio.create_task(registered_bed("stop_all", **old))
+                # STOP starts first, but resolves its child in a separate task.
+                second = asyncio.create_task(
+                    registered_bed("hold_control", control="back_up", duration=.75, **new)
+                )
+                try:
+                    done, _ = await asyncio.wait((stop,), timeout=.025)
+                    assert not done
+                    assert _writes(bus) == [MOVE]
+                    if settles:
+                        allow_first_reply.set()
+                        await release_submitted.wait()
+                        assert not stop.done()
+                        allow_release_reply.set()
+                        await stop
+                        await second_submitted.wait()
+                        await registered_bed("stop_all", **old)
+                        assert _writes(bus) == [MOVE, STOP, MOVE]
+                        await registered_bed("stop_all", **new)
+                finally:
+                    allow_release_reply.set()
+                    movement, stopped, next_movement = await asyncio.gather(
+                        first, stop, second, return_exceptions=True,
+                    )
 
-            if settles:
-                assert (movement, stopped, next_movement) == (None, None, None)
-                assert _writes(bus) == [MOVE, STOP, MOVE, STOP]
-            else:
-                assert isinstance(movement, HomeAssistantError)
-                assert isinstance(stopped, HomeAssistantError)
-                assert stopped.translation_key == "bed_stop_unconfirmed"
-                assert next_movement is None
-                assert target.client is None
-                assert _writes(bus) == [MOVE]
-                with pytest.raises(HomeAssistantError) as late:
-                    await registered_bed("stop_all", **old)
-                assert late.value.translation_key == "bed_stop_unconfirmed"
+                if settles:
+                    assert (movement, stopped, next_movement) == (None, None, None)
+                    assert _writes(bus) == [MOVE, STOP, MOVE, STOP]
+                else:
+                    assert isinstance(movement, HomeAssistantError)
+                    assert isinstance(stopped, HomeAssistantError)
+                    assert stopped.translation_key == "bed_stop_unconfirmed"
+                    assert next_movement is None
+                    assert target.client is None
+                    assert _writes(bus) == [MOVE]
+                    with pytest.raises(HomeAssistantError) as late:
+                        await registered_bed("stop_all", **old)
+                    assert late.value.translation_key == "bed_stop_unconfirmed"
 
-            for owner, generation in [("other", 1), ("card", 3)]:
-                await registered_bed("stop_all", hold_owner=owner, hold_generation=generation)
-            assert _writes(bus) == ([MOVE, STOP, MOVE, STOP] if settles else [MOVE])
-    finally:
-        target._cancel_disconnect_timer()
+                for owner, generation in [("other", 1), ("card", 3)]:
+                    await registered_bed("stop_all", hold_owner=owner, hold_generation=generation)
+                assert _writes(bus) == ([MOVE, STOP, MOVE, STOP] if settles else [MOVE])
+        finally:
+            target._cancel_disconnect_timer()
 
 
 async def test_releasing_a_cold_lease_during_preflight_prevents_late_movement(
