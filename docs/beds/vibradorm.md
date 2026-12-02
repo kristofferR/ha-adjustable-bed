@@ -1,6 +1,6 @@
 # Vibradorm
 
-**Status:** Tested (generic controller); the Caresse, Werkmeister, VMAT, Froli Control and V-MAT Basic app profiles need testing
+**Status:** Tested (generic controller); the Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex app profiles need testing
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -28,6 +28,7 @@
   pick it yourself.
 
 - Receivers used with [Froli Control](#froli-control), with its four explicit remote choices.
+- Receivers controlled over Bluetooth by the [Lattoflex](#lattoflex) app.
 
 ## Apps
 
@@ -38,8 +39,8 @@
 | ✅ | [Caresse Remote](https://play.google.com/store/apps/details?id=de.vibradorm.diamant) 0.3, code 3 | `de.vibradorm.diamant` | [Caresse and Werkmeister](#caresse-and-werkmeister) |
 | ✅ | [Werkmeister Unterfederung](https://play.google.com/store/apps/details?id=de.vibradorm.werkmeister) 0.2, code 2 | `de.vibradorm.werkmeister` | [Caresse and Werkmeister](#caresse-and-werkmeister) |
 | ✅ | [VIBRADORM Remote](https://play.google.com/store/apps/details?id=de.vibradorm.vmat) (VMAT) 1.11 (49) | `de.vibradorm.vmat` | [VMAT](#vmat) |
-
 | ✅ | [Froli Control](https://play.google.com/store/apps/details?id=de.vibradorm.froli) 0.23 (20) | `de.vibradorm.froli` | [Froli Control](#froli-control) |
+| ✅ | Lattoflex 1.3.1 (11) | `de.fuse.lattoflex.lattoflex` | [Lattoflex](#lattoflex) |
 
 - The generic controller's protocol comes from the VIBRADORM Remote and
   VIBRADORM Remote for Beds apps.
@@ -54,22 +55,22 @@
 
 ## Features
 
-| Feature | Generic controller | Caresse / Werkmeister | VMAT | V-MAT Basic | Froli Control |
-|---------|--------------------|-----------------------|------|-------------| ------ |
-| Motor Control | ✅ (2, 3 or 4 configured motor groups) | ✅ (the app's hold-to-move groups; see [profiles](#explicit-profiles-and-retained-state)) | ✅ (movement groups per remote; All Up/All Down) | ✅ (two named movement groups: back, legs; all up/down) | ✅ (remote-specific groups; all up/down) |
-| Position Feedback | ⚠️ (estimated angles on some variants) | ❌ | ❌ | ❌ | ❌ |
-| Memory Presets | ✅ (6 slots) | ⚠️ (6 with save on CBI layouts; 3 recalls on the seat layout; none on a new Caresse setup) | ✅ (six slots on remotes 07–11 and 13) | ❌ | ✅ (six recall/save slots on remote 03) |
-| Flat Preset | ✅ | ❌ (hold All down instead) | ❌ (hold All Down instead) | ❌ (hold all down instead) | ❌ (hold all down instead) |
-| Light Control / Floor light | ✅ | ✅ (Werkmeister; Caresse with restored settings) | ✅ (level 0–8 and timer on remotes 01, 04–10) | ✅ CBI and XT-Box (see the product table below) | ✅ (remotes 01–03; brightness and pending timer) |
-| Mood light | ❌ | ✅ (Caresse with restored settings only: 18-color palette, three effects, speed) | ✅ (remotes 12/13: 18 palette choices, three effects, speed 0–8) | ✅ XT-Box only (palette choices; no arbitrary RGB) | ✅ (remotes 02/03; palette, RGB action, toggle, effects, speed) |
-| Massage | ✅ (vibration toggle on CBI beds) | ✅ (Caresse with restored settings only) | ✅ (remotes 12/13: automatic/individual modes, zones, waves, speed) | ✅ XT-Box only (six massage buttons; no intensity; state not shown) | ✅ (remotes 02/03; two zone intensities, waves, speed and off) |
-| Sync | ❌ | ✅ (Werkmeister type 7 only) | ✅ (remotes 07–11, hold to use, once the bed answers) | ❌ | ❌ |
-| Device information / diagnostics | ❌ | ✅ (device details; article number on types 5/6/7) | ✅ (device details; setup progress) | ✅ (model, controller temperature, floor status, firmware, ED, signal) | ✅ (model, firmware and software) |
-| Pairing | ❌ | ✅ (setup pairs after reading the device details) | ✅ (required) | ❌ (not required) | ✅ (native host bond required; additional app setup unavailable) |
-| Rename | ❌ | ❌ | ❌ | ✅ | ❌ |
-| Linked pair | ❌ | ❌ | ❌ | ⚠️ CBI and CBI with XT-Box at two addresses only | ❌ (no one-address side protocol) |
-| Battery, firmware update, calibration | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Hold until release | ❌ | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`: 100 ms refresh, then STOP) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, through the Vibradorm app profile) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, then STOP) | ✅ (100 ms refresh, then route-specific STOP) |
+| Feature | Generic controller | Caresse / Werkmeister | VMAT | V-MAT Basic | Froli Control | Lattoflex |
+|---------|--------------------|-----------------------|------|-------------| ------ | --------- |
+| Motor Control | ✅ (2, 3 or 4 configured motor groups) | ✅ (the app's hold-to-move groups; see [profiles](#explicit-profiles-and-retained-state)) | ✅ (movement groups per remote; All Up/All Down) | ✅ (two named movement groups: back, legs; all up/down) | ✅ (remote-specific groups; all up/down) | ✅ (up to five actuators from the live bed report) |
+| Position Feedback | ⚠️ (estimated angles on some variants) | ❌ | ❌ | ❌ | ❌ | ❌ (raw receiver values in diagnostics) |
+| Memory Presets | ✅ (6 slots) | ⚠️ (6 with save on CBI layouts; 3 recalls on the seat layout; none on a new Caresse setup) | ✅ (six slots on remotes 07–11 and 13) | ❌ | ✅ (six recall/save slots on remote 03) | ❌ |
+| Flat Preset | ✅ | ❌ (hold All down instead) | ❌ (hold All Down instead) | ❌ (hold all down instead) | ❌ (hold all down instead) | ❌ |
+| Light Control / Floor light | ✅ | ✅ (Werkmeister; Caresse with restored settings) | ✅ (level 0–8 and timer on remotes 01, 04–10) | ✅ CBI and XT-Box (see the product table below) | ✅ (remotes 01–03; brightness and pending timer) | ❌ (readback in diagnostics when reported) |
+| Mood light | ❌ | ✅ (Caresse with restored settings only: 18-color palette, three effects, speed) | ✅ (remotes 12/13: 18 palette choices, three effects, speed 0–8) | ✅ XT-Box only (palette choices; no arbitrary RGB) | ✅ (remotes 02/03; palette, RGB action, toggle, effects, speed) | ❌ |
+| Massage | ✅ (vibration toggle on CBI beds) | ✅ (Caresse with restored settings only) | ✅ (remotes 12/13: automatic/individual modes, zones, waves, speed) | ✅ XT-Box only (six massage buttons; no intensity; state not shown) | ✅ (remotes 02/03; two zone intensities, waves, speed and off) | ❌ |
+| Sync | ❌ | ✅ (Werkmeister type 7 only) | ✅ (remotes 07–11, hold to use, once the bed answers) | ❌ | ❌ | ❌ |
+| Device information / diagnostics | ❌ | ✅ (device details; article number on types 5/6/7) | ✅ (device details; setup progress) | ✅ (model, controller temperature, floor status, firmware, ED, signal) | ✅ (model, firmware and software) | ✅ (bed, engine and accessory reports) |
+| Pairing | ❌ | ✅ (setup pairs after reading the device details) | ✅ (required) | ❌ (not required) | ✅ (native host bond required; additional app setup unavailable) | Existing host bond if needed by the receiver |
+| Rename | ❌ | ❌ | ❌ | ✅ | ❌ | ❌ |
+| Linked pair | ❌ | ❌ | ❌ | ⚠️ CBI and CBI with XT-Box at two addresses only | ❌ (no one-address side protocol) | ❌ |
+| Battery, firmware update, calibration | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Hold until release | ❌ | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`: 100 ms refresh, then STOP) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, through the Vibradorm app profile) | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move` and `hold_control`, then STOP) | ✅ (100 ms refresh, then route-specific STOP) | ✅ (bounded direction refresh) |
 
 **Generic motor configurations:** the generic controller offers 2, 3, or 4
 configured motor groups. The standard 2-motor configuration has back and legs
@@ -96,7 +97,7 @@ Detection suggests the generic `vibradorm` bed type (see
 choices: the bed-type picker has one **VMAT, Caresse Diamant,
 Werkmeister, V-MAT Basic · Vibradorm** entry. Choose the app you use on your phone, then its
 remote or product, or **Legacy setup** for the generic controller. Each profile
-keeps its own command table and timing; none reuses a sibling's.
+keeps its own command table and timing. For Lattoflex, search for **Lattoflex app**.
 
 <!-- generated:vibradorm-profiles -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -111,6 +112,7 @@ keeps its own command table and timing; none reuses a sibling's.
 | `basic` | `vmatbasic` | `vmatbasic_profile` = V-MAT-BASIC-RF | [V-MAT Basic](#v-mat-basic) |
 | `cbi` | `vmatbasic` | `vmatbasic_profile` = V-MAT-BASIC-RF-CBI | [V-MAT Basic](#v-mat-basic) |
 | `xtbox` | `vmatbasic` | `vmatbasic_profile` = V-MAT-BASIC-RF-CBI with XT-Box | [V-MAT Basic](#v-mat-basic) |
+| `lattoflex` | `lattoflex` | Explicit app and Bluetooth receiver | [Lattoflex](#lattoflex) |
 <!-- /generated -->
 
 ### Guided setup and migration
@@ -175,11 +177,11 @@ V-MAT Basic renames through GAP `1800` Device Name `2a00`.
 
 | Role | UUID | Used by |
 |---|---|---|
-| Control service | `00001525-9f03-0de5-96c5-b8f4f3081186` | generic; VMAT (exact service); V-MAT Basic |
+| Control service | `00001525-9f03-0de5-96c5-b8f4f3081186` | generic; VMAT (exact service); V-MAT Basic; Lattoflex (exact service) |
 | Motor | `00001526-9f03-0de5-96c5-b8f4f3081186` | generic; basic app layouts; V-MAT Basic |
 | Light | `00001529-9f03-0de5-96c5-b8f4f3081186` | generic; basic app layouts; V-MAT Basic CBI |
 | CBI (V-MAT Basic: XT) | `00001550-9f03-0de5-96c5-b8f4f3081186` | every profile but V-MAT Basic `basic` and `cbi` |
-| Response | `00001551-9f03-0de5-96c5-b8f4f3081186` | generic; nonbasic app layouts; VMAT |
+| Response | `00001551-9f03-0de5-96c5-b8f4f3081186` | generic; nonbasic app layouts; VMAT; Lattoflex (notify) |
 | Status service | `00001527-9f03-0de5-96c5-b8f4f3081186` | generic (secondary service); VMAT; V-MAT Basic |
 | ED | `00001531-9f03-0de5-96c5-b8f4f3081186` | V-MAT Basic |
 | Temperature | `00001532-9f03-0de5-96c5-b8f4f3081186` | V-MAT Basic |
@@ -1730,6 +1732,74 @@ Rename:
 Based on `com.vibradorm.vmatbasic` 2.4.3 (14) (`basic`, `cbi` and `xtbox` in
 `tests/vibradorm_vectors.py`, with the app's vectors in
 `tests/fixtures/vmatbasic-vectors.json`). Not yet tested on hardware.
+
+### Lattoflex
+
+**App:** Lattoflex 1.3.1 (11), `de.fuse.lattoflex.lattoflex`
+
+**Status:** Not yet tested on a physical receiver
+
+#### Setup
+
+Choose **Lattoflex app**, select the Bluetooth address used by the app and
+confirm that it controls that receiver. Setup uses a local Linux Bluetooth
+adapter with the BlueZ D-Bus backend. Close the phone app before checking the
+connection. The integration requires the CBI write and notification channels
+inside service `1525` and a bed information reply from that subscription.
+Choose this profile explicitly. The shared Vibradorm advertisement and the bed
+brand do not identify the app. For a Lattoflex bed with an OKIMAT 4 IPS/M
+receiver, see the [Okin guide](okin-nframe.md).
+
+#### Controls
+
+Each actuator named in the live bed report gets its own control. A tap sends
+one direction command. The dashboard and the standard
+[renewable holds](../SERVICES.md#renewable-holds) sustain a single direction
+while requested. Stop ends the refresh. This profile keeps Reset, absolute
+targets, stored positions, lamp and heating settings unavailable until their
+receiver behavior can be confirmed.
+
+<!-- generated:vibradorm-lattoflex-commands -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Actuator | Report mask bit | Up | Down |
+|---|---|---|---|
+| Head | `0x01` | `00 03` | `00 02` |
+| Back | `0x02` | `00 0B` | `00 0A` |
+| Legs | `0x04` | `00 09` | `00 08` |
+| Feet | `0x08` | `00 05` | `00 04` |
+| Bed height | `0x10` | `00 07` | `00 06` |
+
+| Information request | CBI frame |
+|---|---|
+| Bed | `00 3D 3D` |
+| Engine | `00 3D 3F` |
+| Lamp | `00 3D 11` |
+| Heating | `00 3D 35` |
+
+Direction refresh is every 100 ms during a hold. Each information request tries up
+to 5 times, with a 100 ms delay between attempts.
+<!-- /generated -->
+
+#### Timing
+
+All control writes use write without response on the original BlueZ connection.
+The integration checks each dispatch against the movement deadline. Releasing
+the control, ending the lease or stopping discards pending refreshes. The app
+sends no direction-release packet. Physical stopping time and the effect of a
+lost connection still need receiver measurements.
+
+#### Notifications
+
+After subscribing, the integration requests the bed report before allowing
+movement. The same link supplies raw engine fields and, where the bed report
+indicates they are fitted, lamp and heating readback. Diagnostics show those
+values. The engine scale has no established physical units or calibration, so
+the integration offers directional controls only.
+
+#### Evidence
+
+Based on the direct Bluetooth route in Lattoflex 1.3.1 (11).
 
 ## Notes
 
