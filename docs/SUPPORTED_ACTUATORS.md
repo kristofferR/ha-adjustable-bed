@@ -76,7 +76,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Mattress Firm 900 | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex), [M-Firm 900 app](beds/okin-5a.md#m-firm-900) |
 | Mattress Firm 900-O | [Okin CST](beds/okin-nframe.md#okin-cst) |
 | Member's Mark | [Keeson](beds/keeson.md) |
-| MLILY | [MLILY Control](beds/richmat.md#mlily-control), [MLILY Remote](beds/richmat.md#mlily-remote), [MLILY Supreme](beds/richmat.md#mlily-supreme), [Richmat](beds/richmat.md) |
+| MLILY | [MLILY 1.0.3](beds/richmat.md#mlily-103), [MLILY Control](beds/richmat.md#mlily-control), [MLILY Remote](beds/richmat.md#mlily-remote), [MLILY Supreme](beds/richmat.md#mlily-supreme), [Richmat](beds/richmat.md) |
 | MotoMotion | [MotoMotion](beds/motomotion.md) |
 | Nectar | [Nectar](beds/okin-5a.md#nectar), [Nectar Move (Okin CST)](beds/okin-nframe.md#nectar-move-profile), [Nectar Premier (Resident Adjustable Base)](beds/okin-nframe.md#resident-adjustable-base) |
 | Nerum | [Nerum](beds/nerum.md) |

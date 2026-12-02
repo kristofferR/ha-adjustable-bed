@@ -64,6 +64,7 @@ from .const import (
     BED_TYPE_KEESON,
     BED_TYPE_LINAK,
     BED_TYPE_MLILY,
+    BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
     BED_TYPE_SLEEP_NUMBER,
@@ -613,7 +614,7 @@ class PairedBedCoordinator:
 
         async def stop() -> dict[str, BaseException]:
             with command_target_scope(command_targets):
-                pending, link_stops, errors = self._admit_easy_rest_stops(targets, ALL_COMMAND_RESOURCES)
+                pending, link_stops, errors = self._admit_session_bound_stops(targets, ALL_COMMAND_RESOURCES)
             try:
                 if not CONTROLLER_GESTURE_RELEASE.get():
                     await self._async_prepare_primary_flags(pending)
@@ -632,20 +633,24 @@ class PairedBedCoordinator:
         if errors:
             raise PairedSideError("stop", errors)
 
-    def _admit_easy_rest_stops(
+    def _admit_session_bound_stops(
         self, targets: list[PairTarget], resources: Collection[str]
     ) -> tuple[list[PairTarget], dict[str, asyncio.Task[None]], dict[str, BaseException]]:
-        """Bind Easy Rest STOPs to the receiver session before any pair wait."""
+        """Bind these STOPs to the receiver session before any pair wait."""
         remaining: list[PairTarget] = []
         tasks: dict[str, asyncio.Task[None]] = {}
         errors: dict[str, BaseException] = {}
         for side, child in targets:
-            if isinstance(child, SingleAddressSideCoordinator) or child.bed_type != BED_TYPE_EASY_REST:
+            if isinstance(child, SingleAddressSideCoordinator) or child.bed_type not in (
+                BED_TYPE_EASY_REST, BED_TYPE_MLILY_CLASSIC,
+            ):
                 remaining.append((side, child))
                 continue
             try:
                 if child.is_connected:
-                    tasks[side] = child.admit_stop_command(current_link_only=True, resources=resources)
+                    tasks[side] = child.admit_stop_command(
+                        current_link_only=child.bed_type == BED_TYPE_EASY_REST, resources=resources
+                    )
                 else:
                     child.request_command_cancel(resources=resources)
             except Exception as err:
@@ -768,7 +773,7 @@ class PairedBedCoordinator:
 
         async def stop() -> dict[str, BaseException]:
             with command_target_scope(command_targets):
-                pending, link_stops, errors = self._admit_easy_rest_stops(targets, scope)
+                pending, link_stops, errors = self._admit_session_bound_stops(targets, scope)
             try:
                 if not CONTROLLER_GESTURE_RELEASE.get():
                     await self._async_prepare_primary_flags(pending)
