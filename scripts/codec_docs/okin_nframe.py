@@ -1132,9 +1132,41 @@ def render_dandy_home() -> str:
     )
 
 
+def render_hastens() -> str:
+    from custom_components.adjustable_bed.beds.hastens import INFO_SERVICE, MODEL_UUID
+    from custom_components.adjustable_bed.execution import HOLD_CEILING_MS
+
+    profile = okin_profiles.HASTENS
+    controls = {"back": "Head", "legs": "Foot", "combined": "Head and foot"}
+    labels = {f"{axis}_{direction}": f"{label} {direction}"
+              for axis, label in controls.items() for direction in ("up", "down")}
+    frames = [
+        (label, _hex(okin_codec.gateway_frame(mask)), _hex(okin_codec.frame(mask)))
+        for label, mask in [
+            *((labels[key], mask) for key, mask in profile.keys.items()),
+            ("Release / STOP", 0),
+        ]
+    ]
+    roles = [
+        ("Movement", okin_codec.SERVICE_UUID, okin_codec.WRITE_UUID),
+        ("Feedback role check", okin_codec.SERVICE_UUID, okin_codec.STATUS_UUID),
+        ("P2 marker", okin_codec.SERVICE_UUID, okin_codec.REVISION_SELECTOR_UUID),
+        ("Exact model read", INFO_SERVICE, MODEL_UUID),
+    ]
+    timing = [
+        ("Held refresh", f"{profile.hold.repeat_ms} ms nominal"),
+        ("Maximum hold", f"{HOLD_CEILING_MS / 1000:g} seconds"),
+        ("Release", f"Immediate neutral, then {profile.hold.releases - 1} neutral ticks at {profile.hold.release_ms} ms"),
+    ]
+    return _block(
+        _table(("Control", "P1, marker absent", "P2, marker present"), frames),
+        _table(("Role", "Service", "Characteristic"), roles),
+        _table(("Operation", "Timing"), timing),
+    )
 BLOCKS: list[Block] = [
     (GUIDE, "dandy-home-controls", render_dandy_home),
     (GUIDE, "calma-controls", render_calma),
+    (GUIDE, "hastens-controls", render_hastens),
     (GUIDE, "roewa-controls", render_roewa),
     (GUIDE, "leva-routes", render_leva_routes),
     (GUIDE, "leva-controls", render_leva_controls),

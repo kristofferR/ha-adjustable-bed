@@ -236,6 +236,9 @@ async def _create_controller_for_bed_type(
     """Create a controller through the factory for a bed type and optional variant."""
     coordinator = _FactoryCoordinator()
     client = _make_connected_client()
+    if bed_type == const.BED_TYPE_HASTENS:
+        coordinator.entry.data[const.CONF_HASTENS_RECEIVER_ADDRESS] = coordinator.address
+        variant = variant or "HE150"
     if bed_type == const.BED_TYPE_ERGO_WELLNESS:
         coordinator.entry.data.update({
             const.CONF_ERGO_WELLNESS_BED_ID: "KSWF19S123456789",

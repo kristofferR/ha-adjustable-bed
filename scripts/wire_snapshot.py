@@ -1684,6 +1684,8 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_DANDY_HOME_CONFIRMED_ADDRESS: "AA:BB:CC:DD:EE:FF"},
         )
+    if bed_type == "hastens":
+        return hastens_scenario(bed_type, "HE150", "p1")
     if bed_type == "calma":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed")
     if bed_type == "aminach_basic":
@@ -3057,6 +3059,17 @@ def mh_app_scenarios() -> list[Scenario]:
     return routes
 
 
+def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
+    from custom_components.adjustable_bed.beds.hastens import MODEL_UUID
+    from custom_components.adjustable_bed.const import CONF_HASTENS_RECEIVER_ADDRESS
+
+    return Scenario(
+        id=sid, bed_type="hastens", protocol_variant=model, layout_id=f"hastens:{route}",
+        entry_data={CONF_HASTENS_RECEIVER_ADDRESS: FakeClient.address},
+        replies={f"read:{MODEL_UUID}": model.encode("ascii").hex()},
+    )
+
+
 def build_scenarios() -> list[Scenario]:
     """Every bed type once, plus the routes that change the controller or its bytes."""
     from custom_components.adjustable_bed.const import RICHMAT_MH_APP_CATALOGS, SUPPORTED_BED_TYPES
@@ -3067,6 +3080,7 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
     scenarios.extend((
         Scenario(id="minamoto:p2", bed_type="minamoto", protocol_variant="p2",
                  layout_id="ultramatic_smart_bed"),
@@ -3509,10 +3523,11 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             # These v5 profiles own startup in their hook, without session helpers.
             await controller.async_on_connect(None)
             return
-        if controller._coordinator.bed_type in {"customatic_demo", "askona", "roewa"}:
+        if controller._coordinator.bed_type in {"customatic_demo", "askona", "roewa", "hastens"}:
             session = SimpleNamespace(
                 async_start_notify=controller.start_notify, store_device_info=lambda *_: None,
-                is_current=lambda: True,
+                is_current=lambda: True, client=controller.client,
+                address=controller._coordinator.address,
             )
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
