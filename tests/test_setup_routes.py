@@ -302,8 +302,16 @@ def _cst(variant: str) -> str:
         ("KomfyD", {const.BED_TYPE_KOMFYD}),
         ("ComfyDS", {const.BED_TYPE_COMFYDS}),
         ("Bed Connect", {const.BED_TYPE_LINAK}),
-        # POWER BOB ULTRA-O is the app of the Rize Bob product on Okin CST.
-        ("Power Bob", {const.BED_TYPE_MOTOSLEEP, _cst(const.OKIN_CST_VARIANT_BOB), const.BED_TYPE_BOBPOWERBASE}),
+        # POWER BOB ULTRA-O (Okin CST) and Power Bob Ultra (iFlex) are separate apps.
+        (
+            "Power Bob",
+            {
+                const.BED_TYPE_MOTOSLEEP,
+                _cst(const.OKIN_CST_VARIANT_BOB),
+                const.BED_TYPE_BOBPOWERBASE,
+                const.BED_TYPE_POWER_BOB_ULTRA,
+            },
+        ),
         *(
             (name, {_cst(variant)})
             # The full app names of their accepted reports.

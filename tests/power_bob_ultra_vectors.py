@@ -1,0 +1,43 @@
+"""Frozen Power Bob Ultra 1.1 (5) signed APK rows in report order."""
+
+# Frozen report analysis.json SHA-256:
+# 56e47e6e6f0252ce799c377e966c8f6da973c62259098f4cec0ae2ff7c34cd91
+# The final three rows reuse ordinary frames and carry no startup behavior in HA.
+VECTORS = (
+    ("P1-01", "head_up", "5a 01 03 10 30 00 a5"),
+    ("P1-02", "head_up_max", "5a 01 03 10 40 00 a5"),
+    ("P1-03", "head_down", "5a 01 03 10 30 01 a5"),
+    ("P1-04", "head_down_max", "5a 01 03 10 40 01 a5"),
+    ("P1-05", "feet_up", "5a 01 03 10 30 02 a5"),
+    ("P1-06", "feet_up_max", "5a 01 03 10 40 02 a5"),
+    ("P1-07", "feet_down", "5a 01 03 10 30 03 a5"),
+    ("P1-08", "feet_down_max", "5a 01 03 10 40 03 a5"),
+    ("P1-09", "stop", "5a 01 03 10 30 0f a5"),
+    ("P1-10", "flat", "5a 01 03 10 30 10 a5"),
+    ("P1-11", "zero_g", "5a 01 03 10 30 13 a5"),
+    ("P1-12", "anti_snore", "5a 01 03 10 30 16 a5"),
+    ("P1-13", "lounge", "5a 01 03 10 30 17 a5"),
+    ("P1-14", "save_zero_g", "5a 01 03 10 30 23 a5"),
+    ("P1-15", "save_lounge", "5a 01 03 10 30 27 a5"),
+    ("P1-16", "massage_head_up", "5a 01 03 10 30 60 a5"),
+    ("P1-17", "massage_head_up_held", "5a 01 03 10 30 66 a5"),
+    ("P1-18", "massage_head_down", "5a 01 03 10 30 61 a5"),
+    ("P1-19", "massage_head_down_held", "5a 01 03 10 30 67 a5"),
+    ("P1-20", "massage_foot_up", "5a 01 03 10 30 62 a5"),
+    ("P1-21", "massage_foot_up_held", "5a 01 03 10 30 68 a5"),
+    ("P1-22", "massage_foot_down", "5a 01 03 10 30 63 a5"),
+    ("P1-23", "massage_foot_down_held", "5a 01 03 10 30 69 a5"),
+    ("P1-24", "massage_off", "5a 01 03 10 30 6f a5"),
+    ("P1-25", "massage_on", "5a 01 03 10 30 51 a5"),
+    ("P1-26", "massage_wave_1", "5a 01 03 10 30 52 a5"),
+    ("P1-27", "massage_wave_2", "5a 01 03 10 30 53 a5"),
+    ("P1-28", "massage_wave_3", "5a 01 03 10 30 54 a5"),
+    ("P1-29", "light_color", "5a 01 03 10 30 70 a5"),
+    ("P1-30", "light_on", "5a 01 03 10 30 73 a5"),
+    ("P1-31", "light_off", "5a 01 03 10 30 74 a5"),
+    ("P1-32", "activate", "5a 0b 00 a5"),
+    ("P1-33", "teardown", "5a 0d 00 a5"),
+    ("P1-34", "join_light_off", "5a 01 03 10 30 74 a5"),
+    ("P1-35", "join_massage_off", "5a 01 03 10 30 6f a5"),
+    ("P1-36", "join_flat", "5a 01 03 10 30 10 a5"),
+)
