@@ -432,7 +432,7 @@ def plan_commands(controller: Any) -> list[Command]:
     for spec in specs:
         # These STOP paths consume the interrupted command's release receipt.
         # Keep older synthetic STOP rows stable.
-        scheduled = controller._coordinator.bed_type in {"calma", "shuda", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "bedtech_bed_control", "ergoguest"}
+        scheduled = controller._coordinator.bed_type in {"calma", "shuda", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "bedtech_bed_control", "richmat_easy_rest", "ergoguest"}
         # Stop between OkimattMotion refresh ticks so equal deadlines cannot race.
         after_s = 0.35 if controller._coordinator.bed_type == "okimattmotion" else STOP_AFTER_S
         plan.append(Command(
@@ -1683,11 +1683,11 @@ def default_scenario(bed_type: str) -> Scenario:
         return hastens_scenario(bed_type, "HE150", "p1")
     if bed_type == "calma":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed")
-    if bed_type == const.BED_TYPE_BEDTECH_BED_CONTROL:
-        from custom_components.adjustable_bed.profiles.smart_base import PRODUCT
+    from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
+    if (a8rm_app := VERIFIED_APPS.get(bed_type)) is not None:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="smart_base",
-                        entry_data={const.CONF_PRODUCT_TYPE: PRODUCT})
+                        entry_data={const.CONF_PRODUCT_TYPE: a8rm_app.product})
     if bed_type == "aminach_basic":
         from custom_components.adjustable_bed.profiles.aminach import BASIC
 
@@ -2277,9 +2277,9 @@ def route_scenarios() -> list[Scenario]:
     scenarios.append(Scenario(id="smart_base:alarm", bed_type=const.BED_TYPE_SMART_BASE,
                               entry_data={"product_type": "200iv2_a8rm"}, layout_id="smart_base",
                               replies={"*": "6e09010078"}))
-    scenarios.append(replace(default_scenario(const.BED_TYPE_BEDTECH_BED_CONTROL),
-                             id="bedtech_bed_control:led",
-                             replies={"write:6e02010071": "6e0e00037f,6e09010078"}))
+    for bed_type in (const.BED_TYPE_BEDTECH_BED_CONTROL, const.BED_TYPE_RICHMAT_EASY_REST):
+        scenarios.append(replace(default_scenario(bed_type), id=f"{bed_type}:led",
+                                 replies={"write:6e02010071": "6e0e00037f,6e09010078"}))
     scenarios.append(Scenario(id="comfort_bed:w1", bed_type=const.BED_TYPE_COMFORT_BED,
                               layout_id="comfort_bed:w1"))
     scenarios.append(Scenario(id="atlas_lift:w1", bed_type=const.BED_TYPE_ATLAS_LIFT,
@@ -3414,7 +3414,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         client._connected_device = BLEDevice(
             client.address, scenario.entry_data["ble_device_name"], {}
         )
-    if scenario.bed_type in {"bedtech_bed_control", "ergoguest", "konfurt", "movita", "roewa"} or (
+    if scenario.bed_type in {"bedtech_bed_control", "richmat_easy_rest", "ergoguest", "konfurt", "movita", "roewa"} or (
         scenario.bed_type == "solace" and scenario.protocol_variant == "flexirest"
     ):
         # New profile gates are driven by its scripted notifications, not by
@@ -3490,10 +3490,8 @@ async def _timed(awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock
 
 async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dict[str, Any]:
     """Replay the coordinator's post-connect hooks and record any handshake traffic."""
-    from custom_components.adjustable_bed.const import (
-        BED_TYPE_BEDTECH_BED_CONTROL,
-        ORTHO_APP_BED_TYPES,
-    )
+    from custom_components.adjustable_bed.const import ORTHO_APP_BED_TYPES
+    from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
@@ -3547,15 +3545,15 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 session.store_device_info = lambda *_: None
             await controller.async_on_connect(session)
             return
-        if controller._coordinator.bed_type == BED_TYPE_BEDTECH_BED_CONTROL:
+        if (a8rm_app := VERIFIED_APPS.get(controller._coordinator.bed_type)) is not None:
             from unittest.mock import patch
 
             from custom_components.adjustable_bed.bluetooth_freshness import (
                 advertisement_time_marker,
             )
-            from custom_components.adjustable_bed.profiles.smart_base import NAME
 
             coordinator = controller._coordinator
+            name = a8rm_app.receiver_name.encode()
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=controller.start_notify,
@@ -3564,7 +3562,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             info = SimpleNamespace(
                 address=session.address, source="wire-snapshot", rssi=-53,
                 time=advertisement_time_marker(),
-                raw=bytes((len(NAME) + 1, 9)) + NAME.encode(),
+                raw=bytes((len(name) + 1, 9)) + name,
             )
             with patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info):
                 await controller.async_on_connect(session)

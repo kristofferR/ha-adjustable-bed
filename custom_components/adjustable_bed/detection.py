@@ -173,6 +173,7 @@ from .const import (
     BED_TYPE_RICHMAT_BEST_MATTRESS,
     BED_TYPE_RICHMAT_BLVD_HOME,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
+    BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RICHMAT_HARMONY,
     BED_TYPE_RICHMAT_IDEALBED,
     BED_TYPE_RICHMAT_REVIVE,
@@ -393,6 +394,7 @@ from .profiles.saatva import SCAN_UUIDS as SAATVA_SCAN_UUIDS
 from .profiles.sealy import matches_name as sealy_name
 from .profiles.simmons_blue import NAME_PREFIX as SIMMONS_BLUE_PREFIX
 from .profiles.sinca_comfort import scan_name as sinca_scan_name
+from .profiles.smart_base import EASY_REST as EASY_REST_A8RM
 from .profiles.smart_base import NAME as SMART_BASE_NAME
 from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
 from .profiles.sophie import accepts_name as accepts_sophie_name
@@ -911,6 +913,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_REVERIE_PAIRLINK: "Reverie Pairlink (R510L / Harmoniq)",
     BED_TYPE_SMART_BASE: "Smart Base app (200IV2 / A8RM)",
     BED_TYPE_BEDTECH_BED_CONTROL: "Bedtech Bed Control (200IV2 / A8RM)",
+    BED_TYPE_RICHMAT_EASY_REST: "Richmat Easy Rest (A8RM)",
     BED_TYPE_PURELY_SLEEP: "Purely Sleep app (NXPS200 / PS200, normal mode)",
     BED_TYPE_COMFORT_BED: "Comfort Bed app (ComfortCareBed)",
     BED_TYPE_ATLAS_LIFT: "Atlas Lift app (Cama Lift)",
@@ -2240,6 +2243,17 @@ def _detect_shared_app_candidates(
         ):
             result.ambiguous_types = list(
                 dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_BEDTECH_BED_CONTROL])
+            )
+    if (
+        first.name(BED_TYPE_RICHMAT_EASY_REST)
+        and has_fresh_complete_local_name(service_info, EASY_REST_A8RM.receiver_name)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_RICHMAT_EASY_REST, 0.3
+        else:
+            result.ambiguous_types = list(
+                dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_RICHMAT_EASY_REST])
             )
     if (
         isinstance(local_name, str)

@@ -188,6 +188,14 @@
           "action": "What next"
         }
       },
+      "retry_richmat_easy_rest_receiver": {
+        "title": "Check the Richmat Easy Rest receiver",
+        "description": "**{name}** must send its complete Bluetooth name, A8RM, in a raw advertisement and pass the receiver check. Wake the bed, close its app and try again.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_roomi_receiver": {
         "title": "Check the Roomi receiver",
         "description": "Setup needs a Bluetooth connection to the QRRM receiver. Close the Roomi app, wake the bed with its remote, and check again.",
@@ -880,6 +888,7 @@
     },
     "error": {
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
+      "richmat_easy_rest_product": "Choose the A8RM receiver.",
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
       "hastens_model_required": "Select the exact receiver model shown in Hästens remote 2.0.",
       "vivasleep_profile": "Enter the exact 14-character Bluetooth name shown in VivaSleep, including uppercase HHC.",
@@ -7524,6 +7533,7 @@
         "name": "Aroma pause 3"
       },
       "smart_base_lamp_seconds": {"name": "Light timeout (0 keeps on)"},
+      "richmat_easy_rest_light_timeout": {"name": "Light timeout"},
       "thrivesleep_light_seconds": {
         "name": "Light timer (0 keeps on)"
       },
@@ -13567,6 +13577,9 @@
     "bedtech_a8rm_product": {"message": "Choose the Bedtech Bed Control 200IV2 / A8RM receiver in Reconfigure."},
     "bedtech_a8rm_receiver": {"message": "Home Assistant needs a recent raw advertisement from the selected receiver with the complete Bluetooth name 200IV2. Use an adapter or proxy that provides raw advertisements."},
     "bedtech_a8rm_gatt": {"message": "Bedtech Bed Control requires a freshly discovered FEE9 service with one matching write characteristic and one matching notification characteristic."},
+    "richmat_easy_rest_product": {"message": "Choose the Richmat Easy Rest A8RM receiver in Reconfigure."},
+    "richmat_easy_rest_receiver": {"message": "Home Assistant needs a recent raw advertisement from the selected receiver with the complete Bluetooth name A8RM. Use an adapter or proxy that provides raw advertisements."},
+    "richmat_easy_rest_gatt": {"message": "Richmat Easy Rest requires a freshly discovered FEE9 service with one matching write characteristic and one matching notification characteristic."},
     "smart_base_product": {"message": "Choose the Smart Base 200IV2 / A8RM product in Reconfigure."},
     "smart_base_gatt": {"message": "The Smart Base 200IV2 route requires its FEE9 service and exact write and notification characteristics."},
     "smart_base_settings": {"message": "Reconnect and refresh bed settings. The bed must report this feature on the current connection; choose a valid color or 0 to 300 seconds."},
@@ -15680,6 +15693,7 @@
         "topcare": "TOP CARE",
         "smart_base": "Smart Base (200IV2 / A8RM)",
         "bedtech_bed_control": "Bedtech Bed Control (200IV2 / A8RM)",
+        "richmat_easy_rest": "Richmat Easy Rest (A8RM)",
         "comfort_bed": "Comfort Bed (ComfortCareBed)",
         "thrivesleep": "Thrive Sleep app",
         "atlas_lift": "Atlas Lift (Cama Lift)",

@@ -26,6 +26,7 @@ APPS = [
     "comfort_bed",
     "smart_base",
     "bedtech_bed_control",
+    "richmat_easy_rest",
     "jerome_adjustable_base",
     "rmcontrol",
     "luuna",

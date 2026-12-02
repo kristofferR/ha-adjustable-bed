@@ -92,6 +92,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | [RMControl](https://play.google.com/store/apps/details?id=com.richmat.rmcontrol2) 21.3.7 | `com.richmat.rmcontrol2` | [RMControl](#rmcontrol); the [Richmat remotes](#richmat-remotes) cover the same beds |
 | ✅ | [BedTech](https://play.google.com/store/apps/details?id=com.bedtech) 7.1.3 (14) | `com.bedtech` | [BedTech](#bedtech) |
 | ✅ | Bedtech Bed Control 2.2.11 (24) | `com.richmat.bedtech3` | [Bedtech Bed Control](#bedtech-bed-control) |
+| ✅ | Easy Rest 1.1.1 (3) | `com.richmat.easyrest` | [Richmat Easy Rest](#richmat-easy-rest) |
 | ✅ | [SleepFunction Bed Control](https://play.google.com/store/apps/details?id=com.richmat.sleepfunction) | `com.richmat.sleepfunction` | [SleepFunction Bed Control](#sleepfunction-bed-control) |
 | ✅ | [L&P Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.lp2) 2.3.25 | `com.richmat.lp2` | [L&P MlRM](#lp-mlrm), [Richmat remotes](#richmat-remotes) (QRRM) |
 | ✅ | [L&P Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.lp) 2.2.1 (13), legacy | `com.richmat.lp` | [L&P legacy app](#lp-legacy-app) |
@@ -831,6 +832,76 @@ An aroma capability reply is recorded in diagnostics.
 The app's 200IV2 route selects A8RM. The shared Richmat codec and A8RM runtime
 have offline coverage for this profile. Physical motor assignments, hardware
 timing and on-air write mode remain unverified.
+
+### Richmat Easy Rest
+
+**App:** Easy Rest 1.1.1 (3), `com.richmat.easyrest`
+
+**Status:** Not yet tested on hardware. This profile covers the two-motor
+A8RM panel in the Richmat app. The Okin Easy Rest ER-800 A30 uses a different
+protocol.
+
+#### Setup
+
+Select **Richmat Easy Rest (A8RM)** and confirm **A8RM (FEE9)**. Check that
+the Easy Rest app uses the A8RM panel for your bed. Home Assistant requires
+a recent raw advertisement with the exact Complete Local Name `A8RM`
+from the selected address. Setup, Reconfigure and each connection verify the
+FEE9 write and notification characteristics. Use an adapter or proxy that
+reports raw advertisements. An ESPHome proxy must also support clearing the
+receiver's GATT cache.
+
+#### Controls
+
+Motor 1 and Motor 2 each have up, down and stop. The panel also has Flat,
+Zero gravity, a confirmation for saving Zero gravity, and a bed-light toggle.
+**Refresh bed settings** checks for a light report. The panel has no alarm
+or numbered memories. Motor numbers follow the panel's two controls.
+
+#### Timing
+
+The fixed W1 panel uses mode zero. Initialization follows notification
+subscription. Held movement refreshes until release, which sends neutral
+on the original connection. Preset presses and the light toggle send
+neutral after the tap release delay. Saving Zero gravity waits for the save
+threshold after confirmation.
+
+<!-- generated:richmat-easy-rest -->
+| Action | W1 value |
+|---|---|
+| Motor 1 up | `6E 01 00 24 93` |
+| Motor 1 down | `6E 01 00 25 94` |
+| Motor 2 up | `6E 01 00 26 95` |
+| Motor 2 down | `6E 01 00 27 96` |
+| flat | `6E 01 00 31 A0` |
+| zero g | `6E 01 00 45 B4` |
+| save zero g | `6E 01 00 66 D5` |
+| light toggle | `6E 01 00 3C AB` |
+| Release / STOP | `6E 01 00 6E DD` |
+
+| Setting | Value |
+|---|---|
+| Service | `0000fee9-0000-1000-8000-00805f9b34fb` |
+| Write | `d44bc439-abfd-45a2-b575-925416129600` |
+| Notify | `d44bc439-abfd-45a2-b575-925416129601` |
+| Initialization | `6E 02 01 00 71` |
+| LED query | `6E 0A 00 01 79` |
+| Aroma capability probe | `6E 1A 00 00 88` |
+| RGB white (one write) | `6E 0C FF FF 78 6E 0D FF FF 79` |
+| Timeout: 0 seconds | `6E 0B 00 00 79` |
+| Timeout: 300 seconds | `6E 0B 01 2C A6` |
+| Held refresh / release delay | 150 / 50 ms |
+| Tap release delay / save threshold | 150 / 3000 ms |
+| Initialization delay / query spacing | 300 / 500 ms |
+<!-- /generated -->
+
+#### Notifications
+
+A complete, valid LED report on the current connection supplies the light's
+on/off state and enables RGB and the 0–300 second timeout. Home Assistant
+remembers the last timeout it sent. The Easy Rest app labels zero as automatic
+mode. The receiver's behavior at zero is unverified.
+
 
 ### BedTech
 
