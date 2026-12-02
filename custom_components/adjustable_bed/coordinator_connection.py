@@ -59,6 +59,7 @@ from .const import (
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_DUROFLEX_WAVE,
+    BED_TYPE_EASY_REST,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GMMOTOR_SLEEP_MM,
@@ -1248,6 +1249,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_ATLAS_LIFT,
                         BED_TYPE_BEDTECH_BED_CONTROL,
                         BED_TYPE_COMFORT_BED,
+                        BED_TYPE_EASY_REST,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
                         BED_TYPE_MPE_V2,
@@ -1293,7 +1295,7 @@ class CoordinatorConnectionMixin:
                                 await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                             except ConnectionError as err:
                                 raise BedNotConnectedError("bedtech_a8rm_gatt") from err
-                        elif self._bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_HASTENS, BED_TYPE_MPE_V2):
+                        elif self._bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_HASTENS, BED_TYPE_MPE_V2):
                             await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                         attempt_details["link_up"] = True
                         self._start_furnimove_bond_request(device)

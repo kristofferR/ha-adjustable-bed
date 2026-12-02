@@ -218,6 +218,7 @@
           "check_connected": "Check: connected",
           "check_connected_via": "Check: connected through",
           "check_no_commands": "Check: no commands",
+          "check_easy_rest_receiver": "Check: Easy Rest receiver",
           "check_topcare_transport_missing": "❌ TOP CARE needs exactly one supported Bluetooth service with its writable command characteristic.",
           "check_comfort_bed_transport_missing": "❌ Comfort Bed needs exactly one supported Bluetooth service with its writable command characteristic and a notification channel.",
           "check_atlas_lift_transport_missing": "❌ Atlas Lift needs exactly one supported Bluetooth service with its writable command characteristic.",
@@ -243,6 +244,7 @@
           "check_connected": "✅ Connected",
           "check_connected_via": "✅ Connected through {source}",
           "check_no_commands": "⚠️ The device connected but accepts no commands. It may not be your bed's controller. Check that you chose the right device.",
+          "check_easy_rest_receiver": "❌ The selected address could not be verified as an Easy Rest ER-800 receiver. Wake the bed, close the Easy Rest app, and select **Check again**.",
           "check_transport_missing": "❌ The connection type chosen for this app isn't available on this bed. Choose Automatic, or another type.",
           "check_transport_ok": "✅ The app's connection type is available",
           "check_device_info": "ℹ️ The bed reports: {details}",
@@ -14851,6 +14853,12 @@
     },
     "calma_alarm_not_confirmed": {
       "message": "The bed reported a different alarm setting."
+    },
+    "easy_rest_receiver": {
+      "message": "The selected Bluetooth address could not be verified as an Easy Rest ER-800 receiver with the required write and notification channels."
+    },
+    "easy_rest_hold_duration": {
+      "message": "Choose a hold duration from 1 to 60000 milliseconds."
     },
     "sleeptime_gatt": {
       "message": "The Bluetooth device lacks the write and status channels Sleeptime needs."
