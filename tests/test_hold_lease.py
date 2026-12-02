@@ -124,6 +124,41 @@ async def test_expiry_runs_the_controller_release_once() -> None:
         await scheduler.execute(hold_intent(FakeHold(), lease()))
 
 
+async def test_cancelled_release_waiter_leaves_cleanup_failure_with_hold(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scheduler = DeviceCommandScheduler("cancelled-release-waiter")
+    started, releasing, finish = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    reports: list[dict[str, object]] = []
+    task = asyncio.current_task()
+    assert task is not None
+    monkeypatch.setattr(task.get_loop(), "call_exception_handler", reports.append)
+
+    async def operation(context: CommandContext) -> None:
+        started.set()
+        await context.cancel_event.wait()
+        releasing.set()
+        await finish.wait()
+        raise ConnectionError("original link lost during release")
+
+    caller = asyncio.create_task(scheduler.execute(hold_intent(operation, lease())))
+    try:
+        await started.wait()
+        release = asyncio.create_task(scheduler.async_release_hold("card", 1))
+        await releasing.wait()
+        release.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await release
+        finish.set()
+        with pytest.raises(ConnectionError, match="original link lost during release"):
+            await caller
+        await asyncio.sleep(0)
+        assert not reports
+    finally:
+        finish.set()
+        await scheduler.async_shutdown()
+
+
 async def test_stop_outranks_renewal() -> None:
     scheduler = DeviceCommandScheduler("stop")
     fake = FakeHold()

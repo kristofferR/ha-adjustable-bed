@@ -39,6 +39,7 @@ from .errors import BedNotConnectedError
 if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.device import BLEDevice
+    from bleak_esphome.backend.client import ESPHomeClient
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -518,10 +519,16 @@ def is_esphome_proxy_path(path: ConnectionPath | None) -> TypeGuard[ConnectionPa
 
 def client_uses_esphome_proxy(client: Any) -> bool:
     """Identify the connected backend before its scanner entry is registered."""
+    return esphome_backend(client) is not None
+
+
+def esphome_backend(client: BleakClient) -> ESPHomeClient | None:
+    """Get the loaded ESPHome backend that owns the link."""
     # A live ESPHome backend has already loaded this optional module.
     module = sys.modules.get("bleak_esphome.backend.client")
     backend_class = getattr(module, "ESPHomeClient", None)
-    return backend_class is not None and isinstance(getattr(client, "_backend", None), backend_class)
+    backend = getattr(client, "_backend", None)
+    return backend if backend_class is not None and isinstance(backend, backend_class) else None
 
 
 def client_uses_hci_management(client: Any) -> bool:

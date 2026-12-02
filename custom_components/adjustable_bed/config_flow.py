@@ -272,6 +272,7 @@ from .const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RIZE,
+    BED_TYPE_RIZE_AVIADA,
     BED_TYPE_RIZE_CLARITY_II,
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_REMEDY_II,
@@ -343,6 +344,7 @@ from .const import (
     CONF_PROTOCOL_VARIANT,
     CONF_READ_POSITIONS,
     CONF_REVERSE_MOTORS,
+    CONF_RIZE_AVIADA_RECEIVER,
     CONF_RMCONTROL_PRODUCT,
     CONF_STARCODE_LIFT_ENTRIES,
     CONF_STARCODE_M1X12_PROFILE,
@@ -523,6 +525,11 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 CONFIGURED_RETRY_PREFIX = "configured_retry::"
+
+_OKIN_5A_RECEIVER_KEYS: Final = {
+    BED_TYPE_RIZE_AVIADA: CONF_RIZE_AVIADA_RECEIVER,
+    **IFLEX_RECEIVER_KEYS,
+}
 
 # Minimum confidence for a detected bed type to be suggested in the app question.
 # Below it, or when detection is ambiguous (shared-UUID guesses such as OKIN
@@ -2968,7 +2975,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_TSI_RFP,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
-            *IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
+            *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
             return True
@@ -4500,6 +4507,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
     def _reset_family_state(self) -> None:
         """Forget the route each family question started from, for a new journey."""
+        if self._iflex_confirmation is not None and self._iflex_confirmation[0] == BED_TYPE_RIZE_AVIADA:
+            self._iflex_confirmation = None
         self._family_incoming.clear()
         self._narrowing = None
         self._asking = None
@@ -7011,8 +7020,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             ):
                 return self.async_abort(reason="mattress1st_receiver")
         bed_type = data.get(CONF_BED_TYPE)
-        if bed_type in IFLEX_RECEIVER_KEYS:
-            key = IFLEX_RECEIVER_KEYS[bed_type]
+        if bed_type in _OKIN_5A_RECEIVER_KEYS:
+            key = _OKIN_5A_RECEIVER_KEYS[bed_type]
             operation = self._operation
             result = operation.result if operation is not None else None
             report = result.payload if result is not None else None
@@ -7206,8 +7215,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self.async_step_hastens_confirm()
         bed_type = entry_data.get(CONF_BED_TYPE)
         emons = bed_type == BED_TYPE_EMONS
-        iflex = bed_type in IFLEX_RECEIVER_KEYS
-        if iflex and (bed_type, address) != self._iflex_confirmation:
+        iflex = bed_type in _OKIN_5A_RECEIVER_KEYS
+        if iflex and (address is None or (bed_type, address) != self._iflex_confirmation):
             self._manual_data = entry_data
             self._pending_title = title
             return await self._async_confirm_iflex_receiver(bed_type, None)
@@ -7330,6 +7339,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     ) -> ConfigFlowResult:
         return await self._async_confirm_iflex_receiver(BED_TYPE_RIZE_CONTEMPO_III, user_input)
 
+    async def async_step_rize_aviada_confirm(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Confirm that the chosen address belongs to the Aviada 2.5 app."""
+        return await self._async_confirm_iflex_receiver(BED_TYPE_RIZE_AVIADA, user_input)
+
     async def async_step_rize_clarity_ii_confirm(
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
@@ -7357,7 +7372,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or not isinstance(address, str)
             or not is_valid_mac_address(address)
         ):
-            return self.async_abort(reason=IFLEX_RECEIVER_KEYS[bed_type])
+            return self.async_abort(reason=_OKIN_5A_RECEIVER_KEYS[bed_type])
         if user_input is not None and user_input.get("confirm") is True:
             self._iflex_confirmation = (bed_type, address)
             self._operation = None
@@ -7497,7 +7512,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or report.roewa_profile_valid is False
             or (
-                (iflex_bed_type := self._pending_entry.get(CONF_BED_TYPE)) in IFLEX_RECEIVER_KEYS
+                (iflex_bed_type := self._pending_entry.get(CONF_BED_TYPE)) in _OKIN_5A_RECEIVER_KEYS
                 and report.iflex_verified_bed_type != iflex_bed_type
             )
             or (
@@ -7702,6 +7717,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self._jd_jingzao_failure_reason(report)
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report is not None:
             return await self._format_capabilities(report)
+        if (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_RIZE_AVIADA
+            and report is not None
+            and (error := report.iflex_receiver_error) is not None
+        ):
+            return await _async_translation(
+                self.hass, "exceptions", f"{error}.message", report.error or ""
+            )
         if report is not None and report.error and (
             report.ergoguest_transport_valid is False
             or self._pending_entry.get(CONF_BED_TYPE) in (
@@ -7836,8 +7859,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_comfortbase_a118 = bed_type == BED_TYPE_COMFORTBASE_A118
         is_jingzao = bed_type == BED_TYPE_JD_JINGZAO
         iflex_bed_type = bed_type or ""
-        iflex_receiver = IFLEX_RECEIVER_KEYS.get(iflex_bed_type)
+        iflex_receiver = _OKIN_5A_RECEIVER_KEYS.get(iflex_bed_type)
         strict_iflex = iflex_bed_type in STRICT_IFLEX_RECEIVER_TYPES
+        is_rize_aviada = bed_type == BED_TYPE_RIZE_AVIADA
+        strict_receiver = strict_iflex or is_rize_aviada
         is_hilding_anders = bed_type == BED_TYPE_HILDING_ANDERS
         is_mattress1st = bed_type == BED_TYPE_MATTRESS1ST
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
@@ -8002,12 +8027,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         if device.address.upper() != address.upper():
                             raise BedNotConnectedError(a8rm_app.receiver_error)
                     if iflex_receiver is not None:
-                        await async_import_modules(self.hass, "beds.rize_contempo_iii")
-                        from .beds.rize_contempo_iii import require_receiver
+                        if is_rize_aviada:
+                            await async_import_modules(self.hass, "beds.rize_aviada")
+                            from .beds.rize_aviada import (
+                                require_receiver as require_aviada_receiver,
+                            )
 
-                        require_receiver(
-                            self.hass, address, bed_type=iflex_bed_type, source=evidence.source,
-                        )
+                            require_aviada_receiver(self.hass, address, source=source)
+                        else:
+                            await async_import_modules(self.hass, "beds.rize_contempo_iii")
+                            from .beds.rize_contempo_iii import require_receiver
+
+                            require_receiver(
+                                self.hass, address, bed_type=iflex_bed_type, source=evidence.source,
+                            )
                         if device.address.upper() != address.upper():
                             raise BedNotConnectedError(iflex_receiver)
                     if receiver is not None:
@@ -8065,7 +8098,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
                             BED_TYPE_EMONS,
                             BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
-                            BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *IFLEX_RECEIVER_KEYS,
+                            BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *_OKIN_5A_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
                             *OKIN_GATEWAY_APP_TYPES, BED_TYPE_TSI_RFP, BED_TYPE_VINDO,
                         ),
@@ -8079,8 +8112,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     report.connected = bool(client.is_connected)
                     if power_bob_route is not None:
                         power_bob_route.require_connected(self.hass, client)
-                    if strict_iflex and client.address.upper() != address.upper():
-                        raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[iflex_bed_type])
+                    if strict_receiver and client.address.upper() != address.upper():
+                        raise BedNotConnectedError(_OKIN_5A_RECEIVER_KEYS[iflex_bed_type])
                     if is_a136 and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("a136_receiver")
                     if is_okin_gateway and client.address.upper() != address.upper():
@@ -8159,7 +8192,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         *VERIFIED_A8RM_APPS, BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118,
                         BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                         BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA,
-                        BED_TYPE_MPE_V2, *IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
+                        BED_TYPE_MPE_V2, *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
                         *OKIN_GATEWAY_APP_TYPES,
                     ) and (
                         client_uses_esphome_proxy(client)
@@ -8205,7 +8238,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
                         if client_tracker is not None:
                             client_tracker(client)
-                        if strict_iflex or (receiver is not None and receiver.strict_path):
+                        if strict_receiver or (receiver is not None and receiver.strict_path):
                             require_fresh_proxy_reconnect(client, previous, actual_source)
                         elif (
                             client_source(client) != actual_source
@@ -8279,14 +8312,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         return report
                     if iflex_receiver is not None:
-                        from .beds.rize_contempo_iii import require_receiver, select_write_role
+                        if is_rize_aviada:
+                            from .beds.rize_aviada import select_write_role as select_aviada_writer
 
-                        if strict_iflex and power_bob_route is None:
-                            require_receiver(
-                                self.hass, address, bed_type=iflex_bed_type,
-                                source=client_source(client),
-                            )
-                        select_write_role(client, address, bed_type=iflex_bed_type)
+                            select_aviada_writer(self.hass, client, address)
+                        else:
+                            from .beds.rize_contempo_iii import require_receiver, select_write_role
+
+                            if strict_iflex and power_bob_route is None:
+                                require_receiver(
+                                    self.hass, address, bed_type=iflex_bed_type,
+                                    source=client_source(client),
+                                )
+                            select_write_role(client, address, bed_type=iflex_bed_type)
                         report.iflex_verified_bed_type = iflex_bed_type
                         report.writable_count = 1
                         return report
@@ -8794,7 +8832,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if (
                 iflex_receiver
                 and isinstance(err, BedNotConnectedError)
-                and err.translation_key == f"{bed_type}_native_backend"
+                and (is_rize_aviada or err.translation_key == f"{bed_type}_native_backend")
             ):
                 report.iflex_receiver_error = err.translation_key
             report.error = str(report.smartrest_backend_error or err) or err.__class__.__name__
@@ -9218,7 +9256,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         bed_type = self._pending_entry.get(CONF_BED_TYPE)
         emons_unverified = bed_type == BED_TYPE_EMONS and not report.emons_receiver_valid
         iflex_unverified = (
-            bed_type in IFLEX_RECEIVER_KEYS
+            bed_type in _OKIN_5A_RECEIVER_KEYS
             and (not report.connected or report.iflex_verified_bed_type != bed_type)
         )
         mattress1st_unverified = (
@@ -9503,6 +9541,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Retry the required Rize receiver check or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_rize_aviada_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry the Aviada receiver check or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_rize_clarity_ii_receiver(
