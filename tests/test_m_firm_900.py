@@ -336,7 +336,7 @@ def test_gardaflex_cannot_borrow_another_scanners_freshness(hass, bluetooth_mana
         "removed", "stale", "preferred", "stale_preferred", "parsed", "parsed_preferred",
     )] + [(True, case) for case in (
         "replaced_at_stabilization", "replaced_at_resume", "replaced_during_wake",
-        "replaced_during_resume", "replaced_while_active",
+        "replaced_during_resume", "replaced_while_active", "expired_after_teardown", "expired_while_active",
     )],
 )
 async def test_only_fresh_registered_scanner_reaches_the_backend(
@@ -409,7 +409,7 @@ async def test_only_fresh_registered_scanner_reaches_the_backend(
     replace_on_resume = strong_route in (
         "replaced_at_resume", "replaced_during_resume", "replaced_while_active",
     )
-    if strong_route == "removed" or strong_route.startswith("replaced_"):
+    if strong_route == "removed" or strong_route.startswith(("replaced_", "expired_")):
         remove_strong()
     # Prove the fixture hits the real manager's global history preference.
     merged = bluetooth.async_last_service_info(hass, ADDRESS, connectable=True)
@@ -479,6 +479,19 @@ async def test_only_fresh_registered_scanner_reaches_the_backend(
                 if replace_during_wake:
                     assert queued_disconnects == [fresh]
                     assert written(clients[0]) == [MFIRM_FRAMES["activate"]]
+                if strong_route.startswith("expired_"):
+                    from custom_components.adjustable_bed import bluetooth_freshness
+
+                    controller, client = coordinator.controller, coordinator.client
+                    assert controller is not None and client is not None
+                    expected = [MFIRM_FRAMES["activate"]]
+                    if strong_route == "expired_after_teardown":
+                        await controller.async_prepare_disconnect(client)
+                        expected.extend((MFIRM_FRAMES["teardown"], MFIRM_FRAMES["activate"]))
+                    now = bluetooth_freshness.advertisement_time_marker()
+                    monkeypatch.setattr(bluetooth_freshness, "_monotonic", lambda: now + 100)
+                    await controller.async_resume_session()
+                    assert written(clients[0]) == expected
                 if replace_on_resume:
                     controller, client = coordinator.controller, coordinator.client
                     assert controller is not None and client is not None

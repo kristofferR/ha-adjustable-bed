@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final, cast
 
 from homeassistant.components import bluetooth
@@ -72,8 +72,9 @@ def require_m_firm_900_scanner(
     *,
     source: str | None = None,
     expected_scanner: BaseHaScanner | None = None,
+    require_fresh: bool = True,
 ) -> BaseHaScanner:
-    """Verify raw iFlex evidence on the scanner instance holding this link."""
+    """Check the connected scanner instance and, on admission, its raw packet."""
     error = IFLEX_RECEIVER_KEYS[BED_TYPE_M_FIRM_900]
     scanner = getattr(client, "_connected_scanner", None)
     if (
@@ -84,8 +85,11 @@ def require_m_firm_900_scanner(
         or (expected_scanner is not None and scanner is not expected_scanner)
     ):
         raise BedNotConnectedError(error)
-    raw = fresh_raw_advertisement_from_scanner(hass, address, scanner)
-    if raw is None or not raw_has_complete_local_name_matching(raw, matches_iflex_name):
+    if require_fresh:
+        raw = fresh_raw_advertisement_from_scanner(hass, address, scanner)
+        if raw is None or not raw_has_complete_local_name_matching(raw, matches_iflex_name):
+            raise BedNotConnectedError(error)
+    elif not scanner.connectable or bluetooth.async_scanner_by_source(hass, scanner.source) is not scanner:
         raise BedNotConnectedError(error)
     return scanner
 
@@ -155,6 +159,7 @@ class _Link:
     client: BleakClient
     write: BleakGATTCharacteristic
     is_current: Callable[[], bool]
+    qualified_scanner: BaseHaScanner | None = None
 
 
 class _WriteEnded(Exception):
@@ -304,10 +309,15 @@ class _IFlexController(Okin7ByteController):
         if self._active and not is_m_firm:
             return
         link = self._live()
+        hass, address = self._coordinator.hass, self._coordinator.address
+        qualified = link.qualified_scanner
+        scanner = qualified
+        if is_m_firm and scanner is None:
+            scanner = require_m_firm_900_scanner(hass, address, link.client, require_fresh=False)
 
         def require_route() -> None:
             require_m_firm_900_scanner(
-                self._coordinator.hass, self._coordinator.address, link.client,
+                hass, address, link.client, expected_scanner=scanner, require_fresh=qualified is None,
             )
 
         if self._active:
@@ -320,6 +330,8 @@ class _IFlexController(Okin7ByteController):
         self._live(link)
         if is_m_firm:
             require_route()
+            if qualified is None:
+                self._link = replace(link, qualified_scanner=scanner)
         self._active = True
 
     async def async_prepare_disconnect(self, client: BleakClient) -> None:
