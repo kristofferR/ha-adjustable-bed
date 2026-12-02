@@ -67,6 +67,13 @@ class BedGattAccessDeniedError(BedNotConnectedError):
         super().__init__("bed_gatt_access_denied")
 
 
+class ComfortBaseManagementBackendError(BedNotConnectedError):
+    """The selected backend cannot fence ComfortBase writes before submission."""
+
+    def __init__(self) -> None:
+        super().__init__("comfortbase_a118_management_backend")
+
+
 class SmartrestManagementBackendError(BedNotConnectedError):
     """The Smartrest profile cannot fence writes from HA's management backend."""
 

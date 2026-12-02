@@ -38,6 +38,7 @@ async def write_bluez_with_admission(
     on_submit: Callable[[], None] | None,
     on_rejected: Callable[[], None] | None = None,
     disconnected_key: str = "bed_not_connected",
+    track_command_write: bool = True,
 ) -> None:
     """Settle each WriteValue before retrying a rejected attempt under admission."""
     from bleak.backends.bluezdbus import defs
@@ -71,5 +72,6 @@ async def write_bluez_with_admission(
             on_rejected()
         admit()
         await asyncio.sleep(0.01)
-    note_frame_skipped()
+    if track_command_write:
+        note_frame_skipped()
     raise BedNotConnectedError(disconnected_key)
