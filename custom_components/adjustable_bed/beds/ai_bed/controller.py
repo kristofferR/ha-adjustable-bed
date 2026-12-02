@@ -1,4 +1,4 @@
-"""Bounded AI Bed routes with captured-link writes and route-specific release."""
+"""AI Bed and MPE V2 routes with captured-link writes and route-specific release."""
 
 from __future__ import annotations
 
@@ -16,10 +16,11 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE, CARD_PRESET_SAVE, CARD_PRESETS, CARD_UTILITY
 from ...codec import ai_bed as codec
 from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
-from ...const import CONF_BLE_DEVICE_NAME
+from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey
+from ...errors import BedNotConnectedError
 from ...execution import ExecutionCapabilities
-from ...profiles.ai_bed import PROFILES, Profile, esp_name
+from ...profiles.ai_bed import MPE_V2_MODEL_PROFILES, PROFILES, Profile, esp_name
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController, require_controller
 from ..builder import BuildContext
@@ -32,6 +33,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
 )
 from ..lifecycle import ControllerSession
+from .mpe_v2 import select_receiver
 from .requests import Request
 
 if TYPE_CHECKING:
@@ -109,9 +111,11 @@ async def select_massage_mode(controller: BedController, option: str) -> None:
 
 
 class AiBedController(BedController):
-    def __init__(self, coordinator: AdjustableBedCoordinator, route: str, name: str = "") -> None:
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, route: str | Profile, name: str = ""
+    ) -> None:
         super().__init__(coordinator)
-        self.profile: Profile = PROFILES[route]
+        self.profile = PROFILES[route] if isinstance(route, str) else route
         self.name = name
         self._link: Link | None = None
         self._tasks: set[asyncio.Task[None]] = set()
@@ -352,6 +356,7 @@ class AiBedController(BedController):
         mutation: bool = False,
         expected_revision: int | None = None,
         on_attempt: Callable[[], None] | None = None,
+        deadline: float | None = None,
     ) -> bool:
         def skipped() -> bool:
             context = current_command_context()
@@ -360,7 +365,11 @@ class AiBedController(BedController):
             return False
 
         async with self._ble_lock:
-            if not self._current(link) or cancel is not None and cancel.is_set():
+            if (
+                not self._current(link)
+                or cancel is not None and cancel.is_set()
+                or deadline is not None and monotonic() > deadline
+            ):
                 return skipped()
             if expected_revision is not None and link.revision != expected_revision:
                 raise ValueError("AI Bed state changed after preflight")
@@ -384,14 +393,22 @@ class AiBedController(BedController):
                 )
                 try:
 
-                    async def write() -> None:
+                    async def write() -> bool:
+                        if deadline is not None and (
+                            not self._current(link)
+                            or cancel is not None and cancel.is_set()
+                            or monotonic() > deadline
+                        ):
+                            return False
                         if on_attempt is not None:
                             on_attempt()
                         async with asyncio.timeout(2 if reliable else 10):
                             await link.client.write_gatt_char(link.write, packet, response=response)
                         note_frame_written(cancel)
+                        return True
 
-                    await settled(write())
+                    if not await settled(write()):
+                        return skipped()
                     if reliable and not response:
                         await pause(0.04, link.dead)
                     return True if self._current(link) else skipped()
@@ -401,14 +418,11 @@ class AiBedController(BedController):
                     await pause(0.12, link.dead)
             return skipped()
 
-    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+    def _gatt_roles(
+        self, client: BleakClient
+    ) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic]:
         if self.profile.key == "unselected":
             raise ValueError("Choose an AI Bed route in Reconfigure")
-        client = self.client
-        if client is None or not client.is_connected:
-            raise BleakError("AI Bed is disconnected")
-        if self._link is not None and self._current(self._link):
-            return
         service = client.services.get_service(self.profile.service)
         write = service.get_characteristic(self.profile.write) if service else None
         notify = service.get_characteristic(self.profile.notify) if service else None
@@ -418,6 +432,15 @@ class AiBedController(BedController):
             or not {"write", "write-without-response"}.intersection(write.properties)
         ):
             raise BleakError("AI Bed selected route GATT is unavailable")
+        return write, notify
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        client = self.client
+        if client is None or not client.is_connected:
+            raise BleakError("AI Bed is disconnected")
+        if self._link is not None and self._current(self._link):
+            return
+        write, notify = self._gatt_roles(client)
         self.on_disconnect()
         link = self._link = Link(client, write, notify)
 
@@ -425,11 +448,18 @@ class AiBedController(BedController):
             if self._current(link):
                 self._receive(link, bytes(value))
 
-        if {"notify", "indicate"}.intersection(notify.properties):
-            await client.start_notify(notify, notification)
+        try:
+            if {"notify", "indicate"}.intersection(notify.properties):
+                await client.start_notify(notify, notification)
+        except (Exception, asyncio.CancelledError):
+            if self._link is link:
+                self.on_disconnect()
+            raise
         if not self._current(link):
             raise BleakError("AI Bed changed during notification setup")
-        if self.profile.key == "305":
+        if self.profile.key == "305" or (
+            self.profile.heartbeat and "write-without-response" in write.properties
+        ):
             self._spawn(self._heartbeat(link))
 
     async def async_on_connect(self, session: ControllerSession) -> None:
@@ -631,7 +661,7 @@ class AiBedController(BedController):
                     break
                 if monotonic() > end:
                     break
-                if not await self._send(link, self.profile.encode(action), cancel):
+                if not await self._send(link, self.profile.encode(action), cancel, deadline=end):
                     break
                 next_tick += interval
         finally:
@@ -643,7 +673,7 @@ class AiBedController(BedController):
         link = self._live()
         started_at = monotonic()
         if action := self.profile.actions.get(key):
-            if action.motion and self.profile.key == "305":
+            if action.motion and self.profile.release_count:
                 await self._hold_on_link(key, 1000, link)
             else:
                 sent = await self._send(
@@ -924,7 +954,30 @@ FIXED_LABELS = {key: key.replace("_", " ").capitalize() for key in FIXED}
 DIAGNOSTICS = {"status", "capabilities", "firmware", "build_target"}
 
 
+class MpeV2Controller(AiBedController):
+    def __init__(self, ctx: BuildContext) -> None:
+        model = ctx.variant or ""
+        super().__init__(
+            ctx.coordinator,
+            MPE_V2_MODEL_PROFILES.get(model, PROFILES["unselected"]),
+            ctx.live_device_name or "",
+        )
+        self._model = model
+        self._receiver_client = ctx.client
+
+    def _gatt_roles(
+        self, client: BleakClient
+    ) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic]:
+        # The observed name belongs to this connection attempt's receiver.
+        if client is not self._receiver_client:
+            raise BedNotConnectedError("mpe_v2_address")
+        control = select_receiver(client, self._coordinator.address, self._model)
+        return control, control
+
+
 async def build_controller(ctx: BuildContext) -> AiBedController:
+    if ctx.bed_type == BED_TYPE_MPE_V2:
+        return MpeV2Controller(ctx)
     route = ctx.variant if ctx.variant in PROFILES else "unselected"
     name = ctx.live_device_name or str(ctx.data.get(CONF_BLE_DEVICE_NAME, ""))
     return AiBedController(ctx.coordinator, route, name)

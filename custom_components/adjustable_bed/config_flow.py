@@ -228,6 +228,7 @@ from .const import (
     BED_TYPE_MOTIONFLEX,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
+    BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_OCTO,
@@ -492,6 +493,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_AMINACH_BASIC,
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
+        BED_TYPE_MPE_V2,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
      BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
      BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_VINDO, BED_TYPE_AMBIENT, "silksnow", BED_TYPE_MOTIONFLEX}
@@ -2517,6 +2519,7 @@ class CapabilityReport:
     calma_uart_valid: bool | None = None
     dandy_home_writer_valid: bool | None = None
     electrobed_transport_valid: bool | None = None
+    mpe_v2_receiver_valid: bool | None = None
     ambient_transport_valid: bool | None = None
     vindo_transport_valid: bool | None = None
     sven_transport_valid: bool | None = None
@@ -2862,7 +2865,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DANDY_HOME, BED_TYPE_DORSAL,
             BED_TYPE_ELECTROBED,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
-            *ORTHO_APP_BED_TYPES,
+            BED_TYPE_MPE_V2, *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
             return True
@@ -6917,7 +6920,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
-            entry_data.get(CONF_BED_TYPE) in (BED_TYPE_ERGO_WELLNESS, BED_TYPE_MOVITA)
+            entry_data.get(CONF_BED_TYPE) in (BED_TYPE_ERGO_WELLNESS, BED_TYPE_MOVITA, BED_TYPE_MPE_V2)
         ) or (
             entry_data.get(CONF_BED_TYPE) in (BED_TYPE_AMBIENT, "roewa") and self._verification_possible()
         ) or (
@@ -7061,6 +7064,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and report.dandy_home_writer_valid is not True
             )
             or report.electrobed_transport_valid is False
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MPE_V2
+                and report.mpe_v2_receiver_valid is not True
+            )
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AMBIENT
                 and report.ambient_transport_valid is not True
@@ -7250,6 +7257,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         has_position_feedback = bed_type_has_position_feedback(bed_type, protocol_variant)
         report = CapabilityReport(position_feedback=has_position_feedback)
+        must_release_client = migration_check is not None or bed_type == BED_TYPE_MPE_V2
         if bed_type == BED_TYPE_STARCODE_ABM5_4:
             report.starcode_transport_selector = starcode_transport_selector
 
@@ -7331,7 +7339,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                             BED_TYPE_COMFORT_BED, BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE,
-                            BED_TYPE_DANDY_HOME, BED_TYPE_MOVITA, *ORTHO_APP_BED_TYPES,
+                            BED_TYPE_DANDY_HOME, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
+                            *ORTHO_APP_BED_TYPES,
                             BED_TYPE_VINDO,
                         ),
                     )
@@ -7358,7 +7367,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.via_proxy = report.actual_path.transport is TransportClass.PROXY
                         if path_reporter is not None:
                             path_reporter(report.actual_path)
-                    if bed_type in (BED_TYPE_DANDY_HOME, BED_TYPE_MOVITA) and (
+                    if bed_type in (BED_TYPE_DANDY_HOME, BED_TYPE_MOVITA, BED_TYPE_MPE_V2) and (
                         client_uses_esphome_proxy(client) or is_esphome_proxy_path(report.actual_path)
                     ):
                         # ESPHome can reuse an old table regardless of the
@@ -7398,6 +7407,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             return report
                     _report(SetupAction.DISCOVERING_SERVICES)
                     await discover_services(client, address)
+                    if bed_type == BED_TYPE_MPE_V2:
+                        await async_import_modules(self.hass, "beds.ai_bed.mpe_v2")
+                        from .beds.ai_bed.mpe_v2 import select_receiver
+                        from .errors import BedNotConnectedError
+
+                        try:
+                            select_receiver(client, address, protocol_variant)
+                        except BedNotConnectedError as error:
+                            report.error = str(error)
+                            report.mpe_v2_receiver_valid = False
+                        else:
+                            report.mpe_v2_receiver_valid = True
+                            report.writable_count = 1
+                        return report
                     if bed_type == BED_TYPE_DORSAL:
                         await async_import_modules(self.hass, "beds.dorsal.transport")
                         from .beds.dorsal.transport import select_link, validate_name
@@ -7753,13 +7776,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         try:
                             await client.disconnect()
                         except Exception:
-                            if migration_check is not None and client.is_connected:
+                            if must_release_client and client.is_connected:
                                 raise
                         else:
                             # Only cleared once the link is really closed, so a
                             # cancellation during the disconnect still leaves
                             # the cleanup something to retry.
-                            if migration_check is not None and client.is_connected:
+                            if must_release_client and client.is_connected:
                                 self.async_retain_failed_setup_client(client, address)
                                 raise ConnectionError(
                                     "The validation connection could not be released"
@@ -7767,11 +7790,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if client_tracker is not None:
                                 client_tracker(None)
                         finally:
-                            if migration_check is not None and client.is_connected:
+                            if must_release_client and client.is_connected:
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
             if migration_check is not None or bed_type in (
-                BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_RESTFUL, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
+                BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
             ):
                 report.connected = False
             if bed_type == BED_TYPE_ERGO_WELLNESS and (
@@ -7869,6 +7892,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if report.movita_transport_valid is False:
             lines.append(await line("check_transport_missing"))
         if report.ortho_falcon_transport_valid is False and report.error:
+            lines.append(f"❌ {report.error}")
+        if report.mpe_v2_receiver_valid is False and report.error:
             lines.append(f"❌ {report.error}")
         if report.truemotion_transport_valid is False:
             lines.append(await line("check_truemotion_transport_missing"))
@@ -8073,12 +8098,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOVITA
             and (not report.connected or report.movita_transport_valid is not True)
         )
+        mpe_v2_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MPE_V2
+            and (report.mpe_v2_receiver_valid is not True or not report.connected)
+        )
         dandy_home_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DANDY_HOME
             and report.dandy_home_writer_valid is not True
         )
         transport_mismatch = (
-            ergo_wellness_unverified or movita_unverified or dandy_home_unverified
+            ergo_wellness_unverified or movita_unverified or dandy_home_unverified or mpe_v2_unverified
         ) or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,

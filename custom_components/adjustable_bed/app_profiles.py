@@ -88,6 +88,7 @@ from .const import (
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
+    BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_OKIMATTMOTION,
@@ -281,6 +282,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         "Sinca Comfort Bed", frozenset({CONF_BLE_DEVICE_NAME, CONF_MOTOR_COUNT}), variant_owned=True
     ),
     "ai_bed": SideProfile("AI Bed explicit route", variant_owned=True),
+    BED_TYPE_MPE_V2: SideProfile("MPE Smart Bedding V2", variant_owned=True),
     "suta": SideProfile("SUTA Smart Home name-selected layout"),
     "suta_king_koil": SideProfile("King Koil SUTA app"),
     "intellibed": SideProfile("Intellibed remote", variant_owned=True),

@@ -1937,6 +1937,7 @@
         "name": "Read bed clock"
       },
       "ai_bed_sleep_recall": {"name": "Sleep recall"},
+      "ai_bed_decomp_recall": {"name": "Decompression recall"},
       "ai_bed_deep_recall": {"name": "Deep recall"},
       "ai_bed_leisure_recall": {"name": "Leisure recall"},
       "ai_bed_deep_program": {"name": "Deep program"},
@@ -13437,6 +13438,15 @@
     }
   },
   "exceptions": {
+    "mpe_v2_address": {
+      "message": "The connection did not reach the selected MPE Smart Bedding receiver."
+    },
+    "mpe_v2_model": {
+      "message": "The live Bluetooth name does not match the MPE Smart Bedding V2 model you selected. Check the model in the stock app."
+    },
+    "mpe_v2_gatt": {
+      "message": "The MPE Smart Bedding V2 receiver must expose one FFE1 characteristic for commands and notifications under the FFE0 service."
+    },
     "ortho_falcon_gatt": {
       "message": "The selected Ortho app requires a writable FFE5/FFE9 characteristic and an FFE0/FFE4 report channel."
     },
