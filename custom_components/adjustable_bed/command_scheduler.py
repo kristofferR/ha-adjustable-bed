@@ -633,6 +633,7 @@ class CommandContext:
     # to avoid sending a duplicate STOP after it acquires the lane.
     preempted_contexts: tuple[CommandContext, ...] = ()
     cleanup_stop_sent: bool = False
+    hold_cleanup_error: Exception | None = field(default=None, repr=False)
     # A submitted linked frame can bind abort cleanup to its actual wire session.
     paired_abort_stop: CommandOperation | None = field(default=None, repr=False)
     paired_frame: Callable[[Callable[[], Awaitable[None]]], Awaitable[None]] | None = field(default=None, repr=False)

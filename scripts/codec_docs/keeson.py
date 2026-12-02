@@ -34,6 +34,7 @@ from scripts.codec_docs._okimattmotion import BLOCKS as _OKIMATTMOTION_BLOCKS
 from scripts.codec_docs._ore_ultramatic import BLOCKS as _ULTRAMATIC_BLOCKS
 from scripts.codec_docs._ormatek import BLOCKS as _ORMATEK_BLOCKS
 from scripts.codec_docs._powersbedding import BLOCKS as _POWERSBEDDING_BLOCKS
+from scripts.codec_docs._soflier import BLOCKS as _SOFLIER_BLOCKS
 from scripts.codec_docs._somos import BLOCKS as _SOMOS_BLOCKS
 from scripts.codec_docs._yamada import BLOCKS as _YAMADA_BLOCKS
 
@@ -1331,3 +1332,4 @@ BLOCKS.extend(_DUNLOPILLO_BLOCKS)
 
 BLOCKS.extend(_DYNASTY_BASE_A_BLOCKS)
 BLOCKS.extend(_MOVITA_BLOCKS)
+BLOCKS.extend(_SOFLIER_BLOCKS)
