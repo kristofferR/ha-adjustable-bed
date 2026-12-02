@@ -386,6 +386,10 @@ def test_frozen_frame_round_trips_through_codec(profile: str, literal: str) -> N
 def test_profile_sends_only_frozen_frames(key: str) -> None:
     profile = profiles.PROFILES[key]
     frozen = {bytes.fromhex(literal) for literal in FROZEN_FRAMES[key]}
+    if key == "jd_jingzao":
+        stretch = profiles.encode(profile, profiles.JD_JINGZAO_STRETCH)
+        assert _keeson_census(profile, exposed=True) | {stretch} == frozen
+        return
     if key == "okimattmotion":
         from tests.test_okimattmotion import profile_frames
 

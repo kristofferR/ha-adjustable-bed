@@ -626,6 +626,8 @@ BED_TYPE_YAMADA: Final = "yamada"
 BED_TYPE_BETTERLIVING2: Final = "betterliving2"
 BED_TYPE_RESTONIC: Final = "restonic"
 BED_TYPE_KONFURT: Final = "konfurt"
+BED_TYPE_JD_JINGZAO: Final = "jd_jingzao"
+CONF_JD_JINGZAO_RECEIVER: Final = "jd_jingzao_receiver"
 BED_TYPE_ERGOGUEST: Final = "ergoguest"
 BED_TYPE_ERGOSPORTIVE: Final = "ergosportive"
 BED_TYPE_SOFTIDE: Final = "softide"
@@ -1064,6 +1066,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_SHUDA,
     BED_TYPE_COMFORT_ENHANCEMENTS,
+    BED_TYPE_JD_JINGZAO,
     BED_TYPE_ERGOGUEST,
     BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_SOFTIDE,

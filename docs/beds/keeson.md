@@ -94,6 +94,7 @@ Beautyrest bases that use one of the Keeson Bluetooth routes still work.
 | ✅ | Linx | `com.keeson.connectedbed` | [JSON/A00A](#jsona00a-variant-juna-linx-ergo-health) |
 | ✅ | Juna Sleep | `com.keeson.junasleep` | [JSON/A00A](#jsona00a-variant-juna-linx-ergo-health) |
 | ✅ | [Purple Smart Base](https://play.google.com/store/apps/details?id=com.keeson.purpleBase) | `com.keeson.purpleBase` | [Purple](#purple-variant) |
+| ✅ | JD Jingzao | `com.keeson.jd_smartbed` | [JD Jingzao](#jd-jingzao) |
 | ✅ | [Adjustable Lite](https://play.google.com/store/apps/details?id=com.keeson.adjustablelite) | `com.keeson.adjustablelite` | [Adjustable Lite](#adjustable-lite-profile) |
 | ✅ | Restonic BT Remote | `com.keeson.restonicBT` | [Restonic BT](#restonic-bt-profiles) |
 | ✅ | INNOVA | `com.ore.sfm` | [INNOVA](#innova-profile) |
@@ -181,6 +182,7 @@ receiver, or a bed detected as one of them, asks which app or remote you use. Sh
 | Restonic BT app | The remote style the app's settings chose | [Restonic BT](#restonic-bt-profiles) A or B |
 | Ergomotion, Ergomotion 4.0 or Serta MP Remote app | The app, then its own app step | [Keeson layout apps](#keeson-layout-app-family), [Ergomotion 4.0](#ergomotion-40) |
 | Avanti, AMERICANSTAR, Bedsense Bases, ComfortFurniture, INNOVA, MaxCoil Una or Dynasty app | The app, then its 2M, 3M or 4M screen, which sets the motor count | [ORE apps](#ore-comfort-bed-profiles), [INNOVA](#innova-profile) |
+| JD Jingzao app (Bluetooth) | The stock app and the Normal or Plus layout it shows | [JD Jingzao](#jd-jingzao) |
 | Adjustable Lite, Simon Li, Heal Every Night or OKIN-Seating app | The app | [Adjustable Lite](#adjustable-lite-profile), [Simon Li, Heal Every Night and OKIN-Seating](#simon-li-heal-every-night-and-okin-seating-profiles) |
 | Purple Smart Base, Member's Mark or Linx / Juna Sleep | Which of them | [Purple](#purple-variant), [Base](#base-basei4i5), [JSON/A00A](#jsona00a-variant-juna-linx-ergo-health) |
 | Cool Base app (with fan) | | [Cool Base](#cool-base) |
@@ -228,6 +230,7 @@ only through **Reconfigure**, and the app review in Repairs opens it.
 | Purple Premium Plus | `keeson` `purple`: name starts with `KSBT04C`, or the Nordic UART service exists | P2 7-byte, `00` end | KSBT | toggle | step | no |
 | Adjustable Lite (KSBT01C) | `keeson` `adjustable_lite` | P2 6-byte | KSBT (fixed) | toggle | none | renewable lease |
 | Adjustable Lite (KSBT03C) | `keeson` `adjustable_lite`: name contains `KSBT03C` (case-sensitive) | P2 6-byte | KSBT (fixed) | toggle | zone_steps | renewable lease |
+| JD Jingzao | bed type `jd_jingzao` | P2 7-byte, `00` end | KSBT (fixed) | none | none | renewable lease |
 | Restonic BT remote A | `keeson` `restonic_a` | K1 `E5`, little-endian | BASE (fixed) | none | none | renewable lease |
 | Restonic BT remote B | `keeson` `restonic_b` | K1 `E5`, little-endian | BASE (fixed) | toggle | none | renewable lease |
 | INNOVA | `keeson` `innova` | K1 `E5`, little-endian | BASE (fixed) | app controller | app controller | renewable lease |
@@ -298,6 +301,7 @@ release refreshes at its app interval until the lease ends or STOP arrives, up t
 | Purple Premium Plus | 10 × 100 ms | same | +0 ms `04 02 00 00 00 00 00` | `04 02 00 00 00 00 00` | yes | none |
 | Adjustable Lite (KSBT01C) | 4 × 300 ms | same | none | none | no | none |
 | Adjustable Lite (KSBT03C) | 4 × 300 ms | same | none | none | no | none |
+| JD Jingzao | 1 × 100 ms per tap; 100 ms per refresh | same | +0 ms `04 02 00 00 00 00 00` (STOP ends the wait) | `04 02 00 00 00 00 00` | no | none |
 | Restonic BT remote A | 10 × 100 ms | same | +100 ms `E5 FE 16 00 00 00 00 06` (STOP ends the wait) | `E5 FE 16 00 00 00 00 06` | yes | none |
 | Restonic BT remote B | 10 × 100 ms | same | +100 ms `E5 FE 16 00 00 00 00 06` (STOP ends the wait) | `E5 FE 16 00 00 00 00 06` | yes | none |
 | INNOVA | pulse count × 100 ms | same | +100 ms `E5 FE 16 00 00 00 00 06` (STOP ends the wait) | `E5 FE 16 00 00 00 00 06` | no | 100 ms |
@@ -344,6 +348,7 @@ with their app controllers; see their sections.
 | Purple Premium Plus | `0x08000000` | `0x00001000` | no | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000`<br>26 × 200 ms, waiting first |
 | Adjustable Lite (KSBT01C) | `0x08000000` | `0x00001000` | no | no | no | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | none |
 | Adjustable Lite (KSBT03C) | `0x08000000` | `0x00001000` | no | no | `0x00008000` | 1: `0x00010000`<br>2: `0x00002000`<br>3: `0x00004000` | none |
+| JD Jingzao | `0x08000000` | `0x00001000` | no | `0x00004000` | `0x00008000` | none | none |
 | Restonic BT remote A | `0x08000000` | `0x00001000` (held) | no | no | no | none | none |
 | Restonic BT remote B | `0x08000000` | `0x00001000` | no | no | no | none | none |
 <!-- /generated -->
@@ -416,7 +421,7 @@ query, the `EF 02` rename frame and the Ergomotion status parser.
 | Transport | Service | Write | Notify | Fallbacks (service / write) | Profiles |
 |---|---|---|---|---|---|
 | BASE | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `0000fff0-0000-1000-8000-00805f9b34fb` / `0000fff2-0000-1000-8000-00805f9b34fb`<br>`0000ffb0-0000-1000-8000-00805f9b34fb` / `0000ffb2-0000-1000-8000-00805f9b34fb` | Base (BaseI4/I5), Ergomotion, OKIN FFE, BetterLiving CB1322, Sino, BetterLiving, Sleep Harmony (base-i5), Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Simon Li, OKIN-Seating, Heal Every Night, AMERICANSTAR, Avanti Bases, Bedsense Bases, Dynasty Bases, MaxCoil Una |
-| KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Sleep Harmony (KSBT04C), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C) |
+| KSBT | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `6e400020-b5a3-f393-e0a9-e50e24dcca9e` / `6e400021-b5a3-f393-e0a9-e50e24dcca9e`<br>`0000ffe5-0000-1000-8000-00805f9b34fb` / `0000ffe9-0000-1000-8000-00805f9b34fb`<br>`0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | KSBT, KSBT03C, KSBT03CR, KSBT04C, Sleep Harmony (KSBT04C), Purple Premium Plus, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C), JD Jingzao |
 | DYNASTY_P2 | `62741523-52f9-8864-b1ab-3b3a8d65950b` | `62741525-52f9-8864-b1ab-3b3a8d65950b` | `62741625-52f9-8864-b1ab-3b3a8d65950b` | none | none |
 | JSON | `0000a00a-0000-1000-8000-00805f9b34fb` | `0000b002-0000-1000-8000-00805f9b34fb` | `0000b004-0000-1000-8000-00805f9b34fb` | none | JSON/A00A |
 
@@ -454,7 +459,7 @@ family's codec exists.
 | P2 6-byte | `04 02` + big-endian word | `04 02 00 00 00 01` | KSBT, KSBT03C, Adjustable Lite (KSBT01C), Adjustable Lite (KSBT03C) |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | KSBT03CR |
 | P2 7-byte, checksum end | `04 02` + big-endian word + checksum | `04 02 00 00 00 01 F8` | KSBT04C, Sleep Harmony (KSBT04C) |
-| P2 7-byte, `00` end | `04 02` + big-endian word + `00` | `04 02 00 00 00 01 00` | Purple Premium Plus |
+| P2 7-byte, `00` end | `04 02` + big-endian word + `00` | `04 02 00 00 00 01 00` | Purple Premium Plus, JD Jingzao |
 | K1 `E6`, little-endian, side `01` | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 01 03` | Scott Living |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | BetterLiving2 P3, 2 motors, BetterLiving2 P3, 3 motors |
 | K1 `E6`, little-endian, Left side `02` | `E6 FE 16` + word + side + checksum | `E6 FE 16 01 00 00 00 02 02` | Base (BaseI4/I5), Ergomotion |
@@ -879,6 +884,70 @@ dedicated save flow waits before each write; see
 The app's notifications report massage time/strength, light state, motion-light
 state/duration and version; it contains no bed-position feedback parser. The
 profile does not subscribe.
+
+### JD Jingzao
+
+**App:** JD Jingzao (京造智能床) 3.0.6 (20), `com.keeson.jd_smartbed`
+
+**Status:** Not yet tested on hardware.
+
+#### Setup
+
+Choose **JD Jingzao app (Bluetooth)** under the selected bed. Confirm that the stock
+app controls that receiver over Bluetooth, then choose the layout shown by the app.
+The shared KSBT names and service identify a receiver family. Select the app and
+layout manually. Each entry controls one receiver. The setup check and Reconfigure
+verify the chosen address and the fixed [KSBT roles](#transports) on a fresh GATT
+table. TX must offer exactly one write mode and RX must support notifications.
+An ESPHome proxy must support clearing the receiver's cached service table.
+
+#### Controls
+
+Both layouts expose back and legs movement in each direction, Stop, Flat, Zero
+gravity, Anti-snore, TV and Stretch. Each preset sends once. The movement release
+and Stop send the same zero-word frame. Plus massage and status feedback are pending
+receiver validation.
+
+<!-- generated:keeson-jd-jingzao -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Layout | App value |
+|---|---|
+| Normal (好眠系列2.0) | `103` |
+| Plus (优享系列2.0) | `104` |
+
+| Action | Frame |
+|---|---|
+| Head up | `04 02 00 00 00 01 00` |
+| Head down | `04 02 00 00 00 02 00` |
+| Feet up | `04 02 00 00 00 04 00` |
+| Feet down | `04 02 00 00 00 08 00` |
+| Flat | `04 02 08 00 00 00 00` |
+| Zero gravity | `04 02 00 00 10 00 00` |
+| Anti-snore | `04 02 00 00 80 00 00` |
+| TV | `04 02 00 00 40 00 00` |
+| Stretch | `04 02 00 04 00 00 00` |
+| Stop | `04 02 00 00 00 00 00` |
+<!-- /generated -->
+
+#### Timing
+
+See [hold and release timing](#hold-and-release-timing) for the hold cadence. Home
+Assistant uses a short bounded movement for an ordinary tap and renewable holds
+for supported controls. A hold sends immediately, then refreshes at the next
+scheduled tick whenever the link is free. Letting go or reaching the deadline
+ends the hold. A submitted write can finish before the release goes out on the
+same subscribed link. The link's loss ends the hold.
+
+#### Notifications
+
+The receiver must accept the fixed RX subscription before Home Assistant sends
+control commands. The normal app subscribes before it marks the connection ready.
+The app's background status query and Plus readout are pending hardware validation.
+
+#### Evidence
+
+Based on the Bluetooth layouts of JD Jingzao 3.0.6 (20).
 
 ### Adjustable Lite Profile
 

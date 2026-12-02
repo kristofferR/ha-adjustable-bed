@@ -77,6 +77,7 @@ from .const import (
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
+    BED_TYPE_JD_JINGZAO,
     BED_TYPE_JENSEN,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_JIECANG,
@@ -364,6 +365,12 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     BED_TYPE_RESTONIC: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, single_address_native_both=False),
     "konfurt": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
+    BED_TYPE_JD_JINGZAO: replace(
+        _NO_ANGLES_SCOPED,
+        single_address_native_both=False,
+        cancellation_only_stop=True,
+        owns_device_info_reads=True,
+    ),
     BED_TYPE_ERGOGUEST: replace(
         _NO_ANGLES_SCOPED,
         single_address_native_both=False,
