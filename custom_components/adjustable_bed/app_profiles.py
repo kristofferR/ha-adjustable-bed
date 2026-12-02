@@ -58,6 +58,7 @@ from .const import (
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GOODVIBE,
+    BED_TYPE_HASTENS,
     BED_TYPE_HJBED,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
@@ -141,6 +142,7 @@ from .const import (
     CONF_DISABLE_ANGLE_SENSING,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
+    CONF_HASTENS_RECEIVER_ADDRESS,
     CONF_JIECANG_APP_PROFILE,
     CONF_KAIDI_PRODUCT_ID,
     CONF_KAIDI_ROOM_ID,
@@ -240,6 +242,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "gmmotor_sleep_sxb": SideProfile("GM Control SXB sleep module"),
     BED_TYPE_LEVA: SideProfile(
         "Leva Bed Remote", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True
+    ),
+    BED_TYPE_HASTENS: SideProfile(
+        "Hästens remote", frozenset({CONF_HASTENS_RECEIVER_ADDRESS}), variant_owned=True
     ),
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "roewa": SideProfile("RÖWA Fernbedienung", variant_owned=True),
