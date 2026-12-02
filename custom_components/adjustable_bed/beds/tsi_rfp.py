@@ -213,6 +213,7 @@ class TsiRfpController(BedController):
     def _receive(self, link: _Link, sender: BleakGATTCharacteristic, data: bytearray) -> None:
         if not self._is_current(link) or not link.ready or sender is not link.roles.notify:
             return
+        self.forward_raw_notification(sender.uuid, bytes(data))
         now = asyncio.get_running_loop().time()
         if now >= link.reply_deadline:
             return

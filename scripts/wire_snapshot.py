@@ -439,10 +439,10 @@ def plan_commands(controller: Any) -> list[Command]:
         scheduled = controller._coordinator.bed_type in {
             "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
             "ergoguest", "gardaflex", "purely_sleep", "richmat_easy_rest", "shuda",
-            "smart_base", "smartrest", "topcare",
+            "sherwood", "smart_base", "smartrest", "topcare",
         }
         # Stop between refresh ticks, during each profile's bounded tap.
-        after_s = {"easy_rest": 0.15, "gardaflex": 0.05, "okimattmotion": 0.35, "smartrest": 0.05}.get(
+        after_s = {"easy_rest": 0.15, "gardaflex": 0.05, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05}.get(
             controller._coordinator.bed_type, STOP_AFTER_S
         )
         plan.append(Command(
@@ -508,6 +508,21 @@ def plan_commands(controller: Any) -> list[Command]:
             alarm = AlarmRequest(enabled=enabled, hour=7, minute=30, wake_action=wake,
                                  reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", alarm), True))
+    if controller._coordinator.bed_type == "shus":
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, hour=6, minute=30, weekdays=(0, 1, 2, 3, 4) if enabled else (),
+                reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
+        plan.extend((
+            Command("inflation:on", _method("set_inflation", enabled=True, hour=8, minute=15,
+                                             weekdays=(0,)), True),
+            Command("inflation:off", _method("set_inflation", enabled=False, hour=None, minute=None,
+                                              weekdays=()), True),
+        ))
     if controller._coordinator.bed_type == "suta_king_koil":
         async def active_massage_mode(ctrl: Any, option: str) -> None:
             # SUTA's mode is admitted only after enabling a zone. Record that
@@ -1312,6 +1327,33 @@ class FakeClient:
         return True
 
 
+class ShusFeedback:
+    """Synthetic SHUS reports for recording independent comfort writes."""
+
+    def __init__(self) -> None:
+        self.points = bytearray((40, 60, 20, 15))
+        self.mode = 1
+        self.inflation = b"\x08\x0f\x01"
+
+    def publish(self, client: FakeClient) -> None:
+        body = b"\xbb\x12\x31\x01\x03" + self.points[:2] + bytes.fromhex("19 23 13 1d 00 00 00 00 00 00 ff")
+        waist = b"\xbb\x0b\x31\x06" + self.points[2:] + bytes.fromhex("14 19 15 16 7e")
+        settings = bytes.fromhex("bb 12 31 05 03 07 09 0a") + bytes((self.mode,)) + self.inflation + bytes.fromhex("00 77 06 1e 1f aa")
+        for target, callback in client._subscribers:
+            callback(target, bytearray(body + waist + settings))
+
+    def accept(self, events: list[Event]) -> None:
+        for _, _, kind, frame in events:
+            if kind is not False or len(frame) < 3:
+                continue
+            if frame[2] == 0xC5:
+                self.points[:len(frame) - 3] = frame[3:]
+            elif frame[2] == 0xD8:
+                self.mode = frame[3]
+            elif frame[2] == 0xC8:
+                self.inflation = frame[3:6]
+
+
 def _collapse(events: list[Event]) -> list[list[Any]]:
     """Collapse constant-interval repeats of one event into ``[t, char, kind, hex, n, dt]``."""
     runs: list[list[Any]] = []
@@ -1718,10 +1760,10 @@ def default_scenario(bed_type: str) -> Scenario:
                 "write:003d35": "35000001",
             },
         )
-    if bed_type in const.RIZE_IFLEX_RECEIVER_KEYS:
+    if bed_type in const.IFLEX_RECEIVER_KEYS:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="ifit",
-            entry_data={const.RIZE_IFLEX_RECEIVER_KEYS[bed_type]: FakeClient.address},
+            entry_data={const.IFLEX_RECEIVER_KEYS[bed_type]: FakeClient.address},
         )
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
@@ -1777,6 +1819,10 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "avek":
         return Scenario(id=bed_type, bed_type=bed_type,
             replies={"6e400003-b5a3-f393-e0a9-e50e24dcca9e": "b0020101b4"})
+    if bed_type == "shus":
+        from custom_components.adjustable_bed.profiles.shus import Layout
+
+        return Scenario(id=bed_type, bed_type=bed_type, entry_data={"product_type": Layout.HEAT})
     if bed_type == "intellibed":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="old")
     if bed_type == "active_sleep":
@@ -1836,6 +1882,14 @@ def default_scenario(bed_type: str) -> Scenario:
         return Scenario(
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_SMARTREST_CONFIRMED_ADDRESS: FakeClient.address},
+        )
+    if bed_type == "sherwood":
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={
+                const.CONF_SHERWOOD_CONFIRMED_ADDRESS: FakeClient.address,
+                const.CONF_DISABLE_ANGLE_SENSING: True,
+            },
         )
     if bed_type == "dynasty_base_a":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="40",
@@ -3178,6 +3232,7 @@ def build_scenarios() -> list[Scenario]:
         SUPPORTED_BED_TYPES,
     )
     from custom_components.adjustable_bed.profiles.comfortbase_a118 import MODELS as A118_MODELS
+    from custom_components.adjustable_bed.profiles.shus import Layout as ShusLayout
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
 
     scenarios = [default_scenario(bed_type) for bed_type in SUPPORTED_BED_TYPES
@@ -3186,6 +3241,11 @@ def build_scenarios() -> list[Scenario]:
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
+    scenarios.extend(
+        Scenario(id=f"shus:{layout.name.lower()}", bed_type="shus", layout_id="shus",
+                 entry_data={CONF_PRODUCT_TYPE: layout})
+        for layout in (ShusLayout.ONE, ShusLayout.TWO, ShusLayout.THREE)
+    )
 
     emons = default_scenario("emons")
     scenarios.extend(
@@ -3533,6 +3593,10 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         {**_base_entry_data(), **scenario.entry_data},
     )
     coordinator.client = client
+    if scenario.bed_type == "shus":
+        coordinator.command_scheduler = SimpleNamespace(
+            token=object(), stop_epoch=0, has_pending=False, active=None, has_pending_stop=False
+        )
     if scenario.bed_type == "lattoflex":
         from unittest.mock import Mock
 
@@ -3640,7 +3704,7 @@ async def _timed(awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock
 
 async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dict[str, Any]:
     """Replay the coordinator's post-connect hooks and record any handshake traffic."""
-    from custom_components.adjustable_bed.const import ORTHO_APP_BED_TYPES
+    from custom_components.adjustable_bed.const import IFLEX_RECEIVER_KEYS, ORTHO_APP_BED_TYPES
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
     async def hooks() -> None:
@@ -3708,7 +3772,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             ))
             return
         if controller._coordinator.bed_type in (
-            "softide", "soflier", "gardaflex", "smartrest", *ORTHO_APP_BED_TYPES,
+            "softide", "soflier", "gardaflex", "sherwood", "smartrest", *ORTHO_APP_BED_TYPES,
         ):
             controller._coordinator.connection_generation += 1
             session = SimpleNamespace(client=controller.client, is_current=lambda: True,
@@ -3752,7 +3816,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             return
         bed_type = controller._coordinator.bed_type
-        if bed_type in {"rize_contempo_iii", "rize_clarity_ii"} or bed_type in VERIFIED_APPS:
+        if bed_type in IFLEX_RECEIVER_KEYS or bed_type in VERIFIED_APPS:
             from unittest.mock import patch
 
             from custom_components.adjustable_bed.bluetooth_freshness import (
@@ -3788,6 +3852,10 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_after_connect(None)
             return
         await controller.start_notify(lambda *_: None)
+        if controller._coordinator.bed_type == "shus":
+            from custom_components.adjustable_bed.profiles.shus import CLOCK_DELAY
+
+            await asyncio.sleep(CLOCK_DELAY + WRITE_DURATION_S * 2)
         if controller._coordinator.bed_type == "ergobed":
             session = SimpleNamespace(hass=controller._coordinator.hass, is_current=lambda: True)
             await controller.async_after_connect(session)
@@ -3882,17 +3950,24 @@ async def capture_scenario(
 async def _capture(
     scenario: Scenario, layout: dict[str, Any], frozen: Any, baseline: set[asyncio.Task[Any]]
 ) -> dict[str, Any]:
+    from custom_components.adjustable_bed.const import IFLEX_RECEIVER_KEYS
+
     clock = FakeClock(frozen)
     recorder = Recorder(clock)
     with deterministic_process_state(), virtual_time(clock):
         controller = await _build(scenario, FakeClient(recorder, layout, scenario.replies))
         commands = {"connect": await _connect(controller, recorder, clock)}
         plan = plan_commands(controller)
+        shus_feedback = None
+        if scenario.bed_type == "shus":
+            shus_feedback = ShusFeedback()
         if scenario.bed_type == "suta" and controller.light_state_is_assumed:
             # Capture the new light bursts after the existing commands so the
             # virtual clock reaches their movement deadlines at the same times.
             plan.sort(key=lambda command: command.name in {"lights_on", "lights_off"})
         for command in plan:
+            if shus_feedback is not None:
+                shus_feedback.publish(controller.client)
             if scenario.bed_type == "sven":
                 # Independent cases start after an explicit user reconciliation.
                 # Off/pattern cases represent prior locally commanded active zones.
@@ -3939,6 +4014,8 @@ async def _capture(
                     for target, callback in controller.client._subscribers:
                         callback(target, bytearray(status))
             result = await _run_command(controller, recorder, clock, command)
+            if shus_feedback is not None:
+                shus_feedback.accept(recorder.events)
             # A cover that emits exactly what the matching move call did points to it.
             twin = (
                 command.name.removeprefix("cover:")
@@ -3958,7 +4035,7 @@ async def _capture(
                 "writes": _collapse(recorder.background),
             }
 
-        if scenario.bed_type in {"rize_contempo_iii", "rize_clarity_ii"}:
+        if scenario.bed_type in IFLEX_RECEIVER_KEYS:
             clock.begin_phase()
             recorder.events.clear()
             commands["disconnect"] = await _timed(

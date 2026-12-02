@@ -108,6 +108,7 @@ from .const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT,
+    BED_TYPE_SHUS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SOLACE,
@@ -162,6 +163,7 @@ from .const import (
     DEFAULT_PROTOCOL_VARIANT,
     DOMAIN,
     IDLE_DISCONNECT_KEEP_CONNECTED,
+    IFLEX_RECEIVER_KEYS,
     LEGGETT_OKIN_SUPERSEDED_PULSE_DEFAULTS,
     LINAK_VARIANT_PERFORMANCE,
     NAME_RULE_VARIANTS_BY_BED_TYPE,
@@ -172,7 +174,6 @@ from .const import (
     PAIRLINK_ROLE_PERIPHERAL,
     RICHMAT_MH_BED_TYPES,
     RICHMAT_REMOTE_AUTO,
-    RIZE_IFLEX_RECEIVER_KEYS,
     SIDE_BOTH,
     SOLACE_VARIANT_WOOSA,
     STARCODE_GROUP_BED_TYPES,
@@ -197,6 +198,8 @@ from .errors import (
     ComfortBaseManagementBackendError,
     EmonsManagementBackendError,
     HildingAndersResponseBackendError,
+    SherwoodManagementBackendError,
+    SherwoodProxyResponseError,
     bluetooth_errors_translated,
     invalid,
 )
@@ -1160,7 +1163,7 @@ class AdjustableBedCoordinator(
         if (controller := self.capability_controller) is not None:
             return controller.reconnect_for_explicit_stop is True
         return (
-            self._profile_id == "linak:tempur_relax" or self._bed_type in RIZE_IFLEX_RECEIVER_KEYS
+            self._profile_id == "linak:tempur_relax" or self._bed_type in IFLEX_RECEIVER_KEYS
         ) and not CONTROLLER_GESTURE_RELEASE.get()
 
     @property
@@ -2076,10 +2079,13 @@ class AdjustableBedCoordinator(
                         await self._async_fence_refresh_stop(lambda: stop_current_session(context))
                 elif cancellation_only and not self.reconnect_for_explicit_stop:
                     await self._async_fence_refresh_stop(lambda: stop_current_session(context))
-                elif self._bed_type == BED_TYPE_AMBIENT:
+                elif self._bed_type in (BED_TYPE_AMBIENT, BED_TYPE_SHUS):
                     # Settle an admitted write without opening a link for STOP.
                     async with self._command_lock:
-                        raise invalid("ambient_stop_unavailable")
+                        raise invalid(
+                            "shus_motion_unavailable" if self._bed_type == BED_TYPE_SHUS
+                            else "ambient_stop_unavailable"
+                        )
                 elif original_stop is not None:
                     await self._async_send_stop_command(original_stop)
                 elif current_link_only or cleanup is not None:
@@ -2131,6 +2137,10 @@ class AdjustableBedCoordinator(
             return EmonsManagementBackendError()
         if self._last_connection_error_type == HildingAndersResponseBackendError.__name__:
             return HildingAndersResponseBackendError()
+        if self._last_connection_error_type == SherwoodManagementBackendError.__name__:
+            return SherwoodManagementBackendError()
+        if self._last_connection_error_type == SherwoodProxyResponseError.__name__:
+            return SherwoodProxyResponseError()
         if self.refused_outside_pairing_window:
             return BedNotConnectedError("bed_pairing_window_closed")
         if self.stalls_on_host_adapter:
@@ -3015,7 +3025,11 @@ class AdjustableBedCoordinator(
         controller = self.capability_controller
         shared_timer = controller is not None and controller.commands_share_timer is True
         inspection = kind is CommandKind.INSPECTION
-        cancel_running = False if inspection else cancel_running or shared_timer
+        cancel_running = (
+            not inspection
+            and (cancel_running or shared_timer)
+            and not bed_traits(self._bed_type).queue_conflicting_commands
+        )
         if (
             kind is not CommandKind.SAFETY
             and cancel_running

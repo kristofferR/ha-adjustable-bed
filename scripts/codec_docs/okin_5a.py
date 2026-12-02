@@ -13,6 +13,7 @@ from custom_components.adjustable_bed.profiles import okin_5a as okin_5a_profile
 from custom_components.adjustable_bed.profiles import rize_contempo_iii as rize
 from custom_components.adjustable_bed.profiles import sealy
 from custom_components.adjustable_bed.profiles.ifit import IFIT
+from custom_components.adjustable_bed.profiles.jerome_c3 import JEROME_C3
 from custom_components.adjustable_bed.profiles.rize_clarity_ii import RIZE_CLARITY_II
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
@@ -353,7 +354,7 @@ def render_ifit_commands() -> str:
 BLOCKS += [(GUIDE, "ifit-commands", render_ifit_commands)]
 
 
-def _render_rize_commands(profile: okin_5a_profiles.Okin5AProfile) -> str:
+def _render_iflex_commands(profile: okin_5a_profiles.Okin5AProfile) -> str:
     holds = profile.execution.hold_controls or ()
     rows = [
         (action.replace("_", " ").capitalize(), _hex(frame),
@@ -368,6 +369,7 @@ def _render_rize_commands(profile: okin_5a_profiles.Okin5AProfile) -> str:
 
 
 BLOCKS += [
-    (GUIDE, "rize-contempo-iii-commands", lambda: _render_rize_commands(rize.RIZE_CONTEMPO_III)),
-    (GUIDE, "rize-clarity-ii-commands", lambda: _render_rize_commands(RIZE_CLARITY_II)),
+    (GUIDE, "rize-contempo-iii-commands", lambda: _render_iflex_commands(rize.RIZE_CONTEMPO_III)),
+    (GUIDE, "rize-clarity-ii-commands", lambda: _render_iflex_commands(RIZE_CLARITY_II)),
+    (GUIDE, "jerome-c3-commands", lambda: _render_iflex_commands(JEROME_C3)),
 ]

@@ -2942,6 +2942,18 @@
  "button:shuda_release": {
   "card_section": "hidden"
  },
+ "button:shus_left_traction_end": {
+  "card_section": "utility"
+ },
+ "button:shus_left_traction_start": {
+  "card_section": "utility"
+ },
+ "button:shus_right_traction_end": {
+  "card_section": "utility"
+ },
+ "button:shus_right_traction_start": {
+  "card_section": "utility"
+ },
  "button:simmons_blue_combined_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -5165,6 +5177,21 @@
  "number:richmat_rise_lamp_seconds": {
   "card_section": "utility"
  },
+ "number:shus_heat": {
+  "card_section": "utility"
+ },
+ "number:shus_left_firmness": {
+  "card_section": "utility"
+ },
+ "number:shus_left_waist_firmness": {
+  "card_section": "utility"
+ },
+ "number:shus_right_firmness": {
+  "card_section": "utility"
+ },
+ "number:shus_right_waist_firmness": {
+  "card_section": "utility"
+ },
  "number:sleep_assistant_flat_minutes": {
   "card_section": "utility"
  },
@@ -5619,6 +5646,9 @@
   "card_section": "massage"
  },
  "select:ruf_richmat_sleep_mode": {
+  "card_section": "utility"
+ },
+ "select:shus_mode": {
   "card_section": "utility"
  },
  "select:sleep_assist_pro_rgb_intensity": {
@@ -7174,6 +7204,9 @@
   "card_section": "utility"
  },
  "switch:hestia_massage": {
+  "card_section": "massage"
+ },
+ "switch:jerome_c3_massage": {
   "card_section": "massage"
  },
  "switch:jerome_massage": {

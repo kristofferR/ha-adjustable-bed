@@ -139,7 +139,7 @@ async def test_rejects_ambiguous_or_missing_roles_before_subscribing(write, noti
     controller = runtime.TsiRfpController(_coordinator(client))
     with pytest.raises(BedNotConnectedError) as raised:
         await controller.start_notify()
-        assert raised.value.translation_key == "tsi_rfp_gatt"
+    assert raised.value.translation_key == "tsi_rfp_gatt"
     client.start_notify.assert_not_awaited()
     client.write_gatt_char.assert_not_awaited()
 
@@ -188,7 +188,7 @@ async def test_factory_and_setup_require_explicit_app_and_receiver_confirmation(
     coordinator.entry.data[CONF_TSI_RFP_RECEIVER] = OTHER
     with pytest.raises(BedNotConnectedError) as raised:
         await create_controller(coordinator, BED_TYPE_TSI_RFP, None, None)
-        assert raised.value.translation_key == "tsi_rfp_receiver"
+    assert raised.value.translation_key == "tsi_rfp_receiver"
     coordinator.entry.data[CONF_TSI_RFP_RECEIVER] = ADDRESS.lower()
     assert isinstance(
         await create_controller(coordinator, BED_TYPE_TSI_RFP, None, None), runtime.TsiRfpController
@@ -276,7 +276,7 @@ async def test_toggle_consumes_one_explicit_status_and_sends_six_ab_frames(
     _notify(client)  # A notification without a query cannot open the gate.
     with pytest.raises(ServiceValidationError) as raised:
         await controller.toggle_light()
-        assert raised.value.translation_key == "tsi_rfp_status_required"
+    assert raised.value.translation_key == "tsi_rfp_status_required"
     client.write_gatt_char.assert_not_awaited()
 
     _reply_to_status(client)
@@ -301,10 +301,10 @@ async def test_toggle_consumes_one_explicit_status_and_sends_six_ab_frames(
     assert controller.protocol_diagnostics == {"app_reported_light_bit": True}
     with pytest.raises(ServiceValidationError) as raised:
         await controller.toggle_light()
-        assert raised.value.translation_key == "tsi_rfp_status_required"
+    assert raised.value.translation_key == "tsi_rfp_status_required"
     with pytest.raises(ServiceValidationError) as raised:
         await controller.refresh_status()
-        assert raised.value.translation_key == "tsi_rfp_refresh_unavailable"
+    assert raised.value.translation_key == "tsi_rfp_refresh_unavailable"
     assert len(_writes(client)) == 7
     assert not controller.supports_lights
     assert not controller.supports_motor_control
@@ -317,18 +317,27 @@ async def test_wrong_sender_times_out_and_a_late_reply_cannot_rearm(monkeypatch)
     monkeypatch.setattr(app, "STATUS_REPLY_SECONDS", 0.01)
     client = _client()
     controller = runtime.TsiRfpController(_coordinator(client))
+    raw_notify = Mock()
+    controller.set_raw_notify_callback(raw_notify)
     await controller.start_notify()
     wrong = SimpleNamespace(**vars(client.services[0].characteristics[1]))
     client.write_gatt_char.side_effect = lambda *a, **kw: _notify(client, sender=wrong)
     with pytest.raises(TimeoutError):
         await controller.refresh_status()
+    raw_notify.assert_not_called()
     _notify(client, LIGHT_ON)
+    unrecognized = bytearray(b"unrecognized")
+    _notify(client, unrecognized)
+    assert [record.args for record in raw_notify.call_args_list] == [
+        (app.NOTIFY, bytes(LIGHT_ON)),
+        (app.NOTIFY, bytes(unrecognized)),
+    ]
     with pytest.raises(ServiceValidationError) as raised:
         await controller.toggle_light()
-        assert raised.value.translation_key == "tsi_rfp_status_required"
+    assert raised.value.translation_key == "tsi_rfp_status_required"
     with pytest.raises(ServiceValidationError) as raised:
         await controller.refresh_status()
-        assert raised.value.translation_key == "tsi_rfp_refresh_unavailable"
+    assert raised.value.translation_key == "tsi_rfp_refresh_unavailable"
     await controller.stop_notify()
     await controller.start_notify()
     with pytest.raises(ServiceValidationError) as raised:
@@ -371,13 +380,13 @@ async def test_cancel_fences_later_burst_writes_without_stop(after, monkeypatch)
     assert len(_writes(client)) == after
     with pytest.raises(ServiceValidationError) as raised:
         await controller.stop_all()
-        assert raised.value.translation_key == "tsi_rfp_unsupported"
+    assert raised.value.translation_key == "tsi_rfp_unsupported"
     with pytest.raises(ServiceValidationError) as raised:
         await controller.move_head_up()
-        assert raised.value.translation_key == "tsi_rfp_unsupported"
+    assert raised.value.translation_key == "tsi_rfp_unsupported"
     with pytest.raises(ServiceValidationError) as raised:
         await controller.write_command(codec.frame(1, 0, codec.STATUS))
-        assert raised.value.translation_key == "tsi_rfp_unsupported"
+    assert raised.value.translation_key == "tsi_rfp_unsupported"
     assert len(_writes(client)) == after
 
 
@@ -411,7 +420,7 @@ async def test_burst_never_replays_and_reconnect_retains_csn(failure, monkeypatc
     _notify(client, LIGHT_ON)
     with pytest.raises(ServiceValidationError) as raised:
         await reconnected.toggle_light()
-        assert raised.value.translation_key == "tsi_rfp_status_required"
+    assert raised.value.translation_key == "tsi_rfp_status_required"
     _reply_to_status(replacement)
     await reconnected.refresh_status()
     assert _writes(replacement) == ["0803040000000000"]

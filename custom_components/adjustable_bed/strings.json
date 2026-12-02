@@ -235,6 +235,14 @@
           "action": "What next"
         }
       },
+      "retry_sherwood_receiver": {
+        "title": "Check the Sherwood Bedding receiver",
+        "description": "Wake **{name}** and close Sherwood Bedding before trying again. Home Assistant checks the selected Bluetooth address and the receiver's write and timer characteristics.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_smartrest_backend": {
         "title": "Change the Bluetooth route for Smartrest",
         "description": "**{name}** needs a different Bluetooth route.\n\n{capabilities}",
@@ -463,6 +471,16 @@
         "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
         "data": {"action": "What would you like to do?"}
       },
+      "jerome_c3_confirm": {
+        "title": "Confirm your Jerome's C3 receiver",
+        "description": "Confirm that the **Jerome's C3** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
+        "data": {"confirm": "I confirmed this address in the Jerome's C3 app"}
+      },
+      "retry_jerome_c3_receiver": {
+        "title": "Verify your Jerome's C3 receiver",
+        "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
+        "data": {"action": "What would you like to do?"}
+      },
       "hastens_confirm": {
         "title": "Confirm your Hästens receiver",
         "description": "Use this setup only for the receiver at `{address}` that you already control with **Hästens remote 2.0** using the **{model}** layout. Confirm that the app's head, foot and combined controls move the intended sections on this receiver.",
@@ -545,6 +563,7 @@
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
@@ -621,6 +640,7 @@
           "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
@@ -1000,6 +1020,7 @@
       "hilding_anders_receiver": "Home Assistant could not verify the selected HILDING ANDERS receiver.",
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
       "rize_clarity_ii_receiver": "Home Assistant could not verify the selected Rize Clarity II receiver.",
+      "jerome_c3_receiver": "Home Assistant could not verify the selected Jerome's C3 receiver.",
       "hastens_receiver_mismatch": "Home Assistant could not verify the selected Hästens receiver. Check its Bluetooth address and the exact model shown in the app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
@@ -1019,6 +1040,7 @@
       "richmat_easy_rest_product": "Choose the A8RM receiver.",
       "rize_contempo_iii_confirm": "Confirm that this is the address of the receiver you control with the Rize Contempo III app.",
       "rize_clarity_ii_confirm": "Confirm that this is the address of the receiver you control with the Rize Clarity II app.",
+      "jerome_c3_confirm": "Confirm that this is the address of the receiver you control with the Jerome's C3 app.",
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
       "emons_model_required": "Select the model shown in the Emons app.",
       "emons_address_confirmation": "Enter the selected Bluetooth address to confirm that the Emons app controls this bed.",
@@ -1042,6 +1064,7 @@
       "tsi_rfp_confirmation_required": "Confirm the exact Bluetooth receiver controlled by TSI RFP 1.0.3.",
       "soflier_receiver_confirmation_required": "Confirm that Soflier controls the selected Bluetooth address.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
+      "sherwood_address_confirmation": "Enter the selected Bluetooth address to confirm that Sherwood Bedding controls this bed.",
       "smartrest_address_confirmation": "Enter the selected Bluetooth address to confirm that Smartrest Motion Bed controls this bed.",
       "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
       "same_device": "Pick two different beds. You chose the same one for both sides.",
@@ -1166,6 +1189,7 @@
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "softide_sensors": "Sleep sensor selection",
           "dandy_home_confirmed_address": "Stock app compatibility",
@@ -1450,6 +1474,7 @@
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
@@ -1658,6 +1683,7 @@
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
@@ -2070,6 +2096,18 @@
   },
   "entity": {
     "button": {
+      "shus_left_traction_start": {
+        "name": "Start left traction"
+      },
+      "shus_left_traction_end": {
+        "name": "End left traction"
+      },
+      "shus_right_traction_start": {
+        "name": "Start right traction"
+      },
+      "shus_right_traction_end": {
+        "name": "End right traction"
+      },
       "falcon_refresh_alarm": {"name": "Refresh alarm"},
       "tsi_rfp_status_refresh": {"name": "Refresh receiver status"},
       "release_held_control": {"name": "Release held control"},
@@ -7077,6 +7115,7 @@
       "tss_massage": {"name": "Massage"},
       "tss_synchronization": {"name": "Synchronization"},
       "konfurt_massage": {"name": "Massage"},
+      "jerome_c3_massage": {"name": "Massage"},
       "mattresspoint_massage": { "name": "Massage" },
       "vibradorm_app_massage_automatic": {"name": "Automatic massage"},
       "vibradorm_app_massage_individual": {"name": "Individual massage"},
@@ -7728,6 +7767,21 @@
       }
     },
     "number": {
+      "shus_heat": {
+        "name": "Heat level"
+      },
+      "shus_left_firmness": {
+        "name": "Left firmness"
+      },
+      "shus_right_firmness": {
+        "name": "Right firmness"
+      },
+      "shus_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "shus_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
       "comfortbase_a118_wave": {"name": "Massage wave"},
       "comfortbase_a118_intensity": {"name": "Massage intensity"},
       "ergosportive_brightness": {"name": "Bedside lamp brightness"},
@@ -8291,6 +8345,15 @@
       }
     },
     "select": {
+      "shus_mode": {
+        "name": "Bed mode",
+        "state": {
+          "off": "Off",
+          "anti_snore": "Anti-snore",
+          "child": "Child mode",
+          "pregnancy": "Pregnancy mode"
+        }
+      },
       "movita_massage_mode": {
         "name": "Massage mode",
         "state": {
@@ -9432,6 +9495,60 @@
     }
   },
   "services": {
+    "shus_set_inflation": {
+      "name": "Set automatic inflation (SHUS)",
+      "description": "Set or turn off the receiver's repeating inflation schedule.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The SHUS receiver to control."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Enable or turn off the inflation schedule."
+        },
+        "hour": {
+          "name": "Hour",
+          "description": "Local hour. When turning the schedule off, omit both time fields to use the last reported time."
+        },
+        "minute": {
+          "name": "Minute",
+          "description": "Local minute."
+        },
+        "weekdays": {
+          "name": "Weekdays",
+          "description": "Days on which to repeat. Choose at least one when enabling."
+        }
+      }
+    },
+    "shus_run_firmness_gauge": {
+      "name": "Run firmness gauge (SHUS)",
+      "description": "Run the feedback-driven firmness sequence on one side of a ONE layout mattress.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The SHUS receiver to control."
+        },
+        "mattress_side": {
+          "name": "Mattress side",
+          "description": "The side to adjust."
+        },
+        "level": {
+          "name": "Final firmness",
+          "description": "The final firmness level to request."
+        }
+      }
+    },
+    "shus_cancel_firmness_gauge": {
+      "name": "Cancel firmness gauge (SHUS)",
+      "description": "Cancel the remaining steps of the active firmness gauge.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The SHUS receiver to control."
+        }
+      }
+    },
     "cancel_hold": {
       "name": "Cancel held control",
       "description": "End a cancelled gesture and stop its movement."
@@ -13667,6 +13784,42 @@
     }
   },
   "exceptions": {
+    "shus_address": {
+      "message": "Bluetooth connected to a different address than the SHUS receiver you selected."
+    },
+    "shus_gatt_unavailable": {
+      "message": "The selected SHUS receiver must expose one writable command characteristic and one notification characteristic."
+    },
+    "shus_feedback_required": {
+      "message": "The SHUS receiver did not provide the required up-to-date feedback. Wait for the receiver to report its settings, then try again."
+    },
+    "shus_invalid_level": {
+      "message": "Choose a level from {minimum} to {maximum} in steps of {step}."
+    },
+    "shus_layout_required": {
+      "message": "Choose the matching SHUS mattress layout in Configure to use this control."
+    },
+    "shus_mode_invalid": {
+      "message": "Choose one of the available SHUS bed modes."
+    },
+    "shus_mode_unavailable": {
+      "message": "The SHUS receiver reported an unsupported bed mode. Change the mode in the SHUS app first."
+    },
+    "shus_motion_unavailable": {
+      "message": "SHUS supports mattress comfort controls only."
+    },
+    "shus_schedule_weekdays": {
+      "message": "Choose at least one weekday for a repeating SHUS schedule."
+    },
+    "shus_schedule_time": {
+      "message": "Choose a valid local hour and minute for the SHUS schedule."
+    },
+    "shus_gauge_running": {
+      "message": "The SHUS firmness gauge is already running."
+    },
+    "shus_gauge_incomplete": {
+      "message": "The SHUS firmness gauge ended before the receiver reported the requested level."
+    },
     "duroflex_address": {
       "message": "Bluetooth connected to a different address than the Duroflex Wave receiver you selected."
     },
@@ -13781,6 +13934,12 @@
     "rize_clarity_ii_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Clarity II receiver."},
     "rize_clarity_ii_hold_control": {"message": "Choose a back, foot or massage intensity hold."},
     "rize_clarity_ii_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "jerome_c3_native_backend": {
+      "message": "Jerome's C3 cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
+    },
+    "jerome_c3_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Jerome's C3 receiver."},
+    "jerome_c3_hold_control": {"message": "Choose a head, foot, lumbar or massage intensity hold."},
+    "jerome_c3_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
     "hastens_receiver_mismatch": {"message": "Home Assistant could not verify this receiver's address, exact Hästens model and Bluetooth control channels."},
     "hastens_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "hastens_motor_only": {"message": "Choose a head, foot or combined movement control."},
@@ -14598,6 +14757,12 @@
     },
     "ergoguest_gatt": {
       "message": "The selected ErgoGuest receiver did not provide its Bluetooth command channel."
+    },
+    "sherwood_proxy_response": {
+      "message": "This Sherwood Bedding receiver requires write responses that the ESPHome proxy cannot safely match. Select a native BlueZ adapter in the Bluetooth adapter setting."
+    },
+    "sherwood_management_backend": {
+      "message": "The Home Assistant Bluetooth management backend cannot safely time Sherwood Bedding writes. Select a native BlueZ adapter, or use an ESPHome proxy for a receiver that writes without response."
     },
     "smartrest_management_backend": {
       "message": "Smartrest Motion Bed cannot use Home Assistant's HCI management backend. Use a BlueZ adapter or an ESPHome Bluetooth proxy that can refresh its GATT cache, then check again. Home Assistant must also receive a fresh raw Bluetooth advertisement for the bed."
