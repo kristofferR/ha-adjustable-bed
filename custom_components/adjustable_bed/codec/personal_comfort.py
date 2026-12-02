@@ -65,8 +65,8 @@ def ra(number: int) -> bytes:
     return bytes(((number * 2) & 255, 15, 15))
 
 
-def xor(command: int, data: bytes = b"") -> bytes:
-    packet = bytes((0x55, command)) + data
+def xor(command: int | None, data: bytes = b"") -> bytes:
+    packet = (b"\x55" if command is None else bytes((0x55, command))) + data
     checksum = 0
     for value in packet:
         checksum ^= value
