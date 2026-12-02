@@ -196,6 +196,14 @@
           "action": "What next"
         }
       },
+      "retry_a136_receiver": {
+        "title": "Check the Adjustable bed 8.0 receiver",
+        "description": "Wake **{name}**, close Adjustable bed and check the selected address. Home Assistant needs a live Bluetooth read, notification and write channel.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_lattoflex_receiver": {
         "title": "Check the Lattoflex receiver",
         "description": "Wake **{name}**, close the Lattoflex app and try again. Home Assistant needs a direct Linux Bluetooth adapter using BlueZ and a reply from the selected receiver.\n\n{capabilities}",
@@ -532,6 +540,7 @@
           "vmatbasic_profile": "V-MAT Basic product profile",
           "vmatbasic_floor_level": "Saved floor brightness",
           "vmatbasic_floor_minutes": "Saved floor timer (minutes)",
+          "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
@@ -614,6 +623,7 @@
           "vmatbasic_profile": "The product the V-MAT Basic app shows.",
           "vmatbasic_floor_level": "Optional. CBI accepts 0 to 255; XT-Box accepts 1 to 6.",
           "vmatbasic_floor_minutes": "CBI accepts 0 to 1439 minutes; XT-Box accepts 0 to 255.",
+          "a136_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
           "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
@@ -1033,6 +1043,7 @@
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
+      "a136_receiver": "Home Assistant could not verify the selected Adjustable bed 8.0 receiver.",
       "hilding_anders_receiver": "Home Assistant could not verify the selected HILDING ANDERS receiver.",
       "mattress1st_receiver": "Home Assistant could not verify the selected Mattress1st receiver.",
       "rize_aviada_receiver": "Home Assistant could not verify the selected Rize Aviada receiver.",
@@ -1076,6 +1087,7 @@
       "invalid_pin": "PIN must be empty or exactly 4 digits.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
+      "a136_confirm_receiver": "Select the exact Bluetooth address you control with Adjustable bed 8.0.",
       "comfortbase_a118_confirm_receiver": "Confirm the exact Bluetooth receiver you use in ComfortBase.",
       "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
       "comfortbase_a118_choose_model": "Choose the model shown in ComfortBase.",
@@ -1283,6 +1295,7 @@
           "motion_bed_restored": "Use a profile restored by the app",
           "starcode_lift_entries": "Independently addressed lifts",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
+          "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
@@ -1409,6 +1422,7 @@
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "starcode_abm5_4_command_selector": "Automatic works for most beds. Choose the control box type only if the bed responds wrongly.",
           "starcode_abm5_4_transport_selector": "Automatic follows the bed's Bluetooth name. Change it only if the bed doesn't respond.",
+          "a136_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
           "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm this receiver in Reconfigure.",
@@ -1485,6 +1499,7 @@
         "title": "Left side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
+          "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
@@ -1694,6 +1709,7 @@
         "title": "Right side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
+          "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
@@ -3372,6 +3388,9 @@
       "bedsense_waist_down": {
         "name": "Waist down"
       },
+      "adjustable_bed_a136_waist_down": {
+        "name": "Waist down"
+      },
       "motion_bed_left_legs_up": {
         "name": "Left legs up"
       },
@@ -3379,6 +3398,9 @@
         "name": "Back down"
       },
       "bedsense_back_up": {
+        "name": "Back up"
+      },
+      "adjustable_bed_a136_back_up": {
         "name": "Back up"
       },
       "motion_bed_right_back_down": {
@@ -3417,6 +3439,9 @@
       "bedsense_head_up": {
         "name": "Head up"
       },
+      "adjustable_bed_a136_head_up": {
+        "name": "Head up"
+      },
       "pillow_up": {
         "name": "Pillow up"
       },
@@ -3426,10 +3451,16 @@
       "bedsense_head_down": {
         "name": "Head down"
       },
+      "adjustable_bed_a136_head_down": {
+        "name": "Head down"
+      },
       "elevate_actuator_1_down": {
         "name": "Lift actuator 1 down"
       },
       "bedsense_legs_down": {
+        "name": "Legs down"
+      },
+      "adjustable_bed_a136_legs_down": {
         "name": "Legs down"
       },
       "motion_bed_lift_down": {
@@ -3471,6 +3502,9 @@
       "bedsense_back_down": {
         "name": "Back down"
       },
+      "adjustable_bed_a136_back_down": {
+        "name": "Back down"
+      },
       "motion_bed_left_back_up": {
         "name": "Left back up"
       },
@@ -3490,6 +3524,9 @@
         "name": "Tilt down"
       },
       "bedsense_waist_up": {
+        "name": "Waist up"
+      },
+      "adjustable_bed_a136_waist_up": {
         "name": "Waist up"
       },
       "keeson_legs_down": {
@@ -3558,6 +3595,9 @@
       "bedsense_legs_up": {
         "name": "Legs up"
       },
+      "adjustable_bed_a136_legs_up": {
+        "name": "Legs up"
+      },
       "auxiliary_1_up": {
         "name": "Auxiliary 1 up"
       },
@@ -3582,10 +3622,16 @@
       "bedsense_hip_down": {
         "name": "Hip down"
       },
+      "adjustable_bed_a136_hip_down": {
+        "name": "Hip down"
+      },
       "limoss_remote_motor_2_up": {
         "name": "Motor 2 up"
       },
       "bedsense_hip_up": {
+        "name": "Hip up"
+      },
+      "adjustable_bed_a136_hip_up": {
         "name": "Hip up"
       },
       "hjbed_foot_box_down": {
@@ -3597,6 +3643,9 @@
         "name": "TV lift up"
       },
       "bedsense_back_and_leg_up": {
+        "name": "Back and leg up"
+      },
+      "adjustable_bed_a136_back_and_leg_up": {
         "name": "Back and leg up"
       },
       "right_legs_down": {
@@ -3629,6 +3678,9 @@
       "bedsense_rise_and_fall_up": {
         "name": "Rise and fall up"
       },
+      "adjustable_bed_a136_rise_and_fall_up": {
+        "name": "Rise and fall up"
+      },
       "auxiliary_down": {
         "name": "Auxiliary down"
       },
@@ -3648,6 +3700,9 @@
         "name": "Waist up"
       },
       "bedsense_rise_and_fall_down": {
+        "name": "Rise and fall down"
+      },
+      "adjustable_bed_a136_rise_and_fall_down": {
         "name": "Rise and fall down"
       },
       "richmat_mh_motor_5_up": {
@@ -3729,6 +3784,9 @@
         "name": "Sofa travel up"
       },
       "bedsense_back_and_leg_down": {
+        "name": "Back and leg down"
+      },
+      "adjustable_bed_a136_back_and_leg_down": {
         "name": "Back and leg down"
       },
       "limoss_remote_motor_1_down": {
@@ -5291,16 +5349,31 @@
       "bedsense_back": {
         "name": "Back"
       },
+      "adjustable_bed_a136_back": {
+        "name": "Back"
+      },
       "bedsense_waist": {
+        "name": "Waist"
+      },
+      "adjustable_bed_a136_waist": {
         "name": "Waist"
       },
       "bedsense_head": {
         "name": "Head"
       },
+      "adjustable_bed_a136_head": {
+        "name": "Head"
+      },
       "bedsense_hip": {
         "name": "Hip"
       },
+      "adjustable_bed_a136_hip": {
+        "name": "Hip"
+      },
       "bedsense_legs": {
+        "name": "Legs"
+      },
+      "adjustable_bed_a136_legs": {
         "name": "Legs"
       },
       "bedsense_lift": {
@@ -5309,7 +5382,13 @@
       "bedsense_rise_and_fall": {
         "name": "Rise and fall"
       },
+      "adjustable_bed_a136_rise_and_fall": {
+        "name": "Rise and fall"
+      },
       "bedsense_back_and_leg": {
+        "name": "Back and leg"
+      },
+      "adjustable_bed_a136_back_and_leg": {
         "name": "Back and leg"
       },
       "adjustamattress_lift": {
@@ -6335,13 +6414,25 @@
       "bedsense_circulation": {
         "name": "Circulation mode"
       },
+      "adjustable_bed_a136_circulation": {
+        "name": "Circulation mode"
+      },
       "bedsense_head_steps": {
+        "name": "Head massage level"
+      },
+      "adjustable_bed_a136_head_steps": {
         "name": "Head massage level"
       },
       "bedsense_foot_steps": {
         "name": "Foot massage level"
       },
+      "adjustable_bed_a136_foot_steps": {
+        "name": "Foot massage level"
+      },
       "bedsense_wave_steps": {
+        "name": "Massage frequency level"
+      },
+      "adjustable_bed_a136_wave_steps": {
         "name": "Massage frequency level"
       },
       "casper_sleep": {
@@ -7600,16 +7691,31 @@
       "bedsense_m1_saved": {
         "name": "Memory 1 saved"
       },
+      "adjustable_bed_a136_m1_saved": {
+        "name": "Memory 1 saved"
+      },
       "bedsense_m2_saved": {
+        "name": "Memory 2 saved"
+      },
+      "adjustable_bed_a136_m2_saved": {
         "name": "Memory 2 saved"
       },
       "bedsense_m3_saved": {
         "name": "Memory 3 saved"
       },
+      "adjustable_bed_a136_m3_saved": {
+        "name": "Memory 3 saved"
+      },
       "bedsense_m4_saved": {
         "name": "Memory 4 saved"
       },
+      "adjustable_bed_a136_m4_saved": {
+        "name": "Memory 4 saved"
+      },
       "bedsense_m5_saved": {
+        "name": "Memory 5 saved"
+      },
+      "adjustable_bed_a136_m5_saved": {
         "name": "Memory 5 saved"
       },
       "floyd_battery_mode": {
@@ -13932,6 +14038,10 @@
     "rize_contempo_iii_native_backend": {
       "message": "Rize Contempo III cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },
+    "a136_receiver": {"message": "Home Assistant could not verify the Adjustable bed 8.0 Bluetooth address and its FFE1 channels."},
+    "a136_selection": {"message": "Choose the model and confirm the receiver address in Adjustable bed 8.0 setup."},
+    "a136_write_mode": {"message": "This Bluetooth adapter or proxy cannot submit the receiver's write mode within the command's lifetime."},
+    "a136_m1_recall": {"message": "Adjustable bed 8.0 can save and clear Memory 1. It does not send a recall command for this slot."},
     "mattress1st_receiver": {"message": "Home Assistant could not verify the selected address, recent Reverie name and Mattress1st Bluetooth control channel."},
     "mattress1st_advertisement": {"message": "Home Assistant needs the exact complete name Reverie in a fresh raw advertisement from the connecting scanner. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements."},
     "mattress1st_backend": {"message": "The connected backend {backend} cannot safely submit Mattress1st commands. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements."},
