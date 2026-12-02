@@ -384,7 +384,7 @@ def plan_commands(controller: Any) -> list[Command]:
         Command(
             "memory_recall_1",
             _method("preset_memory", 1),
-            _flag(controller, "supports_memory_presets"),
+            controller.is_memory_slot_recallable(1),
         )
     )
     plan.append(
@@ -1863,6 +1863,15 @@ def default_scenario(bed_type: str) -> Scenario:
                         entry_data={"motor_count": 4, "disable_angle_sensing": True,
                                     "motor_pulse_count": 1},
                         replies={"write:e180039b": "a50c0e061ebe0d"})
+    if bed_type == const.BED_TYPE_ADJUSTABLE_BED_A136:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="a136_1",
+            entry_data={
+                "address": FakeClient.address,
+                const.CONF_A136_RECEIVER: FakeClient.address,
+                const.CONF_PROTOCOL_VARIANT: "a136_1",
+            },
+        )
     if bed_type == const.BED_TYPE_COMFORTBASE_A118:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3250,12 +3259,16 @@ def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
 
 def build_scenarios() -> list[Scenario]:
     """Every bed type once, plus the routes that change the controller or its bytes."""
+    from custom_components.adjustable_bed import const
     from custom_components.adjustable_bed.const import (
         BED_TYPE_COMFORTBASE_A118,
         CONF_BEYOSA_RECEIVER,
         CONF_PRODUCT_TYPE,
         RICHMAT_MH_APP_CATALOGS,
         SUPPORTED_BED_TYPES,
+    )
+    from custom_components.adjustable_bed.profiles.adjustable_bed_a136 import (
+        MODEL_CHOICES as A136_MODELS,
     )
     from custom_components.adjustable_bed.profiles.comfortbase_a118 import MODELS as A118_MODELS
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
@@ -3325,6 +3338,14 @@ def build_scenarios() -> list[Scenario]:
         for layout in ("b1", "b2", "c1", "d1")
     )
     scenarios.extend(Scenario(id=f"ai_bed:{route}", bed_type="ai_bed", protocol_variant=route, layout_id=f"ai_bed:{route}") for route in ("limos", "hj001", "qrrm"))
+    a136 = default_scenario(const.BED_TYPE_ADJUSTABLE_BED_A136)
+    scenarios.extend(
+        replace(
+            a136, id=f"{a136.id}:{model}", protocol_variant=model, layout_id=a136.id,
+            entry_data={**a136.entry_data, const.CONF_PROTOCOL_VARIANT: model},
+        )
+        for model in A136_MODELS if model != a136.protocol_variant
+    )
     a118 = default_scenario(BED_TYPE_COMFORTBASE_A118)
     scenarios.extend(
         replace(
@@ -3854,6 +3875,13 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             return
         bed_type = controller._coordinator.bed_type
+        if bed_type == "adjustable_bed_a136":
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, is_current=lambda: True,
+                async_start_notify=controller.start_notify,
+                address=controller._coordinator.address,
+            ))
+            return
         if bed_type == "mattress1st":
             from unittest.mock import Mock, patch
 
