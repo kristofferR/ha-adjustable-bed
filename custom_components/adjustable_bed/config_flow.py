@@ -291,6 +291,7 @@ from .const import (
     BED_TYPE_STARCODE_M5X5,
     BED_TYPE_SUTA,
     BED_TYPE_SVANE,
+    BED_TYPE_TITAN_ENSO,
     BED_TYPE_TRUEMOTION,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
@@ -8321,6 +8322,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.jd_jingzao_error = None
                     if receiver is not None:
                         _report(SetupAction.DISCOVERING_SERVICES)
+                        if bed_type == BED_TYPE_TITAN_ENSO:
+                            receiver.require_candidate(self.hass, address)
                         receiver.resolve_roles(client, address)
                         report.writable_count = 1
                         report.qualified_keeson_receiver_valid = True
@@ -9466,6 +9469,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         capabilities = ""
         if report.smartrest_backend_error is not None:
             capabilities = await self._smartrest_backend_failure(report.smartrest_backend_error)
+        elif qualified_keeson_unverified and self._pending_entry[CONF_BED_TYPE] == BED_TYPE_TITAN_ENSO:
+            capabilities = report.error or await self._format_capabilities(report)
         elif a136_unverified or a8rm_unverified or comfortbase_a118_unverified or lattoflex_unverified:
             if report.freshness is FreshnessStatus.FRESH:
                 capabilities = report.error or ""
@@ -9512,6 +9517,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Retry the required Movita receiver check, or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_titan_enso_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry verification or choose a different app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_gardaflex_receiver(
