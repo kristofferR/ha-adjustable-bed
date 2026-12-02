@@ -96,3 +96,28 @@ async def test_release_without_acquire_is_an_error(hass: HomeAssistant) -> None:
     lock = async_get_connect_lock(hass, TEST_ADDRESS)
     with pytest.raises(RuntimeError):
         lock.release()
+
+
+async def test_old_write_cannot_settle_a_new_proxy_reservation(hass: HomeAssistant) -> None:
+    lock = async_get_connect_lock(hass, TEST_ADDRESS)
+    verified = asyncio.Event()
+
+    async def original() -> None:
+        verified.set()
+
+    async def replacement() -> None:
+        pytest.fail("A pending replacement write must prevent disconnect")
+
+    assert lock.reserve_proxy_write(original)
+    assert not lock.reserve_proxy_write(replacement)
+    await lock.async_confirm_proxy_disconnect()
+    assert not verified.is_set()
+    lock.finish_proxy_write(original, settled=False)
+    await lock.async_confirm_proxy_disconnect()
+    assert verified.is_set()
+
+    assert lock.reserve_proxy_write(replacement)
+    lock.finish_proxy_write(original, settled=True)
+    assert lock.proxy_write_in_flight and lock.proxy_disconnect_pending
+    lock.finish_proxy_write(replacement, settled=True)
+    assert not lock.proxy_write_in_flight and not lock.proxy_disconnect_pending

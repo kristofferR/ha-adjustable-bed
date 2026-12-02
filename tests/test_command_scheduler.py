@@ -316,6 +316,22 @@ async def test_prepared_command_invalidated_by_stop_never_runs() -> None:
     assert not ran
 
 
+async def test_caller_cancellation_observes_cleanup_error_that_already_settled() -> None:
+    scheduler = DeviceCommandScheduler("caller-cleanup")
+
+    async def operation(_context) -> None:
+        caller.cancel()
+        raise ConnectionError("original link lost during release")
+
+    caller = asyncio.create_task(scheduler.execute(CommandIntent(operation)))
+    try:
+        with pytest.raises(ConnectionError, match="original link lost during release"):
+            await caller
+        assert scheduler.recent_records[-1].outcome is CommandOutcome.FAILED
+    finally:
+        await scheduler.async_shutdown()
+
+
 async def test_caller_cancellation_drops_queued_one_shot() -> None:
     scheduler = DeviceCommandScheduler("caller")
     first_started = asyncio.Event()

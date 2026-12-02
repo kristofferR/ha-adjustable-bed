@@ -1,0 +1,45 @@
+"""Frozen dispatch cases from Rize Aviada 2.5 (6), com.ark.customatic.rize.leg."""
+
+# Signed case, profile action (or no runtime mapping), literal.
+VECTORS = (
+    ("LiftHeadUp", "head_up", "5a 01 03 10 40 00 a5"),
+    ("LiftHeadDown", "head_down", "5a 01 03 10 40 01 a5"),
+    ("LiftFootUp", "feet_up", "5a 01 03 10 40 02 a5"),
+    ("LiftFootDown", "feet_down", "5a 01 03 10 40 03 a5"),
+    ("LiftLegInverseMax", None, "5a 01 03 10 40 04 a5"),
+    ("LiftLegInverseMin", None, "5a 01 03 10 40 05 a5"),
+    ("LiftRelease", "stop", "5a 01 03 10 30 0f a5"),
+    ("Flat", "flat", "5a 01 03 10 30 10 a5"),
+    ("ZeroGravity", "zero_g", "5a 01 03 10 30 13 a5"),
+    ("AntiSnore", "anti_snore", "5a 01 03 10 30 16 a5"),
+    ("Lounge", "lounge", "5a 01 03 10 30 17 a5"),
+    ("LiftIncline", "incline", "5a 01 03 10 30 18 a5"),
+    ("ZeroGravityPreset", "save_zero_g", "5a 01 03 10 30 23 a5"),
+    ("LoungePreset", "save_lounge", "5a 01 03 10 30 27 a5"),
+    ("InclinePreset", "save_incline", "5a 01 03 10 30 28 a5"),
+    ("LiftReset", None, "5a 01 03 10 30 37 a5"),
+    ("Wave1", "massage_wave_1", "5a 01 03 10 30 52 a5"),
+    ("Wave2", "massage_wave_2", "5a 01 03 10 30 53 a5"),
+    ("Wave3", "massage_wave_3", "5a 01 03 10 30 54 a5"),
+    ("MassageHeadUp", "massage_head_up", "5a 01 03 10 30 60 a5"),
+    ("MassageFootUp", "massage_foot_up", "5a 01 03 10 30 62 a5"),
+    ("Release", "intensity_release", "5a 01 03 10 30 6c a5"),
+    ("Stop", "massage_off", "5a 01 03 10 30 6f a5"),
+    ("ToggleBedLight", "light_toggle", "5a 01 03 10 30 70 a5"),
+    ("LightsOff", "light_off", "5a 01 03 10 30 74 a5"),
+    ("ConsecutiveAllIntensityUp", "massage_up_held", "5a 01 03 10 40 60 a5"),
+    ("ConsecutiveAllIntensityDown", "massage_down_held", "5a 01 03 10 40 61 a5"),
+    ("AllIntensityUp", "massage_up", "5a 01 03 10 40 62 a5"),
+    ("AllIntensityDown", "massage_down", "5a 01 03 10 40 63 a5"),
+    ("SessionOpen", "session_open", "5a 0b 00 a5"),
+    ("SessionClose", "session_close", "5a 0d 00 a5"),
+    ("AntiSnorePreset", None, ""),
+    ("Unknown", None, ""),
+)
+
+SCAN_VECTORS = (
+    ("11 06 9e ca dc 24 0e e5 a9 e0 93 f3 a3 b5 01 00 40 6e", True),
+    ("11 07 9e ca dc 24 0e e5 a9 e0 93 f3 a3 b5 01 00 40 6e", True),
+    ("11 07 93 f3 a3 b5 01 00 40 6e 9e ca dc 24 0e e5 a9 e0", False),
+    ("11 21 9e ca dc 24 0e e5 a9 e0 93 f3 a3 b5 01 00 40 6e", False),
+)
