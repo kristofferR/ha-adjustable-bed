@@ -443,6 +443,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Rize Contempo III app (iFlex) | `rize_contempo_iii` | 3 | 200 ms |
 | Rize Home app | `rize_home` | 3 | 200 ms |
 | RÖWA Fernbedienung | `roewa` | 10 | 80 ms |
+| Sherwood Bedding app | `sherwood` | 1 | 100 ms |
 | Shuda app | `shuda` | 5 | 200 ms |
 | SIMMONS app | `simmons` | 4 | 300 ms |
 | Simmons Blue app | `simmons_blue` | 5 | 200 ms |

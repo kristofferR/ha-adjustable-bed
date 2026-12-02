@@ -18,17 +18,24 @@ from ..bluetooth_transport import (
 )
 from ..const import (
     BED_TYPE_GARDAFLEX,
+    BED_TYPE_SHERWOOD,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_TITAN_ENSO,
     CONF_GARDAFLEX_CONFIRMED_ADDRESS,
+    CONF_SHERWOOD_CONFIRMED_ADDRESS,
     CONF_SMARTREST_CONFIRMED_ADDRESS,
     CONF_SOFLIER_RECEIVER_CONFIRMED,
     CONF_TITAN_ENSO_CONFIRMED_ADDRESS,
     KEESON_BASE_NOTIFY_CHAR_UUID,
     KEESON_BASE_WRITE_CHAR_UUID,
 )
-from ..errors import BedNotConnectedError, SmartrestManagementBackendError
+from ..errors import (
+    BedNotConnectedError,
+    SherwoodManagementBackendError,
+    SherwoodProxyResponseError,
+    SmartrestManagementBackendError,
+)
 from .smartrest import NAME_FRAGMENT
 
 if TYPE_CHECKING:
@@ -45,6 +52,7 @@ CLOCK_SETTLE_S: Final = 0.5
 class Roles:
     writer: BleakGATTCharacteristic
     response: bool
+    receiver: BleakGATTCharacteristic | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +64,11 @@ class Receiver:
     name_fragment: str | None = None
     notification_role: bool = True
     strict_path: bool = False
-    bounded_writes: bool = False
+    management_backend_error: Callable[[], BedNotConnectedError] | None = None
+
+    @property
+    def bounded_writes(self) -> bool:
+        return self.management_backend_error is not None
 
     def is_confirmed(self, data: Mapping[str, object], address: str) -> bool:
         return self.confirmation_matches(data.get(self.confirmation_key), address)
@@ -66,8 +78,17 @@ class Receiver:
             raise BleakError(f"{self.label} owner confirmation is required")
 
     def require_candidate(self, hass: HomeAssistant, address: str) -> None:
-        """Require a recent, connectable advertisement carrying a stock-app name."""
+        """Require a fresh, connectable advertisement and any proven app name rule."""
         info = bluetooth.async_last_service_info(hass, address, connectable=True)
+        if not self.prefixes and self.name_fragment is None:
+            if (
+                info is None
+                or not info.connectable
+                or info.address.upper() != address.upper()
+                or not async_check_advertisement(hass, address, connectable_only=True).is_fresh
+            ):
+                raise BedNotConnectedError
+            return
         raw = getattr(info, "raw", None)
         # BlueZ can carry an old local name forward on a fresh RSSI-only update.
         name = (parse_advertisement_data((raw,)).local_name or "") if isinstance(raw, bytes) else ""
@@ -108,35 +129,45 @@ class Receiver:
     def resolve_roles(self, client: BleakClient, address: str) -> Roles:
         """Resolve exact roles from a fresh table, regardless of their parent services."""
         self.require_peer(client, address)
-        if self.bounded_writes and client_uses_hci_management(client):
+        if self.management_backend_error is not None and client_uses_hci_management(client):
             # The management ATT queue can wait or retry past command admission.
-            raise SmartrestManagementBackendError
+            raise self.management_backend_error()
         writers = []
-        receiver_count = 0
+        receivers = []
         for service in client.services:
             for characteristic in service.characteristics:
                 uuid = characteristic.uuid.lower()
                 if uuid == KEESON_BASE_WRITE_CHAR_UUID:
                     writers.append(characteristic)
                 elif uuid == KEESON_BASE_NOTIFY_CHAR_UUID:
-                    receiver_count += 1
+                    receivers.append(characteristic)
         if len(writers) != 1:
             raise BleakError(f"{self.label} requires exactly one FFE9 characteristic")
-        if self.notification_role and receiver_count != 1:
+        if self.notification_role and len(receivers) != 1:
             raise BleakError(f"{self.label} requires exactly one FFE4 characteristic")
         writer = writers[0]
         with_response = "write" in writer.properties
         without_response = "write-without-response" in writer.properties
         if with_response == without_response:
             raise BleakError(f"{self.label} requires one unambiguous FFE9 write mode")
-        return Roles(writer, with_response)
+        return Roles(writer, with_response, receivers[0] if self.notification_role else None)
+
+
+class _SherwoodReceiver(Receiver):
+    def resolve_roles(self, client: BleakClient, address: str) -> Roles:
+        roles = super().resolve_roles(client, address)
+        # ESPHome matches replies by address and handle. A late start reply
+        # can therefore satisfy the release write on the same characteristic.
+        if roles.response and client_uses_esphome_proxy(client):
+            raise SherwoodProxyResponseError
+        return roles
 
 
 def confirmed_address(answer: object, address: str) -> bool:
     return isinstance(answer, str) and answer.strip().upper() == address.upper()
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class TitanRoles(Roles):
     notify: BleakGATTCharacteristic | None
 
@@ -198,7 +229,7 @@ class TitanReceiver(Receiver):
             if len(receivers) == 1 and {"notify", "indicate"}.intersection(receivers[0].properties)
             else None
         )
-        return TitanRoles(writer, response, notify)
+        return TitanRoles(writer, response, notify=notify)
 
 
 TITAN_RECEIVER: Final = TitanReceiver(
@@ -218,6 +249,12 @@ RECEIVERS: Final = {
     ),
     BED_TYPE_SMARTREST: Receiver(
         "Smartrest Motion Bed", (), CONF_SMARTREST_CONFIRMED_ADDRESS, confirmed_address,
-        name_fragment=NAME_FRAGMENT, notification_role=False, strict_path=True, bounded_writes=True,
+        name_fragment=NAME_FRAGMENT, notification_role=False, strict_path=True,
+        management_backend_error=SmartrestManagementBackendError,
+    ),
+    BED_TYPE_SHERWOOD: _SherwoodReceiver(
+        "Sherwood Bedding", (), CONF_SHERWOOD_CONFIRMED_ADDRESS, confirmed_address,
+        strict_path=True,
+        management_backend_error=SherwoodManagementBackendError,
     ),
 }

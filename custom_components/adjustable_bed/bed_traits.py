@@ -144,6 +144,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
+    BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
     BED_TYPE_SILVERMOTION,
     BED_TYPE_SIMMONS,
@@ -413,6 +414,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     BED_TYPE_GARDAFLEX: replace(
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False, single_command_target=True,
+    ),
+    BED_TYPE_SHERWOOD: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, single_command_target=True,
     ),
     BED_TYPE_SMARTREST: replace(
