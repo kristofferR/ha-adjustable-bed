@@ -10,11 +10,14 @@ import pytest
 from aioesphomeapi.model import BluetoothProxyFeature
 from bleak.exc import BleakError
 from bleak_esphome.backend.client import ESPHomeClient
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ConfigEntryError
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed import button
 from custom_components.adjustable_bed.beds.dandy_home import DandyHomeController
 from custom_components.adjustable_bed.bluetooth_transport import TransportClass
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
@@ -33,7 +36,7 @@ from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinato
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedCommandTimedOutError, BedNotConnectedError
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
-from custom_components.adjustable_bed.services import _async_timed_move
+from custom_components.adjustable_bed.services import _async_timed_move, async_register_services
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _patch_gate, _settings
@@ -332,6 +335,50 @@ async def test_short_recall_preserves_inline_and_delayed_stop_order(receiver, pr
     assert [frame for _, frame in writes] == [STOP, expected, STOP, STOP, expected, expected]
     assert not controller.supports_memory_programming
     assert controller.alarm_capability is None
+
+
+@pytest.mark.parametrize("entry_point", ["button", "service"])
+async def test_memory_recall_through_home_assistant(hass, receiver, entry_point):
+    coordinator, _, client, _ = receiver
+    entry = coordinator.entry
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+
+    if entry_point == "button":
+        entities = []
+        await button.async_setup_entry(hass, entry, entities.extend)
+        recalls = {
+            entity.entity_description.key: entity
+            for entity in entities
+            if isinstance(entity, button.AdjustableBedButton)
+            and entity.entity_description.memory_slot is not None
+        }
+        assert set(recalls) == {"preset_memory_1", "preset_memory_2", "preset_memory_3"}
+
+        async def recall(slot):
+            entity = recalls[f"preset_memory_{slot}"]
+            entity.hass = hass
+            await entity.async_press()
+    else:
+        await async_register_services(hass)
+        entry._async_set_state(hass, ConfigEntryState.LOADED, None)
+        device = dr.async_get(hass).async_get_or_create(
+            config_entry_id=entry.entry_id, identifiers={(DOMAIN, ADDRESS)},
+        )
+
+        async def recall(slot):
+            await hass.services.async_call(
+                DOMAIN, "goto_preset", {"device_id": device.id, "preset": slot}, blocking=True,
+            )
+
+    frames = dict(RECALLS)
+    with virtual_clock():
+        for slot in range(1, 4):
+            client.write_gatt_char.reset_mock()
+            frame = bytes.fromhex(frames[f"memory_{slot}"])
+            await recall(slot)
+            assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+                STOP, frame, STOP, STOP, frame, frame,
+            ]
 
 
 @pytest.mark.parametrize("stalled", [False, True])

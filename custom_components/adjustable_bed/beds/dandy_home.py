@@ -104,6 +104,10 @@ class DandyHomeController(BedController):
         return True
 
     @property
+    def supports_memory_presets(self) -> bool:
+        return True
+
+    @property
     def memory_slot_count(self) -> int:
         return 3
 
