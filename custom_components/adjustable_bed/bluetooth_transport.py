@@ -64,6 +64,16 @@ def advertised_local_name(info: bluetooth.BluetoothServiceInfoBleak | None) -> s
     )
 
 
+@callback
+def async_last_advertised_local_name(hass: HomeAssistant, address: str) -> str | None:
+    """Prefer the connectable packet name and fall back to the all-scanner cache."""
+    for connectable in (True, False):
+        info = bluetooth.async_last_service_info(hass, address, connectable=connectable)
+        if name := advertised_local_name(info):
+            return name
+    return None
+
+
 class TransportClass(StrEnum):
     """Which kind of Bluetooth transport a connection path uses.
 

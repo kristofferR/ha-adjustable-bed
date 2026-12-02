@@ -263,6 +263,7 @@ _REVERIE_MAX_ANGLES: Final = {"back": REVERIE_BACK_MAX_ANGLE, "head": REVERIE_BA
 # a bed type with variants describes its automatic route; bed_traits() refines it.
 _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "agingplace": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    "ergo_wellness": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     "bedgear": BedTraits(no_angle_feedback=True, connection_scoped_state=True),
     "l2motion": BedTraits(no_angle_feedback=True, connection_scoped_state=True),
     BED_TYPE_ERGOBED: BedTraits(no_angle_feedback=True, connection_scoped_state=True, single_address_native_both=False, connection_timeout=5),

@@ -57,7 +57,6 @@ SENSORS: Final = (
         ALARM_TIME,
         "mdi:alarm",
         attribute_keys=(ALARM_WEEKDAYS, ALARM_WAKE_ACTION),
-        entity_registry_enabled_default=True,
         entity_category=None,
     ),
 )
@@ -77,7 +76,6 @@ BINARY_SENSORS: Final = (
         ALARM_ON,
         ALARM_ON,
         "mdi:alarm",
-        entity_registry_enabled_default=True,
         entity_category=None,
     ),
 )

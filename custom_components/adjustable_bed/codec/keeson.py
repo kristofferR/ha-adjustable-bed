@@ -158,8 +158,10 @@ def json_command(word: int, device_id: str, *, ctrm: int, km: int, keykt: int) -
     return json.dumps(payload, separators=(",", ":")).encode()
 
 
-def json_packet(code: int, command: Mapping[str, int | str], device_id: str | None) -> bytes:
-    """Encode Dawn House's typed JSON envelope, retaining declared zero fields.
+def json_packet(
+    code: int, command: Mapping[str, int | str], device_id: str | None, *, gson: bool = False
+) -> bytes:
+    """Encode the typed JSON envelope, retaining declared zero fields.
 
     Member order follows its frozen canonical vectors. Those vectors reconstruct
     Gson/JSONObject values, rather than recording Android reflection order.
@@ -168,17 +170,35 @@ def json_packet(code: int, command: Mapping[str, int | str], device_id: str | No
     payload: dict[str, object] = {"cmd": dict(command), "code": code}
     if device_id is not None:
         payload["dvid"] = device_id
-    return json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False).encode("utf-8")
+    text = json.dumps(payload, separators=(",", ":"), sort_keys=True, ensure_ascii=False)
+    if gson:
+        text = text.translate(_GSON_ESCAPES)
+    return text.encode("utf-8")
 
 
-def parse_json_indication(data: bytes) -> Mapping[str, object] | None:
+# Default Gson escapes HTML-sensitive characters and JavaScript line separators.
+_GSON_ESCAPES: Final = str.maketrans({char: f"\\u{ord(char):04x}" for char in "<>&='\u2028\u2029"})
+
+
+def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    fields: dict[str, object] = {}
+    for name, value in pairs:
+        if name in fields:
+            raise ValueError("Duplicate JSON field")
+        fields[name] = value
+    return fields
+
+
+def parse_json_indication(data: bytes, *, require_unique_keys: bool = False) -> Mapping[str, object] | None:
     """Dawn House treats each indication as a complete UTF-8 JSON document.
 
     A truncated document is refused independently; it cannot poison the next
     indication. There is no source-proven reassembly or identity/ACK filter.
     """
     try:
-        decoded: object = json.loads(data.decode("utf-8"))
+        decoded: object = json.loads(
+            data.decode("utf-8"), object_pairs_hook=_unique_object if require_unique_keys else None
+        )
     except (UnicodeDecodeError, ValueError):
         return None
     if not isinstance(decoded, dict):

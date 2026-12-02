@@ -638,7 +638,9 @@ async def test_setup_probe_rejects_missing_falcon_report_channel(hass, monkeypat
         progress = await flow._finish_with_verify(
             {CONF_ADDRESS: "AA:BB:CC:DD:EE:35", const.CONF_BED_TYPE: V1}, "Falcon"
         )
-        await progress["progress_task"]
+        task = progress["progress_task"]
+        assert task is not None
+        await task
         await flow.async_step_setup_progress()
     form = await flow.async_step_verify_connection()
     assert "FFE0/FFE4" in form["description_placeholders"]["capabilities"]

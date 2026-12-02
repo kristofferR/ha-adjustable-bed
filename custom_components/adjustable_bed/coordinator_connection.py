@@ -48,6 +48,7 @@ from .bluetooth_transport import (
     TransportClass,
     advertised_local_name,
     async_connection_paths,
+    async_last_advertised_local_name,
     async_path_for_source,
     client_source,
 )
@@ -58,6 +59,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_COMFORT_BED,
+    BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
@@ -1699,9 +1701,14 @@ class CoordinatorConnectionMixin:
                         self._address,
                         connectable=False,
                     )
-                advertisement_local_name = advertised_local_name(connectable_advertisement)
-                if not advertisement_local_name and advertisement is not connectable_advertisement:
-                    advertisement_local_name = advertised_local_name(advertisement)
+                if self._bed_type == BED_TYPE_ERGO_WELLNESS:
+                    advertisement_local_name = async_last_advertised_local_name(
+                        self.hass, self._address
+                    )
+                else:
+                    advertisement_local_name = advertised_local_name(connectable_advertisement)
+                    if not advertisement_local_name and advertisement is not connectable_advertisement:
+                        advertisement_local_name = advertised_local_name(advertisement)
                 if advertisement and advertisement.manufacturer_data:
                     manufacturer_data = dict(advertisement.manufacturer_data)
                     _LOGGER.debug(

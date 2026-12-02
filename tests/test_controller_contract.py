@@ -235,6 +235,15 @@ async def _create_controller_for_bed_type(
     """Create a controller through the factory for a bed type and optional variant."""
     coordinator = _FactoryCoordinator()
     client = _make_connected_client()
+    if bed_type == const.BED_TYPE_ERGO_WELLNESS:
+        coordinator.entry.data.update({
+            const.CONF_ERGO_WELLNESS_BED_ID: "KSWF19S123456789",
+            const.CONF_ERGO_WELLNESS_TIMED_MODES: True,
+        })
+        return await create_controller(
+            coordinator, bed_type, variant, client,
+            advertisement_local_name="KSWF19S123456789",
+        )
     if bed_type == "softide":
         coordinator.entry.data.update({const.CONF_PROTOCOL_VARIANT: variant or "3",
             const.CONF_PRODUCT_TYPE: "primary", const.CONF_BLE_DEVICE_NAME: "KSWF16S182"})
