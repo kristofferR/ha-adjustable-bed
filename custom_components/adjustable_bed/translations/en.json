@@ -175,12 +175,22 @@
         "description": "Setup needs a Bluetooth connection to the QRRM receiver. Close the Roomi app, wake the bed with its remote, and check again.",
         "submit": "Check again"
       },
+      "retry_ergo_wellness": {
+        "title": "Check the Ergo Wellness receiver",
+        "description": "**{name}** must pass a Bluetooth connection check before setup can finish.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "verify_connection": {
         "title": "Check the connection",
         "description": "Checked the connection to **{name}**:\n\n{capabilities}\n\nSubmitting finishes setup. A failed connection does not block it: the integration keeps trying to connect afterwards.",
         "submit": "Finish setup",
         "data": {
           "action": "What next",
+          "check_ergo_wellness_unresolved": "Check: receiver not reachable",
+          "check_ergo_wellness_unverified": "Check: receiver not verified",
           "check_unresolved": "Check: not reachable",
           "check_not_advertising": "Check: not advertising",
           "check_not_found": "Check: not found",
@@ -204,6 +214,8 @@
         },
         "data_description": {
           "action": "**Check again** checks the bed again without losing the settings you just entered.",
+          "check_ergo_wellness_unresolved": "⚠️ The bed is advertising, but Home Assistant couldn't open a Bluetooth connection to it. Select **Check again**.",
+          "check_ergo_wellness_unverified": "❌ Ergo Wellness requires a Bluetooth connection check before setup can finish. Wake the bed, close its app, then select **Check again**.",
           "check_unresolved": "⚠️ The bed is advertising, but Home Assistant couldn't open a connection just now. This is usually momentary. Select **Check again**, or finish setup and let the integration keep trying.",
           "check_not_advertising": "❌ The bed isn't advertising, so no connection was attempted. Wake it with its remote, or move it closer to a Bluetooth adapter or proxy, then select **Check again**.",
           "check_not_found": "❌ The bed wasn't found. It may be out of range or asleep. You can still finish setup; the integration keeps trying to connect.",
@@ -394,6 +406,8 @@
           "comfort_enhancement3_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
           "mline_child_mode": "Child mode",
+          "ergo_wellness_bed_id": "Bed ID",
+          "ergo_wellness_timed_modes": "Timed modes",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
@@ -456,6 +470,8 @@
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "comfort_enhancement3_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
+          "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
+          "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
@@ -847,6 +863,8 @@
       "invalid_pin": "PIN must be empty or exactly 4 digits.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
+      "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
+      "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
       "same_device": "Pick two different beds. You chose the same one for both sides.",
       "mismatched_bed_types": "These two beds are different models, so they can't be combined. Keep them as separate beds.",
       "pairing_needs_capabilities": "Connect each bed once before combining them, so their motors can be checked.",
@@ -1064,6 +1082,8 @@
           "read_positions": "Read bed position",
           "connection_mode": "Bluetooth connection",
           "agingplace_bed_mode": "Sensor display mode",
+          "ergo_wellness_bed_id": "Bed ID",
+          "ergo_wellness_timed_modes": "Timed modes",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
@@ -1138,6 +1158,8 @@
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
+          "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
+          "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
@@ -1308,6 +1330,8 @@
           "mline_child_mode": "Child mode",
           "connection_mode": "Bluetooth connection",
           "agingplace_bed_mode": "Sensor display mode",
+          "ergo_wellness_bed_id": "Bed ID",
+          "ergo_wellness_timed_modes": "Timed modes",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
@@ -1368,6 +1392,8 @@
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "motor_pulse_count": "How many times a tap repeats its command. Higher numbers move further per tap.",
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
+          "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
+          "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
@@ -1499,6 +1525,8 @@
           "mline_child_mode": "Child mode",
           "connection_mode": "Bluetooth connection",
           "agingplace_bed_mode": "Sensor display mode",
+          "ergo_wellness_bed_id": "Bed ID",
+          "ergo_wellness_timed_modes": "Timed modes",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
@@ -1559,6 +1587,8 @@
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "motor_pulse_count": "How many times a tap repeats its command. Higher numbers move further per tap.",
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
+          "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
+          "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
@@ -1715,6 +1745,8 @@
       "invalid_number": "Enter a valid number.",
       "invalid_pin": "PIN must be empty or exactly 4 digits.",
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
+      "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
+      "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
       "invalid_angle": "Enter an angle greater than 0 and up to 180 degrees.",
       "octo_tv_lift_pairing_unsupported": "A one-motor Octo TV or bed lift cannot have Left and Right controls. Keep it as a single bed.",
       "single_address_pairing_unsupported": "This bed has no separate Left and Right controls.",
@@ -3775,6 +3807,12 @@
       "agingplace_in": {
         "name": "In"
       },
+      "ergo_wellness_head_extension_up": {
+        "name": "Extend headrest"
+      },
+      "ergo_wellness_head_extension_down": {
+        "name": "Retract headrest"
+      },
       "agingplace_out": {
         "name": "Out"
       },
@@ -4799,6 +4837,9 @@
       },
       "stair": {
         "name": "Stair"
+      },
+      "ergo_wellness_head_extension": {
+        "name": "Head extension"
       },
       "keeson_back": {
         "name": "Back"
@@ -7705,6 +7746,9 @@
       },
       "richmat_resource_lamp_timeout": {
         "name": "Light timeout"
+      },
+      "ergo_wellness_brightness": {
+        "name": "Under-bed light brightness"
       },
       "agingplace_brightness": {
         "name": "Light brightness"
@@ -13335,6 +13379,30 @@
     }
   },
   "exceptions": {
+    "ergo_wellness_bed_id": {
+      "message": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name."
+    },
+    "ergo_wellness_name_mismatch": {
+      "message": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID."
+    },
+    "ergo_wellness_gatt": {
+      "message": "The Ergo Wellness Bluetooth service or its control characteristics are missing or ambiguous."
+    },
+    "ergo_wellness_write_mode": {
+      "message": "The Ergo Wellness control characteristic must offer exactly one supported write mode."
+    },
+    "ergo_wellness_indications": {
+      "message": "The Ergo Wellness response characteristic must offer Bluetooth indications alone."
+    },
+    "ergo_wellness_att_size": {
+      "message": "The Bluetooth connection cannot send the complete Ergo Wellness command in one write."
+    },
+    "ergo_wellness_control": {
+      "message": "This Ergo Wellness control is unavailable with the current setup."
+    },
+    "ergo_wellness_setting": {
+      "message": "Choose a whole number in the supported range for this Ergo Wellness setting."
+    },
     "vivasleep_name_mismatch": {
       "message": "The Bluetooth name does not match the configured VivaSleep model. Check the original Bluetooth name in Reconfigure."
     },

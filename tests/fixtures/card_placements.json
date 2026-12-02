@@ -1421,6 +1421,16 @@
  "button:enso_timer_massage_page": {
   "card_section": "massage"
  },
+ "button:ergo_wellness_head_extension_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "ergo_wellness_head_extension"
+ },
+ "button:ergo_wellness_head_extension_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "ergo_wellness_head_extension"
+ },
  "button:ergobq_motor_1_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -4144,6 +4154,10 @@
   "card_section": "motors",
   "card_motor": "elevate_both"
  },
+ "cover:ergo_wellness_head_extension": {
+  "card_section": "motors",
+  "card_motor": "ergo_wellness_head_extension"
+ },
  "cover:ergobq_motor_1": {
   "card_section": "motors",
   "card_motor": "ergobq_motor_1"
@@ -4784,6 +4798,9 @@
   "card_section": "utility"
  },
  "number:enso2_light_timer": {
+  "card_section": "lighting"
+ },
+ "number:ergo_wellness_brightness": {
   "card_section": "lighting"
  },
  "number:ergobed_light_timer": {

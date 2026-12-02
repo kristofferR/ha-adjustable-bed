@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from homeassistant.const import CONF_NAME
 
@@ -19,13 +19,18 @@ from .const import (
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_SLEEP_NUMBER,
     CONF_BLE_DEVICE_NAME,
+    CONF_ERGO_WELLNESS_BED_ID,
     CONF_FSM_RELAX_MEMORY_NAMES,
     CONF_JENSEN_PIN,
     CONF_OCTO_PIN,
     CONF_PAIRLINK_PASSWORD_HEX,
     CONF_PAIRLINK_PASSWORD_TEXT,
+    DOMAIN,
     SLEEP_NUMBER_AUTH_CHAR_UUID,
 )
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
 
 REDACTED = "**REDACTED**"
 
@@ -45,7 +50,7 @@ _CREDENTIAL_KEYS = {
     "password",
 }
 # Text the user typed or renamed: often a person's name, never needed to debug.
-_USER_TEXT_KEYS = {"title", "origin_title", CONF_BLE_DEVICE_NAME, CONF_FSM_RELAX_MEMORY_NAMES}
+_USER_TEXT_KEYS = {"title", "origin_title", CONF_BLE_DEVICE_NAME, CONF_ERGO_WELLNESS_BED_ID, CONF_FSM_RELAX_MEMORY_NAMES}
 KEYS_TO_REDACT = {
     CONF_NAME,
     "serial",
@@ -88,40 +93,59 @@ def redact_text(text: str) -> str:
     return MAC_ADDRESS_PATTERN.sub(_mask_match, text)
 
 
-def _redact(data: Any, keys: set[str], depth: int) -> Any:
+def configured_ergo_wellness_ids(hass: HomeAssistant) -> set[str]:
+    """Collect IDs that can also appear in another entry's scan or captured logs."""
+    from .pairing import iter_children
+
+    return {
+        value
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        for config in (entry.data, *iter_children(entry.data))
+        if isinstance(value := config.get(CONF_ERGO_WELLNESS_BED_ID), str) and value
+    }
+
+
+def _bed_id_pattern(ids: Iterable[str]) -> re.Pattern[str] | None:
+    values = sorted(set(ids) - {""}, key=len, reverse=True)
+    return re.compile("|".join(map(re.escape, values)), re.IGNORECASE) if values else None
+
+
+def _redact(data: Any, keys: set[str], bed_ids: re.Pattern[str] | None, depth: int) -> Any:
     if depth > 20:  # Prevent infinite recursion
         return data
     if isinstance(data, dict):
         result: dict[Any, Any] = {}
         for key, value in data.items():
             key_lower = key.lower() if isinstance(key, str) else key
-            out_key = redact_text(key) if isinstance(key, str) else key
+            out_key = _redact(key, keys, bed_ids, depth) if isinstance(key, str) else key
             if key in keys or key_lower in keys:
                 result[out_key] = REDACTED
             elif isinstance(key, str) and _is_health_key(key):
                 result[out_key] = f"<{type(value).__name__}>"
             else:
-                result[out_key] = _redact(value, keys, depth + 1)
+                result[out_key] = _redact(value, keys, bed_ids, depth + 1)
         return result
     if isinstance(data, list | tuple):
-        return [_redact(item, keys, depth + 1) for item in data]
+        return [_redact(item, keys, bed_ids, depth + 1) for item in data]
     if isinstance(data, str):
+        if bed_ids is not None:
+            data = bed_ids.sub(REDACTED, data)
         return redact_text(data)
     return data
 
 
-def redact_data(data: Any) -> Any:
+def redact_data(data: Any, *, ergo_wellness_ids: Iterable[str] = ()) -> Any:
     """Redact the diagnostics download.
 
     Removes names, typed text, serials and credentials, keeps only the
     manufacturer prefix of every Bluetooth address and hides health readings.
     """
-    return _redact(data, KEYS_TO_REDACT, 0)
+    return _redact(data, KEYS_TO_REDACT, _bed_id_pattern(ergo_wellness_ids), 0)
 
 
-def redact_bundle(data: Any) -> Any:
+def redact_bundle(data: Any, *, ergo_wellness_ids: Iterable[str] = ()) -> Any:
     """Redact a support bundle: the diagnostics policy, but device names stay."""
-    return _redact(data, _BUNDLE_KEYS_TO_REDACT, 0)
+    return _redact(data, _BUNDLE_KEYS_TO_REDACT, _bed_id_pattern(ergo_wellness_ids), 0)
 
 
 def names_pattern(names: Iterable[str]) -> re.Pattern[str] | None:

@@ -8,7 +8,7 @@ import functools
 import logging
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -55,13 +55,33 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .redaction import CREDENTIAL_PAYLOAD, SLEEPTRACKER_SECRET_CHARACTERISTICS
+from .redaction import (
+    CREDENTIAL_PAYLOAD,
+    SLEEPTRACKER_SECRET_CHARACTERISTICS,
+    configured_ergo_wellness_ids,
+)
 
 if TYPE_CHECKING:
     from .beds.base import BedController
     from .paired_coordinator import BedChild
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _has_private_json_data(value: object, identifiers: set[str]) -> bool:
+    """Check decoded names, values and keys before exporting a JSON packet."""
+    if isinstance(value, str):
+        return any(identifier in value for identifier in identifiers)
+    if isinstance(value, Mapping):
+        return any(
+            key.lower() in {"dvid", "ssid", "pswd", "password", "passwd", "pwd"}
+            or _has_private_json_data(key, identifiers)
+            or _has_private_json_data(item, identifiers)
+            for key, item in value.items()
+        )
+    if isinstance(value, list):
+        return any(_has_private_json_data(item, identifiers) for item in value)
+    return False
 
 # Connection settings
 CONNECTION_TIMEOUT = 30.0
@@ -1039,11 +1059,13 @@ class BLEDiagnosticRunner:
             characteristic_uuid.lower() in SLEEPTRACKER_SECRET_CHARACTERISTICS
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None
-            # Dawn House sends whole JSON documents; one that does not parse may
-            # be part of a Wi-Fi password, as its controller also assumes.
+            # The JSON channel can carry private identifiers and provisioning fragments.
             or (
                 characteristic_uuid.lower() == KEESON_JSON_NOTIFY_CHAR_UUID
-                and parse_json_indication(payload) is None
+                and (
+                    (document := parse_json_indication(payload, require_unique_keys=True)) is None
+                    or _has_private_json_data(document, configured_ergo_wellness_ids(self.hass))
+                )
             )
         )
         if sensitive:

@@ -423,6 +423,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "thrivesleep": _BuilderSpec("thrivesleep.controller"),
     "super_colchones": _BuilderSpec("super_colchones.controller"),
     "agingplace": _BuilderSpec("keeson.agingplace"),
+    "ergo_wellness": _BuilderSpec("keeson.ergo_wellness"),
     "sleep_evolution": _BuilderSpec("richmat_legacy.controller"),
     "wsilver_legacy": _BuilderSpec("richmat_legacy.controller"),
     BED_TYPE_SUPERIOR_SLEEP: _BuilderSpec("superior_sleep.controller"),
