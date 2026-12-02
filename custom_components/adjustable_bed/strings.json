@@ -452,6 +452,7 @@
         "description": "Answer what Home Assistant can't learn from the bed for **{profile}**. Settings the app sets itself, such as its motor count and timing, aren't asked.",
         "data": {
           "softide_sensors": "Sleep sensor selection",
+          "dandy_home_confirmed_address": "Stock app compatibility",
           "softide_prepare_massage": "Initialize massage frequency before first use",
           "ergosportive_controls": "Controls available on your bed",
           "jiecang_app_layout": "Physical actuator layout",
@@ -535,6 +536,7 @@
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)"
         },
         "data_description": {
+          "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
           "jiecang_app_layout": "The layout set in the app.",
           "beyosa_confirmed_address": "Enter the address only if the Beyosa app already controls this bed and it has a standard two-motor layout with back and leg controls for one non-split bed.",
           "beyosa_receiver": "Choose the service shown for this address in a Bluetooth scanner. Close the scanner and the Beyosa app before continuing.",
@@ -962,6 +964,8 @@
       "configured_retrying": "**{name}** is already configured at `{address}`, but Home Assistant is still retrying its previous setup.\n\nOpen the existing bed under **Settings > Devices & services** and reload it, or open **Reconfigure** from its three-dot menu, instead of adding it again. If it keeps failing, run **Adjustable Bed: Create support bundle** for that bed from **Developer tools > Actions**.",
       "not_supported": "This device is not a bed the integration recognizes. If it is a bed, add the integration and set it up by app or remote.",
       "calma_receiver_mismatch": "This Bluetooth receiver does not match Calma. Check the device and selected app.",
+      "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
+      "dandy_home_receiver_mismatch": "The selected Bluetooth receiver does not have the required DANDY HOME write channel. Check the receiver and selected app.",
       "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
@@ -1092,6 +1096,7 @@
       "invalid_idle_seconds": "Enter a number of seconds from 1 to 300.",
       "truemotion_name": "Enter the complete Bluetooth name, starting with SUTA-.",
       "calma_gatt": "The Bluetooth device lacks the write and notification channels Calma needs. Check the device and selected app.",
+      "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "sleeptime_gatt": "The Bluetooth device lacks the write and status channels Sleeptime needs. Check the device and selected app.",
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
@@ -1129,6 +1134,7 @@
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "softide_sensors": "Sleep sensor selection",
+          "dandy_home_confirmed_address": "Stock app compatibility",
           "softide_prepare_massage": "Initialize massage frequency before first use",
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
@@ -1246,6 +1252,7 @@
           "sleep_assistant_parameters": "Selected model settings"
         },
         "data_description": {
+          "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
           "motor_count": "How many motors the bed has. If the app has 2M, 3M and 4M screens, choose the screen you use.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
           "malouf_memory_slots": "Choose the number of memory buttons on the physical remote. Automatic uses one for the two-motor layout and two otherwise.",
@@ -1397,6 +1404,7 @@
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "dandy_home_confirmed_address": "Stock app compatibility",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
@@ -1507,6 +1515,7 @@
           "sleep_assistant_parameters": "Selected model settings"
         },
         "data_description": {
+          "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
           "sleeptracker_unit_number": "Leave at 0 unless the bed has more than one processor. Then use the number the app shows for this one.",
           "sleeptracker_snapshot_side": "The part of the bed this processor reports on. Leave at Left side for a single bed.",
           "sleeptracker_processor_type": "Leave at 0. Change it only if the app cannot save presets on this bed: types 5, 6 and 7 turn preset saving off here too.",
@@ -1600,6 +1609,7 @@
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "dandy_home_confirmed_address": "Stock app compatibility",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
@@ -1710,6 +1720,7 @@
           "sleep_assistant_parameters": "Selected model settings"
         },
         "data_description": {
+          "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
           "sleeptracker_unit_number": "Leave at 0 unless the bed has more than one processor. Then use the number the app shows for this one.",
           "sleeptracker_snapshot_side": "The part of the bed this processor reports on. Leave at Left side for a single bed.",
           "sleeptracker_processor_type": "Leave at 0. Change it only if the app cannot save presets on this bed: types 5, 6 and 7 turn preset saving off here too.",
@@ -1910,6 +1921,7 @@
       }
     },
     "error": {
+      "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "invalid_pairlink_role": "Choose how Home Assistant joins the Pairlink network.",
       "pairlink_local_source_unavailable": "Choose a Bluetooth adapter on this Home Assistant host that is turned on. A Bluetooth proxy cannot join the Pairlink network.",
       "invalid_pairlink_home_id": "Enter the home ID as a whole number, or leave it empty.",
@@ -15053,6 +15065,12 @@
     },
     "truemotion_pair": {
       "message": "Choose a trueMotion receiver that supports split control as the left side."
+    },
+    "dandy_home_gatt": {
+      "message": "The selected Bluetooth receiver does not have the required DANDY HOME write channel. Check the receiver and selected app."
+    },
+    "dandy_home_confirmation_required": {
+      "message": "Confirm that the DANDY HOME Android app already controls this exact receiver."
     },
     "calma_gatt": {
       "message": "The Bluetooth device lacks the write and notification channels Calma needs."

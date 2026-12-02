@@ -397,7 +397,10 @@ class _MergedStream:
                 # overdue: an expired member must never reach another tick.
                 while True:
                     now = loop.time()
+                    deadline = getattr(driver, "stream_deadline", None)
                     for member in tuple(self.members.values()):
+                        if deadline is not None and deadline <= now:
+                            member.deadline = min(member.deadline, deadline)
                         if member.deadline <= now:
                             self.retire(member, CommandOutcome.EXPIRED)
                     if not self.ending:
@@ -435,6 +438,8 @@ class _MergedStream:
                 if self.membership_changed:
                     continue
                 earliest = min(member.deadline for member in self.members.values())
+                if (deadline := getattr(driver, "stream_deadline", None)) is not None:
+                    earliest = min(earliest, deadline)
                 timeout = max(0.0, min(next_tick, earliest) - loop.time())
                 with contextlib.suppress(TimeoutError):
                     async with asyncio.timeout(timeout):
@@ -660,6 +665,10 @@ class CommandContext:
     # An admitted hold owns release even if cancellation prevents its first write.
     hold_owns_release: bool = False
     cleanup_stop_sent: bool = False
+    # Snapshot the toggled action before preemption and any reconnect so the
+    # incoming request can end that action without starting it again.
+    active_action_key: str | None = None
+    replaced_action_key: str | None = None
     hold_cleanup_error: Exception | None = field(default=None, repr=False)
     # A submitted linked frame can bind abort cleanup to its actual wire session.
     paired_abort_stop: CommandOperation | None = field(default=None, repr=False)
@@ -1234,6 +1243,8 @@ class DeviceCommandScheduler:
             active = self._active
             if active is not None and self._handles_conflict(active, handle):
                 handle.context.preempted_contexts = (active.context,)
+                if not active.context.cancel_event.is_set():
+                    handle.context.replaced_action_key = active.context.active_action_key
             replaces_active = self._replace_conflicts_locked(handle)
         active = self._active
         if (
