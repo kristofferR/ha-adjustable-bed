@@ -93,6 +93,7 @@ from .const import (
     BED_TYPE_KEESON,
     BED_TYPE_KOMFYD,
     BED_TYPE_LANGJUE,
+    BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_PLATT,
@@ -218,6 +219,8 @@ class BedTraits:
     # Reports no usable angles: stale angle sensors and position sliders from
     # earlier versions or profiles are removed (#322, #344, #501).
     no_angle_feedback: bool = False
+    # Allows a saved travel-time calibration to load for this profile.
+    allow_position_estimates: bool = True
     # The controller holds the BLE link for the entry's lifetime.
     persistent_connection: bool = False
     # STOP fences admitted refresh and runs controller cleanup on the current
@@ -636,6 +639,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_TRANQUIL: _NO_ANGLES,
     BED_TYPE_RESTFUL: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_RIZE_REMEDY_II: _NO_ANGLES,
+    BED_TYPE_LATTOFLEX: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False, allow_position_estimates=False,
+    ),
     BED_TYPE_VIBRADORM: BedTraits(position_feedback=True, connection_scoped_state=True),
     BED_TYPE_VIBRADORM_APP: _NO_ANGLES_SCOPED,
     BED_TYPE_VMATBASIC: _NO_ANGLES_SCOPED,
