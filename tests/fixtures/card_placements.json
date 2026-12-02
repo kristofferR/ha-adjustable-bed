@@ -1,4 +1,19 @@
 {
+ "binary_sensor:adjustable_bed_a136_m1_saved": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adjustable_bed_a136_m2_saved": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adjustable_bed_a136_m3_saved": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adjustable_bed_a136_m4_saved": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adjustable_bed_a136_m5_saved": {
+  "card_section": "hidden"
+ },
  "binary_sensor:adjustamattress_busy": {
   "card_section": "utility"
  },
@@ -301,6 +316,76 @@
  },
  "button:active_sleep_refresh": {
   "card_section": "utility"
+ },
+ "button:adjustable_bed_a136_back_and_leg_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "adjustable_bed_a136_back_and_leg"
+ },
+ "button:adjustable_bed_a136_back_and_leg_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "adjustable_bed_a136_back_and_leg"
+ },
+ "button:adjustable_bed_a136_back_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "adjustable_bed_a136_back"
+ },
+ "button:adjustable_bed_a136_back_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "adjustable_bed_a136_back"
+ },
+ "button:adjustable_bed_a136_head_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "adjustable_bed_a136_head"
+ },
+ "button:adjustable_bed_a136_head_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "adjustable_bed_a136_head"
+ },
+ "button:adjustable_bed_a136_hip_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "adjustable_bed_a136_hip"
+ },
+ "button:adjustable_bed_a136_hip_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "adjustable_bed_a136_hip"
+ },
+ "button:adjustable_bed_a136_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "adjustable_bed_a136_legs"
+ },
+ "button:adjustable_bed_a136_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "adjustable_bed_a136_legs"
+ },
+ "button:adjustable_bed_a136_rise_and_fall_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "adjustable_bed_a136_rise_and_fall"
+ },
+ "button:adjustable_bed_a136_rise_and_fall_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "adjustable_bed_a136_rise_and_fall"
+ },
+ "button:adjustable_bed_a136_waist_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "adjustable_bed_a136_waist"
+ },
+ "button:adjustable_bed_a136_waist_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "adjustable_bed_a136_waist"
  },
  "button:adjustable_bed_speech": {
   "card_section": "utility"
@@ -3984,6 +4069,34 @@
  "climate:sleep_number_thermal_climate_right": {
   "card_section": "climate"
  },
+ "cover:adjustable_bed_a136_back": {
+  "card_section": "motors",
+  "card_motor": "adjustable_bed_a136_back"
+ },
+ "cover:adjustable_bed_a136_back_and_leg": {
+  "card_section": "motors",
+  "card_motor": "adjustable_bed_a136_back_and_leg"
+ },
+ "cover:adjustable_bed_a136_head": {
+  "card_section": "motors",
+  "card_motor": "adjustable_bed_a136_head"
+ },
+ "cover:adjustable_bed_a136_hip": {
+  "card_section": "motors",
+  "card_motor": "adjustable_bed_a136_hip"
+ },
+ "cover:adjustable_bed_a136_legs": {
+  "card_section": "motors",
+  "card_motor": "adjustable_bed_a136_legs"
+ },
+ "cover:adjustable_bed_a136_rise_and_fall": {
+  "card_section": "motors",
+  "card_motor": "adjustable_bed_a136_rise_and_fall"
+ },
+ "cover:adjustable_bed_a136_waist": {
+  "card_section": "motors",
+  "card_motor": "adjustable_bed_a136_waist"
+ },
  "cover:adjustamattress_lift": {
   "card_section": "motors",
   "card_motor": "adjustamattress_lift"
@@ -5788,6 +5901,18 @@
  },
  "sensor:active_sleep_ventilation_remaining": {
   "card_section": "utility"
+ },
+ "sensor:adjustable_bed_a136_circulation": {
+  "card_section": "hidden"
+ },
+ "sensor:adjustable_bed_a136_foot_steps": {
+  "card_section": "massage"
+ },
+ "sensor:adjustable_bed_a136_head_steps": {
+  "card_section": "massage"
+ },
+ "sensor:adjustable_bed_a136_wave_steps": {
+  "card_section": "massage"
  },
  "sensor:adjustamattress_foot_intensity": {
   "card_section": "massage"
