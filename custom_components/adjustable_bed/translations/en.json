@@ -79,6 +79,7 @@
           "transport_all_busy": "⚠️ Every adapter that can see this device is currently out of free Bluetooth connections.",
           "transport_actual": "Connected over: {kind} · {scanner}{signal}",
           "transport_actual_differs": "Home Assistant used a different path than predicted ({predicted}).",
+          "ergoguest_receiver": "Continue only if you already know this receiver works with ErgoGuest and you have permission to control it.",
           "report_misidentified": "Wrong device, or not a bed? [Report a misidentified device]({url}). The report opens as a public GitHub issue, so check what it shares before you submit it.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
@@ -840,6 +841,7 @@
       "not_supported": "This device is not a bed the integration recognizes. If it is a bed, add the integration and set it up by app or remote.",
       "calma_receiver_mismatch": "This Bluetooth receiver does not match Calma. Check the device and selected app.",
       "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
+      "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
       "diagnostic_browser_ready": "**{name}** ({address})\n\nFound by: {source}. {connectable}\n\nTo capture its data for a support request, open **Developer tools > Actions**, choose **Adjustable Bed: Create support bundle**, and enter `{address}` as the **Target address**.",
@@ -14194,6 +14196,12 @@
     },
     "avek_identity_required": {
       "message": "The bed has not completed its identity exchange. Reconnect before using Initial."
+    },
+    "ergoguest_gatt": {
+      "message": "The selected ErgoGuest receiver did not provide its Bluetooth command channel."
+    },
+    "bed_gatt_access_denied": {
+      "message": "The receiver denied access to its Bluetooth feedback channel."
     },
     "bed_not_connected": {
       "message": "The bed is not connected. Check that it is powered on and in range, then try again."

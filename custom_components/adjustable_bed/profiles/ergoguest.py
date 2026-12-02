@@ -1,4 +1,4 @@
-"""ErgoGuest A142 remote keys and verified notification fields."""
+"""ErgoGuest A142 remote keys and gesture timings."""
 
 from typing import Final
 
@@ -34,13 +34,3 @@ INQUIRY_MS: Final = (300, 500, 700)
 
 def frame(action: str) -> bytes:
     return aa_key(WORDS[action])
-
-
-def remote_fields(data: bytes) -> tuple[int | None, bool | None]:
-    """Return the projected timer indicator and the DD light reading."""
-    if len(data) not in (19, 22):
-        return None, None
-    offset = 15 if len(data) == 19 else 16
-    timer = {255: -1, 1: 0, 2: 1, 3: 2}.get(data[offset])
-    light = 0x40 <= data[offset - 1] <= 0x7F if data[0] == 0xDD else None
-    return timer, light
