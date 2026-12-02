@@ -35,6 +35,7 @@ from .bluetooth_transport import advertised_local_name
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
+    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
@@ -738,6 +739,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     'row_control': 'ROW Control app',
     'ergo_slim': 'Ergo Slim app',
     'tempur_au': 'TEMPUR AU app',
+    BED_TYPE_ADJUSTABLE_BED_A136: "Adjustable bed app (8.0, QMS / Tri-mix)",
     BED_TYPE_BEDSENSE: "BedSense app",
     BED_TYPE_BF: "BF app",
     BED_TYPE_CHERISH: "Cherish app",
@@ -1157,6 +1159,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 # Bed types whose one row asks for the product, although each product is an app entry.
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_HASTENS,
         BED_TYPE_EMONS,
         BED_TYPE_MPE_V2,

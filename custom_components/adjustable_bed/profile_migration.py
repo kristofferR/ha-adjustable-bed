@@ -42,7 +42,14 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.translation import async_get_translations
 
 from .app_families import GUIDED_FAMILIES, AppFamily
-from .const import CONF_BED_TYPE, CONF_PROTOCOL_VARIANT, DOMAIN, PAIR_SIDES
+from .const import (
+    BED_TYPE_ADJUSTABLE_BED_A136,
+    CONF_A136_RECEIVER,
+    CONF_BED_TYPE,
+    CONF_PROTOCOL_VARIANT,
+    DOMAIN,
+    PAIR_SIDES,
+)
 from .pairing import effective_child_data, get_child, is_paired
 from .runtime_data import loaded_runtime
 
@@ -257,10 +264,17 @@ async def _async_preview_labels(
     preview_address = ":".join(f"{byte:02X}" for byte in (0x02, *digest[:5]))
     from .profile_id import with_profile_ids
 
+    preview_data = {**data, CONF_ADDRESS: preview_address}
+    if data.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136:
+        from .profiles.adjustable_bed_a136 import selection_errors
+
+        if not selection_errors(data, address):
+            preview_data[CONF_A136_RECEIVER] = preview_address
+
     preview = ConfigEntry(
         # The runtime builds from the stored profile id, which staged data
         # still carries for the saved route.
-        data=with_profile_ids({**data, CONF_ADDRESS: preview_address}),
+        data=with_profile_ids(preview_data),
         disabled_by=ConfigEntryDisabler.USER,
         discovery_keys=MappingProxyType({}),
         domain=DOMAIN,

@@ -173,6 +173,7 @@ from .const import (
     ALYA_LAYOUTS,
     AUTOMATIC_LABEL,
     BED_TYPE_ADJUSTABLE_BED,
+    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
@@ -286,6 +287,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_ZSERIES,
+    CONF_A136_RECEIVER,
     CONF_BACK_MAX_ANGLE,
     CONF_BED_TYPE,
     CONF_BLE_BOND_ATTEMPTED_SOURCE,
@@ -1487,6 +1489,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         "smartbed",
         # One row each asks the app's exact product.
         *PRODUCT_QUESTION_BED_TYPES,
+        BED_TYPE_ADJUSTABLE_BED_A136,
         # The layout is BedSense's own question.
         BED_TYPE_BEDSENSE,
         # Each app's own answers.
@@ -2045,7 +2048,9 @@ def _configure_questions(
     """
     from .setup_questions import setup_profile_for
 
-    if data.get(CONF_BED_TYPE) in (BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_A118):
+    if data.get(CONF_BED_TYPE) in (
+        BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_A118
+    ):
         return None
     profile = setup_profile_for(data)
     if profile is None or not profile.questions:
@@ -2566,6 +2571,7 @@ class CapabilityReport:
     calma_uart_valid: bool | None = None
     dandy_home_writer_valid: bool | None = None
     electrobed_transport_valid: bool | None = None
+    a136_receiver_valid: bool = False
     comfortbase_a118_receiver_valid: bool = False
     jd_jingzao_receiver_valid: bool = False
     jd_jingzao_error: str | None = None
@@ -2918,7 +2924,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
-            BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
+            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME,
+            BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
             BED_TYPE_EMONS,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
@@ -3288,6 +3295,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         data = self._manual_data
         self._migration_verified = False
         self._migration_preview = {}
+        if bed_type == BED_TYPE_ADJUSTABLE_BED_A136 and data[CONF_BED_TYPE] != bed_type:
+            data.pop(CONF_A136_RECEIVER, None)
         if bed_type == BED_TYPE_COMFORTBASE_A118 and data[CONF_BED_TYPE] != bed_type:
             data.pop(CONF_PRODUCT_TYPE, None)
             data.pop(CONF_COMFORTBASE_A118_RECEIVER, None)
@@ -3625,6 +3634,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             user_input is None or CONF_EMONS_CONFIRMED_ADDRESS not in user_input
         ):
             candidate.pop(CONF_EMONS_CONFIRMED_ADDRESS, None)
+        if data.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136 and (
+            user_input is None or CONF_A136_RECEIVER not in user_input
+        ):
+            candidate.pop(CONF_A136_RECEIVER, None)
         errors = profile.errors(candidate, context) if user_input is not None else {}
         if user_input is not None and not errors and asking is not None:
             self._asking = None
@@ -6918,6 +6931,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ):
             self._operation = None
             return await self._finish_with_verify(data, title)
+        if data.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136:
+            operation = self._operation
+            result = operation.result if operation is not None else None
+            report = result.payload if result is not None else None
+            if (
+                data is not self._pending_entry
+                or operation is None
+                or operation.address != data.get(CONF_ADDRESS)
+                or result is None
+                or not result.succeeded
+                or not isinstance(report, CapabilityReport)
+                or not report.a136_receiver_valid
+            ):
+                return self.async_abort(reason="a136_receiver")
         if data.get(CONF_BED_TYPE) == BED_TYPE_BEYOSA and (
             self._pending_entry != data or (result := self.operation.result) is None
             or not result.succeeded
@@ -7075,7 +7102,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
-                *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE,
+                *VERIFIED_A8RM_APPS, BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_BEYOSA,
+                BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_ORTHO_TITAN_10,
                 *QUALIFIED_KEESON_RECEIVERS,
@@ -7258,6 +7286,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             ),
             migration_check=self._migration_probe_check(),
             **(
+                {"a136_selection": self._pending_entry}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136 else {}
+            ),
+            **(
                 {"emons_selection": self._pending_entry}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EMONS else {}
             ),
@@ -7334,6 +7366,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and report.dandy_home_writer_valid is not True
             )
             or report.electrobed_transport_valid is False
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136
+                and not report.a136_receiver_valid
+            )
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_COMFORTBASE_A118
                 and not report.comfortbase_a118_receiver_valid
@@ -7465,7 +7501,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self._jd_jingzao_failure_reason(report)
         if report is not None and report.error and (
             report.ergoguest_transport_valid is False
-            or self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_COMFORTBASE_A118, *VERIFIED_A8RM_APPS)
+            or self._pending_entry.get(CONF_BED_TYPE) in (
+                BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, *VERIFIED_A8RM_APPS
+            )
             and report.freshness is FreshnessStatus.FRESH
         ):
             return report.error
@@ -7545,6 +7583,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         migration_check: Callable[[BleakClient], None] | None = None,
         jd_jingzao_selection: Mapping[str, Any] | None = None,
         comfortbase_a118_selection: Mapping[str, object] | None = None,
+        a136_selection: Mapping[str, object] | None = None,
         emons_selection: Mapping[str, Any] | None = None,
     ) -> CapabilityReport:
         """Connect once and report device information and Octo PIN acceptance.
@@ -7584,6 +7623,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         has_position_feedback = bed_type_has_position_feedback(bed_type, protocol_variant)
         report = CapabilityReport(position_feedback=has_position_feedback)
+        is_a136 = bed_type == BED_TYPE_ADJUSTABLE_BED_A136
         is_comfortbase_a118 = bed_type == BED_TYPE_COMFORTBASE_A118
         is_jingzao = bed_type == BED_TYPE_JD_JINGZAO
         rize_bed_type = bed_type or ""
@@ -7593,10 +7633,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         receiver = QUALIFIED_KEESON_RECEIVERS.get(bed_type or "")
         must_release_client = (
             migration_check is not None or a8rm_app is not None or is_jingzao or is_comfortbase_a118 or rize_receiver
-            or is_titan_10
-            or receiver is not None
+            or is_titan_10 or is_a136 or receiver is not None
             or bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS, BED_TYPE_MPE_V2)
         )
+        if is_a136:
+            await async_import_modules(self.hass, "beds.adjustable_bed_a136")
+            from .beds.adjustable_bed_a136 import require_selection as require_a136_selection
+
+            try:
+                require_a136_selection(a136_selection or {}, address)
+            except BedNotConnectedError as error:
+                report.error = str(error)
+                return report
         if is_comfortbase_a118:
             await async_import_modules(self.hass, "beds.hestia.comfortbase_a118")
         if is_jingzao:
@@ -7725,7 +7773,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             else _PROBE_TIMEOUT_SECONDS
                         ),
                         use_services_cache=bed_type not in (
-                            "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
+                            "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                             *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
                             BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
                             BED_TYPE_EMONS,
@@ -7742,6 +7790,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     report.connected = bool(client.is_connected)
                     if bed_type == BED_TYPE_RIZE_CLARITY_II and client.address.upper() != address.upper():
                         raise BedNotConnectedError(CONF_RIZE_CLARITY_II_RECEIVER)
+                    if is_a136 and client.address.casefold() != address.casefold():
+                        raise BedNotConnectedError("a136_receiver")
                     if a8rm_app is not None and client.address.upper() != address.upper():
                         raise BedNotConnectedError(a8rm_app.receiver_error)
                     if bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != address.casefold():
@@ -7796,7 +7846,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         if is_titan_10 and client.address.casefold() != address.casefold():
                             raise BedNotConnectedError("ortho_titan_10_address")
                     if bed_type in (
-                        *VERIFIED_A8RM_APPS, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
+                        *VERIFIED_A8RM_APPS, BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118,
+                        BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                         BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA,
                         BED_TYPE_MPE_V2, *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
                     ) and (
@@ -7862,6 +7913,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.qualified_keeson_receiver_valid = True
                         return report
                     _report(SetupAction.DISCOVERING_SERVICES)
+                    if is_a136:
+                        from .beds.adjustable_bed_a136 import select_roles
+
+                        select_roles(client, address)
+                        report.a136_receiver_valid = True
+                        report.writable_count = 1
+                        return report
                     if is_comfortbase_a118:
                         from .beds.hestia.comfortbase_a118 import select_link
 
@@ -8339,7 +8397,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if bed_type == BED_TYPE_EMONS:
                 report.emons_receiver_valid = False
                 report.connected = False
-            if rize_receiver or migration_check is not None or bed_type in (
+            if is_a136 or rize_receiver or migration_check is not None or bed_type in (
                 BED_TYPE_AMBIENT, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
                 *QUALIFIED_KEESON_RECEIVERS, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
@@ -8725,6 +8783,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) in VERIFIED_A8RM_APPS
             and (not report.connected or not report.a8rm_receiver_verified)
         )
+        a136_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136
+            and (not report.connected or not report.a136_receiver_valid)
+        )
         comfortbase_a118_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_COMFORTBASE_A118
             and (not report.connected or not report.comfortbase_a118_receiver_valid)
@@ -8744,8 +8806,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and not self._ortho_titan_10_verified()
         )
         transport_mismatch = (
-            rize_unverified or emons_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
-            or comfortbase_a118_unverified or dandy_home_unverified or duroflex_unverified or jingzao_unverified or qualified_keeson_unverified
+            a136_unverified or rize_unverified or emons_unverified
+            or beyosa_unverified or easy_rest_unverified or a8rm_unverified
+            or comfortbase_a118_unverified or dandy_home_unverified or duroflex_unverified
+            or jingzao_unverified or qualified_keeson_unverified
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
         ) or any(valid is False for valid in (
             report.sven_transport_valid,
@@ -8869,6 +8933,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_RICHMAT_EASY_REST
                 else "retry_bedtech_receiver"
             )
+        elif a136_unverified:
+            step_id = "retry_a136_receiver"
         elif comfortbase_a118_unverified:
             step_id = "retry_comfortbase_a118_receiver"
         elif jingzao_unverified:
@@ -8878,7 +8944,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         capabilities = ""
         if report.smartrest_backend_error is not None:
             capabilities = await self._smartrest_backend_failure(report.smartrest_backend_error)
-        elif a8rm_unverified or comfortbase_a118_unverified:
+        elif a136_unverified or a8rm_unverified or comfortbase_a118_unverified:
             if report.freshness is FreshnessStatus.FRESH:
                 capabilities = report.error or ""
         elif jingzao_unverified:
@@ -8951,6 +9017,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Retry the Easy Rest receiver check, or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_a136_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry or change the app after the required receiver check."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_comfortbase_a118_receiver(

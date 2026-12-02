@@ -32,6 +32,7 @@ from custom_components.adjustable_bed import (
 )
 from custom_components.adjustable_bed.beds.lifecycle import CapabilitySnapshotPolicy
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_AMADA,
     BED_TYPE_BEDTECH,
     BED_TYPE_ESHINE_OKIN,
@@ -54,6 +55,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
+    CONF_A136_RECEIVER,
     CONF_BED_TYPE,
     CONF_BLE_BOND_ESTABLISHED,
     CONF_BLE_DEVICE_NAME,
@@ -4631,6 +4633,9 @@ class TestOfflineSafeBedTypes:
                 )
             elif bed_type in RIZE_IFLEX_RECEIVER_KEYS:
                 child[RIZE_IFLEX_RECEIVER_KEYS[bed_type]] = child[CONF_ADDRESS]
+            elif bed_type == BED_TYPE_ADJUSTABLE_BED_A136:
+                child[CONF_A136_RECEIVER] = child[CONF_ADDRESS]
+                child[CONF_PROTOCOL_VARIANT] = "a136_4"
             elif bed_type == "truemotion":
                 child[CONF_BLE_DEVICE_NAME] = (
                     "SUTA-B604-left" if child[CONF_SIDE] == SIDE_LEFT else "SUTA-B202D-right"
