@@ -508,6 +508,21 @@ def plan_commands(controller: Any) -> list[Command]:
             alarm = AlarmRequest(enabled=enabled, hour=7, minute=30, wake_action=wake,
                                  reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", alarm), True))
+    if controller._coordinator.bed_type == "shus":
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, hour=6, minute=30, weekdays=(0, 1, 2, 3, 4) if enabled else (),
+                reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
+        plan.extend((
+            Command("inflation:on", _method("set_inflation", enabled=True, hour=8, minute=15,
+                                             weekdays=(0,)), True),
+            Command("inflation:off", _method("set_inflation", enabled=False, hour=None, minute=None,
+                                              weekdays=()), True),
+        ))
     if controller._coordinator.bed_type == "suta_king_koil":
         async def active_massage_mode(ctrl: Any, option: str) -> None:
             # SUTA's mode is admitted only after enabling a zone. Record that
@@ -1312,6 +1327,33 @@ class FakeClient:
         return True
 
 
+class ShusFeedback:
+    """Synthetic SHUS reports for recording independent comfort writes."""
+
+    def __init__(self) -> None:
+        self.points = bytearray((40, 60, 20, 15))
+        self.mode = 1
+        self.inflation = b"\x08\x0f\x01"
+
+    def publish(self, client: FakeClient) -> None:
+        body = b"\xbb\x12\x31\x01\x03" + self.points[:2] + bytes.fromhex("19 23 13 1d 00 00 00 00 00 00 ff")
+        waist = b"\xbb\x0b\x31\x06" + self.points[2:] + bytes.fromhex("14 19 15 16 7e")
+        settings = bytes.fromhex("bb 12 31 05 03 07 09 0a") + bytes((self.mode,)) + self.inflation + bytes.fromhex("00 77 06 1e 1f aa")
+        for target, callback in client._subscribers:
+            callback(target, bytearray(body + waist + settings))
+
+    def accept(self, events: list[Event]) -> None:
+        for _, _, kind, frame in events:
+            if kind is not False or len(frame) < 3:
+                continue
+            if frame[2] == 0xC5:
+                self.points[:len(frame) - 3] = frame[3:]
+            elif frame[2] == 0xD8:
+                self.mode = frame[3]
+            elif frame[2] == 0xC8:
+                self.inflation = frame[3:6]
+
+
 def _collapse(events: list[Event]) -> list[list[Any]]:
     """Collapse constant-interval repeats of one event into ``[t, char, kind, hex, n, dt]``."""
     runs: list[list[Any]] = []
@@ -1771,6 +1813,10 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "avek":
         return Scenario(id=bed_type, bed_type=bed_type,
             replies={"6e400003-b5a3-f393-e0a9-e50e24dcca9e": "b0020101b4"})
+    if bed_type == "shus":
+        from custom_components.adjustable_bed.profiles.shus import Layout
+
+        return Scenario(id=bed_type, bed_type=bed_type, entry_data={"product_type": Layout.HEAT})
     if bed_type == "intellibed":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="old")
     if bed_type == "active_sleep":
@@ -3193,6 +3239,7 @@ def build_scenarios() -> list[Scenario]:
     )
     from custom_components.adjustable_bed.profiles.comfortbase_a118 import MODELS as A118_MODELS
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
+    from custom_components.adjustable_bed.profiles.shus import Layout as ShusLayout
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
 
     scenarios = [default_scenario(bed_type) for bed_type in SUPPORTED_BED_TYPES
@@ -3205,6 +3252,11 @@ def build_scenarios() -> list[Scenario]:
         okin_gateway_scenario(bed_type, layout, f"{bed_type}:{layout}")
         for bed_type, app in GATEWAY_APPS.items()
         for layout in tuple(app.layouts)[1:]
+    )
+    scenarios.extend(
+        Scenario(id=f"shus:{layout.name.lower()}", bed_type="shus", layout_id="shus",
+                 entry_data={CONF_PRODUCT_TYPE: layout})
+        for layout in (ShusLayout.ONE, ShusLayout.TWO, ShusLayout.THREE)
     )
 
     emons = default_scenario("emons")
@@ -3553,6 +3605,10 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         {**_base_entry_data(), **scenario.entry_data},
     )
     coordinator.client = client
+    if scenario.bed_type == "shus":
+        coordinator.command_scheduler = SimpleNamespace(
+            token=object(), stop_epoch=0, has_pending=False, active=None, has_pending_stop=False
+        )
     if scenario.bed_type == "lattoflex":
         from unittest.mock import Mock
 
@@ -3810,6 +3866,10 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_after_connect(None)
             return
         await controller.start_notify(lambda *_: None)
+        if controller._coordinator.bed_type == "shus":
+            from custom_components.adjustable_bed.profiles.shus import CLOCK_DELAY
+
+            await asyncio.sleep(CLOCK_DELAY + WRITE_DURATION_S * 2)
         if controller._coordinator.bed_type == "ergobed":
             session = SimpleNamespace(hass=controller._coordinator.hass, is_current=lambda: True)
             await controller.async_after_connect(session)
@@ -3912,11 +3972,16 @@ async def _capture(
         controller = await _build(scenario, FakeClient(recorder, layout, scenario.replies))
         commands = {"connect": await _connect(controller, recorder, clock)}
         plan = plan_commands(controller)
+        shus_feedback = None
+        if scenario.bed_type == "shus":
+            shus_feedback = ShusFeedback()
         if scenario.bed_type == "suta" and controller.light_state_is_assumed:
             # Capture the new light bursts after the existing commands so the
             # virtual clock reaches their movement deadlines at the same times.
             plan.sort(key=lambda command: command.name in {"lights_on", "lights_off"})
         for command in plan:
+            if shus_feedback is not None:
+                shus_feedback.publish(controller.client)
             if scenario.bed_type == "sven":
                 # Independent cases start after an explicit user reconciliation.
                 # Off/pattern cases represent prior locally commanded active zones.
@@ -3963,6 +4028,8 @@ async def _capture(
                     for target, callback in controller.client._subscribers:
                         callback(target, bytearray(status))
             result = await _run_command(controller, recorder, clock, command)
+            if shus_feedback is not None:
+                shus_feedback.accept(recorder.events)
             # A cover that emits exactly what the matching move call did points to it.
             twin = (
                 command.name.removeprefix("cover:")
