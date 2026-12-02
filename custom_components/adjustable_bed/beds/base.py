@@ -980,6 +980,15 @@ class BedController(GattWriter):
             specific controller implementation for support.
         """
 
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        """Return True when saving requires an explicit acknowledgement."""
+        return False
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
+        """Save a memory after confirmation was checked by the caller."""
+        await self.program_memory(memory_num)
+
     # Capability properties - override in subclasses that support these features
     # These are used by button.py and cover.py to determine which entities to create
 
@@ -1414,7 +1423,11 @@ class BedController(GattWriter):
         """End explicit user/session intent before releasing connection resources."""
 
     def on_gesture_release(self) -> bool | None:
-        """Mark release before STOP; False retains a separately bounded operation."""
+        """Mark gesture release before STOP.
+
+        A lease may return True to finish its normal release in the active
+        operation. False retains a separately bounded operation.
+        """
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:

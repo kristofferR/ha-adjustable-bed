@@ -57,6 +57,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_COMFORT_BED,
+    BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GMMOTOR_SLEEP_MM,
@@ -101,7 +102,7 @@ from .detection import (
     refine_qrrm_protocol_from_device_info,
 )
 from .diagnostic_payloads import new_connection_attempt_details
-from .errors import BedGattAccessDeniedError
+from .errors import BedGattAccessDeniedError, BedNotConnectedError
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
 from .runtime_data import DomainKey, domain_registry
 from .support_proxy_logs import capture_proxy_logs
@@ -713,6 +714,8 @@ class CoordinatorConnectionMixin:
         client = self._client
         if client is None or not client.is_connected:
             raise ConnectionError("Bluetooth disconnected before service verification")
+        if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("duroflex_address")
         source = client_source(client)
         path = async_path_for_source(self.hass, source) if source else None
         if not (client_uses_esphome_proxy(client) or is_esphome_proxy_path(path)):
@@ -1246,6 +1249,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
                         BED_TYPE_MPE_V2,
+                        BED_TYPE_DUROFLEX_WAVE,
                         BED_TYPE_ORTHO_TITAN,
                     )
                     onboarding_deadline = (
@@ -1280,7 +1284,7 @@ class CoordinatorConnectionMixin:
                                 pair=use_pairing and not pair_after_service_discovery,
                                 use_services_cache=not disable_cache,
                             )
-                        if self._bed_type in (BED_TYPE_HASTENS, BED_TYPE_MPE_V2):
+                        if self._bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_HASTENS, BED_TYPE_MPE_V2):
                             await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                         attempt_details["link_up"] = True
                         self._start_furnimove_bond_request(device)

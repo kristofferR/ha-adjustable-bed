@@ -982,6 +982,7 @@ async def handle_save_preset(call: ServiceCall) -> None:
 
     hass = call.hass
     preset = call.data[ATTR_PRESET]
+    confirmed = call.data.get("confirmed") is True
     device_ids = call.data.get(CONF_DEVICE_ID, [])
     explicit_side = call.data.get(ATTR_SIDE)
 
@@ -998,6 +999,8 @@ async def handle_save_preset(call: ServiceCall) -> None:
         if not controller.supports_memory_programming:
             raise invalid("memory_programming_not_supported", device_name=target.name)
         _require_preset_slot(target, controller, preset)
+        if controller.memory_programming_requires_confirmation is True and not confirmed:
+            raise invalid("button_confirmation_required")
 
     def validate_remote_slot(controller: LimossRemoteController) -> None:
         if (
@@ -1013,7 +1016,14 @@ async def handle_save_preset(call: ServiceCall) -> None:
         # programming any, so a multi-target call never half-executes.
         live = _LiveCheck(check)
         preflighted = await _preflight_each(targets, live.preflight)
-        program = live.command(targets, lambda ctrl: ctrl.program_memory(preset))
+
+        async def save(controller: BedController) -> None:
+            if confirmed and controller.memory_programming_requires_confirmation is True:
+                await controller.program_memory_confirmed(preset)
+            else:
+                await controller.program_memory(preset)
+
+        program = live.command(targets, save)
         # Every target validated - now program them. Release any
         # still-connected preflighted bed that never ran if one fails.
         try:
@@ -3580,6 +3590,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
             {
                 vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
                 vol.Required(ATTR_PRESET): vol.All(_whole_number, vol.Range(min=1)),
+                vol.Optional("confirmed"): cv.boolean,
                 **SIDE_FIELD,
             }
         ),

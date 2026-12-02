@@ -30,6 +30,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_CLARITY,
     BED_TYPE_CUSTOMATIC_JEROMES,
     BED_TYPE_CUSTOMATIC_REMEDY,
+    BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ERGOMOTION_APP,
@@ -778,7 +779,7 @@ JIECANG_FAMILY: Final = AppFamily(
     row=BED_TYPE_JIECANG_APP,
     name="Jiecang",
     apps=(
-        "ERGOBALANCE, Dream Motion, Dream Motion HD and Comfort Motion apps, Glide and Lierda"
+        "ERGOBALANCE, Dream Motion, Dream Motion HD, Comfort Motion and Duroflex Wave apps, Glide and Lierda"
         " remotes"
     ),
     answers={
@@ -790,6 +791,7 @@ JIECANG_FAMILY: Final = AppFamily(
             )
             for profile in JIECANG_APP_PROFILES
         },
+        "duroflex_wave": Answer(BED_TYPE_DUROFLEX_WAVE, member=False),
         "legacy_jiecang": Answer(BED_TYPE_JIECANG, keeps_settings=True),
         "legacy_lierda": Answer(BED_TYPE_COMFORT_MOTION, keeps_settings=True),
     },

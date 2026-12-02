@@ -180,7 +180,7 @@ receivers, select one side's device. See [support capture](GETTING_HELP.md#gener
 | Action | Required fields besides `device_id` | Behavior |
 |--------|------------------------------------|----------|
 | `goto_preset` | `preset` | Move to a saved memory position. Optional `duration` holds the memory button where the bed recalls by holding |
-| `save_preset` | `preset` | Save the current position to a memory slot, replacing what was there |
+| `save_preset` | `preset`, `confirmed` (required for Duroflex Wave) | Save the current position to a memory slot, replacing what was there |
 | `stop_all` | None | Stop any movement now, as the bed's own Stop does |
 | `set_position` | `motor`, `position` | Move one motor to a position |
 | `set_positions` | `positions` | Move several motors, one after another; every target is checked before any motor moves |

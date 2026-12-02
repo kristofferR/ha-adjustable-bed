@@ -129,6 +129,30 @@ _DREAMHD_LAYOUT_AXES: Final[dict[Layout, tuple[Axis, ...]]] = {
     layout: axes for layout, axes in APP_LAYOUT_AXES.items() if layout not in BILATERAL_LAYOUTS
 }
 
+DUROFLEX_STANDARD: Final = "standard_2"
+DUROFLEX_LAYOUT_CHOICES: Final = {
+    DUROFLEX_STANDARD: "Standard bed with two motors (no split)",
+}
+DUROFLEX_WAVE: Final = JiecangProfile(
+    key="duroflex_wave",
+    execution=STREAM_HOLD,
+    layouts={DUROFLEX_STANDARD: ("back", "legs")},
+    transports=("g1", "g3"),
+    hold=Hold(repeat_ms=100, final_frame=True, releases=((100, codec.SHORT_RELEASE),)),
+    recall=Tap(release_after_ms=100, release=codec.SHORT_RELEASE),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=STANDARD,
+    massage_levels=(),
+    bootstrap=_repeat_pairs(
+        (1000, codec.query(b"\x50")),
+        (1200, QUERY_HARDWARE),
+        (1400, QUERY_VIBRATION),
+        (1600, QUERY_ALARM),
+    ),
+)
+DUROFLEX_NAME_NOTIFY_MS: Final = 3000
+
 LEGACY: Final = JiecangProfile(
     key="legacy",
     layouts={},
