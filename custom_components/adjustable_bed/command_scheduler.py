@@ -1089,6 +1089,7 @@ class DeviceCommandScheduler:
         self._stop_barrier.set()
         self._closed = False
         self._leases: OrderedDict[tuple[str, frozenset[str]], _LeaseRecord] = OrderedDict()
+        self._superseded_leases: dict[tuple[str, int, frozenset[str]], _LeaseRecord] = {}
         self._streams: dict[frozenset[str], _MergedStream] = {}
 
     @property
@@ -1697,17 +1698,30 @@ class DeviceCommandScheduler:
         *,
         resources: Collection[str] | None = None,
         on_release: Callable[[], bool | None] | None = None,
+        require_stop_ack: bool = False,
     ) -> None:
-        """Release only this admitted lease; ended/replaced sessions are no-ops."""
+        """Release this exact lease and, where required, check its cleanup receipt."""
         handles: list[CommandHandle] = []
         members: list[StreamMember] = []
-        for (record_owner, _resources), record in tuple(self._leases.items()):
-            if record_owner != owner or record.generation != generation or record.ended:
-                continue
+        records = [
+            record
+            for (record_owner, _resources), record in self._leases.items()
+            if (record_owner, record.generation) == (owner, generation)
+        ]
+        if require_stop_ack:
+            records.extend(
+                record
+                for (record_owner, record_generation, _scope), record in self._superseded_leases.items()
+                if (record_owner, record_generation) == (owner, generation)
+            )
+        for record in records:
             if resources is not None and not _resources_overlap(record.resources, resources):
                 continue
-            if record.deadline <= asyncio.get_running_loop().time():
-                self._expire_record(record, CommandOutcome.EXPIRED)
+            if record.ended or record.deadline <= asyncio.get_running_loop().time():
+                if not record.ended:
+                    self._expire_record(record, CommandOutcome.EXPIRED)
+                if require_stop_ack and record.handle is not None:
+                    handles.append(record.handle)
                 continue
             outcome = CommandOutcome.STOPPED
             if (
@@ -1728,7 +1742,17 @@ class DeviceCommandScheduler:
             elif record.handle is not None:
                 handles.append(record.handle)
         for handle in handles:
-            await asyncio.shield(handle.future)
+            if require_stop_ack:
+                # The write's result belongs to the hold caller. A scoped STOP
+                # succeeds only from the cleanup receipt for this exact hold.
+                await asyncio.wait((handle.future,))
+                context = handle.context
+                if context.hold_owns_release and not context.cleanup_stop_sent:
+                    raise BedNotConnectedError("bed_stop_unconfirmed") from (
+                        context.hold_cleanup_error or handle.future.exception()
+                    )
+            else:
+                await asyncio.shield(handle.future)
         for member in members:
             await member.done.wait()
 
@@ -1755,10 +1779,13 @@ class DeviceCommandScheduler:
 
     def _new_lease_record(self, key: tuple[str, frozenset[str]], lease: HoldLease) -> _LeaseRecord:
         previous = self._leases.pop(key, None)
-        if previous is not None and previous.handle is None:
-            # A newer generation supersedes an unadmitted reservation. A live
-            # hold is replaced through ordinary resource conflict on admission.
-            self._end_lease(previous)
+        if previous is not None:
+            if (handle := previous.handle) is None:
+                self._end_lease(previous)
+            elif not handle.future.done() or handle.context.hold_owns_release:
+                # Admission of a newer press can overtake the old press's
+                # scoped STOP. Retain that handle and its original cleanup.
+                self._superseded_leases[lease.owner, previous.generation, previous.resources] = previous
         record = _LeaseRecord(
             generation=lease.generation,
             action=lease.action,
@@ -1772,10 +1799,21 @@ class DeviceCommandScheduler:
 
     def _prune_leases(self) -> None:
         excess = len(self._leases) - MAX_HOLD_LEASE_RECORDS
-        if excess <= 0:
-            return
-        for key in [key for key, record in self._leases.items() if record.ended][:excess]:
-            del self._leases[key]
+        if excess > 0:
+            settled = [
+                key for key, record in self._leases.items()
+                if record.ended and (record.handle is None or record.handle.future.done())
+            ]
+            for key in settled[:excess]:
+                del self._leases[key]
+        excess = len(self._superseded_leases) - MAX_HOLD_LEASE_RECORDS
+        if excess > 0:
+            settled_superseded = [
+                key for key, record in self._superseded_leases.items()
+                if record.handle is not None and record.handle.future.done()
+            ]
+            for key in settled_superseded[:excess]:
+                del self._superseded_leases[key]
 
     def bound_hold(self, context: CommandContext, ceiling_s: float) -> None:
         """Start the running hold's ceiling: it ends ``ceiling_s`` from now at the latest.
@@ -2192,3 +2230,5 @@ class DeviceCommandScheduler:
                 handle.future.set_exception(error)
             else:
                 handle.future.set_result(None)
+        if handle.lease_record is not None:
+            self._prune_leases()

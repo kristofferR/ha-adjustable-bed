@@ -9083,6 +9083,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Retry the required Gardaflex receiver check or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
+    async def async_step_retry_hugel_receiver(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Retry the required Hugel receiver check or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
     async def async_step_retry_soflier_receiver(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:

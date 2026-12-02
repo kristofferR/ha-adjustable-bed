@@ -76,6 +76,7 @@ from .const import (
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HUGEL,
     BED_TYPE_HUSH_BASE,
     BED_TYPE_HUSH_SLEEP_MM,
     BED_TYPE_HUSH_SLEEP_SXB,
@@ -228,6 +229,9 @@ class BedTraits:
     # STOP fences admitted refresh and runs controller cleanup on the current
     # link, without connecting or preparing a replacement link.
     cancellation_only_stop: bool = False
+    # STOP requires a completed release for the preempted hold or a reply on
+    # the original link. An unconfirmed release survives loss of that link.
+    requires_stop_ack: bool = False
     # A bounded card press has a generation-scoped release.
     scoped_hold_release: bool = False
     # Queue each command when a replacement could discard an unrelated action.
@@ -417,6 +421,14 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_GARDAFLEX: replace(
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, single_command_target=True,
+    ),
+    BED_TYPE_HUGEL: replace(
+        _NO_ANGLES_SCOPED,
+        allow_position_estimates=False,
+        cancellation_only_stop=True,
+        requires_stop_ack=True,
+        single_address_native_both=False,
+        single_command_target=True,
     ),
     BED_TYPE_SHERWOOD: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,

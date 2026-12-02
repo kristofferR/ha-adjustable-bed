@@ -10,18 +10,22 @@ from bleak.exc import BleakError
 from bluetooth_data_tools import parse_advertisement_data
 from homeassistant.components import bluetooth
 
+from ..beds.bluez_write import native_bluez_backend
 from ..bluetooth_freshness import async_check_advertisement, has_fresh_advertisement_timestamp
 from ..bluetooth_transport import (
     client_source,
     client_uses_esphome_proxy,
     client_uses_hci_management,
 )
+from ..codec import keeson
 from ..const import (
     BED_TYPE_GARDAFLEX,
+    BED_TYPE_HUGEL,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     CONF_GARDAFLEX_CONFIRMED_ADDRESS,
+    CONF_HUGEL_CONFIRMED_ADDRESS,
     CONF_SHERWOOD_CONFIRMED_ADDRESS,
     CONF_SMARTREST_CONFIRMED_ADDRESS,
     CONF_SOFLIER_RECEIVER_CONFIRMED,
@@ -38,6 +42,7 @@ from .smartrest import NAME_FRAGMENT
 
 if TYPE_CHECKING:
     from bleak import BleakClient
+    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
     from bleak.backends.characteristic import BleakGATTCharacteristic
     from homeassistant.core import HomeAssistant
 
@@ -165,7 +170,54 @@ def confirmed_address(answer: object, address: str) -> bool:
     return isinstance(answer, str) and answer.strip().upper() == address.upper()
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HugelRoles(Roles):
+    notifier: BleakGATTCharacteristic
+    backend: BleakClientBlueZDBus
+
+
+class HugelReceiver(Receiver):
+    """Admit the selected address with exact GATT roles on native BlueZ."""
+
+    def require_candidate(self, hass: HomeAssistant, address: str) -> None:
+        if not async_check_advertisement(hass, address, connectable_only=True).is_fresh:
+            raise BedNotConnectedError
+
+    def require_route(self, client: BleakClient, expected_source: str | None) -> None:
+        super().require_route(client, expected_source)
+        if native_bluez_backend(client) is None:
+            raise BedNotConnectedError("hugel_native_bluez")
+
+    def resolve_roles(self, client: BleakClient, address: str) -> HugelRoles:
+        self.require_peer(client, address)
+        backend = native_bluez_backend(client)
+        if backend is None:
+            raise BedNotConnectedError("hugel_native_bluez")
+
+        def role(service_uuid: str, char_uuid: str) -> BleakGATTCharacteristic | None:
+            services = [service for service in client.services if service.uuid == service_uuid]
+            if len(services) != 1:
+                return None
+            matches = [char for char in services[0].characteristics if char.uuid == char_uuid]
+            return matches[0] if len(matches) == 1 else None
+
+        writer = role(keeson.JALON_WRITE_SERVICE, keeson.JALON_WRITE)
+        notifier = role(keeson.JALON_NOTIFY_SERVICE, keeson.JALON_NOTIFY)
+        if (
+            writer is None or "write" not in writer.properties
+            or notifier is None or not {"notify", "indicate"}.intersection(notifier.properties)
+        ):
+            raise BedNotConnectedError("hugel_gatt_roles")
+        return HugelRoles(writer, True, notifier=notifier, backend=backend)
+
+
+HUGEL_RECEIVER: Final = HugelReceiver(
+    "Hugel / Motion Plus", (), CONF_HUGEL_CONFIRMED_ADDRESS, confirmed_address, strict_path=True,
+)
+
+
 RECEIVERS: Final = {
+    BED_TYPE_HUGEL: HUGEL_RECEIVER,
     BED_TYPE_SOFLIER: Receiver(
         "Soflier", ("base-", "smb-"), CONF_SOFLIER_RECEIVER_CONFIRMED,
         lambda answer, _address: answer is True,

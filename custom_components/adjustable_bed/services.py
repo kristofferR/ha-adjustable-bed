@@ -77,6 +77,7 @@ from .const import (
     BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_FURNIMOVE,
+    BED_TYPE_HUGEL,
     BED_TYPE_KEESON,
     BED_TYPE_LANGJUE,
     BED_TYPE_LIMOSS_REMOTE,
@@ -132,6 +133,7 @@ from .position_estimate import (
     track_stream_member,
 )
 from .profile_id import entry_profile_id, profile_route
+from .profiles.hugel import EXECUTION as HUGEL_EXECUTION
 from .runtime_data import loaded_runtime
 from .support_logs import async_setup_support_logs
 
@@ -1052,6 +1054,24 @@ async def handle_stop_all(call: ServiceCall) -> None:
 
     _LOGGER.info("Service stop_all called (side=%s)", explicit_side)
 
+    if (owner := call.data.get(ATTR_HOLD_OWNER)) is not None:
+        # A gesture release must resolve its exact target before touching a lease.
+        targets, missing = _resolve_sided_targets(hass, device_ids, explicit_side)
+        if missing:
+            raise _missing_device_error(missing[0])
+        await asyncio.gather(
+            *(
+                child.async_release_hold(
+                    owner,
+                    call.data[ATTR_HOLD_GENERATION],
+                    cancelled=call.data.get(ATTR_HOLD_CANCELLED, False),
+                )
+                for coordinator, side in targets
+                for child in _command_targets(coordinator, side)
+            )
+        )
+        return
+
     # STOP is a safety action: attempt every bed that resolves before surfacing
     # an error, so one bad target never leaves another bed still moving.
     problems: list[BaseException] = []
@@ -1064,19 +1084,7 @@ async def handle_stop_all(call: ServiceCall) -> None:
             # A side this bed does not have stops the whole bed.
             problems.append(err)
             side = SIDE_BOTH
-        if (owner := call.data.get(ATTR_HOLD_OWNER)) is not None:
-            # Gesture release belongs to its lease, not whichever link/move is live now.
-            await asyncio.gather(
-                *(
-                    child.async_release_hold(
-                        owner,
-                        call.data[ATTR_HOLD_GENERATION],
-                        cancelled=call.data.get(ATTR_HOLD_CANCELLED, False),
-                    )
-                    for child in _command_targets(coordinator, side)
-                )
-            )
-        elif isinstance(coordinator, PairedBedCoordinator):
+        if isinstance(coordinator, PairedBedCoordinator):
             await coordinator.async_stop_command(side=side)
         else:
             await coordinator.async_stop_command()
@@ -2331,12 +2339,9 @@ async def handle_hold_control(call: ServiceCall) -> None:
     if str(call.data[ATTR_CONTROL]).startswith("memory_"):
         targets = _primary_app_targets(targets)
     admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
-    # The other family action modules load with the services, this one does not.
-    await async_import_modules(call.hass, "beds.vmatbasic.services")
     from .beds.limoss.remote_services import _hold_limoss_remote
     from .beds.richmat_classic.profiles import current_control_name
     from .beds.svane.services import _hold_svane
-    from .beds.vmatbasic.services import _hold_vmatbasic_floor
 
     control = current_control_name(call.data[ATTR_CONTROL])
     duration_ms = int(call.data[ATTR_DURATION] * 1000)
@@ -2385,7 +2390,9 @@ async def handle_hold_control(call: ServiceCall) -> None:
         for coordinator, side in targets
         for target in _command_targets(coordinator, side)
     ):
-        await async_import_modules(call.hass, "beds.vmatbasic.controller")
+        await async_import_modules(call.hass, "beds.vmatbasic.controller", "beds.vmatbasic.services")
+        from .beds.vmatbasic.services import _hold_vmatbasic_floor
+
         await _hold_vmatbasic_floor(targets, control, duration_ms)
     else:
         await _hold_targets(targets, control, duration_ms, admissions=admissions)
@@ -2393,19 +2400,23 @@ async def handle_hold_control(call: ServiceCall) -> None:
 
 def _declares_hold(targets: list[tuple[BedTarget, str]], control: str) -> bool:
     """Whether every executing target declares a renewable hold on ``control``."""
+    def declares(target: BedChild) -> bool:
+        if (controller := target.capability_controller) is not None:
+            return controller.execution.hold_for(control) is not None
+        if target.bed_type == BED_TYPE_HUGEL:
+            # The explicit profile's controls remain fixed on a cold connection.
+            return HUGEL_EXECUTION.hold_for(control) is not None
+        return (
+            target.bed_type == BED_TYPE_LINAK
+            and profile_route(entry_profile_id(target.entry.data)).variant == LINAK_VARIANT_TEMPUR_RELAX
+        )
+
     executing = [
         target
         for coordinator, side in targets
         for target in _command_targets(coordinator, side)
     ]
-    return bool(executing) and all(
-        target.capability_controller.execution.hold_for(control) is not None
-        if target.capability_controller is not None else (
-            target.bed_type == BED_TYPE_LINAK
-            and profile_route(entry_profile_id(target.entry.data)).variant == LINAK_VARIANT_TEMPUR_RELAX
-        )
-        for target in executing
-    )
+    return bool(executing) and all(map(declares, executing))
 
 
 def _windowed_press(
@@ -2541,7 +2552,14 @@ async def _hold_targets(
         _require_held_control(target, controller, control)
         if lease is not None:
             _require_hold_execution(target, controller, control)
-        controller.validate_hold_control(control, duration_ms)
+        # An explicitly capped lease uses its execution ceiling at validation
+        # and dispatch. Finite requests keep their requested duration.
+        duration = (
+            _hold_ceiling(controller, duration_ms)
+            if lease is not None and controller.execution.max_hold_ms is not None
+            else duration_ms
+        )
+        controller.validate_hold_control(control, duration)
         if isinstance(target, SingleAddressSideCoordinator) and any(
             spec.shared_across_sides
             and spec.hold is not None

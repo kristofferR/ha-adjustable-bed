@@ -6280,6 +6280,10 @@
  "sensor:hjbed_status": {
   "card_section": "hidden"
  },
+ "sensor:hugel_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
  "sensor:hush_sleep_settings": {
   "card_section": "hidden"
  },

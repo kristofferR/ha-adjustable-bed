@@ -505,6 +505,8 @@ class AdjustableBedCoordinator(
         self._command_lock = asyncio.Lock()  # Separate lock for command serialization
         self._command_connection_holds = 0
         self._command_scheduler = DeviceCommandScheduler(self._address.replace(":", "_"))
+        # Keep the release owner when disconnect clears the live controller.
+        self._unconfirmed_stop_link: tuple[BleakClient, int] | None = None
         # Held-control presses live and die with this runtime: a reload starts clean.
         self.hold_windows = HoldWindows()
         self._connecting: bool = False  # Track if we're actively connecting
@@ -2019,9 +2021,9 @@ class AdjustableBedCoordinator(
         )
         generation = self.connection_generation
         client = self._client
-        cancellation_only = bed_traits(
-            self._bed_type, self._protocol_variant
-        ).cancellation_only_stop
+        traits = bed_traits(self._bed_type, self._protocol_variant)
+        cancellation_only = traits.cancellation_only_stop
+        requires_ack = traits.requires_stop_ack
 
         admitted_movita_stop = None
         movita_connected_at_admission = self._bed_type == BED_TYPE_MOVITA and self.is_connected
@@ -2049,8 +2051,14 @@ class AdjustableBedCoordinator(
                 return
             # An active sequential operation may release the receiver before
             # this STOP acquires the writer. Its acknowledged release owns STOP.
-            if current_link_only and any(c.cleanup_stop_sent for c in context.preempted_contexts):
+            if (current_link_only or requires_ack) and any(
+                c.cleanup_stop_sent for c in context.preempted_contexts
+            ):
                 return
+            if requires_ack and self._unconfirmed_stop_link is not None:
+                unsettled_client, unsettled_generation = self._unconfirmed_stop_link
+                if unsettled_client is not client or unsettled_generation != generation:
+                    raise BedNotConnectedError
             if (
                 controller is not None
                 and self._controller is controller
@@ -2059,15 +2067,24 @@ class AdjustableBedCoordinator(
                 and self.connection_generation == generation
                 and self.is_connected
             ):
+                if requires_ack:
+                    self._unconfirmed_stop_link = (client, generation)
                 await (controller.stop_all if cleanup is None else cleanup)()
-            elif current_link_only:
+                if requires_ack:
+                    self._unconfirmed_stop_link = None
+            elif current_link_only or requires_ack:
                 raise BedNotConnectedError
 
         targets = capture_command_targets((self,))
 
         async def stop_operation(context: CommandContext) -> None:
             with command_target_scope(targets):
-                if session_bound_abort or (cancellation_only and original_stop is not None):
+                if requires_ack:
+                    try:
+                        await self._async_fence_refresh_stop(lambda: stop_current_session(context))
+                    except (BleakError, OSError) as err:
+                        raise BedNotConnectedError("bed_stop_unconfirmed") from err
+                elif session_bound_abort or (cancellation_only and original_stop is not None):
                     # The admitted controller owns release, including a no-op
                     # before its first write.
                     async with self._command_lock:
@@ -2505,8 +2522,13 @@ class AdjustableBedCoordinator(
                         self._async_poll_positions_during_movement(poll_stop)
                     )
 
+                context = current_command_context()
+                stop_owner = (
+                    (self._client, self.connection_generation)
+                    if controller.static_traits.requires_stop_ack is True and self._client is not None
+                    else None
+                )
                 try:
-                    context = current_command_context()
                     if (
                         context is not None
                         and context.lease is not None
@@ -2533,6 +2555,8 @@ class AdjustableBedCoordinator(
                     if not operation_task.cancelled():
                         self._stale_gatt_retry_sources.clear()
                 finally:
+                    if stop_owner is not None and context is not None and context.hold_owns_release:
+                        self._unconfirmed_stop_link = None if context.cleanup_stop_sent else stop_owner
                     self._last_protocol_operation_end = datetime.now(UTC)
                     self._active_operation_name = None
                     if poll_stop is not None:
@@ -2714,7 +2738,9 @@ class AdjustableBedCoordinator(
         runs ``stop_fn`` as an ordinary command runs it. With
         ``require_current_link``, STOP is bound to the link present at admission.
         """
-        if self._bed_type == BED_TYPE_MOVITA:
+        if self._bed_type == BED_TYPE_MOVITA or bed_traits(
+            self._bed_type, self._protocol_variant
+        ).requires_stop_ack:
             await self.async_stop_command(current_link_only=require_current_link)
             return
         if stream_member and self.stop_stream_member(resource):
@@ -2883,7 +2909,8 @@ class AdjustableBedCoordinator(
         cancelled: bool = False,
     ) -> None:
         """End the admitted gesture without issuing STOP on a replacement link."""
-        if bed_traits(self._bed_type, self._protocol_variant).scoped_hold_release:
+        traits = bed_traits(self._bed_type, self._protocol_variant)
+        if traits.scoped_hold_release:
             self.hold_windows.release(SIDE_BOTH, owner, generation)
             return
         controller = self.controller
@@ -2892,8 +2919,9 @@ class AdjustableBedCoordinator(
             generation,
             resources=resources,
             on_release=controller.on_gesture_release
-            if controller is not None and not cancelled
+            if controller is not None and not cancelled and not traits.requires_stop_ack
             else None,
+            require_stop_ack=traits.requires_stop_ack,
         )
 
     def _hold_resources(

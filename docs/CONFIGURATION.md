@@ -411,6 +411,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | FSM Relax app | `fsm_relax` | 10 | 60 ms |
 | Gardaflex app | `gardaflex` | 1 | 100 ms |
 | GhostBed app | `ghostbed` | 5 | 200 ms |
+| Hugel / Motion Plus | `hugel` | 1 | 300 ms |
 | iFit app (manual selection) | `ifit` | 10 | 220 ms |
 | Jensen Adjustable Sleep app, JMC400 bed | `jensen` | 4 | 300 ms |
 | Jerome's C3 app (iFlex) | `jerome_c3` | 3 | 200 ms |
