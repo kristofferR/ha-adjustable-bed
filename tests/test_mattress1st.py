@@ -830,6 +830,89 @@ async def test_successful_original_cleanup_receipt_survives_disconnect(runtime, 
     mock_establish_connection.assert_awaited_once()
 
 
+@pytest.mark.parametrize(
+    ("action", "direction", "error_key"),
+    [
+        ("open_cover", "back_up", None),
+        ("close_cover", "back_down", None),
+        ("open_cover", "back_up", "mattress1st_bounded_release_required"),
+        ("open_cover", "back_up", "mattress1st_route_changed"),
+    ],
+)
+async def test_registered_cover_direction_requalifies_after_idle(
+    runtime, mock_establish_connection, action, direction, error_key,
+):
+    coordinator, original = runtime
+    hass = coordinator.hass
+    _configure_client(original)
+    assert await coordinator.async_connect()
+    assert await async_setup_component(hass, "cover", {})
+    covers = _cover_entities_for(hass, coordinator)
+    await hass.data[DATA_COMPONENT].async_add_entities(covers)
+    back = next(cover for cover in covers if cover.entity_description.key == "back")
+    target = {"entity_id": back.entity_id}
+
+    replacement = MagicMock(spec=BleakClient, is_connected=True)
+    writer = _configure_client(
+        replacement,
+        props=("write",) if error_key == "mattress1st_bounded_release_required" else ("write-without-response",),
+        source="other proxy" if error_key == "mattress1st_route_changed" else SOURCE,
+    )
+
+    async def disconnect_original():
+        original.is_connected = False
+
+    async def disconnect_replacement():
+        replacement.is_connected = False
+
+    async def establish_replacement(*_args, **_kwargs):
+        replacement.is_connected = True
+        return replacement
+
+    original.disconnect.side_effect = disconnect_original
+    replacement.disconnect.side_effect = disconnect_replacement
+    mock_establish_connection.side_effect = establish_replacement
+    coordinator._cancel_disconnect_timer()
+    await coordinator._async_idle_disconnect()
+    assert not coordinator.is_connected and coordinator.last_disconnect_reason == "idle_timeout"
+    idle_state = hass.states.get(back.entity_id)
+
+    with virtual_clock():
+        if error_key is None:
+            await hass.services.async_call("cover", action, target, blocking=True)
+            assert written(replacement) == [xor(app.DIRECTIONS[direction]), RELEASE]
+            assert all(
+                call.args[0] is writer and call.kwargs["response"] is False
+                for call in replacement.write_gatt_char.await_args_list
+            )
+            assert mock_establish_connection.await_count == 2
+        else:
+            with pytest.raises(BedNotConnectedError) as err:
+                await hass.services.async_call("cover", action, target, blocking=True)
+            assert err.value.translation_key == error_key
+            replacement.write_gatt_char.assert_not_awaited()
+
+        if error_key == "mattress1st_route_changed":
+            assert coordinator.last_disconnect_reason == "connect_failed"
+            writer = _configure_client(replacement, props=("write-without-response",))
+            await hass.services.async_call("cover", action, target, blocking=True)
+            assert written(replacement) == [xor(app.DIRECTIONS[direction]), RELEASE]
+            assert replacement.write_gatt_char.await_args.args[0] is writer
+
+        if error_key == "mattress1st_bounded_release_required":
+            assert hass.states.get(back.entity_id).state == STATE_UNAVAILABLE
+            coordinator._cancel_disconnect_timer()
+            await coordinator._async_idle_disconnect()
+            assert hass.states.get(back.entity_id).state == STATE_UNAVAILABLE
+
+    assert idle_state.state != STATE_UNAVAILABLE
+    assert idle_state.attributes["supported_features"] & CoverEntityFeature.OPEN
+    assert idle_state.attributes["supported_features"] & CoverEntityFeature.CLOSE
+    assert "held_control_up" not in idle_state.attributes
+    original.write_gatt_char.assert_not_awaited()
+    await coordinator.async_shutdown()
+
+
 @pytest.mark.parametrize("wait_for_motion", [False, True])
 async def test_registered_cover_stop_reports_loss(runtime, mock_establish_connection, wait_for_motion):
     coordinator, client = runtime

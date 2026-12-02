@@ -214,6 +214,8 @@ class MotorControlSpec:
     stop_scope: Literal["motor", "side"] | None = field(default=None, kw_only=True)
     # A negotiated control must have a live held-command route.
     requires_live_connection: bool = field(default=False, kw_only=True)
+    # Allow an idle cover to connect on demand unless its last writer was incompatible.
+    reconnect_direction_state: StateKey[bool] | None = field(default=None, kw_only=True)
     # A nonempty cleanup marker keeps STOP callable after direction controls go offline.
     stop_only_state: AnyStateKey | None = field(default=None, kw_only=True)
     # Logical sides drive the same physical actuator on a single receiver.

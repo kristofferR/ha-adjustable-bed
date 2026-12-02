@@ -27,6 +27,7 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, time
+from enum import Enum, auto
 from typing import Final, Literal, cast
 
 from ..const import (
@@ -481,11 +482,19 @@ FALCON_ALARM_QUERY: Final = checked(b"\xe1\x80\x03")
 FALCON_ALARM_HEADER: Final = b"\xed\x80\x03"
 
 
-class FalconAssembler:
-    """Assemble Falcon reports on one link, consuming each fragment pair once."""
+class FalconReportMode(Enum):
+    """How an app treats reports beginning with the Jalon prefix."""
 
-    def __init__(self, *, complete_status: bool) -> None:
-        self._complete_status = complete_status
+    SPLIT = auto()
+    COMPLETE_OR_SPLIT = auto()
+    REPEATED_PREFIX = auto()
+
+
+class FalconAssembler:
+    """Assemble Ortho reports within one notification subscription."""
+
+    def __init__(self, mode: FalconReportMode) -> None:
+        self._mode = mode
         self._prefix: bytes | None = None
 
     def feed(self, data: bytes) -> bytes | None:
@@ -493,14 +502,16 @@ class FalconAssembler:
             return None
         if len(data) > 3 and data.startswith(JALON_PREFIX):
             self._prefix = None
-            if self._complete_status and len(data) > 20:
+            if self._mode is FalconReportMode.COMPLETE_OR_SPLIT and len(data) > 20:
                 return data if len(data) == 23 else None
             if len(data) < 23:
                 self._prefix = data
             return None
         if len(data) in (10, 16):
             return data
-        prefix, self._prefix = self._prefix, None
+        prefix = self._prefix
+        if self._mode is not FalconReportMode.REPEATED_PREFIX:
+            self._prefix = None
         if prefix is not None and len(prefix) + len(data) == 23:
             return prefix + data
         return None

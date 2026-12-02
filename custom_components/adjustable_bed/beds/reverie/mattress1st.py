@@ -51,6 +51,7 @@ _WRITE_TIMEOUT: Final = 1.0
 _PROXY_RESPONSE_TIMEOUT: Final = 31.0
 _STOP_UNCONFIRMED: Final = "mattress1st_stop_unconfirmed"
 _RESPONSE_FENCED: Final = StateKey[bool]("mattress1st_response_fenced")
+_DIRECTION_ROUTE: Final = StateKey[bool]("mattress1st_direction_route")
 _PENDING_LIFT: Final = StateKey[int | None]("mattress1st_pending_lift_generation")
 _COVER_STOP: Final = StateKey[bool | None]("mattress1st_cover_stop")
 _BOUNDED_BUTTONS: Final = frozenset({"preset_zero_g", *app.MASSAGE_STEPS})
@@ -189,6 +190,7 @@ class Mattress1stController(BedController):
             "write" in control.properties, supports_bounded_release(client, control),
             self._coordinator.connection_generation,
         )
+        self.forward_controller_state_updates(_DIRECTION_ROUTE(self._link.bounded_release))
 
     async def async_validate_linked_readiness(self) -> None:
         self._live()
@@ -346,6 +348,7 @@ class Mattress1stController(BedController):
             replace(
                 spec,
                 requires_live_connection=True,
+                reconnect_direction_state=_DIRECTION_ROUTE,
                 stop_only_state=_COVER_STOP,
                 hold=ControllerMotorHoldSpec(
                     f"{spec.key}_up", f"{spec.key}_down", stop_scope="side",

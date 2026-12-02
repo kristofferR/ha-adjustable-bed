@@ -14,6 +14,7 @@ from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE
 from ...codec import keeson as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
+from ...const import BED_TYPE_ORTHO_TITAN_10
 from ...errors import BedNotConnectedError
 from ...profiles import ortho_falcon as app
 from ...profiles.keeson import KeesonProfile, encode
@@ -49,14 +50,27 @@ class _Link:
 
 def select_roles(
     client: BleakClient,
+    *,
+    address: str | None = None,
 ) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic]:
     """Resolve the endpoints both the setup probe and runtime require."""
     if not client.is_connected:
         raise BedNotConnectedError
-    write_service = client.services.get_service(codec.JALON_WRITE_SERVICE)
-    notify_service = client.services.get_service(codec.JALON_NOTIFY_SERVICE)
-    write = write_service.get_characteristic(codec.JALON_WRITE) if write_service else None
-    notify = notify_service.get_characteristic(codec.JALON_NOTIFY) if notify_service else None
+    if address is not None and client.address.casefold() != address.casefold():
+        raise BedNotConnectedError("ortho_titan_10_address")
+
+    def role(service_uuid: str, char_uuid: str) -> BleakGATTCharacteristic | None:
+        if address is None:
+            service = client.services.get_service(service_uuid)
+            return service.get_characteristic(char_uuid) if service else None
+        services = [service for service in client.services if service.uuid == service_uuid]
+        if len(services) != 1:
+            return None
+        matches = [char for char in services[0].characteristics if char.uuid == char_uuid]
+        return matches[0] if len(matches) == 1 else None
+
+    write = role(codec.JALON_WRITE_SERVICE, codec.JALON_WRITE)
+    notify = role(codec.JALON_NOTIFY_SERVICE, codec.JALON_NOTIFY)
     if (
         write is None
         or not {"write", "write-without-response"}.intersection(write.properties)
@@ -97,14 +111,15 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
         if client is None or not session.is_current():
             raise BedNotConnectedError
         self.on_disconnect()
-        write, notify = select_roles(client)
+        address = self._coordinator.address if self.profile.key == BED_TYPE_ORTHO_TITAN_10 else None
+        write, notify = select_roles(client, address=address)
         self._link = _Link(
             session,
             client,
             write,
             notify,
             "write" in write.properties,
-            codec.FalconAssembler(complete_status=self._app.complete_status),
+            codec.FalconAssembler(self._app.report_mode),
         )
         await session.async_start_notify()
 
@@ -151,7 +166,7 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
         self._link = replace(
             link,
             ready=False,
-            assembler=codec.FalconAssembler(complete_status=self._app.complete_status),
+            assembler=codec.FalconAssembler(self._app.report_mode),
         )
         self._clear_reported_state()
 

@@ -22,7 +22,7 @@ from .bed_traits import bed_traits
 from .beds.entity_specs import ControllerMotorHoldSpec
 from .beds.octo.runtime import octo_controller, octo_controls_locked
 from .card import motor_card
-from .controller_state import AnyStateKey
+from .controller_state import AnyStateKey, StateKey
 from .entity import AdjustableBedEntity, hold_lease_attributes
 from .entity_discovery import async_setup_dynamic_entities
 from .entity_runtime import EntityRuntime
@@ -54,6 +54,7 @@ class AdjustableBedCoverEntityDescription(CoverEntityDescription):
     hold: ControllerMotorHoldSpec | None = None
     stop_scope: Literal["motor", "side"] | None = None
     requires_live_connection: bool = False
+    reconnect_direction_state: StateKey[bool] | None = None
     stop_only_state: AnyStateKey | None = None
 
 
@@ -302,6 +303,7 @@ def _build_cover_description(
         hold=spec.hold,
         stop_scope=spec.stop_scope,
         requires_live_connection=spec.requires_live_connection,
+        reconnect_direction_state=spec.reconnect_direction_state,
         stop_only_state=spec.stop_only_state,
     )
 
@@ -339,7 +341,11 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
                     lambda _connected: self.async_write_ha_state()
                 )
             )
-        if self.entity_description.stop_only_state is not None or octo_controller(controller) is not None:
+        if (
+            self.entity_description.stop_only_state is not None
+            or self.entity_description.reconnect_direction_state is not None
+            or octo_controller(controller) is not None
+        ):
             self.async_on_remove(
                 self._coordinator.register_controller_state_callback(
                     lambda _state: self.async_write_ha_state()
@@ -348,25 +354,34 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
 
     @property
     def _directions_available(self) -> bool:
-        controller = self._coordinator.capability_controller
-        return not self.entity_description.requires_live_connection or (
-            self._coordinator.is_connected and controller is not None and controller.supports_held_control
+        if not self.entity_description.requires_live_connection:
+            return True
+        if self._coordinator.is_connected:
+            controller = self._coordinator.capability_controller
+            return controller is not None and controller.supports_held_control
+        reconnect_state = self.entity_description.reconnect_direction_state
+        return (
+            reconnect_state is not None
+            and self._coordinator.last_disconnect_reason in (None, "idle_timeout", "connect_failed")
+            and not self._stop_available_without_directions
+            and self._coordinator.controller_state.get(reconnect_state) is not False
+        )
+
+    @property
+    def _stop_available_without_directions(self) -> bool:
+        stop_only_state = self.entity_description.stop_only_state
+        return (
+            stop_only_state is not None
+            and self._coordinator.controller_state.get(stop_only_state) is not None
         )
 
     @property
     def available(self) -> bool:
-        """Keep STOP callable while a negotiated motor has unresolved cleanup."""
-        stop_only_state = self.entity_description.stop_only_state
+        """Expose directions in standby and STOP during unresolved cleanup."""
         return (
             super().available
             and not octo_controls_locked(self._coordinator.capability_controller)
-            and (
-                self._directions_available
-                or (
-                    stop_only_state is not None
-                    and self._coordinator.controller_state.get(stop_only_state) is not None
-                )
-            )
+            and (self._directions_available or self._stop_available_without_directions)
         )
 
     @property
@@ -382,7 +397,7 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
         attributes = dict(getattr(self, "_attr_extra_state_attributes", None) or {})
         hold = self.entity_description.hold
         if self.entity_description.requires_live_connection and (
-            not self._directions_available or not self.available
+            not self._coordinator.is_connected or not self._directions_available or not self.available
         ):
             if self.available:
                 attributes["held_stop_scope"] = self._stop_scope
