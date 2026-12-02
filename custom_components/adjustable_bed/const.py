@@ -666,6 +666,7 @@ BED_TYPE_SWISSFLEX: Final = "swissflex"
 BED_TYPE_RUMMEL_REMOTE: Final = "rummel_remote"
 OKIN_GATEWAY_APP_TYPES: Final = (BED_TYPE_SWISSFLEX, BED_TYPE_RUMMEL_REMOTE)
 CONF_OKIN_GATEWAY_RECEIVER: Final = "okin_gateway_receiver"
+CONF_RIZE_AVIADA_RECEIVER: Final = "rize_aviada_receiver"
 CONF_RIZE_CONTEMPO_III_RECEIVER: Final = "rize_contempo_iii_receiver"
 CONF_RIZE_CLARITY_II_RECEIVER: Final = "rize_clarity_ii_receiver"
 CONF_JEROME_C3_RECEIVER: Final = "jerome_c3_receiver"
@@ -728,6 +729,7 @@ BED_TYPE_ADJUSTABLE_LUMBAR: Final = "adjustable_lumbar"
 BED_TYPE_RESIDENT: Final = "resident"
 BED_TYPE_ULTRAMATIC_SMART_BED: Final = "ultramatic_smart_bed"
 BED_TYPE_SUPERIOR_SLEEP: Final = "superior_sleep"
+BED_TYPE_RIZE_AVIADA: Final = "rize_aviada"
 BED_TYPE_RIZE_CONTEMPO_III: Final = "rize_contempo_iii"
 BED_TYPE_RIZE_CLARITY_II: Final = "rize_clarity_ii"
 BED_TYPE_JEROME_C3: Final = "jerome_c3"
@@ -1110,6 +1112,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_RESIDENT,
     BED_TYPE_RIZE_HOME,
+    BED_TYPE_RIZE_AVIADA,
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_CLARITY_II,
     BED_TYPE_JEROME_C3,
@@ -1268,6 +1271,7 @@ SUPPORTED_BED_TYPES: Final = [
 # every member, so adding a post-connect mutation later fails loudly.
 OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_RIZE_AVIADA,
         *IFLEX_RECEIVER_KEYS,
         *OKIN_GATEWAY_APP_TYPES,
         BED_TYPE_DORSAL,
@@ -3342,6 +3346,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_ADJUSTAMATTRESS: (5, 200),  # APK 200 ms refresh, bounded HA movement
     BED_TYPE_ADJUSTABLE_BED: (10, 100),  # APK 100 ms hold refresh; ~1 s HA movement
     BED_TYPE_SUPERIOR_SLEEP: (10, 100),
+    BED_TYPE_RIZE_AVIADA: (1, 200),
     **dict.fromkeys(IFLEX_RECEIVER_KEYS, (3, 200)),
     # Four signed-cadence refreshes bound the default Home Assistant tap.
     **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, (4, 90)),

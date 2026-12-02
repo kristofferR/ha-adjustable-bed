@@ -109,6 +109,7 @@ from .const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT,
+    BED_TYPE_RIZE_AVIADA,
     BED_TYPE_SHUS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
@@ -1994,6 +1995,7 @@ class AdjustableBedCoordinator(
     ) -> asyncio.Task[None]:
         """Reserve STOP before yielding, optionally on its admitted link alone."""
         _LOGGER.info("Stop requested - cancelling current command")
+        aviada_stop = self._bed_type == BED_TYPE_RIZE_AVIADA and not CONTROLLER_GESTURE_RELEASE.get()
 
         if self._bed_type in STARCODE_GROUP_BED_TYPES:
             from .beds.starcode.accessory_group import cancel_group_operations
@@ -2025,6 +2027,13 @@ class AdjustableBedCoordinator(
             self._bed_type, self._protocol_variant
         ).cancellation_only_stop
 
+        admitted_aviada_stop = None
+        if aviada_stop and self._controller is not None:
+            from .beds.rize_aviada import RizeAviadaController
+
+            if isinstance(self._controller, RizeAviadaController):
+                admitted_aviada_stop = self._controller.capture_stop()
+
         admitted_movita_stop = None
         movita_connected_at_admission = self._bed_type == BED_TYPE_MOVITA and self.is_connected
         if movita_connected_at_admission:
@@ -2042,6 +2051,12 @@ class AdjustableBedCoordinator(
                 admitted_mattress1st_stop = controller.capture_stop()
 
         async def stop_current_session(context: CommandContext) -> None:
+            if aviada_stop:
+                if admitted_aviada_stop is None:
+                    raise BedNotConnectedError
+                if not any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
+                    await admitted_aviada_stop()
+                return
             if self._bed_type == BED_TYPE_MOVITA:
                 for owner in context.preempted_contexts:
                     if (stop := owner.paired_abort_stop) is not None:
@@ -2094,6 +2109,10 @@ class AdjustableBedCoordinator(
                 elif self._bed_type == BED_TYPE_MOVITA:
                     with bluetooth_errors_translated():
                         await self._async_fence_refresh_stop(lambda: stop_current_session(context))
+                elif aviada_stop:
+                    async with self._command_lock:
+                        with bluetooth_errors_translated():
+                            await stop_current_session(context)
                 elif cancellation_only and not self.reconnect_for_explicit_stop:
                     await self._async_fence_refresh_stop(lambda: stop_current_session(context))
                 elif self._bed_type in (BED_TYPE_AMBIENT, BED_TYPE_SHUS):
@@ -2733,7 +2752,7 @@ class AdjustableBedCoordinator(
         runs ``stop_fn`` as an ordinary command runs it. With
         ``require_current_link``, STOP is bound to the link present at admission.
         """
-        if self._bed_type in (BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA):
+        if self._bed_type in (BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA, BED_TYPE_RIZE_AVIADA):
             await self.async_stop_command(current_link_only=require_current_link)
             return
         if stream_member and self.stop_stream_member(resource):
