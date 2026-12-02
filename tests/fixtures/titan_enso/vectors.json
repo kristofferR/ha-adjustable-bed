@@ -1,0 +1,330 @@
+[
+  {
+    "id": "write-back_up",
+    "inputs": {
+      "keycode_hex": "00000001"
+    },
+    "expected_bytes": "e5 fe 16 01 00 00 00 05"
+  },
+  {
+    "id": "write-back_down",
+    "inputs": {
+      "keycode_hex": "00000002"
+    },
+    "expected_bytes": "e5 fe 16 02 00 00 00 04"
+  },
+  {
+    "id": "write-foot_up",
+    "inputs": {
+      "keycode_hex": "00000004"
+    },
+    "expected_bytes": "e5 fe 16 04 00 00 00 02"
+  },
+  {
+    "id": "write-foot_down",
+    "inputs": {
+      "keycode_hex": "00000008"
+    },
+    "expected_bytes": "e5 fe 16 08 00 00 00 fe"
+  },
+  {
+    "id": "write-lumbar_up",
+    "inputs": {
+      "keycode_hex": "00000040"
+    },
+    "expected_bytes": "e5 fe 16 40 00 00 00 c6"
+  },
+  {
+    "id": "write-lumbar_down",
+    "inputs": {
+      "keycode_hex": "00000080"
+    },
+    "expected_bytes": "e5 fe 16 80 00 00 00 86"
+  },
+  {
+    "id": "write-memory_a",
+    "inputs": {
+      "keycode_hex": "00002000"
+    },
+    "expected_bytes": "e5 fe 16 00 20 00 00 e6"
+  },
+  {
+    "id": "write-memory_b",
+    "inputs": {
+      "keycode_hex": "00004000"
+    },
+    "expected_bytes": "e5 fe 16 00 40 00 00 c6"
+  },
+  {
+    "id": "write-zero_gravity",
+    "inputs": {
+      "keycode_hex": "00001000"
+    },
+    "expected_bytes": "e5 fe 16 00 10 00 00 f6"
+  },
+  {
+    "id": "write-flat",
+    "inputs": {
+      "keycode_hex": "08000000"
+    },
+    "expected_bytes": "e5 fe 16 00 00 00 08 fe"
+  },
+  {
+    "id": "write-timer_presets",
+    "inputs": {
+      "keycode_hex": "00000200"
+    },
+    "expected_bytes": "e5 fe 16 00 02 00 00 04"
+  },
+  {
+    "id": "write-timer_massage",
+    "inputs": {
+      "keycode_hex": "00000200"
+    },
+    "expected_bytes": "e5 fe 16 00 02 00 00 04"
+  },
+  {
+    "id": "write-head_massage_up",
+    "inputs": {
+      "keycode_hex": "00000800"
+    },
+    "expected_bytes": "e5 fe 16 00 08 00 00 fe"
+  },
+  {
+    "id": "write-head_massage_down",
+    "inputs": {
+      "keycode_hex": "00800000"
+    },
+    "expected_bytes": "e5 fe 16 00 00 80 00 86"
+  },
+  {
+    "id": "write-foot_massage_up",
+    "inputs": {
+      "keycode_hex": "00000400"
+    },
+    "expected_bytes": "e5 fe 16 00 04 00 00 02"
+  },
+  {
+    "id": "write-foot_massage_down",
+    "inputs": {
+      "keycode_hex": "01000000"
+    },
+    "expected_bytes": "e5 fe 16 00 00 00 01 05"
+  },
+  {
+    "id": "write-massage_level",
+    "inputs": {
+      "keycode_hex": "00000100"
+    },
+    "expected_bytes": "e5 fe 16 00 01 00 00 05"
+  },
+  {
+    "id": "write-lamp",
+    "inputs": {
+      "keycode_hex": "00020000"
+    },
+    "expected_bytes": "e5 fe 16 00 00 02 00 04"
+  },
+  {
+    "id": "write-release",
+    "inputs": {
+      "keycode_hex": "00000000"
+    },
+    "expected_bytes": "e5 fe 16 00 00 00 00 06"
+  },
+  {
+    "id": "write-name-1",
+    "inputs": {
+      "name": "A",
+      "default_charset": "UTF-8"
+    },
+    "expected_bytes": "ef 02 41 00 00 00 00 00 00 00 00 00 00 00 00 00 00 cd"
+  },
+  {
+    "id": "write-name-2",
+    "inputs": {
+      "name": "FixtureBedName",
+      "default_charset": "UTF-8"
+    },
+    "expected_bytes": "ef 02 46 69 78 74 75 72 65 42 65 64 4e 61 6d 65 00 9b"
+  },
+  {
+    "id": "write-name-3",
+    "inputs": {
+      "name": "é",
+      "default_charset": "UTF-8"
+    },
+    "expected_bytes": "ef 02 c3 00 00 00 00 00 00 00 00 00 00 00 00 00 00 4b"
+  },
+  {
+    "id": "parse-16_timer_10",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 0,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 a7",
+    "expected_ui_update": [
+      "timer",
+      10
+    ]
+  },
+  {
+    "id": "parse-16_timer_20",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 1,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 40 02 a7",
+    "expected_ui_update": [
+      "timer",
+      20
+    ]
+  },
+  {
+    "id": "parse-16_timer_hidden",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 0,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 80 ff a7",
+    "expected_ui_update": [
+      "timer",
+      null
+    ]
+  },
+  {
+    "id": "parse-16_lamp_active_graphic",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 2,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 c0 00 a7",
+    "expected_ui_update": [
+      "lamp",
+      1
+    ]
+  },
+  {
+    "id": "parse-16_lamp_inactive_graphic",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 2,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 80 01 a7",
+    "expected_ui_update": [
+      "lamp",
+      0
+    ]
+  },
+  {
+    "id": "parse-16_status_inhibited",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 2,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 60 01 a7",
+    "expected_ui_update": null
+  },
+  {
+    "id": "parse-19_timer_30",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 1,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 60 00 03 00 00 a7",
+    "expected_ui_update": [
+      "timer",
+      30
+    ]
+  },
+  {
+    "id": "parse-19_lamp",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 2,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 20 40 ff 00 00 a7",
+    "expected_ui_update": [
+      "lamp",
+      1
+    ]
+  },
+  {
+    "id": "parse-19_status_inhibited",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 1,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 40 20 02 00 00 a7",
+    "expected_ui_update": null
+  },
+  {
+    "id": "parse-19_unmapped_timer",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 0,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 a7",
+    "expected_ui_update": null
+  },
+  {
+    "id": "parse-19_unmapped_fragment",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 3,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 40 02 00 00 a7",
+    "expected_ui_update": null
+  },
+  {
+    "id": "parse-reject_17",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 0,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+    "expected_ui_update": null
+  },
+  {
+    "id": "parse-reject_18",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 0,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+    "expected_ui_update": null
+  },
+  {
+    "id": "parse-reject_empty",
+    "inputs": {
+      "uuid": "0000ffe4-0000-1000-8000-00805f9b34fb",
+      "page_state": 0,
+      "synthetic": true
+    },
+    "expected_bytes": "(empty input fixture)",
+    "expected_ui_update": null
+  },
+  {
+    "id": "parse-reject_wrong_characteristic",
+    "inputs": {
+      "uuid": "0000ffe9-0000-1000-8000-00805f9b34fb",
+      "page_state": 0,
+      "synthetic": true
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 01 a7",
+    "expected_ui_update": null
+  }
+]

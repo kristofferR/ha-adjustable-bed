@@ -38,4 +38,43 @@ def render_enso() -> str:
     )
 
 
-BLOCKS = [("docs/beds/keeson.md", "keeson-enso", render_enso)]
+def render_titan_enso() -> str:
+    profile = app.TITAN
+    ((release_ms, release_word),) = profile.release.steps
+    assert isinstance(release_word, int)
+    one_shots = {
+        "Flat": profile.presets["flat"],
+        "Zero gravity": profile.presets["zero_g"],
+        "Light toggle": app.LIGHT_WORD,
+        **app.MASSAGE_WORDS,
+    }
+    return _block(
+        _table(
+            ("Role", "Characteristic", "Service"),
+            (
+                ("Write", app.WRITE_UUID, "Discovered at runtime"),
+                ("Feedback", app.NOTIFY_UUID, "Discovered at runtime"),
+            ),
+        ),
+        _table(
+            ("Control", "Frame", "Submission"),
+            (
+                *(
+                    (name, _hex(encode(profile, word)), f"Hold, {app.REFRESH_MS} ms between submissions")
+                    for name, word in app.TITAN_HELD_WORDS.items()
+                ),
+                *(
+                    (name, _hex(encode(profile, word)), f"Once after {app.TITAN_SINGLE_DELAY_MS} ms")
+                    for name, word in one_shots.items()
+                ),
+                ("Release", _hex(encode(profile, release_word)), f"Once after {release_ms} ms"),
+            ),
+        ),
+        _table(("Home Assistant gesture", "Hold window"), (("Tap", f"{app.TITAN_TAP_MS} ms"),)),
+    )
+
+
+BLOCKS = [
+    ("docs/beds/keeson.md", "keeson-enso", render_enso),
+    ("docs/beds/keeson.md", "keeson-titan-enso", render_titan_enso),
+]
