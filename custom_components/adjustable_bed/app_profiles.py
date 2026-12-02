@@ -70,6 +70,7 @@ from .const import (
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
+    BED_TYPE_JEROME_C3,
     BED_TYPE_JIECANG_APP,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
@@ -153,6 +154,7 @@ from .const import (
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_HASTENS_RECEIVER_ADDRESS,
+    CONF_JEROME_C3_RECEIVER,
     CONF_JIECANG_APP_PROFILE,
     CONF_KAIDI_PRODUCT_ID,
     CONF_KAIDI_ROOM_ID,
@@ -239,6 +241,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_RIZE_CLARITY_II: SideProfile(
         "Rize Clarity II", frozenset({CONF_RIZE_CLARITY_II_RECEIVER}),
     ),
+    BED_TYPE_JEROME_C3: SideProfile("Jerome's C3", frozenset({CONF_JEROME_C3_RECEIVER})),
     "easyctrl": SideProfile("EasyCtrl"),
     "cheerssleep": SideProfile("CheersSleep"),
     "askona": SideProfile("Askona model", variant_owned=True),
