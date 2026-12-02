@@ -651,6 +651,8 @@ BED_TYPE_COMFORTBASE_A118: Final = "comfortbase_a118"
 CONF_COMFORTBASE_A118_RECEIVER: Final = "comfortbase_a118_receiver"
 BED_TYPE_LEVA: Final = "leva"
 BED_TYPE_HASTENS: Final = "hastens"
+BED_TYPE_HILDING_ANDERS: Final = "hilding_anders"
+CONF_HILDING_ANDERS_RECEIVER_ADDRESS: Final = "hilding_anders_receiver_address"
 CONF_RIZE_CONTEMPO_III_RECEIVER: Final = "rize_contempo_iii_receiver"
 CONF_RIZE_CLARITY_II_RECEIVER: Final = "rize_clarity_ii_receiver"
 CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
@@ -994,6 +996,7 @@ SUPPORTED_BED_TYPES: Final = [
     *ORTHO_APP_BED_TYPES,
     BED_TYPE_LEVA,
     BED_TYPE_HASTENS,
+    BED_TYPE_HILDING_ANDERS,
     BED_TYPE_LANGJUE,
     BED_TYPE_LINX,
     BED_TYPE_GHOSTBED,

@@ -63,6 +63,7 @@ from .const import (
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HASTENS,
+    BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
@@ -150,6 +151,7 @@ from .const import (
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_HASTENS_RECEIVER_ADDRESS,
+    CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
     CONF_JIECANG_APP_PROFILE,
     CONF_KAIDI_PRODUCT_ID,
     CONF_KAIDI_ROOM_ID,
@@ -260,6 +262,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_HASTENS: SideProfile(
         "Hästens remote", frozenset({CONF_HASTENS_RECEIVER_ADDRESS}), variant_owned=True
+    ),
+    BED_TYPE_HILDING_ANDERS: SideProfile(
+        "HILDING ANDERS app", frozenset({CONF_HILDING_ANDERS_RECEIVER_ADDRESS})
     ),
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "roewa": SideProfile("RÖWA Fernbedienung", variant_owned=True),
