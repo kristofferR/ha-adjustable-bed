@@ -91,6 +91,7 @@ from .const import (
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HASTENS,
+    BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
@@ -214,6 +215,7 @@ from .const import (
     CONF_GMMOTOR_SIDE,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
+    CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_JENSEN_PIN,
     CONF_JIECANG_APP_LAYOUT,
@@ -369,7 +371,7 @@ from .profiles.muuegm import CHOICES as MUUEGM_CHOICES
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.myside import PROFILES as MYSIDE_PROFILES
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
-from .profiles.okin_nframe import HASTENS_LAYOUTS
+from .profiles.okin_nframe import HASTENS_LAYOUTS, hilding_anders_confirms_address
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
 from .profiles.restonic import AXES as RESTONIC_AXES
 from .profiles.restonic import BRANCH_CHOICES as RESTONIC_BRANCHES
@@ -826,6 +828,13 @@ def _emons_errors(data: Mapping[str, Any]) -> dict[str, str]:
     if not isinstance(address, str) or not emons.confirms_address(data, address):
         errors[CONF_EMONS_CONFIRMED_ADDRESS] = "emons_address_confirmation"
     return errors
+
+
+def _hilding_anders_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    address = data.get(CONF_ADDRESS)
+    if isinstance(address, str) and hilding_anders_confirms_address(data, address):
+        return {}
+    return {CONF_HILDING_ANDERS_RECEIVER_ADDRESS: "hilding_anders_address_confirmation"}
 
 
 def _address_qualified_keeson(bed_type: str, confirmation_key: str) -> SetupProfile:
@@ -4851,6 +4860,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             {} if data.get(CONF_PROTOCOL_VARIANT) in HASTENS_LAYOUTS
             else {CONF_PROTOCOL_VARIANT: "hastens_model_required"}
         ),
+    ),
+    BED_TYPE_HILDING_ANDERS: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        questions=(Question(CONF_HILDING_ANDERS_RECEIVER_ADDRESS, text=True),),
+        validate=_hilding_anders_errors,
     ),
     BED_TYPE_SHUDA: SetupProfile(
         owns={

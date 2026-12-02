@@ -1445,3 +1445,14 @@ for _route, _protocol, _reset in (("15_22_15a", "P1", "e6fe160010000800ed"), ("2
         [row["expected_bytes"].replace(" ", "") for row in _meisemobell
          if row["protocol"] == _protocol and "asset_key" in row["inputs"]] + [_reset]
     )
+
+# HILDING ANDERS 1.0 (1), signed ordinary TX literals, including neutral release.
+HILDING_ANDERS_FRAMES = {
+    "back_up": "e5fe160000000105",
+    "back_down": "e5fe160000000204",
+    "legs_up": "e5fe160000000402",
+    "legs_down": "e5fe1600000008fe",
+    "combined_down": "e5fe160000000afc",
+    "release": "e5fe160000000006",
+}
+FROZEN_FRAMES["hilding_anders"] = frozenset(HILDING_ANDERS_FRAMES.values())

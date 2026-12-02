@@ -70,6 +70,7 @@ from .const import (
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
     BED_TYPE_HASTENS,
+    BED_TYPE_HILDING_ANDERS,
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_JENSEN,
     BED_TYPE_LATTOFLEX,
@@ -119,6 +120,7 @@ from .errors import (
     BedNotConnectedError,
     ComfortBaseManagementBackendError,
     EmonsManagementBackendError,
+    HildingAndersResponseBackendError,
 )
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
@@ -737,6 +739,8 @@ class CoordinatorConnectionMixin:
             raise ConnectionError("Bluetooth disconnected before service verification")
         if self._bed_type == BED_TYPE_EMONS and client.address.upper() != self._address.upper():
             raise BedNotConnectedError("emons_receiver")
+        if self._bed_type == BED_TYPE_HILDING_ANDERS and client.address.upper() != self._address.upper():
+            raise BedNotConnectedError("hilding_anders_receiver")
         if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("duroflex_address")
         strict_iflex = self._bed_type in STRICT_IFLEX_RECEIVER_TYPES
@@ -744,7 +748,7 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[self._bed_type])
         source = client_source(client)
         check_cache_features = self._bed_type in (
-            BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_ORTHO_TITAN_10,
+            BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS, BED_TYPE_ORTHO_TITAN_10,
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
         strict = receiver is not None and receiver.strict_path
@@ -798,7 +802,7 @@ class CoordinatorConnectionMixin:
         """
         if self._last_connection_error_type in (
             BedGattAccessDeniedError.__name__, ComfortBaseManagementBackendError.__name__,
-            EmonsManagementBackendError.__name__,
+            EmonsManagementBackendError.__name__, HildingAndersResponseBackendError.__name__,
         ):
             self._last_connection_error = self._last_connection_error_type = None
         with command_frames_not_counted():
@@ -1303,6 +1307,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_EMONS,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
+                        BED_TYPE_HILDING_ANDERS,
                         BED_TYPE_JD_JINGZAO,
                         *IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
@@ -1403,7 +1408,7 @@ class CoordinatorConnectionMixin:
                         elif self._bed_type in (
                             BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
-                            BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
+                            BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_ORTHO_TITAN_10, *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                         ):

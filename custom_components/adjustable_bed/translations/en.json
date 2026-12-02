@@ -548,6 +548,7 @@
           "mline_child_mode": "Child mode",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "ergo_wellness_bed_id": "Bed ID",
@@ -622,6 +623,7 @@
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
           "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
+          "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
@@ -999,6 +1001,7 @@
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
+      "hilding_anders_receiver": "Home Assistant could not verify the selected HILDING ANDERS receiver.",
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
       "rize_clarity_ii_receiver": "Home Assistant could not verify the selected Rize Clarity II receiver.",
       "jerome_c3_receiver": "Home Assistant could not verify the selected Jerome's C3 receiver.",
@@ -1025,6 +1028,7 @@
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
       "emons_model_required": "Select the model shown in the Emons app.",
       "emons_address_confirmation": "Enter the selected Bluetooth address to confirm that the Emons app controls this bed.",
+      "hilding_anders_address_confirmation": "Enter the selected Bluetooth address to confirm that the HILDING ANDERS app controls this bed.",
       "hastens_model_required": "Select the exact receiver model shown in Hästens remote 2.0.",
       "vivasleep_profile": "Enter the exact 14-character Bluetooth name shown in VivaSleep, including uppercase HHC.",
       "ergosportive_selection": "Choose a release mode, sensor stream and controls matching your ErgoSportive bed.",
@@ -1165,6 +1169,7 @@
         "data": {
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "softide_sensors": "Sleep sensor selection",
@@ -1445,6 +1450,7 @@
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
@@ -1651,6 +1657,7 @@
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
@@ -2128,6 +2135,9 @@
       },
       "emons_cancel_preset": {
         "name": "Cancel preset"
+      },
+      "hilding_anders_lower_both": {
+        "name": "Lower head and foot"
       },
       "hestia_cancel_preset": {
         "name": "Cancel preset"
@@ -13738,6 +13748,9 @@
     "emons_advertisement": {"message": "Home Assistant needs a recent raw Bluetooth advertisement containing the Emons service. Wake the bed and use a scanner that supplies raw advertisements, such as a compatible ESPHome Bluetooth proxy."},
     "emons_management_backend": {"message": "The Home Assistant Bluetooth management backend cannot safely time Emons movement. Select a compatible ESPHome Bluetooth proxy in Bluetooth adapter settings and try again."},
     "emons_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
+    "hilding_anders_receiver": {"message": "Home Assistant needs the selected HILDING ANDERS Bluetooth address and one matching control characteristic with a single supported write mode. Close the phone app and check the receiver again."},
+    "hilding_anders_response_backend": {"message": "This HILDING ANDERS receiver requires a write mode that the selected Bluetooth route cannot use to verify release. Choose a direct Bluetooth adapter using BlueZ in Bluetooth settings."},
+    "hilding_anders_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "rize_contempo_iii_native_backend": {
       "message": "Rize Contempo III cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },
