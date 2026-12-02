@@ -106,6 +106,7 @@ from .const import (
     BED_TYPE_KEESON,
     BED_TYPE_KOMFYD,
     BED_TYPE_LANGJUE,
+    BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
@@ -220,6 +221,7 @@ from .const import (
     CONF_JIECANG_APP_TRANSPORT,
     CONF_KAIDI_ROOM_ID,
     CONF_KAIDI_SOFA_ACU_NO,
+    CONF_LATTOFLEX_RECEIVER,
     CONF_LOGICDATA_APP_FAMILY,
     CONF_LOGICDATA_APP_LAYOUT,
     CONF_LOGICDATA_APP_PROFILE,
@@ -463,6 +465,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_JUNASLEEP: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_SOMOS: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_COMFORTBASE_A118: GENERIC_FIELDS,
+    BED_TYPE_LATTOFLEX: GENERIC_FIELDS,
     BED_TYPE_COMFORTBASE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_COMFORT_ENHANCEMENTS: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ALYA: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT, CONF_HAS_MASSAGE},
@@ -3229,6 +3232,15 @@ def _simmons_blue_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return {key: layout.label for key, layout in LAYOUTS.items()}
 
 
+def _lattoflex_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.lattoflex import confirmed_receiver
+
+    address = data.get(CONF_ADDRESS)
+    if isinstance(address, str) and confirmed_receiver(data, address):
+        return {}
+    return {CONF_LATTOFLEX_RECEIVER: "lattoflex_confirm_receiver"}
+
+
 def _comfortbase_a118_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.comfortbase_a118 import MODEL_CHOICES
 
@@ -4061,6 +4073,24 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         BED_TYPE_SOMOS,
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_SOMOS)),),
         derive=_somos_settings,
+    ),
+    BED_TYPE_LATTOFLEX: _asking(
+        BED_TYPE_LATTOFLEX,
+        questions=(
+            Question(
+                CONF_LATTOFLEX_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: "Yes, Lattoflex controls this receiver"},
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        validate=_lattoflex_errors,
+        imports=("profiles.lattoflex",),
     ),
     BED_TYPE_COMFORTBASE_A118: _asking(
         BED_TYPE_COMFORTBASE_A118,

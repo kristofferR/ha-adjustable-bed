@@ -59,6 +59,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Jordan's | [Jordan's](beds/okin-nframe.md#jordans-serenity) |
 | KONFURT app | [Keeson](beds/keeson.md#konfurt), select the app layout manually; hardware unverified |
 | King Koil | [Keeson](beds/keeson.md) |
+| Lattoflex | [Lattoflex app](beds/vibradorm.md#lattoflex), [Okin OKIMAT 4 IPS/M](beds/okin-nframe.md) |
 | Leggett & Platt | [Leggett & Platt](beds/leggett-platt.md) |
 | Leon's | [L2 Motion](beds/motomotion.md#l2-motion) |
 | Limoss | [Limoss / Stawett](beds/limoss.md) |

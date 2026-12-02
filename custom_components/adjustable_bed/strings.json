@@ -196,6 +196,13 @@
           "action": "What next"
         }
       },
+      "retry_lattoflex_receiver": {
+        "title": "Check the Lattoflex receiver",
+        "description": "Wake **{name}**, close the Lattoflex app and try again. Home Assistant needs a direct Linux Bluetooth adapter using BlueZ and a reply from the selected receiver.\n\n{capabilities}",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_comfortbase_a118_receiver": {
         "title": "Check the ComfortBase receiver",
         "description": "Wake **{name}**, close ComfortBase and try again. Home Assistant checks the selected Bluetooth address and requires one FFE9 characteristic with an unambiguous write mode.\n\n{capabilities}",
@@ -498,6 +505,7 @@
           "vmatbasic_floor_level": "Saved floor brightness",
           "vmatbasic_floor_minutes": "Saved floor timer (minutes)",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
           "sleepys_elite_selector": "Control box the app lists",
@@ -576,6 +584,7 @@
           "vmatbasic_floor_level": "Optional. CBI accepts 0 to 255; XT-Box accepts 1 to 6.",
           "vmatbasic_floor_minutes": "CBI accepts 0 to 1439 minutes; XT-Box accepts 0 to 255.",
           "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
+          "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "has_massage": "Show the massage controls.",
@@ -1027,6 +1036,7 @@
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
       "comfortbase_a118_confirm_receiver": "Confirm the exact Bluetooth receiver you use in ComfortBase.",
+      "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
       "comfortbase_a118_choose_model": "Choose the model shown in ComfortBase.",
       "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
       "jd_jingzao_choose_layout": "Choose the Normal or Plus Bluetooth layout shown in the app.",
@@ -1228,6 +1238,7 @@
           "starcode_lift_entries": "Independently addressed lifts",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
           "fsm_relax_memory_names": "Memory names",
@@ -1353,6 +1364,7 @@
           "starcode_abm5_4_command_selector": "Automatic works for most beds. Choose the control box type only if the bed responds wrongly.",
           "starcode_abm5_4_transport_selector": "Automatic follows the bed's Bluetooth name. Change it only if the bed doesn't respond.",
           "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
+          "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm this receiver in Reconfigure.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
@@ -1429,6 +1441,7 @@
         "data": {
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
+          "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
@@ -1634,6 +1647,7 @@
         "data": {
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
+          "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
@@ -14511,6 +14525,21 @@
     },
     "avek_identity_required": {
       "message": "The bed has not completed its identity exchange. Reconnect before using Initial."
+    },
+    "lattoflex_selection": {
+      "message": "Reconfigure the bed and confirm the exact receiver the Lattoflex app controls."
+    },
+    "lattoflex_backend": {
+      "message": "Lattoflex needs a direct Linux Bluetooth adapter using the BlueZ D-Bus backend."
+    },
+    "lattoflex_roles": {
+      "message": "The selected receiver does not expose the Lattoflex command and notification channels."
+    },
+    "lattoflex_bed_report": {
+      "message": "The Lattoflex receiver has not returned its bed information. Wake the bed, close the Lattoflex app and reconnect."
+    },
+    "lattoflex_axis": {
+      "message": "The Lattoflex receiver did not report this actuator."
     },
     "comfortbase_a118_selection": {
       "message": "Reconfigure the bed and confirm its Bluetooth address and model in ComfortBase."

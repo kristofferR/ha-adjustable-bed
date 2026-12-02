@@ -198,7 +198,7 @@ bed has been tested on real hardware.
 | [SUTA](docs/beds/suta.md) | [SUTA Smart Home](docs/beds/suta.md), [trueMotion](docs/beds/suta.md#truemotion), [King Koil (SUTA)](docs/beds/suta.md#king-koil-suta) | SUTA |
 | [Tempur Sleeptracker-AI](docs/beds/sleeptracker.md) | [Tempur Sleeptracker-AI processor (TEMPUR-Ergo ProSmart / ProSmart Air, ActiveBreeze)](docs/beds/sleeptracker.md) | Tempur |
 | [TiMOTION AHF](docs/beds/timotion-ahf.md) | [TiMOTION AHF](docs/beds/timotion-ahf.md) | TiMOTION |
-| [Vibradorm](docs/beds/vibradorm.md) | [Vibradorm remotes](docs/beds/vibradorm.md), [VMAT](docs/beds/vibradorm.md#vmat), [Froli Control](docs/beds/vibradorm.md#froli-control), [Caresse Diamant and Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister), [V-MAT Basic (CBI / XT-Box)](docs/beds/vibradorm.md#v-mat-basic) | Vibradorm, Caresse, Werkmeister |
+| [Vibradorm](docs/beds/vibradorm.md) | [Vibradorm remotes](docs/beds/vibradorm.md), [VMAT](docs/beds/vibradorm.md#vmat), [Froli Control](docs/beds/vibradorm.md#froli-control), [Caresse Diamant and Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister), [V-MAT Basic (CBI / XT-Box)](docs/beds/vibradorm.md#v-mat-basic), [Lattoflex app](docs/beds/vibradorm.md#lattoflex) (hardware unverified) | Vibradorm, Caresse, Werkmeister, Lattoflex |
 
 When setup asks for an app, model or remote, choose the one supplied with your
 bed. A family groups apps that setup asks about together; their commands are
