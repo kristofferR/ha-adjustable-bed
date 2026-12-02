@@ -55,6 +55,7 @@
           "transport_all_busy": "No free Bluetooth connections",
           "transport_actual": "Connected over",
           "transport_actual_differs": "Path differed from the prediction",
+          "ergoguest_receiver": "ErgoGuest receiver compatibility",
           "report_misidentified": "Report a misidentified device",
           "read_positions": "Read bed position",
           "connection_mode": "Bluetooth connection",
