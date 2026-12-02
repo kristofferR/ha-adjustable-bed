@@ -194,6 +194,7 @@ from .const import (
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
     BED_TYPE_EASYCTRL,
     BED_TYPE_ELECTROBED,
@@ -506,6 +507,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_CALMA,
         *VERIFIED_A8RM_APPS,
         BED_TYPE_MPE_V2,
+        BED_TYPE_DUROFLEX_WAVE,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
      BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
      BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_VINDO, BED_TYPE_AMBIENT, "silksnow", BED_TYPE_MOTIONFLEX}
@@ -2546,6 +2548,7 @@ class CapabilityReport:
     jd_jingzao_receiver_valid: bool = False
     jd_jingzao_error: str | None = None
     mpe_v2_receiver_valid: bool | None = None
+    duroflex_receiver_valid: bool | None = None
     easy_rest_receiver_valid: bool = False
     ambient_transport_valid: bool | None = None
     vindo_transport_valid: bool | None = None
@@ -2890,9 +2893,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
-            BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED, BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS,
-            BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
-            BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
+            BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
+            BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
+            BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
+            *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
             return True
@@ -6982,7 +6986,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
-                *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_JD_JINGZAO,
+                *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_DUROFLEX_WAVE,
+                BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS,
             )
         ) or (
@@ -7183,6 +7188,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MPE_V2
                 and report.mpe_v2_receiver_valid is not True
+            )
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DUROFLEX_WAVE
+                and report.duroflex_receiver_valid is not True
             )
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST
@@ -7414,7 +7423,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         receiver = QUALIFIED_KEESON_RECEIVERS.get(bed_type or "")
         must_release_client = (
             migration_check is not None or a8rm_app is not None or is_jingzao
-            or receiver is not None or bed_type in (BED_TYPE_EASY_REST, BED_TYPE_MPE_V2)
+            or receiver is not None
+            or bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_MPE_V2)
         )
         if is_jingzao:
             await async_import_modules(self.hass, "beds.keeson.jd_jingzao")
@@ -7520,10 +7530,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         ),
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
-                            *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED, BED_TYPE_EASY_REST,
-                            BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS,
-                            BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
-                            *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
+                            *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
+                            BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
+                            BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO,
+                            BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS,
+                            *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7534,6 +7545,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     report.connected = bool(client.is_connected)
                     if a8rm_app is not None and client.address.upper() != address.upper():
                         raise BedNotConnectedError(a8rm_app.receiver_error)
+                    if bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != address.casefold():
+                        report.error = str(BedNotConnectedError("duroflex_address"))
+                        report.duroflex_receiver_valid = False
+                        return report
                     # Record the real path straight after the connect, before
                     # anything else can fail: it is the only moment the routed
                     # source is known for *this* attempt.
@@ -7574,8 +7589,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             client_tracker(client)
                         require_fresh_proxy_reconnect(client, previous, proxy_source)
                     if bed_type in (
-                        *VERIFIED_A8RM_APPS, BED_TYPE_EASY_REST, BED_TYPE_HASTENS,
-                        BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS,
+                        *VERIFIED_A8RM_APPS, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
+                        BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA,
+                        BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS,
                     ) and (
                         client_uses_esphome_proxy(client) or is_esphome_proxy_path(report.actual_path)
                     ):
@@ -7638,6 +7654,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         return report
                     services_discovered = await discover_services(client, address)
+                    if bed_type == BED_TYPE_DUROFLEX_WAVE:
+                        await async_import_modules(self.hass, "beds.jiecang.duroflex")
+                        from .beds.jiecang.duroflex import select_receiver
+
+                        try:
+                            select_receiver(client, address, protocol_variant)
+                        except BedNotConnectedError as error:
+                            report.error = str(error)
+                            report.duroflex_receiver_valid = False
+                        else:
+                            report.duroflex_receiver_valid = True
+                            report.writable_count = 1
+                        return report
                     if bed_type == BED_TYPE_MPE_V2:
                         await async_import_modules(self.hass, "beds.ai_bed.mpe_v2")
                         from .beds.ai_bed.mpe_v2 import select_receiver
@@ -8041,7 +8070,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.easy_rest_receiver_valid = False
                 report.connected = False
             if migration_check is not None or bed_type in (
-                BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
+                BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
                 *QUALIFIED_KEESON_RECEIVERS, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
             ):
@@ -8157,7 +8186,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(await line("check_transport_missing"))
         if report.ortho_falcon_transport_valid is False and report.error:
             lines.append(f"❌ {report.error}")
-        if report.mpe_v2_receiver_valid is False and report.error:
+        if (
+            report.mpe_v2_receiver_valid is False or report.duroflex_receiver_valid is False
+        ) and report.error:
             lines.append(f"❌ {report.error}")
         if report.truemotion_transport_valid is False:
             lines.append(await line("check_truemotion_transport_missing"))
@@ -8369,6 +8400,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MPE_V2
             and (report.mpe_v2_receiver_valid is not True or not report.connected)
         )
+        duroflex_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DUROFLEX_WAVE
+            and (report.duroflex_receiver_valid is not True or not report.connected)
+        )
         beyosa_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEYOSA
             and (result is None or not result.succeeded)
@@ -8387,8 +8422,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         )
         transport_mismatch = (
             beyosa_unverified or easy_rest_unverified or a8rm_unverified
-            or jingzao_unverified or qualified_keeson_unverified or ergo_wellness_unverified
-            or movita_unverified or mpe_v2_unverified
+            or duroflex_unverified or jingzao_unverified or qualified_keeson_unverified
+            or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified
         ) or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,

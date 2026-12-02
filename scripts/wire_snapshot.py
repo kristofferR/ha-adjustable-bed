@@ -358,6 +358,10 @@ def plan_commands(controller: Any) -> list[Command]:
     comparable; everything after it only adds coverage.
     """
     slots = max(int(_value(controller, "memory_slot_count", 0) or 0), 1)
+    save = (
+        "program_memory_confirmed" if controller.memory_programming_requires_confirmation
+        else "program_memory"
+    )
     specs: tuple[Any, ...] = ()
     if _flag(controller, "supports_motor_control") and not _flag(
         controller, "has_discrete_motor_control"
@@ -380,7 +384,7 @@ def plan_commands(controller: Any) -> list[Command]:
     plan.append(
         Command(
             "memory_program_1",
-            _method("program_memory", 1),
+            _method(save, 1),
             _flag(controller, "supports_memory_programming"),
         )
     )
@@ -392,7 +396,7 @@ def plan_commands(controller: Any) -> list[Command]:
         plan.append(
             Command(
                 f"memory_program_{slot}",
-                _method("program_memory", slot),
+                _method(save, slot),
                 _flag(controller, "supports_memory_programming") and (
                     controller._coordinator.bed_type != "ar_connect" or controller.is_memory_slot_programmable(slot)
                 ),
@@ -420,7 +424,7 @@ def plan_commands(controller: Any) -> list[Command]:
     done = {c.name for c in plan} | {
         f"move_{m}_{a}" for m in MOTORS for a in ("up", "down", "stop")
     }
-    done |= {"preset_memory", "program_memory"}
+    done |= {"preset_memory", "program_memory", "program_memory_confirmed"}
     late_clock = type(controller).__name__ in LATE_CLOCK_SYNC
     if late_clock:
         done.add("sync_clock")
@@ -1898,6 +1902,12 @@ def default_scenario(bed_type: str) -> Scenario:
             layout_id="dreamsense:gatt:1",
             replies={"write:6e0a000179": "6e0e00037f"},
         )
+    if bed_type == "duroflex_wave":
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="standard_2",
+            layout_id="duroflex_wave:g1",
+            replies={"write:f1f1000150517e": "f2f20f00000000"},
+        )
     if bed_type == "dreamotion_smart":
         return Scenario(id=bed_type, bed_type=bed_type, replies={
             "write:f1f14302a200": "f2f24302a101e77e",
@@ -3148,6 +3158,9 @@ def build_scenarios() -> list[Scenario]:
         for layout in ("b1", "b2", "c1", "d1")
     )
     scenarios.extend(Scenario(id=f"ai_bed:{route}", bed_type="ai_bed", protocol_variant=route, layout_id=f"ai_bed:{route}") for route in ("limos", "hj001", "qrrm"))
+    scenarios.append(dataclasses.replace(
+        default_scenario("duroflex_wave"), id="duroflex_wave:g3", layout_id="duroflex_wave:g3",
+    ))
     jingzao = default_scenario("jd_jingzao")
     scenarios.append(dataclasses.replace(
         jingzao, id="jd_jingzao:plus", layout_id="jd_jingzao",
@@ -3599,7 +3612,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
             return
-        if controller._coordinator.bed_type in {"beyosa", "jd_jingzao", "calma", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
+        if controller._coordinator.bed_type in {"beyosa", "duroflex_wave", "jd_jingzao", "calma", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit"}:
