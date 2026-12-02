@@ -63,6 +63,7 @@ from .const import (
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
+    BED_TYPE_EMONS,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GARDAFLEX,
@@ -110,7 +111,7 @@ from .detection import (
     refine_qrrm_protocol_from_device_info,
 )
 from .diagnostic_payloads import new_connection_attempt_details
-from .errors import BedGattAccessDeniedError, BedNotConnectedError
+from .errors import BedGattAccessDeniedError, BedNotConnectedError, EmonsManagementBackendError
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
@@ -725,13 +726,15 @@ class CoordinatorConnectionMixin:
         client = self._client
         if client is None or not client.is_connected:
             raise ConnectionError("Bluetooth disconnected before service verification")
+        if self._bed_type == BED_TYPE_EMONS and client.address.upper() != self._address.upper():
+            raise BedNotConnectedError("emons_receiver")
         if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("duroflex_address")
         source = client_source(client)
-        beyosa = self._bed_type == BED_TYPE_BEYOSA
-        path_source = source or (planned_source if beyosa else None)
+        check_cache_features = self._bed_type in (BED_TYPE_BEYOSA, BED_TYPE_EMONS)
+        path_source = source or (planned_source if check_cache_features else None)
         path = async_path_for_source(self.hass, path_source) if path_source else None
-        if beyosa:
+        if check_cache_features:
             source = await async_prepare_fresh_proxy_gatt(client, path)
             if source is None:
                 return
@@ -746,7 +749,7 @@ class CoordinatorConnectionMixin:
         # callback cannot end command leases or start an automatic reconnect.
         await client.disconnect()
         if client.is_connected:
-            if beyosa:
+            if check_cache_features:
                 raise BedNotConnectedError("fresh_gatt_proxy_cache")
             raise ConnectionError("Could not release the Bluetooth proxy connection")
         self._client = refreshed = await establish_connection(
@@ -759,7 +762,7 @@ class CoordinatorConnectionMixin:
             ble_device_callback=ble_device_callback,
             use_services_cache=False,
         )
-        if beyosa or self._bed_type == BED_TYPE_GARDAFLEX:
+        if check_cache_features or self._bed_type == BED_TYPE_GARDAFLEX:
             require_fresh_proxy_reconnect(refreshed, client, source)
         elif (
             not refreshed.is_connected
@@ -775,7 +778,9 @@ class CoordinatorConnectionMixin:
         link's notify setup, handshakes and session opens would otherwise count
         as the command having reached the bed.
         """
-        if self._last_connection_error_type == BedGattAccessDeniedError.__name__:
+        if self._last_connection_error_type in (
+            BedGattAccessDeniedError.__name__, EmonsManagementBackendError.__name__,
+        ):
             self._last_connection_error = self._last_connection_error_type = None
         with command_frames_not_counted():
             return await self._async_connect_link_locked(reset_timer)
@@ -1274,6 +1279,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_DANDY_HOME,
                         BED_TYPE_EASY_REST,
+                        BED_TYPE_EMONS,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
                         BED_TYPE_JD_JINGZAO,
@@ -1341,6 +1347,7 @@ class CoordinatorConnectionMixin:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif self._bed_type in (
                             BED_TYPE_BEYOSA, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
+                            BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_RIZE_CONTEMPO_III, *QUALIFIED_KEESON_RECEIVERS,
                         ):
