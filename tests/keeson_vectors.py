@@ -35,6 +35,11 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
         for row in json.loads((Path(__file__).parent / "fixtures/ortho_falcon/vectors_102.json").read_text())
         if row["inputs"]["builder"] != "notification"
     ),
+    "ortho_titan": frozenset(
+        row["expected_bytes"].replace(" ", "").lower()
+        for row in json.loads((Path(__file__).parent / "fixtures/ortho_falcon/vectors_titan.json").read_text())
+        if row["direction"] == "tx"
+    ),
     "okimattmotion": frozenset(
         row["expected_bytes"].replace(" ", "")
         for row in json.loads((Path(__file__).parent / "fixtures/okimattmotion/vectors.json").read_text())

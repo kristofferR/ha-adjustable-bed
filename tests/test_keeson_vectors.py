@@ -42,6 +42,7 @@ E6_CONTROLLERS = frozenset(
         "jalon_bed",
         "ortho_falcon",
         "ortho_falcon_102",
+        "ortho_titan",
         "malouf_legacy_okin",
         "sleepys_box15",
         "scott_living",
@@ -57,7 +58,9 @@ E6_CONTROLLERS = frozenset(
     }
 )
 # Their full command plans are captured by the wire snapshot.
-_SNAPSHOT_CENSUS = frozenset({"bf", "cherish", "comfort_enhancements", "ortho_falcon", "ortho_falcon_102"})
+_SNAPSHOT_CENSUS = frozenset({
+    "bf", "cherish", "comfort_enhancements", "ortho_falcon", "ortho_falcon_102", "ortho_titan",
+})
 _SNAPSHOT = Path(__file__).parent / "fixtures" / "wire_snapshot.json"
 APP_REPORTED = frozenset(
     {

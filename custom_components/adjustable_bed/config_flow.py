@@ -242,8 +242,6 @@ from .const import (
     BED_TYPE_OKIN_ORE,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
-    BED_TYPE_ORTHO_FALCON,
-    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_REMACRO,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
@@ -349,6 +347,7 @@ from .const import (
     OKIN_BEDDING_APP_BED_TYPES,
     OKIN_CST_THREE_MOTOR_VARIANTS,
     OKIN_DOT_FURNIMOVE_VARIANTS,
+    ORTHO_APP_BED_TYPES,
     PAIR_MODE_SEPARATE_ADDRESS,
     PAIR_MODE_SINGLE_ADDRESS,
     PAIR_SIDES,
@@ -489,8 +488,7 @@ _EXPLICIT_APP_HINTS = frozenset(
     {
         "ar_connect",
         BED_TYPE_AMINACH_BASIC,
-        BED_TYPE_ORTHO_FALCON,
-        BED_TYPE_ORTHO_FALCON_102,
+        *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
      BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
@@ -2771,7 +2769,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             (family for family in GUIDED_FAMILIES if bed_type in family.managed | family.asks),
             None,
         )
-        if exact or any(
+        if exact or bed_type in ORTHO_APP_BED_TYPES or any(
             bed_type in family.asks and bed_type != family.row for family in APP_FAMILIES
         ):
             return await self._async_continue_route()
@@ -2859,7 +2857,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_ELECTROBED,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
-            BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102,
+            *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
             return True
@@ -6521,10 +6519,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             connect_kwargs: dict[str, Any] = {
                 "use_services_cache": not (
                     pair_after_service_discovery
-                    or bed_type in (
-                        BED_TYPE_FURNIMOVE, BED_TYPE_MOVITA, BED_TYPE_ORTHO_FALCON,
-                        BED_TYPE_ORTHO_FALCON_102,
-                    )
+                    or bed_type in (BED_TYPE_FURNIMOVE, BED_TYPE_MOVITA, *ORTHO_APP_BED_TYPES)
                 ),
             }
             if request_bond and not pair_after_service_discovery:
@@ -6916,7 +6911,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and isinstance(address, str)
             and address.upper() in self._easyctrl_disproved_addresses
         ) or (
-            entry_data.get(CONF_BED_TYPE) in (BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102)
+            entry_data.get(CONF_BED_TYPE) in ORTHO_APP_BED_TYPES
             and isinstance(address, str)
             and address.upper() in self._ortho_falcon_disproved_addresses
         )
@@ -7319,8 +7314,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                             BED_TYPE_COMFORT_BED, BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE,
-                            BED_TYPE_MOVITA, BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102,
-                            BED_TYPE_VINDO,
+                            BED_TYPE_MOVITA, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7478,7 +7472,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.ergoguest_transport_valid = True
                             report.writable_count = 1
                         return report
-                    if bed_type in (BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102):
+                    if bed_type in ORTHO_APP_BED_TYPES:
                         await async_import_modules(self.hass, "beds.ortho_falcon.controller")
                         from .beds.ortho_falcon.controller import select_roles
                         from .errors import BedNotConnectedError
@@ -7923,7 +7917,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.easyctrl_transport_valid = False
 
         if (
-            self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102)
+            self._pending_entry.get(CONF_BED_TYPE) in ORTHO_APP_BED_TYPES
             and isinstance(address, str)
         ):
             address = address.upper()

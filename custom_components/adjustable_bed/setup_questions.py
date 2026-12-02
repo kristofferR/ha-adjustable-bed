@@ -124,8 +124,6 @@ from .const import (
     BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_UUID,
-    BED_TYPE_ORTHO_FALCON,
-    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_RESIDENT,
@@ -314,6 +312,7 @@ from .profiles import langjue as langjue_app
 from .profiles import logicdata as logicdata_profiles
 from .profiles import malouf as malouf_profiles
 from .profiles import okimattmotion as okimattmotion_app
+from .profiles import ortho_falcon as ortho_app
 from .profiles import roewa as roewa_app
 from .profiles import sleep_assist_pro as sleep_assist_pro_app
 from .profiles import sleep_assistant as sleep_assistant_app
@@ -3347,16 +3346,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             data.get(CONF_PRODUCT_TYPE, "40"), 4)},
         title=lambda _data: "OkinComfortBed Ⅱ (Jalon)",
     ),
-    **dict.fromkeys((BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102), SetupProfile(
-        owns={
-            CONF_MOTOR_COUNT: 3,
-            CONF_HAS_MASSAGE: True,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_MOTOR_PULSE_DELAY_MS: 100,
-            CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
-        },
-        derive=lambda _data: {CONF_HAS_LIGHT: True},
-    )),
+    **{
+        key: SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: profile.motor_count,
+                CONF_HAS_MASSAGE: True,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: ortho_app.REFRESH_MS,
+                CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
+            },
+            derive=lambda _data: {CONF_HAS_LIGHT: True},
+        )
+        for key, profile in ortho_app.PROFILES.items()
+    },
     **_BASE,
     "suta_king_koil": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,

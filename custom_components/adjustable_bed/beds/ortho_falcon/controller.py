@@ -1,4 +1,4 @@
-"""Ortho Falcon app controls over the Keeson codec."""
+"""Ortho Falcon and Ortho Titan controls over the Keeson codec."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
+from ...card import CARD_MASSAGE
 from ...codec import keeson as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...errors import BedNotConnectedError
@@ -67,7 +68,7 @@ def select_roles(
 
 
 class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
-    """Drive a single receiver with its fixed head, foot and lumbar layout."""
+    """Drive a single receiver using the selected app's fixed layout."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, app_key: str) -> None:
         super().__init__(coordinator)
@@ -287,24 +288,33 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
         await self._move(codec.FOOT_DOWN)
 
     async def move_lumbar_up(self) -> None:
+        if not self.has_lumbar_support:
+            return await super().move_lumbar_up()
         await self._move(codec.LUMBAR_UP)
 
     async def move_lumbar_down(self) -> None:
+        if not self.has_lumbar_support:
+            return await super().move_lumbar_down()
         await self._move(codec.LUMBAR_DOWN)
+
+    async def move_lumbar_stop(self) -> None:
+        if not self.has_lumbar_support:
+            return await super().move_lumbar_stop()
+        await self.stop_all()
 
     move_back_up = move_head_up
     move_back_down = move_head_down
     move_legs_up = move_feet_up
     move_legs_down = move_feet_down
-    move_head_stop = move_back_stop = move_feet_stop = move_legs_stop = move_lumbar_stop = stop_all
+    move_head_stop = move_back_stop = move_feet_stop = move_legs_stop = stop_all
 
     @property
     def has_lumbar_support(self) -> bool:
-        return True
+        return self.profile.lumbar
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        return (
+        axes = (
             MotorControlSpec(
                 "back",
                 "head",
@@ -320,6 +330,11 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
                 lambda ctrl: ctrl.move_feet_stop(),
                 max_angle=45,
             ),
+        )
+        if not self.has_lumbar_support:
+            return axes
+        return (
+            *axes,
             MotorControlSpec(
                 "lumbar",
                 "lumbar",
@@ -428,7 +443,7 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
 
     @property
     def supports_massage_wave_direction_control(self) -> bool:
-        return True
+        return self.profile.wave_controls
 
     @property
     def massage_mode_step_is_timer(self) -> bool:
@@ -453,10 +468,19 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
         await self._tap(app.ACCESSORIES["massage_foot_down"])
 
     async def massage_wave_next(self) -> None:
+        if not self.supports_massage_wave_direction_control:
+            return await super().massage_wave_next()
         await self._tap(app.ACCESSORIES["massage_wave_next"])
 
     async def massage_wave_previous(self) -> None:
+        if not self.supports_massage_wave_direction_control:
+            return await super().massage_wave_previous()
         await self._tap(app.ACCESSORIES["massage_wave_previous"])
+
+    async def press_wave(self) -> None:
+        if (word := self._app.wave_word) is None:
+            raise self.not_supported("massage wave")
+        await self._tap(word)
 
     @property
     def supports_clock_sync(self) -> bool:
@@ -501,7 +525,7 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return (
+        buttons = (
             ControllerButtonSpec(
                 "falcon_refresh_alarm",
                 "Refresh alarm",
@@ -510,6 +534,19 @@ class OrthoFalconController(ProfileExecution[KeesonProfile], BedController):
                 diagnostic=True,
                 entity_registry_enabled_default=False,
                 cancel_movement=False,
+            ),
+        )
+        if self._app.wave_word is None:
+            return buttons
+        return (
+            *buttons,
+            ControllerButtonSpec(
+                "massage_wave",
+                "Wave",
+                lambda ctrl: require_controller(ctrl, OrthoFalconController).press_wave(),
+                icon="mdi:waveform",
+                translation_key="massage_wave",
+                card=CARD_MASSAGE,
             ),
         )
 
