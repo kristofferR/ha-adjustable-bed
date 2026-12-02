@@ -1,0 +1,106 @@
+"""The two owner-selected DewertOkin gateway app profiles."""
+
+from dataclasses import dataclass
+from typing import Final
+
+from ..const import BED_TYPE_RUMMEL_REMOTE, BED_TYPE_SWISSFLEX
+
+WRITE_UUID: Final = "62741525-52f9-8864-b1ab-3b3a8d65950b"
+FEEDBACK_UUID: Final = "62741625-52f9-8864-b1ab-3b3a8d65950b"
+REFRESH_MS: Final = 90
+RELEASE_TICKS: Final = 11
+ARM_MASK: Final = 0x00010000
+ARM_TICKS: Final = 9
+SAVE_TICKS: Final = 5
+
+INFO_ROLES: Final = {
+    f"0000{uuid}-0000-1000-8000-00805f9b34fb": name
+    for uuid, name in (
+        ("2a29", "manufacturer"),
+        ("2a24", "model"),
+        ("2a25", "serial"),
+        ("2a27", "hardware"),
+        ("2a26", "firmware"),
+        ("2a28", "software"),
+    )
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Layout:
+    label: str
+    motors: tuple[str, ...]
+    combined: tuple[int, int]
+    slots: int
+
+
+@dataclass(frozen=True, slots=True)
+class GatewayApp:
+    name: str
+    layouts: dict[str, Layout]
+    motion_keys: dict[str, tuple[int, int]]
+    memory_keys: tuple[int, ...]
+    icon_keys: dict[int, int]
+    shortcut_no_release: int | None
+    feedback: dict[bytes, tuple[str, str]]
+    save_lock_icon: str | None = None
+
+
+SWISSFLEX: Final = GatewayApp(
+    name="swissflex",
+    layouts={
+        "81": Layout("2 motors (_75)", ("back", "legs"), (0x15, 0x2A), 4),
+        "82": Layout("3 motors (_85, head)", ("back", "legs", "head"), (0x15, 0x2A), 4),
+        "83": Layout("3 motors (_85, foot)", ("back", "legs", "feet"), (0x55, 0xAA), 4),
+        "84": Layout("4 motors (_95)", ("back", "legs", "head", "feet"), (0x55, 0xAA), 4),
+    },
+    motion_keys={"back": (0x01, 0x02), "legs": (0x04, 0x08), "head": (0x10, 0x20), "feet": (0x40, 0x80)},
+    memory_keys=(0x1000, 0x2000, 0x4000, 0x8000),
+    icon_keys={13: 0x100, 14: 0x200, 20: 0x20000, 25: 0x8000000, 130000: 0x100},
+    shortcut_no_release=130000,
+    feedback={
+        bytes.fromhex("0700020000"): ("light", "normal"),
+        bytes.fromhex("0600020000"): ("light", "red"),
+        bytes.fromhex("0710000000"): ("sync", "normal"),
+        bytes.fromhex("0610000000"): ("sync", "red"),
+        bytes.fromhex("0700000200"): ("plug", "normal"),
+        bytes.fromhex("0600000200"): ("plug", "red"),
+        bytes.fromhex("0704000000"): ("child_lock", "normal"),
+        bytes.fromhex("0604000000"): ("child_lock", "red"),
+    },
+    save_lock_icon="child_lock",
+)
+
+RUMMEL_REMOTE: Final = GatewayApp(
+    name="rummel remote",
+    layouts={
+        "typ2": Layout("2 motors", ("back", "legs"), (0x55, 0xAA), 2),
+        "typ3": Layout("3 motors (foot)", ("back", "legs", "feet"), (0x55, 0xAA), 3),
+        "typ4": Layout("4 motors", ("back", "legs", "head", "feet"), (0x55, 0xAA), 3),
+    },
+    motion_keys={"head": (0x10, 0x20), "back": (0x01, 0x02), "legs": (0x04, 0x08), "feet": (0x40, 0x80)},
+    memory_keys=(0x1000, 0x2000, 0x4000),
+    icon_keys={13: 0x100, 14: 0x200, 20: 0x20000, 25: 0x8000000},
+    shortcut_no_release=None,
+    feedback={
+        bytes.fromhex("0700020000"): ("light", "normal"),
+        bytes.fromhex("0600020000"): ("light", "red"),
+        bytes.fromhex("0710000000"): ("sync", "normal"),
+        bytes.fromhex("0610000000"): ("sync", "red"),
+        bytes.fromhex("0700000200"): ("plug", "normal"),
+        bytes.fromhex("0600000200"): ("plug", "red"),
+        bytes.fromhex("0704000000"): ("lock", "normal"),
+        bytes.fromhex("0604000000"): ("lock", "red"),
+    },
+)
+
+PROFILES: Final = {BED_TYPE_SWISSFLEX: SWISSFLEX, BED_TYPE_RUMMEL_REMOTE: RUMMEL_REMOTE}
+LAYOUT_CHOICES: Final = {
+    bed_type: {key: layout.label for key, layout in app.layouts.items()}
+    for bed_type, app in PROFILES.items()
+}
+
+
+def receiver_confirmation(bed_type: str, layout: str, address: str) -> str:
+    """Bind the owner's confirmation to the selected app, layout and peer."""
+    return f"{bed_type}:{layout}:{address.upper()}"

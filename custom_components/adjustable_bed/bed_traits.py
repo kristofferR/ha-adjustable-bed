@@ -194,6 +194,7 @@ from .const import (
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_ERGOMOTION,
     KEESON_VARIANT_SINO,
+    OKIN_GATEWAY_APP_TYPES,
     ORE_COMFORT_BED_VARIANTS,
     ORE_GATT_ROUTED_VARIANTS,
     ORTHO_APP_BED_TYPES,
@@ -549,6 +550,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "progressive_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     BED_TYPE_DREAMOTION_SMART: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, cancellation_only_stop=True),
     BED_TYPE_VINDO: replace(_NO_ANGLES, owns_device_info_reads=True),
+    **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True,
+    )),
     BED_TYPE_HASTENS: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,

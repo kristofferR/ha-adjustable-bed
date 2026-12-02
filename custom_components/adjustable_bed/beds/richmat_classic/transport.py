@@ -58,7 +58,11 @@ def select(
             raise ValueError("The app's command characteristic is not writable")
         return Transport(client, write, notify, wire)
     services = list(client.services)
-    if third_service and len(services) > 2 and services[2].uuid not in excluded_fallback_services:
+    if (
+        third_service
+        and len(services) > 2
+        and (not excluded_fallback_services or services[2].uuid not in excluded_fallback_services)
+    ):
         writes = [c for c in services[2].characteristics if set(c.properties) & {"write", "write-without-response"}]
         reads = [c for c in services[2].characteristics if set(c.properties) & {"read", "notify", "indicate"}]
         if writes and reads:
