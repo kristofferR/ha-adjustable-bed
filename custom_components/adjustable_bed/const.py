@@ -474,6 +474,8 @@ BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_JALON_BED: Final = "jalon_bed"
+BED_TYPE_ORTHO_FALCON: Final = "ortho_falcon"
+BED_TYPE_ORTHO_FALCON_102: Final = "ortho_falcon_102"
 BED_TYPE_SYMPHONY_SLEEP: Final = "symphony_sleep"
 BED_TYPE_SYMPHONY: Final = "symphony"
 BED_TYPE_ORMATEK: Final = "ormatek"
@@ -951,6 +953,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_BEDSENSE,
     BED_TYPE_BF,
     BED_TYPE_JALON_BED,
+    BED_TYPE_ORTHO_FALCON,
+    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_LEVA,
     BED_TYPE_LANGJUE,
     BED_TYPE_LINX,
@@ -3180,6 +3184,8 @@ OCTO_STAR2_PULSE_DEFAULTS: Final = (3, 50)
 # Per-bed-type motor pulse defaults based on app disassembly analysis
 # Target: ~1.0 second total motor movement duration (repeat_count = 1000ms / delay_ms)
 BED_MOTOR_PULSE_DEFAULTS: Final = {
+    BED_TYPE_ORTHO_FALCON: (10, 100),
+    BED_TYPE_ORTHO_FALCON_102: (10, 100),
     BED_TYPE_STARCODE_ABM5_4: (10, 100),
     # SleepSpa S9000AI: all transparent StarCode traffic uses the app's
     # 100 ms BLE sender cadence.

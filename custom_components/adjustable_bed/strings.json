@@ -1844,6 +1844,7 @@
   },
   "entity": {
     "button": {
+      "falcon_refresh_alarm": {"name": "Refresh alarm"},
       "release_held_control": {"name": "Release held control"},
       "tss_refresh": {"name": "Refresh bed features"},
       "softide_section_a_up": {"name": "A section up"},
@@ -5278,6 +5279,11 @@
       }
     },
     "sensor": {
+      "falcon_massage_timer": {"name": "Massage timer"},
+      "falcon_massage_wave": {"name": "Massage wave"},
+      "falcon_massage_head_level": {"name": "Head massage intensity"},
+      "falcon_massage_foot_level": {"name": "Foot massage intensity"},
+      "falcon_alarm_time": {"name": "Bed alarm time"},
       "vivasleep_alarm_strength": {
         "name": "Alarm strength"
       },
@@ -7146,6 +7152,8 @@
       }
     },
     "binary_sensor": {
+      "falcon_massage_on": {"name": "Massage running"},
+      "falcon_alarm_enabled": {"name": "Bed alarm enabled"},
       "roewa_memory_store": {"name": "Memory storage active"},
       "powersbedding_alarm_enabled": {"name": "Bed alarm enabled"},
       "berun_massage_on": {
@@ -13388,6 +13396,9 @@
     }
   },
   "exceptions": {
+    "ortho_falcon_gatt": {
+      "message": "Ortho Falcon requires a writable FFE5/FFE9 characteristic and an FFE0/FFE4 report channel."
+    },
     "ergo_wellness_bed_id": {
       "message": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name."
     },

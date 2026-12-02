@@ -2956,6 +2956,14 @@
       "local_name": "OKIN*"
     },
     {
+      "local_name": "OKI[nN]-[bB][lL][eE]*",
+      "connectable": true
+    },
+    {
+      "local_name": "OKi[nN]-[bB][lL][eE]*",
+      "connectable": true
+    },
+    {
       "local_name": "OMRM*"
     },
     {
@@ -2996,6 +3004,14 @@
     },
     {
       "local_name": "OZRM*"
+    },
+    {
+      "local_name": "OkI[nN]-[bB][lL][eE]*",
+      "connectable": true
+    },
+    {
+      "local_name": "Oki[nN]-[bB][lL][eE]*",
+      "connectable": true
     },
     {
       "local_name": "Okin*Receiver*"
@@ -4167,6 +4183,22 @@
     },
     {
       "local_name": "n32 motionbed*"
+    },
+    {
+      "local_name": "oKI[nN]-[bB][lL][eE]*",
+      "connectable": true
+    },
+    {
+      "local_name": "oKi[nN]-[bB][lL][eE]*",
+      "connectable": true
+    },
+    {
+      "local_name": "okI[nN]-[bB][lL][eE]*",
+      "connectable": true
+    },
+    {
+      "local_name": "oki[nN]-[bB][lL][eE]*",
+      "connectable": true
     },
     {
       "local_name": "okin*"
