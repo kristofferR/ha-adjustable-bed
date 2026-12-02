@@ -108,7 +108,6 @@ from .const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT,
-    BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SOLACE,
@@ -173,6 +172,7 @@ from .const import (
     PAIRLINK_ROLE_PERIPHERAL,
     RICHMAT_MH_BED_TYPES,
     RICHMAT_REMOTE_AUTO,
+    RIZE_IFLEX_RECEIVER_KEYS,
     SIDE_BOTH,
     SOLACE_VARIANT_WOOSA,
     STARCODE_GROUP_BED_TYPES,
@@ -1159,7 +1159,7 @@ class AdjustableBedCoordinator(
         if (controller := self.capability_controller) is not None:
             return controller.reconnect_for_explicit_stop is True
         return (
-            self._profile_id == "linak:tempur_relax" or self._bed_type == BED_TYPE_RIZE_CONTEMPO_III
+            self._profile_id == "linak:tempur_relax" or self._bed_type in RIZE_IFLEX_RECEIVER_KEYS
         ) and not CONTROLLER_GESTURE_RELEASE.get()
 
     @property

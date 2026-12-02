@@ -146,6 +146,7 @@ from .const import (
     BED_TYPE_RICHMAT_APP_SLEEP,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RIZE,
+    BED_TYPE_RIZE_CLARITY_II,
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
@@ -4681,6 +4682,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_RIZE_CONTEMPO_III: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 3,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+            CONF_MOTOR_PULSE_DELAY_MS: 200,
+        },
+    ),
+    BED_TYPE_RIZE_CLARITY_II: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: True,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_PROTOCOL_VARIANT: VARIANT_AUTO,

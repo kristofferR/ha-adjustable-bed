@@ -1694,10 +1694,10 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_DANDY_HOME_CONFIRMED_ADDRESS: "AA:BB:CC:DD:EE:FF"},
         )
-    if bed_type == const.BED_TYPE_RIZE_CONTEMPO_III:
+    if bed_type in const.RIZE_IFLEX_RECEIVER_KEYS:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="ifit",
-            entry_data={const.CONF_RIZE_CONTEMPO_III_RECEIVER: FakeClient.address},
+            entry_data={const.RIZE_IFLEX_RECEIVER_KEYS[bed_type]: FakeClient.address},
         )
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
@@ -3696,7 +3696,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             return
         bed_type = controller._coordinator.bed_type
-        if bed_type == "rize_contempo_iii" or bed_type in VERIFIED_APPS:
+        if bed_type in {"rize_contempo_iii", "rize_clarity_ii"} or bed_type in VERIFIED_APPS:
             from unittest.mock import patch
 
             from custom_components.adjustable_bed.bluetooth_freshness import (
@@ -3902,7 +3902,7 @@ async def _capture(
                 "writes": _collapse(recorder.background),
             }
 
-        if scenario.bed_type == "rize_contempo_iii":
+        if scenario.bed_type in {"rize_contempo_iii", "rize_clarity_ii"}:
             clock.begin_phase()
             recorder.events.clear()
             commands["disconnect"] = await _timed(
