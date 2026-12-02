@@ -231,6 +231,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
     BED_TYPE_LOGICDATA_AIR_PUMP,
+    BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -1488,6 +1489,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_JD_JINGZAO,
         BED_TYPE_COMFORTBASE_A118,
         BED_TYPE_HILDING_ANDERS,
+        BED_TYPE_MATTRESS1ST,
         BED_TYPE_LATTOFLEX,
         # The app is its variant, chosen from the bed-type list.
         BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -2563,6 +2565,8 @@ class CapabilityReport:
     octo_pin_status: OctoPinStatus | None = None
     leva_receiver_valid: bool | None = None
     hastens_receiver_valid: bool | None = None
+    mattress1st_receiver_valid: bool = False
+    mattress1st_bounded_release: bool | None = None
     okin_gateway_receiver_valid: bool = False
     iflex_verified_bed_type: str | None = None
     iflex_receiver_error: str | None = None
@@ -2942,7 +2946,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
-            BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
+            BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
@@ -3130,6 +3134,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             summary += "\n\n" + references.format(references=bullets(changes.references))
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOGUEST:
             summary += "\n\n" + await self._ergoguest_receiver_note()
+        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST:
+            result = self.operation.result
+            report = result.payload if result is not None else None
+            if isinstance(report, CapabilityReport) and report.mattress1st_bounded_release is False:
+                summary += "\n\n" + str(BedNotConnectedError("mattress1st_bounded_release_required"))
         assert self._migration is not None
         return self.async_show_form(
             step_id="migration_confirm",
@@ -6949,6 +6958,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or not result.succeeded
         ):
             return self.async_abort(reason="beyosa_verification_required")
+        if data.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST:
+            operation = self._operation
+            result = operation.result if operation is not None else None
+            report = result.payload if result is not None else None
+            if (
+                data is not self._pending_entry
+                or operation is None
+                or operation.address != data.get(CONF_ADDRESS)
+                or result is None
+                or not result.succeeded
+                or not isinstance(report, CapabilityReport)
+                or not report.mattress1st_receiver_valid
+            ):
+                return self.async_abort(reason="mattress1st_receiver")
         bed_type = data.get(CONF_BED_TYPE)
         if bed_type in IFLEX_RECEIVER_KEYS:
             key = IFLEX_RECEIVER_KEYS[bed_type]
@@ -7158,7 +7181,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_JD_JINGZAO,
-                BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_ORTHO_TITAN_10,
+                BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_ORTHO_TITAN_10,
                 *QUALIFIED_KEESON_RECEIVERS,
             )
         ) or (
@@ -7393,6 +7416,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 {"jd_jingzao_selection": self._pending_entry}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_JD_JINGZAO else {}
             ),
+            **(
+                {"mattress1st_selection": self._pending_entry}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST else {}
+            ),
         )
         if report.connected and report.lattoflex_axis_mask is not None:
             capabilities = dict(self._pending_entry.get("capabilities") or {})
@@ -7418,6 +7445,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (
                 (iflex_bed_type := self._pending_entry.get(CONF_BED_TYPE)) in IFLEX_RECEIVER_KEYS
                 and report.iflex_verified_bed_type != iflex_bed_type
+            )
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST
+                and not report.mattress1st_receiver_valid
             )
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HASTENS
@@ -7698,6 +7729,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         comfortbase_a118_selection: Mapping[str, object] | None = None,
         lattoflex_selection: Mapping[str, object] | None = None,
         emons_selection: Mapping[str, Any] | None = None,
+        mattress1st_selection: Mapping[str, Any] | None = None,
     ) -> CapabilityReport:
         """Connect once and report device information and Octo PIN acceptance.
 
@@ -7743,6 +7775,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         iflex_receiver = IFLEX_RECEIVER_KEYS.get(iflex_bed_type)
         strict_iflex = iflex_bed_type in STRICT_IFLEX_RECEIVER_TYPES
         is_hilding_anders = bed_type == BED_TYPE_HILDING_ANDERS
+        is_mattress1st = bed_type == BED_TYPE_MATTRESS1ST
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
         is_okin_gateway = bed_type in OKIN_GATEWAY_APP_TYPES
         a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
@@ -7751,6 +7784,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             migration_check is not None or a8rm_app is not None or is_jingzao or is_comfortbase_a118 or iflex_receiver
             or is_hilding_anders
             or is_lattoflex
+            or is_mattress1st
             or is_titan_10
             or receiver is not None
             or is_okin_gateway
@@ -7879,6 +7913,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         or device.address.upper() != address.upper()
                     ):
                         raise BedNotConnectedError("hilding_anders_receiver")
+                    if is_mattress1st:
+                        await async_import_modules(self.hass, "beds.reverie.mattress1st")
+                        from .beds.reverie import mattress1st
+
+                        mattress1st.require_confirmation(mattress1st_selection or {}, address)
+                        mattress1st.require_name(self.hass, address, evidence.source)
+                        if device.address.upper() != address.upper():
+                            raise BedNotConnectedError(mattress1st.RECEIVER_ERROR)
                     if is_lattoflex:
                         from .beds.vibradorm.lattoflex import (
                             require_receiver as require_lattoflex_receiver,
@@ -7901,8 +7943,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
                             BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
                             BED_TYPE_EMONS,
-                            BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO,
-                            BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *IFLEX_RECEIVER_KEYS,
+                            BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
+                            BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
                             *OKIN_GATEWAY_APP_TYPES, BED_TYPE_VINDO,
                         ),
@@ -7952,10 +7994,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError("emons_receiver")
                     if is_hilding_anders and client.address.upper() != address.upper():
                         raise BedNotConnectedError("hilding_anders_receiver")
+                    if is_mattress1st:
+                        from .beds.reverie.mattress1st import require_selected_route
+
+                        require_selected_route(client, evidence.source)
+                        if not report.connected or client.address.upper() != address.upper():
+                            raise BedNotConnectedError("mattress1st_receiver")
                     if is_titan_10 and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("ortho_titan_10_address")
                     if bed_type in (
-                        BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS, BED_TYPE_ORTHO_TITAN_10,
+                        BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS, BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10,
                     ) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
                             client, report.actual_path or (evidence.path if actual_source is None else None)
@@ -7971,6 +8019,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
                         if client_tracker is not None:
                             client_tracker(client)
+                        if is_mattress1st:
+                            from .beds.reverie.mattress1st import require_selected_route
+
+                            require_selected_route(client, proxy_source)
                         require_fresh_proxy_reconnect(client, previous, proxy_source)
                         if is_titan_10 and client.address.casefold() != address.casefold():
                             raise BedNotConnectedError("ortho_titan_10_address")
@@ -8067,6 +8119,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         return report
 
+                    if is_mattress1st:
+                        from .beds.reverie.mattress1st import (
+                            require_name,
+                            select_control,
+                            supports_bounded_release,
+                        )
+
+                        require_name(self.hass, address, client_source(client))
+                        control = select_control(client, address)
+                        report.mattress1st_bounded_release = supports_bounded_release(client, control)
+                        report.mattress1st_receiver_valid = True
+                        report.writable_count = 1
+                        return report
                     if iflex_receiver is not None:
                         from .beds.rize_contempo_iii import require_receiver, select_write_role
 
@@ -8555,7 +8620,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if bed_type == BED_TYPE_EMONS:
                 report.emons_receiver_valid = False
                 report.connected = False
-            if is_lattoflex or iflex_receiver or migration_check is not None or bed_type in (
+            if is_mattress1st:
+                report.mattress1st_receiver_valid = False
+            if is_lattoflex or iflex_receiver or is_mattress1st or migration_check is not None or bed_type in (
                 BED_TYPE_AMBIENT, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 *OKIN_GATEWAY_APP_TYPES,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
@@ -8694,6 +8761,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # cannot be this bed's controller (often the probe reached another device).
         if not report.writable_count:
             lines.append(await line("check_no_commands"))
+        if report.mattress1st_bounded_release is False:
+            lines.append(str(BedNotConnectedError("mattress1st_bounded_release_required")))
 
         if report.mattresspoint_uart_valid is False:
             lines.append(await line("check_mattresspoint_uart_missing"))
@@ -8986,6 +9055,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             bed_type in IFLEX_RECEIVER_KEYS
             and (not report.connected or report.iflex_verified_bed_type != bed_type)
         )
+        mattress1st_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST
+            and (not report.connected or not report.mattress1st_receiver_valid)
+        )
         titan_10_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ORTHO_TITAN_10
             and not self._ortho_titan_10_verified()
@@ -8995,7 +9068,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (not report.connected or not report.okin_gateway_receiver_valid)
         )
         transport_mismatch = (
-            okin_gateway_unverified or iflex_unverified or emons_unverified
+            mattress1st_unverified or okin_gateway_unverified or iflex_unverified or emons_unverified
             or beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or comfortbase_a118_unverified or dandy_home_unverified or lattoflex_unverified
             or duroflex_unverified
@@ -9135,6 +9208,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             step_id = "retry_jd_jingzao_receiver"
         elif iflex_unverified:
             step_id = f"retry_{bed_type}_receiver"
+        elif mattress1st_unverified:
+            step_id = "retry_mattress1st_receiver"
         capabilities = ""
         if report.smartrest_backend_error is not None:
             capabilities = await self._smartrest_backend_failure(report.smartrest_backend_error)
@@ -9155,6 +9230,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 capabilities = await _async_translation(
                     self.hass, "exceptions", f"{error}.message", report.error or ""
                 )
+        elif mattress1st_unverified:
+            capabilities = report.error or ""
         elif not movita_unverified or report.movita_transport_valid is False:
             capabilities = await self._format_capabilities(report)
         return self.async_show_form(
@@ -9242,6 +9319,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Retry the required ComfortBase receiver check or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_mattress1st_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry the read-only Mattress1st receiver check or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_rize_contempo_iii_receiver(

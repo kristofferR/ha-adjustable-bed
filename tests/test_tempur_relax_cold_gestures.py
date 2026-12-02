@@ -262,7 +262,8 @@ async def test_cold_automatic_favorite_uses_native_lease_and_outlives_expiry(has
     cold_receiver(c, 0xC0)
     entered = asyncio.Event()
     c.client.write_gatt_char.side_effect = lambda *_args, **_kwargs: entered.set()
-    with virtual_clock():
+    with patch('custom_components.adjustable_bed.controller_factory._import_bed_module',
+               new=AsyncMock(return_value=linak_module)), virtual_clock():
         holding = asyncio.create_task(hass.services.async_call(const.DOMAIN, 'hold_control', {
             'device_id': [device], 'control': 'memory_1', 'duration': 0.2,
             'hold_owner': 'card', 'hold_generation': 1,

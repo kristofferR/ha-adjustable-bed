@@ -4025,6 +4025,26 @@
       ]
     }
   },
+  "mattress1st": {
+    "services": {
+      "1b1d9641-b942-4da8-89cc-98e6a58fbd93": [
+        "6af87926-dc79-412e-a3e0-5f85c2d55de2"
+      ]
+    },
+    "properties": {
+      "6af87926-dc79-412e-a3e0-5f85c2d55de2": ["write"]
+    }
+  },
+  "mattress1st:without-response": {
+    "services": {
+      "1b1d9641-b942-4da8-89cc-98e6a58fbd93": [
+        "6af87926-dc79-412e-a3e0-5f85c2d55de2"
+      ]
+    },
+    "properties": {
+      "6af87926-dc79-412e-a3e0-5f85c2d55de2": ["write-without-response"]
+    }
+  },
   "reverie": {
     "services": {
       "0000ffff-0000-1000-8000-00805f9b34fb": [
