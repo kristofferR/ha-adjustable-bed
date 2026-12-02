@@ -1,0 +1,314 @@
+"""Soflier controls bound to one qualified BLE connection."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable, Coroutine
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Final, cast
+
+from homeassistant.util import dt as dt_util
+
+from ...codec import keeson as codec
+from ...command_scheduler import current_command_context, note_frame_skipped
+from ...const import (
+    CONF_SOFLIER_RECEIVER_CONFIRMED,
+    KEESON_BASE_NOTIFY_CHAR_UUID,
+    KEESON_BASE_WRITE_CHAR_UUID,
+)
+from ...errors import BedNotConnectedError
+from ...execution import HOLD_CEILING_MS, ExecutionCapabilities
+from ...profiles import soflier as app
+from ..base import BedController
+from ..cancellation import cancellable
+from ..catalog_buttons import Kind, catalog_button, unique_buttons
+from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
+
+if TYPE_CHECKING:
+    from bleak import BleakClient
+
+    from ..lifecycle import ControllerSession
+
+WRITE_TIMEOUT: Final = 3.0
+
+
+@dataclass(frozen=True, slots=True)
+class _Link:
+    client: BleakClient
+    generation: int
+    roles: app.Roles
+
+
+class _HoldExpired(Exception):
+    """The write lane opened after the last refresh could be sent."""
+
+
+def _preset_action(key: str) -> Callable[[BedController], Coroutine[object, object, None]]:
+    async def recall(controller: BedController) -> None:
+        await cast(SoflierController, controller)._preset(key)
+
+    return recall
+
+
+class SoflierController(BedController):
+    """Expose two single-axis holds and seven fixed recalls."""
+
+    _link: _Link | None = None
+
+    @property
+    def control_characteristic_uuid(self) -> str:
+        return KEESON_BASE_WRITE_CHAR_UUID
+
+    @property
+    def execution(self) -> ExecutionCapabilities:
+        return app.EXECUTION
+
+    @property
+    def diagnostic_read_exclusions(self) -> frozenset[str]:
+        return frozenset({self.control_characteristic_uuid, KEESON_BASE_NOTIFY_CHAR_UUID})
+
+    async def async_on_connect(self, session: ControllerSession) -> None:
+        self._link = None
+        client = session.client
+        if (
+            client is None
+            or not session.is_current()
+            or self._coordinator.entry.data.get(CONF_SOFLIER_RECEIVER_CONFIRMED) is not True
+        ):
+            raise BedNotConnectedError
+        roles = app.resolve_roles(client, self._coordinator.address)
+        link = self._link = _Link(client, self._coordinator.connection_generation, roles)
+        await self._write_clock(link, startup=True)
+        await asyncio.sleep(app.CLOCK_SETTLE_S)
+        self._require_current(link)
+
+    def on_disconnect(self) -> None:
+        self._link = None
+
+    def _require_current(self, link: _Link) -> None:
+        if (
+            self._link is not link
+            or self.client is not link.client
+            or not link.client.is_connected
+            or self._coordinator.connection_generation != link.generation
+        ):
+            raise BedNotConnectedError
+
+    def _connection(self) -> _Link:
+        link = self._link
+        if link is None:
+            raise BedNotConnectedError
+        self._require_current(link)
+        return link
+
+    async def _write(
+        self,
+        link: _Link,
+        data: bytes,
+        cancel: asyncio.Event,
+        *,
+        track: bool = True,
+        deadline: float | None = None,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
+        def check() -> None:
+            self._require_current(link)
+            if deadline is not None and asyncio.get_running_loop().time() >= deadline:
+                note_frame_skipped()
+                raise _HoldExpired
+
+        await self._write_gatt_with_retry(
+            link.roles.writer.uuid,
+            data,
+            cancel_event=cancel,
+            response=link.roles.response,
+            characteristic=link.roles.writer,
+            expected_client=link.client,
+            before_write=check,
+            track_command_write=track,
+            settle_write=True,
+            write_timeout=WRITE_TIMEOUT,
+            on_submit=on_submit,
+        )
+
+    async def write_command(
+        self,
+        command: bytes,
+        repeat_count: int = 1,
+        repeat_delay_ms: int = app.REFRESH_MS,
+        cancel_event: asyncio.Event | None = None,
+    ) -> None:
+        if repeat_count != 1:
+            raise self.not_supported("unscoped repeated writes")
+        await self._write(
+            self._connection(), command, cancel_event or self._coordinator.cancel_command
+        )
+
+    @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        return tuple(
+            replace(
+                spec,
+                hold=ControllerMotorHoldSpec(
+                    f"{spec.key}_up", f"{spec.key}_down", stop_scope="side",
+                    press_hold_ms=None, timed_move=False,
+                ),
+            )
+            for spec in super().motor_control_specs
+            if spec.key in {"back", "legs"}
+        )
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        return tuple(app.MOVES)
+
+    def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
+        raise self.not_supported("timed movement")
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        if control not in app.MOVES:
+            raise self.not_supported(control)
+        await self._hold(control, self.leased_hold_ms(duration_ms))
+
+    async def _hold(self, control: str, duration_ms: int) -> None:
+        cancel = self._coordinator.cancel_command
+        if cancel.is_set():
+            note_frame_skipped()
+            return
+        link = self._connection()
+        context = current_command_context()
+        data = codec.frame(app.MOVES[control])
+        loop = asyncio.get_running_loop()
+        duration_ms = min(duration_ms, HOLD_CEILING_MS)
+        deadline = loop.time() + duration_ms / 1000
+        next_tick = loop.time()
+        submitted = False
+
+        def mark_submitted() -> None:
+            nonlocal next_tick, submitted
+            # Time spent waiting for the wire lane must not shorten the refresh interval.
+            next_tick = loop.time() + app.REFRESH_MS / 1000
+            submitted = True
+
+        async def refresh() -> None:
+            for _ in range(0, duration_ms, app.REFRESH_MS):
+                await self._write(link, data, cancel, deadline=deadline, on_submit=mark_submitted)
+                await asyncio.sleep(max(0, min(deadline, next_tick) - loop.time()))
+
+        async def release() -> None:
+            if not submitted:
+                return
+            try:
+                self._require_current(link)
+                await self._write(link, codec.frame(codec.RELEASE), asyncio.Event(), track=False)
+            except Exception as err:
+                if context is not None:
+                    context.hold_cleanup_error = err
+                raise
+            if context is not None:
+                context.cleanup_stop_sent = True
+
+        async with self.releasing(release):
+            timeout = asyncio.timeout_at(deadline)
+            try:
+                async with timeout:
+                    await cancellable(refresh(), cancel)
+            except _HoldExpired:
+                return
+            except TimeoutError:
+                if not timeout.expired():
+                    raise
+            except asyncio.CancelledError:
+                task = asyncio.current_task()
+                if not cancel.is_set() or (task is not None and task.cancelling()):
+                    raise
+
+    async def move_back_up(self) -> None:
+        await self.hold_control("back_up", app.TAP_MS)
+
+    async def move_back_down(self) -> None:
+        await self.hold_control("back_down", app.TAP_MS)
+
+    async def move_legs_up(self) -> None:
+        await self.hold_control("legs_up", app.TAP_MS)
+
+    async def move_legs_down(self) -> None:
+        await self.hold_control("legs_down", app.TAP_MS)
+
+    move_head_up = move_back_up
+    move_head_down = move_back_down
+    move_feet_up = move_legs_up
+    move_feet_down = move_legs_down
+
+    async def stop_all(self) -> None:
+        """The scheduler fences the hold, which owns the only release write."""
+
+    move_back_stop = stop_all
+    move_legs_stop = stop_all
+    move_head_stop = stop_all
+    move_feet_stop = stop_all
+
+    @property
+    def supports_preset_zero_g(self) -> bool:
+        return True
+
+    @property
+    def supports_preset_anti_snore(self) -> bool:
+        return True
+
+    @property
+    def supports_preset_reading(self) -> bool:
+        return True
+
+    @property
+    def supports_preset_tv(self) -> bool:
+        return True
+
+    @property
+    def replaced_standard_button_keys(self) -> frozenset[str]:
+        return frozenset(f"preset_{key}" for key in app.PRESETS)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return unique_buttons(
+            catalog_button(
+                f"preset_{key}", label, _preset_action(key), kind=Kind.PRESET,
+                invalidates_position=True,
+            )
+            for key, (_, label) in app.PRESETS.items()
+        )
+
+    async def _preset(self, key: str) -> None:
+        await self.write_command(codec.frame(app.PRESETS[key][0]))
+
+    async def preset_flat(self) -> None:
+        await self._preset("flat")
+
+    async def preset_zero_g(self) -> None:
+        await self._preset("zero_g")
+
+    async def preset_anti_snore(self) -> None:
+        await self._preset("anti_snore")
+
+    async def preset_reading(self) -> None:
+        await self._preset("reading")
+
+    async def preset_tv(self) -> None:
+        await self._preset("tv")
+
+    async def preset_memory(self, memory_num: int) -> None:
+        raise self.not_supported("memory presets")
+
+    async def program_memory(self, memory_num: int) -> None:
+        raise self.not_supported("programming memory presets")
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    async def _write_clock(self, link: _Link, *, startup: bool = False) -> None:
+        cancel = asyncio.Event() if startup else self._coordinator.cancel_command
+        await self._write(link, codec.clock(dt_util.now()), cancel, track=not startup)
+
+    async def sync_clock(self) -> None:
+        await self._write_clock(self._connection())

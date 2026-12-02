@@ -2100,6 +2100,11 @@ class AdjustableBedCoordinator(
         The callback checks the admitted session before any packet cleanup.
         """
         async with self._command_lock:
+            if (context := current_command_context()) is not None:
+                for preempted in context.preempted_contexts:
+                    if preempted.hold_cleanup_error is not None:
+                        with bluetooth_errors_translated():
+                            raise preempted.hold_cleanup_error
             await stop()
 
     def _not_connected_error(self) -> BedNotConnectedError:
