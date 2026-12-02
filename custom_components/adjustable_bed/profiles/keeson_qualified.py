@@ -10,16 +10,20 @@ from bleak.exc import BleakError
 from bluetooth_data_tools import parse_advertisement_data
 from homeassistant.components import bluetooth
 
-from ..bluetooth_freshness import async_check_advertisement
-from ..bluetooth_transport import client_source
+from ..bluetooth_freshness import async_check_advertisement, has_fresh_advertisement_timestamp
+from ..bluetooth_transport import client_source, client_uses_hci_management
 from ..const import (
     BED_TYPE_GARDAFLEX,
+    BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     CONF_GARDAFLEX_CONFIRMED_ADDRESS,
+    CONF_SMARTREST_CONFIRMED_ADDRESS,
     CONF_SOFLIER_RECEIVER_CONFIRMED,
     KEESON_BASE_NOTIFY_CHAR_UUID,
     KEESON_BASE_WRITE_CHAR_UUID,
 )
+from ..errors import SmartrestManagementBackendError
+from .smartrest import NAME_FRAGMENT
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -34,7 +38,6 @@ CLOCK_SETTLE_S: Final = 0.5
 @dataclass(frozen=True, slots=True)
 class Roles:
     writer: BleakGATTCharacteristic
-    receiver: BleakGATTCharacteristic
     response: bool
 
 
@@ -44,6 +47,10 @@ class Receiver:
     prefixes: tuple[str, ...]
     confirmation_key: str
     confirmation_matches: Callable[[object, str], bool]
+    name_fragment: str | None = None
+    notification_role: bool = True
+    strict_path: bool = False
+    bounded_writes: bool = False
 
     def is_confirmed(self, data: Mapping[str, object], address: str) -> bool:
         return self.confirmation_matches(data.get(self.confirmation_key), address)
@@ -57,13 +64,25 @@ class Receiver:
         info = bluetooth.async_last_service_info(hass, address, connectable=True)
         raw = getattr(info, "raw", None)
         # BlueZ can carry an old local name forward on a fresh RSSI-only update.
-        name = parse_advertisement_data((raw,)).local_name if isinstance(raw, bytes) else None
+        name = (parse_advertisement_data((raw,)).local_name or "") if isinstance(raw, bytes) else ""
+        if self.name_fragment is not None:
+            if (
+                info is None
+                or not info.connectable
+                or info.address.upper() != address.upper()
+                or not has_fresh_advertisement_timestamp(info)
+                or self.name_fragment not in name
+            ):
+                raise BleakError(
+                    f"{self.label} requires a fresh Bluetooth name containing {self.name_fragment}"
+                )
+            return
         if (
             info is None
             or not info.connectable
             or info.address.upper() != address.upper()
             or not async_check_advertisement(hass, address, connectable_only=True).is_fresh
-            or not (name or "").lower().startswith(self.prefixes)
+            or not name.lower().startswith(self.prefixes)
         ):
             raise BleakError(
                 f"{self.label} requires a fresh Bluetooth name starting with {' or '.join(self.prefixes)}"
@@ -83,23 +102,28 @@ class Receiver:
     def resolve_roles(self, client: BleakClient, address: str) -> Roles:
         """Resolve exact roles from a fresh table, regardless of their parent services."""
         self.require_peer(client, address)
+        if self.bounded_writes and client_uses_hci_management(client):
+            # The management ATT queue can wait or retry past command admission.
+            raise SmartrestManagementBackendError
         writers = []
-        receivers = []
+        receiver_count = 0
         for service in client.services:
             for characteristic in service.characteristics:
                 uuid = characteristic.uuid.lower()
                 if uuid == KEESON_BASE_WRITE_CHAR_UUID:
                     writers.append(characteristic)
                 elif uuid == KEESON_BASE_NOTIFY_CHAR_UUID:
-                    receivers.append(characteristic)
-        if len(writers) != 1 or len(receivers) != 1:
-            raise BleakError(f"{self.label} requires exactly one FFE9 writer and one FFE4 receiver")
+                    receiver_count += 1
+        if len(writers) != 1:
+            raise BleakError(f"{self.label} requires exactly one FFE9 characteristic")
+        if self.notification_role and receiver_count != 1:
+            raise BleakError(f"{self.label} requires exactly one FFE4 characteristic")
         writer = writers[0]
         with_response = "write" in writer.properties
         without_response = "write-without-response" in writer.properties
         if with_response == without_response:
             raise BleakError(f"{self.label} requires one unambiguous FFE9 write mode")
-        return Roles(writer, receivers[0], with_response)
+        return Roles(writer, with_response)
 
 
 def confirmed_address(answer: object, address: str) -> bool:
@@ -113,5 +137,10 @@ RECEIVERS: Final = {
     ),
     BED_TYPE_GARDAFLEX: Receiver(
         "Gardaflex", ("base-",), CONF_GARDAFLEX_CONFIRMED_ADDRESS, confirmed_address,
+        strict_path=True,
+    ),
+    BED_TYPE_SMARTREST: Receiver(
+        "Smartrest Motion Bed", (), CONF_SMARTREST_CONFIRMED_ADDRESS, confirmed_address,
+        name_fragment=NAME_FRAGMENT, notification_role=False, strict_path=True, bounded_writes=True,
     ),
 }

@@ -74,6 +74,13 @@ class ComfortBaseManagementBackendError(BedNotConnectedError):
         super().__init__("comfortbase_a118_management_backend")
 
 
+class SmartrestManagementBackendError(BedNotConnectedError):
+    """The Smartrest profile cannot fence writes from HA's management backend."""
+
+    def __init__(self) -> None:
+        super().__init__("smartrest_management_backend")
+
+
 class EmonsManagementBackendError(BedNotConnectedError):
     """Emons release timing requires a backend that can fence the write."""
 

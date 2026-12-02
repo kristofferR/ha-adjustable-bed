@@ -2361,7 +2361,8 @@ export class AdjustableBedCard extends LitElement {
       this._hold.endTap();
       return;
     }
-    if (!hasHoldLease(m, dir)) this._markCompactTarget(m, stopId);
+    const scopedRelease = (m.heldControls?.[dir] ?? m.heldControl)?.scopedRelease === true;
+    if (!scopedRelease && !hasHoldLease(m, dir)) this._markCompactTarget(m, stopId);
     this._hold.start(
       m,
       dir,
@@ -2394,7 +2395,8 @@ export class AdjustableBedCard extends LitElement {
       return;
     }
     if (this._hold.heldKey !== null) return;
-    this._markCompactTarget(m, stopId);
+    const scopedRelease = (m.heldControls?.[dir] ?? m.heldControl)?.scopedRelease === true;
+    if (!scopedRelease) this._markCompactTarget(m, stopId);
     this._hold.claimStopScope([
       ...(stopScope ?? []),
       ...(stopId ? [stopId] : []),
