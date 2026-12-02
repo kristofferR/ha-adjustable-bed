@@ -60,6 +60,7 @@ from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEYOSA,
     BED_TYPE_COMFORT_BED,
+    BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
     BED_TYPE_EMONS,
     BED_TYPE_ERGO_WELLNESS,
@@ -725,6 +726,8 @@ class CoordinatorConnectionMixin:
             raise ConnectionError("Bluetooth disconnected before service verification")
         if self._bed_type == BED_TYPE_EMONS and client.address.upper() != self._address.upper():
             raise BedNotConnectedError("emons_receiver")
+        if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("duroflex_address")
         source = client_source(client)
         check_cache_features = self._bed_type in (BED_TYPE_BEYOSA, BED_TYPE_EMONS)
         path_source = source or (planned_source if check_cache_features else None)
@@ -1278,6 +1281,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_HASTENS,
                         BED_TYPE_JD_JINGZAO,
                         BED_TYPE_MPE_V2,
+                        BED_TYPE_DUROFLEX_WAVE,
                         BED_TYPE_ORTHO_TITAN,
                     )
                     onboarding_deadline = (
@@ -1338,8 +1342,9 @@ class CoordinatorConnectionMixin:
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif self._bed_type in (
-                            BED_TYPE_BEYOSA, BED_TYPE_EASY_REST, BED_TYPE_EMONS, BED_TYPE_HASTENS,
-                            BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS,
+                            BED_TYPE_BEYOSA, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS,
+                            BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
+                            *QUALIFIED_KEESON_RECEIVERS,
                         ):
                             await self._async_refresh_proxy_gatt_client(
                                 device, ble_device_callback, adapter_result.source,

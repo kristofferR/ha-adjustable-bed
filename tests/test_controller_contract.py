@@ -238,6 +238,10 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_HASTENS:
         coordinator.entry.data[const.CONF_HASTENS_RECEIVER_ADDRESS] = coordinator.address
         variant = variant or "HE150"
+    if bed_type == const.BED_TYPE_DUROFLEX_WAVE and variant in (None, VARIANT_AUTO):
+        from custom_components.adjustable_bed.profiles.jiecang import DUROFLEX_STANDARD
+
+        variant = DUROFLEX_STANDARD
     if bed_type == const.BED_TYPE_ERGO_WELLNESS:
         coordinator.entry.data.update({
             const.CONF_ERGO_WELLNESS_BED_ID: "KSWF19S123456789",
