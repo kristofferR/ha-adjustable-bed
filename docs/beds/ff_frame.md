@@ -1,11 +1,11 @@
-# Solace, Woosa Sleep, BedSense, Motion Bed and ELECTROBED
+# Solace, Woosa Sleep, BedSense, Adjustable bed, Motion Bed and ELECTROBED
 
 **Status:** Partly tested (the Solace S4-Y layout and Woosa Sleep controls are user-confirmed, Woosa in [#606](https://github.com/kristofferR/ha-adjustable-bed/issues/606); the other profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), Bonopaws and [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt)
 
 One wire codec (`FF FF FF FF ...` frames on one FFE1 characteristic) serves the
-**Solace** routes, **Woosa Sleep**, **BedSense**, **Motion Bed**, **Sophie**,
+**Solace** routes, **Woosa Sleep**, **BedSense**, **Adjustable bed**, **Motion Bed**, **Sophie**,
 **Sealy FlexiRest** and **ELECTROBED S3-4**.
 See [Protocol codecs and app profiles](../design/protocol-codecs.md) for the architecture.
 
@@ -22,6 +22,7 @@ never switches you to that app's controls.
 - Woosa Sleep adjustable bases controlled by the Woosa Sleep app (Android and iOS)
 - BedSense app layouts: BEDSENSE-850, BEDSENSE-890, BEDSENSE-1150, BEDSENSE-1050,
   BEDSENSE-250, BEDSENSE-150, BEDSENSE-350, Resten Hi-Low and the app's Default layout
+- Adjustable bed 8.0 models in the [Adjustable bed setup](#adjustable-bed-80).
 - Motion Bed modular products: TL-B motor module, TL-A air massage, TL-W thermal
   control and the TL-Q hub
 - ELECTROBED app: S3-4 beds
@@ -38,6 +39,7 @@ so the name does not tell which app's controls your bed needs.
 | ✅ | [Sweet Night](https://play.google.com/store/apps/details?id=com.sn.dianqi) 1.0.6 | `com.sn.dianqi` | [Solace name routes](#solace-name-routes) (common) |
 | ✅ | [Woosa Sleep](https://play.google.com/store/apps/details?id=com.sn.woosa) 1.1.9 (13) | `com.sn.woosa` | [Woosa Sleep](#woosa-sleep) |
 | ✅ | [BedSense](https://play.google.com/store/apps/details?id=com.fenmenbielei.bedsense) 1.8 (18) | `com.fenmenbielei.bedsense` | [BedSense](#bedsense) |
+| ✅ | Adjustable bed 8.0 (8) | `com.wnhz.shidaodianqi` | [Adjustable bed 8.0](#adjustable-bed-80) |
 | ✅ | [Motion Bed](https://play.google.com/store/apps/details?id=com.sn.blackdianqi) 1.24 (34) | `com.sn.blackdianqi` | [Motion Bed](#motion-bed) |
 | ✅ | [ELECTROBED](https://apkpure.net/electrobed/com.sn.b4u) 1.6 (6) | `com.sn.b4u` | [ELECTROBED S3-4](#electrobed-s3-4) |
 
@@ -69,6 +71,8 @@ so the name does not tell which app's controls your bed needs.
   `woosa`) in the [Solace question](#home-assistant-setup).
 - **BedSense** (bed type `bedsense`) is an explicit choice; its layout comes from
   the Bluetooth name or a `bedsense_1` to `bedsense_9` variant.
+- **Adjustable bed 8.0** (bed type `adjustable_bed_a136`) requires explicit
+  selection of the app, the model and the confirmed Bluetooth address.
 - **Motion Bed** (bed type `motion_bed`) is an explicit choice that follows the
   app's ordered name routing.
 - **ELECTROBED app (S3-4)** (bed type `electrobed`) is an explicit choice for
@@ -131,6 +135,7 @@ release behavior](#stop-and-release-behavior).
 | Unverified | none | none |
 | Woosa Sleep | Woosa startup schedule | presets: STOP, 200 ms, preset; massage start steps 400 ms apart; after a save, each preset query 300 ms apart |
 | BedSense | read every FFE1 characteristic after 200 ms; memory queries from +2000 ms, 200 ms apart | memory refresh: +2000 ms, then 200 ms apart |
+| Adjustable bed 8.0 | subscribe, read FFE1 after 200 ms, query at +2000 ms | five memory queries, 200 ms apart |
 | ELECTROBED S3-4 | Subscribe to FFE1 when it supports notifications | tap: 1000 ms, then release |
 
 ### Woosa startup schedule
@@ -180,6 +185,7 @@ module and state.
 | Service | Write and notify | Profiles |
 |---|---|---|
 | `0000ffe0-0000-1000-8000-00805f9b34fb` (advertised, not required) | `0000ffe1-0000-1000-8000-00805f9b34fb` | Solace routes, Woosa Sleep, BedSense, Motion Bed, Sophie, and Sealy FlexiRest |
+| Any discovered service | `0000ffe1-0000-1000-8000-00805f9b34fb` (qualified read/notify; last instance writes) | Adjustable bed 8.0 |
 | Any discovered service | `0000ffe1-0000-1000-8000-00805f9b34fb` (one writable instance) | ELECTROBED S3-4 |
 <!-- /generated -->
 
@@ -467,6 +473,8 @@ trailers. Each profile section names the replies it consumes:
   `beds/woosa.py` (preset state `FF FF FF FF 03 06 00 <selector>`, program echoes,
   light, volume, alarm and Woosa massage replies).
 - **BedSense**: the ordered memory-indicator rules in `profiles/ff_frame.py`.
+- **Adjustable bed 8.0**: the shared memory and accessory indicator parser with
+  the app's additional default Q3 observation rules.
 - **Motion Bed**: the state parser in `beds/motion_bed/state.py`.
 - **ELECTROBED S3-4**: forwards raw notifications to support captures.
 
@@ -829,6 +837,162 @@ BedSense commands match the app's command table. No control sends the
 background-tap frame.
 Useful captures after release: GATT roles and properties, memory
 replies, lift hold versus click, background taps, massage and light durations.
+
+### Adjustable bed 8.0
+
+**App:** Adjustable bed 8.0 (8), `com.wnhz.shidaodianqi`
+
+**Status:** Not yet tested on a physical bed. Signed app commands and app
+indicators were verified with Bluetooth mocks.
+
+#### Setup
+
+Under **Add integration**, choose **Select by app**, then **Adjustable bed app
+(8.0, QMS / Tri-mix)**. Choose the model shown in the app and confirm the
+Bluetooth address the app controls. Wake the bed and close its app for the
+connection check. Bluetooth names and shared service advertisements do not
+select this profile.
+
+<!-- generated:ff-frame-a136-layouts -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Model | Type | Layout | Movement axes |
+|---|---|---|---|
+| QMS-NQ | 1 | `a136_1` | back, waist, back_and_leg, legs |
+| QMS-JQ-D | 2 | `a136_2` | back, waist, head, legs |
+| QMS-IQ | 4 | `a136_4` | back, hip, head, legs |
+| QMS-LQ | 5 | `a136_5` | back, hip, head, legs |
+| Tri-mix-KQ | 6 | `a136_6` | back |
+| Tri-mix-UPS | 7 | `a136_7` | back, legs |
+| Tri-mix-KQH | 8 | `a136_8` | back, rise_and_fall |
+<!-- /generated -->
+
+Home Assistant checks the chosen live address, enumerates FFE1 across
+discovered services and requires a readable and a notification-capable FFE1
+role. The final FFE1 instance must support a qualified write mode. Home
+Assistant prefers write with response and supports command-only writes through
+BlueZ and ESPHome. The native HCI management backend is unavailable for this
+profile because it can queue or retry writes after command admission ends.
+
+#### Controls
+
+- Covers follow the selected model's axes. Holding or tapping sends one
+  movement start, followed by STOP when released on the same connection.
+- TV, Zero Gravity and Sleep (shown as Anti-snore in Home Assistant) use the
+  saved slot or factory position as indicated by the app's memory rules.
+  Tri-mix-KQ and Tri-mix-KQH offer Lumbar and a saveable Flat position in place
+  of Sleep.
+- Save and clear are separate actions. M1 has Save and Clear. M2 can also
+  recall a saved position. QMS-IQ and QMS-LQ have Music position and Leg Relax
+  shortcuts.
+- Head and foot massage levels, massage frequency, the massage timer, and
+  light duration use the app's step and timer actions. Circulation is available
+  on the QMS layouts. Clear buttons in the card ask for confirmation.
+
+<!-- generated:ff-frame-a136 -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Action | Bytes (hex) | Types |
+|---|---|---|
+| back_up | `FF FF FF FF 05 00 00 00 03 97 01` | 1, 2, 4, 5, 6, 7, 8 |
+| back_down | `FF FF FF FF 05 00 00 00 04 D6 C3` | 1, 2, 4, 5, 6, 7, 8 |
+| head_up | `FF FF FF FF 05 00 00 00 01 16 C0` | 2, 4, 5 |
+| head_down | `FF FF FF FF 05 00 00 00 02 56 C1` | 2, 4, 5 |
+| waist_up | `FF FF FF FF 05 00 00 00 0D 16 C5` | 1, 2 |
+| waist_down | `FF FF FF FF 05 00 00 00 0E 56 C4` | 1, 2 |
+| hip_up | `FF FF FF FF 05 00 00 00 0D 16 C5` | 4, 5 |
+| hip_down | `FF FF FF FF 05 00 00 00 0E 56 C4` | 4, 5 |
+| legs_up | `FF FF FF FF 05 00 00 00 06 57 02` | 1, 2, 4, 5, 7 |
+| legs_down | `FF FF FF FF 05 00 00 00 07 96 C2` | 1, 2, 4, 5, 7 |
+| rise_and_fall_up | `FF FF FF FF 05 00 00 00 06 57 02` | 8 |
+| rise_and_fall_down | `FF FF FF FF 05 00 00 00 07 96 C2` | 8 |
+| back_and_leg_up | `FF FF FF FF 05 00 00 00 2B 97 1F` | 1 |
+| back_and_leg_down | `FF FF FF FF 05 00 00 00 2C D6 DD` | 1 |
+| release | `FF FF FF FF 05 00 00 00 00 D7 00` | 1, 2, 4, 5, 6, 7, 8 |
+| circulation_whole_body | `FF FF FF FF 05 00 05 00 E4 C7 4A` | 1, 2, 4, 5 |
+| circulation_back_and_leg | `FF FF FF FF 05 00 05 00 E8 C7 4F` | 1 |
+| circulation_head | `FF FF FF FF 05 00 05 00 E3 86 88` | 2, 4, 5 |
+| circulation_waist | `FF FF FF FF 05 00 05 00 E6 46 8B` | 1, 2 |
+| circulation_hip | `FF FF FF FF 05 00 05 00 E6 46 8B` | 4, 5 |
+| circulation_legs | `FF FF FF FF 05 00 05 00 E5 06 8A` | 1, 2, 4, 5 |
+| flat | `FF FF FF FF 05 00 00 00 08 D6 C6` | 1, 2, 4, 5, 7 |
+| lumbar | `FF FF FF FF 05 00 00 00 2E 57 1C` | 6, 8 |
+| music | `FF FF FF FF 05 00 00 00 28 D7 1E` | 4, 5 |
+| leg_relax | `FF FF FF FF 05 00 00 00 29 16 DE` | 4, 5 |
+| save_m1 | `FF FF FF FF 05 00 00 A0 0A 2F 07` | 1, 2, 4, 5, 6, 7, 8 |
+| clear_m1 | `FF FF FF FF 05 00 00 AF 0A 2A F7` | 1, 2, 4, 5, 6, 7, 8 |
+| save_m2 | `FF FF FF FF 05 00 00 B0 0B E3 07` | 1, 2, 4, 5, 6, 7, 8 |
+| clear_m2 | `FF FF FF FF 05 00 00 BF 0B E6 F7` | 1, 2, 4, 5, 6, 7, 8 |
+| recall_m2 | `FF FF FF FF 05 00 00 B1 0B E2 97` | 1, 2, 4, 5, 6, 7, 8 |
+| save_tv | `FF FF FF FF 05 00 00 50 05 2B 03` | 1, 2, 4, 5, 6, 7, 8 |
+| clear_tv | `FF FF FF FF 05 00 00 5F 05 2E F3` | 1, 2, 4, 5, 6, 7, 8 |
+| recall_tv | `FF FF FF FF 05 00 00 51 05 2A 93` | 1, 2, 4, 5, 6, 7, 8 |
+| builtin_tv | `FF FF FF FF 05 00 00 00 05 17 03` | 1, 2, 4, 5, 6, 7, 8 |
+| save_zero_g | `FF FF FF FF 05 00 00 90 09 7B 06` | 1, 2, 4, 5, 6, 7, 8 |
+| clear_zero_g | `FF FF FF FF 05 00 00 9F 09 7E F6` | 1, 2, 4, 5, 6, 7, 8 |
+| recall_zero_g | `FF FF FF FF 05 00 00 91 09 7A 96` | 1, 2, 4, 5, 6, 7, 8 |
+| builtin_zero_g | `FF FF FF FF 05 00 00 00 09 17 06` | 1, 2, 4, 5, 6, 7, 8 |
+| save_anti_snore | `FF FF FF FF 05 00 00 F0 0F D3 04` | 1, 2, 4, 5, 7 |
+| clear_anti_snore | `FF FF FF FF 05 00 00 FF 0F D6 F4` | 1, 2, 4, 5, 7 |
+| recall_anti_snore | `FF FF FF FF 05 00 00 F1 0F D2 94` | 1, 2, 4, 5, 7 |
+| builtin_anti_snore | `FF FF FF FF 05 00 00 00 0F 97 04` | 1, 2, 4, 5, 7 |
+| save_flat | `FF FF FF FF 05 00 00 F0 0F D3 04` | 6, 8 |
+| recall_flat | `FF FF FF FF 05 00 00 F1 0F D2 94` | 6, 8 |
+| massage_head_up | `FF FF FF FF 05 00 00 00 10 D6 CC` | 1, 2, 4, 5, 6, 7, 8 |
+| massage_head_down | `FF FF FF FF 05 00 00 00 11 17 0C` | 1, 2, 4, 5, 6, 7, 8 |
+| massage_foot_up | `FF FF FF FF 05 00 00 00 12 57 0D` | 1, 2, 4, 5, 6, 7, 8 |
+| massage_foot_down | `FF FF FF FF 05 00 00 00 13 96 CD` | 1, 2, 4, 5, 6, 7, 8 |
+| massage_wave_up | `FF FF FF FF 05 00 00 00 14 D7 0F` | 1, 2, 4, 5, 6, 7, 8 |
+| massage_wave_down | `FF FF FF FF 05 00 00 00 15 16 CF` | 1, 2, 4, 5, 6, 7, 8 |
+| massage_timer_10 | `FF FF FF FF 05 00 00 00 16 56 CE` | 1, 2, 4, 5, 6, 7, 8 |
+| massage_timer_20 | `FF FF FF FF 05 00 00 00 17 97 0E` | 1, 2, 4, 5, 6, 7, 8 |
+| massage_timer_30 | `FF FF FF FF 05 00 00 00 18 D7 0A` | 1, 2, 4, 5, 6, 7, 8 |
+| massage_timer_cancel | `FF FF FF FF 05 00 00 00 1C D6 C9` | 1, 2, 4, 5, 6, 7, 8 |
+| light_10_min | `FF FF FF FF 05 00 00 00 19 16 CA` | 1, 2, 4, 5, 6, 7, 8 |
+| light_8_h | `FF FF FF FF 05 00 00 00 1A 56 CB` | 1, 2, 4, 5, 6, 7, 8 |
+| light_10_h | `FF FF FF FF 05 00 00 00 1B 97 0B` | 1, 2, 4, 5, 6, 7, 8 |
+| query_default_3 | `FF FF FF FF 03 00 16 00 09 7E C2` | 1, 2, 4, 5 |
+| query_default_4 | `FF FF FF FF 03 00 1F 00 09 AE C0` | 1, 2, 4, 5 |
+| query_default_1 | `FF FF FF FF 03 00 28 00 09 1F 0E` | 1, 2, 4, 5 |
+| query_default_2 | `FF FF FF FF 03 00 31 00 09 CE C9` | 1, 2, 4, 5 |
+| query_default_5 | `FF FF FF FF 03 00 3A 00 09 BF 0B` | 1, 2, 4, 5 |
+| query_68_3 | `FF FF FF FF 03 00 14 00 03 5F 05` | 6, 8 |
+| query_68_4 | `FF FF FF FF 03 00 1C 00 03 DE C7` | 6, 8 |
+| query_68_1 | `FF FF FF FF 03 00 24 00 03 5F 0A` | 6, 8 |
+| query_68_2 | `FF FF FF FF 03 00 2C 00 03 DE C8` | 6, 8 |
+| query_68_5 | `FF FF FF FF 03 00 3A 00 09 BF 0B` | 6, 8 |
+| query_7_3 | `FF FF FF FF 03 00 18 00 03 9F 06` | 7 |
+| query_7_4 | `FF FF FF FF 03 00 20 00 03 1E CB` | 7 |
+| query_7_1 | `FF FF FF FF 03 00 28 00 03 9F 09` | 7 |
+| query_7_2 | `FF FF FF FF 03 00 30 00 03 1F 0E` | 7 |
+| query_7_5 | `FF FF FF FF 03 00 38 00 03 9E CC` | 7 |
+
+Signed panel background click: ``FF FF FF FF 05 00 00 00 00 D8 14``. Its physical
+effect is unknown, so there is no Home Assistant action for it.
+<!-- /generated -->
+
+#### Timing
+
+See [Timing](#timing) and [Queries](#queries) for the default, KQ/KQH and UPS
+memory schedules. Setup itself checks roles before enabling any command.
+After a link is lost, an interrupted movement's start and release stay
+bound to the original link.
+
+#### Notifications
+
+The app's memory flags and circulation indicators use the same parser for
+reads, notifications and successful local submissions. The state source is
+recorded as `read`, `notification`, `local_write` or `restored_app_state`.
+These are app indicators. Physical positions, measured massage intensity
+and receiver-confirmed preset storage are unverified. Massage display bars
+are available in diagnostics.
+
+#### Evidence
+
+The signed Android artifact establishes the seven models, fixed frames and
+observer grammar. The app assigns an M1 recall value locally without
+submitting it. The Android stack's ATT write mode and the bed's physical
+response still need a receiver-side capture.
 
 ### Motion Bed
 
@@ -1417,6 +1581,8 @@ parts of the bed move for Lift.
 - Solace MotionFlex, HomeKobo and Sweet Night: based on their apps.
 - Woosa Sleep: based on Woosa Sleep 1.1.9 (`com.sn.woosa`), [#606](https://github.com/kristofferR/ha-adjustable-bed/issues/606).
 - BedSense: based on BedSense 1.8 (`com.fenmenbielei.bedsense`).
+- Adjustable bed: based on the signed Adjustable bed 8.0 (8) APK
+  (`com.wnhz.shidaodianqi`).
 - Sophie: based on Sophie 1.0.6 (`com.sddq.sophienew`).
 - Motion Bed: based on Motion Bed 1.24 (`com.sn.blackdianqi`).
 - ELECTROBED S3-4: based on ELECTROBED 1.6 (`com.sn.b4u`).

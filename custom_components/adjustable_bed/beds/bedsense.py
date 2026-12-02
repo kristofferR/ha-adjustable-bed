@@ -7,7 +7,7 @@ Memory flags and massage bars reproduce app indicators, not measured positions.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
 
@@ -27,6 +27,7 @@ from ..profiles.ff_frame import BEDSENSE, BedSenseProfile, bedsense_layout
 from ..state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES
 from .base import BedController, ProfileExecution
 from .builder import BuildContext
+from .cancellation import settled
 from .catalog_buttons import Kind, catalog_button, unique_buttons
 from .entity_specs import (
     ControllerButtonSpec,
@@ -120,10 +121,6 @@ _BUTTON_NAMES = {
 }
 
 
-def _button_name(key: str) -> str:
-    return _BUTTON_NAMES.get(key) or ACTIONS[key].label
-
-
 class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
     """One GATT target, with explicit app-labelled controls for nine layouts."""
 
@@ -138,21 +135,29 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
         session: BedSenseSession | None = None,
     ) -> None:
         super().__init__(coordinator)
-        if variant == "auto":
-            if is_mac_like_name(device_name):
-                stored = coordinator.entry.data.get(CONF_BLE_DEVICE_NAME)
-                device_name = stored if isinstance(stored, str) else None
-            self.layout = bedsense_layout(device_name)
-        elif variant.startswith("bedsense_") and variant[9:] in {str(i) for i in LAYOUTS}:
-            self.layout = int(variant[9:])
-        else:
-            raise ValueError(f"Unknown BedSense layout: {variant}")
+        self.layout = self._select_layout(variant, device_name)
         self._subscribed: list[BleakGATTCharacteristic] = []
         self._session = session if session is not None else BedSenseSession()
         self._saved = self._session.saved
         self._n = 0
         self._state = self._session.state
         self._counts = self._session.counts
+
+    def _select_layout(self, variant: str, device_name: str | None) -> int:
+        if variant == "auto":
+            if is_mac_like_name(device_name):
+                stored = self._coordinator.entry.data.get(CONF_BLE_DEVICE_NAME)
+                device_name = stored if isinstance(stored, str) else None
+            return bedsense_layout(device_name)
+        if variant.startswith("bedsense_") and variant[9:] in {str(i) for i in LAYOUTS}:
+            return int(variant[9:])
+        raise ValueError(f"Unknown BedSense layout: {variant}")
+
+    def _key(self, suffix: str) -> str:
+        return f"{self.profile.key}_{suffix}"
+
+    def _button_name(self, key: str) -> str:
+        return _BUTTON_NAMES.get(key) or self.profile.actions[key].label
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -214,13 +219,13 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
         return tuple(
             MotorControlSpec(
                 axis,
-                f"bedsense_{axis}",
+                self._key(axis),
                 _action(f"{axis}_up"),
                 _action(f"{axis}_down"),
                 lambda c: c.stop_all(),
                 scheduler_resource="*",
             )
-            for axis in LAYOUTS[self.layout]
+            for axis in self.profile.layouts[self.layout]
         )
 
     @property
@@ -229,7 +234,7 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
         # entities; the timer buttons are the massage and light timer selects.
         keys = [
             k
-            for k, a in ACTIONS.items()
+            for k, a in self.profile.actions.items()
             if self.layout in a.variants
             and (
                 k.startswith(("circulation_", "clear_", "massage_", "light_"))
@@ -241,8 +246,8 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
         for key in keys:
             specs.append(
                 catalog_button(
-                    f"bedsense_{key}",
-                    _button_name(key),
+                    self._key(key),
+                    self._button_name(key),
                     _action(key),
                     kind=Kind.MASSAGE
                     if key.startswith(("massage_", "circulation_"))
@@ -263,11 +268,11 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
         return tuple(
             ControllerStateBinarySensorSpec(
-                f"bedsense_m{i}_saved",
-                f"bedsense_m{i}_saved",
-                _state_key(f"bedsense_m{i}_saved"),
+                self._key(f"m{i}_saved"),
+                self._key(f"m{i}_saved"),
+                _state_key(self._key(f"m{i}_saved")),
                 "mdi:content-save",
-                attribute_keys=(_state_key("bedsense_state_source"),),
+                attribute_keys=(_state_key(self._key("state_source")),),
                 entity_registry_enabled_default=False,
             )
             for i in range(1, 6)
@@ -277,11 +282,11 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         return tuple(
             ControllerStateSensorSpec(
-                f"bedsense_{key}",
-                f"bedsense_{key}",
-                _state_key(f"bedsense_{key}"),
+                self._key(key),
+                self._key(key),
+                _state_key(self._key(key)),
                 "mdi:vibrate" if key in _SENSOR_CARDS else "mdi:information-outline",
-                attribute_keys=(_state_key("bedsense_state_source"),),
+                attribute_keys=(_state_key(self._key("state_source")),),
                 # Step counts only mirror the up/down buttons; the bed takes no level.
                 entity_registry_enabled_default=key == "circulation",
                 card=_SENSOR_CARDS.get(key, CARD_HIDDEN),
@@ -292,7 +297,7 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
         )
 
     def _layout_has(self, key: str) -> bool:
-        return self.layout in ACTIONS[key].variants
+        return self.layout in self.profile.actions[key].variants
 
     @property
     def auto_enable_massage(self) -> bool:
@@ -345,7 +350,7 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
 
     @property
     def persisted_app_state_key(self) -> str:
-        return "bedsense"
+        return self.profile.key
 
     @property
     def persisted_app_state(self) -> Mapping[str, object]:
@@ -362,9 +367,9 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
         self._publish("restored_app_state")
 
     def _publish(self, source: str) -> None:
-        self._state.update({f"bedsense_m{i}_saved": saved for i, saved in self._saved.items()})
-        self._state["bedsense_state_source"] = source
-        light = self._state.get("bedsense_light_duration")
+        self._state.update({self._key(f"m{i}_saved"): saved for i, saved in self._saved.items()})
+        self._state[self._key("state_source")] = source
+        light = self._state.get(self._key("light_duration"))
         self.forward_controller_state_updates(
             *(_state_key(name)(value) for name, value in self._state.items()),
             MASSAGE_TIMER_MINUTES(self._session.timer),
@@ -484,11 +489,11 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
         )
         for pattern, bar, width in bars:
             if pattern in s:
-                self._state[f"bedsense_{bar}_bar"] = width
+                self._state[self._key(f"{bar}_bar")] = width
                 break
         else:
             if "00 1C" in s:
-                self._state.update(bedsense_head_bar=0, bedsense_wave_bar=0)
+                self._state.update({self._key("head_bar"): 0, self._key("wave_bar"): 0})
         # Independent tests in the artifact; a later match takes precedence.
         circulation = (
             ("FF FF FF FF 05 00 00 00 E7 97 4A ", "whole_body"),
@@ -501,63 +506,52 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
         )
         for index, (pattern, value) in enumerate(circulation):
             if pattern in s if index < 3 else pattern == s:
-                self._state["bedsense_circulation"] = value
+                self._state[self._key("circulation")] = value
         self._publish(source)
 
-    async def _query_memory(self, *, initial_delay: bool = True) -> None:
+    async def _query_memory(
+        self,
+        *,
+        initial_delay: bool = True,
+        send: Callable[[bytes], Awaitable[None]] | None = None,
+    ) -> None:
         if initial_delay:
             await asyncio.sleep(self.profile.query_start_ms / 1000)
         group = "68" if self.layout in (6, 8) else "7" if self.layout == 7 else "default"
         for index, slot in enumerate((3, 4, 1, 2, 5)):
-            if self._coordinator.cancel_command.is_set():
+            if send is None and self._coordinator.cancel_command.is_set():
                 return
             if index:
                 await asyncio.sleep(self.profile.query_spacing_ms / 1000)
-            await self.write_command(ACTIONS[f"query_{group}_{slot}"].frame)
+            await (send or self.write_command)(self.profile.actions[f"query_{group}_{slot}"].frame)
 
     async def execute_action(self, key: str) -> None:
         if key == "refresh_memory":
             await self._query_memory()
             return
-        action = ACTIONS.get(key)
+        action = self.profile.actions.get(key)
         if action is None or self.layout not in action.variants:
             raise ValueError(f"This bed model does not offer {key}")
         if key.endswith(("_up", "_down")) and not key.startswith("massage_"):
-            count, delay = self.motor_pulse_settings()
-            # This is HA's requested hold duration, NOT a protocol repeat cadence.
-            try:
-                await self.write_command(action.frame)
-                try:
-                    # A renewable hold (#483) waits for its lease, within its ceiling.
-                    async with asyncio.timeout(self.leased_hold_ms(count * delay) / 1000):
-                        await self._coordinator.cancel_command.wait()
-                except TimeoutError:
-                    pass
-            finally:
-                task = asyncio.create_task(self.stop_all())
-                try:
-                    await asyncio.shield(task)
-                except asyncio.CancelledError:
-                    await task
-                    raise
+            await self._move_latched(action.frame)
             return
         if key.startswith("massage_timer_"):
             requested = 0 if key.endswith("cancel") else int(key.rsplit("_", 1)[1])
             selected = 0 if requested == self._session.timer else requested
-            frame = ACTIONS[
+            frame = self.profile.actions[
                 f"massage_timer_{selected}" if selected else "massage_timer_cancel"
             ].frame
 
             def record_timer() -> None:
                 self._session.timer = selected
-                self._state["bedsense_massage_timer"] = selected
+                self._state[self._key("massage_timer")] = selected
 
             await self.write_command(frame, on_write=record_timer)
             return
 
         def record_selection() -> None:
             if key.startswith("light_"):
-                self._state["bedsense_light_duration"] = {
+                self._state[self._key("light_duration")] = {
                     "light_10_min": "10 min",
                     "light_8_h": "8 h",
                     "light_10_h": "10 h",
@@ -571,12 +565,32 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
                         self._counts[zone] + (1 if direction == "up" else -1),
                     ),
                 )
-                self._state[f"bedsense_{zone}_steps"] = self._counts[zone]
+                self._state[self._key(f"{zone}_steps")] = self._counts[zone]
 
         await self.write_command(action.frame, on_write=record_selection)
 
+    async def _move_latched(self, frame: bytes) -> None:
+        await self._latched_motion(lambda: self.write_command(frame), self.stop_all)
+
+    async def _latched_motion(
+        self,
+        start: Callable[[], Awaitable[None]],
+        release: Callable[[], Coroutine[object, object, None]],
+    ) -> None:
+        count, delay = self.motor_pulse_settings()
+        try:
+            await start()
+            try:
+                # The HA request sets the hold duration; the protocol sends one start.
+                async with asyncio.timeout(self.leased_hold_ms(count * delay) / 1000):
+                    await self._coordinator.cancel_command.wait()
+            except TimeoutError:
+                pass
+        finally:
+            await settled(release())
+
     async def stop_all(self) -> None:
-        await self.write_command(ACTIONS["release"].frame, cancel_event=asyncio.Event())
+        await self.write_command(self.profile.actions["release"].frame, cancel_event=asyncio.Event())
 
     def validate_memory_recall(self, memory_num: int) -> None:
         super().validate_memory_recall(memory_num)
