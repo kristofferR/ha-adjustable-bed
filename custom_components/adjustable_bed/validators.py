@@ -43,6 +43,7 @@ from .const import (
     BED_TYPE_GALAXY,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GOODVIBE,
+    BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
     BED_TYPE_HJBED,
     BED_TYPE_JOBS,
@@ -131,6 +132,7 @@ from .profiles.emons import MODELS as EMONS_MODELS
 from .profiles.enso2 import LAYOUT_CHOICES as ENSO2_LAYOUT_CHOICES
 from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
+from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
 from .profiles.jiecang import DUROFLEX_LAYOUT_CHOICES
@@ -249,6 +251,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "superior_sleep": {"ss350": "SS350", "ss650": "SS650"},
     "meisemobell": {"15_22_15a": "15_22_15A", "24_xx_xx": "24_XX_XX"},
     BED_TYPE_DOUBLESLEEP: DOUBLESLEEP_VARIANTS,
+    BED_TYPE_HARLEQUIN: HARLEQUIN_VARIANTS,
     "symphony": {"auto": AUTOMATIC_LABEL, **SYMPHONY_SELECTORS},
     BED_TYPE_GLIDEAWAY_MOTION: GLIDEAWAY_MOTION_MODELS,
     BED_TYPE_BEDSENSE: BEDSENSE_VARIANTS,

@@ -69,6 +69,7 @@ class OkinUartController(OkinNFrameController):
     skip_busy_ticks = False
     release_unwritten_hold = False
     respect_lease_deadline = False
+    pace_from_submission = False
     refresh_ms = 300
     release_ms = 100
     notify_retry_ms = 1000
@@ -334,14 +335,30 @@ class OkinUartController(OkinNFrameController):
                 return min(end_at, context.hold_deadline)
             return end_at
 
+        async def wait_for_refresh(when: float) -> bool:
+            if not self.pace_from_submission:
+                return await _wait(cancel, min(end_at, when) - loop.time())
+            while True:
+                if await _wait(cancel, min(deadline(), when) - loop.time()):
+                    return True
+                # The lease can be renewed while this timer is asleep.
+                if loop.time() + 1e-9 >= min(deadline(), when):
+                    return False
+
         attempted = written = released = False
         submitted = self.release_unwritten_hold and not cancel.is_set()
+        submitted_at = started_at
 
         def mark_attempt() -> None:
             nonlocal attempted
             attempted = True
             self._pending_stop = link
             self._cleanup_stop = None
+
+        def mark_submitted() -> None:
+            nonlocal submitted_at
+            # Lock acquisition can take longer than a refresh interval.
+            submitted_at = loop.time()
 
         def mark_written() -> None:
             nonlocal written
@@ -369,14 +386,16 @@ class OkinUartController(OkinNFrameController):
 
         async with self.releasing(release):
             now = loop.time()
-            if await _wait(cancel, min(end_at - now, self._refresh_delay(now, now))):
+            if await wait_for_refresh(now + self._refresh_delay(now, now)):
                 note_frame_skipped()
                 return
             while not cancel.is_set() and (started := loop.time()) + 1e-9 < deadline():
+                submitted_at = started
                 try:
                     dispatched = await self._write(
                         link, frame, cancel, deadline=deadline, before_send=mark_attempt,
                         on_write=mark_written, skip_if_busy=self.skip_busy_ticks,
+                        on_submit=mark_submitted if self.pace_from_submission else None,
                     )
                 except _HoldEnded:
                     if not self.skip_busy_ticks:
@@ -385,9 +404,9 @@ class OkinUartController(OkinNFrameController):
                 if single and dispatched:
                     break
                 now = loop.time()
-                if await _wait(cancel, min(
-                    end_at - now, self._refresh_delay(now, started + self.refresh_ms / 1000)
-                )):
+                if await wait_for_refresh(
+                    now + self._refresh_delay(now, submitted_at + self.refresh_ms / 1000)
+                ):
                     note_frame_skipped()
                     return
 

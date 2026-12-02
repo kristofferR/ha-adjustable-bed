@@ -1,0 +1,111 @@
+"""The ordinary Harlequin adjustable mattress app routes."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final
+
+from bluetooth_data_tools import parse_advertisement_data
+
+from ..bluetooth_freshness import async_freshest_raw_advertisements
+from ..codec import okin_nframe, xiaobao
+
+if TYPE_CHECKING:
+    from homeassistant.core import HomeAssistant
+
+MANUFACTURER_ID: Final = 0x59
+REFRESH_MS: Final = 300
+PRESET_HOLD_LIMIT_MS: Final = 5500
+
+DIRECTIONS: Final = {"head_up": 1, "head_down": 2, "foot_up": 4, "foot_down": 8}
+PRESETS: Final = {
+    "flat": (0x08000000, 9),
+    "zero_g": (0x00001000, 1),
+    "reading": (0x00002000, 2),
+    "tv": (0x00004000, 3),
+    "anti_snore": (0x00008000, 4),
+    "memory_1": (0x00010000, 5),
+    "memory_2": (0x00040000, 6),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class HarlequinProfile:
+    label: str
+    name_prefix: str
+    selector: int
+    model: int
+    sleep: bool = False
+
+    def position(self, word: int) -> bytes:
+        return xiaobao.position(word) if self.sleep else okin_nframe.frame40(word)
+
+    @property
+    def stop(self) -> bytes:
+        return xiaobao.STOP if self.sleep else okin_nframe.frame40(3)
+
+    def recall(self, key: str) -> bytes:
+        word, slot = PRESETS[key]
+        return xiaobao.recall(slot) if self.sleep else okin_nframe.frame40(word)
+
+
+PROFILES: Final = {
+    "okin24": HarlequinProfile("Okin 24", "smartbed", 0x02, 6),
+    "xiaobao": HarlequinProfile("XiaoBao", "sleepbt", 0x86, 10135, sleep=True),
+    "xiaobao_single": HarlequinProfile("XiaoBao Single", "sleepbt", 0x88, 10137, sleep=True),
+}
+CHOICES: Final = {key: profile.label for key, profile in PROFILES.items()}
+
+
+def matches_receiver(
+    profile: HarlequinProfile, name: str | None, manufacturer: Mapping[int, bytes]
+) -> bool:
+    """Require the route's platform name and positive non-split model selector."""
+    if name is None or not name.lower().startswith(profile.name_prefix):
+        return False
+    return _matches_selector(profile, manufacturer.get(MANUFACTURER_ID, b""))
+
+
+def _matches_selector(profile: HarlequinProfile, value: bytes) -> bool:
+    if len(value) >= 7:
+        return profile.sleep and value[6] == profile.selector
+    return not profile.sleep and len(value) in (5, 6) and value[4] == profile.selector
+
+
+def _matches_raw_selectors(profile: HarlequinProfile, raw: bytes) -> bool:
+    """Check every company field before the parsed dictionary collapses duplicates."""
+    found = False
+    offset = 0
+    while offset < len(raw):
+        length = raw[offset]
+        end = offset + 1 + length
+        if end > len(raw):
+            return False
+        if (
+            length >= 3
+            and raw[offset + 1] == 0xFF
+            and int.from_bytes(raw[offset + 2:offset + 4], "little") == MANUFACTURER_ID
+        ):
+            if not _matches_selector(profile, raw[offset + 4:end]):
+                return False
+            found = True
+        offset = end
+    return found
+
+
+def receiver_advertisement(
+    hass: HomeAssistant, address: str, variant: str | None,
+) -> tuple[str, dict[int, bytes]] | None:
+    """Require the selected receiver in the newest packet on the address."""
+    profile = PROFILES.get(variant or "")
+    if profile is None:
+        return None
+    receiver = None
+    for device_name, raw in async_freshest_raw_advertisements(hass, address):
+        if not _matches_raw_selectors(profile, raw):
+            return None
+        packet = parse_advertisement_data((raw,))
+        name = packet.local_name or device_name
+        if not name or not matches_receiver(profile, name, packet.manufacturer_data):
+            return None
+        receiver = name, packet.manufacturer_data
+    return receiver

@@ -161,6 +161,43 @@ def _coerce_age(raw_time: Any) -> float | None:
     return age
 
 
+@callback
+def async_freshest_raw_advertisements(
+    hass: HomeAssistant, address: str
+) -> tuple[tuple[str | None, bytes], ...]:
+    """Return the newest fresh sightings only if every tied sighting has raw data."""
+    address = address.upper()
+    try:
+        sightings = bluetooth.async_scanner_devices_by_address(hass, address, connectable=False)
+    except Exception:
+        _LOGGER.debug("Could not enumerate raw advertisements for %s", address, exc_info=True)
+        return ()
+    candidates: list[tuple[str | None, bytes]] = []
+    latest = -math.inf
+    missing_raw = False
+    for sighting in sightings:
+        if sighting.advertisement.rssi <= RSSI_INVALIDATED:
+            continue
+        # Connection history chooses a preferred scanner. Its manufacturer data
+        # can also include fields carried forward from earlier packets.
+        snapshot = sighting.scanner.serialize_discovered_devices()
+        seen_at = snapshot.discovered_device_timestamps.get(address)
+        age = _coerce_age(seen_at)
+        if seen_at is None or age is None or age > MAX_ADVERTISEMENT_AGE_SECONDS:
+            continue
+        if seen_at > latest:
+            latest = seen_at
+            candidates.clear()
+            missing_raw = False
+        if seen_at == latest:
+            raw = snapshot.discovered_device_raw.get(address)
+            if raw is None:
+                missing_raw = True
+            else:
+                candidates.append((sighting.ble_device.name, raw))
+    return () if missing_raw else tuple(candidates)
+
+
 def advertisement_time_marker() -> float:
     """Return a marker comparable with advertisement timestamps."""
     return _monotonic()

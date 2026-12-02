@@ -73,6 +73,7 @@ from .const import (
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
     BED_TYPE_GOODVIBE,
+    BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
@@ -232,6 +233,8 @@ class BedTraits:
     scoped_hold_release: bool = False
     # Queue each command when a replacement could discard an unrelated action.
     queue_conflicting_commands: bool = False
+    # A separate public STOP must stay on the admitted link, even after release.
+    session_bound_stop: bool = False
     # Controls keep state in the connection-scoped controller, so a new entry
     # keeps the link between commands by default.
     connection_scoped_state: bool = False
@@ -436,6 +439,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_CUSTOMATIC_REMEDY: _NO_ANGLES,
     # Realtime sensor reports and report continuation use the live RX stream.
     BED_TYPE_DOUBLESLEEP: _NO_ANGLES_PERSISTENT,
+    BED_TYPE_HARLEQUIN: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_command_target=True,
+    ),
     BED_TYPE_ERGOMOTION: _PERCENT_FEEDBACK_SCOPED,
     BED_TYPE_ERGOMOTION_4: _NO_ANGLES,
     BED_TYPE_ESHINE: _NO_ANGLES,
