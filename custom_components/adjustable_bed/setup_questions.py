@@ -178,6 +178,7 @@ from .const import (
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
     BED_TYPE_TIMOTION_AHF,
+    BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
     BED_TYPE_VIBRADORM,
@@ -264,6 +265,7 @@ from .const import (
     CONF_STARCODE_TRANSPORT_SELECTOR,
     CONF_STARCODE_UI_SELECTOR,
     CONF_SYMPHONY_SIDE,
+    CONF_TITAN_ENSO_CONFIRMED_ADDRESS,
     CONF_VIBRADORM_APP_METADATA,
     CONF_VIBRADORM_APP_PROFILE,
     CONF_VIBRADORM_CONTROL_TYPE,
@@ -450,6 +452,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "ergo_wellness": GENERIC_FIELDS,
     BED_TYPE_SOFLIER: GENERIC_FIELDS,
     BED_TYPE_GARDAFLEX: GENERIC_FIELDS,
+    BED_TYPE_TITAN_ENSO: GENERIC_FIELDS,
     BED_TYPE_SMARTREST: GENERIC_FIELDS,
     "hush_sleep_mm": GENERIC_FIELDS,
     "hush_sleep_sxb": GENERIC_FIELDS,
@@ -824,7 +827,9 @@ def _emons_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
-def _address_qualified_keeson(bed_type: str, confirmation_key: str) -> SetupProfile:
+def _address_qualified_keeson(
+    bed_type: str, confirmation_key: str, *, motors: int = 2, massage: bool = False,
+) -> SetupProfile:
     def validate(data: Mapping[str, Any]) -> dict[str, str]:
         from .profiles.keeson_qualified import RECEIVERS
 
@@ -837,8 +842,8 @@ def _address_qualified_keeson(bed_type: str, confirmation_key: str) -> SetupProf
         bed_type,
         questions=(Question(confirmation_key, text=True),),
         owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: False,
+            CONF_MOTOR_COUNT: motors,
+            CONF_HAS_MASSAGE: massage,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: 100,
@@ -4034,6 +4039,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         derive=_movita_settings,
         imports=("profiles.movita",),
+    ),
+    BED_TYPE_TITAN_ENSO: _address_qualified_keeson(
+        BED_TYPE_TITAN_ENSO, CONF_TITAN_ENSO_CONFIRMED_ADDRESS, motors=3, massage=True,
     ),
     BED_TYPE_GARDAFLEX: _address_qualified_keeson(
         BED_TYPE_GARDAFLEX, CONF_GARDAFLEX_CONFIRMED_ADDRESS,

@@ -1059,6 +1059,7 @@ export class AdjustableBedCard extends LitElement {
     // Prefer a native combined light when the protocol exposes one; it already
     // renders in the parent's normal Lighting section.
     if (this._hasLighting(parentBed)) return nothing;
+    if (sidePanes.some(({ bed }) => this._usesLightToggleFallback(bed))) return nothing;
     const lights = sidePanes
       .map((pane) => this._mainLight(pane.bed))
       .filter((id): id is string => id !== undefined);
@@ -1172,6 +1173,14 @@ export class AdjustableBedCard extends LitElement {
 
   private _mainLight(bed: BedEntities): string | undefined {
     return bed.lights.light ?? bed.lights.switch;
+  }
+
+  private _usesLightToggleFallback(bed: BedEntities): boolean {
+    const toggle = bed.lights.toggle;
+    const main = this._mainLight(bed);
+    if (!main || !toggle || this._state(toggle)?.attributes.light_toggle_fallback !== true) return false;
+    const state = this._state(main)?.state;
+    return state !== "on" && state !== "off";
   }
 
   private _hasLighting(bed: BedEntities): boolean {
@@ -1586,7 +1595,7 @@ export class AdjustableBedCard extends LitElement {
     return html`
       ${this._heading("section.lighting")}
       ${l.mood && floor ? this._subheading("lighting.floor") : nothing}
-      ${main ? this._switchRow(main) : nothing}
+      ${main ? (this._usesLightToggleFallback(bed) ? this._moreInfoRow(main) : this._switchRow(main)) : nothing}
       ${l.switches?.map((id) => this._switchRow(id))}
       ${l.state ? this._moreInfoRow(l.state) : nothing}
       ${l.states?.map((id) => this._moreInfoRow(id))}

@@ -103,6 +103,50 @@ function nestedTemplateMatching(
   return undefined;
 }
 
+test.each([
+  ["unknown", true], ["unavailable", true], ["on", true], ["off", true], ["unknown", false],
+] as const)(
+  "lighting with reported state %s and native fallback %s",
+  (state, fallback) => {
+    const calls: unknown[] = [];
+    const light = "light.bed";
+    const toggle = "button.bed_lights_toggle";
+    const hass: HomeAssistant = placed({
+      entities: {
+        [light]: { entity_id: light, device_id: "bed", platform: "adjustable_bed", translation_key: "under_bed_lights" },
+        [toggle]: { entity_id: toggle, device_id: "bed", platform: "adjustable_bed", translation_key: "toggle_light" },
+      },
+      states: {
+        [light]: { entity_id: light, state, attributes: {}, last_changed: "", last_updated: "" },
+        [toggle]: { entity_id: toggle, state: "unknown", attributes: { light_toggle_fallback: fallback },
+          last_changed: "", last_updated: "" },
+      },
+      devices: { bed: { id: "bed" } },
+      locale: { language: "en" },
+      language: "en",
+      themes: {},
+      formatEntityName: (s) => s.entity_id,
+      callService: async (domain, service, data) => { calls.push({ domain, service, data }); },
+    });
+    const card = new AdjustableBedCard();
+    card.hass = hass;
+    const bed = bedEntitiesForDevice(hass, "bed");
+    const section = Reflect.apply(Reflect.get(AdjustableBedCard.prototype, "_lighting"), card, [bed]);
+    if (!isTemplateResult(section)) throw new Error("Missing lighting section");
+    const known = state === "on" || state === "off";
+    expect(!!nestedTemplateWithText(section, 'role="switch"')).toBe(known);
+    expect(!!nestedTemplateWithText(section, 'class="dialog-btn"')).toBe(!known && !fallback);
+    const combined = Reflect.apply(Reflect.get(AdjustableBedCard.prototype, "_combinedLighting"), card, [
+      bedEntitiesForDevice(hass, "parent"), [{ bed }],
+    ]);
+    expect(isTemplateResult(combined)).toBe(known || !fallback);
+    const tile = nestedTemplateWithText(section, '<button class="tile ');
+    if (!tile) throw new Error("Missing native light toggle");
+    invoke(eventHandler(tile, "click"), card);
+    expect(calls).toEqual([{ domain: "button", service: "press", data: { entity_id: toggle } }]);
+  },
+);
+
 function memoryTile(
   bed: BedEntities,
   hass: HomeAssistant,

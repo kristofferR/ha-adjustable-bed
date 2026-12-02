@@ -3678,6 +3678,9 @@
   "card_role": "up",
   "card_motor": "tilt"
  },
+ "button:titan_enso_timer_hold": {
+  "card_section": "massage"
+ },
  "button:toggle_light": {
   "card_section": "lighting",
   "card_role": "toggle"
