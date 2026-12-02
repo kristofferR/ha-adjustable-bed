@@ -360,7 +360,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         elif isinstance(controller, DreamSenseController):
             for profile in DREAMSENSE_PROFILES.values():
                 yield variant(controller, profile=profile, _known={"clock", "light", "music"})
-        if isinstance(controller, EnsoController):
+        if type(controller) is EnsoController:
             for profile in ENSO_PROFILES.values():
                 yield variant(controller, profile=profile)
         if isinstance(controller, TrueMotionController):
