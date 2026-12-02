@@ -1,0 +1,358 @@
+[
+  {
+    "id": "head-up",
+    "inputs": {
+      "word": "0x00000001",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 01 00 00 00 00 04",
+    "direction": "tx"
+  },
+  {
+    "id": "head-down",
+    "inputs": {
+      "word": "0x00000002",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 02 00 00 00 00 03",
+    "direction": "tx"
+  },
+  {
+    "id": "foot-up",
+    "inputs": {
+      "word": "0x00000004",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 04 00 00 00 00 01",
+    "direction": "tx"
+  },
+  {
+    "id": "foot-down",
+    "inputs": {
+      "word": "0x00000008",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 08 00 00 00 00 fd",
+    "direction": "tx"
+  },
+  {
+    "id": "stop",
+    "inputs": {
+      "word": "0x00000000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 00 00 00 05",
+    "direction": "tx"
+  },
+  {
+    "id": "flat",
+    "inputs": {
+      "word": "0x08000000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 00 08 00 fd",
+    "direction": "tx"
+  },
+  {
+    "id": "zero-g",
+    "inputs": {
+      "word": "0x00001000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 10 00 00 00 f5",
+    "direction": "tx"
+  },
+  {
+    "id": "reading",
+    "inputs": {
+      "word": "0x00002000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 20 00 00 00 e5",
+    "direction": "tx"
+  },
+  {
+    "id": "memory-a",
+    "inputs": {
+      "word": "0x00004000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 40 00 00 00 c5",
+    "direction": "tx"
+  },
+  {
+    "id": "anti-snore",
+    "inputs": {
+      "word": "0x00008000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 80 00 00 00 85",
+    "direction": "tx"
+  },
+  {
+    "id": "memory-b",
+    "inputs": {
+      "word": "0x00010000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 01 00 00 04",
+    "direction": "tx"
+  },
+  {
+    "id": "light",
+    "inputs": {
+      "word": "0x00020000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 02 00 00 03",
+    "direction": "tx"
+  },
+  {
+    "id": "massage-toggle",
+    "inputs": {
+      "word": "0x00000100",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 01 00 00 00 04",
+    "direction": "tx"
+  },
+  {
+    "id": "massage-timer",
+    "inputs": {
+      "word": "0x00000200",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 02 00 00 00 03",
+    "direction": "tx"
+  },
+  {
+    "id": "massage-foot-plus",
+    "inputs": {
+      "word": "0x00000400",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 04 00 00 00 01",
+    "direction": "tx"
+  },
+  {
+    "id": "massage-foot-minus",
+    "inputs": {
+      "word": "0x01000000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 00 01 00 04",
+    "direction": "tx"
+  },
+  {
+    "id": "massage-head-plus",
+    "inputs": {
+      "word": "0x00000800",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 08 00 00 00 fd",
+    "direction": "tx"
+  },
+  {
+    "id": "massage-head-minus",
+    "inputs": {
+      "word": "0x00800000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 80 00 00 85",
+    "direction": "tx"
+  },
+  {
+    "id": "massage-wave-minus",
+    "inputs": {
+      "word": "0x10000000",
+      "model": 0
+    },
+    "expected_bytes": "e6 fe 16 00 00 00 10 00 f5",
+    "direction": "tx"
+  },
+  {
+    "id": "alarm-read",
+    "inputs": {},
+    "expected_bytes": "e1 80 03 9b",
+    "direction": "tx"
+  },
+  {
+    "id": "alarm-clear",
+    "inputs": {
+      "hour": 0,
+      "minute": 0,
+      "weekday_mask": 0,
+      "type": 0
+    },
+    "expected_bytes": "ed 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8f",
+    "direction": "tx"
+  },
+  {
+    "id": "alarm-set-a",
+    "inputs": {
+      "now": "2026-12-01T06:28:00 local",
+      "hour": 6,
+      "minute": 29,
+      "weekday_mask": 4,
+      "type": 9
+    },
+    "expected_bytes": "ed 80 03 06 1d 04 09 00 00 00 00 00 00 00 00 5f",
+    "direction": "tx"
+  },
+  {
+    "id": "alarm-set-b",
+    "inputs": {
+      "now": "2026-12-05T23:59:00 local",
+      "hour": 23,
+      "minute": 59,
+      "weekday_mask": 1,
+      "type": 9
+    },
+    "expected_bytes": "ed 80 03 17 3b 01 09 00 00 00 00 00 00 00 00 33",
+    "direction": "tx"
+  },
+  {
+    "id": "clock-sync-a",
+    "inputs": {
+      "phone_clock": "2026-12-01T06:29:45 local"
+    },
+    "expected_bytes": "e7 80 01 7e 0b 01 06 1d 2d bd",
+    "direction": "tx"
+  },
+  {
+    "id": "clock-sync-b",
+    "inputs": {
+      "phone_clock": "2000-01-02T23:59:58 local"
+    },
+    "expected_bytes": "e7 80 01 64 00 02 17 3b 3a a5",
+    "direction": "tx"
+  },
+  {
+    "id": "status-10",
+    "inputs": {
+      "notification_values": [
+        "00 00 00 00 00 00 00 80 02 00"
+      ],
+      "expected_decode": {
+        "minutes": 20,
+        "ubb_signed": -2,
+        "ui": null
+      }
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 80 02 00",
+    "direction": "rx"
+  },
+  {
+    "id": "status-16",
+    "inputs": {
+      "notification_values": [
+        "00 00 00 00 00 00 00 f3 e6 00 00 00 00 40 33 00"
+      ],
+      "expected_decode": {
+        "minutes": 30,
+        "ubb_signed": 1,
+        "wave": 3,
+        "head": 2,
+        "foot": 3
+      }
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 f3 e6 00 00 00 00 40 33 00",
+    "direction": "rx"
+  },
+  {
+    "id": "status-16-signed",
+    "inputs": {
+      "notification_values": [
+        "00 00 00 00 00 00 00 02 01 00 00 00 00 c0 f1 00"
+      ],
+      "expected_decode": {
+        "minutes": 10,
+        "ubb_signed": -1,
+        "wave": -1,
+        "head": 1,
+        "foot": 1
+      }
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 02 01 00 00 00 00 c0 f1 00",
+    "direction": "rx"
+  },
+  {
+    "id": "status-23-fragmented",
+    "inputs": {
+      "notification_values": [
+        "f4 fe 16 00 00 00 00 00 00 00 00 05 a4 00 00 00 00 00 c0 02",
+        "00 04 00"
+      ],
+      "expected_decode": {
+        "minutes": 20,
+        "ubb_signed": -1,
+        "wave": 4,
+        "head": 3,
+        "foot": 2
+      }
+    },
+    "expected_bytes": "f4 fe 16 00 00 00 00 00 00 00 00 05 a4 00 00 00 00 00 c0 02 00 04 00",
+    "direction": "rx"
+  },
+  {
+    "id": "status-23-complete",
+    "inputs": {
+      "notification_values": [
+        "f4 fe 16 00 00 00 00 00 00 00 00 05 a4 00 00 00 00 00 c0 02 00 04 00"
+      ],
+      "expected_decode": {
+        "minutes": 20,
+        "ubb_signed": -1,
+        "wave": 4,
+        "head": 3,
+        "foot": 2
+      }
+    },
+    "expected_bytes": "f4 fe 16 00 00 00 00 00 00 00 00 05 a4 00 00 00 00 00 c0 02 00 04 00",
+    "direction": "rx"
+  },
+  {
+    "id": "alarm-response",
+    "inputs": {
+      "notification_values": [
+        "ed 80 03 06 1d 45 11 00 00 00 00 00 00 00 00 00"
+      ],
+      "expected_decode": {
+        "hour": 6,
+        "minute": 29,
+        "weekday_mask": 69,
+        "type": 17,
+        "days": [
+          1,
+          3,
+          7
+        ],
+        "enabled": true
+      }
+    },
+    "expected_bytes": "ed 80 03 06 1d 45 11 00 00 00 00 00 00 00 00 00",
+    "direction": "rx"
+  },
+  {
+    "id": "alarm-response-10",
+    "inputs": {
+      "notification_values": [
+        "ed 80 03 06 1d 45 11 00 00 00"
+      ],
+      "expected_decode": {
+        "hour": 6,
+        "minute": 29,
+        "weekday_mask": 69,
+        "type": 17,
+        "days": [
+          1,
+          3,
+          7
+        ],
+        "enabled": true
+      }
+    },
+    "expected_bytes": "ed 80 03 06 1d 45 11 00 00 00",
+    "direction": "rx"
+  }
+]

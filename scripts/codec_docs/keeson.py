@@ -95,6 +95,7 @@ _KEESON_NAMES: dict[str, str] = {
     "jalon_bed": "OkinComfortBed Ⅱ (Jalon)",
     "ortho_falcon": "Ortho Falcon 1.0",
     "ortho_falcon_102": "Ortho Falcon 1.0.2",
+    "ortho_titan": "Ortho Titan 1.0.2",
     "yamada_p1": "アシステック P1",
     "yamada_p2": "アシステック P2",
 }
@@ -111,6 +112,7 @@ _KEESON_CONTROLLERS: dict[str, tuple[str, str]] = {
     "jalon_bed": ("`jalon_bed`", "[OkinComfortBed Ⅱ (Jalon)](#okincomfortbed-ⅱ-jalon)"),
     "ortho_falcon": ("`ortho_falcon`", "[Ortho Falcon](#ortho-falcon)"),
     "ortho_falcon_102": ("`ortho_falcon_102`", "[Ortho Falcon](#ortho-falcon)"),
+    "ortho_titan": ("`ortho_titan`", "[Ortho Titan](#ortho-titan)"),
     "glideaway_motion": ("`glideaway_motion`", "[Glideaway Motion](#glideaway-motion)"),
     "malouf_legacy_okin": ("`malouf_legacy_okin`", "[Malouf](malouf.md)"),
     "sleepys_box15": ("`sleepys_box15`", "[Sleepy's](sleepys.md)"),
@@ -200,7 +202,7 @@ def _carrier(profile: keeson_profiles.KeesonProfile) -> str:
             "p2_checked": "P2 7-byte, checksum end",
             "json": "JSON",
         }[profile.carrier]
-    label = "model" if profile.key in ("jalon_bed", "ortho_falcon", "ortho_falcon_102") else "side"
+    label = "model" if profile.key in ("jalon_bed", "ortho_falcon", "ortho_falcon_102", "ortho_titan") else "side"
     side = f", {label} `{profile.side:02X}`" if profile.side is not None else ""
     return f"K1 `{profile.header:02X}`, {profile.order}-endian{side}"
 
@@ -774,17 +776,24 @@ def render_jalon_bed() -> str:
                   _table(("Wake action", "Mode byte"), modes))
 
 
-def render_ortho_falcon() -> str:
+def _render_ortho(*keys: str) -> str:
     from custom_components.adjustable_bed.profiles import ortho_falcon as app
 
-    wire = app.PROFILES["ortho_falcon"].wire
+    profiles = [app.PROFILES[key] for key in keys]
+    profile = profiles[0]
+    wire = profile.wire
     commands = {
         "Head up": keeson_codec.HEAD_UP, "Head down": keeson_codec.HEAD_DOWN,
         "Foot up": keeson_codec.FOOT_UP, "Foot down": keeson_codec.FOOT_DOWN,
-        "Lumbar up": keeson_codec.LUMBAR_UP, "Lumbar down": keeson_codec.LUMBAR_DOWN,
+        **({"Lumbar up": keeson_codec.LUMBAR_UP, "Lumbar down": keeson_codec.LUMBAR_DOWN}
+           if wire.lumbar else {}),
         "Movement release / raw alarm follow-up": keeson_codec.RELEASE,
-        **wire.presets, **app.ACCESSORIES,
+        **wire.presets,
+        **{label: word for label, word in app.ACCESSORIES.items()
+           if wire.wave_controls or not label.startswith("massage_wave_")},
     }
+    if profile.wave_word is not None:
+        commands["Wave"] = profile.wave_word
     return _block(
         _table(("Role", "Service", "Characteristic"), [
             ("Commands", f"`{keeson_codec.JALON_WRITE_SERVICE}`", f"`{keeson_codec.JALON_WRITE}`"),
@@ -794,10 +803,10 @@ def render_ortho_falcon() -> str:
             (label.replace("_", " "), _word(word), _kframe(wire, word))
             for label, word in commands.items()
         ]),
-        _table(("App version", "Memory A", "Memory B", "Complete 23-byte report"), [
-            (profile.version, _kframe(profile.wire, profile.wire.memory[1]),
+        _table(("App version", "Motor count", "Memory A", "Memory B", "Complete 23-byte report"), [
+            (profile.version, str(profile.motor_count), _kframe(profile.wire, profile.wire.memory[1]),
              _kframe(profile.wire, profile.wire.memory[2]), "Yes" if profile.complete_status else "No")
-            for profile in app.PROFILES.values()
+            for profile in profiles
         ]),
         _table(("Wake alarm operation", "Frame"), [
             ("Read", _hex(keeson_codec.FALCON_ALARM_QUERY)),
@@ -811,6 +820,14 @@ def render_ortho_falcon() -> str:
             ("Clock-to-alarm delay / clear writes", f"{app.ALARM_DELAY_MS} ms / {app.ALARM_CLEAR_WRITES}"),
         ]),
     )
+
+
+def render_ortho_falcon() -> str:
+    return _render_ortho("ortho_falcon", "ortho_falcon_102")
+
+
+def render_ortho_titan() -> str:
+    return _render_ortho("ortho_titan")
 
 
 def render_keeson_controllers() -> str:
@@ -1141,6 +1158,7 @@ BLOCKS: list[Block] = [
     *_OKIMATTMOTION_BLOCKS,
     (GUIDE, "keeson-jalon-bed", render_jalon_bed),
     (GUIDE, "keeson-ortho-falcon", render_ortho_falcon),
+    (GUIDE, "keeson-ortho-titan", render_ortho_titan),
     (GUIDE, "keeson-profiles", render_keeson_profiles),
     (GUIDE, "keeson-transports", render_keeson_transports),
     (GUIDE, "keeson-carriers", render_keeson_carriers),
