@@ -40,6 +40,7 @@ PROFILES: dict[str, profiles.OkinNFrameProfile] = {
         *meisemobell.PROFILES.values(),
         profiles.RESIDENT,
         profiles.OKIN_MOTIONBED,
+        profiles.HILDING_ANDERS,
         N32,
         SHUDA,
         simmons_blue.PROFILE,
@@ -344,6 +345,7 @@ def test_hold_declarations_follow_the_evidence_matrix():
     """Stream-supported rows only; DewertOkin, CB24, DOT, 64-bit and SleepEase are blocked."""
     assert set(HOLD_PROFILES) == {
         profiles.OKIN_MOTIONBED.key,
+        profiles.HILDING_ANDERS.key,
         customatic_demo.PROFILE.key,
         *(p.key for p in meisemobell.PROFILES.values()),
         *APEX_PROFILES,
