@@ -14,13 +14,14 @@ from homeassistant.const import CONF_ADDRESS
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const
+from custom_components.adjustable_bed.beds.keeson import qualified
 from custom_components.adjustable_bed.beds.keeson import soflier as bed
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.codec import keeson as codec
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
-from custom_components.adjustable_bed.profiles import soflier as app
+from custom_components.adjustable_bed.profiles import keeson_qualified as admission
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate
@@ -41,7 +42,7 @@ def _advertise(
         source="hci0", rssi=-55, time=advertisement_time_marker() - age,
         manufacturer_data={}, service_uuids=[],
     )
-    monkeypatch.setattr(app.bluetooth, "async_last_service_info", lambda *a, **kw: info)
+    monkeypatch.setattr(admission.bluetooth, "async_last_service_info", lambda *a, **kw: info)
 
 
 def _configure_client(client, *, role="write", address=ADDRESS):
@@ -65,13 +66,15 @@ def _configure_client(client, *, role="write", address=ADDRESS):
     return writer
 
 
-def _coordinator(hass, *, confirmed=True):
+def _coordinator(hass, *, confirmed=True, bed_type=const.BED_TYPE_SOFLIER):
+    confirmation = (
+        {const.CONF_GARDAFLEX_CONFIRMED_ADDRESS: ADDRESS if confirmed else ""}
+        if bed_type == const.BED_TYPE_GARDAFLEX
+        else {const.CONF_SOFLIER_RECEIVER_CONFIRMED: confirmed}
+    )
     entry = MockConfigEntry(
-        domain=const.DOMAIN, title="Soflier", unique_id=ADDRESS,
-        data={
-            CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: const.BED_TYPE_SOFLIER,
-            const.CONF_SOFLIER_RECEIVER_CONFIRMED: confirmed,
-        },
+        domain=const.DOMAIN, title=bed_type, unique_id=ADDRESS,
+        data={CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: bed_type, **confirmation},
     )
     entry.add_to_hass(hass)
     return AdjustableBedCoordinator(hass, entry)
@@ -80,7 +83,7 @@ def _coordinator(hass, *, confirmed=True):
 @pytest.fixture
 def runtime(monkeypatch, hass, mock_coordinator_connected, mock_bleak_client):
     _advertise(monkeypatch)
-    monkeypatch.setattr(app, "CLOCK_SETTLE_S", 0)
+    monkeypatch.setattr(admission, "CLOCK_SETTLE_S", 0)
     return _coordinator(hass), mock_bleak_client
 
 
@@ -107,7 +110,7 @@ def test_shared_names_and_ffe5_never_select_soflier(name, mock_bluetooth_service
 def test_candidate_requires_the_fresh_connectable_packet_name(hass, monkeypatch, advertisement):
     _advertise(monkeypatch, **advertisement)
     with pytest.raises(BleakError, match="fresh Bluetooth name"):
-        app.require_candidate(hass, ADDRESS)
+        admission.RECEIVERS[const.BED_TYPE_SOFLIER].require_candidate(hass, ADDRESS)
 
 
 @pytest.mark.parametrize(
@@ -141,9 +144,9 @@ async def test_setup_proves_address_and_roles_without_writing(
 
     mock_bleak_client.disconnect.side_effect = disconnect
     report = await flow._probe_capabilities(
-        ADDRESS, "auto", const.BED_TYPE_SOFLIER, soflier_confirmed=confirmed,
+        ADDRESS, "auto", const.BED_TYPE_SOFLIER, qualified_keeson_confirmed=confirmed,
     )
-    assert report.soflier_transport_valid is accepted
+    assert report.qualified_keeson_receiver_valid is accepted
     if confirmed:
         assert establish.await_args.kwargs["use_services_cache"] is False
         mock_bleak_client.disconnect.assert_awaited_once()
@@ -195,7 +198,7 @@ async def test_manual_flow_requires_owner_and_retries_without_a_positive_check(
 
     flow.operation.result = OperationResult(
         outcome=OperationOutcome.SUCCESS,
-        payload=config_flow.CapabilityReport(connected=True, writable_count=1, soflier_transport_valid=True),
+        payload=config_flow.CapabilityReport(connected=True, writable_count=1, qualified_keeson_receiver_valid=True),
     )
     assert (await flow.async_step_verify_connection())["step_id"] == "verify_connection"
     assert (await flow.async_step_verify_connection({}))["type"] == "create_entry"
@@ -247,7 +250,7 @@ async def test_reconfigure_requires_the_same_check(
 async def test_runtime_clock_and_fixed_recalls(runtime, monkeypatch, response):
     target, client = runtime
     writer = _configure_client(client, role="write" if response else "write-without-response")
-    monkeypatch.setattr(bed.dt_util, "now", lambda: datetime(2026, 12, 2, 6, 7, 8))
+    monkeypatch.setattr(qualified.dt_util, "now", lambda: datetime(2026, 12, 2, 6, 7, 8))
     assert await target.async_connect()
     controller = target.controller
     assert isinstance(controller, bed.SoflierController)
@@ -369,12 +372,18 @@ async def test_queued_move_keeps_refreshes_100_ms_apart(runtime):
     assert writes == [(80, MOVE), (180, MOVE), (280, MOVE), (320, RELEASE)]
 
 
+@pytest.mark.parametrize("bed_type", [const.BED_TYPE_SOFLIER, const.BED_TYPE_GARDAFLEX])
 @pytest.mark.parametrize("phase", ["setup", "runtime"])
 @pytest.mark.parametrize("qualification", ["fresh", "cached-only", "rerouted", "host-only"])
 async def test_proxy_uses_only_the_fresh_discovery(
-    runtime, monkeypatch, hass, phase, qualification,
+    mock_coordinator_connected, mock_async_ble_device_from_address, mock_bleak_client,
+    monkeypatch, hass, phase, qualification, bed_type,
 ):
-    target, initial = runtime
+    target, initial = _coordinator(hass, bed_type=bed_type), mock_bleak_client
+    _advertise(monkeypatch, "base-demo")
+    monkeypatch.setattr(admission, "CLOCK_SETTLE_S", 0)
+    mock_async_ble_device_from_address.return_value.address = ADDRESS
+    mock_async_ble_device_from_address.return_value.details = {"source": "proxy"}
     replacement = Mock(
         is_connected=True, disconnect=AsyncMock(), write_gatt_char=AsyncMock(),
         start_notify=AsyncMock(), read_gatt_char=AsyncMock(),
@@ -406,12 +415,13 @@ async def test_proxy_uses_only_the_fresh_discovery(
         flow = config_flow.AdjustableBedConfigFlow()
         flow.hass = hass
         freshness, device = _fresh_gate("proxy", -55)
+        device.address = ADDRESS
         monkeypatch.setattr(config_flow, "async_gate_connection", lambda *a, **kw: (freshness, device))
         monkeypatch.setattr("bleak_retry_connector.establish_connection", establish)
         report = await flow._probe_capabilities(
-            ADDRESS, "auto", const.BED_TYPE_SOFLIER, soflier_confirmed=True,
+            ADDRESS, "auto", bed_type, qualified_keeson_confirmed=True,
         )
-        assert report.soflier_transport_valid is plausible_fresh
+        assert report.qualified_keeson_receiver_valid is plausible_fresh
         replacement.write_gatt_char.assert_not_awaited()
     else:
         monkeypatch.setattr(

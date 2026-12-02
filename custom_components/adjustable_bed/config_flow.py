@@ -205,6 +205,7 @@ from .const import (
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
+    BED_TYPE_GARDAFLEX,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HASTENS,
@@ -268,7 +269,6 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTRACKER,
-    BED_TYPE_SOFLIER,
     BED_TYPE_SOLACE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M5X5,
@@ -323,7 +323,6 @@ from .const import (
     CONF_READ_POSITIONS,
     CONF_REVERSE_MOTORS,
     CONF_RMCONTROL_PRODUCT,
-    CONF_SOFLIER_RECEIVER_CONFIRMED,
     CONF_STARCODE_LIFT_ENTRIES,
     CONF_STARCODE_M1X12_PROFILE,
     CONF_STARCODE_M5X5_PROFILE,
@@ -449,7 +448,7 @@ from .profile_migration import (
     async_control_changes,
     reconfigure_family,
 )
-from .profiles import soflier
+from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
 from .runtime_data import loaded_runtime
 from .setup_operation import (
@@ -1477,7 +1476,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_BEDSENSE,
         # Each app's own answers.
         BED_TYPE_DANDY_HOME,
-        BED_TYPE_SOFLIER,
+        *QUALIFIED_KEESON_RECEIVERS,
         BED_TYPE_LANGJUE,
         BED_TYPE_COMFORT_ENHANCEMENT3,
         BED_TYPE_MOTION_BED,
@@ -2540,7 +2539,7 @@ class CapabilityReport:
     flexx_motion_transport_valid: bool | None = None
     langjue_receiver_valid: bool | None = None
     movita_transport_valid: bool | None = None
-    soflier_transport_valid: bool | None = None
+    qualified_keeson_receiver_valid: bool | None = None
     a8rm_receiver_verified: bool = False
     ergoguest_transport_valid: bool | None = None
     mattresspoint_uart_valid: bool | None = None
@@ -2897,7 +2896,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA,
             BED_TYPE_DANDY_HOME, BED_TYPE_DORSAL,
             BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED, BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS,
-            BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER, *ORTHO_APP_BED_TYPES,
+            BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
+            BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
             return True
@@ -6997,7 +6997,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
                 *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_JD_JINGZAO,
-                BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER,
+                BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS,
             )
         ) or (
             entry_data.get(CONF_BED_TYPE) in (BED_TYPE_AMBIENT, "roewa") and self._verification_possible()
@@ -7114,6 +7114,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 self._pending_entry.get(CONF_PRODUCT_TYPE),
                 self._pending_entry.get(CONF_PROTOCOL_VARIANT),
             )
+        receiver = QUALIFIED_KEESON_RECEIVERS.get(self._pending_entry.get(CONF_BED_TYPE, ""))
         report = await self._probe_capabilities(
             self._pending_entry[CONF_ADDRESS],
             self._pending_entry.get(CONF_PREFERRED_ADAPTER, ADAPTER_AUTO),
@@ -7127,7 +7128,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             starcode_transport_selector=starcode_transport,
             leva_profile=leva_profile,
             ergo_wellness_bed_id=self._pending_entry.get(CONF_ERGO_WELLNESS_BED_ID),
-            soflier_confirmed=self._pending_entry.get(CONF_SOFLIER_RECEIVER_CONFIRMED) is True,
+            qualified_keeson_confirmed=receiver is not None and receiver.is_confirmed(
+                self._pending_entry, self._pending_entry[CONF_ADDRESS],
+            ),
             migration_check=self._migration_probe_check(),
             **(
                 {"jd_jingzao_selection": self._pending_entry}
@@ -7162,8 +7165,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and report.movita_transport_valid is not True
             )
             or (
-                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SOFLIER
-                and report.soflier_transport_valid is not True
+                self._pending_entry.get(CONF_BED_TYPE) in QUALIFIED_KEESON_RECEIVERS
+                and report.qualified_keeson_receiver_valid is not True
             )
             or (
                 self._pending_entry.get(CONF_BED_TYPE) in VERIFIED_A8RM_APPS
@@ -7382,7 +7385,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         starcode_transport_selector: str | None = None,
         leva_profile: LevaProfile | None = None,
         ergo_wellness_bed_id: str | None = None,
-        soflier_confirmed: bool = False,
+        qualified_keeson_confirmed: bool = False,
         migration_check: Callable[[BleakClient], None] | None = None,
         jd_jingzao_selection: Mapping[str, Any] | None = None,
     ) -> CapabilityReport:
@@ -7425,9 +7428,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         report = CapabilityReport(position_feedback=has_position_feedback)
         is_jingzao = bed_type == BED_TYPE_JD_JINGZAO
         a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
+        receiver = QUALIFIED_KEESON_RECEIVERS.get(bed_type or "")
         must_release_client = (
             migration_check is not None or a8rm_app is not None or is_jingzao
-            or bed_type in (BED_TYPE_EASY_REST, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER)
+            or receiver is not None or bed_type in (BED_TYPE_EASY_REST, BED_TYPE_MPE_V2)
         )
         if is_jingzao:
             await async_import_modules(self.hass, "beds.keeson.jd_jingzao")
@@ -7439,8 +7443,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.jd_jingzao_error = error.translation_key
                 report.error = str(error)
                 return report
-        if bed_type == BED_TYPE_SOFLIER:
-            report.soflier_transport_valid = False
+        if receiver is not None:
+            report.qualified_keeson_receiver_valid = False
         if bed_type == BED_TYPE_STARCODE_ABM5_4:
             report.starcode_transport_selector = starcode_transport_selector
 
@@ -7515,10 +7519,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         require_receiver(self.hass, address, a8rm_app)
                         if device.address.upper() != address.upper():
                             raise BedNotConnectedError(a8rm_app.receiver_error)
-                    if bed_type == BED_TYPE_SOFLIER:
-                        if not soflier_confirmed:
-                            raise BleakError("Soflier owner confirmation is required")
-                        soflier.require_candidate(self.hass, address)
+                    if receiver is not None:
+                        receiver.require_confirmation(qualified_keeson_confirmed)
+                        receiver.require_candidate(self.hass, address)
+                        if bed_type == BED_TYPE_GARDAFLEX and device.address.upper() != address.upper():
+                            raise BedNotConnectedError
                     _report(SetupAction.CONNECTING)
                     client = await establish_connection(
                         BleakClient,
@@ -7532,9 +7537,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         ),
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
-                            *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED, BED_TYPE_DANDY_HOME, BED_TYPE_EASY_REST,
-                            BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO,
-                            BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
+                            *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
+                            BED_TYPE_DANDY_HOME, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
+                            BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO,
+                            BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS,
+                            *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7564,8 +7571,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             path_reporter(report.actual_path)
                     if is_jingzao and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("jd_jingzao_address")
-                    if bed_type == BED_TYPE_SOFLIER:
-                        soflier.require_peer(client, address)
+                    if receiver is not None:
+                        receiver.require_peer(client, address)
+                        if bed_type == BED_TYPE_GARDAFLEX:
+                            receiver.require_route(client, evidence.source)
                     if bed_type == BED_TYPE_BEYOSA and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
                             client, report.actual_path or (evidence.path if actual_source is None else None)
@@ -7583,8 +7592,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             client_tracker(client)
                         require_fresh_proxy_reconnect(client, previous, proxy_source)
                     if bed_type in (
-                        *VERIFIED_A8RM_APPS, BED_TYPE_DANDY_HOME, BED_TYPE_EASY_REST, BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO,
-                        BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SOFLIER,
+                        *VERIFIED_A8RM_APPS, BED_TYPE_DANDY_HOME, BED_TYPE_EASY_REST,
+                        BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA,
+                        BED_TYPE_MPE_V2, *QUALIFIED_KEESON_RECEIVERS,
                     ) and (
                         client_uses_esphome_proxy(client) or is_esphome_proxy_path(report.actual_path)
                     ):
@@ -7600,6 +7610,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             return report
                         if is_jingzao:
                             report.jd_jingzao_error = "jd_jingzao_proxy_reconnect"
+                        previous = client
                         await client.disconnect()
                         if client.is_connected:
                             report.error = "Could not release the Bluetooth proxy connection"
@@ -7618,7 +7629,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
                         if client_tracker is not None:
                             client_tracker(client)
-                        if (
+                        if bed_type == BED_TYPE_GARDAFLEX:
+                            require_fresh_proxy_reconnect(client, previous, actual_source)
+                        elif (
                             client_source(client) != actual_source
                             or not client_uses_esphome_proxy(client)
                         ):
@@ -7629,11 +7642,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             return report
                         if is_jingzao:
                             report.jd_jingzao_error = None
-                    if bed_type == BED_TYPE_SOFLIER:
+                    if receiver is not None:
                         _report(SetupAction.DISCOVERING_SERVICES)
-                        soflier.resolve_roles(client, address)
+                        receiver.resolve_roles(client, address)
                         report.writable_count = 1
-                        report.soflier_transport_valid = True
+                        report.qualified_keeson_receiver_valid = True
                         return report
                     _report(SetupAction.DISCOVERING_SERVICES)
                     if is_jingzao:
@@ -8064,11 +8077,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if migration_check is not None or bed_type in (
                 BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
-                BED_TYPE_SOFLIER, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
+                *QUALIFIED_KEESON_RECEIVERS, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
             ):
                 report.connected = False
-            if bed_type == BED_TYPE_SOFLIER:
-                report.soflier_transport_valid = False
+            if receiver is not None:
+                report.qualified_keeson_receiver_valid = False
             if bed_type == BED_TYPE_ERGO_WELLNESS and (
                 isinstance(err, HomeAssistantError) and err.translation_domain == DOMAIN
             ):
@@ -8206,7 +8219,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.topcare_transport_valid is True
             or report.comfort_bed_transport_valid is True
             or report.flexx_motion_transport_valid is True
-            or report.soflier_transport_valid is True
+            or report.qualified_keeson_receiver_valid is True
         ):
             lines.append(await line("check_transport_ok"))
 
@@ -8385,9 +8398,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOVITA
             and (not report.connected or report.movita_transport_valid is not True)
         )
-        soflier_unverified = (
-            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SOFLIER
-            and (not report.connected or report.soflier_transport_valid is not True)
+        qualified_keeson_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) in QUALIFIED_KEESON_RECEIVERS
+            and (not report.connected or report.qualified_keeson_receiver_valid is not True)
         )
         mpe_v2_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MPE_V2
@@ -8415,7 +8428,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         )
         transport_mismatch = (
             beyosa_unverified or easy_rest_unverified or a8rm_unverified
-            or dandy_home_unverified or jingzao_unverified or soflier_unverified or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified
+            or dandy_home_unverified or jingzao_unverified or qualified_keeson_unverified
+            or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified
         ) or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,
@@ -8526,8 +8540,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             step_id = "retry_ergo_wellness"
         elif movita_unverified:
             step_id = "retry_movita_receiver"
-        elif soflier_unverified:
-            step_id = "retry_soflier_receiver"
+        elif qualified_keeson_unverified:
+            step_id = (
+                "retry_gardaflex_receiver"
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_GARDAFLEX
+                else "retry_soflier_receiver"
+            )
         elif beyosa_unverified:
             step_id = "retry_beyosa_receiver"
         elif a8rm_unverified:
@@ -8571,6 +8589,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Retry the required Movita receiver check, or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_gardaflex_receiver(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Retry the required Gardaflex receiver check or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_soflier_receiver(

@@ -637,6 +637,8 @@ class CommandContext:
     # lane. The immediately admitted replacement can use this acknowledgement
     # to avoid sending a duplicate STOP after it acquires the lane.
     preempted_contexts: tuple[CommandContext, ...] = ()
+    # An admitted hold owns release even if cancellation prevents its first write.
+    hold_owns_release: bool = False
     cleanup_stop_sent: bool = False
     # Snapshot the toggled action before preemption and any reconnect so the
     # incoming request can end that action without starting it again.

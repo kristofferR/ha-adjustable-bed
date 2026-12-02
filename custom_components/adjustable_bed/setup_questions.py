@@ -82,6 +82,7 @@ from .const import (
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
+    BED_TYPE_GARDAFLEX,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
@@ -199,6 +200,7 @@ from .const import (
     CONF_ERGO_WELLNESS_TIMED_MODES,
     CONF_FSM_RELAX_MEMORY_NAMES,
     CONF_FURNIMOVE_REMOTE,
+    CONF_GARDAFLEX_CONFIRMED_ADDRESS,
     CONF_GMMOTOR_SIDE,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
@@ -437,6 +439,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "agingplace": GENERIC_FIELDS,
     "ergo_wellness": GENERIC_FIELDS,
     BED_TYPE_SOFLIER: GENERIC_FIELDS,
+    BED_TYPE_GARDAFLEX: GENERIC_FIELDS,
     "hush_sleep_mm": GENERIC_FIELDS,
     "hush_sleep_sxb": GENERIC_FIELDS,
     BED_TYPE_RESTONIC: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -796,6 +799,15 @@ def _jiecang_title(data: Mapping[str, Any]) -> str:
     from .const import JIECANG_APP_PROFILES
 
     return JIECANG_APP_PROFILES.get(data.get(CONF_JIECANG_APP_PROFILE, ""), "Jiecang app")
+
+
+def _gardaflex_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.keeson_qualified import RECEIVERS
+
+    address = data.get(CONF_ADDRESS)
+    if isinstance(address, str) and RECEIVERS[BED_TYPE_GARDAFLEX].is_confirmed(data, address):
+        return {}
+    return {CONF_GARDAFLEX_CONFIRMED_ADDRESS: "gardaflex_address_confirmation"}
 
 
 def _beyosa_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -3965,6 +3977,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         derive=_movita_settings,
         imports=("profiles.movita",),
+    ),
+    BED_TYPE_GARDAFLEX: _asking(
+        BED_TYPE_GARDAFLEX,
+        questions=(Question(CONF_GARDAFLEX_CONFIRMED_ADDRESS, text=True),),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        validate=_gardaflex_errors,
     ),
     BED_TYPE_SOFLIER: _asking(
         BED_TYPE_SOFLIER,
