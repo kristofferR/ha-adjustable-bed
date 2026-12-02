@@ -24,6 +24,7 @@ from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APP_NAME
 from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
+    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COOLBASE,
@@ -804,6 +805,7 @@ JIECANG_FAMILY: Final = AppFamily(
     guided=True,
     route_keys=_JIECANG_ROUTE_KEYS,
     requires_check=lambda data: data.get(CONF_BED_TYPE) == BED_TYPE_JIECANG_APP,
+    asks_for=lambda data: data.get(CONF_BED_TYPE) == BED_TYPE_DUROFLEX_WAVE,
     endpoint_check=_jiecang_transport,
     check_imports=("beds.jiecang.app", "beds.comfort_motion"),
 )
@@ -1436,6 +1438,7 @@ RICHMAT_FAMILY: Final = AppFamily(
         "purely_sleep": Answer("purely_sleep", data=_NO_RMCONTROL),
         "topcare": Answer(BED_TYPE_TOPCARE, data=_NO_RMCONTROL),
         "smart_base": Answer(BED_TYPE_SMART_BASE, data=_NO_RMCONTROL),
+        "bedtech_bed_control": Answer(BED_TYPE_BEDTECH_BED_CONTROL, data=_NO_RMCONTROL),
         "comfort_bed": Answer(BED_TYPE_COMFORT_BED, data=_NO_RMCONTROL),
         "atlas_lift": Answer(BED_TYPE_ATLAS_LIFT, data=_NO_RMCONTROL),
         "rmcontrol": Answer(BED_TYPE_RICHMAT, data={CONF_RMCONTROL_PRODUCT: None}),
@@ -1460,7 +1463,7 @@ RICHMAT_FAMILY: Final = AppFamily(
         },
         "remote": Answer(BED_TYPE_RICHMAT, data={CONF_RMCONTROL_PRODUCT: ""}),
     },
-    routes=RICHMAT_MH_BED_TYPES | {"motionflex", BED_TYPE_SMART_BASE, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_TOPCARE, "enso2", "thrivesleep", "super_colchones", "luuna", "sonicsleep", "majestichome", "luniosmart", "sleep_evolution", "wsilver_legacy", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI},
+    routes=RICHMAT_MH_BED_TYPES | {"motionflex", BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_TOPCARE, "enso2", "thrivesleep", "super_colchones", "luuna", "sonicsleep", "majestichome", "luniosmart", "sleep_evolution", "wsilver_legacy", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI},
     routes_show_row=False,
     lists_members=True,
     offers_keep=keep_never,

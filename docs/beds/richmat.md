@@ -91,6 +91,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | [Richmat](https://play.google.com/store/apps/details?id=com.richmat.richmat) 4.2.0 (42006) | `com.richmat.richmat` | [Richmat 4.2.0](#richmat-420) |
 | ✅ | [RMControl](https://play.google.com/store/apps/details?id=com.richmat.rmcontrol2) 21.3.7 | `com.richmat.rmcontrol2` | [RMControl](#rmcontrol); the [Richmat remotes](#richmat-remotes) cover the same beds |
 | ✅ | [BedTech](https://play.google.com/store/apps/details?id=com.bedtech) 7.1.3 (14) | `com.bedtech` | [BedTech](#bedtech) |
+| ✅ | Bedtech Bed Control 2.2.11 (24) | `com.richmat.bedtech3` | [Bedtech Bed Control](#bedtech-bed-control) |
 | ✅ | [SleepFunction Bed Control](https://play.google.com/store/apps/details?id=com.richmat.sleepfunction) | `com.richmat.sleepfunction` | [SleepFunction Bed Control](#sleepfunction-bed-control) |
 | ✅ | [L&P Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.lp2) 2.3.25 | `com.richmat.lp2` | [L&P MlRM](#lp-mlrm), [Richmat remotes](#richmat-remotes) (QRRM) |
 | ✅ | [L&P Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.lp) 2.2.1 (13), legacy | `com.richmat.lp` | [L&P legacy app](#lp-legacy-app) |
@@ -754,6 +755,82 @@ release.
 The GGRM catalog actions are
 from the Revive Control, Blvd Home and HARMONY GGRM tables ( with the `main_6e` release and
 its 120 ms delay); the other frames are the pre-v5 controller's.
+
+### Bedtech Bed Control
+
+**App:** Bedtech Bed Control 2.2.11 (24), `com.richmat.bedtech3`
+
+**Status:** Not yet tested on hardware. Supports the two-motor A8RM panel on
+the receiver that advertises exactly as `200IV2`.
+
+#### Setup
+
+Select **Bedtech Bed Control**, then **200IV2 / A8RM (FEE9)**. Wake the bed
+and close the phone app. Use a Bluetooth adapter or proxy that provides raw
+advertisements to Home Assistant. Setup, Reconfigure and reconnects require a
+recent packet from the receiver's address that includes `200IV2` as its
+Complete Local Name (AD type `0x09`), plus verified write and notification
+characteristics. An ESPHome proxy must support clearing the receiver's GATT
+cache so Home Assistant can verify current handles.
+
+#### Controls
+
+Motor 1 and Motor 2 have up, down and stop controls. The panel has Flat,
+Zero gravity, a confirmation for saving Zero gravity, and a bed-light toggle.
+Use **Refresh bed settings** to check for the light's current state. A valid
+LED reply enables RGB and a 0–300 second timeout. Zero keeps the light on.
+The timeout records the last setting sent by Home Assistant.
+
+The panel has no alarm, massage, numbered memory, position feedback or
+single-address side selector. Motor numbers identify the controls without
+assigning them to physical axes.
+
+#### Timing
+
+The panel uses mode zero and the W1 transport. Initialization follows
+notification subscription. Held movement refreshes until release, and
+one-shot gestures send neutral on the same connection. Saving Zero gravity
+waits for the full save threshold.
+
+<!-- generated:bedtech-bed-control -->
+| Action | P1 value |
+|---|---|
+| Motor 1 up | `6E 01 00 24 93` |
+| Motor 1 down | `6E 01 00 25 94` |
+| Motor 2 up | `6E 01 00 26 95` |
+| Motor 2 down | `6E 01 00 27 96` |
+| flat | `6E 01 00 31 A0` |
+| zero g | `6E 01 00 45 B4` |
+| save zero g | `6E 01 00 66 D5` |
+| light toggle | `6E 01 00 3C AB` |
+| Release / STOP | `6E 01 00 6E DD` |
+
+| Setting | Value |
+|---|---|
+| Service | `0000fee9-0000-1000-8000-00805f9b34fb` |
+| Write | `d44bc439-abfd-45a2-b575-925416129600` |
+| Notify | `d44bc439-abfd-45a2-b575-925416129601` |
+| Initialization | `6E 02 01 00 71` |
+| LED query | `6E 0A 00 01 79` |
+| Aroma capability probe | `6E 1A 00 00 88` |
+| RGB white (one write) | `6E 0C FF FF 78 6E 0D FF FF 79` |
+| Timeout: keep on | `6E 0B 00 00 79` |
+| Timeout: 300 seconds | `6E 0B 01 2C A6` |
+| Held refresh / release delay | 150 / 50 ms |
+| Tap release delay / save threshold | 150 / 3000 ms |
+| Initialization delay / query spacing | 300 / 500 ms |
+<!-- /generated -->
+
+#### Notifications
+
+The light controls use complete LED on and off replies from the current link.
+An aroma capability reply is recorded in diagnostics.
+
+#### Evidence
+
+The app's 200IV2 route selects A8RM. The shared Richmat codec and A8RM runtime
+have offline coverage for this profile. Physical motor assignments, hardware
+timing and on-air write mode remain unverified.
 
 ### BedTech
 

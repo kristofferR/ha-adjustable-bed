@@ -56,6 +56,7 @@ from .const import (
     ADAPTER_AUTO,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_ERGO_WELLNESS,
@@ -1245,6 +1246,7 @@ class CoordinatorConnectionMixin:
                     disable_cache = bed_requires_pairing or self._bed_type in (
                         "topcare",
                         BED_TYPE_ATLAS_LIFT,
+                        BED_TYPE_BEDTECH_BED_CONTROL,
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
@@ -1284,7 +1286,14 @@ class CoordinatorConnectionMixin:
                                 pair=use_pairing and not pair_after_service_discovery,
                                 use_services_cache=not disable_cache,
                             )
-                        if self._bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_HASTENS, BED_TYPE_MPE_V2):
+                        if self._bed_type == BED_TYPE_BEDTECH_BED_CONTROL:
+                            if self._client.address.upper() != self._address.upper():
+                                raise BedNotConnectedError("bedtech_a8rm_receiver")
+                            try:
+                                await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
+                            except ConnectionError as err:
+                                raise BedNotConnectedError("bedtech_a8rm_gatt") from err
+                        elif self._bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_HASTENS, BED_TYPE_MPE_V2):
                             await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                         attempt_details["link_up"] = True
                         self._start_furnimove_bond_request(device)
@@ -1552,6 +1561,8 @@ class CoordinatorConnectionMixin:
                 attempt_details["service_discovery"]["attempted"] = True
                 service_discovery_success = await discover_services(self._client, self._address)
                 attempt_details["service_discovery"]["success"] = service_discovery_success
+                if self._bed_type == BED_TYPE_BEDTECH_BED_CONTROL and not service_discovery_success:
+                    raise BedNotConnectedError("bedtech_a8rm_gatt")
                 attempt_details["service_discovery"]["service_count"] = (
                     len(list(self._client.services)) if self._client.services else 0
                 )
