@@ -52,6 +52,8 @@ def require_receiver(hass: HomeAssistant, address: str, *, source: str | None = 
         for device in bluetooth.async_scanner_devices_by_address(hass, address, connectable=True)
     )
     for candidate in sources:
+        if candidate == "unknown":
+            continue
         raw = fresh_raw_advertisement_from_source(hass, address, candidate)
         if raw is not None and raw_advertises_128bit_service(raw, TRANSPORTS["nus"].service_uuid):
             return
