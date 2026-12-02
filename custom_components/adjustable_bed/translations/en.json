@@ -180,6 +180,14 @@
           "action": "What next"
         }
       },
+      "retry_soflier_receiver": {
+        "title": "Check the Soflier receiver",
+        "description": "Wake **{name}** and close Soflier before trying again. Home Assistant needs a fresh Bluetooth advertisement and a receiver with one usable write mode.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_bedtech_receiver": {
         "title": "Check the Bedtech receiver",
         "description": "**{name}** must send its complete Bluetooth name, 200IV2, in a raw advertisement and pass the receiver check. Wake the bed, close its app and try again.\n\n{capabilities}",
@@ -448,6 +456,7 @@
           "comfort_enhancement3_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
           "mline_child_mode": "Child mode",
+          "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
           "agingplace_bed_side": "Sensor side",
@@ -514,6 +523,7 @@
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "comfort_enhancement3_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
+          "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
@@ -915,6 +925,7 @@
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
       "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
+      "soflier_receiver_confirmation_required": "Confirm that Soflier controls the selected Bluetooth address.",
       "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
       "same_device": "Pick two different beds. You chose the same one for both sides.",
       "mismatched_bed_types": "These two beds are different models, so they can't be combined. Keep them as separate beds.",
@@ -1033,6 +1044,7 @@
         "title": "Adjustable Bed Options",
         "description": "Adjust the settings for your adjustable bed. To change the bed type or app, open **Reconfigure** from this entry's three-dot menu.",
         "data": {
+          "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "softide_sensors": "Sleep sensor selection",
           "softide_prepare_massage": "Initialize massage frequency before first use",
           "ergosportive_controls": "Controls available on your bed",
@@ -1297,6 +1309,7 @@
         "title": "Left side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
+          "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
           "softide_sensors": "Sleep sensor selection",
@@ -1494,6 +1507,7 @@
         "title": "Right side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
+          "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
           "softide_sensors": "Sleep sensor selection",
