@@ -1561,9 +1561,10 @@ class DeviceCommandScheduler:
             if handle in self._queue:
                 self._queue.remove(handle)
                 self._finish_locked(handle, outcome)
-        if not handle.future.done():
-            with contextlib.suppress(asyncio.CancelledError):
-                await asyncio.shield(handle.future)
+        # Cleanup can fail just before a cancelled caller starts draining it.
+        # Observe that failure even if the future has already settled.
+        with contextlib.suppress(asyncio.CancelledError):
+            await asyncio.shield(handle.future)
 
     def request_cancel(
         self,
