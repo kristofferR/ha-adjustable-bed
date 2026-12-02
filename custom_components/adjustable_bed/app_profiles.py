@@ -116,6 +116,7 @@ from .const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RIZE,
+    BED_TYPE_RIZE_CLARITY_II,
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
@@ -166,6 +167,7 @@ from .const import (
     CONF_PAIRLINK_ROLE,
     CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
+    CONF_RIZE_CLARITY_II_RECEIVER,
     CONF_RIZE_CONTEMPO_III_RECEIVER,
     CONF_SLEEPTRACKER_FOUNDATION,
     CONF_STARCODE_UI_SELECTOR,
@@ -231,6 +233,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "ifit": SideProfile("iFit"),
     BED_TYPE_RIZE_CONTEMPO_III: SideProfile(
         "Rize Contempo III", frozenset({CONF_RIZE_CONTEMPO_III_RECEIVER}),
+    ),
+    BED_TYPE_RIZE_CLARITY_II: SideProfile(
+        "Rize Clarity II", frozenset({CONF_RIZE_CLARITY_II_RECEIVER}),
     ),
     "easyctrl": SideProfile("EasyCtrl"),
     "cheerssleep": SideProfile("CheersSleep"),
