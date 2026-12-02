@@ -198,6 +198,8 @@ from .errors import (
     ComfortBaseManagementBackendError,
     EmonsManagementBackendError,
     HildingAndersResponseBackendError,
+    SherwoodManagementBackendError,
+    SherwoodProxyResponseError,
     bluetooth_errors_translated,
     invalid,
 )
@@ -2135,6 +2137,10 @@ class AdjustableBedCoordinator(
             return EmonsManagementBackendError()
         if self._last_connection_error_type == HildingAndersResponseBackendError.__name__:
             return HildingAndersResponseBackendError()
+        if self._last_connection_error_type == SherwoodManagementBackendError.__name__:
+            return SherwoodManagementBackendError()
+        if self._last_connection_error_type == SherwoodProxyResponseError.__name__:
+            return SherwoodProxyResponseError()
         if self.refused_outside_pairing_window:
             return BedNotConnectedError("bed_pairing_window_closed")
         if self.stalls_on_host_adapter:

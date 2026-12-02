@@ -214,7 +214,7 @@ class QualifiedKeesonController(BedController):
                 ),
             )
             for spec in super().motor_control_specs
-            if spec.key in {"back", "legs"}
+            if f"{spec.key}_up" in self.moves and f"{spec.key}_down" in self.moves
         )
 
     @property
@@ -227,9 +227,9 @@ class QualifiedKeesonController(BedController):
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.moves:
             raise self.not_supported(control)
-        await self._hold(control, self.leased_hold_ms(duration_ms))
+        await self._hold_word(self.moves[control], self.leased_hold_ms(duration_ms))
 
-    async def _hold(self, control: str, duration_ms: int) -> None:
+    async def _hold_word(self, word: int, duration_ms: int) -> None:
         context = current_command_context()
         if context is not None:
             context.hold_owns_release = True
@@ -238,7 +238,7 @@ class QualifiedKeesonController(BedController):
             note_frame_skipped()
             return
         link = self._connection()
-        data = codec.frame(self.moves[control], order=self.word_order)
+        data = codec.frame(word, order=self.word_order)
         loop = asyncio.get_running_loop()
         streaming = self.execution.hold == "stream"
         duration_ms = min(duration_ms, HOLD_CEILING_MS if streaming else qualified.TAP_MS)
@@ -275,19 +275,25 @@ class QualifiedKeesonController(BedController):
                 context.cleanup_stop_sent = True
 
         async with self.releasing(release):
-            timeout = asyncio.timeout_at(deadline)
             try:
-                async with timeout:
-                    await cancellable(refresh(), cancel)
+                await self._await_hold_refresh(refresh(), cancel, deadline)
             except _HoldEnded:
                 return
-            except TimeoutError:
-                if not timeout.expired():
-                    raise
-            except asyncio.CancelledError:
-                task = asyncio.current_task()
-                if not cancel.is_set() or (task is not None and task.cancelling()):
-                    raise
+
+    async def _await_hold_refresh(
+        self, refresh: Coroutine[object, object, None], cancel: asyncio.Event, deadline: float,
+    ) -> None:
+        timeout = asyncio.timeout_at(deadline)
+        try:
+            async with timeout:
+                await cancellable(refresh, cancel)
+        except TimeoutError:
+            if not timeout.expired():
+                raise
+        except asyncio.CancelledError:
+            task = asyncio.current_task()
+            if not cancel.is_set() or (task is not None and task.cancelling()):
+                raise
 
     async def move_back_up(self) -> None:
         await self.hold_control("back_up", qualified.TAP_MS)
