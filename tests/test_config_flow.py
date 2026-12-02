@@ -66,6 +66,7 @@ from custom_components.adjustable_bed.config_flow import (
     AdjustableBedConfigFlow,
     AdjustableBedOptionsFlow,
     BondRouteMismatchError,
+    CapabilityReport,
     NotAdvertisingError,
     _default_motor_count,
     _family_name,
@@ -102,6 +103,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_SOLACE,
     BED_TYPE_SUTA,
     BED_TYPE_TIMOTION_AHF,
+    BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VINDO,
     CONF_BACK_MAX_ANGLE,
@@ -136,6 +138,7 @@ from custom_components.adjustable_bed.const import (
     CONF_READ_POSITIONS,
     CONF_RICHMAT_REMOTE,
     CONF_SIDE,
+    CONF_TSI_RFP_RECEIVER,
     DOMAIN,
     KAIDI_VARIANT_SEAT_1,
     KEESON_VARIANT_ERGOMOTION,
@@ -3929,6 +3932,40 @@ async def test_vindo_setup_checks_observed_gatt_and_allows_offline_setup(
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_BED_TYPE] == BED_TYPE_VINDO
+
+
+async def test_reconfigure_to_tsi_rfp_requires_receiver_confirmation(hass, enable_custom_integrations):
+    address = "AA:BB:CC:DD:EE:01"
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Bed",
+        unique_id=address,
+        data={CONF_ADDRESS: address, CONF_BED_TYPE: BED_TYPE_DIAGNOSTIC},
+        version=5,
+    )
+    entry.add_to_hass(hass)
+    manager = hass.config_entries.flow
+    result = await manager.async_init(
+        DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+    )
+    flow_id = result["flow_id"]
+    probe = AsyncMock(return_value=CapabilityReport(device_found=True, connected=True, writable_count=1))
+    with (
+        patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=True),
+        patch.object(AdjustableBedConfigFlow, "_probe_capabilities", probe),
+    ):
+        result = await manager.async_configure(flow_id, {CONF_BED_TYPE: BED_TYPE_TSI_RFP})
+        assert result["step_id"] == "profile_questions"
+        assert CONF_TSI_RFP_RECEIVER in result["data_schema"].schema
+        probe.assert_not_awaited()
+
+        result = await manager.async_configure(flow_id, {CONF_TSI_RFP_RECEIVER: address})
+        result = await _advance_progress(hass, result)
+        assert result["step_id"] == "migration_confirm"
+        probe.assert_awaited_once()
+        assert probe.await_args.kwargs["tsi_rfp_confirmed_address"] == address
+    assert entry.data[CONF_BED_TYPE] == BED_TYPE_DIAGNOSTIC
+    manager.async_abort(flow_id)
 
 
 @pytest.mark.parametrize(

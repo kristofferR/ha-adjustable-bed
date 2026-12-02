@@ -706,6 +706,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     "onlysnore": "Snore Monitor app",
+    "tsi_rfp": "TSI RFP 1.0.3 app (hardware unverified)",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
     "smart_comfort_synergy": "Smart Comfort app",
     # v5 names the RUF and Richmat apps like the other Richmat MH apps.

@@ -282,6 +282,7 @@ from .const import (
     BED_TYPE_SUTA,
     BED_TYPE_SVANE,
     BED_TYPE_TRUEMOTION,
+    BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
@@ -339,6 +340,7 @@ from .const import (
     CONF_STARCODE_M1X12_PROFILE,
     CONF_STARCODE_M5X5_PROFILE,
     CONF_STARCODE_TRANSPORT_SELECTOR,
+    CONF_TSI_RFP_RECEIVER,
     CONF_VIBRADORM_APP_METADATA,
     CONF_VIBRADORM_APP_PROFILE,
     CONF_VIBRADORM_CONTROL_TYPE,
@@ -627,6 +629,13 @@ _CHECK_FALLBACKS: Final[dict[str, str]] = {
     "check_ergo_wellness_unresolved": (
         "⚠️ The bed is advertising, but Home Assistant couldn't open a Bluetooth "
         "connection to it. Select **Check again**."
+    ),
+    "check_tsi_rfp_qualified": (
+        "✅ The receiver's Bluetooth service has the required write and notification characteristics. "
+        "Status replies and light operation still need hardware verification."
+    ),
+    "check_tsi_rfp_unverified": (
+        "❌ The TSI RFP receiver could not be verified. Wake it, close the app, and check again."
     ),
     "check_pairing_window": (
         "❌ The bed is advertising but did not accept the connection, which usually means "
@@ -1484,6 +1493,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_COMFORTBASE_A118,
         BED_TYPE_HILDING_ANDERS,
         BED_TYPE_LATTOFLEX,
+        BED_TYPE_TSI_RFP,
         # The app is its variant, chosen from the bed-type list.
         BED_TYPE_RICHMAT_CLASSIC_APPS,
         *KEESON_LAYOUT_APP_BED_TYPES,
@@ -2603,6 +2613,7 @@ class CapabilityReport:
     starcode_ble_device_name: str | None = None
     dorsal_endpoint_error: str | None = None
     ergo_wellness_error: str | None = None
+    tsi_rfp_receiver_error: str | None = None
     # Which path the probe expected to take, and which one it really took. They
     # can differ: Home Assistant re-ranks every scanner when it connects, so a
     # prediction is never a promise (issue #456).
@@ -2934,7 +2945,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
-            BED_TYPE_EMONS,
+            BED_TYPE_EMONS, BED_TYPE_TSI_RFP,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
@@ -7115,6 +7126,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_ORTHO_TITAN_10,
+                BED_TYPE_TSI_RFP,
                 *QUALIFIED_KEESON_RECEIVERS,
             )
         ) or (
@@ -7310,6 +7322,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 {"jd_jingzao_selection": self._pending_entry}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_JD_JINGZAO else {}
             ),
+            **(
+                {"tsi_rfp_confirmed_address": self._pending_entry.get(CONF_TSI_RFP_RECEIVER)}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP else {}
+            ),
         )
         if report.connected and report.lattoflex_axis_mask is not None:
             capabilities = dict(self._pending_entry.get("capabilities") or {})
@@ -7327,6 +7343,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             outcome = OperationOutcome.NOT_ADVERTISING
         elif (
             not report.connected
+            or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report.writable_count != 1)
             or report.roewa_profile_valid is False
             or (
                 (rize_bed_type := self._pending_entry.get(CONF_BED_TYPE)) in RIZE_IFLEX_RECEIVER_KEYS
@@ -7524,6 +7541,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_JD_JINGZAO:
             return await self._jd_jingzao_failure_reason(report)
+        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report is not None:
+            return await self._format_capabilities(report)
         if report is not None and report.error and (
             report.ergoguest_transport_valid is False
             or self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_COMFORTBASE_A118, BED_TYPE_LATTOFLEX, *VERIFIED_A8RM_APPS)
@@ -7609,6 +7628,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         comfortbase_a118_selection: Mapping[str, object] | None = None,
         lattoflex_selection: Mapping[str, object] | None = None,
         emons_selection: Mapping[str, Any] | None = None,
+        tsi_rfp_confirmed_address: object = None,
     ) -> CapabilityReport:
         """Connect once and report device information and Octo PIN acceptance.
 
@@ -7654,13 +7674,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         rize_receiver = RIZE_IFLEX_RECEIVER_KEYS.get(rize_bed_type)
         is_hilding_anders = bed_type == BED_TYPE_HILDING_ANDERS
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
+        is_tsi_rfp = bed_type == BED_TYPE_TSI_RFP
         a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
         receiver = QUALIFIED_KEESON_RECEIVERS.get(bed_type or "")
         must_release_client = (
             migration_check is not None or a8rm_app is not None or is_jingzao or is_comfortbase_a118 or rize_receiver
             or is_hilding_anders
             or is_lattoflex
-            or is_titan_10
+            or is_titan_10 or is_tsi_rfp
             or receiver is not None
             or bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS, BED_TYPE_MPE_V2)
         )
@@ -7668,6 +7689,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             await async_import_modules(self.hass, "beds.vibradorm.lattoflex")
         if is_comfortbase_a118:
             await async_import_modules(self.hass, "beds.hestia.comfortbase_a118")
+        if is_tsi_rfp:
+            await async_import_modules(self.hass, "beds.tsi_rfp")
+            from .profiles.tsi_rfp import receiver_confirmed
+
+            if not receiver_confirmed(address, tsi_rfp_confirmed_address):
+                report.tsi_rfp_receiver_error = "tsi_rfp_receiver"
+                return report
         if is_jingzao:
             await async_import_modules(self.hass, "beds.keeson.jd_jingzao")
             from .beds.keeson.jd_jingzao import validate_selection
@@ -7775,6 +7803,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         require_selection(comfortbase_a118_selection or {}, address)
                         require_peer(address, device.address)
+                    if is_tsi_rfp and device.address.casefold() != address.casefold():
+                        raise BedNotConnectedError("tsi_rfp_receiver")
                     if bed_type == BED_TYPE_EMONS:
                         await async_import_modules(self.hass, "beds.emons")
                         from .beds.emons import require_selection as require_emons_selection
@@ -7811,7 +7841,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             BED_TYPE_EMONS,
                             BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO,
                             BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *RIZE_IFLEX_RECEIVER_KEYS,
-                            *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
+                            *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES, BED_TYPE_TSI_RFP, BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7859,8 +7889,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError("hilding_anders_receiver")
                     if is_titan_10 and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("ortho_titan_10_address")
+                    if is_tsi_rfp and client.address.casefold() != address.casefold():
+                        raise BedNotConnectedError("tsi_rfp_receiver")
                     if bed_type in (
-                        BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS, BED_TYPE_ORTHO_TITAN_10,
+                        BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
                     ) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
                             client, report.actual_path or (evidence.path if actual_source is None else None)
@@ -7952,6 +7984,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         resolve_writer(client, address)
                         report.hilding_anders_receiver_valid = True
+                        report.writable_count = 1
+                        return report
+                    if is_tsi_rfp:
+                        from .beds.tsi_rfp import qualify_receiver
+
+                        qualify_receiver(client, address)
                         report.writable_count = 1
                         return report
                     if is_lattoflex:
@@ -8445,6 +8483,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if bed_type == BED_TYPE_EMONS:
                 report.emons_receiver_valid = False
                 report.connected = False
+            if is_tsi_rfp:
+                report.connected = False
+                if isinstance(err, BedNotConnectedError):
+                    report.tsi_rfp_receiver_error = err.translation_key
             if is_lattoflex or rize_receiver or migration_check is not None or bed_type in (
                 BED_TYPE_AMBIENT, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
@@ -8501,6 +8543,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 f"step.verify_connection.data_description.{key}", _CHECK_FALLBACKS[key]
             )
             return text.format(**values) if values else text
+
+        if self._pending_entry is not None and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP:
+            if report.connected and report.writable_count == 1:
+                return await line("check_tsi_rfp_qualified")
+            if report.freshness not in (None, FreshnessStatus.FRESH, FreshnessStatus.DEVICE_UNRESOLVED):
+                return await line("check_not_advertising")
+            if (reason := report.tsi_rfp_receiver_error) is not None:
+                return await _async_translation(self.hass, "exceptions", f"{reason}.message", reason)
+            return await line("check_tsi_rfp_unverified")
 
         if (
             self._pending_entry is not None
@@ -8867,11 +8918,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ORTHO_TITAN_10
             and not self._ortho_titan_10_verified()
         )
+        tsi_rfp_unverified = bed_type == BED_TYPE_TSI_RFP and (
+            not report.connected or report.writable_count != 1
+        )
         transport_mismatch = (
             rize_unverified or emons_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or comfortbase_a118_unverified or dandy_home_unverified or lattoflex_unverified
             or duroflex_unverified or jingzao_unverified or qualified_keeson_unverified
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
+            or tsi_rfp_unverified
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS
                 and not report.hilding_anders_receiver_valid

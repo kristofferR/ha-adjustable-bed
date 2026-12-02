@@ -478,6 +478,8 @@ BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
+BED_TYPE_TSI_RFP: Final = "tsi_rfp"
+CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
 BED_TYPE_JALON_BED: Final = "jalon_bed"
 BED_TYPE_ORTHO_FALCON: Final = "ortho_falcon"
 BED_TYPE_ORTHO_FALCON_102: Final = "ortho_falcon_102"
@@ -955,6 +957,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
+    BED_TYPE_TSI_RFP,
     BED_TYPE_ASKONA,
     BED_TYPE_ENSO,
     BED_TYPE_ENSO2,
