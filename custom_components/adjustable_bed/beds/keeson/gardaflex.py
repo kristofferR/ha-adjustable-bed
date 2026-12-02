@@ -1,9 +1,6 @@
 """Gardaflex movement and one-shot controls for a confirmed receiver."""
 
-import asyncio
-
 from ...codec import keeson as codec
-from ...command_scheduler import current_command_context
 from ...const import BED_TYPE_GARDAFLEX
 from ...execution import ExecutionCapabilities
 from ...profiles import gardaflex as app
@@ -25,15 +22,7 @@ class GardaflexController(QualifiedKeesonController):
     def execution(self) -> ExecutionCapabilities:
         return app.EXECUTION
 
-    async def stop_all(self) -> None:
-        """An in-flight hold owns its release. An independent STOP uses this link."""
-        if (context := current_command_context()) is not None and (
-            context.hold_owns_release
-            or any(owner.hold_owns_release for owner in context.preempted_contexts)
-        ):
-            return
-        await self._write(self._connection(), codec.frame(codec.RELEASE), asyncio.Event())
-
+    stop_all = QualifiedKeesonController._stop_link
     move_back_stop = stop_all
     move_legs_stop = stop_all
     move_head_stop = stop_all

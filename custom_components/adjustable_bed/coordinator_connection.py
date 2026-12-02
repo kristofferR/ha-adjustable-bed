@@ -65,7 +65,6 @@ from .const import (
     BED_TYPE_EMONS,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_FURNIMOVE,
-    BED_TYPE_GARDAFLEX,
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
     BED_TYPE_HASTENS,
@@ -737,7 +736,9 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError(CONF_RIZE_CLARITY_II_RECEIVER)
         source = client_source(client)
         check_cache_features = self._bed_type in (BED_TYPE_BEYOSA, BED_TYPE_EMONS)
-        path_source = source or (planned_source if check_cache_features or clarity else None)
+        receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
+        strict = receiver is not None and receiver.strict_path
+        path_source = source or (planned_source if check_cache_features or clarity or strict else None)
         path = async_path_for_source(self.hass, path_source) if path_source else None
         if check_cache_features:
             source = await async_prepare_fresh_proxy_gatt(client, path)
@@ -767,7 +768,7 @@ class CoordinatorConnectionMixin:
             ble_device_callback=ble_device_callback,
             use_services_cache=False,
         )
-        if check_cache_features or clarity or self._bed_type == BED_TYPE_GARDAFLEX:
+        if check_cache_features or clarity or strict:
             require_fresh_proxy_reconnect(refreshed, client, source)
         elif (
             not refreshed.is_connected
@@ -1327,7 +1328,7 @@ class CoordinatorConnectionMixin:
                                 )
                                 receiver.require_candidate(self.hass, self._address)
                                 if (
-                                    self._bed_type == BED_TYPE_GARDAFLEX
+                                    receiver.strict_path
                                     and device.address.upper() != self._address.upper()
                                 ):
                                     raise BedNotConnectedError
@@ -1351,7 +1352,7 @@ class CoordinatorConnectionMixin:
                             raise BedNotConnectedError("jd_jingzao_address")
                         if receiver is not None:
                             receiver.require_peer(self._client, self._address)
-                            if self._bed_type == BED_TYPE_GARDAFLEX:
+                            if receiver.strict_path:
                                 receiver.require_route(self._client, adapter_result.source)
                         if a8rm_app is not None:
                             if self._client.address.upper() != self._address.upper():

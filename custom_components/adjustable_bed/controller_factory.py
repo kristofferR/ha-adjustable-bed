@@ -186,6 +186,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
@@ -439,6 +440,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_ELECTROBED: _ControllerSpec("electrobed", "ElectrobedController"),
     BED_TYPE_SOFLIER: _ControllerSpec("keeson.soflier", "SoflierController"),
     BED_TYPE_GARDAFLEX: _ControllerSpec("keeson.gardaflex", "GardaflexController"),
+    BED_TYPE_SMARTREST: _ControllerSpec("keeson.smartrest", "SmartrestController"),
 }
 
 

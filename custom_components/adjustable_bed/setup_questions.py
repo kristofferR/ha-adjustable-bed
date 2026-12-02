@@ -164,6 +164,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
@@ -250,6 +251,7 @@ from .const import (
     CONF_SLEEPTRACKER_SNAPSHOT_SIDE,
     CONF_SLEEPTRACKER_UNIT,
     CONF_SLEEPYS_ELITE_SELECTOR,
+    CONF_SMARTREST_CONFIRMED_ADDRESS,
     CONF_SOFLIER_RECEIVER_CONFIRMED,
     CONF_STARCODE_COMMAND_SELECTOR,
     CONF_STARCODE_LIFT_ENTRIES,
@@ -444,6 +446,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "ergo_wellness": GENERIC_FIELDS,
     BED_TYPE_SOFLIER: GENERIC_FIELDS,
     BED_TYPE_GARDAFLEX: GENERIC_FIELDS,
+    BED_TYPE_SMARTREST: GENERIC_FIELDS,
     "hush_sleep_mm": GENERIC_FIELDS,
     "hush_sleep_sxb": GENERIC_FIELDS,
     BED_TYPE_RESTONIC: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -816,13 +819,27 @@ def _emons_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
-def _gardaflex_errors(data: Mapping[str, Any]) -> dict[str, str]:
-    from .profiles.keeson_qualified import RECEIVERS
+def _address_qualified_keeson(bed_type: str, confirmation_key: str) -> SetupProfile:
+    def validate(data: Mapping[str, Any]) -> dict[str, str]:
+        from .profiles.keeson_qualified import RECEIVERS
 
-    address = data.get(CONF_ADDRESS)
-    if isinstance(address, str) and RECEIVERS[BED_TYPE_GARDAFLEX].is_confirmed(data, address):
-        return {}
-    return {CONF_GARDAFLEX_CONFIRMED_ADDRESS: "gardaflex_address_confirmation"}
+        address = data.get(CONF_ADDRESS)
+        if isinstance(address, str) and RECEIVERS[bed_type].is_confirmed(data, address):
+            return {}
+        return {confirmation_key: f"{bed_type}_address_confirmation"}
+
+    return _asking(
+        bed_type,
+        questions=(Question(confirmation_key, text=True),),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        validate=validate,
+    )
 
 
 def _beyosa_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -3985,17 +4002,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=_movita_settings,
         imports=("profiles.movita",),
     ),
-    BED_TYPE_GARDAFLEX: _asking(
-        BED_TYPE_GARDAFLEX,
-        questions=(Question(CONF_GARDAFLEX_CONFIRMED_ADDRESS, text=True),),
-        owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: False,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_MOTOR_PULSE_COUNT: 1,
-            CONF_MOTOR_PULSE_DELAY_MS: 100,
-        },
-        validate=_gardaflex_errors,
+    BED_TYPE_GARDAFLEX: _address_qualified_keeson(
+        BED_TYPE_GARDAFLEX, CONF_GARDAFLEX_CONFIRMED_ADDRESS,
+    ),
+    BED_TYPE_SMARTREST: _address_qualified_keeson(
+        BED_TYPE_SMARTREST, CONF_SMARTREST_CONFIRMED_ADDRESS,
     ),
     BED_TYPE_SOFLIER: _asking(
         BED_TYPE_SOFLIER,

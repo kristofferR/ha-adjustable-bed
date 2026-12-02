@@ -495,3 +495,46 @@ test.each(["pointerup", "pointercancel", "window-cancel", "abandon", "keyup", "b
   });
 });
 }
+
+for (const activation of ["keydown", "click"] as const) test(`${activation}: reconfiguring a compact card preserves another card's scoped press`, async () => {
+  await withKeyboard(async () => {
+    const f = ownershipFixture("native");
+    const cfg = { type: "custom:adjustable-bed-card", device_id: "opaque-root", layout: "compact" } as const;
+    const first = f.card as unknown as AdjustableBedCard;
+    first.setConfig(cfg);
+    f.hass.states["cover.right_back"].attributes.hold_scoped_release = true;
+    const right = f.bed("right");
+    const motor = right.motors.find((m) => m.key === "back")!;
+    expect(motor.heldControls?.up?.scopedRelease).toBe(true);
+    motor.timedMove = undefined;
+    const firstButton = f.card._motorDirection(motor, "up", right.stop);
+    handler(firstButton, activation)(activation === "keydown"
+      ? new KeyEvent("Enter")
+      : Object.assign(new Event("click"), { detail: 0 }));
+    f.finishes[0]();
+    await settle();
+
+    const second = new AdjustableBedCard();
+    second.hass = f.hass;
+    second.setConfig(cfg);
+    const secondButton = (second as unknown as CardUnderTest)._motorDirection(motor, "up", right.stop);
+    handler(secondButton, "keydown")(new KeyEvent("Enter"));
+    first.setConfig({ ...cfg, show_header: false });
+    expect(f.calls.map((call) => call.service)).toEqual([
+      activation === "keydown" ? "hold_control" : "open_cover",
+      "hold_control",
+    ]);
+
+    handler(secondButton, "keyup")(new KeyEvent("Enter", "keyup"));
+    expect(f.calls[2]).toEqual({
+      domain: "adjustable_bed", service: "stop_all", data: {
+        device_id: "opaque-right",
+        hold_owner: f.calls[1].data.hold_owner, hold_generation: f.calls[1].data.hold_generation,
+      },
+    });
+    f.finishes[1]();
+    await settle();
+    first.disconnectedCallback();
+    second.disconnectedCallback();
+  });
+});

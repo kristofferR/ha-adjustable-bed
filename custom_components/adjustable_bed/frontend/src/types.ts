@@ -124,6 +124,7 @@ export interface HeldControl {
   control: string;
   startDelayMs: number;
   releaseDelayMs: number;
+  scopedRelease?: boolean;
 }
 
 // A renewable hold (#483) the controller declares. `motor` names the

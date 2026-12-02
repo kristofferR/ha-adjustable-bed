@@ -173,6 +173,7 @@ from .const import (
     RICHMAT_MH_BED_TYPES,
     RICHMAT_REMOTE_AUTO,
     RIZE_IFLEX_RECEIVER_KEYS,
+    SIDE_BOTH,
     SOLACE_VARIANT_WOOSA,
     STARCODE_GROUP_BED_TYPES,
     get_motor_pulse_defaults,
@@ -2866,6 +2867,9 @@ class AdjustableBedCoordinator(
         cancelled: bool = False,
     ) -> None:
         """End the admitted gesture without issuing STOP on a replacement link."""
+        if bed_traits(self._bed_type, self._protocol_variant).scoped_hold_release:
+            self.hold_windows.release(SIDE_BOTH, owner, generation)
+            return
         controller = self.controller
         await self._command_scheduler.async_release_hold(
             owner,

@@ -438,10 +438,11 @@ def plan_commands(controller: Any) -> list[Command]:
         # Keep older synthetic STOP rows stable.
         scheduled = controller._coordinator.bed_type in {
             "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
-            "ergoguest", "gardaflex", "purely_sleep", "richmat_easy_rest", "shuda", "smart_base", "topcare",
+            "ergoguest", "gardaflex", "purely_sleep", "richmat_easy_rest", "shuda",
+            "smart_base", "smartrest", "topcare",
         }
         # Stop between refresh ticks, during each profile's bounded tap.
-        after_s = {"easy_rest": 0.15, "gardaflex": 0.05, "okimattmotion": 0.35}.get(
+        after_s = {"easy_rest": 0.15, "gardaflex": 0.05, "okimattmotion": 0.35, "smartrest": 0.05}.get(
             controller._coordinator.bed_type, STOP_AFTER_S
         )
         plan.append(Command(
@@ -1787,6 +1788,11 @@ def default_scenario(bed_type: str) -> Scenario:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="soflier",
             entry_data={const.CONF_GARDAFLEX_CONFIRMED_ADDRESS: "AA:BB:CC:DD:EE:FF"},
+        )
+    if bed_type == "smartrest":
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_SMARTREST_CONFIRMED_ADDRESS: FakeClient.address},
         )
     if bed_type == "dynasty_base_a":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="40",
@@ -3621,7 +3627,9 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 persist_capability_snapshot=lambda: None,
             ))
             return
-        if controller._coordinator.bed_type in ("softide", "soflier", "gardaflex", *ORTHO_APP_BED_TYPES):
+        if controller._coordinator.bed_type in (
+            "softide", "soflier", "gardaflex", "smartrest", *ORTHO_APP_BED_TYPES,
+        ):
             controller._coordinator.connection_generation += 1
             session = SimpleNamespace(client=controller.client, is_current=lambda: True,
                                       async_start_notify=controller.start_notify)
