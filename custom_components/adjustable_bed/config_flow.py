@@ -211,6 +211,7 @@ from .const import (
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HASTENS,
+    BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_ISLEEP,
     BED_TYPE_JD_JINGZAO,
@@ -305,6 +306,7 @@ from .const import (
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_HASTENS_RECEIVER_ADDRESS,
+    CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
     CONF_IDLE_DISCONNECT_SECONDS,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_KAIDI_RESOLVED_VARIANT,
@@ -429,7 +431,11 @@ from .discovery_settings import (
     async_is_discovery_disabled,
     async_set_discovery_disabled,
 )
-from .errors import BedNotConnectedError, SmartrestManagementBackendError
+from .errors import (
+    BedNotConnectedError,
+    HildingAndersResponseBackendError,
+    SmartrestManagementBackendError,
+)
 from .import_executor import async_import_modules
 from .pairing import (
     KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS,
@@ -461,6 +467,7 @@ from .profile_migration import (
     reconfigure_family,
 )
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
+from .profiles.okin_nframe import hilding_anders_confirms_address
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
 from .runtime_data import loaded_runtime
 from .setup_operation import (
@@ -1476,6 +1483,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
     {
         BED_TYPE_JD_JINGZAO,
         BED_TYPE_COMFORTBASE_A118,
+        BED_TYPE_HILDING_ANDERS,
         BED_TYPE_LATTOFLEX,
         # The app is its variant, chosen from the bed-type list.
         BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -2253,6 +2261,7 @@ _PULSE_FIELDS: Final = (CONF_MOTOR_PULSE_COUNT,)
 TAP_COUNT_UNUSED: Final = frozenset(
     {
         BED_TYPE_HASTENS,
+        BED_TYPE_HILDING_ANDERS,
         BED_TYPE_EMONS,
         "paramount",
         BED_TYPE_GOODVIBE,
@@ -2577,6 +2586,8 @@ class CapabilityReport:
     mpe_v2_receiver_valid: bool | None = None
     duroflex_receiver_valid: bool | None = None
     easy_rest_receiver_valid: bool = False
+    hilding_anders_receiver_valid: bool = False
+    hilding_anders_receiver_error: str | None = None
     emons_receiver_valid: bool = False
     emons_receiver_problem: str | None = None
     ambient_transport_valid: bool | None = None
@@ -2924,9 +2935,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
-            BED_TYPE_EMONS, BED_TYPE_LATTOFLEX,
-            BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
-            BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
+            BED_TYPE_EMONS,
+            BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS,
+            BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
@@ -3628,10 +3639,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             user_input = {**user_input, CONF_PRODUCT_TYPE: data.get(CONF_PRODUCT_TYPE)}
         answers = _profile_answers(profile, user_input or {}, data, context)
         candidate = profile.staged(data, answers)
-        if data.get(CONF_BED_TYPE) == BED_TYPE_EMONS and (
-            user_input is None or CONF_EMONS_CONFIRMED_ADDRESS not in user_input
-        ):
-            candidate.pop(CONF_EMONS_CONFIRMED_ADDRESS, None)
+        confirmation_key = {
+            BED_TYPE_EMONS: CONF_EMONS_CONFIRMED_ADDRESS,
+            BED_TYPE_HILDING_ANDERS: CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
+        }.get(data.get(CONF_BED_TYPE))
+        if confirmation_key is not None and (user_input is None or confirmation_key not in user_input):
+            candidate.pop(confirmation_key, None)
         errors = profile.errors(candidate, context) if user_input is not None else {}
         if user_input is not None and not errors and asking is not None:
             self._asking = None
@@ -6977,6 +6990,23 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 or not report.emons_receiver_valid
             ):
                 return self.async_abort(reason="emons_receiver")
+        if data.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS:
+            operation = self._operation
+            result = operation.result if operation is not None else None
+            report = result.payload if result is not None else None
+            address = data.get(CONF_ADDRESS)
+            if (
+                data is not self._pending_entry
+                or not isinstance(address, str)
+                or not hilding_anders_confirms_address(data, address)
+                or operation is None
+                or operation.address != address
+                or result is None
+                or not result.succeeded
+                or not isinstance(report, CapabilityReport)
+                or not report.hilding_anders_receiver_valid
+            ):
+                return self.async_abort(reason="hilding_anders_receiver")
         if data.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST:
             operation = self._operation
             result = operation.result if operation is not None else None
@@ -7083,6 +7113,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
                 *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE,
+                BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_ORTHO_TITAN_10,
                 *QUALIFIED_KEESON_RECEIVERS,
@@ -7273,6 +7304,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EMONS else {}
             ),
             **(
+                {"hilding_anders_selection": self._pending_entry}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS else {}
+            ),
+            **(
                 {"jd_jingzao_selection": self._pending_entry}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_JD_JINGZAO else {}
             ),
@@ -7305,6 +7340,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EMONS
                 and not report.emons_receiver_valid
+            )
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS
+                and not report.hilding_anders_receiver_valid
             )
             or report.leva_receiver_valid is False
             or report.alya_transport_valid is False
@@ -7480,6 +7519,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         assert self._pending_entry is not None
         if report is not None and report.smartrest_backend_error is not None:
             return await self._smartrest_backend_failure(report.smartrest_backend_error)
+        if report is not None and (key := report.hilding_anders_receiver_error) is not None:
+            return await _async_translation(
+                self.hass, "exceptions", f"{key}.message", report.error or "",
+            )
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_JD_JINGZAO:
             return await self._jd_jingzao_failure_reason(report)
         if report is not None and report.error and (
@@ -7561,6 +7604,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         leva_profile: LevaProfile | None = None,
         ergo_wellness_bed_id: str | None = None,
         qualified_keeson_confirmed: bool = False,
+        hilding_anders_selection: Mapping[str, object] | None = None,
         migration_check: Callable[[BleakClient], None] | None = None,
         jd_jingzao_selection: Mapping[str, Any] | None = None,
         comfortbase_a118_selection: Mapping[str, object] | None = None,
@@ -7609,11 +7653,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_jingzao = bed_type == BED_TYPE_JD_JINGZAO
         rize_bed_type = bed_type or ""
         rize_receiver = RIZE_IFLEX_RECEIVER_KEYS.get(rize_bed_type)
+        is_hilding_anders = bed_type == BED_TYPE_HILDING_ANDERS
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
         a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
         receiver = QUALIFIED_KEESON_RECEIVERS.get(bed_type or "")
         must_release_client = (
             migration_check is not None or a8rm_app is not None or is_jingzao or is_comfortbase_a118 or rize_receiver
+            or is_hilding_anders
             or is_lattoflex
             or is_titan_10
             or receiver is not None
@@ -7737,6 +7783,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         require_emons_selection(emons_selection or {}, address, protocol_variant)
                         if device.address.upper() != address.upper():
                             raise BedNotConnectedError("emons_receiver")
+                    if is_hilding_anders and (
+                        not hilding_anders_confirms_address(hilding_anders_selection or {}, address)
+                        or device.address.upper() != address.upper()
+                    ):
+                        raise BedNotConnectedError("hilding_anders_receiver")
                     if is_lattoflex:
                         from .beds.vibradorm.lattoflex import (
                             require_receiver as require_lattoflex_receiver,
@@ -7759,8 +7810,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
                             BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
                             BED_TYPE_EMONS,
-                            BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
-                            BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *RIZE_IFLEX_RECEIVER_KEYS,
+                            BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO,
+                            BED_TYPE_LATTOFLEX, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *RIZE_IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
                         ),
                     )
@@ -7805,9 +7856,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             receiver.require_route(client, evidence.source)
                     if bed_type == BED_TYPE_EMONS and client.address.upper() != address.upper():
                         raise BedNotConnectedError("emons_receiver")
+                    if is_hilding_anders and client.address.upper() != address.upper():
+                        raise BedNotConnectedError("hilding_anders_receiver")
                     if is_titan_10 and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("ortho_titan_10_address")
-                    if bed_type in (BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_ORTHO_TITAN_10) and (
+                    if bed_type in (
+                        BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS, BED_TYPE_ORTHO_TITAN_10,
+                    ) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
                             client, report.actual_path or (evidence.path if actual_source is None else None)
                         )
@@ -7894,6 +7949,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.qualified_keeson_receiver_valid = True
                         return report
                     _report(SetupAction.DISCOVERING_SERVICES)
+                    if is_hilding_anders:
+                        await async_import_modules(self.hass, "beds.hilding_anders")
+                        from .beds.hilding_anders import resolve_writer
+
+                        resolve_writer(client, address)
+                        report.hilding_anders_receiver_valid = True
+                        report.writable_count = 1
+                        return report
                     if is_lattoflex:
                         from .beds.vibradorm.lattoflex import probe_receiver
 
@@ -8370,6 +8433,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if must_release_client and client.is_connected:
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
+            if is_hilding_anders:
+                report.hilding_anders_receiver_valid = False
+                report.connected = False
+                if isinstance(err, HildingAndersResponseBackendError):
+                    report.hilding_anders_receiver_error = err.translation_key
             if is_titan_10:
                 report.ortho_falcon_transport_valid = False
                 report.ortho_titan_10_address = None
@@ -8470,6 +8538,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await line("check_not_advertising")
         if not report.device_found:
             return await line("check_not_found")
+        if (
+            self._pending_entry is not None
+            and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS
+            and not report.hilding_anders_receiver_valid
+        ):
+            key = report.hilding_anders_receiver_error or "hilding_anders_receiver"
+            return "❌ " + await _async_translation(
+                self.hass, "exceptions", f"{key}.message", str(BedNotConnectedError(key)),
+            )
 
         lines = [await line("check_found")]
         if not report.connected:
@@ -8541,6 +8618,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             report.starcode_transport_valid is True
             or report.roewa_profile_valid is True
             or report.hastens_receiver_valid is True
+            or report.hilding_anders_receiver_valid
             or report.emons_receiver_valid
             or report.leva_receiver_valid is True
             or report.sven_transport_valid is True
@@ -8797,6 +8875,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or comfortbase_a118_unverified or dandy_home_unverified or lattoflex_unverified
             or duroflex_unverified or jingzao_unverified or qualified_keeson_unverified
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS
+                and not report.hilding_anders_receiver_valid
+            )
         ) or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,
