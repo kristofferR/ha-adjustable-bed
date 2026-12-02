@@ -2871,8 +2871,8 @@ class AdjustableBedCoordinator(
     ) -> None:
         """End the admitted gesture without issuing STOP on a replacement link."""
         if bed_traits(self._bed_type, self._protocol_variant).scoped_hold_release:
+            # Scoped presses can use a hold window or a scheduler lease.
             self.hold_windows.release(SIDE_BOTH, owner, generation)
-            return
         controller = self.controller
         await self._command_scheduler.async_release_hold(
             owner,

@@ -1694,13 +1694,26 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_DANDY_HOME_CONFIRMED_ADDRESS: "AA:BB:CC:DD:EE:FF"},
         )
-
     if bed_type == const.BED_TYPE_TITAN_ENSO:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="enso",
             entry_data={const.CONF_TITAN_ENSO_CONFIRMED_ADDRESS: FakeClient.address, "motor_count": 3},
         )
 
+    if bed_type == const.BED_TYPE_LATTOFLEX:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={
+                "address": FakeClient.address, const.CONF_BED_TYPE: bed_type,
+                const.CONF_LATTOFLEX_RECEIVER: FakeClient.address,
+            },
+            replies={
+                "write:003d3d": "3d1f06310000000000",
+                "write:003d3f": "3f017dfa7dc8fa00",
+                "write:003d11": "1101033c",
+                "write:003d35": "35000001",
+            },
+        )
     if bed_type in const.RIZE_IFLEX_RECEIVER_KEYS:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="ifit",
@@ -3511,6 +3524,23 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         {**_base_entry_data(), **scenario.entry_data},
     )
     coordinator.client = client
+    if scenario.bed_type == "lattoflex":
+        from unittest.mock import Mock
+
+        from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
+        from dbus_fast import MessageType
+
+        from custom_components.adjustable_bed.codec.vibradorm import CBI_CHAR_UUID
+
+        tx = client.services.get_characteristic(CBI_CHAR_UUID)
+        tx.obj = ("/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF/service0001/char0002",)
+
+        async def call(message: Any) -> Any:
+            assert message.path == tx.obj[0] and message.body[1]["type"].value == "command"
+            await client.write_gatt_char(tx, message.body[0], response=False)
+            return SimpleNamespace(error_name=None, message_type=MessageType.METHOD_RETURN, body=[])
+
+        client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=call))
     if scenario.bed_type == "ar_connect":
         coordinator.motor_count = int(scenario.entry_data.get("motor_count", 2))
     if scenario.bed_type in {"dynasty_base_a", "movita"}:
@@ -3653,6 +3683,14 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         discovery = controller.async_discover_capabilities()
         if inspect.isawaitable(discovery):
             await discovery
+        if controller._coordinator.bed_type == "lattoflex":
+            coordinator = controller._coordinator
+            coordinator.connection_generation += 1
+            await controller.async_on_connect(SimpleNamespace(
+                address=coordinator.address, is_current=lambda: True,
+                persist_capability_snapshot=lambda: None,
+            ))
+            return
         if controller._coordinator.bed_type == "ar_connect":
             await controller.async_on_connect(SimpleNamespace(
                 async_require_native_bond=controller.client.pair,
@@ -3706,7 +3744,9 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if bed_type == "titan_enso":
             from unittest.mock import patch
 
-            from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
+            from custom_components.adjustable_bed.bluetooth_freshness import (
+                advertisement_time_marker,
+            )
 
             coordinator = controller._coordinator
             info = SimpleNamespace(

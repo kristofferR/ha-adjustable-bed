@@ -279,6 +279,50 @@ async def test_toggle_button_service_runs_when_feedback_subscription_fails(
     assert hass.states.get(light).state == "unknown"
 
 
+@pytest.mark.parametrize(
+    ("control", "vector"),
+    [("head_up", "write-back_up"), ("timer_memory_page", "write-timer_presets")],
+)
+async def test_scoped_service_releases_titan_scheduler_hold(
+    hass, enable_custom_integrations, titan_entry, mock_bleak_client, control, vector,
+):
+    from homeassistant.helpers import device_registry as dr
+
+    assert await hass.config_entries.async_setup(titan_entry.entry_id)
+    await hass.async_block_till_done()
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), titan_entry.entry_id)
+    (device,) = devices
+    target = {
+        "device_id": device.id,
+        "hold_owner": "titan-card",
+        "hold_generation": 1,
+    }
+    first_write = asyncio.Event()
+    writes = []
+
+    async def write(characteristic, data, *, response):
+        writes.append((clock.now, bytes(data)))
+        first_write.set()
+
+    mock_bleak_client.write_gatt_char.side_effect = write
+    with virtual_clock() as clock:
+        held = asyncio.create_task(
+            hass.services.async_call(
+                const.DOMAIN, "hold_control", {**target, "control": control, "duration": 0.75},
+                blocking=True,
+            )
+        )
+        await asyncio.wait_for(first_write.wait(), timeout=0.5)
+        await asyncio.sleep(0.025)
+        released_at = clock.now
+        await hass.services.async_call(const.DOMAIN, "stop_all", target, blocking=True)
+        await held
+
+    frame = bytes.fromhex(VECTORS[vector]["expected_bytes"])
+    assert [payload for _, payload in writes] == [frame, RELEASE]
+    assert writes[-1][0] == pytest.approx(released_at + 0.1)
+
+
 @pytest.mark.parametrize(("stall", "error_type", "release_at"), [
     (False, BedCommandFailedError, 0.25),
     (True, BedCommandTimedOutError, 3.1),
