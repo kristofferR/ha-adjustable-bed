@@ -240,6 +240,14 @@
           "action": "What next"
         }
       },
+      "retry_sherwood_receiver": {
+        "title": "Check the Sherwood Bedding receiver",
+        "description": "Wake **{name}** and close Sherwood Bedding before trying again. Home Assistant checks the selected Bluetooth address and the receiver's write and timer characteristics.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_smartrest_backend": {
         "title": "Change the Bluetooth route for Smartrest",
         "description": "**{name}** needs a different Bluetooth route.\n\n{capabilities}",
@@ -556,6 +564,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
@@ -632,6 +641,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
@@ -1056,6 +1066,7 @@
       "soflier_receiver_confirmation_required": "Confirm that Soflier controls the selected Bluetooth address.",
       "mattress1st_address_confirmation": "Enter the selected Bluetooth address to confirm that Mattress1st Remote controls this bed.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
+      "sherwood_address_confirmation": "Enter the selected Bluetooth address to confirm that Sherwood Bedding controls this bed.",
       "smartrest_address_confirmation": "Enter the selected Bluetooth address to confirm that Smartrest Motion Bed controls this bed.",
       "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
       "same_device": "Pick two different beds. You chose the same one for both sides.",
@@ -1181,6 +1192,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "softide_sensors": "Sleep sensor selection",
           "dandy_home_confirmed_address": "Stock app compatibility",
@@ -1463,6 +1475,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
@@ -1671,6 +1684,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
           "beyosa_receiver": "Bluetooth receiver service",
@@ -14605,6 +14619,12 @@
     },
     "ergoguest_gatt": {
       "message": "The selected ErgoGuest receiver did not provide its Bluetooth command channel."
+    },
+    "sherwood_proxy_response": {
+      "message": "This Sherwood Bedding receiver requires write responses that the ESPHome proxy cannot safely match. Select a native BlueZ adapter in the Bluetooth adapter setting."
+    },
+    "sherwood_management_backend": {
+      "message": "The Home Assistant Bluetooth management backend cannot safely time Sherwood Bedding writes. Select a native BlueZ adapter, or use an ESPHome proxy for a receiver that writes without response."
     },
     "smartrest_management_backend": {
       "message": "Smartrest Motion Bed cannot use Home Assistant's HCI management backend. Use a BlueZ adapter or an ESPHome Bluetooth proxy that can refresh its GATT cache, then check again. Home Assistant must also receive a fresh raw Bluetooth advertisement for the bed."
