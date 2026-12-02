@@ -451,13 +451,14 @@ def plan_commands(controller: Any) -> list[Command]:
         # Keep older synthetic STOP rows stable.
         scheduled = controller._coordinator.bed_type in {
             "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
-            "ergoguest", "gardaflex", "mattress1st", "purely_sleep", "richmat_easy_rest", "shuda",
+            "ergoguest", "gardaflex", "mattress1st", "mlily_classic", "purely_sleep", "richmat_easy_rest", "shuda",
             "sherwood", "smart_base", "smartrest", "titan_enso", "topcare",
         }
         # Stop between refresh ticks, during each profile's bounded tap.
-        after_s = {"easy_rest": 0.15, "gardaflex": 0.05, "mattress1st": 0.05, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05}.get(
-            controller._coordinator.bed_type, STOP_AFTER_S
-        )
+        after_s = {
+            "easy_rest": 0.15, "gardaflex": 0.05, "mattress1st": 0.05,
+            "mlily_classic": 0.1, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05,
+        }.get(controller._coordinator.bed_type, STOP_AFTER_S)
         plan.append(Command(
             f"stop:{spec.key}_open", _stopped(spec.open_fn, scheduled=scheduled, after_s=after_s), True, movement=True
         ))
@@ -538,6 +539,15 @@ def plan_commands(controller: Any) -> list[Command]:
             Command("inflation:off", _method("set_inflation", enabled=False, hour=None, minute=None,
                                               weekdays=()), True),
         ))
+    if controller._coordinator.bed_type == "mlily_classic" and controller.alarm_capability:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled, wake in ((False, "none"), (True, "memory_1")):
+            request = AlarmRequest(
+                enabled=enabled, hour=7, minute=30, wake_action=wake,
+                reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", request), True))
     if controller._coordinator.bed_type == "suta_king_koil":
         async def active_massage_mode(ctrl: Any, option: str) -> None:
             # SUTA's mode is admitted only after enabling a zone. Record that
@@ -2195,6 +2205,12 @@ def default_scenario(bed_type: str) -> Scenario:
         )
     if bed_type == "motionflex":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="sn300", layout_id="motionflex:w1", replies={"write:6e0a000179": "6e0e00037f", "write:6e08010178": "6e09010078"})
+    if bed_type == const.BED_TYPE_MLILY_CLASSIC:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="Y6RM",
+            layout_id="mlily_remote:w1", factory_kwargs={"device_name": "Y6RM001"},
+            replies={"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f"},
+        )
     if bed_type == const.BED_TYPE_MLILY0:
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="bedc", layout_id="mlily_remote:w1")
     if bed_type == const.BED_TYPE_MLILY_REMOTE:
@@ -2796,6 +2812,19 @@ def route_scenarios() -> list[Scenario]:
                     id=f"motionflex:{product}:{route}", bed_type="motionflex",
                     protocol_variant=product, layout_id=f"motionflex:{route}",
                     replies={"write:6e0a000179": "6e0e00037f", "write:6e08010178": "6e09010078", "write:01": "6e0e00037f"},
+                ))
+    if const.BED_TYPE_MLILY_CLASSIC in const.SUPPORTED_BED_TYPES:
+        from custom_components.adjustable_bed.profiles.mlily_classic import FACEPLATES
+
+        base = default_scenario(const.BED_TYPE_MLILY_CLASSIC)
+        for faceplate in FACEPLATES:
+            for route in ("w1", "n1"):
+                if faceplate == base.protocol_variant and route == "w1":
+                    continue
+                scenarios.append(replace(
+                    base,
+                    id=f"{base.id}:{faceplate}:{route}", protocol_variant=faceplate,
+                    layout_id=f"mlily_remote:{route}", factory_kwargs={"device_name": f"{faceplate}001"},
                 ))
     if const.BED_TYPE_MLILY0 in const.SUPPORTED_BED_TYPES:
         from custom_components.adjustable_bed.profiles.mlily0 import PROFILES as MLILY0_PROFILES

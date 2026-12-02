@@ -46,7 +46,13 @@ from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.codec import richmat as richmat_codec
 from custom_components.adjustable_bed.profiles import bobpowerbase as bob_profiles
 from custom_components.adjustable_bed.profiles import casper as casper_profiles
-from custom_components.adjustable_bed.profiles import dreamsense, muuegm, saatva, silksnow
+from custom_components.adjustable_bed.profiles import (
+    dreamsense,
+    mlily_classic,
+    muuegm,
+    saatva,
+    silksnow,
+)
 from custom_components.adjustable_bed.profiles import hush as hush_profiles
 from custom_components.adjustable_bed.profiles import luniosmart as lunio
 from custom_components.adjustable_bed.profiles import luuna as luuna_profiles
@@ -322,6 +328,9 @@ def render_richmat_profiles() -> str:
         (
             ("Lunio Smart+", "`luniosmart`", "platform GATT order", "fixed two-axis layout", "100 ms stream and explicit release"),
             ("SonicSleep", "`sonicsleep`", "platform GATT order", "fixed IQRM product", "renewable lease; no release packet"),
+            ("MLILY 1.0.3", "`mlily_classic`",
+             ", ".join(key.upper() for key in richmat_profiles.CLASSIC_TRANSPORTS),
+             "explicit remote layout", "renewable lease"),
             *(
                 (
                     _RICHMAT_NAMES[key],
@@ -370,6 +379,8 @@ def render_richmat_transports() -> str:
     for app in _LIBRARY_APPS:
         for transport in casper_profiles.TRANSPORTS:
             users.setdefault(transport, []).append(app)
+    for transport in richmat_profiles.CLASSIC_TRANSPORTS:
+        users.setdefault(transport, []).append("MLILY 1.0.3")
     for transport in sonic.ROUTES.values():
         users.setdefault(transport, []).append("SonicSleep")
     for transport in lunio.PROFILE.transports:
@@ -2180,6 +2191,77 @@ def render_mlily0() -> str:
 
 
 BLOCKS.append((GUIDE, "mlily0-commands", render_mlily0))
+
+
+def render_mlily_classic() -> str:
+    rows: dict[tuple[str, str, str], list[str]] = {}
+    for code, faceplate in mlily_classic.FACEPLATES.items():
+        actions: dict[str, mlily_classic.Action] = {}
+        for label, directions in (
+            ("Back", faceplate.back), ("Legs", faceplate.legs), ("Back and legs", faceplate.both),
+        ):
+            if directions:
+                actions[f"{label} up"], actions[f"{label} down"] = directions
+        for label, preset in (
+            ("Zero gravity", faceplate.zero_g), ("Anti-snore", faceplate.anti_snore),
+            *((f"Memory {i}", p) for i, p in enumerate(faceplate.memories, 1)),
+        ):
+            if preset:
+                actions[label], actions[f"Save {label.lower()}"] = preset.recall, preset.save
+        for label, action in (
+            ("Flat", faceplate.flat), ("Under-bed light toggle", faceplate.light),
+            ("Massage mode", faceplate.massage_mode), ("Massage off", faceplate.massage_off),
+        ):
+            if action:
+                actions[label] = action
+        for direction, levels in (("up", faceplate.massage_up), ("down", faceplate.massage_down)):
+            if levels:
+                actions[f"Head massage {direction}"], actions[f"Foot massage {direction}"] = levels
+        for label, action in actions.items():
+            row = (
+                label,
+                _hex(classic_frames.control(action.payload(raw=False), "FRAMED")),
+                _hex(classic_frames.control(action.payload(raw=True), "RAW")),
+            )
+            rows.setdefault(row, []).append(code)
+    return _block(
+        _table(("Action", "P1", "P2", "Remote layouts"), (
+            (*row, ", ".join(codes)) for row, codes in rows.items()
+        )),
+        _table(("Direct setting", "P1 and P2"), (
+            ("Y6RM massage popup toggle", _hex(classic_frames.massage_popup("toggle"))),
+            ("Alarm capability probe", _hex(classic_frames.ALARM_QUERY)),
+            ("Alarm in 90 minutes, memory 1", " / ".join(_hex(p) for p in codec.countdown(90, 0x2E))),
+            ("Cancel alarm", " / ".join(_hex(p) for p in codec.countdown(0, 0))),
+            ("LED capability probe", _hex(classic_frames.LAMP_QUERY)),
+            ("LED timeout at 300 seconds", _hex(codec.light_timer(300 >> 8, 300))),
+            ("Aroma capability probe", _hex(classic_frames.AROMA_QUERY)),
+        )),
+    )
+
+
+def render_mlily_classic_timing() -> str:
+    return _block(_table(("Operation", "Timing", "P1", "P2"), (
+        ("Startup after notification subscription", f"{classic_frames.STARTUP_MS} ms",
+         _hex(classic_frames.INITIALIZE), "No initializer"),
+        ("Default movement refresh", f"{classic_frames.TICK_MS} ms", "Repeat action", "Repeat action"),
+        ("Movement refresh for TWRM or MLRM device names", f"{classic_frames.FAST_TICK_MS} ms",
+         "Repeat action", "Repeat action"),
+        ("P2 movement refresh for 6BRM device names",
+         f'{classic_frames.worker_interval("6BRM", "RAW", rise=True)} ms', "Use default", "Repeat action"),
+        ("End held movement", f"{classic_frames.HELD_RELEASE_MS} ms",
+         _hex(classic_frames.release("FRAMED")), _hex(classic_frames.release("RAW"))),
+        ("End one-shot preset or control", f"{classic_frames.TAP_RELEASE_MS} ms",
+         _hex(classic_frames.release("FRAMED")), _hex(classic_frames.release("RAW"))),
+        ("Settings capability probes", f"{classic_frames.QUERY_SPACING_MS} ms apart", "Direct", "Direct"),
+        ("Alarm countdown writes", f"{classic_frames.ALARM_SPACING_MS} ms apart", "Direct", "Direct"),
+    )))
+
+
+BLOCKS += [
+    (GUIDE, "mlily-classic-commands", render_mlily_classic),
+    (GUIDE, "mlily-classic-timing", render_mlily_classic_timing),
+]
 
 
 def render_dynasty_commands() -> str:
