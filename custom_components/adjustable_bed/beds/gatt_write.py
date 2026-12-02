@@ -180,8 +180,8 @@ class GattWriter(ABC):
                      during a submitted write, before waiting for it to finish.
             skip_if_busy: Probe for an available write slot. The caller owns
                      delivery accounting if all eligible slots are busy.
-            write_operation: Optional backend write whose retries need their own
-                     admission checks. Runs under the same lock and timeout.
+            write_operation: Use a caller-owned transport write under the same
+                     lane, timeout, settlement and delivery accounting.
 
         Raises:
             BedNotConnectedError: If not connected to the bed

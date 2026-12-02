@@ -9,6 +9,7 @@ from its accepted APK Protocol Audit report.
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal
 
@@ -180,13 +181,16 @@ _DREAM_BOOTSTRAP: Final = _repeat_pairs(
     (1600, QUERY_ALARM),
     (1800, QUERY_SOFTWARE),
 )
+_LONG_DIRECTION_HOLD: Final = Hold(
+    repeat_ms=100, releases=((50, codec.LONG_RELEASE), (150, codec.LONG_RELEASE))
+)
 DREAMASK: Final = JiecangProfile(
     key="dreamask",
     execution=STREAM_HOLD,
     fixed_rate=True,
     layouts=APP_LAYOUT_AXES,
     transports=("g3", "g1", "g2"),
-    hold=Hold(repeat_ms=100, releases=((50, codec.LONG_RELEASE), (150, codec.LONG_RELEASE))),
+    hold=_LONG_DIRECTION_HOLD,
     recall=Tap(release_after_ms=800, release=codec.LONG_RELEASE),
     memory_save=Tap(repeats=3, repeat_ms=30),
     memory_slots=2,
@@ -195,6 +199,43 @@ DREAMASK: Final = JiecangProfile(
     bootstrap=_DREAM_BOOTSTRAP,
     name_rule=_DREAM_NAME,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class BeyosaProfile:
+    """Local controls for the standard two-motor Beyosa app layout."""
+
+    execution: ExecutionCapabilities
+    receivers: Mapping[str, codec.Transport]
+    directions: dict[str, bytes]
+    hold: Hold
+    flat: Schedule
+
+
+BEYOSA: Final = BeyosaProfile(
+    execution=STREAM_HOLD,
+    receivers={"g1": codec.TRANSPORTS["g1"], "g3": codec.TRANSPORTS["g3"]},
+    directions={
+        "back_up": codec.motion("back", True),
+        "back_down": codec.motion("back", False),
+        "legs_up": codec.motion("legs", True),
+        "legs_down": codec.motion("legs", False),
+    },
+    hold=_LONG_DIRECTION_HOLD,
+    flat=((0, codec.preset("flat")), (800, codec.LONG_RELEASE)),
+)
+
+
+def beyosa_confirmation_matches(address: object, confirmed: object) -> bool:
+    """Require the stock-app receiver address the owner entered during setup."""
+    return (
+        isinstance(address, str)
+        and isinstance(confirmed, str)
+        and re.fullmatch(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", confirmed.strip()) is not None
+        and address.casefold() == confirmed.strip().casefold()
+    )
+
+
 DREAMOTION: Final = JiecangProfile(
     key="dreamotion",
     execution=STREAM_HOLD,
