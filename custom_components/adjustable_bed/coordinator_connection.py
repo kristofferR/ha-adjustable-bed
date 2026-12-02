@@ -97,6 +97,7 @@ from .const import (
     CONNECTION_MODE_RELEASE,
     IDLE_DISCONNECT_KEEP_CONNECTED,
     OKIMAT_SERVICE_UUID,
+    OKIN_GATEWAY_APP_TYPES,
     PAIRLINK_ROLE_PERIPHERAL,
     RIZE_IFLEX_RECEIVER_KEYS,
     VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS,
@@ -1302,6 +1303,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_EMONS,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
+                        *OKIN_GATEWAY_APP_TYPES,
                         BED_TYPE_JD_JINGZAO,
                         *RIZE_IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
@@ -1404,6 +1406,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_ORTHO_TITAN_10, *RIZE_IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
+                            *OKIN_GATEWAY_APP_TYPES,
                         ):
                             await self._async_refresh_proxy_gatt_client(
                                 device, ble_device_callback, adapter_result.source,

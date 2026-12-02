@@ -654,6 +654,10 @@ BED_TYPE_COMFORTBASE_A118: Final = "comfortbase_a118"
 CONF_COMFORTBASE_A118_RECEIVER: Final = "comfortbase_a118_receiver"
 BED_TYPE_LEVA: Final = "leva"
 BED_TYPE_HASTENS: Final = "hastens"
+BED_TYPE_SWISSFLEX: Final = "swissflex"
+BED_TYPE_RUMMEL_REMOTE: Final = "rummel_remote"
+OKIN_GATEWAY_APP_TYPES: Final = (BED_TYPE_SWISSFLEX, BED_TYPE_RUMMEL_REMOTE)
+CONF_OKIN_GATEWAY_RECEIVER: Final = "okin_gateway_receiver"
 CONF_RIZE_CONTEMPO_III_RECEIVER: Final = "rize_contempo_iii_receiver"
 CONF_RIZE_CLARITY_II_RECEIVER: Final = "rize_clarity_ii_receiver"
 CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
@@ -679,6 +683,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         "intellibed",
         BED_TYPE_HASTENS,
+        *OKIN_GATEWAY_APP_TYPES,
         BED_TYPE_EMONS,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
@@ -997,6 +1002,7 @@ SUPPORTED_BED_TYPES: Final = [
     *ORTHO_APP_BED_TYPES,
     BED_TYPE_LEVA,
     BED_TYPE_HASTENS,
+    *OKIN_GATEWAY_APP_TYPES,
     BED_TYPE_LANGJUE,
     BED_TYPE_LINX,
     BED_TYPE_GHOSTBED,
@@ -1231,6 +1237,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_RIZE_CONTEMPO_III,
         BED_TYPE_RIZE_CLARITY_II,
+        *OKIN_GATEWAY_APP_TYPES,
         BED_TYPE_DORSAL,
         BED_TYPE_DREAMOTION_SMART,
         BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE,
@@ -3301,6 +3308,8 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_SUPERIOR_SLEEP: (10, 100),
     BED_TYPE_RIZE_CONTEMPO_III: (3, 200),
     BED_TYPE_RIZE_CLARITY_II: (3, 200),
+    # Four signed-cadence refreshes bound the default Home Assistant tap.
+    **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, (4, 90)),
     BED_TYPE_RIZE_HOME: (3, 200),  # Rize Home fixed 200 ms refresh; bounded HA tap.
     BED_TYPE_OKIN_MOTIONBED: (5, 200),  # Fixed 200 ms app refresh, ~1 s HA tap.
     BED_TYPE_COMFORT_ENHANCEMENT3: (10, 100),

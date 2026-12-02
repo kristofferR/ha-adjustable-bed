@@ -315,6 +315,7 @@ from .const import (
     CONF_MOTOR_PULSE_USER_SET,
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
     CONF_OCTO_PIN,
+    CONF_OKIN_GATEWAY_RECEIVER,
     CONF_PAIR_CHILDREN,
     CONF_PAIR_ID,
     CONF_PAIR_MODE,
@@ -368,6 +369,7 @@ from .const import (
     OKIN_BEDDING_APP_BED_TYPES,
     OKIN_CST_THREE_MOTOR_VARIANTS,
     OKIN_DOT_FURNIMOVE_VARIANTS,
+    OKIN_GATEWAY_APP_TYPES,
     ORTHO_APP_BED_TYPES,
     PAIR_MODE_SEPARATE_ADDRESS,
     PAIR_MODE_SINGLE_ADDRESS,
@@ -2546,6 +2548,7 @@ class CapabilityReport:
     octo_pin_status: OctoPinStatus | None = None
     leva_receiver_valid: bool | None = None
     hastens_receiver_valid: bool | None = None
+    okin_gateway_receiver_valid: bool = False
     rize_verified_bed_type: str | None = None
     rize_receiver_error: str | None = None
     alya_transport_valid: bool | None = None
@@ -2920,7 +2923,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
             BED_TYPE_EMONS,
-            BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
+            BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
@@ -3683,6 +3686,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._all_ble_devices: dict[str, BluetoothServiceInfoBleak] = {}
         self._manual_data: dict[str, Any] | None = None
         self._hastens_confirmation: tuple[str, str] | None = None
+        self._okin_gateway_confirmation: str | None = None
         self._rize_confirmation: tuple[str, str] | None = None
         # A family route that needs pairing pairs from discovery, not manual entry.
         self._route_pairing_from_discovery = False
@@ -6943,6 +6947,25 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             ):
                 return self.async_abort(reason=key)
             data[key] = address.upper()
+        if data.get(CONF_BED_TYPE) in OKIN_GATEWAY_APP_TYPES:
+            from .profiles.okin_gateway_apps import receiver_confirmation
+
+            result = self.operation.result
+            report = result.payload if result is not None else None
+            confirmation = receiver_confirmation(
+                data[CONF_BED_TYPE], data[CONF_PROTOCOL_VARIANT], data[CONF_ADDRESS]
+            )
+            if (
+                data is not self._pending_entry
+                or result is None
+                or not result.succeeded
+                or not isinstance(report, CapabilityReport)
+                or not report.okin_gateway_receiver_valid
+                or self.operation.address != data[CONF_ADDRESS]
+                or self._okin_gateway_confirmation != confirmation
+            ):
+                return self.async_abort(reason="okin_gateway_receiver")
+            data[CONF_OKIN_GATEWAY_RECEIVER] = confirmation
         if data.get(CONF_BED_TYPE) == BED_TYPE_HASTENS:
             result = self.operation.result
             report = result.payload if result is not None else None
@@ -7058,6 +7081,24 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             if not confirmed_address(address, entry_data.get(CONF_DANDY_HOME_CONFIRMED_ADDRESS)):
                 return self.async_abort(reason="dandy_home_confirmation_required")
+        okin_gateway = entry_data.get(CONF_BED_TYPE) in OKIN_GATEWAY_APP_TYPES
+        if okin_gateway:
+            from .profiles.okin_gateway_apps import receiver_confirmation
+
+            variant = entry_data.get(CONF_PROTOCOL_VARIANT)
+            if (
+                not isinstance(address, str)
+                or not is_valid_mac_address(address)
+                or not isinstance(variant, str)
+                or not is_valid_variant_for_bed_type(entry_data[CONF_BED_TYPE], variant)
+            ):
+                return self.async_abort(reason="okin_gateway_receiver")
+            if self._okin_gateway_confirmation != receiver_confirmation(
+                entry_data[CONF_BED_TYPE], variant, address
+            ):
+                self._manual_data = entry_data
+                self._pending_title = title
+                return await self.async_step_okin_gateway_confirm()
         hastens = entry_data.get(CONF_BED_TYPE) == BED_TYPE_HASTENS
         if hastens and self._hastens_confirmation != (address, entry_data.get(CONF_PROTOCOL_VARIANT)):
             self._manual_data = entry_data
@@ -7070,7 +7111,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._manual_data = entry_data
             self._pending_title = title
             return await self._async_confirm_rize_receiver(bed_type, None)
-        needs_live_check = dandy_home or hastens or emons or rize or (
+        needs_live_check = dandy_home or okin_gateway or hastens or emons or rize or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
@@ -7091,7 +7132,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and isinstance(address, str)
             and address.upper() in self._ortho_falcon_disproved_addresses
         )
-        if not (hastens or emons or rize) and self._migration is not None and self._migration.is_unchanged_by(entry_data):
+        if not (okin_gateway or hastens or emons or rize) and self._migration is not None and self._migration.is_unchanged_by(entry_data):
             return await self._async_abort_unchanged()
         if (
             self._migration is not None
@@ -7117,6 +7158,40 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if entry_data.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST:
             self._async_start_probe_operation()
         return await self.async_step_setup_progress()
+
+    async def async_step_okin_gateway_confirm(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Confirm stock-app control of this particular receiver and layout."""
+        from .profiles.okin_gateway_apps import PROFILES, receiver_confirmation
+
+        data = self._manual_data
+        if data is None:
+            return self.async_abort(reason="okin_gateway_receiver")
+        app = PROFILES.get(data.get(CONF_BED_TYPE))
+        address, variant = data.get(CONF_ADDRESS), data.get(CONF_PROTOCOL_VARIANT)
+        if (
+            app is None or not isinstance(address, str) or not is_valid_mac_address(address)
+            or not isinstance(variant, str) or variant not in app.layouts
+        ):
+            return self.async_abort(reason="okin_gateway_receiver")
+        if user_input is not None and user_input.get("confirm") is True:
+            self._okin_gateway_confirmation = receiver_confirmation(
+                data[CONF_BED_TYPE], variant, address
+            )
+            self._operation = None
+            return await self._finish_with_verify(
+                data, self._pending_title or data.get(CONF_NAME, "Adjustable Bed")
+            )
+        return self.async_show_form(
+            step_id="okin_gateway_confirm",
+            data_schema=vol.Schema({vol.Required("confirm", default=False): bool}),
+            errors={"confirm": "okin_gateway_confirmation_required"} if user_input is not None else {},
+            description_placeholders={
+                "address": address, "app": app.name, "layout": app.layouts[variant].label,
+            },
+            last_step=False,
+        )
 
     async def async_step_hastens_confirm(
         self, user_input: dict[str, Any] | None = None,
@@ -7278,6 +7353,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             outcome = OperationOutcome.NOT_ADVERTISING
         elif (
             not report.connected
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) in OKIN_GATEWAY_APP_TYPES
+                and not report.okin_gateway_receiver_valid
+            )
             or report.roewa_profile_valid is False
             or (
                 (rize_bed_type := self._pending_entry.get(CONF_BED_TYPE)) in RIZE_IFLEX_RECEIVER_KEYS
@@ -7589,12 +7668,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         rize_bed_type = bed_type or ""
         rize_receiver = RIZE_IFLEX_RECEIVER_KEYS.get(rize_bed_type)
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
+        is_okin_gateway = bed_type in OKIN_GATEWAY_APP_TYPES
         a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
         receiver = QUALIFIED_KEESON_RECEIVERS.get(bed_type or "")
         must_release_client = (
             migration_check is not None or a8rm_app is not None or is_jingzao or is_comfortbase_a118 or rize_receiver
             or is_titan_10
             or receiver is not None
+            or is_okin_gateway
             or bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS, BED_TYPE_MPE_V2)
         )
         if is_comfortbase_a118:
@@ -7731,7 +7812,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             BED_TYPE_EMONS,
                             BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO,
                             BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *RIZE_IFLEX_RECEIVER_KEYS,
-                            *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
+                            *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
+                            *OKIN_GATEWAY_APP_TYPES, BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7742,6 +7824,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     report.connected = bool(client.is_connected)
                     if bed_type == BED_TYPE_RIZE_CLARITY_II and client.address.upper() != address.upper():
                         raise BedNotConnectedError(CONF_RIZE_CLARITY_II_RECEIVER)
+                    if is_okin_gateway and client.address.upper() != address.upper():
+                        raise BedNotConnectedError("okin_gateway_receiver")
                     if a8rm_app is not None and client.address.upper() != address.upper():
                         raise BedNotConnectedError(a8rm_app.receiver_error)
                     if bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != address.casefold():
@@ -7799,6 +7883,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         *VERIFIED_A8RM_APPS, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                         BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA,
                         BED_TYPE_MPE_V2, *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
+                        *OKIN_GATEWAY_APP_TYPES,
                     ) and (
                         client_uses_esphome_proxy(client)
                         or is_esphome_proxy_path(
@@ -8047,6 +8132,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         else:
                             report.ergoguest_transport_valid = True
                             report.writable_count = 1
+                        return report
+                    if is_okin_gateway:
+                        await async_import_modules(self.hass, "beds.okin_gateway_apps")
+                        from .beds.okin_gateway_apps import select_roles as select_gateway_roles
+
+                        select_gateway_roles(client, address)
+                        report.okin_gateway_receiver_valid = True
+                        report.writable_count = 1
                         return report
                     if bed_type in ORTHO_APP_BED_TYPES:
                         await async_import_modules(self.hass, "beds.ortho_falcon.controller")
@@ -8341,6 +8434,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.connected = False
             if rize_receiver or migration_check is not None or bed_type in (
                 BED_TYPE_AMBIENT, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
+                *OKIN_GATEWAY_APP_TYPES,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
                 *QUALIFIED_KEESON_RECEIVERS, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
             ):
@@ -8466,6 +8560,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(await line("check_sleeptime_uart_missing"))
         if report.movita_transport_valid is False:
             lines.append(await line("check_transport_missing"))
+        if (
+            self._pending_entry is not None
+            and self._pending_entry.get(CONF_BED_TYPE) in OKIN_GATEWAY_APP_TYPES
+            and not report.okin_gateway_receiver_valid
+        ):
+            lines.append(await line("check_transport_missing"))
         if report.ortho_falcon_transport_valid is False and report.error:
             lines.append(f"❌ {report.error}")
         if (
@@ -8496,6 +8596,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             report.starcode_transport_valid is True
             or report.roewa_profile_valid is True
             or report.hastens_receiver_valid is True
+            or report.okin_gateway_receiver_valid
             or report.emons_receiver_valid
             or report.leva_receiver_valid is True
             or report.sven_transport_valid is True
@@ -8743,9 +8844,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ORTHO_TITAN_10
             and not self._ortho_titan_10_verified()
         )
+        okin_gateway_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) in OKIN_GATEWAY_APP_TYPES
+            and (not report.connected or not report.okin_gateway_receiver_valid)
+        )
         transport_mismatch = (
-            rize_unverified or emons_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
-            or comfortbase_a118_unverified or dandy_home_unverified or duroflex_unverified or jingzao_unverified or qualified_keeson_unverified
+            okin_gateway_unverified or rize_unverified or emons_unverified
+            or beyosa_unverified or easy_rest_unverified or a8rm_unverified
+            or comfortbase_a118_unverified or dandy_home_unverified or duroflex_unverified
+            or jingzao_unverified or qualified_keeson_unverified
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
         ) or any(valid is False for valid in (
             report.sven_transport_valid,

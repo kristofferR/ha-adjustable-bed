@@ -509,7 +509,7 @@ async def test_the_final_settings_save_each_beds_angle_sensing(hass, row, disabl
         for attempt in range(4):
             step = result["step_id"]
             followup = _answers(result, attempt)
-            if step in ("rize_contempo_iii_confirm", "rize_clarity_ii_confirm"):
+            if step in ("rize_contempo_iii_confirm", "rize_clarity_ii_confirm", "okin_gateway_confirm"):
                 followup["confirm"] = True
             result = await getattr(flow, f"async_step_{step}")(followup)
     saved = finished.value.data
