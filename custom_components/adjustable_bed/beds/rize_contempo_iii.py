@@ -4,19 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast
 
 from homeassistant.components import bluetooth
 
 from ..bluetooth_freshness import has_fresh_complete_local_name_matching
 from ..card import CARD_HIDDEN, CARD_LIGHTING, CARD_UTILITY
-from ..codec.okin_5a import TRANSPORTS
-from ..command_scheduler import (
-    capture_caller_cancellation,
-    current_command_context,
-    note_frame_skipped,
-)
 from ..const import BED_TYPE_RIZE_CONTEMPO_III, RIZE_IFLEX_RECEIVER_KEYS
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS
@@ -24,7 +17,6 @@ from ..profiles import rize_contempo_iii as profile
 from ..profiles.okin_5a import Action, Okin5AProfile
 from ..profiles.rize_clarity_ii import RIZE_CLARITY_II
 from .base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
-from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .catalog_buttons import EXTRA_KEY, Kind, catalog_button, massage_button, save_button, save_name
 from .entity_specs import (
     ControllerButtonSpec,
@@ -32,7 +24,7 @@ from .entity_specs import (
     ControllerMotorHoldSpec,
     MotorControlSpec,
 )
-from .okin_7byte import Okin7ByteController
+from .okin_5a_session import NusLink, Okin5ASessionController, WriteEnded, select_nus_writer
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -44,7 +36,6 @@ if TYPE_CHECKING:
     from .lifecycle import ControllerSession
 
 _RELEASE_KEY: Final = "release_held_control"
-_WRITE_TIMEOUT: Final = 1.0
 _CARD_LONG_PRESS_MS: Final = 500
 
 
@@ -88,32 +79,7 @@ def select_write_role(
     else:
         if isinstance(getattr(client, "_backend", None), HaMgmtClient):
             raise BedNotConnectedError(f"{bed_type}_native_backend")
-    transport = TRANSPORTS["nus"]
-    table = client.services
-    services = [service for service in table if service.uuid.lower() == transport.service_uuid]
-    if len(services) != 1:
-        raise BedNotConnectedError(error)
-    chars = [
-        char for char in services[0].characteristics if char.uuid.lower() == transport.write_uuid
-    ]
-    if (
-        len(chars) != 1
-        or not {"write", "write-without-response"}.intersection(chars[0].properties)
-        or table.get_characteristic(chars[0].handle) is not chars[0]
-    ):
-        raise BedNotConnectedError(error)
-    return chars[0]
-
-
-@dataclass(frozen=True, slots=True)
-class _Link:
-    client: BleakClient
-    write: BleakGATTCharacteristic
-    is_current: Callable[[], bool]
-
-
-class _WriteEnded(Exception):
-    """A command reached the writer after its admission ended."""
+    return select_nus_writer(client, error)
 
 
 def _press(action: Action):
@@ -123,18 +89,16 @@ def _press(action: Action):
     return press
 
 
-class _RizeIFlexController(Okin7ByteController):
+class _RizeIFlexController(Okin5ASessionController):
     """The qualified link and bounded refresh shared by the two Rize apps."""
 
     _back_axis = "head"
 
     def __init__(self, coordinator: AdjustableBedCoordinator, catalog: Okin5AProfile) -> None:
-        super().__init__(coordinator, profile=catalog)
+        super().__init__(coordinator, catalog, profile.TEARDOWN)
         assert catalog.hold_refresh_ms is not None and catalog.execution.hold_controls is not None
         self._refresh_ms = catalog.hold_refresh_ms
         self._hold_controls = catalog.execution.hold_controls
-        self._link: _Link | None = None
-        self._active = False
 
     @property
     def has_lumbar_support(self) -> bool:
@@ -201,129 +165,10 @@ class _RizeIFlexController(Okin7ByteController):
     def exposes_assumed_toggle_light(self) -> bool:
         return False
 
-    def _live(self, expected: _Link | None = None) -> _Link:
-        link = self._link
-        if (
-            link is None
-            or (expected is not None and link is not expected)
-            or self._coordinator.controller is not self
-            or not link.is_current()
-        ):
-            raise BedNotConnectedError()
-        return link
-
-    async def async_validate_linked_readiness(self) -> None:
-        self._live()
-        if not self._active:
-            raise BedNotConnectedError()
-
-    async def async_on_connect(self, session: ControllerSession) -> None:
-        self.on_disconnect()
-        client = session.client
-        if client is None or not session.is_current():
-            raise BedNotConnectedError()
+    def _qualify_link(self, session: ControllerSession, client: BleakClient) -> NusLink:
         require_receiver(session.hass, session.address, bed_type=self.profile.key)
         write = select_write_role(client, session.address, bed_type=self.profile.key)
-        self._link = _Link(client, write, session.is_current)
-        await self.async_resume_session()
-
-    async def async_resume_session(self) -> None:
-        if self._active:
-            return
-        link = self._live()
-        await self._write_frame(link, self.profile.wake[0], asyncio.Event(), session_frame=True)
-        self._live(link)
-        self._active = True
-
-    async def async_prepare_disconnect(self, client: BleakClient) -> None:
-        if self._active and (link := self._link) is not None and link.client is client:
-            self._active = False
-            await self._write_frame(link, profile.TEARDOWN, asyncio.Event(), session_frame=True)
-
-    def on_disconnect(self) -> None:
-        self._link = None
-        self._active = False
-
-    async def _write_frame(
-        self,
-        link: _Link,
-        frame: bytes,
-        cancel: asyncio.Event,
-        *,
-        deadline: float | None = None,
-        on_submit: Callable[[], None] | None = None,
-        on_write: Callable[[], None] | None = None,
-        session_frame: bool = False,
-    ) -> None:
-        context = current_command_context()
-        if context is not None and context.cancel_event is not cancel:
-            context = None
-        caller_is_cancelling = capture_caller_cancellation()
-
-        def admit() -> None:
-            if session_frame and caller_is_cancelling():
-                raise asyncio.CancelledError
-            self._live(link)
-            if not session_frame and not self._active:
-                raise BedNotConnectedError()
-            now = asyncio.get_running_loop().time()
-            if (
-                cancel.is_set()
-                or caller_is_cancelling()
-                or (deadline is not None and now >= deadline)
-                or (
-                    context is not None
-                    and (
-                        (context.hold_deadline is not None and now >= context.hold_deadline)
-                        or (
-                            context.caller_is_cancelling is not None
-                            and context.caller_is_cancelling()
-                        )
-                    )
-                )
-            ):
-                note_frame_skipped()
-                raise _WriteEnded
-
-        def submit() -> None:
-            admit()
-            if on_submit is not None:
-                on_submit()
-
-        response = "write" in link.write.properties
-        backend = native_bluez_backend(link.client)
-
-        async def guarded_write(outbound: bytes) -> None:
-            assert backend is not None
-            try:
-                await write_bluez_with_admission(
-                    link.client,
-                    backend,
-                    link.write,
-                    outbound,
-                    response=response,
-                    admit=admit,
-                    on_submit=on_submit,
-                )
-            except BedNotConnectedError:
-                if session_frame and caller_is_cancelling():
-                    raise asyncio.CancelledError from None
-                raise
-
-        await self._write_gatt_with_retry(
-            link.write.uuid,
-            frame,
-            cancel_event=cancel,
-            expected_client=link.client,
-            characteristic=link.write,
-            response=response,
-            on_submit=submit if backend is None else None,
-            write_operation=guarded_write if backend is not None else None,
-            settle_write=True,
-            write_timeout=_WRITE_TIMEOUT,
-            track_command_write=not session_frame,
-            on_write=on_write,
-        )
+        return NusLink(client, write, session.is_current)
 
     async def write_command(
         self,
@@ -344,7 +189,7 @@ class _RizeIFlexController(Okin7ByteController):
                 cancel_event if cancel_event is not None else self._coordinator.cancel_command,
                 on_write=on_write,
             )
-        except _WriteEnded:
+        except WriteEnded:
             return
 
     async def _send_stop(self) -> None:
@@ -398,7 +243,7 @@ class _RizeIFlexController(Okin7ByteController):
                         await cancel.wait()
                 except TimeoutError:
                     pass
-        except _WriteEnded:
+        except WriteEnded:
             pass
         # Finger-up, timeout and cancellation end refresh without a motor frame.
 

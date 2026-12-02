@@ -81,6 +81,7 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_REVERIE_PAIRLINK,
+    BED_TYPE_RIZE_AVIADA,
     BED_TYPE_RIZE_CLARITY_II,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
@@ -682,6 +683,11 @@ class CoordinatorConnectionMixin:
     async def _async_cleanup_failed_connection(self: AdjustableBedCoordinator) -> None:
         """Release a failed-attempt client without scheduling auto-reconnect."""
         await self._async_cancel_furnimove_bond_request()
+        connect_lock = async_get_connect_lock(self.hass, self._address)
+        if connect_lock.proxy_disconnect_pending:
+            # A new request can recover this source after a verified disconnect.
+            # Normal local teardown cannot clear its unresolved reply.
+            return
         client = self._client or self._vmat_unready_client
         if client is None:
             return
@@ -694,7 +700,6 @@ class CoordinatorConnectionMixin:
             # could land inside a competing caller's connect and abort it —
             # the same hazard the lock was added to prevent (issue #385).
             # Reentrant, so a caller that still holds it is unaffected.
-            connect_lock = async_get_connect_lock(self.hass, self._address)
             if connect_lock.retained_setup_client is client:
                 await connect_lock.async_release_setup_client(expected_client=client)
             else:
@@ -775,7 +780,7 @@ class CoordinatorConnectionMixin:
             ble_device_callback=ble_device_callback,
             use_services_cache=False,
         )
-        if check_cache_features or clarity or strict:
+        if check_cache_features or clarity or strict or self._bed_type == BED_TYPE_RIZE_AVIADA:
             require_fresh_proxy_reconnect(refreshed, client, source)
         elif (
             not refreshed.is_connected
@@ -841,6 +846,10 @@ class CoordinatorConnectionMixin:
     ) -> bool:
         """Connect to the bed (must hold lock)."""
         a8rm_app = VERIFIED_A8RM_APPS.get(self._bed_type)
+        connect_lock = async_get_connect_lock(self.hass, self._address)
+        if connect_lock.proxy_disconnect_pending:
+            if not await self._async_disconnect_locked("protocol_error") or self._shutting_down:
+                return False
         if self._capability_reload_blocks_connection():
             _LOGGER.debug(
                 "Deferring connection to %s until its capability reload completes",
@@ -918,6 +927,8 @@ class CoordinatorConnectionMixin:
         stale_gatt_pairing_reserved = False
         pairlink_transport_failed = False
         while True:
+            if connect_lock.proxy_disconnect_pending:
+                break
             # The cleared proxy's fresh handles still failed authentication, so
             # its bond really is gone and pairing is now justified.
             stale_gatt_verification_failed = bool(
@@ -1249,7 +1260,6 @@ class CoordinatorConnectionMixin:
                 # the connect itself: that cleanup disconnects the address, so
                 # running it outside the lock would tear down a client another
                 # caller is holding under lock protection.
-                connect_lock = async_get_connect_lock(self.hass, self._address)
                 await connect_lock.acquire()
                 try:
                     # Best-effort BlueZ cleanup. Some failed attempts leave stale
@@ -1298,6 +1308,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
                         BED_TYPE_JD_JINGZAO,
+                        BED_TYPE_RIZE_AVIADA,
                         *RIZE_IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
                         BED_TYPE_DUROFLEX_WAVE,
@@ -1373,6 +1384,10 @@ class CoordinatorConnectionMixin:
                             self._client.address.casefold() != self._address.casefold()
                         ):
                             raise BedNotConnectedError("jd_jingzao_address")
+                        if self._bed_type == BED_TYPE_RIZE_AVIADA and (
+                            self._client.address.upper() != self._address.upper()
+                        ):
+                            raise BedNotConnectedError("rize_aviada_receiver")
                         if receiver is not None:
                             receiver.require_peer(self._client, self._address)
                             if receiver.strict_path:
@@ -1388,6 +1403,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
+                            BED_TYPE_RIZE_AVIADA,
                             *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
                         ):
                             await self._async_refresh_proxy_gatt_client(
@@ -1591,7 +1607,9 @@ class CoordinatorConnectionMixin:
                 actual_adapter = client_source(self._client) or "unknown"
 
                 # Track successful connection for diagnostics (issue #168)
-                self._connection_success_count += 1
+                rize_session = self._bed_type in (BED_TYPE_RIZE_AVIADA, *RIZE_IFLEX_RECEIVER_KEYS)
+                if not rize_session:
+                    self._connection_success_count += 1
                 self._actual_adapter = actual_adapter
                 self._connection_path = async_path_for_source(self.hass, actual_adapter)
                 self._last_connection_error = None
@@ -2010,6 +2028,8 @@ class CoordinatorConnectionMixin:
                 self._recovery_retry_delay = _AUTO_RECONNECT_DELAY_SECONDS
                 self._retained_session_client = None
                 self._link_ready = True
+                if rize_session:
+                    self._connection_success_count += 1
                 if self._reconciles_persistent_entities():
                     self._schedule_pending_capability_reload()
                 return True
@@ -2023,12 +2043,14 @@ class CoordinatorConnectionMixin:
                 startup_controller = self._controller
                 try:
                     await self._async_cancel_position_hydration()
-                    connect_lock = async_get_connect_lock(self.hass, self._address)
-                    if connect_lock.retained_setup_client is self._client:
-                        await self._async_disconnect_locked("connect_cancelled")
-                    else:
-                        async with connect_lock:
+                    # A cancelled startup can abandon an ESPHome write waiter.
+                    # Preserve its fence for the next explicit recovery attempt.
+                    if not connect_lock.proxy_disconnect_pending:
+                        if connect_lock.retained_setup_client is self._client:
                             await self._async_disconnect_locked("connect_cancelled")
+                        else:
+                            async with connect_lock:
+                                await self._async_disconnect_locked("connect_cancelled")
                 except Exception:
                     _LOGGER.exception(
                         "Cleanup after cancelled connection to %s failed", self._address
@@ -2802,7 +2824,10 @@ class CoordinatorConnectionMixin:
         ``_async_connect_locked`` (lock already held) and would otherwise
         deadlock on the public ``async_disconnect`` re-acquiring the lock.
         """
-        if async_get_connect_lock(self.hass, self._address).retained_setup_operation is not None:
+        connect_lock = async_get_connect_lock(self.hass, self._address)
+        if connect_lock.proxy_write_in_flight:
+            return False
+        if connect_lock.retained_setup_operation is not None:
             # The repair stopped waiting; its native RPC/teardown still owns
             # this link. A public retry must not issue a second operation.
             return False
@@ -2831,7 +2856,7 @@ class CoordinatorConnectionMixin:
             self._controller_state_refresh_task = None
         controller = self._controller
         cancelled: asyncio.CancelledError | None = None
-        if self._client is not None:
+        if self._client is not None or connect_lock.proxy_disconnect_pending:
             # Intentional disconnects (manual, idle timeout, disconnect-after-command)
             # are routine for non-persistent beds; keep them at DEBUG so normal use
             # doesn't spam the log. The reason is preserved in _last_disconnect_reason.
@@ -2858,20 +2883,22 @@ class CoordinatorConnectionMixin:
                         except Exception as err:
                             _LOGGER.debug("Error stopping notifications: %s", err)
                         if (
-                            resumable and self._controller is controller
-                            and self._client is client and client.is_connected
+                            resumable and not connect_lock.proxy_disconnect_pending
+                            and self._controller is controller
+                            and client is not None and self._client is client and client.is_connected
                         ):
                             try:
                                 await controller.async_prepare_disconnect(client)
                             except Exception as err:
                                 _LOGGER.debug("Error preparing protocol disconnect: %s", err)
-                    connect_lock = async_get_connect_lock(self.hass, self._address)
-                    if connect_lock.retained_setup_client is client:
+                    if connect_lock.proxy_disconnect_pending:
+                        await connect_lock.async_confirm_proxy_disconnect()
+                    elif client is not None and connect_lock.retained_setup_client is client:
                         await connect_lock.async_release_setup_client(expected_client=client)
-                    else:
+                    elif client is not None:
                         await client.disconnect()
                     _LOGGER.debug("Successfully disconnected from %s", self._address)
-                except (BleakError, TimeoutError) as err:
+                except (BleakError, TimeoutError, BedNotConnectedError) as err:
                     _LOGGER.debug("Error during disconnect from %s: %s", self._address, err)
                 except asyncio.CancelledError as err:
                     # Finish the bookkeeping first; the cancellation is raised afterwards.
@@ -2883,7 +2910,11 @@ class CoordinatorConnectionMixin:
                         controller.on_disconnect()
                 # Bleak may fail to close the link. Keep the intentional flag
                 # through restoration: a delayed close callback is still ours.
-                if client.is_connected:
+                if connect_lock.proxy_disconnect_pending:
+                    if cancelled is not None:
+                        raise cancelled
+                    return False
+                if client is not None and client.is_connected:
                     self._client = client
                     _LOGGER.warning("Disconnect from %s did not release the BLE link", self._address)
                     kept = controller is not None and self._controller is controller
@@ -2910,7 +2941,7 @@ class CoordinatorConnectionMixin:
                 if (
                     self._shutting_down
                     and self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) == "froli"
-                    and client.is_connected
+                    and client is not None and client.is_connected
                 ):
                     self._retain_unready_app_client(client)
                 self._intentional_disconnect = False
@@ -3044,6 +3075,8 @@ class CoordinatorConnectionMixin:
         async with self._lock:
             if self._shutting_down:
                 return False
+            if async_get_connect_lock(self.hass, self._address).proxy_disconnect_pending:
+                return await self._async_connect_locked(reset_timer=reset_timer)
             if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli") and (
                 self._shutting_down or self._vmat_unready_link_pending() or self._controller is None
             ):

@@ -1694,6 +1694,11 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_DANDY_HOME_CONFIRMED_ADDRESS: "AA:BB:CC:DD:EE:FF"},
         )
+    if bed_type == const.BED_TYPE_RIZE_AVIADA:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="ifit",
+            entry_data={const.CONF_RIZE_AVIADA_RECEIVER: FakeClient.address},
+        )
     if bed_type in const.RIZE_IFLEX_RECEIVER_KEYS:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="ifit",
@@ -3696,6 +3701,27 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             return
         bed_type = controller._coordinator.bed_type
+        if bed_type == "rize_aviada":
+            from unittest.mock import patch
+
+            coordinator = controller._coordinator
+            client = controller.client
+            client._connected_scanner = SimpleNamespace(source="wire-snapshot")
+            client._backend = object()
+            session = SimpleNamespace(
+                client=client, is_current=lambda: True,
+                address=coordinator.address, hass=coordinator.hass,
+            )
+            raw = bytes.fromhex("11 07 9e ca dc 24 0e e5 a9 e0 93 f3 a3 b5 01 00 40 6e")
+            with (
+                patch(
+                    "custom_components.adjustable_bed.beds.rize_aviada.fresh_raw_advertisement_from_source",
+                    return_value=raw,
+                ),
+                patch("custom_components.adjustable_bed.beds.rize_aviada.client_uses_esphome_proxy", return_value=True),
+            ):
+                await controller.async_on_connect(session)
+            return
         if bed_type in {"rize_contempo_iii", "rize_clarity_ii"} or bed_type in VERIFIED_APPS:
             from unittest.mock import patch
 
@@ -3902,7 +3928,7 @@ async def _capture(
                 "writes": _collapse(recorder.background),
             }
 
-        if scenario.bed_type in {"rize_contempo_iii", "rize_clarity_ii"}:
+        if scenario.bed_type in {"rize_aviada", "rize_contempo_iii", "rize_clarity_ii"}:
             clock.begin_phase()
             recorder.events.clear()
             commands["disconnect"] = await _timed(
