@@ -151,6 +151,7 @@ from .const import (
     BED_TYPE_ORTHO_FALCON,
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
+    BED_TYPE_ORTHO_TITAN_10,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_REMACRO,
@@ -358,6 +359,9 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     ),
     BED_TYPE_ORTHO_TITAN: _ControllerSpec(
         "ortho_falcon.controller", "OrthoFalconController", {"app_key": BED_TYPE_ORTHO_TITAN},
+    ),
+    BED_TYPE_ORTHO_TITAN_10: _ControllerSpec(
+        "ortho_falcon.controller", "OrthoFalconController", {"app_key": BED_TYPE_ORTHO_TITAN_10},
     ),
     BED_TYPE_BF: _ControllerSpec("bf_cherish.controller", "BfCherishController"),
     BED_TYPE_CHERISH: _ControllerSpec("bf_cherish.controller", "BfCherishController", MappingProxyType({"cherish": True})),

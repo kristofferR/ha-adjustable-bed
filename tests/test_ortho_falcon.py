@@ -42,12 +42,14 @@ from custom_components.adjustable_bed.setup_operation import OperationOutcome, O
 from scripts.wire_snapshot import FakeServices
 from tests.form_helpers import finish_new_bed
 from tests.hold_lease_wire import virtual_clock
-from tests.test_config_flow import _advance_progress, _patch_gate
+from tests.test_config_flow import _advance_progress, _fresh_gate, _patch_gate
 from tests.test_controller_contract import _FactoryCoordinator
 
 V1 = const.BED_TYPE_ORTHO_FALCON
 V102 = const.BED_TYPE_ORTHO_FALCON_102
 TITAN = const.BED_TYPE_ORTHO_TITAN
+TITAN_10 = const.BED_TYPE_ORTHO_TITAN_10
+ADDRESS = "AA:BB:CC:DD:EE:FF"
 FIXTURES = Path(__file__).parent / "fixtures/ortho_falcon"
 VECTORS = {
     V1: json.loads((FIXTURES / "vectors.json").read_text()),
@@ -57,6 +59,14 @@ LITERALS = {row["id"]: bytes.fromhex(row["expected_bytes"]) for row in VECTORS[V
 LITERALS_102 = {row["id"]: bytes.fromhex(row["expected_bytes"]) for row in VECTORS[V102]}
 TITAN_VECTORS = json.loads((FIXTURES / "vectors_titan.json").read_text())
 TITAN_LITERALS = {row["id"]: bytes.fromhex(row["expected_bytes"]) for row in TITAN_VECTORS}
+TITAN_10_VECTORS = {
+    row["id"]: row for row in json.loads((FIXTURES / "vectors_titan_10.json").read_text())
+}
+TITAN_10_LITERALS = {
+    key: bytes.fromhex(row["expected_bytes"])
+    for key, row in TITAN_10_VECTORS.items()
+    if row["expected_bytes"] != "none"
+}
 STOP = LITERALS["stopDriver"]
 SATURDAY = datetime(2026, 11, 28, 22, 0, tzinfo=UTC)
 MOTOR_COMMANDS = {
@@ -118,7 +128,7 @@ def test_frozen_vector(route, row):
         assert expected == codec.FALCON_ALARM_QUERY
     else:
         assert builder == "notification"
-        assembler = codec.FalconAssembler(complete_status=profile.complete_status)
+        assembler = codec.FalconAssembler(profile.report_mode)
         assert [
             packet
             for chunk in values["chunks"]
@@ -182,7 +192,7 @@ def test_titan_frozen_vector(row):
     elif row["id"] == "alarm-read":
         assert expected == codec.FALCON_ALARM_QUERY
     else:
-        assembler = codec.FalconAssembler(complete_status=profile.complete_status)
+        assembler = codec.FalconAssembler(profile.report_mode)
         assert [
             packet
             for chunk in inputs["notification_values"]
@@ -209,9 +219,37 @@ def test_titan_frozen_vector(row):
                 assert report is None
 
 
-def fake_client(*, response=True, write_service=codec.JALON_WRITE_SERVICE):
+@pytest.mark.parametrize("key", [f"V{index:02d}" for index in range(1, 28)])
+def test_titan_10_frozen_builders(key):
+    values = TITAN_10_VECTORS[key]["inputs"]
+    expected = TITAN_10_LITERALS[key]
+    profile = app.PROFILES[TITAN_10].wire
+    if "key_word" in values:
+        assert profile.side == values["model"]
+        assert encode(profile, values["key_word"]) == expected
+    elif "local_datetime" in values:
+        assert codec.clock(datetime.fromisoformat(values["local_datetime"])) == expected
+    elif "hour" in values:
+        now = {
+            "V23": datetime(2026, 12, 1, 7, 29),
+            "V24": datetime(2026, 11, 28, 6, 0),
+            "V25": SATURDAY,
+        }[key]
+        assert app.alarm_frame(
+            now, enabled=(key != "V25"), hour=values["hour"], minute=values["minute"],
+        ) == expected
+    elif "encoded_name_hex" in values:
+        # The signed app has no reachable rename action. Verify the builder only.
+        assert codec.rename(bytes.fromhex(values["encoded_name_hex"])[:15]) == expected
+    else:
+        assert key == "V20"
+        assert expected == codec.FALCON_ALARM_QUERY
+
+
+def fake_client(*, response=True, write_service=codec.JALON_WRITE_SERVICE, address=ADDRESS):
     client = SimpleNamespace(
         is_connected=True,
+        address=address,
         services=FakeServices(
             {
                 "services": {
@@ -274,6 +312,7 @@ def offline_controller():
     [
         (V1, (LITERALS["memoryA"], LITERALS["memoryB"])),
         (V102, (LITERALS_102["memory-a"], LITERALS_102["memory-b"])),
+        (TITAN_10, (TITAN_10_LITERALS["V10"], TITAN_10_LITERALS["V11"])),
     ],
 )
 async def test_normal_runtime_uses_the_frozen_operations(
@@ -285,11 +324,15 @@ async def test_normal_runtime_uses_the_frozen_operations(
     await connect(coordinator, ctrl, client)
     assert wire(client) == []
     for vector, method in MOTOR_COMMANDS.items():
+        if route == TITAN_10 and "lumbar" in method:
+            continue
         client.write_gatt_char.reset_mock()
         with virtual_clock():
             await getattr(ctrl, method)()
         assert wire(client) == [LITERALS[vector], LITERALS[vector], STOP, STOP]
     for vector, method in TAP_COMMANDS.items():
+        if route == TITAN_10 and method.startswith("massage_wave_"):
+            continue
         client.write_gatt_char.reset_mock()
         await getattr(ctrl, method)()
         assert wire(client) == [LITERALS[vector]]
@@ -316,9 +359,16 @@ async def test_normal_runtime_uses_the_frozen_operations(
     assert not ctrl.supports_memory_programming
 
 
-async def test_titan_wave_and_memory_controls(offline_controller):
+@pytest.mark.parametrize(
+    ("route", "wave_frame", "memory_a", "memory_b"),
+    [
+        (TITAN, TITAN_LITERALS["massage-wave-minus"], TITAN_LITERALS["memory-a"], TITAN_LITERALS["memory-b"]),
+        (TITAN_10, TITAN_10_LITERALS["V19"], TITAN_10_LITERALS["V10"], TITAN_10_LITERALS["V11"]),
+    ],
+)
+async def test_titan_wave_and_memory_controls(offline_controller, route, wave_frame, memory_a, memory_b):
     coordinator, _ = offline_controller
-    ctrl = OrthoFalconController(coordinator, app_key=TITAN)
+    ctrl = OrthoFalconController(coordinator, app_key=route)
     client = fake_client()
     await connect(coordinator, ctrl, client)
 
@@ -330,7 +380,7 @@ async def test_titan_wave_and_memory_controls(offline_controller):
     wave, = (spec for spec in ctrl.controller_button_specs if spec.card == CARD_MASSAGE)
     assert wave.name == "Wave"
     await wave.press_fn(ctrl)
-    assert wire(client) == [TITAN_LITERALS["massage-wave-minus"]]
+    assert wire(client) == [wave_frame]
 
     client.write_gatt_char.reset_mock()
     await ctrl.preset_memory(1)
@@ -338,15 +388,11 @@ async def test_titan_wave_and_memory_controls(offline_controller):
     with virtual_clock():
         await ctrl.hold_control("memory_1", 200)
         await ctrl.hold_control("memory_2", 30000)
-    assert wire(client) == (
-        [TITAN_LITERALS["memory-a"], TITAN_LITERALS["memory-b"]]
-        + [TITAN_LITERALS["memory-a"]] * 2
-        + [TITAN_LITERALS["memory-b"]] * 60
-    )
+    assert wire(client) == [memory_a, memory_b] + [memory_a] * 2 + [memory_b] * 60
     assert not ctrl.supports_memory_programming
 
 
-@pytest.mark.parametrize("route", [V1, TITAN])
+@pytest.mark.parametrize("route", [V1, TITAN, TITAN_10])
 async def test_write_requires_ready_current_endpoints(offline_controller, route):
     coordinator, _ = offline_controller
     ctrl = OrthoFalconController(coordinator, app_key=route)
@@ -385,7 +431,7 @@ async def test_write_requires_ready_current_endpoints(offline_controller, route)
     client.write_gatt_char.assert_not_called()
 
 
-@pytest.mark.parametrize("route", [V1, TITAN])
+@pytest.mark.parametrize("route", [V1, TITAN, TITAN_10])
 async def test_receive_is_session_owned_and_never_causes_writes(offline_controller, route):
     coordinator, _ = offline_controller
     ctrl = OrthoFalconController(coordinator, app_key=route)
@@ -418,7 +464,7 @@ async def test_receive_is_session_owned_and_never_causes_writes(offline_controll
         state.MASSAGE_ON: True,
     }
     callback(sender, bytearray(b"\x00\x01\x00"))
-    assert coordinator.controller_state[state.MASSAGE_WAVE] == 4
+    assert coordinator.controller_state[state.MASSAGE_WAVE] == (1 if route == TITAN_10 else 4)
 
     callback(sender, bytearray(LITERALS["notify-alarm"]))
     assert coordinator.controller_state[state.ALARM_ON] is True
@@ -454,6 +500,86 @@ async def test_titan_alarm_readback_preserves_pending_status(offline_controller,
     client.write_gatt_char.assert_not_awaited()
 
 
+async def test_titan_10_signed_notifications(offline_controller):
+    coordinator, _ = offline_controller
+    ctrl = OrthoFalconController(coordinator, app_key=TITAN_10)
+    client = fake_client()
+    await connect(coordinator, ctrl, client)
+    sender, callback = client.start_notify.await_args.args
+    values = coordinator.controller_state
+
+    def receive(key):
+        for chunk in TITAN_10_VECTORS[key]["inputs"]["synthetic_received_chunks"]:
+            callback(sender, bytearray.fromhex(chunk))
+
+    for key, (timer, ubb, levels) in {
+        "V28": (20, -1, None),
+        "V29": (30, -2, (3, 2, 4)),
+        "V30": (10, 1, (0, 0, -1)),
+        "V31": (30, -1, (2, 1, 4)),
+        "V32": (30, -1, (2, 1, -1)),
+    }.items():
+        receive(key)
+        assert ctrl.protocol_diagnostics["reported_timer_bucket"] == timer
+        assert ctrl.protocol_diagnostics["ubb_raw"] == ubb
+        if levels is None:
+            assert state.MASSAGE_ON not in values
+        else:
+            head, foot, wave = levels
+            assert (values[state.MASSAGE_HEAD], values[state.MASSAGE_FOOT]) == (head, foot)
+            assert values[state.MASSAGE_ON] is bool(head or foot)
+            assert values[state.MASSAGE_TIMER] == timer
+            assert values[state.MASSAGE_WAVE] == (wave if wave > 0 else None)
+            assert ctrl.protocol_diagnostics["massage_wave_raw"] == wave
+
+    receive("V33")
+    assert values[state.ALARM_ON] is True
+    assert values[state.ALARM_TIME] == "07:30"
+    assert values[state.ALARM_WEEKDAYS] == ("tuesday", "saturday")
+    assert values[state.ALARM_WAKE_ACTION] == "memory_2"
+    receive("V34")
+    assert values[state.ALARM_ON] is False
+    assert values[state.ALARM_TIME] is None
+    assert values[state.ALARM_WEEKDAYS] == ()
+    assert values[state.ALARM_WAKE_ACTION] == "none"
+    client.write_gatt_char.assert_not_awaited()
+
+
+async def test_titan_10_retires_retained_prefix_on_resubscription(offline_controller):
+    coordinator, _ = offline_controller
+    ctrl = OrthoFalconController(coordinator, app_key=TITAN_10)
+    client = fake_client()
+    await connect(coordinator, ctrl, client)
+    sender, old = client.start_notify.await_args.args
+    prefix, suffix = map(bytearray.fromhex, TITAN_10_VECTORS["V31"]["inputs"]["synthetic_received_chunks"])
+    old(sender, prefix)
+    old(sender, suffix)
+    assert coordinator.controller_state[state.MASSAGE_WAVE] == 4
+
+    await ctrl.stop_notify()
+    await ctrl.start_notify()
+    sender, current = client.start_notify.await_args.args
+    old(sender, prefix)
+    current(sender, suffix)
+    assert coordinator.controller_state[state.MASSAGE_WAVE] is None
+    current(sender, prefix)
+    current(sender, suffix)
+    assert coordinator.controller_state[state.MASSAGE_WAVE] == 4
+    client.write_gatt_char.assert_not_awaited()
+
+
+async def test_titan_10_runtime_rejects_a_different_address(offline_controller):
+    coordinator, _ = offline_controller
+    ctrl = OrthoFalconController(coordinator, app_key=TITAN_10)
+    client = fake_client(address="AA:BB:CC:DD:EE:35")
+    with pytest.raises(BedNotConnectedError, match="did not reach the selected"):
+        await connect(coordinator, ctrl, client)
+    with pytest.raises(BedNotConnectedError):
+        await ctrl.preset_memory(1)
+    client.start_notify.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
+
+
 async def test_restarting_notifications_clears_state_and_retires_old_callback(offline_controller):
     coordinator, ctrl = offline_controller
     client = fake_client()
@@ -473,7 +599,9 @@ async def test_restarting_notifications_clears_state_and_retires_old_callback(of
     client.stop_notify.assert_awaited_once_with(sender)
 
 
-@pytest.mark.parametrize(("route", "accepts_complete"), [(V1, False), (V102, True), (TITAN, True)])
+@pytest.mark.parametrize(
+    ("route", "accepts_complete"), [(V1, False), (V102, True), (TITAN, True), (TITAN_10, False)],
+)
 async def test_complete_prefixed_status_is_version_specific(
     offline_controller,
     route,
@@ -516,7 +644,7 @@ async def test_movement_release_after_cancellation_and_no_release_on_new_link(of
     assert wire(client) == [LITERALS["headOut"]]
 
 
-@pytest.mark.parametrize("route", [V1, TITAN])
+@pytest.mark.parametrize("route", [V1, TITAN, TITAN_10])
 async def test_queued_alarm_does_not_retarget_on_reconnect(offline_controller, route):
     coordinator, _ = offline_controller
     ctrl = OrthoFalconController(coordinator, app_key=route)
@@ -627,7 +755,7 @@ async def test_first_write_error_preserves_redundancy_on_same_link(offline_contr
     )
 
 
-@pytest.mark.parametrize("route", [V1, V102, TITAN])
+@pytest.mark.parametrize("route", [V1, V102, TITAN, TITAN_10])
 async def test_shared_alarm_action_orders_enable_and_clear_without_feedback_writes(
     hass,
     mock_coordinator_connected,
@@ -708,7 +836,11 @@ async def test_shared_alarm_action_orders_enable_and_clear_without_feedback_writ
                 )
             )
             sender, callback = client.start_notify.await_args.args
-            callback(sender, bytearray(LITERALS["notify-alarm"]))
+            alarm_reply = (
+                TITAN_10_VECTORS["V33"]["inputs"]["synthetic_received_chunks"][0]
+                if route == TITAN_10 else LITERALS["notify-alarm"].hex()
+            )
+            callback(sender, bytearray.fromhex(alarm_reply))
             await asyncio.sleep(0)
             assert wire(client) == [codec.clock(SATURDAY)]
             continue_alarm.set()
@@ -733,6 +865,7 @@ def test_shared_name_is_only_an_explicit_candidate(mock_bluetooth_service_info, 
     service.service_uuids = [codec.JALON_WRITE_SERVICE] if advertises_service else []
     match = detect_bed_type_detailed(service)
     assert TITAN in (match.ambiguous_types or ())
+    assert TITAN_10 in (match.ambiguous_types or ())
     assert {V1, V102} <= {match.bed_type, *(match.ambiguous_types or ())}
     assert _confident_auto_detect(match) is None
     if advertises_service:
@@ -745,7 +878,7 @@ def test_shared_name_cannot_question_extended_nordic_receiver(mock_bluetooth_ser
     service.service_uuids = [const.KEESON_EXTENDED_NORDIC_SERVICE_UUID]
     result = detect_bed_type_detailed(service)
     assert result.bed_type == const.BED_TYPE_KEESON
-    assert not {V1, V102, TITAN}.intersection(result.ambiguous_types or ())
+    assert not {V1, V102, TITAN, TITAN_10}.intersection(result.ambiguous_types or ())
     assert recommend_profile({const.CONF_BED_TYPE: const.BED_TYPE_KEESON}, service, {}) is None
 
 
@@ -754,7 +887,7 @@ def test_shared_gatt_advertisement_does_not_identify_titan(mock_bluetooth_servic
     service.name = service.device.name = "Receiver"
     service.service_uuids = [codec.JALON_WRITE_SERVICE, codec.JALON_NOTIFY_SERVICE]
     result = detect_bed_type_detailed(service)
-    assert TITAN not in (result.bed_type, *(result.ambiguous_types or ()))
+    assert not {TITAN, TITAN_10}.intersection((result.bed_type, *(result.ambiguous_types or ())))
 
 
 @pytest.mark.parametrize("route", [V1, TITAN])
@@ -800,12 +933,55 @@ async def test_setup_probe_rejects_missing_report_channel(hass, monkeypatch, rou
     client.write_gatt_char.assert_not_awaited()
 
 
+@pytest.mark.parametrize("receiver", ["valid", "wrong_advertisement", "wrong_peer", "duplicate", "missing"])
+async def test_titan_10_setup_requires_the_exact_live_receiver(hass, monkeypatch, receiver):
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    client = fake_client(address="AA:BB:CC:DD:EE:35" if receiver == "wrong_peer" else ADDRESS.lower())
+    evidence, device = _fresh_gate("hci0", -55)
+    device.address = "AA:BB:CC:DD:EE:35" if receiver == "wrong_advertisement" else ADDRESS
+    service = client.services.get_service(codec.JALON_NOTIFY_SERVICE)
+    if receiver == "duplicate":
+        service.characteristics.append(service.characteristics[0])
+    elif receiver == "missing":
+        service.characteristics.clear()
+    establish = AsyncMock(return_value=client)
+    monkeypatch.setattr(flow, "_verification_possible", lambda: False)
+    monkeypatch.setattr("bleak_retry_connector.establish_connection", establish)
+    monkeypatch.setattr("custom_components.adjustable_bed.config_flow.discover_services", AsyncMock())
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.config_flow.async_wait_for_advertisement",
+        AsyncMock(return_value=(evidence, device)),
+    )
+    progress = await flow._finish_with_verify(
+        {CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: TITAN_10}, "Ortho Titan"
+    )
+    assert progress["type"] == "progress"
+    task = progress["progress_task"]
+    assert task is not None
+    await task
+    await flow.async_step_setup_progress()
+    report = flow.operation.result.payload
+    assert report.ortho_titan_10_address == (ADDRESS if receiver == "valid" else None)
+    assert (await flow.async_step_verify_connection())["type"] == "form"
+    result = await flow.async_step_verify_connection({"action": "finish"})
+    assert result["type"] == ("create_entry" if receiver == "valid" else "form")
+    if receiver == "wrong_advertisement":
+        establish.assert_not_awaited()
+    else:
+        assert not establish.await_args.kwargs["use_services_cache"]
+        client.disconnect.assert_awaited_once()
+    client.start_notify.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
+
+
 @pytest.mark.parametrize(
     ("route", "label", "axes"),
     [
         (V1, "Ortho Falcon 1.0 app", ["head", "feet", "lumbar"]),
         (V102, "Ortho Falcon 1.0.2 app", ["head", "feet", "lumbar"]),
         (TITAN, "Ortho Titan 1.0.2 app", ["head", "feet"]),
+        (TITAN_10, "Ortho Titan 1.0 app", ["head", "feet"]),
     ],
 )
 async def test_manual_app_selection_applies_fixed_profile(hass, route, label, axes):
@@ -837,12 +1013,13 @@ async def test_manual_app_selection_applies_fixed_profile(hass, route, label, ax
     assert [axis.translation_key for axis in controller.motor_control_specs] == axes
 
 
+@pytest.mark.parametrize("route", [TITAN, TITAN_10])
 async def test_titan_connect_does_not_accept_cached_roles(
-    hass, mock_coordinator_connected, mock_establish_connection,
+    hass, mock_coordinator_connected, mock_establish_connection, route,
 ):
     entry = MockConfigEntry(
         domain=const.DOMAIN,
-        data={CONF_ADDRESS: "AA:BB:CC:DD:EE:FF", const.CONF_BED_TYPE: TITAN},
+        data={CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: route},
     )
     entry.add_to_hass(hass)
     cached = fake_client()
@@ -865,8 +1042,64 @@ async def test_titan_connect_does_not_accept_cached_roles(
     fresh.write_gatt_char.assert_not_awaited()
 
 
+@pytest.mark.parametrize("runtime", [False, True])
+@pytest.mark.parametrize("matching_peer", [False, True])
+async def test_titan_10_proxy_rechecks_the_peer_after_refresh(
+    hass, monkeypatch, mock_coordinator_connected, mock_establish_connection, runtime, matching_peer,
+):
+    from aioesphomeapi.model import BluetoothProxyFeature
+    from bleak_esphome.backend.client import ESPHomeClient
+
+    cached = fake_client()
+    fresh = fake_client(address=ADDRESS if matching_peer else "AA:BB:CC:DD:EE:35")
+    for client in (cached, fresh):
+        client._backend = Mock(spec=ESPHomeClient)
+        client._backend._feature_flags = int(
+            BluetoothProxyFeature.REMOTE_CACHING | BluetoothProxyFeature.CACHE_CLEARING
+        )
+        client._connected_scanner = SimpleNamespace(source="proxy")
+        client.clear_cache = AsyncMock(return_value=True)
+    mock_establish_connection.side_effect = [cached, fresh]
+
+    if runtime:
+        entry = MockConfigEntry(
+            domain=const.DOMAIN, data={CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: TITAN_10},
+        )
+        entry.add_to_hass(hass)
+        coordinator = AdjustableBedCoordinator(hass, entry)
+        coordinator._max_retries = 1
+        try:
+            assert await coordinator.async_connect() is matching_peer
+        finally:
+            await coordinator.async_shutdown()
+    else:
+        flow = AdjustableBedConfigFlow()
+        flow.hass = hass
+        evidence, device = _fresh_gate("proxy", -55)
+        device.address = ADDRESS
+        monkeypatch.setattr("bleak_retry_connector.establish_connection", mock_establish_connection)
+        monkeypatch.setattr(
+            "custom_components.adjustable_bed.config_flow.async_gate_connection",
+            lambda *_args, **_kwargs: (evidence, device),
+        )
+        monkeypatch.setattr("custom_components.adjustable_bed.config_flow.discover_services", AsyncMock())
+        report = await flow._probe_capabilities(ADDRESS, "auto", TITAN_10, None)
+        assert report.ortho_titan_10_address == (ADDRESS if matching_peer else None)
+
+    assert mock_establish_connection.await_count == 2
+    assert all(not call.kwargs["use_services_cache"] for call in mock_establish_connection.await_args_list)
+    cached.clear_cache.assert_awaited_once()
+    cached.disconnect.assert_awaited_once()
+    cached.start_notify.assert_not_awaited()
+    cached.write_gatt_char.assert_not_awaited()
+    fresh.disconnect.assert_awaited_once()
+    fresh.write_gatt_char.assert_not_awaited()
+    assert fresh.start_notify.await_count == int(runtime and matching_peer)
+
+
+@pytest.mark.parametrize("route", [TITAN, TITAN_10])
 async def test_reconfigure_falcon_to_titan_settles_fixed_motor_count(
-    hass, enable_custom_integrations,
+    hass, enable_custom_integrations, route,
 ):
     address = "AA:BB:CC:DD:EE:35"
     entry = MockConfigEntry(
@@ -877,18 +1110,22 @@ async def test_reconfigure_falcon_to_titan_settles_fixed_motor_count(
     manager = hass.config_entries.flow
     result = await manager.async_init(const.DOMAIN, context=reconfigure_context(entry))
     assert result["step_id"] == "reconfigure_bed_type"
-    client = fake_client()
+    client = fake_client(address=address)
+    evidence, device = _fresh_gate("hci0", -55)
+    device.address = address
     with (
-        _patch_gate("hci0", -55),
+        patch("custom_components.adjustable_bed.config_flow.async_wait_for_advertisement",
+              AsyncMock(return_value=(evidence, device))),
         patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=True),
         patch("bleak_retry_connector.establish_connection", AsyncMock(return_value=client)),
         patch("custom_components.adjustable_bed.config_flow.discover_services", AsyncMock()),
     ):
-        result = await manager.async_configure(result["flow_id"], {const.CONF_BED_TYPE: TITAN})
+        result = await manager.async_configure(result["flow_id"], {const.CONF_BED_TYPE: route})
         result = await _advance_progress(hass, result)
     assert entry.data[const.CONF_MOTOR_COUNT] == 3
     assert result["step_id"] == "migration_confirm"
     await manager.async_configure(result["flow_id"], {"action": "apply"})
-    assert entry.data[const.CONF_BED_TYPE] == TITAN
+    assert entry.data[const.CONF_BED_TYPE] == route
+    assert entry.data[const.CONF_PROFILE_ID] == route
     assert entry.data[const.CONF_MOTOR_COUNT] == 2
     client.write_gatt_char.assert_not_awaited()

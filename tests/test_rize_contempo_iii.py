@@ -8,15 +8,22 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed import _build_paired_children, const
+from custom_components.adjustable_bed import (
+    _async_ensure_paired_device_registry,
+    _build_paired_children,
+    const,
+)
+from custom_components.adjustable_bed.adapter import AdapterSelectionResult
 from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
 from custom_components.adjustable_bed.beds.rize_contempo_iii import (
     require_receiver,
@@ -50,6 +57,15 @@ from custom_components.adjustable_bed.pairing import (
     supports_single_address_pairing,
 )
 from custom_components.adjustable_bed.profiles.rize_contempo_iii import RIZE_CONTEMPO_III, TEARDOWN
+from custom_components.adjustable_bed.runtime_data import entry_runtime
+from custom_components.adjustable_bed.switch import (
+    AdjustableBedControllerSwitch,
+    PairedBedCombinedControllerSwitch,
+    _switch_entities_for,
+)
+from custom_components.adjustable_bed.switch import (
+    async_setup_entry as async_setup_switches,
+)
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import leased_hold, virtual_clock
 from tests.jerome_c3_vectors import VECTORS as JEROME_VECTORS
@@ -332,17 +348,12 @@ async def test_runtime_controls_and_graceful_close(rize_runtime):
     specs = {
         spec.key.removeprefix(coordinator.bed_type + "_"): spec for spec in ctrl.controller_button_specs
     }
-    massage_on_id = coordinator.entity_unique_id(f"{coordinator.bed_type}_massage_on")
-    on_buttons = [
-        button for button in _button_entities_for(coordinator.hass, coordinator)
-        if button.unique_id == massage_on_id
-    ]
-    if coordinator.bed_type == JEROME:
-        assert len(on_buttons) == 1 and specs["massage_on"].hold is None
-        await on_buttons[0].async_press()
-        expected.append(frames["massage_on"])
-    else:
-        assert not on_buttons and "massage_on" not in specs
+    button_ids = {
+        button.unique_id for button in _button_entities_for(coordinator.hass, coordinator)
+    }
+    jerome = coordinator.bed_type == JEROME
+    assert "massage_on" not in specs
+    assert (coordinator.entity_unique_id("massage_all_off") in button_ids) is not jerome
     for action in ("save_zero_g", "save_incline", "save_lounge"):
         button = ControllerActionButton(coordinator, specs[action])
         assert specs[action].requires_confirmation and specs[action].hold is None
@@ -365,10 +376,25 @@ async def test_runtime_controls_and_graceful_close(rize_runtime):
     ):
         await ControllerActionButton(coordinator, specs[action]).async_press()
         expected.append(frames[action])
+    switches = _switch_entities_for(coordinator.hass, coordinator)
+    if jerome:
+        assert len(switches) == 1
+        massage = switches[0]
+        assert isinstance(massage, AdjustableBedControllerSwitch)
+        assert massage.assumed_state and massage.is_on is None
+        assert written(client) == expected
+        await massage.async_turn_on()
+        expected.append(frames["massage_on"])
+        assert massage.is_on is True
+        await massage.async_turn_off()
+        expected.append(frames["massage_off"])
+        assert massage.is_on is False
+    else:
+        assert not switches
     for method, action in (
         ("massage_intensity_up", "massage_up"),
         ("massage_intensity_down", "massage_down"),
-        ("massage_off", "massage_off"),
+        *((("massage_off", "massage_off"),) if not jerome else ()),
         ("lights_toggle", "light_toggle"),
     ):
         await coordinator.async_execute_controller_command(lambda c, m=method: getattr(c, m)())
@@ -629,10 +655,6 @@ async def test_two_link_group_qualifies_each_side_before_moving(
     mock_establish_connection.side_effect = lambda _cls, device, *_a, **_kw: addresses[
         device.address
     ]
-    from bleak.backends.device import BLEDevice
-
-    from custom_components.adjustable_bed.adapter import AdapterSelectionResult
-
     monkeypatch.setattr(
         "custom_components.adjustable_bed.coordinator_connection.select_adapter",
         AsyncMock(
@@ -667,12 +689,29 @@ async def test_two_link_group_qualifies_each_side_before_moving(
             assert attributes["hold_release_button_key"] == "release_held_control"
             assert attributes["hold_start_delay_ms"] == 500
         await PairedBedGestureReleaseButton(pair).async_press()
+        _async_ensure_paired_device_registry(hass, entry, pair)
+        hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = pair
+        switches = []
+        await async_setup_switches(hass, entry, switches.extend)
         assert not written(left) and not written(right)
-        operation = pair.async_execute_controller_command(
-            lambda c: c.preset_flat(), side=const.SIDE_BOTH
-        )
+        by_side = {switch.extra_state_attributes["bed_side"]: switch for switch in switches}
+        if bed_type == JEROME:
+            assert len(switches) == 3
+            assert isinstance(by_side[const.SIDE_BOTH], PairedBedCombinedControllerSwitch)
+            assert all(switch.assumed_state and switch.is_on is None for switch in switches)
+            assert pair.entity_unique_id("massage_all_off_both") not in {
+                button.unique_id for button in combined
+            }
+        else:
+            assert not switches
+
+        async def flat():
+            await pair.async_execute_controller_command(
+                lambda c: c.preset_flat(), side=const.SIDE_BOTH
+            )
+
         if right_qualified:
-            await operation
+            await flat()
             assert written(left) == written(right) == [FRAMES["activate"], FRAMES["flat"]]
             token = CONTROLLER_GESTURE_RELEASE.set(True)
             try:
@@ -681,21 +720,125 @@ async def test_two_link_group_qualifies_each_side_before_moving(
                 CONTROLLER_GESTURE_RELEASE.reset(token)
             assert written(left) == written(right) == [FRAMES["activate"], FRAMES["flat"]]
             if bed_type == JEROME:
-                massage_on = next(
-                    button for button in combined
-                    if button.unique_id == pair.entity_unique_id(f"{JEROME}_massage_on_both")
-                )
-                await massage_on.async_press()
-                assert written(left) == written(right) == [
+                both_switch = by_side[const.SIDE_BOTH]
+                left_switch = by_side[const.SIDE_LEFT]
+                right_switch = by_side[const.SIDE_RIGHT]
+                await both_switch.async_turn_on()
+                on_frames = [
                     FRAMES["activate"], FRAMES["flat"], JEROME_FRAMES["massage_on"],
                 ]
+                assert written(left) == written(right) == on_frames
+                assert all(switch.is_on is True for switch in switches)
+                off = JEROME_FRAMES["massage_off"]
+                await left_switch.async_turn_off()
+                assert written(left) == [*on_frames, off]
+                assert written(right) == on_frames
+                assert left_switch.is_on is False and right_switch.is_on is True
+                assert both_switch.is_on is None
+                await both_switch.async_turn_off()
+                assert written(left) == [*on_frames, off, off]
+                assert written(right) == [*on_frames, off]
+                assert all(switch.is_on is False for switch in switches)
         else:
             with pytest.raises(PairedSideError):
-                await operation
+                if bed_type == JEROME:
+                    await by_side[const.SIDE_BOTH].async_turn_on()
+                else:
+                    await flat()
             assert set(written(left)) <= {FRAMES["activate"], FRAMES["teardown"]}
             assert not written(right)
+            assert all(switch.is_on is None for switch in switches)
     finally:
         await pair.async_shutdown()
+
+
+async def test_jerome_paired_massage_lost_completion_is_unknown(
+    hass, enable_custom_integrations, monkeypatch, mock_coordinator_connected,
+    mock_establish_connection,
+):
+    left, initial_right, right = receiver(), receiver(RIGHT), receiver(RIGHT)
+    clients = {ADDRESS: left, RIGHT: initial_right}
+    callbacks = {}
+
+    def connect(_cls, device, *_args, disconnected_callback, **_kwargs):
+        callbacks[device.address] = disconnected_callback
+        return clients[device.address]
+
+    mock_establish_connection.side_effect = connect
+    monkeypatch.setattr(
+        bluetooth, "async_last_service_info", lambda _hass, address, **_kw: packet(address),
+    )
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.coordinator_connection.select_adapter",
+        AsyncMock(side_effect=lambda _hass, address, *_a, **_kw: AdapterSelectionResult(
+            device=BLEDevice(address, "iFlex", {}), source="hci0", rssi=-55,
+            connectable=True, available_sources=["hci0"],
+        )),
+    )
+    data = build_pair_entry_data(
+        selection(bed_type=JEROME), selection(RIGHT, bed_type=JEROME), name="Pair",
+    )
+    entry = MockConfigEntry(domain=const.DOMAIN, data=data, version=5, minor_version=11)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    registry = er.async_get(hass)
+    key = "controller_switch_jerome_c3_massage"
+    both_id = registry.async_get_entity_id("switch", const.DOMAIN, pair.entity_unique_id(f"{key}_both"))
+    left_id, right_id = (
+        registry.async_get_entity_id("switch", const.DOMAIN, child.entity_unique_id(key))
+        for child in pair.children.values()
+    )
+    assert both_id and left_id and right_id
+    try:
+        await hass.services.async_call("switch", "turn_off", {"entity_id": both_id}, blocking=True)
+        assert [hass.states.get(eid).state for eid in (left_id, right_id, both_id)] == ["off"] * 3
+        assert written(left) == written(initial_right) == [
+            JEROME_FRAMES["activate"], JEROME_FRAMES["massage_off"],
+        ]
+
+        right_child = pair.children[const.SIDE_RIGHT]
+        clients[RIGHT] = right
+        assert await right_child.async_disconnect(reason="idle_timeout")
+        assert hass.states.get(both_id).state == "off"
+        assert await right_child.async_ensure_connected()
+        assert written(right) == [JEROME_FRAMES["activate"]]
+        assert hass.states.get(both_id).state == "off"
+
+        replacement = clients[RIGHT] = receiver(RIGHT)
+        connections = mock_establish_connection.await_count
+        right_dropped = asyncio.Event()
+        on = JEROME_FRAMES["massage_on"]
+
+        async def fail_left(_characteristic, frame, **_kwargs):
+            assert frame == on
+            await right_dropped.wait()
+            raise BleakError("left write failed")
+
+        async def drop_right(_characteristic, frame, **_kwargs):
+            assert frame == on
+            right.is_connected = False
+            callbacks[RIGHT](right)
+            right_dropped.set()
+
+        for client in (left, right):
+            client.write_gatt_char.reset_mock()
+        left.write_gatt_char.side_effect = fail_left
+        right.write_gatt_char.side_effect = drop_right
+        with pytest.raises(PairedSideError):
+            await hass.services.async_call("switch", "turn_on", {"entity_id": both_id}, blocking=True)
+        assert written(left) == written(right) == [on]
+        assert mock_establish_connection.await_count == connections
+        replacement.write_gatt_char.assert_not_awaited()
+        assert hass.states.get(left_id).state == "off"
+        assert hass.states.get(right_id).state == "unknown"
+        assert hass.states.get(both_id).state == "unknown"
+    finally:
+        for client in (left, right):
+            client.write_gatt_char.side_effect = None
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_shared_movement_actions_use_native_hold_frames(rize_runtime, monkeypatch):

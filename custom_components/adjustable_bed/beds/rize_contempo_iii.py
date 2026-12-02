@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Final, cast
 from homeassistant.components import bluetooth
 
 from ..bluetooth_freshness import has_fresh_complete_local_name_matching
-from ..card import CARD_HIDDEN, CARD_LIGHTING, CARD_UTILITY
+from ..card import CARD_HIDDEN, CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
 from ..codec.okin_5a import TRANSPORTS
 from ..command_scheduler import (
     capture_caller_cancellation,
@@ -18,12 +18,14 @@ from ..command_scheduler import (
     note_frame_skipped,
 )
 from ..const import BED_TYPE_RIZE_CONTEMPO_III, IFLEX_RECEIVER_KEYS
+from ..controller_state import StateUpdate
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS
 from ..profiles import rize_contempo_iii as profile
 from ..profiles.jerome_c3 import JEROME_C3
 from ..profiles.okin_5a import Action, Okin5AProfile
 from ..profiles.rize_clarity_ii import RIZE_CLARITY_II
+from ..state_keys import MASSAGE_ACTIVE
 from .base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .catalog_buttons import EXTRA_KEY, Kind, catalog_button, massage_button, save_button, save_name
@@ -31,6 +33,7 @@ from .entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
 )
 from .okin_7byte import Okin7ByteController
@@ -124,6 +127,25 @@ def _press(action: Action):
     return press
 
 
+async def _set_massage(controller: BedController, on: bool) -> None:
+    ctrl = require_controller(controller, _IFlexController)
+    link = ctrl._live()
+    with ctrl.sent_state(MASSAGE_ACTIVE(on), is_current=link.is_current):
+        await ctrl._send("massage_on" if on else "massage_off")
+
+
+_MASSAGE_SWITCH: Final = ControllerSwitchSpec(
+    "jerome_c3_massage",
+    "jerome_c3_massage",
+    _set_massage,
+    state_key=MASSAGE_ACTIVE,
+    icon="mdi:vibrate",
+    assumed_state=True,
+    combine_sides=True,
+    card=CARD_MASSAGE,
+)
+
+
 class _IFlexController(Okin7ByteController):
     """Qualified per-address links and bounded refresh for iFlex app profiles."""
 
@@ -177,6 +199,14 @@ class _IFlexController(Okin7ByteController):
     @property
     def supports_massage_toggle_control(self) -> bool:
         return False
+
+    @property
+    def supports_massage_off_control(self) -> bool:
+        return not self.controller_switch_specs
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        return (_MASSAGE_SWITCH,) if "massage_on" in self.profile.frames else ()
 
     @property
     def supports_head_massage_toggle_control(self) -> bool:
@@ -242,8 +272,12 @@ class _IFlexController(Okin7ByteController):
             await self._write_frame(link, profile.TEARDOWN, asyncio.Event(), session_frame=True)
 
     def on_disconnect(self) -> None:
+        was_active = self._active
         self._link = None
         self._active = False
+        # Intentional teardown already deactivates the session before closing.
+        if was_active and self.profile.key == JEROME_C3.key:
+            self.forward_controller_state_updates(StateUpdate(MASSAGE_ACTIVE, None))
 
     async def _write_frame(
         self,
@@ -492,12 +526,6 @@ class _IFlexController(Okin7ByteController):
             massage_button(f"{self.profile.key}_{action}", f"Massage wave {index}", _press(action))
             for index, action in enumerate(profile.WAVES, start=1)
         )
-        if "massage_on" in self.profile.frames:
-            specs.append(
-                massage_button(
-                    f"{self.profile.key}_massage_on", "Massage on", _press("massage_on"),
-                )
-            )
         for action, label in (
             ("massage_up_held", "Hold to increase massage intensity"),
             ("massage_down_held", "Hold to decrease massage intensity"),

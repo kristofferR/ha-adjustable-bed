@@ -7052,6 +7052,7 @@
       "tss_massage": {"name": "Massage"},
       "tss_synchronization": {"name": "Synchronization"},
       "konfurt_massage": {"name": "Massage"},
+      "jerome_c3_massage": {"name": "Massage"},
       "mattresspoint_massage": { "name": "Massage" },
       "vibradorm_app_massage_automatic": {"name": "Automatic massage"},
       "vibradorm_app_massage_individual": {"name": "Individual massage"},
@@ -13665,6 +13666,9 @@
     },
     "ortho_falcon_gatt": {
       "message": "The selected Ortho app requires a writable FFE5/FFE9 characteristic and an FFE0/FFE4 report channel."
+    },
+    "ortho_titan_10_address": {
+      "message": "The Bluetooth connection did not reach the selected Ortho Titan 1.0 address."
     },
     "ergo_wellness_bed_id": {
       "message": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name."
