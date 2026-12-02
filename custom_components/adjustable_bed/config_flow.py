@@ -268,6 +268,7 @@ from .const import (
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SHERWOOD,
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
     BED_TYPE_SLEEP_NUMBER,
@@ -7451,7 +7452,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self._jd_jingzao_failure_reason(report)
         if report is not None and report.error and (
             report.ergoguest_transport_valid is False
-            or self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_COMFORTBASE_A118, *VERIFIED_A8RM_APPS)
+            or self._pending_entry.get(CONF_BED_TYPE) in (
+                BED_TYPE_COMFORTBASE_A118, BED_TYPE_SHERWOOD, *VERIFIED_A8RM_APPS,
+            )
             and report.freshness is FreshnessStatus.FRESH
         ):
             return report.error
@@ -8329,6 +8332,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             ):
                 report.rize_receiver_error = err.translation_key
             report.error = str(report.smartrest_backend_error or err) or err.__class__.__name__
+            if bed_type == BED_TYPE_SHERWOOD and isinstance(err, BedNotConnectedError):
+                report.error = await _async_translation(
+                    self.hass, "exceptions", f"{err.translation_key}.message", report.error,
+                )
             if bed_type == BED_TYPE_EMONS and isinstance(err, BedNotConnectedError) and err.translation_key:
                 report.emons_receiver_problem = report.error = await _async_translation(
                     self.hass, "exceptions", f"{err.translation_key}.message", report.error,
@@ -8831,6 +8838,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         elif a8rm_unverified or comfortbase_a118_unverified:
             if report.freshness is FreshnessStatus.FRESH:
                 capabilities = report.error or ""
+        elif (
+            qualified_keeson_unverified
+            and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SHERWOOD
+            and report.freshness is FreshnessStatus.FRESH
+            and report.error
+        ):
+            capabilities = report.error
         elif jingzao_unverified:
             capabilities = await self._jd_jingzao_failure_reason(report)
         elif rize_unverified:
@@ -8877,6 +8891,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Retry the required Soflier receiver check or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_sherwood_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry the Sherwood Bedding receiver check or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_smartrest_receiver(

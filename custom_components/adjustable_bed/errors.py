@@ -81,6 +81,13 @@ class SmartrestManagementBackendError(BedNotConnectedError):
         super().__init__("smartrest_management_backend")
 
 
+class SherwoodProxyResponseError(BedNotConnectedError):
+    """A proxy write response cannot identify which Sherwood frame it acknowledges."""
+
+    def __init__(self) -> None:
+        super().__init__("sherwood_proxy_response")
+
+
 class EmonsManagementBackendError(BedNotConnectedError):
     """Emons release timing requires a backend that can fence the write."""
 

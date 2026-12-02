@@ -641,9 +641,11 @@ BED_TYPE_MOVITA: Final = "movita"
 BED_TYPE_SOFLIER: Final = "soflier"
 BED_TYPE_GARDAFLEX: Final = "gardaflex"
 BED_TYPE_SMARTREST: Final = "smartrest"
+BED_TYPE_SHERWOOD: Final = "sherwood"
 CONF_SOFLIER_RECEIVER_CONFIRMED: Final = "soflier_receiver_confirmed"
 CONF_GARDAFLEX_CONFIRMED_ADDRESS: Final = "gardaflex_confirmed_address"
 CONF_SMARTREST_CONFIRMED_ADDRESS: Final = "smartrest_confirmed_address"
+CONF_SHERWOOD_CONFIRMED_ADDRESS: Final = "sherwood_confirmed_address"
 BED_TYPE_DYNASTY_BASE_A: Final = "dynasty_base_a"
 BED_TYPE_SOMOS: Final = "somos"
 BED_TYPE_COMFORTBASE: Final = "comfortbase"
@@ -1098,6 +1100,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_JUNASLEEP,
     BED_TYPE_MOVITA,
     BED_TYPE_GARDAFLEX,
+    BED_TYPE_SHERWOOD,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_DYNASTY_BASE_A,
@@ -3288,6 +3291,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_COMFORTBASE_A118: (1, 100),
     BED_TYPE_SOFLIER: (1, 100),  # One frame on tap, 100 ms between held refreshes.
     BED_TYPE_GARDAFLEX: (1, 100),
+    BED_TYPE_SHERWOOD: (1, 100),
     BED_TYPE_SMARTREST: (1, 100),
     BED_TYPE_COMFORT_ENHANCEMENTS: (5, 200),  # app 200 ms refresh, bounded HA tap
     BED_TYPE_ALYA: (10, 300),
