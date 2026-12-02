@@ -183,7 +183,10 @@ def async_freshest_raw_advertisements(
         snapshot = sighting.scanner.serialize_discovered_devices()
         seen_at = snapshot.discovered_device_timestamps.get(address)
         age = _coerce_age(seen_at)
-        if seen_at is None or age is None or age > MAX_ADVERTISEMENT_AGE_SECONDS:
+        if seen_at is None or age is None:
+            # A local Bleak sighting can lack a timestamp and still be newer.
+            return ()
+        if age > MAX_ADVERTISEMENT_AGE_SECONDS:
             continue
         if seen_at > latest:
             latest = seen_at
@@ -209,6 +212,45 @@ def has_fresh_advertisement_timestamp(info: bluetooth.BluetoothServiceInfoBleak)
     return age is not None and age <= MAX_ADVERTISEMENT_AGE_SECONDS and info.rssi > RSSI_INVALIDATED
 
 
+def _fresh_raw_packet(raw: bytes | None, seen_at: Any, rssi: int) -> bytes | None:
+    if not isinstance(raw, bytes):
+        return None
+    age = _coerce_age(seen_at)
+    if age is None or age > MAX_ADVERTISEMENT_AGE_SECONDS or rssi <= RSSI_INVALIDATED:
+        return None
+    return raw
+
+
+def fresh_raw_advertisement_from_source(
+    hass: HomeAssistant, address: str, source: str | None,
+) -> bytes | None:
+    """Read the latest raw packet from the named connectable scanner."""
+    if not source:
+        return None
+    scanner = bluetooth.async_scanner_by_source(hass, source)
+    if scanner is None or scanner.source != source or not scanner.connectable:
+        return None
+    snapshot = scanner.serialize_discovered_devices()
+    address = address.upper()
+    found = snapshot.discovered_device_advertisement_datas.get(address)
+    if found is None or found[0].address.upper() != address:
+        return None
+    return _fresh_raw_packet(
+        snapshot.discovered_device_raw.get(address),
+        snapshot.discovered_device_timestamps.get(address),
+        found[1].rssi,
+    )
+
+
+def has_fresh_complete_local_name_from_source(
+    hass: HomeAssistant, address: str, source: str | None, name: str,
+) -> bool:
+    """Match an exact Complete Local Name in the selected scanner's raw packet."""
+    raw = fresh_raw_advertisement_from_source(hass, address, source)
+    expected = name.encode()
+    return raw is not None and _has_complete_local_name_matching(raw, lambda value: value == expected)
+
+
 def has_fresh_complete_local_name(
     info: bluetooth.BluetoothServiceInfoBleak, name: str,
 ) -> bool:
@@ -226,7 +268,10 @@ def has_fresh_complete_local_name_matching(
         return False
     if not has_fresh_advertisement_timestamp(info):
         return False
+    return _has_complete_local_name_matching(raw, matches)
 
+
+def _has_complete_local_name_matching(raw: bytes, matches: Callable[[bytes], bool]) -> bool:
     matched = False
     offset = 0
     while offset < len(raw):

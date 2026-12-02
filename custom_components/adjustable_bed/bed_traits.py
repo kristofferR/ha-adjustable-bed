@@ -107,6 +107,7 @@ from .const import (
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
     BED_TYPE_MALOUF_APP,
+    BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -591,6 +592,12 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     # The stair receiver times out on idle reconnects (#344).
     BED_TYPE_OKIN_RF_ECO_BT: _NO_ANGLES_PERSISTENT,
     BED_TYPE_OKIN_UUID: _ANGLE_FEEDBACK_SCOPED,
+    BED_TYPE_MATTRESS1ST: replace(
+        _NO_ANGLES_SCOPED,
+        owns_device_info_reads=True,
+        single_address_native_both=False,
+        cancellation_only_stop=True,
+    ),
     BED_TYPE_REVERIE: replace(_ANGLE_FEEDBACK_SCOPED, max_angles=_REVERIE_MAX_ANGLES),
     BED_TYPE_REVERIE_NIGHTSTAND: BedTraits(
         position_feedback=True,

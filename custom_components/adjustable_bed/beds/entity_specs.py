@@ -47,6 +47,8 @@ class ControllerButtonSpec:
     enforce_confirmation: bool = field(default=False, kw_only=True)
     # An explicitly acknowledged action; an ordinary button press cannot grant it.
     confirmed_press_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
+    # Re-evaluate negotiated availability on connect and disconnect.
+    requires_live_connection: bool = field(default=False, kw_only=True)
     # A maintenance action (e.g. a refresh for a bed that never pushes state):
     # a diagnostic entity, disabled by default.
     diagnostic: bool = field(default=False, kw_only=True)
@@ -212,6 +214,12 @@ class MotorControlSpec:
     # What this motor's STOP halts when it has no hold spec: "side" when its
     # stop is the controller's side-wide STOP. A hold spec states its own scope.
     stop_scope: Literal["motor", "side"] | None = field(default=None, kw_only=True)
+    # A negotiated control must have a live held-command route.
+    requires_live_connection: bool = field(default=False, kw_only=True)
+    # Allow an idle cover to connect on demand unless its last writer was incompatible.
+    reconnect_direction_state: StateKey[bool] | None = field(default=None, kw_only=True)
+    # A nonempty cleanup marker keeps STOP callable after direction controls go offline.
+    stop_only_state: AnyStateKey | None = field(default=None, kw_only=True)
     # Logical sides drive the same physical actuator on a single receiver.
     shared_across_sides: bool = field(default=False, kw_only=True)
     # Timed move (up, duration in ms) when the motor owns timing and release.

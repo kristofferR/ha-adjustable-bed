@@ -78,7 +78,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Personal Comfort](beds/personal-comfort.md) | Personal Comfort air units with their base | |
 | [Restonic](beds/restonic.md) | The Restonic app, Prime, Lombar and Infinity layouts | |
 | [Remacro](beds/remacro.md) | The Slumberland, The Brick and Jerome's apps | |
-| [Reverie](beds/reverie.md) | The Reverie Nightstand app and Reverie receivers | |
+| [Reverie](beds/reverie.md) | Reverie Nightstand, Reverie receivers and Mattress1st Remote | |
 | [Reverie Pairlink](beds/reverie-pairlink-sdk.md) | Reverie Pairlink (R510L / Harmoniq) | |
 | [Likimio](beds/richmat.md#likimio) | The Likimio app and ABM10 beds | Shared |
 | [Dorsal / Roomi](beds/richmat.md#dorsal--roomi) | The Dorsal app, saved Dorsal projects and Roomi controls | Shared |

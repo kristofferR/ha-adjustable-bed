@@ -115,6 +115,53 @@ async def test_receiver_requires_raw_evidence_from_newest_sightings(
     assert (receiver is not None) is accepted
 
 
+@pytest.mark.parametrize("local_sighting", (False, True))
+async def test_receiver_rejects_unordered_local_sighting(hass, monkeypatch, local_sighting):
+    from bleak.backends.device import BLEDevice
+    from bleak.backends.scanner import AdvertisementData
+    from habluetooth import BaseHaRemoteScanner, BluetoothScanningMode, HaScanner, central_manager
+    from habluetooth.manager import BluetoothManager
+    from homeassistant.components import bluetooth
+    from homeassistant.components.bluetooth import api
+    from homeassistant.components.bluetooth.const import DATA_MANAGER
+
+    manager = BluetoothManager()
+    monkeypatch.setattr(central_manager.CentralBluetoothManager, "manager", manager)
+    monkeypatch.setitem(hass.data, DATA_MANAGER, manager)
+    monkeypatch.setattr(
+        bluetooth, "async_scanner_devices_by_address", api.async_scanner_devices_by_address,
+    )
+    proxy = BaseHaRemoteScanner("proxy", "proxy", connectable=True)
+    remove_proxy = manager.async_register_scanner(proxy)
+    host = HaScanner(BluetoothScanningMode.ACTIVE, "hci0", "AA:BB:CC:00:00:00")
+    remove_host = manager.async_register_scanner(host)
+    try:
+        seen = advertisement_time_marker()
+        snapshot = _raw_sighting("proxy", seen - 3, 2).scanner.serialize_discovered_devices()
+        proxy._async_on_raw_advertisement(ADDRESS, -55, snapshot.discovered_device_raw[ADDRESS], {}, seen - 3)
+        if local_sighting:
+            device = BLEDevice(ADDRESS, "SmartBed", {})
+            advertisement = AdvertisementData(
+                "SmartBed", {0x59: bytes.fromhex("0000000004")}, {}, [], None, -70, (),
+            )
+            host.scanner = SimpleNamespace(
+                discovered_devices_and_advertisement_data={ADDRESS: (device, advertisement)},
+            )
+            host._async_detection_callback(device, advertisement)
+            assert ADDRESS not in host.serialize_discovered_devices().discovered_device_timestamps
+            assert any(
+                sighting.scanner is host for sighting in api.async_scanner_devices_by_address(
+                    hass, ADDRESS, connectable=False,
+                )
+            )
+
+        receiver = harlequin.receiver_advertisement(hass, ADDRESS, "okin24")
+        assert (receiver is not None) is (not local_sighting)
+    finally:
+        remove_host()
+        remove_proxy()
+
+
 FROZEN = (
     ("05020000000100", "aa000001010401000000"),
     ("05020000000200", "aa000001010402000000"),
