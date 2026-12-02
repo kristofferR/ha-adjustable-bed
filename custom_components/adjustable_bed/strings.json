@@ -417,6 +417,16 @@
         "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
         "data": {"action": "What would you like to do?"}
       },
+      "rize_clarity_ii_confirm": {
+        "title": "Confirm your Rize Clarity II receiver",
+        "description": "Confirm that the **Rize Clarity II** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
+        "data": {"confirm": "I confirmed this address in the Rize Clarity II app"}
+      },
+      "retry_rize_clarity_ii_receiver": {
+        "title": "Verify your Rize Clarity II receiver",
+        "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
+        "data": {"action": "What would you like to do?"}
+      },
       "hastens_confirm": {
         "title": "Confirm your Hästens receiver",
         "description": "Use this setup only for the receiver at `{address}` that you already control with **Hästens remote 2.0** using the **{model}** layout. Confirm that the app's head, foot and combined controls move the intended sections on this receiver.",
@@ -935,6 +945,7 @@
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
+      "rize_clarity_ii_receiver": "Home Assistant could not verify the selected Rize Clarity II receiver.",
       "hastens_receiver_mismatch": "Home Assistant could not verify the selected Hästens receiver. Check its Bluetooth address and the exact model shown in the app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
@@ -953,6 +964,7 @@
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
       "richmat_easy_rest_product": "Choose the A8RM receiver.",
       "rize_contempo_iii_confirm": "Confirm that this is the address of the receiver you control with the Rize Contempo III app.",
+      "rize_clarity_ii_confirm": "Confirm that this is the address of the receiver you control with the Rize Clarity II app.",
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
       "hastens_model_required": "Select the exact receiver model shown in Hästens remote 2.0.",
       "vivasleep_profile": "Enter the exact 14-character Bluetooth name shown in VivaSleep, including uppercase HHC.",
@@ -13625,6 +13637,12 @@
     "rize_contempo_iii_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Contempo III receiver."},
     "rize_contempo_iii_hold_control": {"message": "Choose a head, foot, lumbar or massage intensity hold."},
     "rize_contempo_iii_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "rize_clarity_ii_native_backend": {
+      "message": "Rize Clarity II cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
+    },
+    "rize_clarity_ii_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Clarity II receiver."},
+    "rize_clarity_ii_hold_control": {"message": "Choose a back, foot or massage intensity hold."},
+    "rize_clarity_ii_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
     "hastens_receiver_mismatch": {"message": "Home Assistant could not verify this receiver's address, exact Hästens model and Bluetooth control channels."},
     "hastens_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "hastens_motor_only": {"message": "Choose a head, foot or combined movement control."},

@@ -646,6 +646,7 @@ BED_TYPE_COMFORTBASE: Final = "comfortbase"
 BED_TYPE_LEVA: Final = "leva"
 BED_TYPE_HASTENS: Final = "hastens"
 CONF_RIZE_CONTEMPO_III_RECEIVER: Final = "rize_contempo_iii_receiver"
+CONF_RIZE_CLARITY_II_RECEIVER: Final = "rize_clarity_ii_receiver"
 CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
 BED_TYPE_LANGJUE: Final = "langjue"
 BED_TYPE_LINX: Final = "linx"
@@ -698,6 +699,11 @@ BED_TYPE_RESIDENT: Final = "resident"
 BED_TYPE_ULTRAMATIC_SMART_BED: Final = "ultramatic_smart_bed"
 BED_TYPE_SUPERIOR_SLEEP: Final = "superior_sleep"
 BED_TYPE_RIZE_CONTEMPO_III: Final = "rize_contempo_iii"
+BED_TYPE_RIZE_CLARITY_II: Final = "rize_clarity_ii"
+RIZE_IFLEX_RECEIVER_KEYS: Final = {
+    BED_TYPE_RIZE_CONTEMPO_III: CONF_RIZE_CONTEMPO_III_RECEIVER,
+    BED_TYPE_RIZE_CLARITY_II: CONF_RIZE_CLARITY_II_RECEIVER,
+}
 BED_TYPE_RIZE_HOME: Final = "rize_home"
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
 BED_TYPE_OKIMATTMOTION: Final = "okimattmotion"
@@ -1059,6 +1065,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RESIDENT,
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_CONTEMPO_III,
+    BED_TYPE_RIZE_CLARITY_II,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_CALMA,
@@ -1207,6 +1214,7 @@ SUPPORTED_BED_TYPES: Final = [
 OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_RIZE_CONTEMPO_III,
+        BED_TYPE_RIZE_CLARITY_II,
         BED_TYPE_DORSAL,
         BED_TYPE_DREAMOTION_SMART,
         BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE,
@@ -3274,6 +3282,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_ADJUSTABLE_BED: (10, 100),  # APK 100 ms hold refresh; ~1 s HA movement
     BED_TYPE_SUPERIOR_SLEEP: (10, 100),
     BED_TYPE_RIZE_CONTEMPO_III: (3, 200),
+    BED_TYPE_RIZE_CLARITY_II: (3, 200),
     BED_TYPE_RIZE_HOME: (3, 200),  # Rize Home fixed 200 ms refresh; bounded HA tap.
     BED_TYPE_OKIN_MOTIONBED: (5, 200),  # Fixed 200 ms app refresh, ~1 s HA tap.
     BED_TYPE_COMFORT_ENHANCEMENT3: (10, 100),

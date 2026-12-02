@@ -1,4 +1,4 @@
-"""Rize Contempo III commands bound to a qualified Okin 5A session."""
+"""Direct Rize iFlex controls bound to a qualified Okin 5A session."""
 
 from __future__ import annotations
 
@@ -17,11 +17,12 @@ from ..command_scheduler import (
     current_command_context,
     note_frame_skipped,
 )
-from ..const import CONF_RIZE_CONTEMPO_III_RECEIVER
+from ..const import BED_TYPE_RIZE_CONTEMPO_III, RIZE_IFLEX_RECEIVER_KEYS
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS
 from ..profiles import rize_contempo_iii as profile
-from ..profiles.okin_5a import Action
+from ..profiles.okin_5a import Action, Okin5AProfile
+from ..profiles.rize_clarity_ii import RIZE_CLARITY_II
 from .base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .catalog_buttons import EXTRA_KEY, Kind, catalog_button, massage_button, save_button, save_name
@@ -42,8 +43,6 @@ if TYPE_CHECKING:
     from .builder import BuildContext
     from .lifecycle import ControllerSession
 
-PROFILE: Final = profile.RIZE_CONTEMPO_III
-_RECEIVER_ERROR: Final = "rize_contempo_iii_receiver"
 _RELEASE_KEY: Final = "release_held_control"
 _WRITE_TIMEOUT: Final = 1.0
 _CARD_LONG_PRESS_MS: Final = 500
@@ -56,7 +55,9 @@ def _matches_name(raw: bytes) -> bool:
         return False
 
 
-def require_receiver(hass: HomeAssistant, address: str) -> None:
+def require_receiver(
+    hass: HomeAssistant, address: str, *, bed_type: str = BED_TYPE_RIZE_CONTEMPO_III,
+) -> None:
     """Require the selected address's most recent packet to carry an iFlex name."""
     sightings = [
         info
@@ -68,13 +69,16 @@ def require_receiver(hass: HomeAssistant, address: str) -> None:
     if not sightings or not has_fresh_complete_local_name_matching(
         max(sightings, key=lambda info: info.time), _matches_name
     ):
-        raise BedNotConnectedError(_RECEIVER_ERROR)
+        raise BedNotConnectedError(RIZE_IFLEX_RECEIVER_KEYS[bed_type])
 
 
-def select_write_role(client: BleakClient, address: str) -> BleakGATTCharacteristic:
+def select_write_role(
+    client: BleakClient, address: str, *, bed_type: str = BED_TYPE_RIZE_CONTEMPO_III,
+) -> BleakGATTCharacteristic:
     """Resolve the single writable RX instance from this client's Nordic UART service."""
+    error = RIZE_IFLEX_RECEIVER_KEYS[bed_type]
     if not client.is_connected or client.address.upper() != address.upper():
-        raise BedNotConnectedError(_RECEIVER_ERROR)
+        raise BedNotConnectedError(error)
     # This backend can queue and retry behind its own ATT lock after our
     # admission callback. Qualify only paths where Rize's hold remains bounded.
     try:
@@ -83,12 +87,12 @@ def select_write_role(client: BleakClient, address: str) -> BleakGATTCharacteris
         pass  # Older HA Bluetooth versions do not have this backend.
     else:
         if isinstance(getattr(client, "_backend", None), HaMgmtClient):
-            raise BedNotConnectedError("rize_contempo_iii_native_backend")
-    transport = TRANSPORTS[PROFILE.transport]
+            raise BedNotConnectedError(f"{bed_type}_native_backend")
+    transport = TRANSPORTS["nus"]
     table = client.services
     services = [service for service in table if service.uuid.lower() == transport.service_uuid]
     if len(services) != 1:
-        raise BedNotConnectedError(_RECEIVER_ERROR)
+        raise BedNotConnectedError(error)
     chars = [
         char for char in services[0].characteristics if char.uuid.lower() == transport.write_uuid
     ]
@@ -97,7 +101,7 @@ def select_write_role(client: BleakClient, address: str) -> BleakGATTCharacteris
         or not {"write", "write-without-response"}.intersection(chars[0].properties)
         or table.get_characteristic(chars[0].handle) is not chars[0]
     ):
-        raise BedNotConnectedError(_RECEIVER_ERROR)
+        raise BedNotConnectedError(error)
     return chars[0]
 
 
@@ -114,18 +118,27 @@ class _WriteEnded(Exception):
 
 def _press(action: Action):
     async def press(controller: BedController) -> None:
-        await require_controller(controller, RizeContempoIIIController)._send(action)
+        await require_controller(controller, _RizeIFlexController)._send(action)
 
     return press
 
 
-class RizeContempoIIIController(Okin7ByteController):
-    """Share Okin controls while keeping this app's writes and timing separate."""
+class _RizeIFlexController(Okin7ByteController):
+    """The qualified link and bounded refresh shared by the two Rize apps."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
-        super().__init__(coordinator, profile=PROFILE)
+    _back_axis = "head"
+
+    def __init__(self, coordinator: AdjustableBedCoordinator, catalog: Okin5AProfile) -> None:
+        super().__init__(coordinator, profile=catalog)
+        assert catalog.hold_refresh_ms is not None and catalog.execution.hold_controls is not None
+        self._refresh_ms = catalog.hold_refresh_ms
+        self._hold_controls = catalog.execution.hold_controls
         self._link: _Link | None = None
         self._active = False
+
+    @property
+    def has_lumbar_support(self) -> bool:
+        return "lumbar_up" in self.profile.frames
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -209,8 +222,8 @@ class RizeContempoIIIController(Okin7ByteController):
         client = session.client
         if client is None or not session.is_current():
             raise BedNotConnectedError()
-        require_receiver(session.hass, session.address)
-        write = select_write_role(client, session.address)
+        require_receiver(session.hass, session.address, bed_type=self.profile.key)
+        write = select_write_role(client, session.address, bed_type=self.profile.key)
         self._link = _Link(client, write, session.is_current)
         await self.async_resume_session()
 
@@ -218,7 +231,7 @@ class RizeContempoIIIController(Okin7ByteController):
         if self._active:
             return
         link = self._live()
-        await self._write_frame(link, PROFILE.wake[0], asyncio.Event(), session_frame=True)
+        await self._write_frame(link, self.profile.wake[0], asyncio.Event(), session_frame=True)
         self._live(link)
         self._active = True
 
@@ -323,7 +336,7 @@ class RizeContempoIIIController(Okin7ByteController):
     ) -> None:
         """Each discrete Rize action is exactly one write."""
         if repeat_count != 1:
-            raise ValueError("Rize Contempo III discrete actions do not repeat")
+            raise ValueError("Rize iFlex discrete actions do not repeat")
         try:
             await self._write_frame(
                 self._live(),
@@ -342,30 +355,31 @@ class RizeContempoIIIController(Okin7ByteController):
         await self._send(action)
 
     async def _move(self, action: Action) -> None:
-        duration = min(HOLD_CEILING_MS, self._coordinator.motor_pulse_count * profile.REFRESH_MS)
+        duration = min(HOLD_CEILING_MS, self._coordinator.motor_pulse_count * self._refresh_ms)
         await self.hold_control(action, duration)
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(sorted(profile.HOLDS))
+        return tuple(sorted(self._hold_controls))
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
-        if control not in profile.HOLDS:
-            raise invalid("rize_contempo_iii_hold_control")
+        if control not in self._hold_controls:
+            raise invalid(f"{self.profile.key}_hold_control")
         if type(duration_ms) is not int or not 1 <= duration_ms <= HOLD_CEILING_MS:
-            raise invalid("rize_contempo_iii_hold_duration", limit=HOLD_CEILING_MS)
+            raise invalid(f"{self.profile.key}_hold_duration", limit=HOLD_CEILING_MS)
 
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
-        self.validate_hold_control(f"{motor}_{direction}", duration_ms)
+        axis = "head" if motor == self._back_axis else motor
+        self.validate_hold_control(f"{axis}_{direction}", duration_ms)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        frame = PROFILE.frame(cast(Action, control))
+        frame = self.profile.frame(cast(Action, control))
         link, cancel = self._live(), self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         hold_ms = self.leased_hold_ms(duration_ms)
         end = loop.time() + hold_ms / 1000
-        interval = profile.REFRESH_MS / 1000
+        interval = self._refresh_ms / 1000
         last_submission = loop.time()
 
         def submitted() -> None:
@@ -373,7 +387,7 @@ class RizeContempoIIIController(Okin7ByteController):
             last_submission = loop.time()
 
         try:
-            for _ in range((hold_ms + profile.REFRESH_MS - 1) // profile.REFRESH_MS):
+            for _ in range((hold_ms + self._refresh_ms - 1) // self._refresh_ms):
                 if loop.time() >= end or cancel.is_set():
                     break
                 await self._write_frame(
@@ -392,12 +406,12 @@ class RizeContempoIIIController(Okin7ByteController):
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         return tuple(
             MotorControlSpec(
-                key=axis,
-                translation_key=axis,
-                open_fn=lambda c, a=axis: require_controller(c, RizeContempoIIIController)._move(
+                key=self._back_axis if axis == "head" else axis,
+                translation_key=self._back_axis if axis == "head" else axis,
+                open_fn=lambda c, a=axis: require_controller(c, _RizeIFlexController)._move(
                     cast(Action, f"{a}_up"),
                 ),
-                close_fn=lambda c, a=axis: require_controller(c, RizeContempoIIIController)._move(
+                close_fn=lambda c, a=axis: require_controller(c, _RizeIFlexController)._move(
                     cast(Action, f"{a}_down"),
                 ),
                 stop_fn=lambda c: c.stop_all(),
@@ -416,6 +430,7 @@ class RizeContempoIIIController(Okin7ByteController):
                 ),
             )
             for axis in profile.MOTORS
+            if f"{axis}_up" in self._hold_controls
         )
 
     @property
@@ -433,7 +448,7 @@ class RizeContempoIIIController(Okin7ByteController):
                 card=CARD_HIDDEN,
             ),
             ControllerButtonSpec(
-                "rize_contempo_iii_light_off",
+                f"{self.profile.key}_light_off",
                 "Turn off under-bed light",
                 _press("light_off"),
                 translation_key="catalog_light",
@@ -442,12 +457,16 @@ class RizeContempoIIIController(Okin7ByteController):
             ),
         ]
         for action in profile.MAX_ACTIONS:
+            if action not in self.profile.frames:
+                continue
             axis, direction, _ = action.split("_")
-            part = "Foot" if axis == "feet" else axis.capitalize()
+            part = "Foot" if axis == "feet" else (
+                self._back_axis if axis == "head" else axis
+            ).capitalize()
             label = f"{part} {direction} to limit"
             specs.append(
                 ControllerButtonSpec(
-                    f"rize_contempo_iii_{action}",
+                    f"{self.profile.key}_{action}",
                     label,
                     _press(action),
                     translation_key=EXTRA_KEY,
@@ -459,7 +478,7 @@ class RizeContempoIIIController(Okin7ByteController):
             )
         specs.extend(
             save_button(
-                f"rize_contempo_iii_{action}",
+                f"{self.profile.key}_{action}",
                 save_name(preset),
                 _press(action),
                 enforce_confirmation=True,
@@ -469,7 +488,7 @@ class RizeContempoIIIController(Okin7ByteController):
             for action, preset in profile.SAVE_PRESETS.items()
         )
         specs.extend(
-            massage_button(f"rize_contempo_iii_{action}", f"Massage wave {index}", _press(action))
+            massage_button(f"{self.profile.key}_{action}", f"Massage wave {index}", _press(action))
             for index, action in enumerate(profile.WAVES, start=1)
         )
         for action, label in (
@@ -477,11 +496,13 @@ class RizeContempoIIIController(Okin7ByteController):
             ("massage_down_held", "Hold to decrease massage intensity"),
         ):
 
-            async def hold(controller: BedController, control: str = action) -> None:
-                await controller.hold_control(control, profile.REFRESH_MS)
+            async def hold(
+                controller: BedController, control: str = action, refresh_ms: int = self._refresh_ms,
+            ) -> None:
+                await controller.hold_control(control, refresh_ms)
 
             spec = catalog_button(
-                f"rize_contempo_iii_{action}",
+                f"{self.profile.key}_{action}",
                 label,
                 hold,
                 kind=Kind.MASSAGE,
@@ -492,8 +513,34 @@ class RizeContempoIIIController(Okin7ByteController):
         return tuple(specs)
 
 
+class RizeContempoIIIController(_RizeIFlexController):
+    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+        super().__init__(coordinator, profile.RIZE_CONTEMPO_III)
+
+
+class RizeClarityIIController(_RizeIFlexController):
+    _back_axis = "back"
+
+    move_lumbar_up = BedController.move_lumbar_up
+    move_lumbar_down = BedController.move_lumbar_down
+    move_lumbar_stop = BedController.move_lumbar_stop
+
+    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+        super().__init__(coordinator, RIZE_CLARITY_II)
+
+
+def _require_address_confirmation(ctx: BuildContext, bed_type: str) -> None:
+    key = RIZE_IFLEX_RECEIVER_KEYS[bed_type]
+    if ctx.data.get(key) != ctx.coordinator.address.upper():
+        raise BedNotConnectedError(key)
+
+
 async def build_controller(ctx: BuildContext) -> RizeContempoIIIController:
     """An address without its own owner confirmation cannot start this route."""
-    if ctx.data.get(CONF_RIZE_CONTEMPO_III_RECEIVER) != ctx.coordinator.address.upper():
-        raise BedNotConnectedError(_RECEIVER_ERROR)
+    _require_address_confirmation(ctx, BED_TYPE_RIZE_CONTEMPO_III)
     return RizeContempoIIIController(ctx.coordinator)
+
+
+async def build_clarity_ii_controller(ctx: BuildContext) -> RizeClarityIIController:
+    _require_address_confirmation(ctx, RIZE_CLARITY_II.key)
+    return RizeClarityIIController(ctx.coordinator)

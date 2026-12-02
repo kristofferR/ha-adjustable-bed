@@ -79,7 +79,7 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_REVERIE_PAIRLINK,
-    BED_TYPE_RIZE_CONTEMPO_III,
+    BED_TYPE_RIZE_CLARITY_II,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
@@ -87,6 +87,7 @@ from .const import (
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
     CONF_PAIRLINK_ROLE,
+    CONF_RIZE_CLARITY_II_RECEIVER,
     CONF_VIBRADORM_APP_PROFILE,
     CONNECTION_MODE_ALWAYS,
     CONNECTION_MODE_IDLE,
@@ -94,6 +95,7 @@ from .const import (
     IDLE_DISCONNECT_KEEP_CONNECTED,
     OKIMAT_SERVICE_UUID,
     PAIRLINK_ROLE_PERIPHERAL,
+    RIZE_IFLEX_RECEIVER_KEYS,
     VIBRADORM_APP_ONBOARDING_TIMEOUT_SECONDS,
     VIBRADORM_VMAT_ONBOARDING_TIMEOUT_SECONDS,
     grants_one_connection_per_pairing_window,
@@ -110,6 +112,7 @@ from .detection import (
 )
 from .diagnostic_payloads import new_connection_attempt_details
 from .errors import BedGattAccessDeniedError, BedNotConnectedError
+from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
@@ -726,9 +729,12 @@ class CoordinatorConnectionMixin:
             raise ConnectionError("Bluetooth disconnected before service verification")
         if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("duroflex_address")
+        clarity = self._bed_type == BED_TYPE_RIZE_CLARITY_II
+        if clarity and client.address.upper() != self.address.upper():
+            raise BedNotConnectedError(CONF_RIZE_CLARITY_II_RECEIVER)
         source = client_source(client)
         beyosa = self._bed_type == BED_TYPE_BEYOSA
-        path_source = source or (planned_source if beyosa else None)
+        path_source = source or (planned_source if beyosa or clarity else None)
         path = async_path_for_source(self.hass, path_source) if path_source else None
         if beyosa:
             source = await async_prepare_fresh_proxy_gatt(client, path)
@@ -758,7 +764,7 @@ class CoordinatorConnectionMixin:
             ble_device_callback=ble_device_callback,
             use_services_cache=False,
         )
-        if beyosa or self._bed_type == BED_TYPE_GARDAFLEX:
+        if beyosa or clarity or self._bed_type == BED_TYPE_GARDAFLEX:
             require_fresh_proxy_reconnect(refreshed, client, source)
         elif (
             not refreshed.is_connected
@@ -1275,7 +1281,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
                         BED_TYPE_JD_JINGZAO,
-                        BED_TYPE_RIZE_CONTEMPO_III,
+                        *RIZE_IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
                         BED_TYPE_DUROFLEX_WAVE,
                         BED_TYPE_ORTHO_TITAN,
@@ -1298,6 +1304,17 @@ class CoordinatorConnectionMixin:
                     try:
                         await self._async_cancel_furnimove_bond_request()
                         async with asyncio.timeout_at(connection_deadline):
+                            if self._bed_type == BED_TYPE_RIZE_CLARITY_II:
+                                address = self._address.upper()
+                                if (
+                                    self.entry.data.get(CONF_RIZE_CLARITY_II_RECEIVER) != address
+                                    or device.address.upper() != address
+                                ):
+                                    raise BedNotConnectedError(CONF_RIZE_CLARITY_II_RECEIVER)
+                                await async_import_modules(self.hass, "beds.rize_contempo_iii")
+                                from .beds.rize_contempo_iii import require_receiver
+
+                                require_receiver(self.hass, self._address, bed_type=self._bed_type)
                             if receiver is not None:
                                 receiver.require_confirmation(
                                     receiver.is_confirmed(self.entry.data, self._address),
@@ -1340,7 +1357,7 @@ class CoordinatorConnectionMixin:
                         elif self._bed_type in (
                             BED_TYPE_BEYOSA, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
-                            BED_TYPE_RIZE_CONTEMPO_III, *QUALIFIED_KEESON_RECEIVERS,
+                            *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
                         ):
                             await self._async_refresh_proxy_gatt_client(
                                 device, ble_device_callback, adapter_result.source,
