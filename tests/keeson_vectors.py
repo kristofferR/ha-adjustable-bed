@@ -25,6 +25,12 @@ from pathlib import Path
 from pathlib import Path as _Path
 
 FROZEN_FRAMES: dict[str, frozenset[str]] = {
+    # JD Jingzao 3.0.6 (20), accepted A87 E07-E09. Common BLE layouts 103/104.
+    "jd_jingzao": frozenset({
+        "04020000000100", "04020000000200", "04020000000400", "04020000000800",
+        "04020000000000", "04020800000000", "04020000100000", "04020000800000",
+        "04020000400000", "04020004000000",
+    }),
     "ortho_falcon": frozenset(
         row["expected_bytes"].replace(" ", "").lower()
         for row in json.loads((Path(__file__).parent / "fixtures/ortho_falcon/vectors.json").read_text())

@@ -90,6 +90,7 @@ from .const import (
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
+    BED_TYPE_JD_JINGZAO,
     BED_TYPE_JENSEN,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_JIECANG_APP,
@@ -199,6 +200,7 @@ from .const import (
     CONF_GMMOTOR_SIDE,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
+    CONF_JD_JINGZAO_RECEIVER,
     CONF_JENSEN_PIN,
     CONF_JIECANG_APP_LAYOUT,
     CONF_JIECANG_APP_PROFILE,
@@ -422,6 +424,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "ergobq": GENERIC_FIELDS,
     "sonicsleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "ai_bed": GENERIC_FIELDS,
+    BED_TYPE_JD_JINGZAO: GENERIC_FIELDS,
     BED_TYPE_MPE_V2: GENERIC_FIELDS,
     "suta": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "mattresspoint": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
@@ -3166,6 +3169,22 @@ def _simmons_blue_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return {key: layout.label for key, layout in LAYOUTS.items()}
 
 
+def _jd_jingzao_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.keeson import JD_JINGZAO_LAYOUTS
+
+    return JD_JINGZAO_LAYOUTS
+
+
+def _jd_jingzao_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    errors = {}
+    if not data.get(CONF_ADDRESS) or data.get(CONF_JD_JINGZAO_RECEIVER) != data[CONF_ADDRESS]:
+        errors[CONF_JD_JINGZAO_RECEIVER] = "jd_jingzao_confirm_receiver"
+    layout = data.get(CONF_PRODUCT_TYPE)
+    if not isinstance(layout, str) or layout not in _jd_jingzao_layouts(data):
+        errors[CONF_PRODUCT_TYPE] = "jd_jingzao_choose_layout"
+    return errors
+
+
 SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     "active_sleep": SetupProfile(
         questions=(Question("active_sleep_auth_id", default="",
@@ -3418,6 +3437,24 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 500},
         questions=(Question(CONF_PROTOCOL_VARIANT, {"limos": "Limos", "qrrm": "QRRM (Sleep only)", "hj001": "HJ001/HJ010/HJ011", "305": "Primary 305 (bounded subset)"}, "305"),
                    Question(CONF_BLE_DEVICE_NAME, default=lambda data: data.get(CONF_NAME, ""), text=True)),
+    ),
+    BED_TYPE_JD_JINGZAO: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(
+            Question(
+                CONF_JD_JINGZAO_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: "Yes, I confirmed this receiver in the app"},
+            ),
+            Question(CONF_PRODUCT_TYPE, _jd_jingzao_layouts),
+        ),
+        validate=_jd_jingzao_errors,
+        imports=("profiles.keeson",),
     ),
     BED_TYPE_MPE_V2: SetupProfile(
         owns={
