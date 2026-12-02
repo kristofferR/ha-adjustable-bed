@@ -37,6 +37,7 @@ from .const import (
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH,
+    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
@@ -61,6 +62,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_EASY_REST,
     BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
@@ -318,6 +320,7 @@ class _BuilderSpec:
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "ergoguest": _ControllerSpec("keeson.ergoguest", "ErgoGuestController"),
+    BED_TYPE_EASY_REST: _ControllerSpec("easy_rest", "EasyRestController"),
     BED_TYPE_TOPCARE: _ControllerSpec("richmat.topcare", "TopcareController"),
     BED_TYPE_SMART_BASE: _ControllerSpec("richmat.smart_base", "SmartBaseController"),
     BED_TYPE_COMFORT_BED: _ControllerSpec("comfort_bed.controller", "ComfortBedController"),
@@ -526,6 +529,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_MLILY_REMOTE: _BuilderSpec("mlily_remote.controller"),
     BED_TYPE_HJBED: _BuilderSpec("hjbed.controller"),
     BED_TYPE_BEDTECH: _BuilderSpec("bedtech.controller"),
+    BED_TYPE_BEDTECH_BED_CONTROL: _BuilderSpec("richmat.smart_base", "build_bedtech"),
     BED_TYPE_PURELY_SLEEP: _BuilderSpec("richmat.purely_sleep"),
     BED_TYPE_JEROME_ADJUSTABLE_BASE: _BuilderSpec("richmat.jerome_adjustable_base"),
     BED_TYPE_MYSIDE: _BuilderSpec("myside.controller"),

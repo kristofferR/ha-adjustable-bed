@@ -54,6 +54,7 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
+    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
@@ -71,6 +72,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_EASY_REST,
     BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
@@ -355,6 +357,8 @@ from .profiles.restonic import LAYOUT_CHOICES as RESTONIC_LAYOUTS
 from .profiles.richmat import ATLAS_LIFT, BEDTECH_APP_PROFILES, BEDTECH_VARIANTS
 from .profiles.saatva import CHOICES as SAATVA_CHOICES
 from .profiles.saatva import LAYOUTS as SAATVA_LAYOUTS
+from .profiles.smart_base import PRODUCT as A8RM_PRODUCT
+from .profiles.smart_base import TICK_MS as A8RM_TICK_MS
 from .validators import MLINE_PROTOCOL_LABELS, SMART_SLEEP_CONTROLS
 
 if TYPE_CHECKING:
@@ -439,6 +443,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_COMFORT_ENHANCEMENTS: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ALYA: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT, CONF_HAS_MASSAGE},
     BED_TYPE_ESHINE_OKIN: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_EASY_REST: _APP_DEFINED,
     "motionflex": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ESHINE: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_GALAXY: GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT},
@@ -4408,6 +4413,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_PROTOCOL_VARIANT: "auto"},
         questions=(Question(CONF_PRODUCT_TYPE, {"200iv2_a8rm": "200IV2 / A8RM (FEE9)"}, "200iv2_a8rm"),),
     ),
+    BED_TYPE_BEDTECH_BED_CONTROL: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: A8RM_TICK_MS,
+              CONF_PROTOCOL_VARIANT: "auto"},
+        questions=(Question(CONF_PRODUCT_TYPE, {A8RM_PRODUCT: "200IV2 / A8RM (FEE9)"}, REQUIRED),),
+        validate=lambda data: (
+            {} if data.get(CONF_PRODUCT_TYPE) == A8RM_PRODUCT
+            else {CONF_PRODUCT_TYPE: "bedtech_a8rm_product"}
+        ),
+    ),
     BED_TYPE_COMFORT_BED: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100,
@@ -4670,6 +4685,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_COUNT: 4,
             CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
+    ),
+    BED_TYPE_EASY_REST: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+            CONF_MOTOR_PULSE_COUNT: 2,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        title=lambda _data: "Easy Rest app (ER-800)",
     ),
     BED_TYPE_SLEEPTIME: SetupProfile(
         owns={

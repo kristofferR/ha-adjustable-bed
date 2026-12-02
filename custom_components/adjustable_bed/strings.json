@@ -180,6 +180,14 @@
           "action": "What next"
         }
       },
+      "retry_bedtech_receiver": {
+        "title": "Check the Bedtech receiver",
+        "description": "**{name}** must send its complete Bluetooth name, 200IV2, in a raw advertisement and pass the receiver check. Wake the bed, close its app and try again.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_beyosa_receiver": {
         "title": "Check the Beyosa receiver",
         "description": "Home Assistant could not verify the selected receiver for **{name}**. Close the Beyosa app, wake the bed and check again. If you use a Bluetooth proxy, it may need a firmware update to refresh its service table.\n\n{capabilities}",
@@ -217,6 +225,7 @@
           "check_connected": "Check: connected",
           "check_connected_via": "Check: connected through",
           "check_no_commands": "Check: no commands",
+          "check_easy_rest_receiver": "Check: Easy Rest receiver",
           "check_topcare_transport_missing": "❌ TOP CARE needs exactly one supported Bluetooth service with its writable command characteristic.",
           "check_comfort_bed_transport_missing": "❌ Comfort Bed needs exactly one supported Bluetooth service with its writable command characteristic and a notification channel.",
           "check_atlas_lift_transport_missing": "❌ Atlas Lift needs exactly one supported Bluetooth service with its writable command characteristic.",
@@ -242,6 +251,7 @@
           "check_connected": "✅ Connected",
           "check_connected_via": "✅ Connected through {source}",
           "check_no_commands": "⚠️ The device connected but accepts no commands. It may not be your bed's controller. Check that you chose the right device.",
+          "check_easy_rest_receiver": "❌ The selected address could not be verified as an Easy Rest ER-800 receiver. Wake the bed, close the Easy Rest app, and select **Check again**.",
           "check_transport_missing": "❌ The connection type chosen for this app isn't available on this bed. Choose Automatic, or another type.",
           "check_transport_ok": "✅ The app's connection type is available",
           "check_device_info": "ℹ️ The bed reports: {details}",
@@ -883,6 +893,7 @@
       "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device."
     },
     "error": {
+      "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
       "hastens_model_required": "Select the exact receiver model shown in Hästens remote 2.0.",
       "vivasleep_profile": "Enter the exact 14-character Bluetooth name shown in VivaSleep, including uppercase HHC.",
@@ -13577,6 +13588,9 @@
     "dreamotion_smart_duration": {
       "message": "Choose one of the supported light durations."
     },
+    "bedtech_a8rm_product": {"message": "Choose the Bedtech Bed Control 200IV2 / A8RM receiver in Reconfigure."},
+    "bedtech_a8rm_receiver": {"message": "Home Assistant needs a recent raw advertisement from the selected receiver with the complete Bluetooth name 200IV2. Use an adapter or proxy that provides raw advertisements."},
+    "bedtech_a8rm_gatt": {"message": "Bedtech Bed Control requires a freshly discovered FEE9 service with one matching write characteristic and one matching notification characteristic."},
     "smart_base_product": {"message": "Choose the Smart Base 200IV2 / A8RM product in Reconfigure."},
     "smart_base_gatt": {"message": "The Smart Base 200IV2 route requires its FEE9 service and exact write and notification characteristics."},
     "smart_base_settings": {"message": "Reconnect and refresh bed settings. The bed must report this feature on the current connection; choose a valid color or 0 to 300 seconds."},
@@ -14852,6 +14866,12 @@
     "calma_alarm_not_confirmed": {
       "message": "The bed reported a different alarm setting."
     },
+    "easy_rest_receiver": {
+      "message": "The selected Bluetooth address could not be verified as an Easy Rest ER-800 receiver with the required write and notification channels."
+    },
+    "easy_rest_hold_duration": {
+      "message": "Choose a hold duration from 1 to 60000 milliseconds."
+    },
     "sleeptime_gatt": {
       "message": "The Bluetooth device lacks the write and status channels Sleeptime needs."
     },
@@ -15696,6 +15716,7 @@
         "motionflex": "MotionFlex app",
         "topcare": "TOP CARE",
         "smart_base": "Smart Base (200IV2 / A8RM)",
+        "bedtech_bed_control": "Bedtech Bed Control (200IV2 / A8RM)",
         "comfort_bed": "Comfort Bed (ComfortCareBed)",
         "thrivesleep": "Thrive Sleep app",
         "atlas_lift": "Atlas Lift (Cama Lift)",

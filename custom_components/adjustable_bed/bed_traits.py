@@ -24,6 +24,7 @@ from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
+    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
@@ -48,6 +49,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_EASY_REST,
     BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
@@ -393,6 +395,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_ESHINE_OKIN: _NO_ANGLES,
     BED_TYPE_FSM_RELAX: _NO_ANGLES,
     BED_TYPE_CALMA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
+    BED_TYPE_EASY_REST: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     BED_TYPE_FURNIMOVE: _NO_ANGLES,
     # Massage adjustments require the timer state received on this connection.
     BED_TYPE_JALON: _NO_ANGLES_SCOPED,
@@ -407,6 +410,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_PURELY_SLEEP: _NO_ANGLES_SCOPED,
     BED_TYPE_TOPCARE: _NO_ANGLES,
     BED_TYPE_SMART_BASE: _NO_ANGLES_SCOPED,
+    BED_TYPE_BEDTECH_BED_CONTROL: _NO_ANGLES_SCOPED,
     BED_TYPE_COMFORT_BED: replace(_NO_ANGLES_SCOPED, connection_timeout=5, owns_device_info_reads=True),
     BED_TYPE_GOODVIBE: _NO_ANGLES,
     BED_TYPE_MLILY: _NO_ANGLES,
@@ -706,7 +710,7 @@ def store_read_positions(data: dict[str, object], read: bool | None = None) -> N
 # keeps this in step with the controllers.
 MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
     {
-     BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_PURELY_SLEEP, BED_TYPE_TOPCARE, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE,
+     BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_PURELY_SLEEP, BED_TYPE_TOPCARE, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL,
      "adjustable_bed", "adjustable_lumbar", "adjustamattress", "bailey_bed_control",
      BED_TYPE_ERGOBED, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "l2motion", "bedgear", "bedjet_powerlayer", "bedsense", "bf", "casper_base", "casper_remote",
      "casper_sleep_mm", "casper_sleep_sxb", "cherish", "comfort_enhancement3",

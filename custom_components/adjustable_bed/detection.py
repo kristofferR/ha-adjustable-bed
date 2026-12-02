@@ -30,6 +30,7 @@ from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APPS
 from .beds.silvermotion.discovery import scan_matches as silvermotion_scan_matches
 from .beds.starcode.abm5_4_profiles import TRANSPORTS as STARCODE_ABM5_4_TRANSPORTS
 from .beds.svane.state import is_svane_discovery_name
+from .bluetooth_freshness import has_fresh_complete_local_name
 from .bluetooth_transport import advertised_local_name
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
@@ -50,6 +51,7 @@ from .const import (
     # - OKIN 64-bit: By post-connection characteristic check (62741625 read char)
     # Full auto-detection requires connecting to examine GATT characteristics.
     BED_TYPE_BEDTECH,
+    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
@@ -76,6 +78,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_EASY_REST,
     BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
@@ -373,6 +376,7 @@ from .profiles.calma import matches_advertisement as calma_advertisement
 from .profiles.calma import receiver_name as calma_receiver_name
 from .profiles.comfort_bed import SCAN_KEYWORDS as COMFORT_BED_SCAN_KEYWORDS
 from .profiles.customatic_demo import NAME_PREFIX as CUSTOMATIC_DEMO_NAME_PREFIX
+from .profiles.easy_rest import advertises_p1 as advertises_easy_rest_p1
 from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
@@ -752,6 +756,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_STARCODE_M5X5: "AdjustableM5X5 app",
     BED_TYPE_STARCODE_M1X12: "Adjustable Comfort M1X12 app",
     BED_TYPE_CALMA: "Calma / 까르마 app",
+    BED_TYPE_EASY_REST: "Easy Rest app (ER-800)",
     BED_TYPE_FURNIMOVE: "FurniMove / OKIN Smart Remote app",
     BED_TYPE_SERENITY: "Jordan's Serenity app",
     BED_TYPE_TRANQUIL: "Jordan's Tranquil app",
@@ -910,6 +915,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_REVERIE_NIGHTSTAND: "Reverie Nightstand app",
     BED_TYPE_REVERIE_PAIRLINK: "Reverie Pairlink (R510L / Harmoniq)",
     BED_TYPE_SMART_BASE: "Smart Base app (200IV2 / A8RM)",
+    BED_TYPE_BEDTECH_BED_CONTROL: "Bedtech Bed Control (200IV2 / A8RM)",
     BED_TYPE_PURELY_SLEEP: "Purely Sleep app (NXPS200 / PS200, normal mode)",
     BED_TYPE_COMFORT_BED: "Comfort Bed app (ComfortCareBed)",
     BED_TYPE_ATLAS_LIFT: "Atlas Lift app (Cama Lift)",
@@ -2234,6 +2240,12 @@ def _detect_shared_app_candidates(
         else:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SMART_BASE]))
         result.signals.append("name:smart_base_app_candidate")
+        if first.name(BED_TYPE_BEDTECH_BED_CONTROL) and has_fresh_complete_local_name(
+            service_info, SMART_BASE_NAME,
+        ):
+            result.ambiguous_types = list(
+                dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_BEDTECH_BED_CONTROL])
+            )
     if (
         isinstance(local_name, str)
         and ATLAS_LIFT_NAME_HINT.matches_name(local_name)
@@ -2290,6 +2302,13 @@ def _detect_shared_app_candidates(
         else:
             result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_CALMA]
         result.signals.append("manufacturer:calma_dot")
+    if (
+        first.name(BED_TYPE_EASY_REST)
+        and advertises_easy_rest_p1(service_info)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_EASY_REST]
+        result.signals.append("advertisement:easy_rest_p1_candidate")
     return result
 
 

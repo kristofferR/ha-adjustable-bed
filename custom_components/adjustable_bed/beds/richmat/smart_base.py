@@ -1,4 +1,4 @@
-"""Smart Base's fixed A8RM panel over the shared Richmat motion/session runtime."""
+"""Fixed A8RM panels over the shared Richmat motion/session runtime."""
 
 from __future__ import annotations
 
@@ -8,9 +8,17 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
+from homeassistant.components import bluetooth
+
+from ...bluetooth_freshness import (
+    MAX_ADVERTISEMENT_AGE_SECONDS,
+    RSSI_INVALIDATED,
+    advertisement_time_marker,
+    has_fresh_complete_local_name,
+)
 from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING, CARD_PRESET_SAVE
 from ...codec import richmat as codec
-from ...command_scheduler import Delivery, delivered, note_frame_skipped
+from ...command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
@@ -19,24 +27,70 @@ from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import LIGHT_REPORT_WAIT_SECONDS, BedController, require_controller
 from ..cancellation import cancellable
 from ..entity_specs import ControllerButtonSpec, ControllerNumberSpec, MotorControlSpec
-from .atlas_lift import AtlasLiftController, _Link
+from .atlas_lift import AtlasLiftController
+from .fixed import _Link
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
+    from homeassistant.core import HomeAssistant
 
     from ...coordinator import AdjustableBedCoordinator
+    from ..builder import BuildContext
     from ..lifecycle import ControllerSession
 
 LAMP_SECONDS: Final = StateKey[int | None]("smart_base_lamp_seconds")
 
 
+def require_bedtech_receiver(hass: HomeAssistant, address: str) -> None:
+    """Require an exact packet-local name on a recent sighting of this address."""
+    address = address.upper()
+    now = advertisement_time_marker()
+    sightings = [
+        info
+        for connectable in (True, False)
+        if (info := bluetooth.async_last_service_info(hass, address, connectable=connectable)) is not None
+        and info.address.upper() == address
+        and 0 <= now - info.time <= MAX_ADVERTISEMENT_AGE_SECONDS
+        and info.rssi > RSSI_INVALIDATED
+    ]
+    if not sightings or not has_fresh_complete_local_name(
+        max(sightings, key=lambda info: info.time), p.NAME,
+    ):
+        raise BedNotConnectedError("bedtech_a8rm_receiver")
+
+
+def select_link(client: BleakClient, app: p.A8rmApp, *, address: str = "") -> _Link:
+    """Resolve the exact W1 roles again from this client's service table."""
+    if app.requires_verified_receiver and (
+        not client.is_connected or client.address.upper() != address.upper()
+    ):
+        raise BedNotConnectedError("bedtech_a8rm_receiver")
+    services = [service for service in client.services if service.uuid.lower() == p.SERVICE]
+    if len(services) != 1:
+        raise failed(app.gatt_error)
+    chars = services[0].characteristics
+    tx = [char for char in chars if char.uuid.lower() == p.TX]
+    rx = [char for char in chars if char.uuid.lower() == p.RX]
+    if not app.requires_verified_receiver:
+        # Smart Base counts only the characteristics which have the expected role.
+        tx = [char for char in tx if "write" in char.properties]
+        rx = [char for char in rx if "notify" in char.properties]
+    if len(tx) != 1 or len(rx) != 1 or "write" not in tx[0].properties or "notify" not in rx[0].properties:
+        raise failed(app.gatt_error)
+    return _Link(client, tx[0], rx[0], False)
+
+
 class SmartBaseController(AtlasLiftController):
     """One selected product, with optional settings admitted by this connection."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, *, app: p.A8rmApp = p.SMART_BASE
+    ) -> None:
         if coordinator.entry.data.get(CONF_PRODUCT_TYPE) != p.PRODUCT:
-            raise invalid("smart_base_product")
+            raise invalid(app.product_error)
         super().__init__(coordinator, profile=p.PROFILE)
+        self._app = app
         self._is_current: Callable[[], bool] = lambda: False
         self._flags: set[str] = set()
         self._seconds: int | None = None
@@ -44,7 +98,7 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def persisted_app_state_key(self) -> str:
-        return "smart_base:" + p.PRODUCT
+        return f"{self._app.key}:{p.PRODUCT}"
 
     @property
     def persisted_app_state(self) -> Mapping[str, object]:
@@ -75,22 +129,20 @@ class SmartBaseController(AtlasLiftController):
         client = session.client
         if client is None or not session.is_current():
             raise BedNotConnectedError
-        services = [s for s in client.services if s.uuid.lower() == p.SERVICE]
-        if len(services) != 1:
-            raise failed("smart_base_gatt")
-        chars = services[0].characteristics
-        tx = [c for c in chars if c.uuid.lower() == p.TX and "write" in c.properties]
-        rx = [c for c in chars if c.uuid.lower() == p.RX and "notify" in c.properties]
-        if len(tx) != 1 or len(rx) != 1:
-            raise failed("smart_base_gatt")
+        if self._app.requires_verified_receiver:
+            require_bedtech_receiver(session.hass, session.address)
+            link = select_link(client, self._app, address=session.address)
+        else:
+            link = select_link(client, self._app)
         self._is_current = session.is_current
-        self._link = link = _Link(client, tx[0], rx[0], False)
+        self._link = link
         try:
             await session.async_start_notify()
             await asyncio.sleep(p.STARTUP_MS / 1000)
             await self._write_on(link, p.INITIALIZE, asyncio.Event(), track_command_write=False)
         except BaseException:
-            self.on_disconnect()
+            if self._link is link:
+                self.on_disconnect()
             raise
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
@@ -108,7 +160,7 @@ class SmartBaseController(AtlasLiftController):
                 return
             value = bytes(data)
             self.forward_raw_notification(sender.uuid, value)
-            if flag := p.FLAGS.get(value):
+            if (flag := p.FLAGS.get(value)) and (flag != "alarm" or self._app.alarm):
                 self._flags.add(flag)
                 if flag.startswith("led_"):
                     self._led_revision += 1
@@ -176,15 +228,27 @@ class SmartBaseController(AtlasLiftController):
         await asyncio.sleep(p.HELD_RELEASE_MS / 1000)
         await super()._release_on(link)
 
-    async def _tap(self, code: int) -> None:
-        link = self._current_link()
+    async def _tap(self, code: int, *, expected_link: _Link | None = None) -> None:
+        link = self._current_link(expected_link)
+        attempted = not self._app.requires_verified_receiver
+        context = current_command_context()
+
+        def mark_attempt() -> None:
+            nonlocal attempted
+            attempted = True
 
         async def release() -> None:
-            await asyncio.sleep(p.TAP_RELEASE_MS / 1000)
-            await AtlasLiftController._release_on(self, link)
+            if attempted:
+                await asyncio.sleep(p.TAP_RELEASE_MS / 1000)
+                await AtlasLiftController._release_on(self, link)
+                if self._app.requires_verified_receiver and context is not None:
+                    context.cleanup_stop_sent = True
+                    self._cleanup_context = context
 
         async with self.releasing(release):
-            await self._write_on(link, codec.command(code), self._coordinator.cancel_command)
+            await self._write_on(
+                link, codec.command(code), self._coordinator.cancel_command, before_write=mark_attempt,
+            )
 
     async def _recall(self, code: int) -> None:
         await self._tap(code)
@@ -194,8 +258,9 @@ class SmartBaseController(AtlasLiftController):
 
     async def _save_zero_g(self) -> None:
         # Cancel before the proven threshold must never program the preset.
+        link = self._current_link()
         await cancellable(asyncio.sleep(p.SAVE_MS / 1000), self._coordinator.cancel_command)
-        await self._tap(self._code("save_zero_g"))
+        await self._tap(self._code("save_zero_g"), expected_link=link)
 
     @property
     def has_dynamic_controller_entities(self) -> bool:
@@ -232,7 +297,7 @@ class SmartBaseController(AtlasLiftController):
                 diagnostic=True,
             ),
         ]
-        if "alarm" in self._flags:
+        if self._alarm_admitted:
             specs.append(
                 ControllerButtonSpec(
                     "smart_base_cancel_alarm",
@@ -252,7 +317,7 @@ class SmartBaseController(AtlasLiftController):
 
     async def _cancel_alarm(self) -> None:
         link = self._current_link()
-        if "alarm" not in self._flags:
+        if not self._alarm_admitted:
             raise invalid("smart_base_settings")
         cancel = self._coordinator.cancel_command
         for packet in codec.countdown(0, 0):
@@ -269,16 +334,20 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
-        return frozenset(
-            {
-                ("light", "under_bed_lights"),
-                ("number", "controller_number_smart_base_lamp_seconds"),
-                ("button", "smart_base_cancel_alarm"),
-            }
-        )
+        keys = {
+            ("light", "under_bed_lights"),
+            ("number", "controller_number_smart_base_lamp_seconds"),
+        }
+        if self._app.alarm:
+            keys.add(("button", "smart_base_cancel_alarm"))
+        return frozenset(keys)
+
+    @property
+    def _alarm_admitted(self) -> bool:
+        return self._app.alarm and "alarm" in self._flags
 
     def controller_button_available(self, key: str) -> bool:
-        return key != "smart_base_cancel_alarm" or "alarm" in self._flags
+        return key != "smart_base_cancel_alarm" or self._alarm_admitted
 
     @property
     def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
@@ -286,7 +355,9 @@ class SmartBaseController(AtlasLiftController):
             ()
             if self.supports_light_color_control
             else ("under_bed_lights", "controller_number_smart_base_lamp_seconds")
-        ) + (() if "alarm" in self._flags else ("smart_base_cancel_alarm",))
+        ) + (
+            ("smart_base_cancel_alarm",) if self._app.alarm and not self._alarm_admitted else ()
+        )
 
     @property
     def supports_light_toggle_control(self) -> bool:
@@ -397,7 +468,7 @@ class SmartBaseController(AtlasLiftController):
             note_frame_skipped()
             return
         seconds = int(value)
-        encoded = seconds or 0xFFFF
+        encoded = seconds or self._app.zero_timeout
 
         def remember(delivery: Delivery) -> None:
             if delivery is Delivery.SENT and self._link is link and self._is_current():
@@ -414,3 +485,7 @@ class SmartBaseController(AtlasLiftController):
                 codec.light_timer(encoded >> 8, encoded & 255),
                 cancel,
             )
+
+
+async def build_bedtech(ctx: BuildContext) -> SmartBaseController:
+    return SmartBaseController(ctx.coordinator, app=p.BEDTECH)
