@@ -38,7 +38,7 @@ from .beds.gmmotor.sessions import LIVE_ENABLED as GMMOTOR_LIVE_ENABLED
 from .beds.gmmotor.sessions import sleep_intent
 from .ble_auth import is_ble_authentication_error as _is_ble_authentication_error
 from .bluetooth_diagnostics import connection_reachability
-from .bluetooth_freshness import async_check_advertisement
+from .bluetooth_freshness import async_check_advertisement, async_gate_connection
 from .bluetooth_transport import (
     TransportClass,
     advertised_local_name,
@@ -78,6 +78,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LIMOSS_REMOTE,
+    BED_TYPE_M_FIRM_900,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MPE_V2,
     BED_TYPE_OKIN_RF_ECO_BT,
@@ -749,6 +750,14 @@ class CoordinatorConnectionMixin:
         strict_iflex = self._bed_type in STRICT_IFLEX_RECEIVER_TYPES
         if strict_iflex and client.address.upper() != self.address.upper():
             raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[self._bed_type])
+        m_firm_scanner = None
+        if self._bed_type == BED_TYPE_M_FIRM_900:
+            from .beds.rize_contempo_iii import require_m_firm_900_scanner
+
+            m_firm_scanner = require_m_firm_900_scanner(
+                self.hass, self.address, client,
+                source=self._preferred_adapter if self._preferred_adapter != ADAPTER_AUTO else None,
+            )
         source = client_source(client)
         check_cache_features = self._bed_type in (
             BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS, BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10,
@@ -764,6 +773,12 @@ class CoordinatorConnectionMixin:
         else:
             if not (client_uses_esphome_proxy(client) or is_esphome_proxy_path(path)):
                 return
+            if m_firm_scanner is not None:
+                from .beds.rize_contempo_iii import require_m_firm_900_scanner
+
+                require_m_firm_900_scanner(
+                    self.hass, self.address, client, expected_scanner=m_firm_scanner,
+                )
             if not source or not await async_clear_proxy_gatt_cache(
                 client, path, require_device_clear=True,
             ):
@@ -775,8 +790,18 @@ class CoordinatorConnectionMixin:
             if check_cache_features:
                 raise BedNotConnectedError("fresh_gatt_proxy_cache")
             raise ConnectionError("Could not release the Bluetooth proxy connection")
+        reconnect_client = BleakClient
+        reconnect_kwargs: dict[str, Any] = {}
+        if m_firm_scanner is not None:
+            from .beds.m_firm_900 import MFirm900BleakClient, require_m_firm_900_device
+
+            device = require_m_firm_900_device(
+                self.hass, self._address, source, expected_scanner=m_firm_scanner,
+            )
+            reconnect_client = MFirm900BleakClient
+            reconnect_kwargs = {"hass": self.hass, "source": source, "expected_scanner": m_firm_scanner}
         self._client = refreshed = await establish_connection(
-            BleakClient,
+            reconnect_client,
             device,
             self._name,
             disconnected_callback=self._on_disconnect,
@@ -784,11 +809,18 @@ class CoordinatorConnectionMixin:
             timeout=self._connection_timeout,
             ble_device_callback=ble_device_callback,
             use_services_cache=False,
+            **reconnect_kwargs,
         )
         if self._bed_type == BED_TYPE_MATTRESS1ST:
             from .beds.reverie.mattress1st import require_selected_route
 
             require_selected_route(refreshed, source)
+        if m_firm_scanner is not None:
+            from .beds.rize_contempo_iii import require_m_firm_900_scanner
+
+            require_m_firm_900_scanner(
+                self.hass, self.address, refreshed, expected_scanner=m_firm_scanner,
+            )
         if check_cache_features or strict_iflex or strict:
             require_fresh_proxy_reconnect(refreshed, client, source)
         elif (
@@ -1036,14 +1068,29 @@ class CoordinatorConnectionMixin:
 
                 # Select best adapter and get device, excluding any adapters
                 # that previously ran out of connection slots
-                adapter_result = await select_adapter(
-                    self.hass,
-                    self._address,
-                    # Steer a stale-cache verification to the proxy that was
-                    # cleared. HA can still reroute; that is handled below.
-                    stale_gatt_retry_source or self._preferred_adapter,
-                    exclude_adapters=exhausted_adapters or None,
-                )
+                if self._bed_type == BED_TYPE_M_FIRM_900:
+                    await async_import_modules(self.hass, "beds.rize_contempo_iii")
+                    from .beds.rize_contempo_iii import matches_iflex_name
+
+                    preferred = self._preferred_adapter
+                    selected = preferred if preferred and preferred != ADAPTER_AUTO else stale_gatt_retry_source
+                    evidence, device = async_gate_connection(
+                        self.hass, self._address, source=selected,
+                        raw_name_matches=matches_iflex_name, exclude_sources=exhausted_adapters,
+                    )
+                    adapter_result = AdapterSelectionResult(
+                        device, evidence.source, evidence.rssi, True if device is not None else None,
+                        [evidence.source] if evidence.source is not None else [],
+                    )
+                else:
+                    adapter_result = await select_adapter(
+                        self.hass,
+                        self._address,
+                        # Steer a stale-cache verification to the proxy that was
+                        # cleared. HA can still reroute; that is handled below.
+                        stale_gatt_retry_source or self._preferred_adapter,
+                        exclude_adapters=exhausted_adapters or None,
+                    )
                 attempt_details["selected_source"] = adapter_result.source
                 attempt_details["selected_rssi"] = adapter_result.rssi
                 attempt_details["selected_connectable"] = adapter_result.connectable
@@ -1103,7 +1150,10 @@ class CoordinatorConnectionMixin:
                 if hasattr(device, "details") and isinstance(device.details, dict):
                     device_source = device.details.get("source")
                 # Local BlueZ devices carry no "source" in their details.
-                device_source = device_source or adapter_result.source
+                if self._bed_type == BED_TYPE_M_FIRM_900:
+                    device_source = adapter_result.source
+                else:
+                    device_source = device_source or adapter_result.source
 
                 lookup_elapsed = time.monotonic() - attempt_start
                 attempt_details["lookup_elapsed_seconds"] = round(lookup_elapsed, 3)
@@ -1225,7 +1275,7 @@ class CoordinatorConnectionMixin:
                     return fallback
 
                 ble_device_callback: Callable[[], BLEDevice] | None = (
-                    _get_fresh_device_for_connection
+                    None if self._bed_type == BED_TYPE_M_FIRM_900 else _get_fresh_device_for_connection
                 )
 
                 # Determine if this bed type needs pairing and if pairing is supported.
@@ -1344,6 +1394,8 @@ class CoordinatorConnectionMixin:
                     try:
                         await self._async_cancel_furnimove_bond_request()
                         async with asyncio.timeout_at(connection_deadline):
+                            connection_client = BleakClient
+                            connection_kwargs: dict[str, Any] = {}
                             if self._bed_type in STRICT_IFLEX_RECEIVER_TYPES:
                                 address = self._address.upper()
                                 confirmation_key = IFLEX_RECEIVER_KEYS[self._bed_type]
@@ -1355,7 +1407,17 @@ class CoordinatorConnectionMixin:
                                 await async_import_modules(self.hass, "beds.rize_contempo_iii")
                                 from .beds.rize_contempo_iii import require_receiver
 
-                                require_receiver(self.hass, self._address, bed_type=self._bed_type)
+                                require_receiver(
+                                    self.hass, self._address, bed_type=self._bed_type, source=device_source,
+                                )
+                                if self._bed_type == BED_TYPE_M_FIRM_900:
+                                    if device_source is None:
+                                        raise BedNotConnectedError(confirmation_key)
+                                    await async_import_modules(self.hass, "beds.m_firm_900")
+                                    from .beds.m_firm_900 import MFirm900BleakClient
+
+                                    connection_client = MFirm900BleakClient
+                                    connection_kwargs = {"hass": self.hass, "source": device_source}
                             if receiver is not None:
                                 receiver.require_confirmation(
                                     receiver.is_confirmed(self.entry.data, self._address),
@@ -1388,7 +1450,7 @@ class CoordinatorConnectionMixin:
                             ):
                                 raise BedNotConnectedError("ortho_titan_10_address")
                             self._client = await establish_connection(
-                                BleakClient,
+                                connection_client,
                                 device,
                                 self._name,
                                 disconnected_callback=self._on_disconnect,
@@ -1400,6 +1462,7 @@ class CoordinatorConnectionMixin:
                                 ble_device_callback=ble_device_callback,
                                 pair=use_pairing and not pair_after_service_discovery,
                                 use_services_cache=not disable_cache,
+                                **connection_kwargs,
                             )
                         if self._bed_type == BED_TYPE_COMFORTBASE_A118 and (
                             self._client.address.casefold() != self._address.casefold()

@@ -24,13 +24,16 @@ from tests.rize_clarity_ii_vectors import VECTORS
 from tests.test_config_flow import _fresh_gate
 from tests.test_okin_family_flow import ADDRESS, finish_check
 from tests.test_rize_contempo_iii import (
+    APP_FRAMES,
     BED,
     CLARITY,
     CLARITY_FRAMES,
     JEROME,
+    MFIRM,
     RIGHT,
     packet,
     receiver,
+    scanner_device,
     selection,
     written,
 )
@@ -82,7 +85,7 @@ async def test_catalog_and_entity_surface(hass):
     }
 
 
-@pytest.mark.parametrize("bed_type", (CLARITY, JEROME))
+@pytest.mark.parametrize("bed_type", (CLARITY, JEROME, MFIRM))
 @pytest.mark.parametrize("lookalike", [b"iFlex", b"iflex"])
 async def test_reconfigure_requires_new_owner_confirmation_and_live_probe(
     hass, enable_custom_integrations, lookalike, bed_type,
@@ -92,12 +95,21 @@ async def test_reconfigure_requires_new_owner_confirmation_and_live_probe(
     entry.add_to_hass(hass)
     before = dict(entry.data)
     client = receiver(properties=("write",))
+    info = packet(name=lookalike, source="AA:BB:CC:DD:EE:FF")
+    sighting = scanner_device(info)
+    client._connected_scanner = sighting.scanner
     manager = hass.config_entries.flow
     with ExitStack() as stack:
         connect = bluetooth_patches(stack, client)
         stack.enter_context(
-            patch.object(bluetooth, "async_last_service_info", return_value=packet(name=lookalike))
+            patch.object(bluetooth, "async_last_service_info", return_value=info)
         )
+        stack.enter_context(patch.object(
+            bluetooth, "async_scanner_devices_by_address", return_value=[sighting],
+        ))
+        stack.enter_context(patch.object(
+            bluetooth, "async_scanner_by_source", return_value=sighting.scanner,
+        ))
         result = await manager.async_init(
             const.DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
         )
@@ -156,7 +168,7 @@ async def test_runtime_cannot_borrow_contempo_confirmation(
     await coordinator.async_shutdown()
 
 
-@pytest.mark.parametrize("bed_type", (CLARITY, JEROME))
+@pytest.mark.parametrize("bed_type", (CLARITY, JEROME, MFIRM))
 @pytest.mark.parametrize("runtime", (False, True), ids=("setup", "runtime"))
 @pytest.mark.parametrize("outcome", ("fresh", "wrong_source", "wrong_role", "host_cache_only"))
 async def test_admission_uses_only_fresh_proxy_table(
@@ -165,17 +177,25 @@ async def test_admission_uses_only_fresh_proxy_table(
 ):
     old = receiver(properties=("write",))
     fresh = receiver(properties=("read",) if outcome == "wrong_role" else ("write",))
+    info = packet(source="proxy")
+    sighting = scanner_device(info)
     for client in (old, fresh):
         client._backend = Mock(spec=ESPHomeClient)
         client._backend._feature_flags = BluetoothProxyFeature.REMOTE_CACHING
         if outcome != "host_cache_only":
             client._backend._feature_flags |= BluetoothProxyFeature.CACHE_CLEARING
-        client._connected_scanner = SimpleNamespace(source="proxy")
+        client._connected_scanner = sighting.scanner
         client.clear_cache = AsyncMock(return_value=True)
     if outcome == "wrong_source":
-        fresh._connected_scanner.source = "other-proxy"
+        fresh._connected_scanner = SimpleNamespace(source="other-proxy")
     mock_establish_connection.side_effect = [old, fresh]
-    monkeypatch.setattr(bluetooth, "async_last_service_info", lambda *_a, **_kw: packet())
+    monkeypatch.setattr(bluetooth, "async_last_service_info", lambda *_a, **_kw: info)
+    monkeypatch.setattr(
+        bluetooth, "async_scanner_by_source",
+        lambda _hass, source: sighting.scanner if source == info.source else None,
+    )
+    monkeypatch.setattr(bluetooth, "async_scanner_devices_by_address",
+                        lambda *_a, **_kw: [sighting])
     mock_async_ble_device_from_address.return_value.address = ADDRESS
     expected = outcome == "fresh"
     if runtime:
@@ -185,11 +205,11 @@ async def test_admission_uses_only_fresh_proxy_table(
         coordinator._max_retries = 1
         try:
             assert await coordinator.async_connect() is expected
-            assert written(fresh) == ([CLARITY_FRAMES["activate"]] if expected else [])
+            assert written(fresh) == ([APP_FRAMES[bed_type]["activate"]] if expected else [])
         finally:
             await coordinator.async_shutdown()
         assert written(fresh) == (
-            [CLARITY_FRAMES["activate"], CLARITY_FRAMES["teardown"]] if expected else []
+            [APP_FRAMES[bed_type]["activate"], APP_FRAMES[bed_type]["teardown"]] if expected else []
         )
     else:
         flow = config_flow.AdjustableBedConfigFlow()

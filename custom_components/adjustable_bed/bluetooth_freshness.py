@@ -32,7 +32,7 @@ import contextlib
 import logging
 import math
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
@@ -44,6 +44,7 @@ from .bluetooth_transport import ConnectionPath, async_path_for_source, async_re
 
 if TYPE_CHECKING:
     from bleak.backends.device import BLEDevice
+    from habluetooth import BaseHaScanner
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -208,7 +209,7 @@ def has_fresh_complete_local_name_from_source(
     """Match an exact Complete Local Name in the selected scanner's raw packet."""
     raw = fresh_raw_advertisement_from_source(hass, address, source)
     expected = name.encode()
-    return raw is not None and _has_complete_local_name_matching(raw, lambda value: value == expected)
+    return raw is not None and raw_has_complete_local_name_matching(raw, lambda value: value == expected)
 
 
 def has_fresh_complete_local_name(
@@ -226,12 +227,13 @@ def has_fresh_complete_local_name_matching(
     raw = getattr(info, "raw", None)
     if not isinstance(raw, bytes) or not info.address or not info.source:
         return False
-    if not has_fresh_advertisement_timestamp(info):
-        return False
-    return _has_complete_local_name_matching(raw, matches)
+    return has_fresh_advertisement_timestamp(info) and raw_has_complete_local_name_matching(
+        raw, matches
+    )
 
 
-def _has_complete_local_name_matching(raw: bytes, matches: Callable[[bytes], bool]) -> bool:
+def raw_has_complete_local_name_matching(raw: bytes, matches: Callable[[bytes], bool]) -> bool:
+    """Match a unique Complete Local Name in raw advertising data."""
     matched = False
     offset = 0
     while offset < len(raw):
@@ -245,6 +247,86 @@ def _has_complete_local_name_matching(raw: bytes, matches: Callable[[bytes], boo
             matched = True
         offset = end
     return matched
+
+
+@dataclass(frozen=True, slots=True)
+class _RawScannerPacket:
+    device: BLEDevice
+    raw: bytes
+    rssi: int
+    age_seconds: float
+
+
+def _fresh_raw_scanner_packet(
+    hass: HomeAssistant,
+    address: str,
+    scanner: BaseHaScanner,
+    *,
+    max_age: float = MAX_ADVERTISEMENT_AGE_SECONDS,
+    seen_after: float | None = None,
+) -> _RawScannerPacket | None:
+    if bluetooth.async_scanner_by_source(hass, scanner.source) is not scanner or not scanner.connectable:
+        return None
+    snapshot = scanner.serialize_discovered_devices()
+    found = snapshot.discovered_device_advertisement_datas.get(address)
+    if found is None or found[0].address.upper() != address or found[1].rssi <= RSSI_INVALIDATED:
+        return None
+    raw = snapshot.discovered_device_raw.get(address)
+    seen_at = snapshot.discovered_device_timestamps.get(address)
+    age = _coerce_age(seen_at)
+    if not isinstance(raw, bytes) or age is None or age > max_age:
+        return None
+    if seen_after is not None and (seen_at is None or seen_at <= seen_after):
+        return None
+    return _RawScannerPacket(found[0], raw, found[1].rssi, age)
+
+
+def fresh_raw_advertisement_from_scanner(
+    hass: HomeAssistant, address: str, scanner: BaseHaScanner,
+) -> bytes | None:
+    """Read the latest raw packet on this exact registered scanner."""
+    packet = _fresh_raw_scanner_packet(hass, address.upper(), scanner)
+    return packet.raw if packet is not None else None
+
+
+@callback
+def _async_gate_raw_scanner(
+    hass: HomeAssistant,
+    address: str,
+    source: str | None,
+    max_age: float,
+    seen_after: float | None,
+    matches: Callable[[bytes], bool],
+    exclude_sources: Collection[str],
+) -> tuple[AdvertisementEvidence, BLEDevice | None]:
+    """Choose among registered connectable scanners with fresh matching raw packets."""
+    address = address.upper()
+    try:
+        sightings = bluetooth.async_scanner_devices_by_address(hass, address, connectable=True)
+    except Exception:
+        _LOGGER.debug("Per-scanner freshness lookup failed for %s", address, exc_info=True)
+        sightings = ()
+    candidates: list[tuple[_RawScannerPacket, str]] = []
+    for sighting in sightings:
+        scanner = sighting.scanner
+        if (source is not None and scanner.source != source) or scanner.source in exclude_sources:
+            continue
+        packet = _fresh_raw_scanner_packet(
+            hass, address, scanner, max_age=max_age, seen_after=seen_after,
+        )
+        if packet is not None and raw_has_complete_local_name_matching(packet.raw, matches):
+            candidates.append((packet, scanner.source))
+    if not candidates:
+        status = FreshnessStatus.SOURCE_UNAVAILABLE if source else FreshnessStatus.MISSING
+        return AdvertisementEvidence(status, source=source), None
+    packet, selected = min(candidates, key=lambda item: item[0].age_seconds)
+    return AdvertisementEvidence(
+        FreshnessStatus.FRESH,
+        age_seconds=packet.age_seconds,
+        rssi=packet.rssi,
+        source=selected,
+        path=async_path_for_source(hass, selected, rssi=packet.rssi),
+    ), packet.device
 
 
 @callback
@@ -478,6 +560,8 @@ def async_gate_connection(
     source: str | None = None,
     max_age: float = MAX_ADVERTISEMENT_AGE_SECONDS,
     seen_after: float | None = None,
+    raw_name_matches: Callable[[bytes], bool] | None = None,
+    exclude_sources: Collection[str] = (),
 ) -> tuple[AdvertisementEvidence, BLEDevice | None]:
     """Check freshness and, only if it passes, resolve a current BLEDevice.
 
@@ -489,7 +573,15 @@ def async_gate_connection(
     caller told "fresh" while holding ``None`` would have to invent its own
     reason for the failure. That is exactly how a momentary resolution gap ends
     up presented as "this bed is not advertising".
+
+    A raw name matcher requires one live connectable scanner to supply both the
+    matching packet and the device. Excluded sources are skipped in this mode.
     """
+    if raw_name_matches is not None:
+        return _async_gate_raw_scanner(
+            hass, address, source, max_age, seen_after, raw_name_matches, exclude_sources,
+        )
+
     evidence = async_check_advertisement(
         hass,
         address,
@@ -512,6 +604,7 @@ async def async_wait_for_advertisement(
     source: str | None = None,
     max_age: float = MAX_ADVERTISEMENT_AGE_SECONDS,
     seen_after: float | None = None,
+    raw_name_matches: Callable[[bytes], bool] | None = None,
     wait_timeout: float = ADVERTISEMENT_WAIT_SECONDS,
     on_progress: Callable[[float], None] | None = None,
 ) -> tuple[AdvertisementEvidence, BLEDevice | None]:
@@ -529,9 +622,13 @@ async def async_wait_for_advertisement(
 
     When ``seen_after`` is provided, cached history at or before that marker is
     ignored until a later advertisement arrives.
+
+    A raw name matcher waits for a qualifying packet on a live connectable scanner.
     """
 
     def gate() -> tuple[AdvertisementEvidence, BLEDevice | None]:
+        if raw_name_matches is not None:
+            return _async_gate_raw_scanner(hass, address, source, max_age, seen_after, raw_name_matches, ())
         return async_gate_connection(
             hass, address, source=source, max_age=max_age, seen_after=seen_after
         )

@@ -9,7 +9,11 @@ from typing import TYPE_CHECKING, Final, cast
 
 from homeassistant.components import bluetooth
 
-from ..bluetooth_freshness import has_fresh_complete_local_name_matching
+from ..bluetooth_freshness import (
+    fresh_raw_advertisement_from_scanner,
+    has_fresh_complete_local_name_matching,
+    raw_has_complete_local_name_matching,
+)
 from ..card import CARD_HIDDEN, CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
 from ..codec.okin_5a import TRANSPORTS
 from ..command_scheduler import (
@@ -17,7 +21,7 @@ from ..command_scheduler import (
     current_command_context,
     note_frame_skipped,
 )
-from ..const import BED_TYPE_RIZE_CONTEMPO_III, IFLEX_RECEIVER_KEYS
+from ..const import BED_TYPE_M_FIRM_900, BED_TYPE_RIZE_CONTEMPO_III, IFLEX_RECEIVER_KEYS
 from ..controller_state import StateUpdate
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS
@@ -41,6 +45,7 @@ from .okin_7byte import Okin7ByteController
 if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
+    from habluetooth import BaseHaScanner
     from homeassistant.core import HomeAssistant
 
     from ..coordinator import AdjustableBedCoordinator
@@ -52,17 +57,54 @@ _WRITE_TIMEOUT: Final = 1.0
 _CARD_LONG_PRESS_MS: Final = 500
 
 
-def _matches_name(raw: bytes) -> bool:
+def matches_iflex_name(raw: bytes) -> bool:
+    """Check the app's case-sensitive name match."""
     try:
         return profile.NAME_FRAGMENT in raw.decode()
     except UnicodeDecodeError:
         return False
 
 
+def require_m_firm_900_scanner(
+    hass: HomeAssistant,
+    address: str,
+    client: BleakClient,
+    *,
+    source: str | None = None,
+    expected_scanner: BaseHaScanner | None = None,
+) -> BaseHaScanner:
+    """Verify raw iFlex evidence on the scanner instance holding this link."""
+    error = IFLEX_RECEIVER_KEYS[BED_TYPE_M_FIRM_900]
+    scanner = getattr(client, "_connected_scanner", None)
+    if (
+        scanner is None
+        or not client.is_connected
+        or client.address.upper() != address.upper()
+        or (source is not None and scanner.source != source)
+        or (expected_scanner is not None and scanner is not expected_scanner)
+    ):
+        raise BedNotConnectedError(error)
+    raw = fresh_raw_advertisement_from_scanner(hass, address, scanner)
+    if raw is None or not raw_has_complete_local_name_matching(raw, matches_iflex_name):
+        raise BedNotConnectedError(error)
+    return scanner
+
+
 def require_receiver(
     hass: HomeAssistant, address: str, *, bed_type: str = BED_TYPE_RIZE_CONTEMPO_III,
+    client: BleakClient | None = None, source: str | None = None,
 ) -> None:
-    """Require the selected address's most recent packet to carry an iFlex name."""
+    """Require a fresh iFlex name for the selected address and transport."""
+    error = IFLEX_RECEIVER_KEYS[bed_type]
+    if bed_type == BED_TYPE_M_FIRM_900:
+        if client is not None:
+            require_m_firm_900_scanner(hass, address, client, source=source)
+            return
+        scanner = bluetooth.async_scanner_by_source(hass, source) if source else None
+        raw = fresh_raw_advertisement_from_scanner(hass, address, scanner) if scanner else None
+        if raw is None or not raw_has_complete_local_name_matching(raw, matches_iflex_name):
+            raise BedNotConnectedError(error)
+        return
     sightings = [
         info
         for connectable in (True, False)
@@ -70,10 +112,9 @@ def require_receiver(
         is not None
         and info.address.upper() == address.upper()
     ]
-    if not sightings or not has_fresh_complete_local_name_matching(
-        max(sightings, key=lambda info: info.time), _matches_name
-    ):
-        raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[bed_type])
+    latest = max(sightings, key=lambda info: info.time, default=None)
+    if latest is None or not has_fresh_complete_local_name_matching(latest, matches_iflex_name):
+        raise BedNotConnectedError(error)
 
 
 def select_write_role(
@@ -253,17 +294,32 @@ class _IFlexController(Okin7ByteController):
         client = session.client
         if client is None or not session.is_current():
             raise BedNotConnectedError()
-        require_receiver(session.hass, session.address, bed_type=self.profile.key)
+        require_receiver(session.hass, session.address, bed_type=self.profile.key, client=client)
         write = select_write_role(client, session.address, bed_type=self.profile.key)
         self._link = _Link(client, write, session.is_current)
         await self.async_resume_session()
 
     async def async_resume_session(self) -> None:
-        if self._active:
+        is_m_firm = self.profile.key == BED_TYPE_M_FIRM_900
+        if self._active and not is_m_firm:
             return
         link = self._live()
-        await self._write_frame(link, self.profile.wake[0], asyncio.Event(), session_frame=True)
+
+        def require_route() -> None:
+            require_m_firm_900_scanner(
+                self._coordinator.hass, self._coordinator.address, link.client,
+            )
+
+        if self._active:
+            require_route()
+            return
+        await self._write_frame(
+            link, self.profile.wake[0], asyncio.Event(), session_frame=True,
+            on_submit=require_route if is_m_firm else None,
+        )
         self._live(link)
+        if is_m_firm:
+            require_route()
         self._active = True
 
     async def async_prepare_disconnect(self, client: BleakClient) -> None:
@@ -564,7 +620,11 @@ class RizeClarityIIController(_IFlexController):
         super().__init__(coordinator, RIZE_CLARITY_II)
 
 
-def _require_address_confirmation(ctx: BuildContext, bed_type: str) -> None:
+# Keep the published controller identity used by the Jerome C3 route.
+QualifiedIFlexController = _IFlexController
+
+
+def require_address_confirmation(ctx: BuildContext, bed_type: str) -> None:
     key = IFLEX_RECEIVER_KEYS[bed_type]
     if ctx.data.get(key) != ctx.coordinator.address.upper():
         raise BedNotConnectedError(key)
@@ -572,15 +632,15 @@ def _require_address_confirmation(ctx: BuildContext, bed_type: str) -> None:
 
 async def build_controller(ctx: BuildContext) -> RizeContempoIIIController:
     """An address without its own owner confirmation cannot start this route."""
-    _require_address_confirmation(ctx, BED_TYPE_RIZE_CONTEMPO_III)
+    require_address_confirmation(ctx, BED_TYPE_RIZE_CONTEMPO_III)
     return RizeContempoIIIController(ctx.coordinator)
 
 
 async def build_clarity_ii_controller(ctx: BuildContext) -> RizeClarityIIController:
-    _require_address_confirmation(ctx, RIZE_CLARITY_II.key)
+    require_address_confirmation(ctx, RIZE_CLARITY_II.key)
     return RizeClarityIIController(ctx.coordinator)
 
 
 async def build_jerome_c3_controller(ctx: BuildContext) -> _IFlexController:
-    _require_address_confirmation(ctx, JEROME_C3.key)
+    require_address_confirmation(ctx, JEROME_C3.key)
     return _IFlexController(ctx.coordinator, JEROME_C3)

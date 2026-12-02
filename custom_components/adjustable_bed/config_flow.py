@@ -231,6 +231,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
     BED_TYPE_LOGICDATA_AIR_PUMP,
+    BED_TYPE_M_FIRM_900,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
@@ -7285,6 +7286,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             last_step=False,
         )
 
+    async def async_step_m_firm_900_confirm(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        return await self._async_confirm_iflex_receiver(BED_TYPE_M_FIRM_900, user_input)
+
     async def async_step_rize_contempo_iii_confirm(
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
@@ -7813,11 +7819,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         report.predicted_path = prediction.chosen
 
         _report(SetupAction.LOCATING)
+        is_m_firm_900 = bed_type == BED_TYPE_M_FIRM_900
+        route_kwargs: dict[str, Any] = {}
+        if is_m_firm_900:
+            await async_import_modules(self.hass, "beds.rize_contempo_iii")
+            from .beds.rize_contempo_iii import matches_iflex_name
+
+            route_kwargs["raw_name_matches"] = matches_iflex_name
         source = (
             preferred_adapter
             if preferred_adapter
             and preferred_adapter != ADAPTER_AUTO
-            and prediction.preferred_available
+            and (is_m_firm_900 or prediction.preferred_available)
             else None
         )
         if wait_progress is not None:
@@ -7829,9 +7842,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 source=source,
                 wait_timeout=_PROBE_ADVERTISEMENT_WAIT_SECONDS,
                 on_progress=wait_progress,
+                **route_kwargs,
             )
         else:
-            evidence, device = async_gate_connection(self.hass, address, source=source)
+            evidence, device = async_gate_connection(
+                self.hass, address, source=source, **route_kwargs,
+            )
         if bed_type == BED_TYPE_STARCODE_ABM5_4:
             from .beds.starcode.abm5_4_profiles import constructor_selector
 
@@ -7869,6 +7885,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return report
 
         client: BleakClient | None = None
+        probe_client = BleakClient
+        probe_client_kwargs: dict[str, Any] = {}
+        m_firm_scanner = None
         # Hold the address lock until the probe has fully released the client,
         # so its disconnect cannot abort a connect attempt started elsewhere.
         # Everything for this client's lifetime stays in this one task: the
@@ -7888,9 +7907,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await async_import_modules(self.hass, "beds.rize_contempo_iii")
                         from .beds.rize_contempo_iii import require_receiver
 
-                        require_receiver(self.hass, address, bed_type=iflex_bed_type)
+                        require_receiver(self.hass, address, bed_type=iflex_bed_type, source=evidence.source)
                         if device.address.upper() != address.upper():
                             raise BedNotConnectedError(iflex_receiver)
+                        if is_m_firm_900:
+                            if evidence.source is None:
+                                raise BedNotConnectedError(iflex_receiver)
+                            await async_import_modules(self.hass, "beds.m_firm_900")
+                            from .beds.m_firm_900 import MFirm900BleakClient
+
+                            probe_client = MFirm900BleakClient
+                            probe_client_kwargs = {"hass": self.hass, "source": evidence.source}
                     if receiver is not None:
                         receiver.require_confirmation(qualified_keeson_confirmed)
                         receiver.require_candidate(self.hass, address)
@@ -7929,7 +7956,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         require_lattoflex_receiver(lattoflex_selection or {}, address, device.address)
                     _report(SetupAction.CONNECTING)
                     client = await establish_connection(
-                        BleakClient,
+                        probe_client,
                         device,
                         address,
                         max_attempts=1,
@@ -7948,6 +7975,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
                             *OKIN_GATEWAY_APP_TYPES, BED_TYPE_VINDO,
                         ),
+                        **probe_client_kwargs,
                     )
                     if client_tracker is not None:
                         # Registered before anything else can fail or be
@@ -7959,6 +7987,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[iflex_bed_type])
                     if is_okin_gateway and client.address.upper() != address.upper():
                         raise BedNotConnectedError("okin_gateway_receiver")
+                    if is_m_firm_900:
+                        from .beds.rize_contempo_iii import require_m_firm_900_scanner
+
+                        m_firm_scanner = require_m_firm_900_scanner(
+                            self.hass, address, client, source=source,
+                        )
                     if a8rm_app is not None and client.address.upper() != address.upper():
                         raise BedNotConnectedError(a8rm_app.receiver_error)
                     if bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != address.casefold():
@@ -8048,6 +8082,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         # require a new connection through the same proxy.
                         if is_jingzao:
                             report.jd_jingzao_error = "jd_jingzao_proxy_cache"
+                        if m_firm_scanner is not None:
+                            from .beds.rize_contempo_iii import require_m_firm_900_scanner
+
+                            require_m_firm_900_scanner(
+                                self.hass, address, client, expected_scanner=m_firm_scanner,
+                            )
                         if not actual_source or not await async_clear_proxy_gatt_cache(
                             client, report.actual_path, require_device_clear=True,
                         ):
@@ -8064,16 +8104,31 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.connected = False
                         if client_tracker is not None:
                             client_tracker(None)
+                        if m_firm_scanner is not None:
+                            from .beds.m_firm_900 import require_m_firm_900_device
+
+                            device = require_m_firm_900_device(
+                                self.hass, address, actual_source, expected_scanner=m_firm_scanner,
+                            )
+                            probe_client_kwargs["source"] = actual_source
+                            probe_client_kwargs["expected_scanner"] = m_firm_scanner
                         client = await establish_connection(
-                            BleakClient,
+                            probe_client,
                             device,
                             address,
                             max_attempts=1,
                             timeout=_PROBE_TIMEOUT_SECONDS,
                             use_services_cache=False,
+                            **probe_client_kwargs,
                         )
                         if client_tracker is not None:
                             client_tracker(client)
+                        if m_firm_scanner is not None:
+                            from .beds.rize_contempo_iii import require_m_firm_900_scanner
+
+                            require_m_firm_900_scanner(
+                                self.hass, address, client, expected_scanner=m_firm_scanner,
+                            )
                         if strict_iflex or (receiver is not None and receiver.strict_path):
                             require_fresh_proxy_reconnect(client, previous, actual_source)
                         elif (
@@ -8136,7 +8191,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         from .beds.rize_contempo_iii import require_receiver, select_write_role
 
                         if strict_iflex:
-                            require_receiver(self.hass, address, bed_type=iflex_bed_type)
+                            require_receiver(self.hass, address, bed_type=iflex_bed_type, client=client)
                         select_write_role(client, address, bed_type=iflex_bed_type)
                         report.iflex_verified_bed_type = iflex_bed_type
                         report.writable_count = 1
@@ -9319,6 +9374,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Retry the read-only Mattress1st receiver check or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_m_firm_900_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry the required M-Firm 900 receiver check or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_rize_contempo_iii_receiver(

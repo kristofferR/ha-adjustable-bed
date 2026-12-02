@@ -61,6 +61,7 @@ Action = Literal[
     "light_on",
     "light_off",
     "light_toggle",
+    "light_cycle",
     "light_brightness_up",
     "light_brightness_down",
     "light_color",
