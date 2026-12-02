@@ -212,6 +212,11 @@
           "action": "What next"
         }
       },
+      "retry_mattress1st_receiver": {
+        "title": "Verify your Mattress1st receiver",
+        "description": "Wake **{name}** and disconnect Mattress1st Remote. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements. Home Assistant needs the exact complete name `Reverie` and the app's control channel.\n\n{capabilities}",
+        "data": {"action": "What would you like to do?"}
+      },
       "retry_gardaflex_receiver": {
         "title": "Check the Gardaflex receiver",
         "description": "Wake **{name}** and close Gardaflex before trying again. Home Assistant needs a fresh Bluetooth advertisement with a name starting with `base-` and a receiver with one usable write mode.\n\n{capabilities}",
@@ -530,6 +535,7 @@
           "mline_child_mode": "Child mode",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "ergo_wellness_bed_id": "Bed ID",
@@ -603,6 +609,7 @@
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
           "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
+          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
@@ -980,6 +987,7 @@
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
+      "mattress1st_receiver": "Home Assistant could not verify the selected Mattress1st receiver.",
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
       "rize_clarity_ii_receiver": "Home Assistant could not verify the selected Rize Clarity II receiver.",
       "hastens_receiver_mismatch": "Home Assistant could not verify the selected Hästens receiver. Check its Bluetooth address and the exact model shown in the app.",
@@ -1020,6 +1028,7 @@
       "jd_jingzao_choose_layout": "Choose the Normal or Plus Bluetooth layout shown in the app.",
       "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
       "soflier_receiver_confirmation_required": "Confirm that Soflier controls the selected Bluetooth address.",
+      "mattress1st_address_confirmation": "Enter the selected Bluetooth address to confirm that Mattress1st Remote controls this bed.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
       "smartrest_address_confirmation": "Enter the selected Bluetooth address to confirm that Smartrest Motion Bed controls this bed.",
       "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
@@ -1143,6 +1152,7 @@
         "data": {
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "softide_sensors": "Sleep sensor selection",
@@ -1420,6 +1430,7 @@
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
@@ -1625,6 +1636,7 @@
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
@@ -13711,6 +13723,13 @@
     "rize_contempo_iii_native_backend": {
       "message": "Rize Contempo III cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },
+    "mattress1st_receiver": {"message": "Home Assistant could not verify the selected address, recent Reverie name and Mattress1st Bluetooth control channel."},
+    "mattress1st_advertisement": {"message": "Home Assistant needs the exact complete name Reverie in a fresh raw advertisement from the connecting scanner. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements."},
+    "mattress1st_backend": {"message": "The connected backend {backend} cannot safely submit Mattress1st commands. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements."},
+    "mattress1st_route_changed": {"message": "Home Assistant connected through scanner {actual} using {backend} instead of qualified scanner {expected}. Free a connection slot on the qualified proxy, move it closer to the bed, or make it the only scanner that can reach the bed. Then retry."},
+    "mattress1st_bounded_release_required": {"message": "Movement, Zero gravity and relative massage require a compatible ESPHome proxy and a receiver that supports writes without response. Use the bed’s remote for those controls on this connection."},
+    "mattress1st_response_unconfirmed": {"message": "Home Assistant could not confirm the last Bluetooth write. Writes with response are unavailable on this Mattress1st connection."},
+    "mattress1st_stop_unconfirmed": {"message": "Home Assistant could not confirm Stop on the original Mattress1st connection. Use the bed's remote if it is still moving."},
     "rize_contempo_iii_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Contempo III receiver."},
     "rize_contempo_iii_hold_control": {"message": "Choose a head, foot, lumbar or massage intensity hold."},
     "rize_contempo_iii_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},

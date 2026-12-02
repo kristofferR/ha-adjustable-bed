@@ -1418,3 +1418,33 @@ test("an arrow with no cover, Stop or release is disabled, and a hidden Stop sti
   card.setConfig({ type: "custom:adjustable-bed-card", device_id: "bed" });
   expect(disabled(bed)).toBe(false);
 });
+
+test("a cover advertising only Stop disables both directions", () => {
+  const card = new AdjustableBedCard();
+  const cover = "cover.back";
+  const state = { entity_id: cover, state: "unknown", attributes: { supported_features: 8 } };
+  card.hass = placed({
+    states: { [cover]: state },
+    entities: {},
+    devices: { bed: { id: "bed" } },
+    locale: { language: "en" },
+    language: "en",
+    themes: {},
+    formatEntityName: (entity: { entity_id: string }) => entity.entity_id,
+    callService: () => Promise.resolve(),
+  });
+  const render: unknown = Reflect.get(AdjustableBedCard.prototype, "_motorDirection");
+  if (typeof render !== "function") throw new Error("Missing production arrow");
+  for (const layout of ["full", "compact"] as const) {
+    card.setConfig({ type: "custom:adjustable-bed-card", device_id: "bed", layout });
+    for (const direction of ["up", "down"] as const) {
+      for (const features of [8, 11]) {
+        state.attributes.supported_features = features;
+        const arrow: unknown = Reflect.apply(render, card, [{ key: "back", cover }, direction]);
+        if (!isTemplateResult(arrow)) throw new Error("Missing arrow template");
+        expect(arrow.values[arrow.strings.findIndex((part) => part.includes("?disabled="))])
+          .toBe(features === 8);
+      }
+    }
+  }
+});
