@@ -1176,10 +1176,32 @@ def render_easy_rest() -> str:
         ("STOP", _hex(okin_codec.frame40(easy_rest.STOP))),
     ))
     return _block(_table(("Control", "Okin N-frame"), rows))
+
+
+def render_hilding_anders() -> str:
+    labels = ("Head up", "Head down", "Foot up", "Foot down", "Lower head and foot")
+    profile = okin_profiles.HILDING_ANDERS
+    rows = [
+        (label, _hex(okin_codec.gateway_frame(mask)))
+        for label, mask in zip(labels, profile.keys.values(), strict=True)
+    ]
+    rows.append(("Release", _hex(okin_codec.gateway_frame(0))))
+    timing = [
+        ("Held refresh", f"{profile.hold.repeat_ms} ms nominal"),
+        ("Release", f"Immediate neutral, then up to {profile.hold.releases - 1} neutral writes at {profile.hold.release_ms} ms"),
+    ]
+    return _block(
+        _table(("Role", "Characteristic"), [("Movement and release", okin_profiles.HILDING_ANDERS_WRITE_UUID)]),
+        _table(("Control", "Gateway frame"), rows),
+        _table(("Operation", "Timing"), timing),
+    )
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "dandy-home-controls", render_dandy_home),
     (GUIDE, "calma-controls", render_calma),
     (GUIDE, "hastens-controls", render_hastens),
+    (GUIDE, "hilding-anders-controls", render_hilding_anders),
     (GUIDE, "easy-rest-controls", render_easy_rest),
     (GUIDE, "roewa-controls", render_roewa),
     (GUIDE, "leva-routes", render_leva_routes),
