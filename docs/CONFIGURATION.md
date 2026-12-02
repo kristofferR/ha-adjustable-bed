@@ -442,6 +442,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Resident Adjustable Base app | `resident` | 4 | 300 ms |
 | Restonic app (Prime / Lombar / Infinity) | `restonic` | 10 | 200 ms |
 | Richmat / RMControl app | `richmat` | 7 | 150 ms |
+| Rize Aviada app (2.5) | `rize_aviada` | 1 | 200 ms |
 | Rize Clarity II app (iFlex) | `rize_clarity_ii` | 3 | 200 ms |
 | Rize Contempo III app (iFlex) | `rize_contempo_iii` | 3 | 200 ms |
 | Rize Home app | `rize_home` | 3 | 200 ms |
@@ -711,6 +712,7 @@ beds, Reconfigure that bed, then combine them again.
 | ENSO Sleep Control (Enso 2) | Choose the layout shown in the app. The Bluetooth name suggests a layout when it has a recognized prefix. For a generic name, Cool Touch or 209A05, choose the app’s manual layout code. Enable **Property-based Bluetooth receiver** only for receivers that use the third-service fallback. See the [Enso 2 profile](beds/richmat.md#enso-sleep-control). |
 | Purely Sleep | Choose NXPS200 (JLRN) or PS200 (VJRM), normal mode, explicitly. See [controls and limits](beds/richmat.md#purely-sleep). |
 | Richmat app | See the [setup steps](beds/richmat.md#richmat-420). |
+| Rize Aviada app (2.5) | Confirm the exact address controlled by the app. See the [receiver requirements](beds/okin-5a.md#rize-aviada). |
 | Rize Beds | See the [setup steps](beds/kaidi.md#rize-beds). |
 | Rize Remedy II | See the [setup steps](beds/okin-nframe.md#rize-remedy-ii). |
 | Shuda | Choose the [Shuda app](beds/okin-nframe.md#shuda). The profile sets the fixed head and foot layout. |

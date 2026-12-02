@@ -1026,6 +1026,14 @@ def _consume_failure(future: asyncio.Future[None]) -> None:
         future.exception()
 
 
+async def _await_command_completion(future: asyncio.Future[None]) -> None:
+    # A cancelled waiter must leave the command running without an abandoned
+    # shield that can report a later cleanup error (CPython #156321).
+    if not future.done():
+        await asyncio.wait((future,))
+    future.result()
+
+
 def _clamp(deadline: float, ceiling: float | None) -> float:
     return deadline if ceiling is None else min(deadline, ceiling)
 
@@ -1194,7 +1202,7 @@ class DeviceCommandScheduler:
         if handle.intent is not intent:
             return
         try:
-            await asyncio.shield(handle.future)
+            await _await_command_completion(handle.future)
         except asyncio.CancelledError:
             await self.cancel(handle, CommandOutcome.CALLER_CANCELLED)
             raise
@@ -1547,7 +1555,7 @@ class DeviceCommandScheduler:
     async def wait_prepared_result(self, handle: CommandHandle) -> None:
         """Wait for a linked member and reject non-success terminal outcomes."""
         try:
-            await asyncio.shield(handle.future)
+            await _await_command_completion(handle.future)
         except asyncio.CancelledError:
             await self.cancel(handle, CommandOutcome.CALLER_CANCELLED)
             raise
@@ -1566,9 +1574,10 @@ class DeviceCommandScheduler:
             if handle in self._queue:
                 self._queue.remove(handle)
                 self._finish_locked(handle, outcome)
-        if not handle.future.done():
-            with contextlib.suppress(asyncio.CancelledError):
-                await asyncio.shield(handle.future)
+        # Cleanup can fail just before a cancelled caller starts draining it.
+        # Observe that failure even if the future has already settled.
+        with contextlib.suppress(asyncio.CancelledError):
+            await _await_command_completion(handle.future)
 
     def request_cancel(
         self,
@@ -1756,7 +1765,7 @@ class DeviceCommandScheduler:
                         context.hold_cleanup_error or handle.future.exception()
                     )
             else:
-                await asyncio.shield(handle.future)
+                await _await_command_completion(handle.future)
         for member in members:
             await member.done.wait()
 
