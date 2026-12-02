@@ -25,6 +25,7 @@ from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
+    BED_TYPE_BEYOSA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COOLBASE,
@@ -92,6 +93,8 @@ from .const import (
     BED_TYPE_VMATBASIC,
     BED_TYPE_ZSERIES,
     CONF_BED_TYPE,
+    CONF_BEYOSA_CONFIRMED_ADDRESS,
+    CONF_BEYOSA_RECEIVER,
     CONF_BLE_DEVICE_NAME,
     CONF_FURNIMOVE_REMOTE,
     CONF_HAS_MASSAGE,
@@ -465,6 +468,11 @@ def _vibradorm_roles(
 def _jiecang_transport(
     _hass: HomeAssistant, client: BleakClient, data: Mapping[str, Any]
 ) -> Mapping[str, Any]:
+    if data.get(CONF_BED_TYPE) == BED_TYPE_BEYOSA:
+        from .beds.jiecang.beyosa import select_link
+
+        select_link(client, data)
+        return {}
     from .beds.jiecang.app import require_app_transport
 
     require_app_transport(client, data)
@@ -770,6 +778,8 @@ _JIECANG_ROUTE_KEYS: Final = (
     CONF_JIECANG_APP_PROFILE,
     CONF_JIECANG_APP_LAYOUT,
     CONF_JIECANG_APP_TRANSPORT,
+    CONF_BEYOSA_CONFIRMED_ADDRESS,
+    CONF_BEYOSA_RECEIVER,
 )
 # Never inferred from the bed's name. The app controllers need their app's
 # exact GATT roles; the legacy Jiecang and Lierda routes fall back to a generic
@@ -779,7 +789,7 @@ JIECANG_FAMILY: Final = AppFamily(
     row=BED_TYPE_JIECANG_APP,
     name="Jiecang",
     apps=(
-        "ERGOBALANCE, Dream Motion, Dream Motion HD and Comfort Motion apps, Glide and Lierda"
+        "Beyosa, ERGOBALANCE, Dream Motion, Dream Motion HD and Comfort Motion apps, Glide and Lierda"
         " remotes"
     ),
     answers={
@@ -793,8 +803,9 @@ JIECANG_FAMILY: Final = AppFamily(
         },
         "legacy_jiecang": Answer(BED_TYPE_JIECANG, keeps_settings=True),
         "legacy_lierda": Answer(BED_TYPE_COMFORT_MOTION, keeps_settings=True),
+        "beyosa": Answer(BED_TYPE_BEYOSA),
     },
-    routes=frozenset({BED_TYPE_JIECANG, BED_TYPE_COMFORT_MOTION}),
+    routes=frozenset({BED_TYPE_JIECANG, BED_TYPE_COMFORT_MOTION, BED_TYPE_BEYOSA}),
     offers_keep=keep_unless_row,
     offer=_jiecang_answers,
     placeholders=_current,
@@ -802,7 +813,7 @@ JIECANG_FAMILY: Final = AppFamily(
     clears=_JIECANG_ROUTE_KEYS,
     guided=True,
     route_keys=_JIECANG_ROUTE_KEYS,
-    requires_check=lambda data: data.get(CONF_BED_TYPE) == BED_TYPE_JIECANG_APP,
+    requires_check=lambda data: data.get(CONF_BED_TYPE) in (BED_TYPE_JIECANG_APP, BED_TYPE_BEYOSA),
     endpoint_check=_jiecang_transport,
     check_imports=("beds.jiecang.app", "beds.comfort_motion"),
 )

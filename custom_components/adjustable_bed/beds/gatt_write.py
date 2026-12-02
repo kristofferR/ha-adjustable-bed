@@ -6,7 +6,7 @@ import asyncio
 import inspect
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
@@ -133,6 +133,7 @@ class GattWriter(ABC):
         on_submit: Callable[[], None] | None = None,
         on_settled_write_cancel: Callable[[], None] | None = None,
         skip_if_busy: bool = False,
+        write_operation: Callable[[bytes], Awaitable[None]] | None = None,
     ) -> None:
         """Write a command to a GATT characteristic with retry support.
 
@@ -179,6 +180,8 @@ class GattWriter(ABC):
                      during a submitted write, before waiting for it to finish.
             skip_if_busy: Probe for an available write slot. The caller owns
                      delivery accounting if all eligible slots are busy.
+            write_operation: Use a caller-owned transport write under the same
+                     lane, timeout, settlement and delivery accounting.
 
         Raises:
             BedNotConnectedError: If not connected to the bed
@@ -222,19 +225,20 @@ class GattWriter(ABC):
         async def send(client: BleakClient, outbound: bytes) -> None:
             if on_submit is not None:
                 on_submit()
-            if write_timeout is None:
-                await client.write_gatt_char(
+            write = (
+                client.write_gatt_char(
                     characteristic if characteristic is not None else char_uuid,
                     outbound,
                     response=response,
                 )
+                if write_operation is None
+                else write_operation(outbound)
+            )
+            if write_timeout is None:
+                await write
             else:
                 async with asyncio.timeout(write_timeout):
-                    await client.write_gatt_char(
-                        characteristic if characteristic is not None else char_uuid,
-                        outbound,
-                        response=response,
-                    )
+                    await write
             if track_command_write:
                 note_frame_written(effective_cancel)
             else:

@@ -175,6 +175,8 @@ LOGICDATA_APP_TRANSPORTS: Final = {
 CONF_JIECANG_APP_PROFILE: Final = "jiecang_app_profile"
 CONF_JIECANG_APP_LAYOUT: Final = "jiecang_app_layout"
 CONF_JIECANG_APP_TRANSPORT: Final = "jiecang_app_transport"
+CONF_BEYOSA_CONFIRMED_ADDRESS: Final = "beyosa_confirmed_address"
+CONF_BEYOSA_RECEIVER: Final = "beyosa_receiver"
 JIECANG_APP_PROFILES: Final = {
     "dreamask": "ERGOBALANCE (Dreamask)",
     "dreamotion": "Dream Motion",
@@ -547,6 +549,7 @@ BED_TYPE_KEESON: Final = "keeson"
 BED_TYPE_ERGOMOTION: Final = "ergomotion"
 BED_TYPE_JIECANG: Final = "jiecang"
 BED_TYPE_JIECANG_APP: Final = "jiecang_app"
+BED_TYPE_BEYOSA: Final = "beyosa"
 BED_TYPE_OCTO: Final = "octo"
 BED_TYPE_COSYWORLD: Final = "cosyworld"
 BED_TYPE_MALOUF_NEW_OKIN: Final = "malouf_new_okin"
@@ -1022,6 +1025,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ERGOMOTION,
     BED_TYPE_JIECANG,
     BED_TYPE_JIECANG_APP,
+    BED_TYPE_BEYOSA,
     BED_TYPE_OCTO,
     BED_TYPE_COSYWORLD,
     # Saved by 4.x; the connected bed picks the Gen2 or MlRM route.
@@ -1223,6 +1227,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_REVERIE_NIGHTSTAND,
         BED_TYPE_REVERIE_PAIRLINK,
         BED_TYPE_JIECANG,
+        BED_TYPE_BEYOSA,
         BED_TYPE_COMFORT_MOTION,
         BED_TYPE_ERGOMOTION,
         BED_TYPE_OKIN_FFE,

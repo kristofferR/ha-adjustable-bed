@@ -56,6 +56,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEYOSA,
     BED_TYPE_BF,
     BED_TYPE_CALMA,
     BED_TYPE_CASPER_BASE,
@@ -185,6 +186,8 @@ from .const import (
     CONF_AGINGPLACE_SELECTED_SIDE,
     CONF_BASEREMOTE_SINGLE_BASE,
     CONF_BED_TYPE,
+    CONF_BEYOSA_CONFIRMED_ADDRESS,
+    CONF_BEYOSA_RECEIVER,
     CONF_BLE_DEVICE_NAME,
     CONF_CB24_BED_SELECTION,
     CONF_DISABLE_ANGLE_SENSING,
@@ -787,6 +790,17 @@ def _jiecang_title(data: Mapping[str, Any]) -> str:
     return JIECANG_APP_PROFILES.get(data.get(CONF_JIECANG_APP_PROFILE, ""), "Jiecang app")
 
 
+def _beyosa_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    errors = {}
+    if not jiecang_profiles.beyosa_confirmation_matches(
+        data.get(CONF_ADDRESS), data.get(CONF_BEYOSA_CONFIRMED_ADDRESS)
+    ):
+        errors[CONF_BEYOSA_CONFIRMED_ADDRESS] = "beyosa_address_confirmation"
+    if data.get(CONF_BEYOSA_RECEIVER) not in jiecang_profiles.BEYOSA.receivers:
+        errors[CONF_BEYOSA_RECEIVER] = "beyosa_receiver_required"
+    return errors
+
+
 def _logicdata_profile(data: Mapping[str, Any]) -> logicdata_profiles.LogicdataProfile | None:
     return logicdata_profiles.APP_PROFILES.get(data.get(CONF_LOGICDATA_APP_PROFILE, ""))
 
@@ -902,6 +916,22 @@ _DECLARED: Final[dict[str, SetupProfile]] = {
         ),
         validate=_jiecang_errors,
         title=_jiecang_title,
+    ),
+    BED_TYPE_BEYOSA: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: jiecang_profiles.BEYOSA.hold.repeat_ms,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+        },
+        questions=(
+            Question(CONF_BEYOSA_CONFIRMED_ADDRESS, text=True),
+            Question(CONF_BEYOSA_RECEIVER, {"g1": "FF12", "g3": "FE60"}),
+        ),
+        validate=_beyosa_errors,
+        title=lambda _data: "Beyosa",
     ),
     # The family step asks the app. An entry switched in from another bed type
     # with Configure's bed-type list answers the app here too.
