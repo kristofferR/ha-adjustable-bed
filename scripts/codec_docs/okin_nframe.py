@@ -936,7 +936,10 @@ def render_shuda_controls() -> str:
 
 
 def render_minamoto() -> str:
-    """Render Minamoto's two explicit position and diagnostic routes."""
+    """Render Minamoto's two explicit control and diagnostic routes."""
+    from datetime import datetime
+
+    local_time = datetime(2026, 12, 1, 7, 45, 58)
     controls = [
         (
             action.replace("_", " ").capitalize(),
@@ -945,13 +948,27 @@ def render_minamoto() -> str:
         )
         for action in (*minamoto.CONTROL_WORDS, "memory_2")
     ]
-    queries = [
-        (route.upper(), ", ".join(_hex(frame) for frame in minamoto.query_frames(route)))
+    utility = [
+        (
+            route.upper(),
+            _hex(minamoto.clock_frame(route, local_time)),
+            ", ".join(_hex(frame) for frame in minamoto.query_frames(route)),
+        )
         for route in minamoto.MEMORY_2
     ]
     return _block(
         _table(("Control", "P1", "P2"), controls),
-        _table(("Route", "Alarm list query"), queries),
+        _table(("Route", "Clock example (2026-12-01 07:45:58 local)", "Alarm list query"), utility),
+        _table(
+            ("Timing", "Delay"),
+            (
+                ("Held position refresh", f"{minamoto.REFRESH_INTERVAL * 1000:g} ms"),
+                ("STOP after release", ", ".join(
+                    f"+{offset * 1000:g} ms" for offset in minamoto.RELEASE_OFFSETS
+                )),
+                ("P2 alarm query gap", f"{minamoto.QUERY_GAP * 1000:g} ms"),
+            ),
+        ),
     )
 
 

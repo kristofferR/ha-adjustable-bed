@@ -13784,7 +13784,7 @@
       "message": "Minamoto Bed does not support moving for a specified duration."
     },
     "minamoto_gatt": {
-      "message": "The Minamoto Bed receiver is missing its Bluetooth write or notification characteristic."
+      "message": "The Minamoto Bed receiver needs a Bluetooth characteristic for the selected write mode and a characteristic that can send notifications or indications."
     },
     "simmons_blue_gatt": {
       "message": "This bed did not provide the write and notification channels required by Simmons Blue."

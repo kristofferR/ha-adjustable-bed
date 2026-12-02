@@ -520,7 +520,8 @@ Sets the clock of each selected bed to Home Assistant's local time. Beds that
 set their clock here include [RMControl](beds/richmat.md#rmcontrol) products
 with a clock, the [Malouf Base / Lucid Base](beds/malouf.md#malouf-base--lucid-base-family)
 app beds, [Glideaway Motion / Montion](beds/keeson.md#alarm-and-clock),
-[SIMMONS](beds/okin-nframe.md#alarms-and-clock), [Simmons Blue](beds/okin-nframe.md#simmons-blue), and
+[Minamoto Bed](beds/okin-nframe.md#minamoto-bed), [SIMMONS](beds/okin-nframe.md#alarms-and-clock),
+[Simmons Blue](beds/okin-nframe.md#simmons-blue), and
 [Customatic Z-Series](beds/okin-nframe.md#customatic-z-series) beds with an alarm
 page (see [`set_alarm`](#set_alarm)); Z-Series beds cannot share a call with
 other beds. SUTA Smart Home, SonicSleep, MLILY Remote, Good Vibe Sleep, Galaxy,
