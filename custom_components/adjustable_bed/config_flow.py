@@ -149,6 +149,7 @@ from .bluetooth_transport import (
     TransportClass,
     advertised_local_name,
     async_clear_proxy_gatt_cache,
+    async_connection_paths,
     async_describe_actual,
     async_describe_prediction,
     async_path_for_source,
@@ -233,6 +234,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
     BED_TYPE_LOGICDATA_AIR_PUMP,
+    BED_TYPE_M_FIRM_900,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
@@ -520,7 +522,6 @@ if TYPE_CHECKING:
     from bleak.backends.device import BLEDevice
 
     from .beds.base import BedController
-    from .beds.power_bob_ultra_connection import PowerBobConnectOptions
     from .profiles.leva import LevaProfile
 
 _LOGGER = logging.getLogger(__name__)
@@ -7363,6 +7364,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             last_step=False,
         )
 
+    async def async_step_m_firm_900_confirm(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        return await self._async_confirm_iflex_receiver(BED_TYPE_M_FIRM_900, user_input)
+
     async def async_step_rize_contempo_iii_confirm(
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
@@ -7869,7 +7875,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """
         from bleak import BleakClient
         from bleak.exc import BleakError
-        from bleak_retry_connector import BleakAbortedError, establish_connection
+        from bleak_retry_connector import (
+            BleakAbortedError,
+            BleakOutOfConnectionSlotsError,
+            establish_connection,
+        )
 
         from .errors import BedNotConnectedError
 
@@ -7938,11 +7948,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         _report(SetupAction.LOCATING)
         is_power_bob = bed_type == BED_TYPE_POWER_BOB_ULTRA
+        is_m_firm_900 = bed_type == BED_TYPE_M_FIRM_900
+        route_kwargs: dict[str, Any] = {}
+        if is_m_firm_900:
+            await async_import_modules(self.hass, "beds.rize_contempo_iii")
+            from .beds.rize_contempo_iii import matches_iflex_name
+
+            route_kwargs["raw_name_matches"] = matches_iflex_name
         source = (
             preferred_adapter
             if preferred_adapter
             and preferred_adapter != ADAPTER_AUTO
-            and (is_power_bob or prediction.preferred_available)
+            and (is_m_firm_900 or is_power_bob or prediction.preferred_available)
             else None
         )
         power_bob_route = None
@@ -7953,14 +7970,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             probe_client_class = PowerBobBleakClient
 
-        def power_bob_gate() -> tuple[AdvertisementEvidence, BLEDevice | None]:
+        def power_bob_gate(
+            excluded: set[str] | None = None,
+        ) -> tuple[AdvertisementEvidence, BLEDevice | None]:
             nonlocal power_bob_route
-            power_bob_route = select_power_bob_route(self.hass, address, source)
-            if power_bob_route is None:
+            route = select_power_bob_route(self.hass, address, source, excluded=excluded)
+            if route is None:
                 status = FreshnessStatus.SOURCE_UNAVAILABLE if source else FreshnessStatus.MISSING
                 return AdvertisementEvidence(status, source=source), None
-            packet = power_bob_route.packet
-            selected = power_bob_route.source
+            power_bob_route = route
+            packet = route.packet
+            selected = route.source
             return AdvertisementEvidence(
                 FreshnessStatus.FRESH,
                 age_seconds=packet.age_seconds,
@@ -7969,6 +7989,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 path=async_path_for_source(self.hass, selected, rssi=packet.rssi),
             ), packet.device
 
+        def iflex_full_sources() -> set[str]:
+            return {
+                path.source for path in async_connection_paths(self.hass, address)
+                if not path.can_connect
+            }
+
+        def iflex_alternative(excluded: set[str]) -> tuple[AdvertisementEvidence, BLEDevice | None]:
+            if is_power_bob:
+                return power_bob_gate(excluded)
+            return async_gate_connection(
+                self.hass, address, exclude_sources=excluded, **route_kwargs,
+            )
+
+        if is_power_bob:
+            route_kwargs["gate"] = power_bob_gate
         if wait_progress is not None:
             # Give a bed that is merely between advertising intervals, or that
             # the user is walking over to wake, a chance before refusing.
@@ -7978,12 +8013,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 source=source,
                 wait_timeout=_PROBE_ADVERTISEMENT_WAIT_SECONDS,
                 on_progress=wait_progress,
-                gate=power_bob_gate if is_power_bob else None,
+                **route_kwargs,
             )
         elif is_power_bob:
             evidence, device = power_bob_gate()
         else:
-            evidence, device = async_gate_connection(self.hass, address, source=source)
+            evidence, device = async_gate_connection(
+                self.hass, address, source=source, **route_kwargs,
+            )
+        auto_iflex = source is None and (is_m_firm_900 or is_power_bob)
+        if auto_iflex and device is not None:
+            full_sources = iflex_full_sources()
+            if evidence.source in full_sources:
+                alternate, available = iflex_alternative(full_sources)
+                if available is not None:
+                    evidence, device = alternate, available
         if bed_type == BED_TYPE_STARCODE_ABM5_4:
             from .beds.starcode.abm5_4_profiles import constructor_selector
 
@@ -8003,7 +8047,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if is_power_bob and power_bob_route is None:
             report.error = "not_advertising"
             return report
-        probe_options: PowerBobConnectOptions = (
+        probe_options: dict[str, Any] = (
             {"power_bob_route": power_bob_route} if power_bob_route is not None else {}
         )
         if is_titan_10 and device.address.casefold() != address.casefold():
@@ -8027,6 +8071,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return report
 
         client: BleakClient | None = None
+        m_firm_scanner = None
         # Hold the address lock until the probe has fully released the client,
         # so its disconnect cannot abort a connect attempt started elsewhere.
         # Everything for this client's lifetime stays in this one task: the
@@ -8059,6 +8104,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             )
                         if device.address.upper() != address.upper():
                             raise BedNotConnectedError(iflex_receiver)
+                        if is_m_firm_900:
+                            if evidence.source is None:
+                                raise BedNotConnectedError(iflex_receiver)
+                            await async_import_modules(self.hass, "beds.m_firm_900")
+                            from .beds.m_firm_900 import MFirm900BleakClient
+
+                            probe_client_class = MFirm900BleakClient
+                            probe_options = {"hass": self.hass, "source": evidence.source}
                     if receiver is not None:
                         receiver.require_confirmation(qualified_keeson_confirmed)
                         receiver.require_candidate(self.hass, address)
@@ -8096,28 +8149,49 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         require_lattoflex_receiver(lattoflex_selection or {}, address, device.address)
                     _report(SetupAction.CONNECTING)
-                    client = await establish_connection(
-                        probe_client_class,
-                        device,
-                        address,
-                        max_attempts=1,
-                        timeout=(
-                            STARCODE_APP_CONNECTION_TIMEOUT_SECONDS
-                            if bed_type == BED_TYPE_STARCODE_ABM5_4
-                            else _PROBE_TIMEOUT_SECONDS
-                        ),
-                        use_services_cache=bed_type not in (
-                            "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
-                            *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
-                            BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
-                            BED_TYPE_EMONS,
-                            BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
-                            BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *_OKIN_5A_RECEIVER_KEYS,
-                            *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
-                            *OKIN_GATEWAY_APP_TYPES, BED_TYPE_VINDO,
-                        ),
-                        **probe_options,
-                    )
+
+                    async def connect_probe(candidate: BLEDevice) -> BleakClient:
+                        return await establish_connection(
+                            probe_client_class,
+                            candidate,
+                            address,
+                            max_attempts=1,
+                            timeout=(
+                                STARCODE_APP_CONNECTION_TIMEOUT_SECONDS
+                                if bed_type == BED_TYPE_STARCODE_ABM5_4
+                                else _PROBE_TIMEOUT_SECONDS
+                            ),
+                            use_services_cache=bed_type not in (
+                                "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
+                                *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
+                                BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
+                                BED_TYPE_EMONS,
+                                BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
+                                BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *_OKIN_5A_RECEIVER_KEYS,
+                                *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
+                                *OKIN_GATEWAY_APP_TYPES, BED_TYPE_VINDO,
+                            ),
+                            **probe_options,
+                        )
+
+                    try:
+                        client = await connect_probe(device)
+                    except BleakOutOfConnectionSlotsError:
+                        if not auto_iflex or evidence.source is None:
+                            raise
+                        alternate, available = iflex_alternative(iflex_full_sources() | {evidence.source})
+                        if available is None or alternate.source is None:
+                            raise
+                        evidence, device = alternate, available
+                        report.source, report.rssi = alternate.source, alternate.rssi
+                        report.via_proxy = (
+                            alternate.path is not None and alternate.path.transport is TransportClass.PROXY
+                        )
+                        if power_bob_route is not None:
+                            probe_options["power_bob_route"] = power_bob_route
+                        else:
+                            probe_options["source"] = alternate.source
+                        client = await connect_probe(device)
                     if client_tracker is not None:
                         # Registered before anything else can fail or be
                         # cancelled, so the operation's cleanup owns this link
@@ -8132,6 +8206,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError("a136_receiver")
                     if is_okin_gateway and client.address.upper() != address.upper():
                         raise BedNotConnectedError("okin_gateway_receiver")
+                    if is_m_firm_900:
+                        from .beds.rize_contempo_iii import require_m_firm_900_scanner
+
+                        m_firm_scanner = require_m_firm_900_scanner(
+                            self.hass, address, client, source=source,
+                        )
                     if a8rm_app is not None and client.address.upper() != address.upper():
                         raise BedNotConnectedError(a8rm_app.receiver_error)
                     if bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != address.casefold():
@@ -8222,6 +8302,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         # require a new connection through the same proxy.
                         if is_jingzao:
                             report.jd_jingzao_error = "jd_jingzao_proxy_cache"
+                        if m_firm_scanner is not None:
+                            from .beds.rize_contempo_iii import require_m_firm_900_scanner
+
+                            require_m_firm_900_scanner(
+                                self.hass, address, client, expected_scanner=m_firm_scanner,
+                            )
                         if not actual_source or not await async_clear_proxy_gatt_cache(
                             client, report.actual_path, require_device_clear=True,
                         ):
@@ -8238,6 +8324,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.connected = False
                         if client_tracker is not None:
                             client_tracker(None)
+                        if m_firm_scanner is not None:
+                            from .beds.m_firm_900 import require_m_firm_900_device
+
+                            device = require_m_firm_900_device(
+                                self.hass, address, actual_source, expected_scanner=m_firm_scanner,
+                            )
+                            probe_options["source"] = actual_source
+                            probe_options["expected_scanner"] = m_firm_scanner
                         client = await establish_connection(
                             probe_client_class,
                             device,
@@ -8249,6 +8343,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
                         if client_tracker is not None:
                             client_tracker(client)
+                        if m_firm_scanner is not None:
+                            from .beds.rize_contempo_iii import require_m_firm_900_scanner
+
+                            require_m_firm_900_scanner(
+                                self.hass, address, client, expected_scanner=m_firm_scanner,
+                            )
                         if strict_receiver or (receiver is not None and receiver.strict_path):
                             require_fresh_proxy_reconnect(client, previous, actual_source)
                         elif (
@@ -8329,7 +8429,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if strict_iflex and power_bob_route is None:
                                 require_receiver(
                                     self.hass, address, bed_type=iflex_bed_type,
-                                    source=client_source(client),
+                                    client=client,
                                 )
                             select_write_role(client, address, bed_type=iflex_bed_type)
                         report.iflex_verified_bed_type = iflex_bed_type
@@ -9556,6 +9656,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Retry the read-only Mattress1st receiver check or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_m_firm_900_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry the required M-Firm 900 receiver check or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_rize_contempo_iii_receiver(

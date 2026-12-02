@@ -496,6 +496,16 @@
         "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
         "data": {"action": "What would you like to do?"}
       },
+      "m_firm_900_confirm": {
+        "title": "Confirm your M-Firm 900 receiver",
+        "description": "Confirm that the **M-Firm 900** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
+        "data": {"confirm": "I confirmed this address in the M-Firm 900 app"}
+      },
+      "retry_m_firm_900_receiver": {
+        "title": "Verify your M-Firm 900 receiver",
+        "description": "Home Assistant needs a recent iFlex Bluetooth packet from the scanner that connects and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
+        "data": {"action": "What would you like to do?"}
+      },
       "rize_clarity_ii_confirm": {
         "title": "Confirm your Rize Clarity II receiver",
         "description": "Confirm that the **Rize Clarity II** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
@@ -1076,6 +1086,7 @@
       "mattress1st_receiver": "Home Assistant could not verify the selected Mattress1st receiver.",
       "rize_aviada_receiver": "Home Assistant could not verify the selected Rize Aviada receiver.",
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
+      "m_firm_900_receiver": "Home Assistant could not verify the selected M-Firm 900 receiver.",
       "rize_clarity_ii_receiver": "Home Assistant could not verify the selected Rize Clarity II receiver.",
       "jerome_c3_receiver": "Home Assistant could not verify the selected Jerome's C3 receiver.",
       "okin_gateway_receiver": "Home Assistant could not verify the receiver's address and Bluetooth control channels.",
@@ -1099,6 +1110,7 @@
       "richmat_easy_rest_product": "Choose the A8RM receiver.",
       "rize_aviada_confirm": "Confirm that Rize Aviada 2.5 controls the receiver at this address.",
       "rize_contempo_iii_confirm": "Confirm that this is the address of the receiver you control with the Rize Contempo III app.",
+      "m_firm_900_confirm": "Confirm that this is the address of the receiver you control with the M-Firm 900 app.",
       "rize_clarity_ii_confirm": "Confirm that this is the address of the receiver you control with the Rize Clarity II app.",
       "jerome_c3_confirm": "Confirm that this is the address of the receiver you control with the Jerome's C3 app.",
       "okin_gateway_confirmation_required": "Confirm that the selected app and layout control this receiver.",
@@ -14091,6 +14103,12 @@
     "rize_contempo_iii_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Contempo III receiver."},
     "rize_contempo_iii_hold_control": {"message": "Choose a head, foot, lumbar or massage intensity hold."},
     "rize_contempo_iii_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "m_firm_900_native_backend": {
+      "message": "M-Firm 900 cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
+    },
+    "m_firm_900_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name from the connected scanner and Bluetooth control channel for the M-Firm 900 receiver."},
+    "m_firm_900_hold_control": {"message": "Choose a back, foot, lumbar or massage intensity hold."},
+    "m_firm_900_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
     "rize_clarity_ii_native_backend": {
       "message": "Rize Clarity II cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },
