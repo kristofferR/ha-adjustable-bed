@@ -463,6 +463,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Sven & Son (Classic, Harmony, Bliss, Platinum) | `sven` | 1 | 50 ms |
 | swissflex | `swissflex` | 4 | 90 ms |
 | Symphony Sleep app | `symphony_sleep` | 4 | 300 ms |
+| Titan by Enso | `titan_enso` | 1 | 100 ms |
 | Ultramatic Smart Bed app | `ultramatic_smart_bed` | 4 | 300 ms |
 | V-MAT Basic app | `vmatbasic` | 34 | 30 ms |
 | Vindö (Carpe Diem Beds) | `vindo` | 4 | 300 ms |

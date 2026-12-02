@@ -173,6 +173,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
     BED_TYPE_TRUEMOTION,
@@ -377,6 +378,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_SYMPHONY: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, connection_timeout=8.0),
     "askona": BedTraits(position_feedback=True, angle_sensors=True, connection_scoped_state=True, owns_device_info_reads=True),
     "enso": _NO_ANGLES_SCOPED,
+    BED_TYPE_TITAN_ENSO: replace(
+        _NO_ANGLES_SCOPED, cancellation_only_stop=True, scoped_hold_release=True,
+        owns_device_info_reads=True, single_address_native_both=False, single_command_target=True,
+    ),
     BED_TYPE_ENSO2: replace(_NO_ANGLES_SCOPED, connection_timeout=10, owns_device_info_reads=True),
     "sealy_posturematic": BedTraits(no_angle_feedback=True, connection_scoped_state=True, connection_timeout=5.0),
     BED_TYPE_YAMADA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),

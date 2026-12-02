@@ -232,6 +232,14 @@
         "description": "Wake **{name}** and disconnect Mattress1st Remote. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements. Home Assistant needs the exact complete name `Reverie` and the app's control channel.\n\n{capabilities}",
         "data": {"action": "What would you like to do?"}
       },
+      "retry_titan_enso_receiver": {
+        "title": "Check the Titan by Enso receiver",
+        "description": "Wake **{name}** and close Titan by Enso before trying again. Home Assistant needs a recent Bluetooth advertisement from the selected address and compatible Bluetooth command and feedback characteristics.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_gardaflex_receiver": {
         "title": "Check the Gardaflex receiver",
         "description": "Wake **{name}** and close Gardaflex before trying again. Home Assistant needs a fresh Bluetooth advertisement with a name starting with `base-` and a receiver with one usable write mode.\n\n{capabilities}",
@@ -597,6 +605,7 @@
           "mline_child_mode": "Child mode",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "titan_enso_confirmed_address": "Bluetooth address controlled by Titan by Enso",
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
@@ -677,6 +686,7 @@
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
           "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
+          "titan_enso_confirmed_address": "Enter the selected Bluetooth address after verifying that the Titan by Enso app moves this bed.",
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
@@ -1113,6 +1123,7 @@
       "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
       "soflier_receiver_confirmation_required": "Confirm that Soflier controls the selected Bluetooth address.",
       "mattress1st_address_confirmation": "Enter the selected Bluetooth address to confirm that Mattress1st Remote controls this bed.",
+      "titan_enso_address_confirmation": "Enter the selected Bluetooth address to confirm that Titan by Enso controls this bed.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
       "sherwood_address_confirmation": "Enter the selected Bluetooth address to confirm that Sherwood Bedding controls this bed.",
       "smartrest_address_confirmation": "Enter the selected Bluetooth address to confirm that Smartrest Motion Bed controls this bed.",
@@ -1237,6 +1248,7 @@
         "data": {
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "titan_enso_confirmed_address": "Bluetooth address controlled by Titan by Enso",
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
@@ -1529,6 +1541,7 @@
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "titan_enso_confirmed_address": "Bluetooth address controlled by Titan by Enso",
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
@@ -1741,6 +1754,7 @@
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
+          "titan_enso_confirmed_address": "Bluetooth address controlled by Titan by Enso",
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
@@ -4506,6 +4520,9 @@
       },
       "enso_timer_massage_page": {
         "name": "Cycle massage timer"
+      },
+      "titan_enso_timer_hold": {
+        "name": "Hold massage timer"
       },
       "enso_massage_mode": {
         "name": "Cycle massage mode"
@@ -14941,6 +14958,18 @@
     },
     "sherwood_management_backend": {
       "message": "The Home Assistant Bluetooth management backend cannot safely time Sherwood Bedding writes. Select a native BlueZ adapter, or use an ESPHome proxy for a receiver that writes without response."
+    },
+    "titan_enso_receiver": {
+      "message": "Home Assistant could not verify the selected Titan by Enso receiver. Check that the shown Bluetooth address matches the bed you control from Titan by Enso, then wake the bed and try again."
+    },
+    "titan_enso_gatt": {
+      "message": "The selected Titan by Enso receiver must expose one writable FFE9 characteristic and an FFE4 feedback characteristic."
+    },
+    "titan_enso_proxy_write": {
+      "message": "Titan by Enso requires write without response on an ESPHome Bluetooth proxy. This receiver does not offer it. Try a direct BlueZ adapter."
+    },
+    "titan_enso_management_backend": {
+      "message": "Titan by Enso requires a Bluetooth adapter or proxy that can stop queued writes on release. Select a BlueZ adapter or compatible ESPHome Bluetooth proxy, then try again."
     },
     "smartrest_management_backend": {
       "message": "Smartrest Motion Bed cannot use Home Assistant's HCI management backend. Use a BlueZ adapter or an ESPHome Bluetooth proxy that can refresh its GATT cache, then check again. Home Assistant must also receive a fresh raw Bluetooth advertisement for the bed."

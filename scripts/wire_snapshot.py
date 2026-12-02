@@ -452,10 +452,10 @@ def plan_commands(controller: Any) -> list[Command]:
         scheduled = controller._coordinator.bed_type in {
             "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
             "ergoguest", "gardaflex", "mattress1st", "purely_sleep", "richmat_easy_rest", "shuda",
-            "sherwood", "smart_base", "smartrest", "topcare",
+            "sherwood", "smart_base", "smartrest", "titan_enso", "topcare",
         }
         # Stop between refresh ticks, during each profile's bounded tap.
-        after_s = {"easy_rest": 0.15, "gardaflex": 0.05, "mattress1st": 0.05, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05}.get(
+        after_s = {"easy_rest": 0.15, "gardaflex": 0.05, "mattress1st": 0.05, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05}.get(
             controller._coordinator.bed_type, STOP_AFTER_S
         )
         plan.append(Command(
@@ -1751,6 +1751,12 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_DANDY_HOME_CONFIRMED_ADDRESS: "AA:BB:CC:DD:EE:FF"},
         )
+    if bed_type == const.BED_TYPE_TITAN_ENSO:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="enso",
+            entry_data={const.CONF_TITAN_ENSO_CONFIRMED_ADDRESS: FakeClient.address, "motor_count": 3},
+        )
+
     if bed_type == const.BED_TYPE_RIZE_AVIADA:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="ifit",
@@ -3987,6 +3993,23 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             )
             with patch("homeassistant.components.bluetooth.async_scanner_by_source", return_value=scanner):
                 await controller.async_on_connect(session)
+            return
+        if bed_type == "titan_enso":
+            from unittest.mock import patch
+
+            from custom_components.adjustable_bed.bluetooth_freshness import (
+                advertisement_time_marker,
+            )
+
+            coordinator = controller._coordinator
+            info = SimpleNamespace(
+                address=coordinator.address, connectable=True, rssi=-53,
+                time=advertisement_time_marker(),
+            )
+            with patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info):
+                await controller.async_on_connect(SimpleNamespace(
+                    client=controller.client, is_current=lambda: True,
+                ))
             return
         if bed_type == "rize_aviada":
             from unittest.mock import patch

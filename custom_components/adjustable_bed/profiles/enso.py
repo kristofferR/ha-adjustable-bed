@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from ..codec import keeson
@@ -67,6 +67,22 @@ HELD_WORDS: Final = {
     "timer_memory_page": 0x200,
     "massage_mode": 0x4000000,
 }
+
+# Titan by Enso's sole reachable layout uses the same three-axis words.
+TITAN_TAP_MS: Final = 100
+TITAN_SINGLE_DELAY_MS: Final = 100
+TITAN: Final = replace(
+    PROFILES["3"],
+    key="bedding3",
+    hold=(1, REFRESH_MS),
+    release=Release(steps=((100, keeson.RELEASE),), on_stop=False),
+)
+TITAN_HELD_WORDS: Final = {
+    f"{motor}_{direction}": word
+    for motor in ("head", "feet", "lumbar")
+    for direction, word in zip(("up", "down"), MOTOR_WORDS[motor], strict=True)
+} | {key: HELD_WORDS[key] for key in ("memory_A", "memory_B", "timer_memory_page")}
+LIGHT_WORD: Final = 0x20000
 
 
 def trim_name(name: str) -> str:

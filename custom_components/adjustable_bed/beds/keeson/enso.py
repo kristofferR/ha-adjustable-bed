@@ -36,9 +36,11 @@ if TYPE_CHECKING:
 class _Link:
     client: BleakClient
     write: BleakGATTCharacteristic
-    notify: BleakGATTCharacteristic
+    notify: BleakGATTCharacteristic | None
     address: str
     response: bool
+    generation: int | None = None
+    backend: object = None
 
 
 class EnsoController(KeesonController):
@@ -191,16 +193,25 @@ class EnsoController(KeesonController):
         """Every status notification reports the light."""
         return self.supports_light_toggle_control
 
+    def _is_live(self, link: _Link) -> bool:
+        return (
+            self._link is link
+            and self.client is link.client
+            and link.client.is_connected
+            and self._coordinator.address.upper() == link.address
+            and (
+                link.generation is None
+                or (
+                    self._coordinator.connection_generation == link.generation
+                    and link.client.address.upper() == link.address
+                    and getattr(link.client, "_backend", None) is link.backend
+                )
+            )
+        )
+
     def _live(self, link: _Link | None = None) -> _Link:
-        selected = self._link
-        if (
-            selected is None
-            or link is not None
-            and selected is not link
-            or self.client is not selected.client
-            or not selected.client.is_connected
-            or self._coordinator.address.upper() != selected.address
-        ):
+        selected = self._link if link is None else link
+        if selected is None or not self._is_live(selected):
             raise failed("enso_session_changed")
         return selected
 
@@ -341,14 +352,16 @@ class EnsoController(KeesonController):
         )
 
     async def _write_single_shot(self, command: bytes) -> None:
-        await self._run(int.from_bytes(command[3:7], "little"), release=True)
+        await self._run(
+            int.from_bytes(command[3:7], "little"), release=self.profile.release.after_tap
+        )
 
     async def preset_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
         await self._run(self.profile.memory[memory_num], held=True)
 
     async def lights_toggle(self) -> None:
-        await self._run(0x20000)
+        await self._run(app.LIGHT_WORD)
 
     async def action(self, key: str) -> None:
         if key in app.MASSAGE_WORDS:
@@ -404,7 +417,8 @@ class EnsoController(KeesonController):
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link = self._live()
-        if self._subscribed is link:
+        notify = link.notify
+        if self._subscribed is link or notify is None:
             return
 
         token = self._subscription_token = object()
@@ -412,25 +426,15 @@ class EnsoController(KeesonController):
         def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
             if (
                 self._subscription_token is not token
-                or self._link is not link
-                or self.client is not link.client
-                or not link.client.is_connected
-                or self._coordinator.address.upper() != link.address
-                or sender.handle != link.notify.handle
+                or not self._is_live(link)
+                or sender.handle != notify.handle
                 or sender.uuid.lower() != app.NOTIFY_UUID
             ):
                 return
-            self.forward_raw_notification(sender.uuid, bytes(data))
-            status = app.parse_status(bytes(data))
-            if status is not None:
-                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(status.light))
-                if status.timer_minutes is not None:
-                    self.forward_controller_state_updates(
-                        MASSAGE_TIMER_MINUTES(status.timer_minutes)
-                    )
+            self._handle_status_notification(sender.uuid, bytes(data))
 
         try:
-            await link.client.start_notify(link.notify, receive)
+            await link.client.start_notify(notify, receive)
             self._live(link)
             if self._subscription_token is token:
                 self._subscribed = link
@@ -439,11 +443,26 @@ class EnsoController(KeesonController):
                 self._subscription_token = None
             raise
 
+    def _handle_status_notification(self, uuid: str, data: bytes) -> None:
+        self.forward_raw_notification(uuid, data)
+        status = app.parse_status(data)
+        if status is not None:
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(status.light))
+            if status.timer_minutes is not None:
+                self.forward_controller_state_updates(
+                    MASSAGE_TIMER_MINUTES(status.timer_minutes)
+                )
+
     async def stop_notify(self) -> None:
         link, self._subscribed = self._subscribed, None
         self._subscription_token = None
         self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None), MASSAGE_TIMER_MINUTES(None))
-        if link is not None and link.client.is_connected:
+        if (
+            link is not None
+            and link.notify is not None
+            and link.client.is_connected
+            and (link.generation is None or self._is_live(link))
+        ):
             await link.client.stop_notify(link.notify)
 
     def on_disconnect(self) -> None:

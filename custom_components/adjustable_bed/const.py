@@ -627,6 +627,8 @@ ZSERIES_VARIANTS: Final = {
 # Bed types whose variant is a user choice with no automatic default.
 BED_TYPE_ASKONA: Final = "askona"
 BED_TYPE_ENSO: Final = "enso"
+BED_TYPE_TITAN_ENSO: Final = "titan_enso"
+CONF_TITAN_ENSO_CONFIRMED_ADDRESS: Final = "titan_enso_confirmed_address"
 BED_TYPE_ENSO2: Final = "enso2"
 CONF_ENSO2_PROPERTY_FALLBACK: Final = "enso2_property_fallback"
 BED_TYPE_SEALY_POSTUREMATIC: Final = "sealy_posturematic"
@@ -988,6 +990,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ONLYSNORE,
     BED_TYPE_ASKONA,
     BED_TYPE_ENSO,
+    BED_TYPE_TITAN_ENSO,
     BED_TYPE_ENSO2,
     BED_TYPE_SEALY_POSTUREMATIC,
     BED_TYPE_YAMADA,
@@ -3337,6 +3340,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_AGINGPLACE: (5, 200),
     BED_TYPE_ERGO_WELLNESS: (5, 200),  # App refresh cadence, bounded HA tap.
     BED_TYPE_COMFORTBASE_A118: (1, 100),
+    BED_TYPE_TITAN_ENSO: (1, 100),
     BED_TYPE_SOFLIER: (1, 100),  # One frame on tap, 100 ms between held refreshes.
     BED_TYPE_GARDAFLEX: (1, 100),
     BED_TYPE_SHERWOOD: (1, 100),
