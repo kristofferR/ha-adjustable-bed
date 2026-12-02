@@ -84,6 +84,7 @@ from .const import (
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
     BED_TYPE_REVERIE_PAIRLINK,
+    BED_TYPE_SHUS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
@@ -1297,6 +1298,7 @@ class CoordinatorConnectionMixin:
                     disable_cache = receiver is not None or bed_requires_pairing or self._bed_type in (
                         "topcare",
                         BED_TYPE_ATLAS_LIFT,
+                        BED_TYPE_SHUS,
                         *VERIFIED_A8RM_APPS,
                         BED_TYPE_BEYOSA,
                         BED_TYPE_COMFORT_BED,

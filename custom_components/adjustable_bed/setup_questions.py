@@ -157,6 +157,7 @@ from .const import (
     BED_TYPE_SERENITY,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
+    BED_TYPE_SHUS,
     BED_TYPE_SILVERMOTION,
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
@@ -2843,6 +2844,12 @@ def _onlysnore_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return {model: model for model in MODELS}
 
 
+def _shus_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.shus import LAYOUTS
+
+    return dict(LAYOUTS)
+
+
 def _onlysnore_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -3428,6 +3435,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         questions=(Question(CONF_PRODUCT_TYPE, _onlysnore_models, "unKnow", searchable=True),),
         seed=_onlysnore_seed,
+    ),
+    BED_TYPE_SHUS: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,  # Compatibility field; SHUS exposes no lift motors.
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+            CONF_PROTOCOL_VARIANT: "auto",
+        },
+        questions=(Question(CONF_PRODUCT_TYPE, _shus_layouts),),
+        imports=("profiles.shus",),
     ),
     "smart_sleep": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,

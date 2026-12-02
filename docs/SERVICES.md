@@ -142,6 +142,9 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`sleeptracker_relaxation`](#sleeptracker_relaxation) | Sleeptracker: relaxation | Starts the wind-down routine or the bed's relaxation movement. |
 | [`sleeptracker_wave`](#sleeptracker_wave) | Sleeptracker: relaxation wave | Starts a wave massage at the chosen speed and for the chosen time. Use Stop massage to end it early. |
 | [`onlysnore_set_alarm`](#onlysnore_set_alarm) | Snore Monitor: set bed alarm | Set or turn off one of the bed's own alarms. |
+| [`shus_set_inflation`](#shus_set_inflation) | SHUS: set automatic inflation | Set or turn off the receiver's repeating inflation schedule. |
+| [`shus_run_firmness_gauge`](#shus_run_firmness_gauge) | SHUS: run firmness gauge | Run the feedback-driven ONE layout sequence on one mattress side. |
+| [`shus_cancel_firmness_gauge`](#shus_cancel_firmness_gauge) | SHUS: cancel firmness gauge | End the active gauge before it sends any remaining steps. |
 | [`solace_audio`](#solace_audio) | Solace: audio | Chooses or previews a MotionFlex music track, reads the volume, or sets it. |
 | [`somos_action`](#somos_action) | Somos: press button | Press one of the selected Somos product's buttons. Every bed is checked before any is changed. |
 | [`sonicsleep`](#sonicsleep) | SonicSleep: settings | Read the alarms, create or edit an alarm, turn an alarm on or off without changing it, delete an alarm, or read the bed's link name. |
@@ -534,6 +537,8 @@ receiver), Dream Sense Bed, Luuna +, [ErgoBed Control](beds/motomotion.md#ergobe
 their clock here too. On a Motion Bed it sets the clock of the motor or heating
 module; on a hub, select the module first.
 [Shuda](beds/okin-nframe.md#shuda) also sets the bed clock on connection.
+[SHUS](beds/shus.md) sets the guest clock when the connection opens and offers
+this action to resynchronize it.
 HJBed's own `hjbed` action also keeps its Set bed clock operation, which does
 the same. A bed whose two sides share one receiver has its clock set once.
 
@@ -575,6 +580,7 @@ data:
 |-----|--------------|---------------|
 | Bed Tech | From the selected model's alarm choices | Countdown or three-slot alarms on supported models. Calendar models use a uniquely reported `slot`, with `weekdays` or once. `mattress_side` selects the separate vibrating mattress alarm, with intensity 1–3 |
 | Bedgear | None | Once; leave `slot` out. `massage_intensity` 1 or 2 |
+| [SHUS](beds/shus.md) | None | Automatic awakening. Supply a local time when enabling or turning off. Choose at least one weekday when enabling. |
 | ErgoBed Control | None | Once on E-name layouts; leave `slot` out. `massage_intensity` 1 or 2. Turning off keeps the reported time unless you supply one. Supply a time if the current connection has no valid report |
 | BF and Cherish | `none`, `memory_1`, `memory_2` | Once only |
 | BedSmart / X-Series | From the selected layout's alarm page; left out, the layout's first wake action is used. `none` only with `massage: true` and a supported zone | The layout's `massage` zones and combinations. Once, at the next occurrence: leave out `weekdays` and `slot` |
@@ -2970,3 +2976,21 @@ remotes 02 and 03. Other app profiles are rejected. Set `device_id`, `rgb_color`
 optionally `side` (`left`, `right` or `both`). All targets are checked before
 any write. This changes color without claiming the mood light's power state
 and clears the palette selection to unknown.
+
+### `shus_set_inflation`
+
+Set automatic inflation on one [SHUS receiver](beds/shus.md). Set `enabled` to
+`true` with `hour` (0–23), `minute` (0–59), and one or more `weekdays` from
+`monday` to `sunday`. To disable, set `enabled` to `false` and supply both time
+fields or omit both to keep the time reported by this connection.
+
+### `shus_run_firmness_gauge`
+
+Run the [SHUS firmness gauge](beds/shus.md#shus-comfort) on a receiver with the
+ONE layout. Select `mattress_side` (`left` or `right`) and the final `level`
+from 30 to 85 in steps of 5. The opposite side keeps its reported setpoint
+through each step. The receiver's feedback controls progression.
+
+### `shus_cancel_firmness_gauge`
+
+Cancel the remaining steps of the running gauge on the selected SHUS receiver.
