@@ -115,6 +115,7 @@ from .const import (
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
+    BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_OCTO,
@@ -410,6 +411,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "ergobq": GENERIC_FIELDS,
     "sonicsleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "ai_bed": GENERIC_FIELDS,
+    BED_TYPE_MPE_V2: GENERIC_FIELDS,
     "suta": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "mattresspoint": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "powersbedding": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
@@ -3376,6 +3378,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 500},
         questions=(Question(CONF_PROTOCOL_VARIANT, {"limos": "Limos", "qrrm": "QRRM (Sleep only)", "hj001": "HJ001/HJ010/HJ011", "305": "Primary 305 (bounded subset)"}, "305"),
                    Question(CONF_BLE_DEVICE_NAME, default=lambda data: data.get(CONF_NAME, ""), text=True)),
+    ),
+    BED_TYPE_MPE_V2: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_MPE_V2), lambda _data: REQUIRED),),
     ),
     "suta": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,

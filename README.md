@@ -101,6 +101,7 @@ bed has been tested on real hardware.
 | [Aging in Place / Dawn House](docs/beds/keeson.md#aging-in-place--dawn-house) | [Aging in Place / Dawn House](docs/beds/keeson.md#aging-in-place--dawn-house) | Dawn House |
 | [Ergo Wellness](docs/beds/keeson.md#ergo-wellness) | Ergo Wellness app, Bluetooth bed controls | Ergo Wellness |
 | [AI Bed](docs/beds/ai_bed.md) | Limos, QRRM, HJ001 and primary 305 subset | AI Bed app |
+| [MPE Smart Bedding](docs/beds/ai_bed.md#mpe-smart-bedding-v2) | V2 models 201, 202, 203, 207 and 209 | MPE Smart Bedding app |
 | [M3 Ambient](docs/beds/ambient.md) | M3 Ambient app, one-piece and split | M3 Ambient |
 | [Bedgear](docs/beds/motomotion.md#bedgear) | [Bedgear](docs/beds/motomotion.md#bedgear) | Bedgear |
 | [BedJet PowerLayer](docs/beds/bedjet-powerlayer.md) | [BedJet PowerLayer adjustable frame](docs/beds/bedjet-powerlayer.md) | BedJet (the frame, not the BedJet climate unit) |
