@@ -191,6 +191,7 @@ from .errors import (
     BedCommandTimedOutError,
     BedGattAccessDeniedError,
     BedNotConnectedError,
+    ComfortBaseManagementBackendError,
     bluetooth_errors_translated,
     invalid,
 )
@@ -2111,6 +2112,8 @@ class AdjustableBedCoordinator(
         """Return the specific reason the bed could not be reached when known."""
         if self._last_connection_error_type == BedGattAccessDeniedError.__name__:
             return BedGattAccessDeniedError()
+        if self._last_connection_error_type == ComfortBaseManagementBackendError.__name__:
+            return ComfortBaseManagementBackendError()
         if self.refused_outside_pairing_window:
             return BedNotConnectedError("bed_pairing_window_closed")
         if self.stalls_on_host_adapter:

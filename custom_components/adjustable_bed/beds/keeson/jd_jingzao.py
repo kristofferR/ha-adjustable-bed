@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import sys
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final, cast
 
@@ -20,6 +19,7 @@ from ...const import CONF_JD_JINGZAO_RECEIVER, CONF_PRODUCT_TYPE
 from ...errors import BedNotConnectedError
 from ...profiles.keeson import JD_JINGZAO as PROFILE
 from ...profiles.keeson import JD_JINGZAO_LAYOUTS, JD_JINGZAO_STRETCH, encode
+from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import ControllerMotorHoldSpec
 from .controller import KeesonController, _wait_unless_cancelled
@@ -28,7 +28,6 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from bleak import BleakClient
-    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ...coordinator import AdjustableBedCoordinator
@@ -111,52 +110,6 @@ def select_link(
 
 class _WriteEnded(Exception):
     """The command or its current refresh slot ended before submission."""
-
-
-def _bluez_backend(client: BleakClient) -> BleakClientBlueZDBus | None:
-    """Recognize native BlueZ, including when Home Assistant wraps it."""
-    if "bleak.backends.bluezdbus.client" not in sys.modules:
-        return None
-    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
-
-    backend = getattr(client, "_backend", None)
-    return backend if isinstance(backend, BleakClientBlueZDBus) else None
-
-
-async def _write_bluez(
-    link: ReceiverLink,
-    backend: BleakClientBlueZDBus,
-    frame: bytes,
-    admit: Callable[[], None],
-    on_submit: Callable[[], None] | None,
-) -> None:
-    """Check admission at each actual BlueZ submission, including busy retries."""
-    from bleak.backends.bluezdbus import defs
-    from bleak.backends.bluezdbus.utils import assert_gatt_reply
-    from dbus_fast.message import Message
-    from dbus_fast.signature import Variant
-
-    bus = backend._bus
-    while bus is not None and backend._bus is bus and link.client._backend is backend:
-        message = Message(
-            destination=defs.BLUEZ_SERVICE,
-            path=link.tx.obj[0],
-            interface=defs.GATT_CHARACTERISTIC_INTERFACE,
-            member="WriteValue",
-            signature="aya{sv}",
-            body=[frame, {"type": Variant("s", "request" if link.response else "command")}],
-        )
-        admit()
-        if on_submit is not None:
-            on_submit()
-        reply = await bus.call(message)
-        if reply.error_name != defs.BLUEZ_ERROR_IN_PROGRESS:
-            assert_gatt_reply(reply)
-            return
-        admit()
-        await asyncio.sleep(0.01)
-    note_frame_skipped()
-    raise BedNotConnectedError("jd_jingzao_notify")
 
 
 class JingzaoController(KeesonController):
@@ -293,11 +246,15 @@ class JingzaoController(KeesonController):
             if on_submit is not None:
                 on_submit()
 
-        backend = _bluez_backend(link.client)
+        backend = native_bluez_backend(link.client)
 
-        async def write_bluez(outbound: bytes) -> None:
+        async def write_native(outbound: bytes) -> None:
             assert backend is not None
-            await _write_bluez(link, backend, outbound, admit, on_submit)
+            await write_bluez_with_admission(
+                link.client, backend, link.tx, outbound, response=link.response,
+                admit=admit, on_submit=on_submit,
+                connection_error="jd_jingzao_notify",
+            )
 
         require_subscription()
         try:
@@ -312,7 +269,7 @@ class JingzaoController(KeesonController):
                 track_command_write=not cleanup,
                 settle_write=True,
                 write_timeout=_IO_TIMEOUT,
-                write_operation=write_bluez if backend is not None else None,
+                write_operation=write_native if backend is not None else None,
             )
         except _WriteEnded:
             if caller_is_cancelling():

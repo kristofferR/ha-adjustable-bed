@@ -75,6 +75,7 @@ from .command_target import (
 )
 from .const import (
     BED_TYPE_ASKONA,
+    BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_KEESON,
@@ -2708,6 +2709,8 @@ def _with_bed_defaults(
 ) -> AlarmRequest:
     """Fill in the bed's own default for each choice the caller left out."""
     defaults: dict[str, object] = {}
+    if capability.default_massage_intensity is not None and "massage_intensity" not in given:
+        defaults["massage_intensity"] = capability.default_massage_intensity
     # A mattress topper alarm has no wake action, so none is filled in for it.
     bed_alarm = "mattress_side" not in given
     for name, choices in (
@@ -2788,6 +2791,13 @@ async def handle_set_alarm(call: ServiceCall) -> None:
         return
 
     selection = _Selection.capture(targets, primary_feature="alarm")
+    # A118 uses intensity alone. Even an explicit false would conflict with an
+    # intensity supplied to this call. Reject it before preparing any target.
+    if ATTR_MASSAGE in call.data:
+        for group in selection.children:
+            for child in group:
+                if child.bed_type == BED_TYPE_COMFORTBASE_A118:
+                    raise invalid("alarm_option_not_supported", device_name=child.name, option=ATTR_MASSAGE)
     # Each physical side's scheduling, from the capability preflight checked.
     plans: dict[int, AlarmCapability] = {}
 

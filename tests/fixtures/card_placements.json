@@ -4795,6 +4795,12 @@
  "number:cheerssleep_sonic_level": {
   "card_section": "massage"
  },
+ "number:comfortbase_a118_intensity": {
+  "card_section": "massage"
+ },
+ "number:comfortbase_a118_wave": {
+  "card_section": "massage"
+ },
  "number:comfortfurniture_intensity_level": {
   "card_section": "massage"
  },

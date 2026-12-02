@@ -43,8 +43,13 @@ if TYPE_CHECKING:
 class Link:
     client: BleakClient
     write: BleakGATTCharacteristic
-    notify: BleakGATTCharacteristic
+    notify: BleakGATTCharacteristic | None
     response: bool
+
+
+@dataclass(slots=True)
+class PresetLatch:
+    word: int | None = None
 
 
 def _action(control: str) -> MotorCommandCallable:
@@ -64,14 +69,16 @@ def _select(key: str) -> Callable[[BedController, str], Awaitable[None]]:
 class HestiaController(ProfileExecution[KeesonProfile], BedController):
     """Use exact discovered roles, immutable buffers and cancellation-safe release."""
 
+    _choice_defaults: Mapping[str, str] = app.DEFAULTS
+
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
         self.profile = app.PROFILE
         self._link: Link | None = None
         self._subscription: object | None = None
         self._retired = False
-        self._choices = dict(app.DEFAULTS)
-        self._last_preset: int | None = None
+        self._choices = dict(self._choice_defaults)
+        self._preset_latch = PresetLatch()
         self._preset_may_run = False
         self._lamp: bool | None = None
 
@@ -141,16 +148,16 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link = self._live()
-        if self._subscription is not None:
+        if self._subscription is not None or (notify := link.notify) is None:
             return
         token = self._subscription = object()
 
         def receive(_sender: BleakGATTCharacteristic, data: bytearray) -> None:
             if data and self._subscription is token and self._current(link):
-                self.forward_raw_notification(link.notify.uuid, bytes(data))
+                self.forward_raw_notification(notify.uuid, bytes(data))
 
         try:
-            await link.client.start_notify(link.notify, receive)
+            await link.client.start_notify(notify, receive)
             self._live(link)
         except BaseException:
             if self._subscription is token:
@@ -161,18 +168,21 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
     async def stop_notify(self) -> None:
         link, subscribed = self._link, self._subscription is not None
         self._subscription = None
-        if subscribed and link is not None and self._current(link):
+        if subscribed and link is not None and link.notify is not None and self._current(link):
             await link.client.stop_notify(link.notify)
 
     def on_disconnect(self) -> None:
         self._link = None
         self._subscription = None
-        self._last_preset = None
+        self._reset_preset()
         self._preset_may_run = False
         self._lamp = None
         self.forward_controller_state_updates(
             UNDER_BED_LIGHTS_ON(None), MASSAGE(None), ALARM(None), MASSAGE_TIMER_MINUTES(None)
         )
+
+    def _reset_preset(self) -> None:
+        self._preset_latch.word = None
 
     async def _send(
         self,
@@ -227,7 +237,11 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
                 await cancellable(asyncio.sleep(repeat_delay_ms / 1000), cancel)
 
     async def _keys(
-        self, *words: int, on_start: Callable[[], None] | None = None, link: Link | None = None
+        self,
+        *words: int,
+        on_start: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
+        link: Link | None = None,
     ) -> None:
         link, cancel = self._live(link), self._coordinator.cancel_command
         remaining = len(words)
@@ -235,6 +249,8 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
         def written() -> None:
             nonlocal remaining
             remaining -= 1
+            if on_write is not None:
+                on_write()
 
         try:
             for word in words:
@@ -263,13 +279,17 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
         await settled(cleanup())
 
     @property
+    def _axes(self) -> Mapping[str, tuple[int, int]]:
+        return app.AXES
+
+    @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(f"{axis}_{direction}" for axis in app.AXES for direction in ("up", "down"))
+        return tuple(f"{axis}_{direction}" for axis in self._axes for direction in ("up", "down"))
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         axis, direction = control.rsplit("_", 1)
-        word = app.AXES[axis][direction == "down"]
+        word = self._axes[axis][direction == "down"]
         link, cancel = self._live(), self._coordinator.cancel_command
         deadline = asyncio.get_running_loop().time() + self.leased_hold_ms(duration_ms) / 1000
         try:
@@ -303,7 +323,7 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
                     f"{axis}_up", f"{axis}_down", stop_scope="side", press_hold_ms=None
                 ),
             )
-            for axis in app.AXES
+            for axis in self._axes
         )
 
     async def move_head_up(self) -> None:
@@ -328,7 +348,7 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
         preset = self._preset_may_run
         await self._release(link, preset=preset)
         if preset:
-            self._last_preset = None
+            self._preset_latch.word = None
             self._preset_may_run = False
 
     move_head_stop = stop_all
@@ -337,20 +357,20 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
     move_feet_stop = stop_all
 
     async def _preset(self, word: int) -> None:
-        if self._last_preset == word:
+        if self._preset_latch.word == word:
             await self.cancel_preset()
             return
 
         def started() -> None:
-            self._last_preset = None
+            self._preset_latch.word = None
             self._preset_may_run = True
 
         await self._keys(word, on_start=started)
-        self._last_preset = word
+        self._preset_latch.word = word
 
     async def cancel_preset(self) -> None:
         await self._release(self._live(), preset=True)
-        self._last_preset = None
+        self._preset_latch.word = None
         self._preset_may_run = False
 
     async def preset_flat(self) -> None:
@@ -525,10 +545,10 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
         return dict(self._choices)
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
-        choices = dict(app.DEFAULTS)
+        choices = dict(self._choice_defaults)
         for key, value in state.items():
             allowed = ("on", "off") if key == "enhancement" else app.CHOICES.get(key, ())
-            if not isinstance(value, str) or value not in allowed:
+            if key not in choices or not isinstance(value, str) or value not in allowed:
                 raise ValueError("Invalid Hestia saved choice")
             choices[key] = value
         self._choices = choices
@@ -560,7 +580,11 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)
         link, cancel = self._live(), self._coordinator.cancel_command
-        frame = app.alarm(
+        with self.sent_state(ALARM(alarm.enabled), is_current=lambda: self._current(link)):
+            await self._send(link, self._alarm_frame(alarm), cancel)
+
+    def _alarm_frame(self, alarm: AlarmRequest) -> bytes:
+        return app.alarm(
             dt_util.now(),
             time(alarm.hour, alarm.minute) if alarm.enabled else None,
             enhancement=alarm.massage,
@@ -569,8 +593,6 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
             timer=alarm.massage_duration or int(self._choices["timer"]),
             memory=alarm.wake_action,
         )
-        with self.sent_state(ALARM(alarm.enabled), is_current=lambda: self._current(link)):
-            await self._send(link, frame, cancel)
 
     async def _native_alarm(self, enabled: bool) -> None:
         await self.configure_alarm(
@@ -579,7 +601,7 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
                 hour=int(self._choices["hour"]),
                 minute=int(self._choices["minute"]),
                 wake_action=self._choices["memory"],
-                massage=self._choices["enhancement"] == "on",
+                massage=self._choices.get("enhancement") == "on",
                 massage_intensity=int(self._choices["intensity"]),
                 massage_duration=int(self._choices["timer"]),
                 reference_time=dt_util.now(),
