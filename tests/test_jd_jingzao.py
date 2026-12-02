@@ -17,7 +17,12 @@ from custom_components.adjustable_bed import _async_setup_paired_entry, config_f
 from custom_components.adjustable_bed.app_profiles import per_side_profile, profile_settings
 from custom_components.adjustable_bed.beds.keeson.jd_jingzao import JingzaoController, select_link
 from custom_components.adjustable_bed.bluetooth_freshness import FreshnessStatus
-from custom_components.adjustable_bed.command_scheduler import HoldLease
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandKind,
+    HoldLease,
+)
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
@@ -600,6 +605,36 @@ async def test_bluez_preserves_genuine_errors_on_the_original_link(bluez_transpo
     with virtual_clock(), pytest.raises(BleakDBusError, match="mock GATT rejection"):
         await controller.hold_control("head_up", 25)
     assert frames == [MOVES["move_head_up"], STOP]
+
+
+async def test_bluez_bus_loss_keeps_jingzao_error_and_skipped_frame(bluez_transport):
+    client, tx, _ = receiver()
+    coordinator, controller = controller_for(client)
+    frame = bytes.fromhex(PRESETS["preset_flat"])
+
+    async def call(message):
+        assert bytes(message.body[0]) == frame
+        client._backend._bus = None
+        return bluez_transport.busy
+
+    write = AsyncMock(side_effect=call)
+    bluez_transport.attach(client, tx, write)
+    await subscribe(coordinator, controller)
+    context = CommandContext(
+        scheduler_token=object(), cancel_event=coordinator.cancel_command,
+        admitted_stop_epoch=0, intent_id="preset", kind=CommandKind.COMMAND,
+        group_id=None, resources=frozenset({"*"}),
+    )
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        with virtual_clock(), pytest.raises(BedNotConnectedError) as error:
+            await controller.write_command(frame)
+        assert error.value.translation_key == "jd_jingzao_notify"
+        assert (context.frames_written, context.frames_skipped) == (0, 1)
+        write.assert_awaited_once()
+        client.write_gatt_char.assert_not_awaited()
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
 
 
 async def test_bluez_retries_an_eligible_busy_write_and_its_release(bluez_transport):
