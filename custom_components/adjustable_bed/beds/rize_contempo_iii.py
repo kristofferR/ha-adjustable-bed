@@ -1,0 +1,499 @@
+"""Rize Contempo III commands bound to a qualified Okin 5A session."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final, cast
+
+from homeassistant.components import bluetooth
+
+from ..bluetooth_freshness import has_fresh_complete_local_name_matching
+from ..card import CARD_HIDDEN, CARD_LIGHTING, CARD_UTILITY
+from ..codec.okin_5a import TRANSPORTS
+from ..command_scheduler import (
+    capture_caller_cancellation,
+    current_command_context,
+    note_frame_skipped,
+)
+from ..const import CONF_RIZE_CONTEMPO_III_RECEIVER
+from ..errors import BedNotConnectedError, invalid
+from ..execution import HOLD_CEILING_MS
+from ..profiles import rize_contempo_iii as profile
+from ..profiles.okin_5a import Action
+from .base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
+from .bluez_write import native_bluez_backend, write_bluez_with_admission
+from .catalog_buttons import EXTRA_KEY, Kind, catalog_button, massage_button, save_button, save_name
+from .entity_specs import (
+    ControllerButtonSpec,
+    ControllerHoldSpec,
+    ControllerMotorHoldSpec,
+    MotorControlSpec,
+)
+from .okin_7byte import Okin7ByteController
+
+if TYPE_CHECKING:
+    from bleak import BleakClient
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+    from homeassistant.core import HomeAssistant
+
+    from ..coordinator import AdjustableBedCoordinator
+    from .builder import BuildContext
+    from .lifecycle import ControllerSession
+
+PROFILE: Final = profile.RIZE_CONTEMPO_III
+_RECEIVER_ERROR: Final = "rize_contempo_iii_receiver"
+_RELEASE_KEY: Final = "release_held_control"
+_WRITE_TIMEOUT: Final = 1.0
+_CARD_LONG_PRESS_MS: Final = 500
+
+
+def _matches_name(raw: bytes) -> bool:
+    try:
+        return profile.NAME_FRAGMENT in raw.decode()
+    except UnicodeDecodeError:
+        return False
+
+
+def require_receiver(hass: HomeAssistant, address: str) -> None:
+    """Require the selected address's most recent packet to carry an iFlex name."""
+    sightings = [
+        info
+        for connectable in (True, False)
+        if (info := bluetooth.async_last_service_info(hass, address, connectable=connectable))
+        is not None
+        and info.address.upper() == address.upper()
+    ]
+    if not sightings or not has_fresh_complete_local_name_matching(
+        max(sightings, key=lambda info: info.time), _matches_name
+    ):
+        raise BedNotConnectedError(_RECEIVER_ERROR)
+
+
+def select_write_role(client: BleakClient, address: str) -> BleakGATTCharacteristic:
+    """Resolve the single writable RX instance from this client's Nordic UART service."""
+    if not client.is_connected or client.address.upper() != address.upper():
+        raise BedNotConnectedError(_RECEIVER_ERROR)
+    # This backend can queue and retry behind its own ATT lock after our
+    # admission callback. Qualify only paths where Rize's hold remains bounded.
+    try:
+        from habluetooth.client_mgmt import HaMgmtClient
+    except ImportError:
+        pass  # Older HA Bluetooth versions do not have this backend.
+    else:
+        if isinstance(getattr(client, "_backend", None), HaMgmtClient):
+            raise BedNotConnectedError("rize_contempo_iii_native_backend")
+    transport = TRANSPORTS[PROFILE.transport]
+    table = client.services
+    services = [service for service in table if service.uuid.lower() == transport.service_uuid]
+    if len(services) != 1:
+        raise BedNotConnectedError(_RECEIVER_ERROR)
+    chars = [
+        char for char in services[0].characteristics if char.uuid.lower() == transport.write_uuid
+    ]
+    if (
+        len(chars) != 1
+        or not {"write", "write-without-response"}.intersection(chars[0].properties)
+        or table.get_characteristic(chars[0].handle) is not chars[0]
+    ):
+        raise BedNotConnectedError(_RECEIVER_ERROR)
+    return chars[0]
+
+
+@dataclass(frozen=True, slots=True)
+class _Link:
+    client: BleakClient
+    write: BleakGATTCharacteristic
+    is_current: Callable[[], bool]
+
+
+class _WriteEnded(Exception):
+    """A command reached the writer after its admission ended."""
+
+
+def _press(action: Action):
+    async def press(controller: BedController) -> None:
+        await require_controller(controller, RizeContempoIIIController)._send(action)
+
+    return press
+
+
+class RizeContempoIIIController(Okin7ByteController):
+    """Share Okin controls while keeping this app's writes and timing separate."""
+
+    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+        super().__init__(coordinator, profile=PROFILE)
+        self._link: _Link | None = None
+        self._active = False
+
+    @property
+    def supports_single_address_pairing(self) -> bool:
+        return False
+
+    @property
+    def commands_share_timer(self) -> bool:
+        return True
+
+    @property
+    def requires_linked_live_readiness(self) -> bool:
+        return True
+
+    @property
+    def paired_abort_requires_registered_stop(self) -> bool:
+        # A failed group ends its refreshes. Explicit Stop is a separate action.
+        return True
+
+    @property
+    def reconnect_for_explicit_stop(self) -> bool:
+        return not CONTROLLER_GESTURE_RELEASE.get()
+
+    @property
+    def restore_notifications_after_cancel(self) -> bool:
+        return False
+
+    @property
+    def supports_massage(self) -> bool:
+        return True
+
+    @property
+    def auto_enable_massage(self) -> bool:
+        return True
+
+    @property
+    def supports_massage_toggle_control(self) -> bool:
+        return False
+
+    @property
+    def supports_head_massage_toggle_control(self) -> bool:
+        return False
+
+    @property
+    def supports_foot_massage_toggle_control(self) -> bool:
+        return False
+
+    @property
+    def supports_massage_mode_step_control(self) -> bool:
+        return False
+
+    @property
+    def supports_discrete_light_control(self) -> bool:
+        return False
+
+    @property
+    def supports_light_toggle_control(self) -> bool:
+        return True
+
+    @property
+    def exposes_assumed_toggle_light(self) -> bool:
+        return False
+
+    def _live(self, expected: _Link | None = None) -> _Link:
+        link = self._link
+        if (
+            link is None
+            or (expected is not None and link is not expected)
+            or self._coordinator.controller is not self
+            or not link.is_current()
+        ):
+            raise BedNotConnectedError()
+        return link
+
+    async def async_validate_linked_readiness(self) -> None:
+        self._live()
+        if not self._active:
+            raise BedNotConnectedError()
+
+    async def async_on_connect(self, session: ControllerSession) -> None:
+        self.on_disconnect()
+        client = session.client
+        if client is None or not session.is_current():
+            raise BedNotConnectedError()
+        require_receiver(session.hass, session.address)
+        write = select_write_role(client, session.address)
+        self._link = _Link(client, write, session.is_current)
+        await self.async_resume_session()
+
+    async def async_resume_session(self) -> None:
+        if self._active:
+            return
+        link = self._live()
+        await self._write_frame(link, PROFILE.wake[0], asyncio.Event(), session_frame=True)
+        self._live(link)
+        self._active = True
+
+    async def async_prepare_disconnect(self, client: BleakClient) -> None:
+        if self._active and (link := self._link) is not None and link.client is client:
+            self._active = False
+            await self._write_frame(link, profile.TEARDOWN, asyncio.Event(), session_frame=True)
+
+    def on_disconnect(self) -> None:
+        self._link = None
+        self._active = False
+
+    async def _write_frame(
+        self,
+        link: _Link,
+        frame: bytes,
+        cancel: asyncio.Event,
+        *,
+        deadline: float | None = None,
+        on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
+        session_frame: bool = False,
+    ) -> None:
+        context = current_command_context()
+        if context is not None and context.cancel_event is not cancel:
+            context = None
+        caller_is_cancelling = capture_caller_cancellation()
+
+        def admit() -> None:
+            if session_frame and caller_is_cancelling():
+                raise asyncio.CancelledError
+            self._live(link)
+            if not session_frame and not self._active:
+                raise BedNotConnectedError()
+            now = asyncio.get_running_loop().time()
+            if (
+                cancel.is_set()
+                or caller_is_cancelling()
+                or (deadline is not None and now >= deadline)
+                or (
+                    context is not None
+                    and (
+                        (context.hold_deadline is not None and now >= context.hold_deadline)
+                        or (
+                            context.caller_is_cancelling is not None
+                            and context.caller_is_cancelling()
+                        )
+                    )
+                )
+            ):
+                note_frame_skipped()
+                raise _WriteEnded
+
+        def submit() -> None:
+            admit()
+            if on_submit is not None:
+                on_submit()
+
+        response = "write" in link.write.properties
+        backend = native_bluez_backend(link.client)
+
+        async def guarded_write(outbound: bytes) -> None:
+            assert backend is not None
+            try:
+                await write_bluez_with_admission(
+                    link.client,
+                    backend,
+                    link.write,
+                    outbound,
+                    response=response,
+                    admit=admit,
+                    on_submit=on_submit,
+                )
+            except BedNotConnectedError:
+                if session_frame and caller_is_cancelling():
+                    raise asyncio.CancelledError from None
+                raise
+
+        await self._write_gatt_with_retry(
+            link.write.uuid,
+            frame,
+            cancel_event=cancel,
+            expected_client=link.client,
+            characteristic=link.write,
+            response=response,
+            on_submit=submit if backend is None else None,
+            write_operation=guarded_write if backend is not None else None,
+            settle_write=True,
+            write_timeout=_WRITE_TIMEOUT,
+            track_command_write=not session_frame,
+            on_write=on_write,
+        )
+
+    async def write_command(
+        self,
+        command: bytes,
+        repeat_count: int = 1,
+        repeat_delay_ms: int = 100,
+        cancel_event: asyncio.Event | None = None,
+        *,
+        on_write: Callable[[], None] | None = None,
+    ) -> None:
+        """Each discrete Rize action is exactly one write."""
+        if repeat_count != 1:
+            raise ValueError("Rize Contempo III discrete actions do not repeat")
+        try:
+            await self._write_frame(
+                self._live(),
+                command,
+                cancel_event if cancel_event is not None else self._coordinator.cancel_command,
+                on_write=on_write,
+            )
+        except _WriteEnded:
+            return
+
+    async def _send_stop(self) -> None:
+        if not CONTROLLER_GESTURE_RELEASE.get():
+            await super()._send_stop()
+
+    async def _recall(self, action: Action) -> None:
+        await self._send(action)
+
+    async def _move(self, action: Action) -> None:
+        duration = min(HOLD_CEILING_MS, self._coordinator.motor_pulse_count * profile.REFRESH_MS)
+        await self.hold_control(action, duration)
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        return tuple(sorted(profile.HOLDS))
+
+    def validate_hold_control(self, control: str, duration_ms: int) -> None:
+        if control not in profile.HOLDS:
+            raise invalid("rize_contempo_iii_hold_control")
+        if type(duration_ms) is not int or not 1 <= duration_ms <= HOLD_CEILING_MS:
+            raise invalid("rize_contempo_iii_hold_duration", limit=HOLD_CEILING_MS)
+
+    def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
+        self.validate_hold_control(f"{motor}_{direction}", duration_ms)
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        self.validate_hold_control(control, duration_ms)
+        frame = PROFILE.frame(cast(Action, control))
+        link, cancel = self._live(), self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        hold_ms = self.leased_hold_ms(duration_ms)
+        end = loop.time() + hold_ms / 1000
+        interval = profile.REFRESH_MS / 1000
+        last_submission = loop.time()
+
+        def submitted() -> None:
+            nonlocal last_submission
+            last_submission = loop.time()
+
+        try:
+            for _ in range((hold_ms + profile.REFRESH_MS - 1) // profile.REFRESH_MS):
+                if loop.time() >= end or cancel.is_set():
+                    break
+                await self._write_frame(
+                    link, frame, cancel, deadline=end, on_submit=submitted,
+                )
+                try:
+                    async with asyncio.timeout_at(min(end, last_submission + interval)):
+                        await cancel.wait()
+                except TimeoutError:
+                    pass
+        except _WriteEnded:
+            pass
+        # Finger-up, timeout and cancellation end refresh without a motor frame.
+
+    @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        return tuple(
+            MotorControlSpec(
+                key=axis,
+                translation_key=axis,
+                open_fn=lambda c, a=axis: require_controller(c, RizeContempoIIIController)._move(
+                    cast(Action, f"{a}_up"),
+                ),
+                close_fn=lambda c, a=axis: require_controller(c, RizeContempoIIIController)._move(
+                    cast(Action, f"{a}_down"),
+                ),
+                stop_fn=lambda c: c.stop_all(),
+                timed_move_fn=lambda c, up, ms, a=axis: c.hold_control(
+                    f"{a}_{'up' if up else 'down'}", ms
+                ),
+                scheduler_resource="*",
+                hold=ControllerMotorHoldSpec(
+                    f"{axis}_up",
+                    f"{axis}_down",
+                    start_delay_ms=_CARD_LONG_PRESS_MS,
+                    release_button_key=_RELEASE_KEY,
+                    stop_scope="side",
+                    press_hold_ms=None,
+                    press_is_native=True,
+                ),
+            )
+            for axis in profile.MOTORS
+        )
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        async def cancel_hold(_: BedController) -> None:
+            pass  # The entity cancels the scheduler admission before any controller call.
+
+        specs = [
+            ControllerButtonSpec(
+                _RELEASE_KEY,
+                "Release held control",
+                cancel_hold,
+                translation_key=_RELEASE_KEY,
+                release_only=True,
+                card=CARD_HIDDEN,
+            ),
+            ControllerButtonSpec(
+                "rize_contempo_iii_light_off",
+                "Turn off under-bed light",
+                _press("light_off"),
+                translation_key="catalog_light",
+                translation_placeholders={"action": "Turn off under-bed light"},
+                card=CARD_LIGHTING,
+            ),
+        ]
+        for action in profile.MAX_ACTIONS:
+            axis, direction, _ = action.split("_")
+            part = "Foot" if axis == "feet" else axis.capitalize()
+            label = f"{part} {direction} to limit"
+            specs.append(
+                ControllerButtonSpec(
+                    f"rize_contempo_iii_{action}",
+                    label,
+                    _press(action),
+                    translation_key=EXTRA_KEY,
+                    translation_placeholders={"action": label},
+                    card=CARD_UTILITY,
+                    invalidates_position=True,
+                    scheduler_resource="*",
+                )
+            )
+        specs.extend(
+            save_button(
+                f"rize_contempo_iii_{action}",
+                save_name(preset),
+                _press(action),
+                enforce_confirmation=True,
+                combine_sides=False,
+                scheduler_resource="configuration",
+            )
+            for action, preset in profile.SAVE_PRESETS.items()
+        )
+        specs.extend(
+            massage_button(f"rize_contempo_iii_{action}", f"Massage wave {index}", _press(action))
+            for index, action in enumerate(profile.WAVES, start=1)
+        )
+        for action, label in (
+            ("massage_up_held", "Hold to increase massage intensity"),
+            ("massage_down_held", "Hold to decrease massage intensity"),
+        ):
+
+            async def hold(controller: BedController, control: str = action) -> None:
+                await controller.hold_control(control, profile.REFRESH_MS)
+
+            spec = catalog_button(
+                f"rize_contempo_iii_{action}",
+                label,
+                hold,
+                kind=Kind.MASSAGE,
+                hold=ControllerHoldSpec(action, release_button_key=_RELEASE_KEY),
+            )
+            assert spec is not None
+            specs.append(spec)
+        return tuple(specs)
+
+
+async def build_controller(ctx: BuildContext) -> RizeContempoIIIController:
+    """An address without its own owner confirmation cannot start this route."""
+    if ctx.data.get(CONF_RIZE_CONTEMPO_III_RECEIVER) != ctx.coordinator.address.upper():
+        raise BedNotConnectedError(_RECEIVER_ERROR)
+    return RizeContempoIIIController(ctx.coordinator)

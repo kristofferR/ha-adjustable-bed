@@ -8,6 +8,7 @@ from ..const import (
     BED_TYPE_OKIN_7BYTE,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_RESIDENT,
+    BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_SHUDA,
     MANUFACTURER_ID_OKIN,
@@ -15,9 +16,11 @@ from ..const import (
     OKIMAT_SERVICE_UUID,
 )
 from ..profiles.customatic_demo import NAME_PREFIX
+from ..profiles.rize_contempo_iii import NAME_FRAGMENT
 from ._hints import SMARTBED, Case, Hint, manufacturer, names, services
 
 HINTS: tuple[Hint, ...] = (
+    names(NAME_FRAGMENT, bed_types={BED_TYPE_RIZE_CONTEMPO_III}, anywhere=True, packet_name_only=True),
     names(*SMARTBED, bed_types={BED_TYPE_EASY_REST}, connectable=True),
     names(NAME_PREFIX.upper(), case=Case.FOLD, bed_types={BED_TYPE_RIZE_REMEDY_II, BED_TYPE_CUSTOMATIC_DEMO}),
     *services(NORDIC_UART_SERVICE_UUID, bed_types={BED_TYPE_SHUDA, BED_TYPE_CALMA}, connectable=True),
