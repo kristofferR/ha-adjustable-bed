@@ -91,10 +91,14 @@ class Okin5ASessionController(Okin7ByteController):
             raise BedNotConnectedError()
         return link
 
+    def _require_command_route(self, link: NusLink) -> None:
+        """Check route-specific admission for an active command."""
+
     async def async_validate_linked_readiness(self) -> None:
-        self._live()
+        link = self._live()
         if not self._active:
             raise BedNotConnectedError()
+        self._require_command_route(link)
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self.on_disconnect()
@@ -174,6 +178,8 @@ class Okin5ASessionController(Okin7ByteController):
             ):
                 note_frame_skipped()
                 raise WriteEnded
+            if not session_frame:
+                self._require_command_route(link)
 
         def submit() -> None:
             admit()
