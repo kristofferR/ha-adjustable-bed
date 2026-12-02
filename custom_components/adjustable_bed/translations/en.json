@@ -1258,6 +1258,7 @@
         "title": "Left side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
+          "dandy_home_confirmed_address": "Stock app compatibility",
           "softide_sensors": "Sleep sensor selection",
           "softide_prepare_massage": "Initialize massage frequency before first use",
           "ergosportive_controls": "Controls available on your bed",
@@ -1361,6 +1362,7 @@
           "sleep_assistant_parameters": "Selected model settings"
         },
         "data_description": {
+          "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
           "sleeptracker_unit_number": "Leave at 0 unless the bed has more than one processor. Then use the number the app shows for this one.",
           "sleeptracker_snapshot_side": "The part of the bed this processor reports on. Leave at Left side for a single bed.",
           "sleeptracker_processor_type": "Leave at 0. Change it only if the app cannot save presets on this bed: types 5, 6 and 7 turn preset saving off here too.",
@@ -1453,6 +1455,7 @@
         "title": "Right side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
+          "dandy_home_confirmed_address": "Stock app compatibility",
           "softide_sensors": "Sleep sensor selection",
           "softide_prepare_massage": "Initialize massage frequency before first use",
           "ergosportive_controls": "Controls available on your bed",
@@ -1556,6 +1559,7 @@
           "sleep_assistant_parameters": "Selected model settings"
         },
         "data_description": {
+          "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
           "sleeptracker_unit_number": "Leave at 0 unless the bed has more than one processor. Then use the number the app shows for this one.",
           "sleeptracker_snapshot_side": "The part of the bed this processor reports on. Leave at Left side for a single bed.",
           "sleeptracker_processor_type": "Leave at 0. Change it only if the app cannot save presets on this bed: types 5, 6 and 7 turn preset saving off here too.",
