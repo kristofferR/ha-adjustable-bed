@@ -182,6 +182,9 @@ async def test_admission_uses_only_fresh_proxy_table(
     sighting = scanner_device(info)
     for client in (old, fresh):
         client._backend = Mock(spec=ESPHomeClient)
+        client._backend._client = Mock()
+        client._backend._address_as_int = int(ADDRESS.replace(":", ""), 16)
+        client._backend._source = "proxy"
         client._backend._feature_flags = BluetoothProxyFeature.REMOTE_CACHING
         if outcome != "host_cache_only":
             client._backend._feature_flags |= BluetoothProxyFeature.CACHE_CLEARING

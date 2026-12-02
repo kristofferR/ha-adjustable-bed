@@ -10,6 +10,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_STAR_ELEVATE,
 )
 from custom_components.adjustable_bed.profiles import okin_5a as okin_5a_profiles
+from custom_components.adjustable_bed.profiles import rize_aviada as aviada
 from custom_components.adjustable_bed.profiles import rize_contempo_iii as rize
 from custom_components.adjustable_bed.profiles import sealy
 from custom_components.adjustable_bed.profiles.ifit import IFIT
@@ -377,3 +378,28 @@ BLOCKS += [
     (GUIDE, "jerome-c3-commands", lambda: _render_iflex_commands(JEROME_C3)),
     (GUIDE, "power-bob-ultra-commands", lambda: _render_iflex_commands(POWER_BOB_ULTRA)),
 ]
+
+
+
+def render_rize_aviada_commands() -> str:
+    profile = aviada.RIZE_AVIADA
+    rows = [
+        (
+            action.replace("_", " ").capitalize(),
+            _hex(frame),
+            "Once per lift hold" if action in aviada.LIFT
+            else f"Once on tap, or every {aviada.MASSAGE_REFRESH_MS} ms while held"
+            if action in aviada.MASSAGE_HOLDS
+            else "Once",
+        )
+        for action, frame in profile.frames.items()
+    ]
+    rows.extend((
+        ("Massage intensity release", _hex(aviada.MASSAGE_RELEASE), "Before a tap or after a hold"),
+        ("Session open", _hex(profile.wake[0]), "On the qualified live link"),
+        ("Session close", _hex(aviada.SESSION_CLOSE), "Before intentional disconnect"),
+    ))
+    return _block(_table(("Control", "Bytes", "Timing"), rows))
+
+
+BLOCKS += [(GUIDE, "rize-aviada-commands", render_rize_aviada_commands)]

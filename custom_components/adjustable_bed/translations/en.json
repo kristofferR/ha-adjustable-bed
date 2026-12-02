@@ -460,6 +460,16 @@
           "name": "Name for the combined bed"
         }
       },
+      "rize_aviada_confirm": {
+        "title": "Confirm your Rize Aviada receiver",
+        "description": "Confirm that **Rize Aviada 2.5** already controls your bed at Bluetooth address `{address}`. This setup is for one physical receiver. Close the app after checking the address so Home Assistant can connect.",
+        "data": {"confirm": "I confirmed this address in the Rize Aviada 2.5 app"}
+      },
+      "retry_rize_aviada_receiver": {
+        "title": "Verify your Rize Aviada receiver",
+        "description": "Home Assistant needs a recent raw Bluetooth advertisement for **{name}** and a compatible connection with a Nordic UART control channel. Wake the bed and try again. Select an adapter or proxy that reports raw advertisements if needed.\n\n{capabilities}",
+        "data": {"action": "What would you like to do?"}
+      },
       "rize_contempo_iii_confirm": {
         "title": "Confirm your Rize Contempo III receiver",
         "description": "Confirm that the **Rize Contempo III** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
@@ -1056,6 +1066,7 @@
       "a136_receiver": "Home Assistant could not verify the selected Adjustable bed 8.0 receiver.",
       "hilding_anders_receiver": "Home Assistant could not verify the selected HILDING ANDERS receiver.",
       "mattress1st_receiver": "Home Assistant could not verify the selected Mattress1st receiver.",
+      "rize_aviada_receiver": "Home Assistant could not verify the selected Rize Aviada receiver.",
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
       "m_firm_900_receiver": "Home Assistant could not verify the selected M-Firm 900 receiver.",
       "rize_clarity_ii_receiver": "Home Assistant could not verify the selected Rize Clarity II receiver.",
@@ -1079,6 +1090,7 @@
     "error": {
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
       "richmat_easy_rest_product": "Choose the A8RM receiver.",
+      "rize_aviada_confirm": "Confirm that Rize Aviada 2.5 controls the receiver at this address.",
       "rize_contempo_iii_confirm": "Confirm that this is the address of the receiver you control with the Rize Contempo III app.",
       "m_firm_900_confirm": "Confirm that this is the address of the receiver you control with the M-Firm 900 app.",
       "rize_clarity_ii_confirm": "Confirm that this is the address of the receiver you control with the Rize Clarity II app.",
@@ -14043,6 +14055,10 @@
     "hilding_anders_receiver": {"message": "Home Assistant needs the selected HILDING ANDERS Bluetooth address and one matching control characteristic with a single supported write mode. Close the phone app and check the receiver again."},
     "hilding_anders_response_backend": {"message": "This HILDING ANDERS receiver requires a write mode that the selected Bluetooth route cannot use to verify release. Choose a direct Bluetooth adapter using BlueZ in Bluetooth settings."},
     "hilding_anders_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
+    "rize_aviada_backend": {"message": "This Bluetooth connection cannot safely submit Rize Aviada controls. Select a compatible adapter or ESPHome Bluetooth proxy."},
+    "rize_aviada_receiver": {"message": "Home Assistant could not verify the selected address, recent Nordic UART advertisement and Bluetooth control channel for the Rize Aviada receiver."},
+    "rize_aviada_hold_control": {"message": "Choose a head, foot or massage intensity hold."},
+    "rize_aviada_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
     "rize_contempo_iii_native_backend": {
       "message": "Rize Contempo III cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },

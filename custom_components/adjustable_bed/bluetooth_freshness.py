@@ -36,6 +36,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant, callback
@@ -177,9 +178,9 @@ def _fresh_raw_packet(raw: bytes | None, seen_at: Any, rssi: int) -> bytes | Non
     if not isinstance(raw, bytes):
         return None
     age = _coerce_age(seen_at)
-    if age is None or age > MAX_ADVERTISEMENT_AGE_SECONDS or rssi <= RSSI_INVALIDATED:
+    if age is None or age > MAX_ADVERTISEMENT_AGE_SECONDS:
         return None
-    return raw
+    return raw if rssi > RSSI_INVALIDATED else None
 
 
 def fresh_raw_advertisement_from_source(
@@ -192,9 +193,8 @@ def fresh_raw_advertisement_from_source(
     if scanner is None or scanner.source != source or not scanner.connectable:
         return None
     snapshot = scanner.serialize_discovered_devices()
-    address = address.upper()
     found = snapshot.discovered_device_advertisement_datas.get(address)
-    if found is None or found[0].address.upper() != address:
+    if found is None or found[0].address.casefold() != address.casefold():
         return None
     return _fresh_raw_packet(
         snapshot.discovered_device_raw.get(address),
@@ -207,7 +207,7 @@ def has_fresh_complete_local_name_from_source(
     hass: HomeAssistant, address: str, source: str | None, name: str,
 ) -> bool:
     """Match an exact Complete Local Name in the selected scanner's raw packet."""
-    raw = fresh_raw_advertisement_from_source(hass, address, source)
+    raw = fresh_raw_advertisement_from_source(hass, address.upper(), source)
     expected = name.encode()
     return raw is not None and raw_has_complete_local_name_matching(raw, lambda value: value == expected)
 
@@ -343,6 +343,26 @@ def _async_gate_raw_scanner(
         source=selected,
         path=async_path_for_source(hass, selected, rssi=packet.rssi),
     ), packet.device
+
+
+def raw_advertises_128bit_service(raw: bytes, service_uuid: str) -> bool:
+    """Match a UUID in an incomplete or complete 128-bit Service UUID AD list."""
+    expected = UUID(service_uuid).bytes[::-1]
+    matched = False
+    offset = 0
+    while offset < len(raw):
+        length = raw[offset]
+        if length == 0:
+            break
+        end = offset + 1 + length
+        if end > len(raw):
+            return False
+        if raw[offset + 1] in (0x06, 0x07):
+            if (length - 1) % 16:
+                return False
+            matched |= any(raw[i:i + 16] == expected for i in range(offset + 2, end, 16))
+        offset = end
+    return matched
 
 
 @callback

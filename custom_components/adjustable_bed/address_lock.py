@@ -62,6 +62,56 @@ class ReentrantAddressLock:
         self._retained_setup_client: BleakClient | None = None
         self._retained_setup_requires_native_teardown = False
         self._retained_setup_operation: asyncio.Task[None] | None = None
+        self._confirm_proxy_disconnect: Callable[[], Coroutine[object, object, None]] | None = None
+        self._proxy_write_in_flight = False
+
+    @property
+    def proxy_disconnect_pending(self) -> bool:
+        """Whether a proxy may still own a physical link with an unresolved reply."""
+        return self._confirm_proxy_disconnect is not None
+
+    @property
+    def proxy_write_in_flight(self) -> bool:
+        """Whether the owner is still waiting for its write reply."""
+        return self._proxy_write_in_flight
+
+    def reserve_proxy_write(
+        self,
+        confirm: Callable[[], Coroutine[object, object, None]],
+        *,
+        caller: asyncio.Task[object] | None = None,
+    ) -> bool:
+        """Reserve the address before submitting an ESPHome response write."""
+        if (
+            self.proxy_disconnect_pending
+            or (self.locked() and (caller is None or self._owner is not caller))
+            or self.retained_setup_client is not None
+        ):
+            return False
+        self._confirm_proxy_disconnect = confirm
+        self._proxy_write_in_flight = True
+        return True
+
+    def finish_proxy_write(
+        self, confirm: Callable[[], Coroutine[object, object, None]], *, settled: bool,
+    ) -> None:
+        """Settle only this write's reservation, retaining ambiguous responses."""
+        if self._confirm_proxy_disconnect is not confirm:
+            return
+        self._proxy_write_in_flight = False
+        if settled:
+            self._confirm_proxy_disconnect = None
+
+    async def async_confirm_proxy_disconnect(self) -> None:
+        """Release the fence only when the captured disconnect completes."""
+        await self._acquire(allow_retained=False, allow_proxy_disconnect=True)
+        try:
+            if not self._proxy_write_in_flight and (confirm := self._confirm_proxy_disconnect) is not None:
+                await confirm()
+                if self._confirm_proxy_disconnect is confirm:
+                    self._confirm_proxy_disconnect = None
+        finally:
+            self.release()
 
     @property
     def retained_setup_operation(self) -> asyncio.Task[None] | None:
@@ -170,16 +220,21 @@ class ReentrantAddressLock:
         """Acquire the lock, or re-enter it when this task already owns it."""
         await self._acquire(allow_retained=False)
 
-    async def _acquire(self, *, allow_retained: bool) -> None:
+    async def _acquire(self, *, allow_retained: bool, allow_proxy_disconnect: bool = False) -> None:
         task = asyncio.current_task()
         if self._retained_setup_operation is not None and self._retained_setup_operation is not task:
             raise ConnectionError("A native setup operation still owns this address")
         if self._owner is not None and self._owner is task:
+            if self.proxy_disconnect_pending and not allow_proxy_disconnect:
+                raise ConnectionError("The Bluetooth proxy has not confirmed disconnection")
             if not allow_retained and self.retained_setup_client is not None:
                 raise ConnectionError("A failed setup connection still owns this address")
             self._depth += 1
             return
         await self._lock.acquire()
+        if self.proxy_disconnect_pending and not allow_proxy_disconnect:
+            self._lock.release()
+            raise ConnectionError("The Bluetooth proxy has not confirmed disconnection")
         if self._retained_setup_operation is not None and self._retained_setup_operation is not task:
             self._lock.release()
             raise ConnectionError("A native setup operation still owns this address")
