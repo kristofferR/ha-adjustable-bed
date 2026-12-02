@@ -141,6 +141,7 @@ from .const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RIZE,
+    BED_TYPE_RIZE_AVIADA,
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
@@ -497,7 +498,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False,
         cancellation_only_stop=True,
     ),
-    **dict.fromkeys(IFLEX_RECEIVER_KEYS, replace(
+    **dict.fromkeys((BED_TYPE_RIZE_AVIADA, *IFLEX_RECEIVER_KEYS), replace(
         _NO_ANGLES_SCOPED,
         owns_device_info_reads=True,
         single_address_native_both=False,
