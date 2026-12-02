@@ -172,6 +172,7 @@ from .const import (
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_REMACRO,
@@ -801,6 +802,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RIZE_CONTEMPO_III: "Rize Contempo III app (iFlex)",
     BED_TYPE_RIZE_CLARITY_II: "Rize Clarity II app (iFlex)",
     BED_TYPE_JEROME_C3: "Jerome's C3 app (iFlex)",
+    BED_TYPE_POWER_BOB_ULTRA: "Power Bob Ultra app (iFlex)",
     BED_TYPE_OKIN_MOTIONBED: "OKIN Motion Bed app",
     BED_TYPE_OKIMATTMOTION: "OkimattMotion app",
     BED_TYPE_COMFORT_ENHANCEMENT3: "Comfort Enhancement 3 / Comfort Plus3 app",
@@ -4025,14 +4027,14 @@ def _detect_bed_type_detailed(
             ],
         )
 
-    # iFlex is shared by Mattress Firm 900 and Rize Contempo III. A matching
-    # packet name offers both choices before the shared Nordic UUID fallback.
-    if first.name(BED_TYPE_RIZE_CONTEMPO_III):
+    # The packet name is shared. Keep the existing default and offer the
+    # explicit app routes before the Nordic UUID fallback.
+    if first.name(BED_TYPE_RIZE_CONTEMPO_III) or first.name(BED_TYPE_POWER_BOB_ULTRA):
         return DetectionResult(
             bed_type=BED_TYPE_OKIN_NORDIC,
             confidence=0.5,
             signals=[*signals, "name:iflex"],
-            ambiguous_types=[BED_TYPE_RIZE_CONTEMPO_III],
+            ambiguous_types=[BED_TYPE_RIZE_CONTEMPO_III, BED_TYPE_POWER_BOB_ULTRA],
         )
     if "iflex" in device_name:
         return DetectionResult(

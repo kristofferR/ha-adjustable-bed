@@ -139,6 +139,7 @@ from .const import (
     BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_RESIDENT,
@@ -4813,6 +4814,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
     )),
     BED_TYPE_RIZE_CLARITY_II: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+            CONF_MOTOR_PULSE_DELAY_MS: 200,
+        },
+    ),
+    BED_TYPE_POWER_BOB_ULTRA: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: True,
