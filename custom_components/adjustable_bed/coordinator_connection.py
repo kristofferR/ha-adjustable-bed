@@ -46,9 +46,11 @@ from .bluetooth_transport import (
     async_connection_paths,
     async_last_advertised_local_name,
     async_path_for_source,
+    async_prepare_fresh_proxy_gatt,
     client_source,
     client_uses_esphome_proxy,
     is_esphome_proxy_path,
+    require_fresh_proxy_reconnect,
 )
 from .bond_verification import BondVerificationStatus
 from .command_scheduler import ALL_COMMAND_RESOURCES, CommandOutcome, command_frames_not_counted
@@ -56,6 +58,7 @@ from .const import (
     ADAPTER_AUTO,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_BEYOSA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_FURNIMOVE,
@@ -100,7 +103,7 @@ from .detection import (
     refine_qrrm_protocol_from_device_info,
 )
 from .diagnostic_payloads import new_connection_attempt_details
-from .errors import BedGattAccessDeniedError
+from .errors import BedGattAccessDeniedError, BedNotConnectedError
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
 from .runtime_data import DomainKey, domain_registry
 from .support_proxy_logs import capture_proxy_logs
@@ -707,23 +710,33 @@ class CoordinatorConnectionMixin:
         self: AdjustableBedCoordinator,
         device: BLEDevice,
         ble_device_callback: Callable[[], BLEDevice] | None,
+        planned_source: str | None = None,
     ) -> None:
         """Refresh services on the proxy before handing its link to a controller."""
         client = self._client
         if client is None or not client.is_connected:
             raise ConnectionError("Bluetooth disconnected before service verification")
         source = client_source(client)
-        path = async_path_for_source(self.hass, source) if source else None
-        if not (client_uses_esphome_proxy(client) or is_esphome_proxy_path(path)):
-            return
-        if not source or not await async_clear_proxy_gatt_cache(
-            client, path, require_device_clear=True,
-        ):
-            raise ConnectionError("Could not refresh the Bluetooth proxy's GATT services")
+        beyosa = self._bed_type == BED_TYPE_BEYOSA
+        path_source = source or (planned_source if beyosa else None)
+        path = async_path_for_source(self.hass, path_source) if path_source else None
+        if beyosa:
+            source = await async_prepare_fresh_proxy_gatt(client, path)
+            if source is None:
+                return
+        else:
+            if not (client_uses_esphome_proxy(client) or is_esphome_proxy_path(path)):
+                return
+            if not source or not await async_clear_proxy_gatt_cache(
+                client, path, require_device_clear=True,
+            ):
+                raise ConnectionError("Could not refresh the Bluetooth proxy's GATT services")
         # The first link never becomes ready. While connecting, its disconnect
         # callback cannot end command leases or start an automatic reconnect.
         await client.disconnect()
         if client.is_connected:
+            if beyosa:
+                raise BedNotConnectedError("fresh_gatt_proxy_cache")
             raise ConnectionError("Could not release the Bluetooth proxy connection")
         self._client = refreshed = await establish_connection(
             BleakClient,
@@ -735,7 +748,9 @@ class CoordinatorConnectionMixin:
             ble_device_callback=ble_device_callback,
             use_services_cache=False,
         )
-        if (
+        if beyosa:
+            require_fresh_proxy_reconnect(refreshed, client, source)
+        elif (
             not refreshed.is_connected
             or client_source(refreshed) != source
             or not client_uses_esphome_proxy(refreshed)
@@ -1241,6 +1256,7 @@ class CoordinatorConnectionMixin:
                     disable_cache = bed_requires_pairing or self._bed_type in (
                         "topcare",
                         BED_TYPE_ATLAS_LIFT,
+                        BED_TYPE_BEYOSA,
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_MPE_V2,
@@ -1278,8 +1294,10 @@ class CoordinatorConnectionMixin:
                                 pair=use_pairing and not pair_after_service_discovery,
                                 use_services_cache=not disable_cache,
                             )
-                        if self._bed_type == BED_TYPE_MPE_V2:
-                            await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
+                        if self._bed_type in (BED_TYPE_BEYOSA, BED_TYPE_MPE_V2):
+                            await self._async_refresh_proxy_gatt_client(
+                                device, ble_device_callback, adapter_result.source,
+                            )
                         attempt_details["link_up"] = True
                         self._start_furnimove_bond_request(device)
                         if self._bed_type == BED_TYPE_VIBRADORM_APP:

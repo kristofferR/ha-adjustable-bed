@@ -33,6 +33,7 @@ from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEYOSA,
     BED_TYPE_BF,
     BED_TYPE_CALMA,
     BED_TYPE_CHERISH,
@@ -137,6 +138,8 @@ from .const import (
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
     BED_TYPE_ZSERIES,
+    CONF_BEYOSA_CONFIRMED_ADDRESS,
+    CONF_BEYOSA_RECEIVER,
     CONF_BLE_DEVICE_NAME,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_HAS_LIGHT,
@@ -383,6 +386,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_SLEEPYS_ELITE_APP: SideProfile("Sleepy's Elite app", frozenset({CONF_HAS_MASSAGE})),
     BED_TYPE_MOTION_BED: SideProfile("Motion Bed"),
     BED_TYPE_ELECTROBED: SideProfile("ELECTROBED"),
+    BED_TYPE_BEYOSA: SideProfile(
+        "Beyosa", frozenset({CONF_BEYOSA_CONFIRMED_ADDRESS, CONF_BEYOSA_RECEIVER})
+    ),
     # The command selector's change sets the app's UI selector.
     BED_TYPE_STARCODE_ABM5_4: SideProfile("AdjustableM5X4", frozenset({CONF_STARCODE_UI_SELECTOR})),
     BED_TYPE_STARCODE_M5X5: SideProfile("AdjustableM5X5"),
