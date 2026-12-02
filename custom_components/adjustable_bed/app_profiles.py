@@ -105,6 +105,7 @@ from .const import (
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_REMACRO,
     BED_TYPE_RESIDENT,
@@ -170,6 +171,7 @@ from .const import (
     CONF_PAIRLINK_PASSWORD_HEX,
     CONF_PAIRLINK_PASSWORD_TEXT,
     CONF_PAIRLINK_ROLE,
+    CONF_POWER_BOB_ULTRA_RECEIVER,
     CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
     CONF_RIZE_CLARITY_II_RECEIVER,
@@ -239,6 +241,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "ifit": SideProfile("iFit"),
     BED_TYPE_RIZE_CONTEMPO_III: SideProfile(
         "Rize Contempo III", frozenset({CONF_RIZE_CONTEMPO_III_RECEIVER}),
+    ),
+    BED_TYPE_POWER_BOB_ULTRA: SideProfile(
+        "Power Bob Ultra", frozenset({CONF_POWER_BOB_ULTRA_RECEIVER}),
     ),
     BED_TYPE_RIZE_CLARITY_II: SideProfile(
         "Rize Clarity II", frozenset({CONF_RIZE_CLARITY_II_RECEIVER}),

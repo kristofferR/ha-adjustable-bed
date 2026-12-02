@@ -14,6 +14,7 @@ from custom_components.adjustable_bed.profiles import rize_contempo_iii as rize
 from custom_components.adjustable_bed.profiles import sealy
 from custom_components.adjustable_bed.profiles.ifit import IFIT
 from custom_components.adjustable_bed.profiles.jerome_c3 import JEROME_C3
+from custom_components.adjustable_bed.profiles.power_bob_ultra import POWER_BOB_ULTRA
 from custom_components.adjustable_bed.profiles.rize_clarity_ii import RIZE_CLARITY_II
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
@@ -214,7 +215,7 @@ def _okin_5a_commands(group: str) -> str:
     profiles = okin_5a_profiles.PROFILES
     missing = set(get_args(okin_5a_profiles.Action)) - {
         action for actions in _OKIN_5A_GROUPS.values() for action in actions
-    } - set(IFIT.frames) - set(rize.RIZE_CONTEMPO_III.frames)
+    } - set(IFIT.frames) - set(rize.RIZE_CONTEMPO_III.frames) - set(POWER_BOB_ULTRA.frames)
     if missing:
         raise ValueError(f"Okin 5A actions without a command table: {sorted(missing)}")
     return _block(
@@ -372,4 +373,5 @@ BLOCKS += [
     (GUIDE, "rize-contempo-iii-commands", lambda: _render_iflex_commands(rize.RIZE_CONTEMPO_III)),
     (GUIDE, "rize-clarity-ii-commands", lambda: _render_iflex_commands(RIZE_CLARITY_II)),
     (GUIDE, "jerome-c3-commands", lambda: _render_iflex_commands(JEROME_C3)),
+    (GUIDE, "power-bob-ultra-commands", lambda: _render_iflex_commands(POWER_BOB_ULTRA)),
 ]

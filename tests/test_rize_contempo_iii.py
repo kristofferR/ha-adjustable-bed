@@ -76,6 +76,7 @@ from tests.test_vibradorm_family_flow import bluetooth_patches
 
 BED = const.BED_TYPE_RIZE_CONTEMPO_III
 CLARITY = const.BED_TYPE_RIZE_CLARITY_II
+POWER_BOB = const.BED_TYPE_POWER_BOB_ULTRA
 JEROME = const.BED_TYPE_JEROME_C3
 IFLEX_APPS = (BED, CLARITY, JEROME)
 RIGHT = "11:22:33:44:55:67"
@@ -109,6 +110,18 @@ def packet(address: str = ADDRESS, name: bytes = b"Bed iFlex 1", *, age: float =
         source="hci0",
         time=advertisement_time_marker() - age,
         raw=bytes((len(name) + 1, 9)) + name,
+    )
+
+
+def scanner_view(*packets):
+    return SimpleNamespace(
+        source=packets[0].source,
+        connectable=True,
+        serialize_discovered_devices=lambda: SimpleNamespace(
+            discovered_device_advertisement_datas={info.address: (info, info) for info in packets},
+            discovered_device_raw={info.address: info.raw for info in packets},
+            discovered_device_timestamps={info.address: info.time for info in packets},
+        ),
     )
 
 
@@ -175,7 +188,7 @@ def test_packet_name_offers_a_choice_without_auto_selecting_rize():
         "wrong_address",
     ],
 )
-@pytest.mark.parametrize("bed_type", IFLEX_APPS)
+@pytest.mark.parametrize("bed_type", (*IFLEX_APPS, POWER_BOB))
 def test_rejects_unqualified_advertisement(hass, case, bed_type):
     info = packet()
     if case == "stale":
@@ -197,15 +210,16 @@ def test_rejects_unqualified_advertisement(hass, case, bed_type):
         info.address = RIGHT
     with (
         patch.object(bluetooth, "async_last_service_info", return_value=info),
+        patch.object(bluetooth, "async_scanner_by_source", return_value=scanner_view(info)),
         pytest.raises(BedNotConnectedError),
     ):
-        require_receiver(hass, ADDRESS, bed_type=bed_type)
+        require_receiver(hass, ADDRESS, bed_type=bed_type, source="hci0")
 
 
 @pytest.mark.parametrize(
     "case", ["missing", "wrong_service", "not_writable", "duplicate", "wrong_address"]
 )
-@pytest.mark.parametrize("bed_type", IFLEX_APPS)
+@pytest.mark.parametrize("bed_type", (*IFLEX_APPS, POWER_BOB))
 def test_write_role_must_be_unique_on_the_selected_address(case, bed_type):
     client = receiver(properties=("read",) if case == "not_writable" else ("write",))
     service = client.services.get_service(NUS.service_uuid)
@@ -237,7 +251,7 @@ async def test_factory_cannot_use_another_receivers_confirmation(hass):
     assert not supports_single_address_pairing(BED)
 
 
-@pytest.mark.parametrize("bed_type", IFLEX_APPS)
+@pytest.mark.parametrize("bed_type", (*IFLEX_APPS, POWER_BOB))
 @pytest.mark.parametrize("receiver_mode", ("writable", "read_only", "native_management"))
 async def test_manual_setup_requires_confirmation_and_a_read_only_probe(
     hass, enable_custom_integrations, receiver_mode, bed_type,
@@ -251,8 +265,27 @@ async def test_manual_setup_requires_confirmation_and_a_read_only_probe(
     manager = hass.config_entries.flow
     with ExitStack() as stack:
         connect = bluetooth_patches(stack, client)
+        info = packet()
+        scanner = scanner_view(info)
+        if bed_type == POWER_BOB:
+            info.source = "AA:BB:CC:DD:EE:FF"  # Scanner returned by bluetooth_patches.
+            scanner.source = info.source
+            client._connected_scanner = scanner
+            stack.enter_context(patch.object(
+                bluetooth, "async_scanner_devices_by_address",
+                return_value=[SimpleNamespace(scanner=scanner)],
+            ))
+
+            async def wait_for_packet(*_args, gate, **_kwargs):
+                return gate()
+
+            stack.enter_context(patch(
+                "custom_components.adjustable_bed.config_flow.async_wait_for_advertisement",
+                side_effect=wait_for_packet,
+            ))
+        stack.enter_context(patch.object(bluetooth, "async_last_service_info", return_value=info))
         stack.enter_context(
-            patch.object(bluetooth, "async_last_service_info", return_value=packet())
+            patch.object(bluetooth, "async_scanner_by_source", return_value=scanner)
         )
         stack.enter_context(
             patch(

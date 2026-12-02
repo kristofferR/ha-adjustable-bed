@@ -942,13 +942,13 @@ def _button_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
         specs = tuple(
             spec
             for spec in controller.controller_button_specs
-            if isinstance(spec, ProductButtonSpec)
+            if isinstance(spec, ProductButtonSpec) and not spec.combined_only
         )
         entities.extend(AdjustableBedProductButton(coordinator, spec) for spec in specs)
         entities.extend(
             ControllerActionButton(coordinator, spec)
             for spec in controller.controller_button_specs
-            if not isinstance(spec, ProductButtonSpec)
+            if not isinstance(spec, ProductButtonSpec) and not spec.combined_only
         )
 
     return entities
