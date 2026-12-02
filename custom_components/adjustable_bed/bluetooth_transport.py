@@ -34,8 +34,10 @@ from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant, callback
 
 from .const import ADAPTER_AUTO
+from .errors import BedNotConnectedError
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
     from bleak.backends.device import BLEDevice
 
 _LOGGER = logging.getLogger(__name__)
@@ -563,6 +565,44 @@ async def async_clear_proxy_gatt_cache(
             route,
         )
     return cleared
+
+
+async def async_prepare_fresh_proxy_gatt(
+    client: BleakClient, path: ConnectionPath | None,
+) -> str | None:
+    """Clear affected ESPHome caches and return the proxy a reconnect must use.
+
+    Callers disable the connector cache on every attempt. ESPHome clients
+    with remote caching may still serve their GATT table with that option off.
+    """
+    backend = client_uses_esphome_proxy(client)
+    if not backend and not is_esphome_proxy_path(path):
+        return None
+
+    from aioesphomeapi.model import BluetoothProxyFeature
+
+    flags = getattr(getattr(client, "_backend", None), "_feature_flags", None)
+    if backend and isinstance(flags, int) and not flags & BluetoothProxyFeature.REMOTE_CACHING:
+        return None
+    source = client_source(client)
+    if source is None or not await async_clear_proxy_gatt_cache(
+        client, path, require_device_clear=True,
+    ):
+        raise BedNotConnectedError("fresh_gatt_proxy_cache")
+    return source
+
+
+def require_fresh_proxy_reconnect(
+    client: BleakClient, previous: BleakClient, source: str,
+) -> None:
+    """Require a different live client through the proxy whose cache was cleared."""
+    if (
+        client is previous
+        or not client.is_connected
+        or client_source(client) != source
+        or not client_uses_esphome_proxy(client)
+    ):
+        raise BedNotConnectedError("fresh_gatt_proxy_cache")
 
 
 # --- User-facing description -------------------------------------------------
