@@ -188,6 +188,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_CLARITY,
     BED_TYPE_CUSTOMATIC_JEROMES,
     BED_TYPE_CUSTOMATIC_REMEDY,
+    BED_TYPE_DANDY_HOME,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
@@ -278,6 +279,7 @@ from .const import (
     CONF_BLE_BOND_MARKER_UNRELIABLE,
     CONF_BLE_DEVICE_NAME,
     CONF_CONNECTION_MODE,
+    CONF_DANDY_HOME_CONFIRMED_ADDRESS,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_DISABLE_DISCOVERY,
     CONF_ERGO_WELLNESS_BED_ID,
@@ -1450,6 +1452,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         # The layout is BedSense's own question.
         BED_TYPE_BEDSENSE,
         # Each app's own answers.
+        BED_TYPE_DANDY_HOME,
         BED_TYPE_LANGJUE,
         BED_TYPE_COMFORT_ENHANCEMENT3,
         BED_TYPE_MOTION_BED,
@@ -2512,6 +2515,7 @@ class CapabilityReport:
     mattresspoint_uart_valid: bool | None = None
     sleeptime_uart_valid: bool | None = None
     calma_uart_valid: bool | None = None
+    dandy_home_writer_valid: bool | None = None
     electrobed_transport_valid: bool | None = None
     ambient_transport_valid: bool | None = None
     vindo_transport_valid: bool | None = None
@@ -2855,7 +2859,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_requires_check(self) -> bool:
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and staged.get(CONF_BED_TYPE) in (
-            BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_ELECTROBED,
+            BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DANDY_HOME, BED_TYPE_DORSAL,
+            BED_TYPE_ELECTROBED,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
             *ORTHO_APP_BED_TYPES,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
@@ -2932,6 +2937,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Import what the staged route's family check reads, off the event loop."""
         if data.get(CONF_BED_TYPE) == BED_TYPE_CALMA:
             await async_import_modules(self.hass, "beds.uart_roles")
+        if data.get(CONF_BED_TYPE) == BED_TYPE_DANDY_HOME:
+            await async_import_modules(self.hass, "beds.dandy_home")
         if data.get(CONF_BED_TYPE) == BED_TYPE_ELECTROBED:
             await async_import_modules(self.hass, "beds.electrobed")
         if data.get(CONF_BED_TYPE) == "flexx_motion":
@@ -6899,7 +6906,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._manual_data = entry_data
             return await self._async_new_bed_settings("verify")
         address = entry_data.get(CONF_ADDRESS)
-        needs_live_check = (
+        dandy_home = entry_data.get(CONF_BED_TYPE) == BED_TYPE_DANDY_HOME
+        if dandy_home:
+            await async_import_modules(self.hass, "profiles.dandy_home")
+            from .profiles.dandy_home import confirmed_address
+
+            if not confirmed_address(address, entry_data.get(CONF_DANDY_HOME_CONFIRMED_ADDRESS)):
+                return self.async_abort(reason="dandy_home_confirmation_required")
+        needs_live_check = dandy_home or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
@@ -6928,11 +6942,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         ):
             return await self._async_create_selected_app_entry(title=title, data=entry_data)
-        if (
-            self._migration is None
-            and not needs_live_check
-            and not self._verification_possible()
-        ) or _skips_setup_connection_probe(entry_data.get(CONF_BED_TYPE)):
+        if not dandy_home and (
+            (self._migration is None and not needs_live_check and not self._verification_possible())
+            or _skips_setup_connection_probe(entry_data.get(CONF_BED_TYPE))
+        ):
             return await self._async_create_selected_app_entry(title=title, data=entry_data)
         self._pending_entry = entry_data
         self._pending_title = title
@@ -7043,6 +7056,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.mattresspoint_uart_valid is False
             or report.sleeptime_uart_valid is False
             or report.calma_uart_valid is False
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DANDY_HOME
+                and report.dandy_home_writer_valid is not True
+            )
             or report.electrobed_transport_valid is False
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AMBIENT
@@ -7314,7 +7331,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                             BED_TYPE_COMFORT_BED, BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE,
-                            BED_TYPE_MOVITA, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
+                            BED_TYPE_DANDY_HOME, BED_TYPE_MOVITA, *ORTHO_APP_BED_TYPES,
+                            BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7340,7 +7358,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.via_proxy = report.actual_path.transport is TransportClass.PROXY
                         if path_reporter is not None:
                             path_reporter(report.actual_path)
-                    if bed_type == BED_TYPE_MOVITA and (
+                    if bed_type in (BED_TYPE_DANDY_HOME, BED_TYPE_MOVITA) and (
                         client_uses_esphome_proxy(client) or is_esphome_proxy_path(report.actual_path)
                     ):
                         # ESPHome can reuse an old table regardless of the
@@ -7409,6 +7427,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if not report.calma_uart_valid:
                                 report.error = str(BedNotConnectedError("calma_gatt"))
                                 return report
+                    if bed_type == BED_TYPE_DANDY_HOME:
+                        await async_import_modules(self.hass, "beds.dandy_home")
+                        from .beds.dandy_home import select_writer
+                        from .errors import BedNotConnectedError
+
+                        if report.connected:
+                            try:
+                                select_writer(client, address)
+                            except BedNotConnectedError as err:
+                                report.dandy_home_writer_valid = False
+                                report.error = str(err)
+                            else:
+                                report.dandy_home_writer_valid = True
+                                report.service_count = len(list(client.services))
+                                report.writable_count = 1
+                        return report
                     if bed_type == BED_TYPE_ERGO_WELLNESS:
                         await async_import_modules(self.hass, "beds.keeson.ergo_wellness")
                         from .beds.keeson.ergo_wellness import async_check_access
@@ -7944,6 +7978,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if report.calma_uart_valid is False:
             return self.async_abort(reason="calma_receiver_mismatch")
 
+        if report.dandy_home_writer_valid is False:
+            return self.async_abort(reason="dandy_home_receiver_mismatch")
+
         if report.electrobed_transport_valid is False:
             return self.async_abort(reason="electrobed_receiver_mismatch")
 
@@ -8036,7 +8073,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOVITA
             and (not report.connected or report.movita_transport_valid is not True)
         )
-        transport_mismatch = ergo_wellness_unverified or movita_unverified or any(valid is False for valid in (
+        dandy_home_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DANDY_HOME
+            and report.dandy_home_writer_valid is not True
+        )
+        transport_mismatch = (
+            ergo_wellness_unverified or movita_unverified or dandy_home_unverified
+        ) or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,
             report.roewa_profile_valid,

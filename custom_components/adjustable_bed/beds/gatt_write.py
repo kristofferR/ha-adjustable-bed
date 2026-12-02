@@ -6,7 +6,8 @@ import asyncio
 import inspect
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
@@ -27,6 +28,28 @@ if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+
+class GattWriteDeadlineExpired(TimeoutError):
+    """An absolute GATT write deadline expired."""
+
+
+@asynccontextmanager
+async def gatt_write_deadline(deadline: float) -> AsyncGenerator[None]:
+    """Identify our deadline expiry without reclassifying backend errors."""
+    timeout = asyncio.timeout_at(deadline)
+    cancellation = None
+    try:
+        async with timeout:
+            try:
+                yield
+            except asyncio.CancelledError as err:
+                cancellation = err
+                raise
+    except TimeoutError as err:
+        if timeout.expired() and cancellation is not None and err.__cause__ is cancellation:
+            raise GattWriteDeadlineExpired() from err
+        raise
 
 
 class GattWriter(ABC):
@@ -112,6 +135,7 @@ class GattWriter(ABC):
         track_command_write: bool = True,
         settle_write: bool = False,
         write_timeout: float | None = None,
+        write_deadline: float | None = None,
         on_submit: Callable[[], None] | None = None,
         on_settled_write_cancel: Callable[[], None] | None = None,
     ) -> None:
@@ -155,6 +179,8 @@ class GattWriter(ABC):
                      cancellation. Lock acquisition stays cancellable.
             write_timeout: Deadline for the backend write itself, including when
                      caller cancellation waits for that submitted write to settle.
+            write_deadline: Absolute event-loop deadline shared with the caller's
+                     lock wait. If both limits are specified, use the earlier one.
             on_submit: Called immediately before invoking the backend write.
             on_settled_write_cancel: Called when the caller is first cancelled
                      during a submitted write, before waiting for it to finish.
@@ -199,16 +225,25 @@ class GattWriter(ABC):
             )
 
         async def send(client: BleakClient, outbound: bytes) -> None:
+            deadline = write_deadline
+            if write_timeout is not None:
+                timeout_at = asyncio.get_running_loop().time() + write_timeout
+                deadline = timeout_at if deadline is None else min(timeout_at, deadline)
             if on_submit is not None:
                 on_submit()
-            if write_timeout is None:
+            if deadline is None:
                 await client.write_gatt_char(
                     characteristic if characteristic is not None else char_uuid,
                     outbound,
                     response=response,
                 )
             else:
-                async with asyncio.timeout(write_timeout):
+                timeout = (
+                    gatt_write_deadline(deadline)
+                    if deadline == write_deadline
+                    else asyncio.timeout_at(deadline)
+                )
+                async with timeout:
                     await client.write_gatt_char(
                         characteristic if characteristic is not None else char_uuid,
                         outbound,

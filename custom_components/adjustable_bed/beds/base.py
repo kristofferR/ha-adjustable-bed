@@ -317,6 +317,11 @@ class BedController(GattWriter):
         """Refresh interval of a merged stream's composed frames."""
         raise NotImplementedError("This controller does not compose concurrent motors")
 
+    @property
+    def stream_deadline(self) -> float | None:
+        """Absolute expiry when the profile limits the whole merged stream."""
+        return None
+
     async def write_stream_tick(self, members: tuple[StreamMember, ...]) -> None:
         """Write one composed refresh carrying every live member."""
         raise NotImplementedError("This controller does not compose concurrent motors")

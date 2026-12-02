@@ -43,6 +43,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_CUSTOMATIC_JEROMES,
     BED_TYPE_CUSTOMATIC_REMEDY,
+    BED_TYPE_DANDY_HOME,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
@@ -390,6 +391,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_ESHINE_OKIN: _NO_ANGLES,
     BED_TYPE_FSM_RELAX: _NO_ANGLES,
     BED_TYPE_CALMA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
+    BED_TYPE_DANDY_HOME: replace(
+        _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False,
+    ),
     BED_TYPE_FURNIMOVE: _NO_ANGLES,
     # Massage adjustments require the timer state received on this connection.
     BED_TYPE_JALON: _NO_ANGLES_SCOPED,

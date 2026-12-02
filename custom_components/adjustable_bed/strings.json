@@ -355,6 +355,7 @@
         "description": "Answer what Home Assistant can't learn from the bed for **{profile}**. Settings the app sets itself, such as its motor count and timing, aren't asked.",
         "data": {
           "softide_sensors": "Sleep sensor selection",
+          "dandy_home_confirmed_address": "Stock app compatibility",
           "softide_prepare_massage": "Initialize massage frequency before first use",
           "ergosportive_controls": "Controls available on your bed",
           "jiecang_app_layout": "Physical actuator layout",
@@ -430,6 +431,7 @@
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)"
         },
         "data_description": {
+          "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
           "jiecang_app_layout": "The layout set in the app.",
           "has_light": "Show the light controls when this bed has under-bed lighting.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
@@ -849,6 +851,8 @@
       "configured_retrying": "**{name}** is already configured at `{address}`, but Home Assistant is still retrying its previous setup.\n\nOpen the existing bed under **Settings > Devices & services** and reload it, or open **Reconfigure** from its three-dot menu, instead of adding it again. If it keeps failing, run **Adjustable Bed: Create support bundle** for that bed from **Developer tools > Actions**.",
       "not_supported": "This device is not a bed the integration recognizes. If it is a bed, add the integration and set it up by app or remote.",
       "calma_receiver_mismatch": "This Bluetooth receiver does not match Calma. Check the device and selected app.",
+      "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
+      "dandy_home_receiver_mismatch": "The selected Bluetooth receiver does not have the required DANDY HOME write channel. Check the receiver and selected app.",
       "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
@@ -959,6 +963,7 @@
       "invalid_idle_seconds": "Enter a number of seconds from 1 to 300.",
       "truemotion_name": "Enter the complete Bluetooth name, starting with SUTA-.",
       "calma_gatt": "The Bluetooth device lacks the write and notification channels Calma needs. Check the device and selected app.",
+      "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "sleeptime_gatt": "The Bluetooth device lacks the write and status channels Sleeptime needs. Check the device and selected app.",
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
@@ -992,6 +997,7 @@
         "description": "Adjust the settings for your adjustable bed. To change the bed type or app, open **Reconfigure** from this entry's three-dot menu.",
         "data": {
           "softide_sensors": "Sleep sensor selection",
+          "dandy_home_confirmed_address": "Stock app compatibility",
           "softide_prepare_massage": "Initialize massage frequency before first use",
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
@@ -1105,6 +1111,7 @@
           "sleep_assistant_parameters": "Selected model settings"
         },
         "data_description": {
+          "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
           "motor_count": "How many motors the bed has. If the app has 2M, 3M and 4M screens, choose the screen you use.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
           "malouf_memory_slots": "Choose the number of memory buttons on the physical remote. Automatic uses one for the two-motor layout and two otherwise.",
@@ -1749,6 +1756,7 @@
       }
     },
     "error": {
+      "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "invalid_pairlink_role": "Choose how Home Assistant joins the Pairlink network.",
       "pairlink_local_source_unavailable": "Choose a Bluetooth adapter on this Home Assistant host that is turned on. A Bluetooth proxy cannot join the Pairlink network.",
       "invalid_pairlink_home_id": "Enter the home ID as a whole number, or leave it empty.",
@@ -14792,6 +14800,12 @@
     },
     "truemotion_pair": {
       "message": "Choose a trueMotion receiver that supports split control as the left side."
+    },
+    "dandy_home_gatt": {
+      "message": "The selected Bluetooth receiver does not have the required DANDY HOME write channel. Check the receiver and selected app."
+    },
+    "dandy_home_confirmation_required": {
+      "message": "Confirm that the DANDY HOME Android app already controls this exact receiver."
     },
     "calma_gatt": {
       "message": "The Bluetooth device lacks the write and notification channels Calma needs."

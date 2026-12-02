@@ -1097,7 +1097,43 @@ def render_calma() -> str:
     return _block(_table(("Control", "Okin N-frame"), rows))
 
 
+def render_dandy_home() -> str:
+    from custom_components.adjustable_bed.const import (
+        NORDIC_UART_SERVICE_UUID,
+        NORDIC_UART_WRITE_CHAR_UUID,
+    )
+    from custom_components.adjustable_bed.profiles import dandy_home as p
+
+    controls = [
+        (f"{label} {direction}", _hex(okin_codec.frame40(word)))
+        for axis, label in (("back", "Head"), ("legs", "Foot"))
+        for direction, word in zip(("up", "down"), p.MOVEMENT[axis], strict=True)
+    ]
+    controls.append(("Stop", _hex(okin_codec.frame40(p.STOP))))
+    controls.extend(
+        (label, _hex(okin_codec.frame40(p.PRESETS[key])))
+        for key, label in (
+            ("flat", "Flat"), ("zero_g", "Zero gravity"), ("snooze", "Snooze"),
+            ("memory_1", "Memory 1"), ("memory_2", "Memory 2"), ("memory_3", "Memory 3"),
+        )
+    )
+    stop_times = ", ".join(str(round(offset * 1000)) for offset in p.STOP_OFFSETS_S)
+    return _block(
+        _table(("Service", "Write characteristic", "Write mode"), [
+            (NORDIC_UART_SERVICE_UUID, NORDIC_UART_WRITE_CHAR_UUID, "Without response"),
+        ]),
+        _table(("Control", "Okin N-frame"), controls),
+        _table(("Timing", "Value"), [
+            ("Hold refresh", f"{p.REFRESH_S * 1000:g} ms"),
+            ("Maximum hold", f"{(p.EXECUTION.hold_ceiling_ms or 0) / 1000:g} s"),
+            ("STOP offsets", f"{stop_times} ms"),
+            ("Recall", f"{p.RECALL_WRITES} writes within {p.RECALL_MAX_S:g} s"),
+        ]),
+    )
+
+
 BLOCKS: list[Block] = [
+    (GUIDE, "dandy-home-controls", render_dandy_home),
     (GUIDE, "calma-controls", render_calma),
     (GUIDE, "roewa-controls", render_roewa),
     (GUIDE, "leva-routes", render_leva_routes),
