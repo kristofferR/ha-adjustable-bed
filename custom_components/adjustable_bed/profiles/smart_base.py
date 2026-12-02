@@ -1,9 +1,10 @@
-"""Smart Base 1.3.1, selected 200IV2 / A8RM P1 route only.
+"""Smart Base and Bedtech Bed Control's selected 200IV2 / A8RM route.
 
 Accepted frozen report: com.richmat.smartbase-1.3.1-2026-11-27-queueA139-inputs01.
 Motor numbers do not establish physical geometry or a side selector.
 """
 
+from dataclasses import dataclass
 from typing import Final
 
 from ..codec import richmat as codec
@@ -22,6 +23,25 @@ SAVE_MS: Final = 3000
 STARTUP_MS: Final = 300
 QUERY_MS: Final = 500
 ALARM_MS: Final = 300
+
+
+@dataclass(frozen=True, slots=True)
+class A8rmApp:
+    """App-specific admission and settings for the shared A8RM controls."""
+
+    key: str
+    product_error: str
+    gatt_error: str
+    zero_timeout: int
+    alarm: bool
+    requires_verified_receiver: bool = False
+
+
+SMART_BASE: Final = A8rmApp("smart_base", "smart_base_product", "smart_base_gatt", 0xFFFF, True)
+BEDTECH: Final = A8rmApp(
+    "bedtech_bed_control", "bedtech_a8rm_product", "bedtech_a8rm_gatt", 0, False,
+    requires_verified_receiver=True,
+)
 PROFILE: Final = RichmatProfile(
     key="smart_base",
     execution=STREAM_HOLD,
