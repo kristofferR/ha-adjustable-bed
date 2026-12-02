@@ -477,6 +477,11 @@
         "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
         "data": {"action": "What would you like to do?"}
       },
+      "okin_gateway_confirm": {
+        "title": "Confirm your receiver",
+        "description": "Confirm that {app} controls the receiver at {address} and that its app layout is {layout}.",
+        "data": {"confirm": "I use this app and layout with this receiver"}
+      },
       "hastens_confirm": {
         "title": "Confirm your Hästens receiver",
         "description": "Use this setup only for the receiver at `{address}` that you already control with **Hästens remote 2.0** using the **{model}** layout. Confirm that the app's head, foot and combined controls move the intended sections on this receiver.",
@@ -1015,6 +1020,7 @@
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
       "rize_clarity_ii_receiver": "Home Assistant could not verify the selected Rize Clarity II receiver.",
       "jerome_c3_receiver": "Home Assistant could not verify the selected Jerome's C3 receiver.",
+      "okin_gateway_receiver": "Home Assistant could not verify the receiver's address and Bluetooth control channels.",
       "hastens_receiver_mismatch": "Home Assistant could not verify the selected Hästens receiver. Check its Bluetooth address and the exact model shown in the app.",
       "vindo_receiver_mismatch": "This device is missing the Bluetooth control or position channels required by Vindö. Check the device or select the app you use with it.",
       "discovery_disabled": "Finding new beds automatically is turned off. To turn it back on, add the integration and choose Find new beds automatically.",
@@ -1035,6 +1041,7 @@
       "rize_contempo_iii_confirm": "Confirm that this is the address of the receiver you control with the Rize Contempo III app.",
       "rize_clarity_ii_confirm": "Confirm that this is the address of the receiver you control with the Rize Clarity II app.",
       "jerome_c3_confirm": "Confirm that this is the address of the receiver you control with the Jerome's C3 app.",
+      "okin_gateway_confirmation_required": "Confirm that the selected app and layout control this receiver.",
       "hastens_confirmation_required": "Confirm that the stock app moves this receiver before continuing.",
       "emons_model_required": "Select the model shown in the Emons app.",
       "emons_address_confirmation": "Enter the selected Bluetooth address to confirm that the Emons app controls this bed.",
@@ -2084,6 +2091,8 @@
   },
   "entity": {
     "button": {
+      "combined_movement_up": {"name": "Raise sections together"},
+      "combined_movement_down": {"name": "Lower sections together"},
       "shus_left_traction_start": {
         "name": "Start left traction"
       },
@@ -4981,6 +4990,7 @@
       }
     },
     "cover": {
+      "combined_movement": {"name": "Combined movement"},
       "softide_section_a": {"name": "A section"},
       "softide_section_b": {"name": "B section"},
       "head_feet": {"name": "Head and foot"},
@@ -13909,6 +13919,11 @@
     "jerome_c3_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Jerome's C3 receiver."},
     "jerome_c3_hold_control": {"message": "Choose a head, foot, lumbar or massage intensity hold."},
     "jerome_c3_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "okin_gateway_receiver": {"message": "Home Assistant could not verify the receiver's address and Bluetooth control channels."},
+    "okin_gateway_hold_control": {"message": "Choose a movement or memory control available on this layout."},
+    "okin_gateway_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "okin_gateway_release_pending": {"message": "Stop the bed before sending another command."},
+    "okin_gateway_save_locked": {"message": "The receiver reported the app's lock indicator. Clear it in the app before saving."},
     "hastens_receiver_mismatch": {"message": "Home Assistant could not verify this receiver's address, exact Hästens model and Bluetooth control channels."},
     "hastens_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "hastens_motor_only": {"message": "Choose a head, foot or combined movement control."},
