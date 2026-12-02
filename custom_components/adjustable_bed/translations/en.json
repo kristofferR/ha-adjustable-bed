@@ -9755,6 +9755,10 @@
           "name": "Preset number",
           "description": "Memory slot number, from 1 up to the number of memory slots the bed has. A slot the bed does not have is refused."
         },
+        "confirmed": {
+          "name": "Confirm overwrite",
+          "description": "Required for beds that ask you to confirm replacing a saved position."
+        },
         "side": {
           "name": "Side",
           "description": "Which side of a combined bed to target. Leave unset to target the whole bed (or the specific side when you target one side's device); single beds always control the whole bed."
@@ -13547,6 +13551,18 @@
     }
   },
   "exceptions": {
+    "duroflex_address": {
+      "message": "Bluetooth connected to a different address than the Duroflex Wave receiver you selected."
+    },
+    "duroflex_gatt": {
+      "message": "The selected Duroflex Wave receiver must expose one complete Lierda service with separate command, data and name characteristics."
+    },
+    "duroflex_layout": {
+      "message": "Choose Duroflex Wave only for a Standard bed with two motors and no split."
+    },
+    "duroflex_layout_report": {
+      "message": "The Duroflex Wave receiver did not report its layout on the current Bluetooth connection. Wake the bed and try again."
+    },
     "mpe_v2_address": {
       "message": "The connection did not reach the selected MPE Smart Bedding receiver."
     },
@@ -15654,6 +15670,7 @@
         "dreamotion": "Dream Motion app",
         "dreamhd": "Dream Motion HD app",
         "comfort_motion": "Comfort Motion app",
+        "duroflex_wave": "Duroflex Wave app",
         "legacy_jiecang": "No app: Glide or Comfort Motion remote",
         "legacy_lierda": "No app: Comfort Motion remote with a Lierda receiver",
         "logicdata_app": "LOGICDATA app: MOTIONrelax, or the Sleep Smart Air Mattress bed base",

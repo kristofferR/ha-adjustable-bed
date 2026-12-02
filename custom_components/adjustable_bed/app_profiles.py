@@ -47,6 +47,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
@@ -142,7 +143,6 @@ from .const import (
     BED_TYPE_YAMADA,
     BED_TYPE_ZSERIES,
     CONF_BLE_DEVICE_NAME,
-    CONF_COMFORTBASE_A118_RECEIVER,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
@@ -296,9 +296,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "intellibed": SideProfile("Intellibed remote", variant_owned=True),
     "powersbedding": SideProfile("PowersBedding", frozenset({CONF_BLE_DEVICE_NAME})),
     "hestia_motion": SideProfile("Hestia Motion"),
-    BED_TYPE_COMFORTBASE_A118: SideProfile(
-        "ComfortBase model", frozenset({CONF_PRODUCT_TYPE, CONF_COMFORTBASE_A118_RECEIVER, CONF_HAS_LIGHT}),
-    ),
+    BED_TYPE_COMFORTBASE_A118: SideProfile("ComfortBase model", frozenset({CONF_HAS_LIGHT})),
     "truemotion": SideProfile("trueMotion Bluetooth name"),
     "luniosmart": SideProfile("Lunio Smart+", frozenset()),
     "sleep_evolution": SideProfile("SleepEvolution", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
@@ -323,6 +321,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_LIKIMIO: SideProfile("Likimio", variant_owned=True),
     "progressive_sleep": SideProfile(
         "Progressive Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
+    ),
+    BED_TYPE_DUROFLEX_WAVE: SideProfile(
+        "Duroflex Wave", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True
     ),
     "dreamotion_smart": SideProfile("Dreamotion Smart", frozenset()),
     "flexx_motion": SideProfile("Flexx Motion", frozenset(), variant_owned=True),

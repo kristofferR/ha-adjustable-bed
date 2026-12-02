@@ -79,6 +79,7 @@ class CommandOutcome(StrEnum):
     COMPLETED = "completed"
     REPLACED = "replaced"
     STOPPED = "stopped"
+    RELEASED = "released"
     CALLER_CANCELLED = "caller_cancelled"
     GROUP_ABORTED = "group_aborted"
     SHUTDOWN = "shutdown"
@@ -1673,16 +1674,20 @@ class DeviceCommandScheduler:
             if record.deadline <= asyncio.get_running_loop().time():
                 self._expire_record(record, CommandOutcome.EXPIRED)
                 continue
+            outcome = CommandOutcome.STOPPED
             if (
                 on_release is not None
                 and record.handle is self._active
                 and self._active is not None
                 and not self._active.context.cancel_event.is_set()
             ):
-                if on_release() is False:
+                release = on_release()
+                if release is False:
                     self._end_lease(record)
                     continue
-            self._expire_record(record, CommandOutcome.STOPPED)
+                if release is True:
+                    outcome = CommandOutcome.RELEASED
+            self._expire_record(record, outcome)
             if record.member is not None:
                 members.append(record.member)
             elif record.handle is not None:
