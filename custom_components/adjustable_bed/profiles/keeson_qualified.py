@@ -1,0 +1,117 @@
+"""Admission for opt-in Keeson apps whose GATT roles must be checked live."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final
+
+from bleak.exc import BleakError
+from bluetooth_data_tools import parse_advertisement_data
+from homeassistant.components import bluetooth
+
+from ..bluetooth_freshness import async_check_advertisement
+from ..bluetooth_transport import client_source
+from ..const import (
+    BED_TYPE_GARDAFLEX,
+    BED_TYPE_SOFLIER,
+    CONF_GARDAFLEX_CONFIRMED_ADDRESS,
+    CONF_SOFLIER_RECEIVER_CONFIRMED,
+    KEESON_BASE_NOTIFY_CHAR_UUID,
+    KEESON_BASE_WRITE_CHAR_UUID,
+)
+
+if TYPE_CHECKING:
+    from bleak import BleakClient
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+    from homeassistant.core import HomeAssistant
+
+REFRESH_MS: Final = 100
+TAP_MS: Final = 100
+CLOCK_SETTLE_S: Final = 0.5
+
+
+@dataclass(frozen=True, slots=True)
+class Roles:
+    writer: BleakGATTCharacteristic
+    receiver: BleakGATTCharacteristic
+    response: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Receiver:
+    label: str
+    prefixes: tuple[str, ...]
+    confirmation_key: str
+    confirmation_matches: Callable[[object, str], bool]
+
+    def is_confirmed(self, data: Mapping[str, object], address: str) -> bool:
+        return self.confirmation_matches(data.get(self.confirmation_key), address)
+
+    def require_confirmation(self, confirmed: bool) -> None:
+        if not confirmed:
+            raise BleakError(f"{self.label} owner confirmation is required")
+
+    def require_candidate(self, hass: HomeAssistant, address: str) -> None:
+        """Require a recent, connectable advertisement carrying a stock-app name."""
+        info = bluetooth.async_last_service_info(hass, address, connectable=True)
+        raw = getattr(info, "raw", None)
+        # BlueZ can carry an old local name forward on a fresh RSSI-only update.
+        name = parse_advertisement_data((raw,)).local_name if isinstance(raw, bytes) else None
+        if (
+            info is None
+            or not info.connectable
+            or info.address.upper() != address.upper()
+            or not async_check_advertisement(hass, address, connectable_only=True).is_fresh
+            or not (name or "").lower().startswith(self.prefixes)
+        ):
+            raise BleakError(
+                f"{self.label} requires a fresh Bluetooth name starting with {' or '.join(self.prefixes)}"
+            )
+
+    def require_peer(self, client: BleakClient, address: str) -> None:
+        """Check the connected peer before accepting its roles or clearing its cache."""
+        if not client.is_connected or client.address.upper() != address.upper():
+            raise BleakError(f"{self.label} could not verify the connected Bluetooth address")
+
+    def require_route(self, client: BleakClient, expected_source: str | None) -> None:
+        """Reject a known route change during qualification."""
+        actual_source = client_source(client)
+        if expected_source and actual_source and actual_source != expected_source:
+            raise BleakError(f"{self.label} Bluetooth adapter changed during verification")
+
+    def resolve_roles(self, client: BleakClient, address: str) -> Roles:
+        """Resolve exact roles from a fresh table, regardless of their parent services."""
+        self.require_peer(client, address)
+        writers = []
+        receivers = []
+        for service in client.services:
+            for characteristic in service.characteristics:
+                uuid = characteristic.uuid.lower()
+                if uuid == KEESON_BASE_WRITE_CHAR_UUID:
+                    writers.append(characteristic)
+                elif uuid == KEESON_BASE_NOTIFY_CHAR_UUID:
+                    receivers.append(characteristic)
+        if len(writers) != 1 or len(receivers) != 1:
+            raise BleakError(f"{self.label} requires exactly one FFE9 writer and one FFE4 receiver")
+        writer = writers[0]
+        with_response = "write" in writer.properties
+        without_response = "write-without-response" in writer.properties
+        if with_response == without_response:
+            raise BleakError(f"{self.label} requires one unambiguous FFE9 write mode")
+        return Roles(writer, receivers[0], with_response)
+
+
+def confirmed_address(answer: object, address: str) -> bool:
+    return isinstance(answer, str) and answer.strip().upper() == address.upper()
+
+
+RECEIVERS: Final = {
+    BED_TYPE_SOFLIER: Receiver(
+        "Soflier", ("base-", "smb-"), CONF_SOFLIER_RECEIVER_CONFIRMED,
+        lambda answer, _address: answer is True,
+    ),
+    BED_TYPE_GARDAFLEX: Receiver(
+        "Gardaflex", ("base-",), CONF_GARDAFLEX_CONFIRMED_ADDRESS, confirmed_address,
+    ),
+}

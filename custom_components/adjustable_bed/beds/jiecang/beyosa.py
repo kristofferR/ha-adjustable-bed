@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import sys
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
@@ -20,13 +19,13 @@ from ...const import CONF_BEYOSA_CONFIRMED_ADDRESS, CONF_BEYOSA_RECEIVER
 from ...errors import BedNotConnectedError
 from ...profiles.jiecang import BEYOSA, BeyosaProfile, beyosa_confirmation_matches
 from ..base import BedController, ProfileExecution
+from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable, settled
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
     from bleak import BleakClient
-    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
     from bleak.backends.characteristic import BleakGATTCharacteristic
     from bleak.backends.service import BleakGATTServiceCollection
 
@@ -50,57 +49,6 @@ class _Link:
 
 class _MissedRefresh(Exception):
     """The pending direction frame reached its dispatch deadline."""
-
-
-def _bluez_backend(client: BleakClient) -> BleakClientBlueZDBus | None:
-    """Find native BlueZ through the HA wrapper without importing it on other hosts."""
-    if "bleak.backends.bluezdbus.client" not in sys.modules:
-        return None
-    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
-
-    backend = getattr(client, "_backend", None)
-    return backend if isinstance(backend, BleakClientBlueZDBus) else None
-
-
-async def _write_bluez(
-    link: _Link,
-    backend: BleakClientBlueZDBus,
-    frame: bytes,
-    admit: Callable[[], None],
-    on_submit: Callable[[], None] | None,
-) -> None:
-    """Settle each WriteValue before retrying a rejected attempt under admission."""
-    from bleak.backends.bluezdbus import defs
-    from bleak.backends.bluezdbus.utils import assert_gatt_reply
-    from dbus_fast.message import Message
-    from dbus_fast.signature import Variant
-
-    bus = backend._bus
-    while (
-        bus is not None
-        and backend._bus is bus
-        and getattr(link.client, "_backend", None) is backend
-    ):
-        message = Message(
-            destination=defs.BLUEZ_SERVICE,
-            path=link.out.obj[0],
-            interface=defs.GATT_CHARACTERISTIC_INTERFACE,
-            member="WriteValue",
-            signature="aya{sv}",
-            body=[frame, {"type": Variant("s", "request" if link.response else "command")}],
-        )
-        admit()
-        if on_submit is not None:
-            on_submit()
-        reply = await bus.call(message)
-        if reply.error_name != defs.BLUEZ_ERROR_IN_PROGRESS:
-            assert_gatt_reply(reply)
-            return
-        # BlueZ rejected this call. Check admission again before the next poll.
-        admit()
-        await asyncio.sleep(0.01)
-    note_frame_skipped()
-    raise BedNotConnectedError()
 
 
 def select_link(client: BleakClient | None, data: Mapping[str, object]) -> _Link:
@@ -308,11 +256,14 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
             if on_submit is not None:
                 on_submit()
 
-        backend = _bluez_backend(link.client)
+        backend = native_bluez_backend(link.client)
 
         async def bluez_write(outbound: bytes) -> None:
             assert backend is not None
-            await _write_bluez(link, backend, outbound, admit, on_submit)
+            await write_bluez_with_admission(
+                link.client, backend, link.out, outbound, response=link.response,
+                admit=admit, on_submit=on_submit,
+            )
 
         await self._write_gatt_with_retry(
             link.out.uuid,
