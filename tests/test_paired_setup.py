@@ -48,6 +48,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_OCTO,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RICHMAT,
+    BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SOLACE,
@@ -79,6 +80,7 @@ from custom_components.adjustable_bed.const import (
     CONF_PROFILE_ID,
     CONF_PROFILE_MIGRATION,
     CONF_PROTOCOL_VARIANT,
+    CONF_RIZE_CONTEMPO_III_RECEIVER,
     CONF_SIDE,
     CONF_SLEEPYS_ELITE_SELECTOR,
     CONF_VIBRADORM_APP_PROFILE,
@@ -4628,6 +4630,8 @@ class TestOfflineSafeBedTypes:
                 child[CONF_BLE_DEVICE_NAME] = (
                     "QMS4-left" if child[CONF_SIDE] == SIDE_LEFT else "SealyMF-right"
                 )
+            elif bed_type == BED_TYPE_RIZE_CONTEMPO_III:
+                child[CONF_RIZE_CONTEMPO_III_RECEIVER] = child[CONF_ADDRESS]
             elif bed_type == "truemotion":
                 child[CONF_BLE_DEVICE_NAME] = (
                     "SUTA-B604-left" if child[CONF_SIDE] == SIDE_LEFT else "SUTA-B202D-right"

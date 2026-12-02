@@ -248,12 +248,12 @@ class JingzaoController(KeesonController):
 
         backend = native_bluez_backend(link.client)
 
-        async def write_native(outbound: bytes) -> None:
+        async def guarded_write(outbound: bytes) -> None:
             assert backend is not None
             await write_bluez_with_admission(
-                link.client, backend, link.tx, outbound, response=link.response,
-                admit=admit, on_submit=on_submit,
-                connection_error="jd_jingzao_notify",
+                link.client, backend, link.tx, outbound,
+                response=link.response, admit=admit, on_submit=on_submit,
+                disconnected_key="jd_jingzao_notify",
             )
 
         require_subscription()
@@ -269,7 +269,7 @@ class JingzaoController(KeesonController):
                 track_command_write=not cleanup,
                 settle_write=True,
                 write_timeout=_IO_TIMEOUT,
-                write_operation=write_native if backend is not None else None,
+                write_operation=guarded_write if backend is not None else None,
             )
         except _WriteEnded:
             if caller_is_cancelling():

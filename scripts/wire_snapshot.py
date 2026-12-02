@@ -1688,6 +1688,11 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_RIZE_CONTEMPO_III:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="ifit",
+            entry_data={const.CONF_RIZE_CONTEMPO_III_RECEIVER: FakeClient.address},
+        )
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
     if bed_type in {"calma", "easy_rest"}:
@@ -3642,7 +3647,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 session.store_device_info = lambda *_: None
             await controller.async_on_connect(session)
             return
-        if (a8rm_app := VERIFIED_APPS.get(controller._coordinator.bed_type)) is not None:
+        bed_type = controller._coordinator.bed_type
+        if bed_type == "rize_contempo_iii" or bed_type in VERIFIED_APPS:
             from unittest.mock import patch
 
             from custom_components.adjustable_bed.bluetooth_freshness import (
@@ -3650,7 +3656,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             )
 
             coordinator = controller._coordinator
-            name = a8rm_app.receiver_name.encode()
+            app = VERIFIED_APPS.get(bed_type)
+            name = app.receiver_name.encode() if app is not None else b"iFlex"
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=controller.start_notify,
@@ -3846,6 +3853,13 @@ async def _capture(
                 "status": "background",
                 "writes": _collapse(recorder.background),
             }
+
+        if scenario.bed_type == "rize_contempo_iii":
+            clock.begin_phase()
+            recorder.events.clear()
+            commands["disconnect"] = await _timed(
+                controller.async_prepare_disconnect(controller.client), recorder, clock
+            )
 
     gaps = [
         c.name for c in plan if c.is_gap(commands[c.name].get("ok", commands[c.name]["status"]))

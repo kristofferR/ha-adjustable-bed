@@ -253,7 +253,7 @@ class ComfortBaseA118Controller(HestiaController):
             await write_bluez_with_admission(
                 link.client, backend, link.write, outbound, response=link.response,
                 admit=admit, on_submit=mark_submitted,
-                connection_error=_GATT_ERROR, track_command_write=False,
+                disconnected_key=_GATT_ERROR, track_command_write=False,
             )
 
         # Do not queue or trace a write that already lost its receiver or lease.

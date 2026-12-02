@@ -80,6 +80,7 @@ from .const import (
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_REVERIE_PAIRLINK,
+    BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
@@ -1283,6 +1284,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HASTENS,
                         BED_TYPE_JD_JINGZAO,
+                        BED_TYPE_RIZE_CONTEMPO_III,
                         BED_TYPE_MPE_V2,
                         BED_TYPE_DUROFLEX_WAVE,
                         BED_TYPE_ORTHO_TITAN,
@@ -1360,7 +1362,7 @@ class CoordinatorConnectionMixin:
                         elif self._bed_type in (
                             BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
-                            *QUALIFIED_KEESON_RECEIVERS,
+                            BED_TYPE_RIZE_CONTEMPO_III, *QUALIFIED_KEESON_RECEIVERS,
                         ):
                             await self._async_refresh_proxy_gatt_client(
                                 device, ble_device_callback, adapter_result.source,
@@ -2829,6 +2831,14 @@ class CoordinatorConnectionMixin:
                             await controller.stop_notify()
                         except Exception as err:
                             _LOGGER.debug("Error stopping notifications: %s", err)
+                        if (
+                            resumable and self._controller is controller
+                            and self._client is client and client.is_connected
+                        ):
+                            try:
+                                await controller.async_prepare_disconnect(client)
+                            except Exception as err:
+                                _LOGGER.debug("Error preparing protocol disconnect: %s", err)
                     connect_lock = async_get_connect_lock(self.hass, self._address)
                     if connect_lock.retained_setup_client is client:
                         await connect_lock.async_release_setup_client(expected_client=client)

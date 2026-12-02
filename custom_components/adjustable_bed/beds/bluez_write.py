@@ -36,7 +36,7 @@ async def write_bluez_with_admission(
     response: bool,
     admit: Callable[[], None],
     on_submit: Callable[[], None] | None,
-    connection_error: str = "bed_not_connected",
+    disconnected_key: str = "bed_not_connected",
     track_command_write: bool = True,
 ) -> None:
     """Settle each WriteValue before retrying a rejected attempt under admission."""
@@ -71,4 +71,4 @@ async def write_bluez_with_admission(
         await asyncio.sleep(0.01)
     if track_command_write:
         note_frame_skipped()
-    raise BedNotConnectedError(connection_error)
+    raise BedNotConnectedError(disconnected_key)

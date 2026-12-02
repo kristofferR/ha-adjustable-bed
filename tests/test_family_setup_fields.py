@@ -507,9 +507,11 @@ async def test_the_final_settings_save_each_beds_angle_sensing(hass, row, disabl
     with _finishing(flow), pytest.raises(_Finished) as finished:
         result = await flow.async_step_finish_settings(answers)
         for attempt in range(4):
-            result = await getattr(flow, f"async_step_{result['step_id']}")(
-                _answers(result, attempt)
-            )
+            step = result["step_id"]
+            followup = _answers(result, attempt)
+            if step == "rize_contempo_iii_confirm":
+                followup["confirm"] = True
+            result = await getattr(flow, f"async_step_{step}")(followup)
     saved = finished.value.data
     reports = bed_type_has_position_feedback(
         saved[const.CONF_BED_TYPE], saved.get(const.CONF_PROTOCOL_VARIANT)
