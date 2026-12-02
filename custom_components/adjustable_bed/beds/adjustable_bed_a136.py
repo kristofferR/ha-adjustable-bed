@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Mapping
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 
 from ..app_session import app_session
 from ..bluetooth_transport import client_uses_esphome_proxy, client_uses_hci_management
+from ..card import CARD_PRESETS
 from ..command_scheduler import (
     capture_caller_cancellation,
     current_command_context,
@@ -22,6 +23,7 @@ from ..errors import BedNotConnectedError, invalid
 from ..profiles.adjustable_bed_a136 import A136, APP_PACKAGE, APP_VERSION, LAYOUTS, selection_errors
 from .bedsense import CHARACTERISTIC, BedSenseController, BedSenseSession
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
+from .catalog_buttons import PRESET_KEY
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -30,7 +32,7 @@ if TYPE_CHECKING:
     from ..command_scheduler import CommandContext
     from ..coordinator import AdjustableBedCoordinator
     from .builder import BuildContext
-    from .entity_specs import ControllerStateSensorSpec
+    from .entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
     from .lifecycle import ControllerSession
 
 _WRITE_TIMEOUT: Final = 1.0
@@ -120,6 +122,22 @@ class AdjustableBedA136Controller(BedSenseController):
 
     def _button_name(self, key: str) -> str:
         return "Music position" if key == "music" else super()._button_name(key)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        """Expose the app's Music position with its other bed presets."""
+        music_key = self._key("music")
+        return tuple(
+            replace(
+                spec,
+                card=CARD_PRESETS,
+                translation_key=PRESET_KEY,
+                translation_placeholders={"action": spec.name},
+                entity_registry_enabled_default=True,
+            )
+            if spec.key == music_key else spec
+            for spec in super().controller_button_specs
+        )
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:

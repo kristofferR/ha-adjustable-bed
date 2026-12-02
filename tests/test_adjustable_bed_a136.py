@@ -32,6 +32,7 @@ from custom_components.adjustable_bed.button import (
     _combined_button_entities_for,
     _should_add_button,
 )
+from custom_components.adjustable_bed.card import CARD_PRESETS
 from custom_components.adjustable_bed.codec import ff_frame as codec
 from custom_components.adjustable_bed.command_scheduler import (
     _CURRENT_COMMAND_CONTEXT,
@@ -110,6 +111,17 @@ def make_controller(layout=1, client=None):
     controller = AdjustableBedA136Controller(coordinator, variant=f"a136_{layout}")
     coordinator.controller = controller
     return controller
+
+
+@pytest.mark.parametrize("layout", [4, 5])
+def test_music_position_is_an_enabled_preset(layout):
+    controller = make_controller(layout)
+    spec = next(
+        spec for spec in controller.controller_button_specs if spec.key == f"{BED}_music"
+    )
+    assert spec.name == "Music position"
+    assert spec.card == CARD_PRESETS
+    assert spec.entity_registry_enabled_default
 
 
 async def connect(controller):

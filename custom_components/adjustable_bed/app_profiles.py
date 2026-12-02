@@ -147,7 +147,6 @@ from .const import (
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
     BED_TYPE_ZSERIES,
-    CONF_A136_RECEIVER,
     CONF_BLE_DEVICE_NAME,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_HAS_LIGHT,
@@ -388,9 +387,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "smart_comfort_synargy": SideProfile("Smart Comfort by SYNARGY"),
     "smart_comfort_synergy": SideProfile("Smart Comfort"),
     BED_TYPE_RIZE: SideProfile("Rize Beds"),
-    BED_TYPE_ADJUSTABLE_BED_A136: SideProfile(
-        "Adjustable bed 8.0", frozenset({CONF_A136_RECEIVER}), variant_owned=True
-    ),
+    BED_TYPE_ADJUSTABLE_BED_A136: SideProfile("Adjustable bed 8.0", variant_owned=True),
     BED_TYPE_BEDSENSE: SideProfile("BedSense", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     BED_TYPE_FSM_RELAX: SideProfile("FSM Relax"),
     BED_TYPE_LIMOSS_REMOTE: SideProfile("Limoss Remote"),

@@ -6,7 +6,12 @@ from collections.abc import Callable, Iterable
 
 from custom_components.adjustable_bed.codec import ff_frame as ff_codec
 from custom_components.adjustable_bed.profiles import ff_frame as ff_profiles
-from custom_components.adjustable_bed.profiles.adjustable_bed_a136 import A136, BACKGROUND_TAP, LAYOUTS, MODEL_CHOICES
+from custom_components.adjustable_bed.profiles.adjustable_bed_a136 import (
+    A136,
+    BACKGROUND_TAP,
+    LAYOUTS,
+    MODEL_CHOICES,
+)
 from scripts.codec_docs._common import Block, _block, _hex, _table
 from scripts.codec_docs._flexirest import BLOCKS as FLEXIREST_BLOCKS
 from scripts.codec_docs._sophie import BLOCKS as SOPHIE_BLOCKS
