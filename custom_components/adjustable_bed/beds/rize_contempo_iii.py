@@ -9,7 +9,11 @@ from typing import TYPE_CHECKING, Final, cast
 
 from homeassistant.components import bluetooth
 
-from ..bluetooth_freshness import has_fresh_complete_local_name_matching
+from ..bluetooth_freshness import (
+    fresh_raw_advertisement_from_scanner,
+    has_fresh_complete_local_name_matching,
+    raw_has_complete_local_name_matching,
+)
 from ..card import (
     CARD_HIDDEN,
     CARD_LIGHTING,
@@ -19,7 +23,12 @@ from ..card import (
     CardRole,
     CardSection,
 )
-from ..const import BED_TYPE_POWER_BOB_ULTRA, BED_TYPE_RIZE_CONTEMPO_III, IFLEX_RECEIVER_KEYS
+from ..const import (
+    BED_TYPE_M_FIRM_900,
+    BED_TYPE_POWER_BOB_ULTRA,
+    BED_TYPE_RIZE_CONTEMPO_III,
+    IFLEX_RECEIVER_KEYS,
+)
 from ..controller_state import StateUpdate
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS
@@ -64,21 +73,61 @@ _RELEASE_KEY: Final = "release_held_control"
 _CARD_LONG_PRESS_MS: Final = 500
 
 
-def _matches_name(raw: bytes) -> bool:
+def matches_iflex_name(raw: bytes) -> bool:
+    """Check the app's case-sensitive name match."""
     try:
         return profile.NAME_FRAGMENT in raw.decode()
     except UnicodeDecodeError:
         return False
 
 
+def require_m_firm_900_scanner(
+    hass: HomeAssistant,
+    address: str,
+    client: BleakClient,
+    *,
+    source: str | None = None,
+    expected_scanner: BaseHaScanner | None = None,
+    require_fresh: bool = True,
+) -> BaseHaScanner:
+    """Check the connected scanner instance and, on admission, its raw packet."""
+    error = IFLEX_RECEIVER_KEYS[BED_TYPE_M_FIRM_900]
+    scanner = getattr(client, "_connected_scanner", None)
+    if (
+        scanner is None
+        or not client.is_connected
+        or client.address.upper() != address.upper()
+        or (source is not None and scanner.source != source)
+        or (expected_scanner is not None and scanner is not expected_scanner)
+    ):
+        raise BedNotConnectedError(error)
+    if require_fresh:
+        raw = fresh_raw_advertisement_from_scanner(hass, address, scanner)
+        if raw is None or not raw_has_complete_local_name_matching(raw, matches_iflex_name):
+            raise BedNotConnectedError(error)
+    elif not scanner.connectable or bluetooth.async_scanner_by_source(hass, scanner.source) is not scanner:
+        raise BedNotConnectedError(error)
+    return scanner
+
+
 def require_receiver(
     hass: HomeAssistant, address: str, *, bed_type: str = BED_TYPE_RIZE_CONTEMPO_III,
-    source: str | None = None,
+    client: BleakClient | None = None, source: str | None = None,
 ) -> None:
     """Require a fresh iFlex name for the selected address and transport."""
+    error = IFLEX_RECEIVER_KEYS[bed_type]
+    if bed_type == BED_TYPE_M_FIRM_900:
+        if client is not None:
+            require_m_firm_900_scanner(hass, address, client, source=source)
+            return
+        scanner = bluetooth.async_scanner_by_source(hass, source) if source else None
+        raw = fresh_raw_advertisement_from_scanner(hass, address, scanner) if scanner else None
+        if raw is None or not raw_has_complete_local_name_matching(raw, matches_iflex_name):
+            raise BedNotConnectedError(error)
+        return
     if bed_type == BED_TYPE_POWER_BOB_ULTRA:
         if not source or select_power_bob_route(hass, address, source) is None:
-            raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[bed_type])
+            raise BedNotConnectedError(error)
         return
     sightings = [
         info
@@ -87,10 +136,9 @@ def require_receiver(
         is not None
         and info.address.upper() == address.upper()
     ]
-    if not sightings or not has_fresh_complete_local_name_matching(
-        max(sightings, key=lambda info: info.time), _matches_name
-    ):
-        raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[bed_type])
+    latest = max(sightings, key=lambda info: info.time, default=None)
+    if latest is None or not has_fresh_complete_local_name_matching(latest, matches_iflex_name):
+        raise BedNotConnectedError(error)
 
 
 def select_write_role(
@@ -113,7 +161,7 @@ def select_write_role(
 
 
 @dataclass(frozen=True, slots=True)
-class _PowerBobLink(NusLink):
+class _ScannerQualifiedLink(NusLink):
     qualified_scanner: BaseHaScanner | None = None
 
 
@@ -236,10 +284,50 @@ class _IFlexController(Okin5ASessionController):
     def exposes_assumed_toggle_light(self) -> bool:
         return False
 
+    def _require_command_route(self, link: NusLink) -> None:
+        bed_type = self.profile.key
+        if bed_type not in (BED_TYPE_M_FIRM_900, BED_TYPE_POWER_BOB_ULTRA):
+            return
+        if not isinstance(link, _ScannerQualifiedLink) or link.qualified_scanner is None:
+            raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[bed_type])
+        hass, address = self._coordinator.hass, self._coordinator.address
+        if bed_type == BED_TYPE_POWER_BOB_ULTRA:
+            require_connected_power_bob_receiver(
+                hass, link.client, address, expected_scanner=link.qualified_scanner, require_fresh=False,
+            )
+        else:
+            require_m_firm_900_scanner(
+                hass, address, link.client, expected_scanner=link.qualified_scanner, require_fresh=False,
+            )
+
     def _qualify_link(self, session: ControllerSession, client: BleakClient) -> NusLink:
-        require_receiver(session.hass, session.address, bed_type=self.profile.key)
+        require_receiver(session.hass, session.address, bed_type=self.profile.key, client=client)
         write = select_write_role(client, session.address, bed_type=self.profile.key)
+        if self.profile.key == BED_TYPE_M_FIRM_900:
+            return _ScannerQualifiedLink(client, write, session.is_current)
         return NusLink(client, write, session.is_current)
+
+    async def async_resume_session(self) -> None:
+        if self.profile.key != BED_TYPE_M_FIRM_900:
+            await super().async_resume_session()
+            return
+        link = self._live()
+        assert isinstance(link, _ScannerQualifiedLink)
+        hass, address = self._coordinator.hass, self._coordinator.address
+        qualified = link.qualified_scanner
+        scanner = qualified or require_m_firm_900_scanner(hass, address, link.client, require_fresh=False)
+
+        def require_route() -> None:
+            require_m_firm_900_scanner(
+                hass, address, link.client, expected_scanner=scanner, require_fresh=qualified is None,
+            )
+
+        if self._active:
+            require_route()
+            return
+        await self._activate(link, require_route=require_route)
+        if qualified is None:
+            self._link = replace(link, qualified_scanner=scanner)
 
     def on_disconnect(self) -> None:
         was_active = self._active
@@ -468,13 +556,13 @@ class PowerBobUltraController(_IFlexController):
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator, POWER_BOB_ULTRA)
 
-    def _qualify_link(self, session: ControllerSession, client: BleakClient) -> _PowerBobLink:
+    def _qualify_link(self, session: ControllerSession, client: BleakClient) -> _ScannerQualifiedLink:
         write = select_write_role(client, session.address, bed_type=self.profile.key)
-        return _PowerBobLink(client, write, session.is_current)
+        return _ScannerQualifiedLink(client, write, session.is_current)
 
     async def async_resume_session(self) -> None:
         link = self._live()
-        assert isinstance(link, _PowerBobLink)
+        assert isinstance(link, _ScannerQualifiedLink)
         hass, address = self._coordinator.hass, self._coordinator.address
         qualified = link.qualified_scanner
         scanner = qualified or require_connected_power_bob_receiver(
@@ -592,7 +680,11 @@ _PAIRED_ACCESSORIES: Final[
 )
 
 
-def _require_address_confirmation(ctx: BuildContext, bed_type: str) -> None:
+# Keep the published controller identity used by the Jerome C3 route.
+QualifiedIFlexController = _IFlexController
+
+
+def require_address_confirmation(ctx: BuildContext, bed_type: str) -> None:
     key = IFLEX_RECEIVER_KEYS[bed_type]
     if ctx.data.get(key) != ctx.coordinator.address.upper():
         raise BedNotConnectedError(key)
@@ -600,20 +692,20 @@ def _require_address_confirmation(ctx: BuildContext, bed_type: str) -> None:
 
 async def build_controller(ctx: BuildContext) -> RizeContempoIIIController:
     """An address without its own owner confirmation cannot start this route."""
-    _require_address_confirmation(ctx, BED_TYPE_RIZE_CONTEMPO_III)
+    require_address_confirmation(ctx, BED_TYPE_RIZE_CONTEMPO_III)
     return RizeContempoIIIController(ctx.coordinator)
 
 
 async def build_clarity_ii_controller(ctx: BuildContext) -> RizeClarityIIController:
-    _require_address_confirmation(ctx, RIZE_CLARITY_II.key)
+    require_address_confirmation(ctx, RIZE_CLARITY_II.key)
     return RizeClarityIIController(ctx.coordinator)
 
 
 async def build_jerome_c3_controller(ctx: BuildContext) -> _IFlexController:
-    _require_address_confirmation(ctx, JEROME_C3.key)
+    require_address_confirmation(ctx, JEROME_C3.key)
     return _IFlexController(ctx.coordinator, JEROME_C3)
 
 
 async def build_power_bob_ultra_controller(ctx: BuildContext) -> PowerBobUltraController:
-    _require_address_confirmation(ctx, POWER_BOB_ULTRA.key)
+    require_address_confirmation(ctx, POWER_BOB_ULTRA.key)
     return PowerBobUltraController(ctx.coordinator)

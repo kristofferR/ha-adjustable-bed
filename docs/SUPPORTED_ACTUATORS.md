@@ -73,7 +73,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Majestic Home | [Majestic Home](beds/richmat.md#majestic-home) |
 | Malouf | [Malouf / Lucid](beds/malouf.md) |
 | Mattress Firm | [Sleepy's Elite](beds/sleepys.md) |
-| Mattress Firm 900 | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |
+| Mattress Firm 900 | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex), [M-Firm 900 app](beds/okin-5a.md#m-firm-900) |
 | Mattress Firm 900-O | [Okin CST](beds/okin-nframe.md#okin-cst) |
 | Member's Mark | [Keeson](beds/keeson.md) |
 | MLILY | [MLILY Control](beds/richmat.md#mlily-control), [MLILY Remote](beds/richmat.md#mlily-remote), [MLILY Supreme](beds/richmat.md#mlily-supreme), [Richmat](beds/richmat.md) |
