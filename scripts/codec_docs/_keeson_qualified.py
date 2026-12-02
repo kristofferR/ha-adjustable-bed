@@ -10,6 +10,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.profiles import (
     gardaflex,
     keeson_qualified,
+    sherwood,
     smartrest,
     soflier,
 )
@@ -86,8 +87,48 @@ def render_smartrest() -> str:
     )
 
 
+def render_sherwood() -> str:
+    actions = [
+        *((key.replace("_", " ").capitalize(), "Held", word)
+          for key, word in sherwood.MOVES.items()),
+        ("Reset (confirmed press)", "Held", sherwood.RESET),
+        ("Release", "After a hold", codec.RELEASE),
+        *((label, "One shot", word) for word, label in sherwood.PRESETS.values()),
+        *((label, "One shot", word) for word, label in sherwood.MASSAGE.values()),
+        (sherwood.LIGHT_LABEL, "One shot", sherwood.LIGHT),
+    ]
+    return _block(
+        _table(
+            ("Role", "Characteristic"),
+            [("Writer", f"`{KEESON_BASE_WRITE_CHAR_UUID}`"),
+             ("Timer notification", f"`{KEESON_BASE_NOTIFY_CHAR_UUID}`")],
+        ),
+        _table(
+            ("Control", "Gesture", "Word", "Frame"),
+            [(label, gesture, f"`0x{word:08X}`", _hex(codec.frame(word)))
+             for label, gesture, word in actions],
+        ),
+        _table(
+            ("Timing", "Value"),
+            [("Hold refresh", f"{keeson_qualified.REFRESH_MS} ms"),
+             ("Home Assistant tap", f"{keeson_qualified.TAP_MS} ms")],
+        ),
+        _table(
+            ("Timer report (zero-based offsets)", "Value"),
+            [("Length", f"{sherwood.TIMER_LENGTH} bytes"),
+             ("Required clear flag", f"Byte {sherwood.TIMER_FLAGS_OFFSET}, `0x{sherwood.TIMER_BLOCKED_FLAG:02X}`"),
+             ("Timer byte", str(sherwood.TIMER_VALUE_OFFSET))],
+        ),
+        _table(
+            ("Timer byte", "Reported minutes"),
+            [(f"`0x{value:02X}`", str(minutes)) for value, minutes in sherwood.TIMER_MINUTES.items()],
+        ),
+    )
+
+
 BLOCKS = [
     ("docs/beds/keeson.md", "keeson-soflier", render_soflier),
     ("docs/beds/keeson.md", "keeson-gardaflex", render_gardaflex),
     ("docs/beds/keeson.md", "keeson-smartrest", render_smartrest),
+    ("docs/beds/keeson.md", "keeson-sherwood", render_sherwood),
 ]
