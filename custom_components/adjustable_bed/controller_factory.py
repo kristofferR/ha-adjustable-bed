@@ -26,6 +26,7 @@ from .bed_traits import bed_traits
 from .beds.builder import BuildContext, ControllerBuilder
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
+    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
@@ -510,6 +511,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_ADJUSTABLE_BED: _BuilderSpec("adjustable_lumbar"),
     BED_TYPE_ADJUSTABLE_LUMBAR: _BuilderSpec("adjustable_lumbar"),
     BED_TYPE_ADJUSTAMATTRESS: _BuilderSpec("adjustamattress.controller"),
+    BED_TYPE_ADJUSTABLE_BED_A136: _BuilderSpec("adjustable_bed_a136"),
     BED_TYPE_BEDSENSE: _BuilderSpec("bedsense"),
     BED_TYPE_CASPER_BASE: _BuilderSpec("casper_base.controller"),
     BED_TYPE_RICHMAT_CLASSIC_APPS: _BuilderSpec("richmat_classic.controller"),
