@@ -28,7 +28,7 @@ from ..execution import NO_EXECUTION_CAPABILITIES, STREAM_HOLD, ExecutionCapabil
 from . import betterliving2 as betterliving2_app
 from . import comfortbase as comfortbase_app
 
-Preset = Literal["flat", "zero_g", "lounge", "tv", "anti_snore"]
+Preset = Literal["flat", "zero_g", "lounge", "reading", "tv", "anti_snore"]
 Massage = Literal["step", "absolute", "zone_steps", "none"]
 Lights = Literal["toggle", "discrete"]
 Step = tuple[int, int | bytes]
@@ -555,6 +555,21 @@ JALON_BED: Final = KeesonProfile(
     memory={1: 0x10000, 2: 0x40000}, memory_slots=2,
 )
 
+# Ortho Falcon 1.0 (1). The trailing zero is a fixed model byte.
+ORTHO_FALCON: Final = KeesonProfile(
+    key="ortho_falcon", header=0xE6, side=0, fixed_write=True,
+    execution=STREAM_HOLD, hold=(10, 100), refresh_ms=100,
+    release=Release(steps=((0, codec.RELEASE), (0, codec.RELEASE))),
+    presets={"flat": 0x08000000, "zero_g": 0x1000, "reading": 0x2000, "anti_snore": 0x8000},
+    memory={1: 0x10000, 2: 0x40000}, memory_slots=2,
+    massage="zone_steps", wave_controls=True, tilt=False, keeson_motor_names=False,
+)
+
+# Ortho Falcon 1.0.2 (3) maps its two memory buttons to different words.
+ORTHO_FALCON_102: Final = replace(
+    ORTHO_FALCON, key="ortho_falcon_102", memory={1: 0x4000, 2: 0x10000},
+)
+
 # アシステック, com.okin.yamada 1.0.1 (6). All 35 frozen
 # literals match Keeson / Okin N-frame encoders. The fifth control byte is
 # always zero, not a proven side selector. No lounge or second memory exists.
@@ -644,6 +659,8 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         OKIMATTMOTION,
         COMFORT_ENHANCEMENTS,
         COMFORTBASE,
+        ORTHO_FALCON,
+        ORTHO_FALCON_102,
         JALON_BED,
         YAMADA_P1,
         YAMADA_P2,

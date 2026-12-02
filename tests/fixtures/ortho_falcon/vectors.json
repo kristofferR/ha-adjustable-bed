@@ -1,0 +1,409 @@
+[
+  {
+    "id": "footOut",
+    "inputs": {
+      "builder": "control",
+      "command": 4,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 04 00 00 00 00 01"
+  },
+  {
+    "id": "footIn",
+    "inputs": {
+      "builder": "control",
+      "command": 8,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 08 00 00 00 00 FD"
+  },
+  {
+    "id": "waistIn",
+    "inputs": {
+      "builder": "control",
+      "command": 128,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 80 00 00 00 00 85"
+  },
+  {
+    "id": "headIn",
+    "inputs": {
+      "builder": "control",
+      "command": 2,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 02 00 00 00 00 03"
+  },
+  {
+    "id": "headOut",
+    "inputs": {
+      "builder": "control",
+      "command": 1,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 01 00 00 00 00 04"
+  },
+  {
+    "id": "waistOut",
+    "inputs": {
+      "builder": "control",
+      "command": 64,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 40 00 00 00 00 C5"
+  },
+  {
+    "id": "stopDriver",
+    "inputs": {
+      "builder": "control",
+      "command": 0,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 00 00 00 00 05"
+  },
+  {
+    "id": "allFlat",
+    "inputs": {
+      "builder": "control",
+      "command": 134217728,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 00 00 08 00 FD"
+  },
+  {
+    "id": "zeroG",
+    "inputs": {
+      "builder": "control",
+      "command": 4096,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 10 00 00 00 F5"
+  },
+  {
+    "id": "memory2",
+    "inputs": {
+      "builder": "control",
+      "command": 8192,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 20 00 00 00 E5"
+  },
+  {
+    "id": "memory4",
+    "inputs": {
+      "builder": "control",
+      "command": 32768,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 80 00 00 00 85"
+  },
+  {
+    "id": "memoryA",
+    "inputs": {
+      "builder": "control",
+      "command": 65536,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 00 01 00 00 04"
+  },
+  {
+    "id": "memoryB",
+    "inputs": {
+      "builder": "control",
+      "command": 262144,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 00 04 00 00 01"
+  },
+  {
+    "id": "lightSwitch",
+    "inputs": {
+      "builder": "control",
+      "command": 131072,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 00 02 00 00 03"
+  },
+  {
+    "id": "massageAll",
+    "inputs": {
+      "builder": "control",
+      "command": 256,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 01 00 00 00 04"
+  },
+  {
+    "id": "massageTimerSet",
+    "inputs": {
+      "builder": "control",
+      "command": 512,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 02 00 00 00 03"
+  },
+  {
+    "id": "massageFeet",
+    "inputs": {
+      "builder": "control",
+      "command": 1024,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 04 00 00 00 01"
+  },
+  {
+    "id": "massageFeetMinus",
+    "inputs": {
+      "builder": "control",
+      "command": 16777216,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 00 00 01 00 04"
+  },
+  {
+    "id": "massageHead",
+    "inputs": {
+      "builder": "control",
+      "command": 2048,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 08 00 00 00 FD"
+  },
+  {
+    "id": "massageHeadMinus",
+    "inputs": {
+      "builder": "control",
+      "command": 8388608,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 00 80 00 00 85"
+  },
+  {
+    "id": "massageWaist",
+    "inputs": {
+      "builder": "control",
+      "command": 4194304,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 00 40 00 00 C5"
+  },
+  {
+    "id": "massageWaistMinus",
+    "inputs": {
+      "builder": "control",
+      "command": 268435456,
+      "model": 0
+    },
+    "expected_bytes": "E6 FE 16 00 00 00 10 00 F5"
+  },
+  {
+    "id": "clock-sample",
+    "inputs": {
+      "builder": "clock_sync",
+      "year": 2026,
+      "month": 12,
+      "day": 1,
+      "hour": 6,
+      "minute": 57,
+      "second": 46
+    },
+    "expected_bytes": "E7 80 01 7E 0B 01 06 39 2E A0"
+  },
+  {
+    "id": "clock-rollover",
+    "inputs": {
+      "builder": "clock_sync",
+      "year": 2025,
+      "month": 1,
+      "day": 1,
+      "hour": 0,
+      "minute": 0,
+      "second": 0
+    },
+    "expected_bytes": "E7 80 01 7D 00 01 00 00 00 19"
+  },
+  {
+    "id": "alarm-today",
+    "inputs": {
+      "builder": "alarm_schedule",
+      "now_day": 3,
+      "now_hour": 6,
+      "now_minute": 29,
+      "hour": 6,
+      "minute": 30,
+      "saved_days": [
+        1,
+        5
+      ]
+    },
+    "expected_bytes": "ED 80 03 06 1E 04 09 00 00 00 00 00 00 00 00 5E"
+  },
+  {
+    "id": "alarm-wrap",
+    "inputs": {
+      "builder": "alarm_schedule",
+      "now_day": 7,
+      "now_hour": 22,
+      "now_minute": 0,
+      "hour": 6,
+      "minute": 30,
+      "saved_days": []
+    },
+    "expected_bytes": "ED 80 03 06 1E 01 09 00 00 00 00 00 00 00 00 61"
+  },
+  {
+    "id": "alarm-equal",
+    "inputs": {
+      "builder": "alarm_schedule",
+      "now_day": 5,
+      "now_hour": 13,
+      "now_minute": 15,
+      "hour": 13,
+      "minute": 15,
+      "saved_days": [
+        5
+      ]
+    },
+    "expected_bytes": "ED 80 03 0D 0F 20 09 00 00 00 00 00 00 00 00 4A"
+  },
+  {
+    "id": "alarm-clear",
+    "inputs": {
+      "builder": "alarm_write",
+      "hour": 0,
+      "minute": 0,
+      "week": 0,
+      "kind": 0
+    },
+    "expected_bytes": "ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F"
+  },
+  {
+    "id": "clock-query",
+    "inputs": {
+      "builder": "alarm_query"
+    },
+    "expected_bytes": "E1 80 03 9B"
+  },
+  {
+    "id": "notify16",
+    "inputs": {
+      "builder": "notification",
+      "chunks": [
+        "00 00 00 00 00 00 00 A5 B2 00 00 00 00 80 32 00"
+      ]
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 A5 B2 00 00 00 00 80 32 00",
+    "expected_parse": {
+      "timer_minutes": 20,
+      "ubb_raw": -2,
+      "massage": {
+        "head_level": 3,
+        "foot_level": 1,
+        "wave_raw": 3,
+        "on": true
+      }
+    }
+  },
+  {
+    "id": "notify16-negative",
+    "inputs": {
+      "builder": "notification",
+      "chunks": [
+        "00 00 00 00 00 00 00 00 00 00 00 00 00 40 F1 00"
+      ]
+    },
+    "expected_bytes": "00 00 00 00 00 00 00 00 00 00 00 00 00 40 F1 00",
+    "expected_parse": {
+      "timer_minutes": 10,
+      "ubb_raw": 1,
+      "massage": {
+        "head_level": 0,
+        "foot_level": 0,
+        "wave_raw": -1,
+        "on": false
+      }
+    }
+  },
+  {
+    "id": "notify23",
+    "inputs": {
+      "builder": "notification",
+      "chunks": [
+        "F4 FE 16 00 00 00 00 00 00 00 00 03 06 00 00 00 00 00 C0 03",
+        "00 04 00"
+      ]
+    },
+    "expected_bytes": "F4 FE 16 00 00 00 00 00 00 00 00 03 06 00 00 00 00 00 C0 03 00 04 00",
+    "expected_parse": {
+      "timer_minutes": 30,
+      "ubb_raw": -1,
+      "massage": {
+        "head_level": 2,
+        "foot_level": 3,
+        "wave_raw": 4,
+        "on": true
+      }
+    }
+  },
+  {
+    "id": "notify10",
+    "inputs": {
+      "builder": "notification",
+      "chunks": [
+        "AA 00 00 00 00 00 00 40 02 00"
+      ]
+    },
+    "expected_bytes": "AA 00 00 00 00 00 00 40 02 00",
+    "expected_parse": {
+      "timer_minutes": 20,
+      "ubb_raw": 1
+    }
+  },
+  {
+    "id": "notify-alarm",
+    "inputs": {
+      "builder": "notification",
+      "chunks": [
+        "ED 80 03 06 1E 82 13 00 00 00"
+      ]
+    },
+    "expected_bytes": "ED 80 03 06 1E 82 13 00 00 00",
+    "expected_parse": {
+      "timer_minutes": 0,
+      "ubb_raw": 0,
+      "alarm": {
+        "hour": 6,
+        "minute": 30,
+        "week": 130,
+        "days_sunday_1": [
+          2
+        ],
+        "type": "Memory B",
+        "switch_checked": true
+      }
+    }
+  },
+  {
+    "id": "notify-alarm-clear",
+    "inputs": {
+      "builder": "notification",
+      "chunks": [
+        "ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F"
+      ]
+    },
+    "expected_bytes": "ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F",
+    "expected_parse": {
+      "timer_minutes": 0,
+      "ubb_raw": 0,
+      "alarm": {
+        "hour": 0,
+        "minute": 0,
+        "week": 0,
+        "days_sunday_1": [],
+        "type": "None",
+        "switch_checked": false
+      }
+    }
+  }
+]

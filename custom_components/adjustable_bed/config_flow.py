@@ -238,6 +238,8 @@ from .const import (
     BED_TYPE_OKIN_ORE,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_ORTHO_FALCON,
+    BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_REMACRO,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
@@ -483,6 +485,8 @@ _EXPLICIT_APP_HINTS = frozenset(
     {
         "ar_connect",
         BED_TYPE_AMINACH_BASIC,
+        BED_TYPE_ORTHO_FALCON,
+        BED_TYPE_ORTHO_FALCON_102,
         BED_TYPE_CALMA,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
      BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
@@ -2514,6 +2518,7 @@ class CapabilityReport:
     konfurt_transport_valid: bool | None = None
     kingkoil_transport_valid: bool | None = None
     scott_living_transport_valid: bool | None = None
+    ortho_falcon_transport_valid: bool | None = None
     starcode_transport_selector: str | None = None
     starcode_ble_device_name: str | None = None
     dorsal_endpoint_error: str | None = None
@@ -2849,6 +2854,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_ELECTROBED,
             BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
+            BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
             return True
@@ -3637,6 +3643,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # confirmation of a result the user never saw.
         self._verify_form_shown: bool = False
         self._easyctrl_disproved_addresses: set[str] = set()
+        self._ortho_falcon_disproved_addresses: set[str] = set()
         self._octo_pin_form_shown: bool = False
         # The result step whose guided-change check failed; the failure form
         # hands its Try again or Keep back to it.
@@ -6494,7 +6501,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self.async_report_action(SetupAction.CONNECTING)
             connect_kwargs: dict[str, Any] = {
                 "use_services_cache": not (
-                    pair_after_service_discovery or bed_type == BED_TYPE_FURNIMOVE
+                    pair_after_service_discovery
+                    or bed_type in (BED_TYPE_FURNIMOVE, BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102)
                 ),
             }
             if request_bond and not pair_after_service_discovery:
@@ -6885,6 +6893,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_EASYCTRL
             and isinstance(address, str)
             and address.upper() in self._easyctrl_disproved_addresses
+        ) or (
+            entry_data.get(CONF_BED_TYPE) in (BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102)
+            and isinstance(address, str)
+            and address.upper() in self._ortho_falcon_disproved_addresses
         )
         if self._migration is not None and self._migration.is_unchanged_by(entry_data):
             return await self._async_abort_unchanged()
@@ -6995,6 +7007,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_motion_transport_valid is False)
             or report.langjue_receiver_valid is False
             or report.movita_transport_valid is False
+            or report.ortho_falcon_transport_valid is False
             or (
                 self._migration is not None
                 and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_LANGJUE
@@ -7273,7 +7286,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                             BED_TYPE_COMFORT_BED, BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE,
-                            BED_TYPE_VINDO,
+                            BED_TYPE_ORTHO_FALCON,
+                            BED_TYPE_ORTHO_FALCON_102, BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7375,6 +7389,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 report.error = str(err)
                             else:
                                 report.electrobed_transport_valid = True
+                        return report
+                    if bed_type in (BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102):
+                        await async_import_modules(self.hass, "beds.ortho_falcon.controller")
+                        from .beds.ortho_falcon.controller import select_roles
+                        from .errors import BedNotConnectedError
+
+                        report.connected = bool(client.is_connected)
+                        if not report.connected:
+                            return report
+                        try:
+                            select_roles(client)
+                        except BedNotConnectedError as error:
+                            report.ortho_falcon_transport_valid = False
+                            report.error = str(error)
+                        else:
+                            report.ortho_falcon_transport_valid = True
                         return report
                     if bed_type == "flexx_motion":
                         await async_import_modules(self.hass, "beds.dreamsense.flexx_motion")
@@ -7719,6 +7749,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(await line("check_sleeptime_uart_missing"))
         if report.movita_transport_valid is False:
             lines.append(await line("check_transport_missing"))
+        if report.ortho_falcon_transport_valid is False and report.error:
+            lines.append(f"❌ {report.error}")
         if report.truemotion_transport_valid is False:
             lines.append(await line("check_truemotion_transport_missing"))
         if report.topcare_transport_valid is False:
@@ -7798,6 +7830,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             elif address in self._easyctrl_disproved_addresses:
                 # An inconclusive retry cannot undo an earlier live mismatch.
                 report.easyctrl_transport_valid = False
+
+        if (
+            self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102)
+            and isinstance(address, str)
+        ):
+            address = address.upper()
+            if report.ortho_falcon_transport_valid is False:
+                self._ortho_falcon_disproved_addresses.add(address)
+            elif report.ortho_falcon_transport_valid is True:
+                self._ortho_falcon_disproved_addresses.discard(address)
+            elif address in self._ortho_falcon_disproved_addresses:
+                report.ortho_falcon_transport_valid = False
 
         roomi_unverified = (
             self._pending_entry.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS
@@ -7912,6 +7956,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             report.flexx_motion_transport_valid,
             report.kingkoil_transport_valid,
             report.scott_living_transport_valid,
+            report.ortho_falcon_transport_valid,
         ))
         if user_input is not None and self._verify_form_shown:
             if user_input.get("action") == "retry":
