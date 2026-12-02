@@ -42,10 +42,11 @@ class _Link:
     client: BleakClient
     generation: int
     roles: Roles
+    backend: object
 
 
 class _HoldEnded(Exception):
-    """The hold ended before another movement write could be submitted."""
+    """The command lost admission before a write could be submitted."""
 
 
 def _preset_action(key: str) -> Callable[[BedController], Coroutine[object, object, None]]:
@@ -61,6 +62,7 @@ class QualifiedKeesonController(BedController):
     receiver: ClassVar[Receiver]
     moves: ClassVar[Mapping[str, int]]
     presets: ClassVar[Mapping[str, tuple[int, str]]]
+    word_order: ClassVar[codec.ByteOrder] = "little"
     _link: _Link | None = None
 
     @property
@@ -81,9 +83,12 @@ class QualifiedKeesonController(BedController):
         ):
             raise BedNotConnectedError
         roles = self.receiver.resolve_roles(client, self._coordinator.address)
-        link = self._link = _Link(client, self._coordinator.connection_generation, roles)
-        await self._write_clock(link, startup=True)
-        await asyncio.sleep(qualified.CLOCK_SETTLE_S)
+        link = self._link = _Link(
+            client, self._coordinator.connection_generation, roles, getattr(client, "_backend", None),
+        )
+        if self.supports_clock_sync:
+            await self._write_clock(link, startup=True)
+            await asyncio.sleep(qualified.CLOCK_SETTLE_S)
         self._require_current(link)
 
     def on_disconnect(self) -> None:
@@ -95,6 +100,11 @@ class QualifiedKeesonController(BedController):
             or self.client is not link.client
             or not link.client.is_connected
             or self._coordinator.connection_generation != link.generation
+        ):
+            raise BedNotConnectedError
+        if self.receiver.bounded_writes and (
+            link.client.address.upper() != self._coordinator.address.upper()
+            or getattr(link.client, "_backend", None) is not link.backend
         ):
             raise BedNotConnectedError
 
@@ -114,16 +124,25 @@ class QualifiedKeesonController(BedController):
         track: bool = True,
         deadline: float | None = None,
         on_submit: Callable[[], None] | None = None,
+        cleanup: bool = False,
     ) -> None:
-        context = current_command_context() if deadline is not None else None
-        caller_is_cancelling = capture_caller_cancellation()
+        guarded = deadline is not None or self.receiver.bounded_writes
+        # A release owns its deadline and event even if the movement was cancelled.
+        context = current_command_context() if guarded and not cleanup else None
+        caller_is_cancelling = capture_caller_cancellation() if not cleanup else None
+        write_deadline = (
+            asyncio.get_running_loop().time() + WRITE_TIMEOUT
+            if self.receiver.bounded_writes else None
+        )
 
         def check() -> None:
             self._require_current(link)
-            if deadline is None:
+            if not guarded:
                 return
             now = asyncio.get_running_loop().time()
-            if cancel.is_set() or caller_is_cancelling() or now >= deadline or (
+            if cancel.is_set() or (caller_is_cancelling is not None and caller_is_cancelling()) or (
+                deadline is not None and now >= deadline
+            ) or (
                 context is not None
                 and (
                     (context.hold_deadline is not None and now >= context.hold_deadline)
@@ -135,13 +154,16 @@ class QualifiedKeesonController(BedController):
             ):
                 note_frame_skipped()
                 raise _HoldEnded
+            if write_deadline is not None and now >= write_deadline:
+                note_frame_skipped()
+                raise TimeoutError
 
         def dispatch() -> None:
             check()
             if on_submit is not None:
                 on_submit()
 
-        backend = native_bluez_backend(link.client) if deadline is not None else None
+        backend = native_bluez_backend(link.client) if guarded else None
 
         async def bluez_write(outbound: bytes) -> None:
             assert backend is not None
@@ -174,9 +196,12 @@ class QualifiedKeesonController(BedController):
     ) -> None:
         if repeat_count != 1:
             raise self.not_supported("unscoped repeated writes")
-        await self._write(
-            self._connection(), command, cancel_event or self._coordinator.cancel_command
-        )
+        try:
+            await self._write(
+                self._connection(), command, cancel_event or self._coordinator.cancel_command
+            )
+        except _HoldEnded:
+            return
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -213,9 +238,10 @@ class QualifiedKeesonController(BedController):
             note_frame_skipped()
             return
         link = self._connection()
-        data = codec.frame(self.moves[control])
+        data = codec.frame(self.moves[control], order=self.word_order)
         loop = asyncio.get_running_loop()
-        duration_ms = min(duration_ms, HOLD_CEILING_MS)
+        streaming = self.execution.hold == "stream"
+        duration_ms = min(duration_ms, HOLD_CEILING_MS if streaming else qualified.TAP_MS)
         deadline = loop.time() + duration_ms / 1000
         next_tick = loop.time()
         submitted = False
@@ -227,16 +253,20 @@ class QualifiedKeesonController(BedController):
             submitted = True
 
         async def refresh() -> None:
-            for _ in range(0, duration_ms, qualified.REFRESH_MS):
+            attempts = range(0, duration_ms, qualified.REFRESH_MS) if streaming else (0,)
+            for _ in attempts:
                 await self._write(link, data, cancel, deadline=deadline, on_submit=mark_submitted)
-                await asyncio.sleep(max(0, min(deadline, next_tick) - loop.time()))
+                await asyncio.sleep(max(0, (min(deadline, next_tick) if streaming else deadline) - loop.time()))
 
         async def release() -> None:
             if not submitted:
                 return
             try:
                 self._require_current(link)
-                await self._write(link, codec.frame(codec.RELEASE), asyncio.Event(), track=False)
+                await self._write(
+                    link, codec.frame(codec.RELEASE, order=self.word_order), asyncio.Event(),
+                    track=False, cleanup=True,
+                )
             except Exception as err:
                 if context is not None:
                     context.hold_cleanup_error = err
@@ -279,6 +309,18 @@ class QualifiedKeesonController(BedController):
     async def stop_all(self) -> None:
         """The scheduler fences the hold, which owns the only release write."""
 
+    async def _stop_link(self, *, require_completed_release: bool = False) -> None:
+        """Release this link unless the active or preempted hold satisfies STOP."""
+        if (context := current_command_context()) is not None and any(
+            owner.cleanup_stop_sent if require_completed_release else owner.hold_owns_release
+            for owner in (context, *context.preempted_contexts)
+        ):
+            return
+        await self._write(
+            self._connection(), codec.frame(codec.RELEASE, order=self.word_order), asyncio.Event(),
+            cleanup=True,
+        )
+
     move_back_stop = stop_all
     move_legs_stop = stop_all
     move_head_stop = stop_all
@@ -306,8 +348,11 @@ class QualifiedKeesonController(BedController):
             for key, (_, label) in self.presets.items()
         )
 
+    async def _send_word(self, word: int) -> None:
+        await self.write_command(codec.frame(word, order=self.word_order))
+
     async def _preset(self, key: str) -> None:
-        await self.write_command(codec.frame(self.presets[key][0]))
+        await self._send_word(self.presets[key][0])
 
     async def preset_flat(self) -> None:
         await self._preset("flat")
@@ -333,4 +378,6 @@ class QualifiedKeesonController(BedController):
         await self._write(link, codec.clock(dt_util.now()), cancel, track=not startup)
 
     async def sync_clock(self) -> None:
+        if not self.supports_clock_sync:
+            raise self.not_supported("clock synchronization")
         await self._write_clock(self._connection())

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from custom_components.adjustable_bed.bed_traits import BedTraits
 from custom_components.adjustable_bed.beds.entity_specs import (
     ControllerMotorHoldSpec,
     MotorControlSpec,
@@ -212,6 +213,7 @@ def test_cover_requires_both_directions_to_support_a_control_scoped_lease() -> N
         capability_controller=SimpleNamespace(
             execution=ExecutionCapabilities(hold="stream", hold_controls=frozenset({"back_up"})),
             motor_control_specs=(motor,),
+            static_traits=BedTraits(),
         ),
         entity_side=None,
         device_info={},

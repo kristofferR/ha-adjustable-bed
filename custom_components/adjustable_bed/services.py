@@ -60,7 +60,6 @@ from .beds.base import BedController, controller_as
 from .beds.entity_specs import POSITION_UNIT_DEGREES, POSITION_UNIT_PERCENT
 from .command_scheduler import (
     ALL_COMMAND_RESOURCES,
-    CommandOutcome,
     HoldClaim,
     HoldLease,
     HoldWindow,
@@ -2453,10 +2452,10 @@ async def _async_hold_window(
     now = asyncio.get_running_loop().time()
     window = coordinator.hold_windows.get(side, lease.owner)
     if window is not None and window.generation >= lease.generation:
-        if window.generation > lease.generation or window.control != lease.action:
+        if window.generation > lease.generation or window.control not in (None, lease.action):
             raise invalid("hold_ended")
         # A renewal in flight when the hold ended moves nothing.
-        if not window.ended:
+        if not window.ended and not window.expired:
             window.deadline = now + lease.duration_s
         return
     window = HoldWindow(lease.action, lease.generation, now + lease.duration_s)
@@ -2478,12 +2477,7 @@ async def _run_hold_window(
             remaining = window.deadline - loop.time()
             if remaining <= 0:
                 _LOGGER.debug("Held %s stopped renewing; ending its hold", window.control)
-                window.expired = True
-                for context in window.commands:
-                    # Ended as a STOP ends it, so a pair takes it as cleanup;
-                    # a command already cancelled keeps its own reason.
-                    if not context.cancel_event.is_set():
-                        context.request_cancel(CommandOutcome.STOPPED)
+                window.cancel()
                 break
             await asyncio.wait((hold,), timeout=remaining)
         await asyncio.wait((hold,))
