@@ -23,7 +23,7 @@ from homeassistant.helpers.typing import ConfigType
 
 # Imported first: it stops on a Home Assistant too old for the imports below.
 from . import minimum_home_assistant  # noqa: F401
-from .bed_traits import bed_type_has_position_feedback, default_connection_mode
+from .bed_traits import bed_traits, bed_type_has_position_feedback, default_connection_mode
 from .beds.furnimove.repair import async_refresh_furnimove_layout_issues
 from .beds.remacro.discovery import (
     async_refresh_remacro_issues,
@@ -134,6 +134,7 @@ from .pairing import (
 from .position_estimate import (
     async_remove_position_estimates,
     async_setup_position_estimates,
+    async_suspend_position_estimates,
     async_unload_position_estimates,
 )
 from .profile_id import entry_profile_id, migrate_v5_data, profile_route, with_profile_ids
@@ -1941,7 +1942,10 @@ async def _async_finish_entry_setup(
 ) -> None:
     """Store coordinator, forward platforms, and finish setup."""
     hass.data[DOMAIN][entry.entry_id] = coordinator
-    await async_setup_position_estimates(hass, entry.entry_id, [(coordinator.address, None)])
+    if bed_traits(coordinator.bed_type).allow_position_estimates:
+        await async_setup_position_estimates(hass, entry.entry_id, [(coordinator.address, None)])
+    else:
+        await async_suspend_position_estimates(hass, entry.entry_id, coordinator.address)
 
     _LOGGER.debug("Setting up platforms: %s", PLATFORMS)
     async_carry_over_retyped_entities(hass, entry, coordinator)

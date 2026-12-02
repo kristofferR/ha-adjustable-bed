@@ -5223,7 +5223,11 @@ P1 clock fallback, massage interpretation and bed-local alarms.
 Choose **OkinComfortBed II app** (`com.ore.jalon.neworebeding_android`).
 Detection: none. The app scans all devices without a name, service or manufacturer
 advertisement filter. Select the address manually, then the physical layout.
-The similarly named ORE and Okin apps are separate setup choices.
+For **ADJUSTAMATTRESS** 1.2 (4), package `com.ore.jalon.adjusta_android`,
+use the same manual **OkinComfortBed II app** route and choose the layout that
+matches your bed. Offline comparison verified the command and feedback frames.
+Physical receiver testing is pending. The app with package
+`com.okin.adjustamattress` has its own [AdjustaMattress setup](#adjustamattress).
 
 The four layouts below own motor count, massage and the fixed refresh cadence.
 Every layout uses wire model zero. There is no native side selector, angle
