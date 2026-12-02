@@ -437,6 +437,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Resident Adjustable Base app | `resident` | 4 | 300 ms |
 | Restonic app (Prime / Lombar / Infinity) | `restonic` | 10 | 200 ms |
 | Richmat / RMControl app | `richmat` | 7 | 150 ms |
+| Rize Clarity II app (iFlex) | `rize_clarity_ii` | 3 | 200 ms |
 | Rize Contempo III app (iFlex) | `rize_contempo_iii` | 3 | 200 ms |
 | Rize Home app | `rize_home` | 3 | 200 ms |
 | RÖWA Fernbedienung | `roewa` | 10 | 80 ms |

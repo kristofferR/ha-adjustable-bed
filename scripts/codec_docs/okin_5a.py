@@ -13,6 +13,7 @@ from custom_components.adjustable_bed.profiles import okin_5a as okin_5a_profile
 from custom_components.adjustable_bed.profiles import rize_contempo_iii as rize
 from custom_components.adjustable_bed.profiles import sealy
 from custom_components.adjustable_bed.profiles.ifit import IFIT
+from custom_components.adjustable_bed.profiles.rize_clarity_ii import RIZE_CLARITY_II
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/okin-5a.md"
@@ -352,11 +353,11 @@ def render_ifit_commands() -> str:
 BLOCKS += [(GUIDE, "ifit-commands", render_ifit_commands)]
 
 
-def render_rize_contempo_iii_commands() -> str:
-    profile = rize.RIZE_CONTEMPO_III
+def _render_rize_commands(profile: okin_5a_profiles.Okin5AProfile) -> str:
+    holds = profile.execution.hold_controls or ()
     rows = [
         (action.replace("_", " ").capitalize(), _hex(frame),
-         f"{rize.REFRESH_MS} ms while held" if action in rize.HOLDS else "Once")
+         f"{profile.hold_refresh_ms} ms while held" if action in holds else "Once")
         for action, frame in profile.frames.items()
     ]
     rows.extend((
@@ -366,4 +367,7 @@ def render_rize_contempo_iii_commands() -> str:
     return _block(_table(("Control", "Bytes", "Timing"), rows))
 
 
-BLOCKS += [(GUIDE, "rize-contempo-iii-commands", render_rize_contempo_iii_commands)]
+BLOCKS += [
+    (GUIDE, "rize-contempo-iii-commands", lambda: _render_rize_commands(rize.RIZE_CONTEMPO_III)),
+    (GUIDE, "rize-clarity-ii-commands", lambda: _render_rize_commands(RIZE_CLARITY_II)),
+]
