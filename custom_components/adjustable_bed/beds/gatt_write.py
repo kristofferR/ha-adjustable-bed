@@ -6,7 +6,7 @@ import asyncio
 import inspect
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
@@ -114,6 +114,7 @@ class GattWriter(ABC):
         write_timeout: float | None = None,
         on_submit: Callable[[], None] | None = None,
         on_settled_write_cancel: Callable[[], None] | None = None,
+        write_operation: Callable[[bytes], Awaitable[None]] | None = None,
     ) -> None:
         """Write a command to a GATT characteristic with retry support.
 
@@ -158,6 +159,8 @@ class GattWriter(ABC):
             on_submit: Called immediately before invoking the backend write.
             on_settled_write_cancel: Called when the caller is first cancelled
                      during a submitted write, before waiting for it to finish.
+            write_operation: Optional backend write whose retries need their own
+                     admission checks. Runs under the same lock and timeout.
 
         Raises:
             BedNotConnectedError: If not connected to the bed
@@ -201,19 +204,20 @@ class GattWriter(ABC):
         async def send(client: BleakClient, outbound: bytes) -> None:
             if on_submit is not None:
                 on_submit()
-            if write_timeout is None:
-                await client.write_gatt_char(
+            write = (
+                client.write_gatt_char(
                     characteristic if characteristic is not None else char_uuid,
                     outbound,
                     response=response,
                 )
+                if write_operation is None
+                else write_operation(outbound)
+            )
+            if write_timeout is None:
+                await write
             else:
                 async with asyncio.timeout(write_timeout):
-                    await client.write_gatt_char(
-                        characteristic if characteristic is not None else char_uuid,
-                        outbound,
-                        response=response,
-                    )
+                    await write
             if track_command_write:
                 note_frame_written(effective_cancel)
             else:

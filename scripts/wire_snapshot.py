@@ -1770,6 +1770,12 @@ def default_scenario(bed_type: str) -> Scenario:
                                     "has_massage": True, "disable_angle_sensing": True})
     if bed_type == "ai_bed":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="305", entry_data={"ble_device_name": "MpeV3B-5-M2"})
+    if bed_type == "jd_jingzao":
+        return Scenario(id=bed_type, bed_type=bed_type, entry_data={
+            "product_type": "103", "address": FakeClient.address,
+            "jd_jingzao_receiver": FakeClient.address, "motor_pulse_count": 1,
+            "disable_angle_sensing": True,
+        })
     if bed_type == "mpe_v2":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="201",
                         entry_data={"ble_device_name": "MpeV2B-3"})
@@ -3113,6 +3119,11 @@ def build_scenarios() -> list[Scenario]:
         for layout in ("b1", "b2", "c1", "d1")
     )
     scenarios.extend(Scenario(id=f"ai_bed:{route}", bed_type="ai_bed", protocol_variant=route, layout_id=f"ai_bed:{route}") for route in ("limos", "hj001", "qrrm"))
+    jingzao = default_scenario("jd_jingzao")
+    scenarios.append(dataclasses.replace(
+        jingzao, id="jd_jingzao:plus", layout_id="jd_jingzao",
+        entry_data={**jingzao.entry_data, "product_type": "104"},
+    ))
     scenarios.append(Scenario(id="mpe_v2:202", bed_type="mpe_v2", protocol_variant="202",
                               layout_id="mpe_v2", entry_data={"ble_device_name": "MpeV2B-2"}))
     scenarios.extend(dataclasses.replace(default_scenario("roewa"), id=f"roewa:{layout}",
@@ -3538,7 +3549,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
             return
-        if controller._coordinator.bed_type in {"calma", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
+        if controller._coordinator.bed_type in {"jd_jingzao", "calma", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit"}:

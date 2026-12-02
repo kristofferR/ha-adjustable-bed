@@ -376,6 +376,35 @@ ADJUSTABLE_LITE_KSBT03C: Final = replace(
     massage="zone_steps",
     status_timer=True,
 )
+# JD Jingzao 3.0.6 (20): both Bluetooth layouts bind the same four motor
+# gestures and five presets. Plus massage and the status query are separate.
+JD_JINGZAO_LAYOUTS: Final[Mapping[str, str]] = MappingProxyType({
+    "103": "Normal (好眠系列2.0)",
+    "104": "Plus (优享系列2.0)",
+})
+JD_JINGZAO_STRETCH: Final = 0x00040000
+JD_JINGZAO: Final = KeesonProfile(
+    key="jd_jingzao",
+    execution=STREAM_HOLD,
+    carrier="p2_padded",
+    transport="ksbt",
+    notify="ksbt",
+    fixed_write=True,
+    hold=(1, 100),
+    refresh_ms=100,
+    release=Release(guarded=True),
+    presets={**_BASE_PRESETS, "anti_snore": K.PRESET_ANTI_SNORE, "tv": K.PRESET_TV},
+    held_controls=MappingProxyType({
+        "head_up": (K.MOTOR_HEAD_UP, True),
+        "head_down": (K.MOTOR_HEAD_DOWN, True),
+        "feet_up": (K.MOTOR_FEET_UP, True),
+        "feet_down": (K.MOTOR_FEET_DOWN, True),
+    }),
+    lights=None,
+    massage="none",
+    tilt=False,
+    lumbar=False,
+)
 # Restonic BT Remote 1.2.0 (com.keeson.restonicBT): holds refresh every 100 ms; touch-up
 # writes one zero frame 100 ms later. Remote A holds Zero G; remote B taps it, and adds
 # the combined back glyphs, the bulb and ZZZ (whose effect the app does not prove).
@@ -636,6 +665,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         PURPLE_PLUS,
         ADJUSTABLE_LITE,
         ADJUSTABLE_LITE_KSBT03C,
+        JD_JINGZAO,
         RESTONIC_A,
         RESTONIC_B,
         INNOVA,
