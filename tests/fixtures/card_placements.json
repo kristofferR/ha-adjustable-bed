@@ -998,6 +998,16 @@
  "button:child_lock_toggle": {
   "card_section": "utility"
  },
+ "button:combined_movement_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "combined_movement"
+ },
+ "button:combined_movement_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "combined_movement"
+ },
  "button:comfort_enhancements_foot_cycle": {
   "card_section": "massage"
  },
@@ -4183,6 +4193,10 @@
  "cover:cheerssleep_lift_head": {
   "card_section": "motors",
   "card_motor": "cheerssleep_lift_head"
+ },
+ "cover:combined_movement": {
+  "card_section": "motors",
+  "card_motor": "combined_movement"
  },
  "cover:comfy_foot": {
   "card_section": "motors",

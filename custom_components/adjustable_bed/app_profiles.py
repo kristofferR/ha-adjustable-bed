@@ -165,6 +165,7 @@ from .const import (
     CONF_MOTOR_COUNT,
     CONF_MOTOR_PULSE_COUNT,
     CONF_MOTOR_PULSE_DELAY_MS,
+    CONF_OKIN_GATEWAY_RECEIVER,
     CONF_PAIRLINK_HOME_ID,
     CONF_PAIRLINK_HOST_SOURCE,
     CONF_PAIRLINK_PASSWORD_HEX,
@@ -194,6 +195,7 @@ from .const import (
     KEESON_VARIANT_SIMON_LI,
     LEGGETT_VARIANT_OKIN,
     OKIN_CST_VARIANT_NECTAR_MOVE,
+    OKIN_GATEWAY_APP_TYPES,
     RICHMAT_MH_BED_TYPES,
     SOLACE_VARIANT_FLEXIREST,
     SOLACE_VARIANT_SOPHIE,
@@ -265,6 +267,11 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_LEVA: SideProfile(
         "Leva Bed Remote", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True
     ),
+    **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, SideProfile(
+        "DewertOkin app layout",
+        frozenset({CONF_OKIN_GATEWAY_RECEIVER, CONF_MOTOR_COUNT}),
+        variant_owned=True,
+    )),
     BED_TYPE_HASTENS: SideProfile(
         "Hästens remote", frozenset({CONF_HASTENS_RECEIVER_ADDRESS}), variant_owned=True
     ),

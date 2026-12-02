@@ -1755,6 +1755,10 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type, layout_id="ifit",
             entry_data={const.IFLEX_RECEIVER_KEYS[bed_type]: FakeClient.address},
         )
+    if bed_type in const.OKIN_GATEWAY_APP_TYPES:
+        from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES
+
+        return okin_gateway_scenario(bed_type, next(iter(PROFILES[bed_type].layouts)), bed_type)
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
     if bed_type == const.BED_TYPE_HILDING_ANDERS:
@@ -3210,6 +3214,18 @@ def mh_app_scenarios() -> list[Scenario]:
     return routes
 
 
+def okin_gateway_scenario(bed_type: str, layout: str, sid: str) -> Scenario:
+    from custom_components.adjustable_bed.const import CONF_OKIN_GATEWAY_RECEIVER
+    from custom_components.adjustable_bed.profiles.okin_gateway_apps import receiver_confirmation
+
+    return Scenario(
+        id=sid, bed_type=bed_type, protocol_variant=layout, layout_id="okin-gateway-apps",
+        entry_data={
+            CONF_OKIN_GATEWAY_RECEIVER: receiver_confirmation(bed_type, layout, FakeClient.address)
+        },
+    )
+
+
 def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
     from custom_components.adjustable_bed.beds.hastens import MODEL_UUID
     from custom_components.adjustable_bed.const import CONF_HASTENS_RECEIVER_ADDRESS
@@ -3235,6 +3251,7 @@ def build_scenarios() -> list[Scenario]:
         MODEL_CHOICES as A136_MODELS,
     )
     from custom_components.adjustable_bed.profiles.comfortbase_a118 import MODELS as A118_MODELS
+    from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
     from custom_components.adjustable_bed.profiles.shus import Layout as ShusLayout
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
 
@@ -3244,6 +3261,11 @@ def build_scenarios() -> list[Scenario]:
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
+    scenarios.extend(
+        okin_gateway_scenario(bed_type, layout, f"{bed_type}:{layout}")
+        for bed_type, app in GATEWAY_APPS.items()
+        for layout in tuple(app.layouts)[1:]
+    )
     scenarios.extend(
         Scenario(id=f"shus:{layout.name.lower()}", bed_type="shus", layout_id="shus",
                  entry_data={CONF_PRODUCT_TYPE: layout})
@@ -3806,8 +3828,10 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             # These v5 profiles own startup in their hook, without session helpers.
             await controller.async_on_connect(None)
             return
+        from custom_components.adjustable_bed.const import OKIN_GATEWAY_APP_TYPES
+
         if controller._coordinator.bed_type in {
-            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders",
+            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", *OKIN_GATEWAY_APP_TYPES,
         }:
             session = SimpleNamespace(
                 async_start_notify=controller.start_notify, store_device_info=lambda *_: None,
