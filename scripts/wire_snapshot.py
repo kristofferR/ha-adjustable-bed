@@ -1686,7 +1686,7 @@ def default_scenario(bed_type: str) -> Scenario:
 
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach",
                         entry_data={const.CONF_MOTOR_COUNT: BASIC.default_motor_count})
-    if bed_type in {const.BED_TYPE_ORTHO_FALCON, const.BED_TYPE_ORTHO_FALCON_102}:
+    if bed_type in const.ORTHO_APP_BED_TYPES:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_JALON_BED)
     if bed_type == "cosyworld":
         return cosyworld_scenario()
@@ -3468,6 +3468,7 @@ async def _timed(awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock
 
 async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dict[str, Any]:
     """Replay the coordinator's post-connect hooks and record any handshake traffic."""
+    from custom_components.adjustable_bed.const import ORTHO_APP_BED_TYPES
 
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
@@ -3481,7 +3482,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 persist_capability_snapshot=lambda: None,
             ))
             return
-        if controller._coordinator.bed_type in {"softide", "ortho_falcon", "ortho_falcon_102"}:
+        if controller._coordinator.bed_type in ("softide", *ORTHO_APP_BED_TYPES):
             controller._coordinator.connection_generation += 1
             session = SimpleNamespace(client=controller.client, is_current=lambda: True,
                                       async_start_notify=controller.start_notify)

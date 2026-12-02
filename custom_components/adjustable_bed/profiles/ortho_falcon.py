@@ -1,11 +1,11 @@
-"""Ortho Falcon app profiles and timing shared by the two verified versions."""
+"""Ortho Falcon and Ortho Titan app profiles over the Keeson codec."""
 
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
 from ..codec import keeson as codec
-from .keeson import ORTHO_FALCON, ORTHO_FALCON_102, KeesonProfile
+from .keeson import ORTHO_FALCON, ORTHO_FALCON_102, ORTHO_TITAN, KeesonProfile
 
 SCAN_NAME: Final = "OKIN-BLE"
 REFRESH_MS: Final = 100
@@ -31,6 +31,11 @@ class FalconProfile:
     wire: KeesonProfile
     version: str
     complete_status: bool
+    wave_word: int | None = None
+
+    @property
+    def motor_count(self) -> int:
+        return 3 if self.wire.lumbar else 2
 
     @property
     def held_presets(self) -> dict[str, int]:
@@ -43,6 +48,7 @@ class FalconProfile:
 PROFILES: Final = {
     ORTHO_FALCON.key: FalconProfile(ORTHO_FALCON, "1.0 (1)", complete_status=False),
     ORTHO_FALCON_102.key: FalconProfile(ORTHO_FALCON_102, "1.0.2 (3)", complete_status=True),
+    ORTHO_TITAN.key: FalconProfile(ORTHO_TITAN, "1.0.2 (4)", complete_status=True, wave_word=0x10000000),
 }
 
 

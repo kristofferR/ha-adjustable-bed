@@ -2267,6 +2267,9 @@
       "massage_wave_next": {
         "name": "Massage wave next"
       },
+      "massage_wave": {
+        "name": "Wave"
+      },
       "massage_wave_previous": {
         "name": "Massage wave previous"
       },
@@ -13433,7 +13436,7 @@
       "message": "The MPE Smart Bedding V2 receiver must expose one FFE1 characteristic for commands and notifications under the FFE0 service."
     },
     "ortho_falcon_gatt": {
-      "message": "Ortho Falcon requires a writable FFE5/FFE9 characteristic and an FFE0/FFE4 report channel."
+      "message": "The selected Ortho app requires a writable FFE5/FFE9 characteristic and an FFE0/FFE4 report channel."
     },
     "ergo_wellness_bed_id": {
       "message": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name."

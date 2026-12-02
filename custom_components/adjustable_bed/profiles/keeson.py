@@ -570,6 +570,11 @@ ORTHO_FALCON_102: Final = replace(
     ORTHO_FALCON, key="ortho_falcon_102", memory={1: 0x4000, 2: 0x10000},
 )
 
+# Ortho Titan 1.0.2 (4) shares the newer memory words and uses two axes.
+ORTHO_TITAN: Final = replace(
+    ORTHO_FALCON_102, key="ortho_titan", lumbar=False, wave_controls=False,
+)
+
 # アシステック, com.okin.yamada 1.0.1 (6). All 35 frozen
 # literals match Keeson / Okin N-frame encoders. The fifth control byte is
 # always zero, not a proven side selector. No lounge or second memory exists.
@@ -661,6 +666,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         COMFORTBASE,
         ORTHO_FALCON,
         ORTHO_FALCON_102,
+        ORTHO_TITAN,
         JALON_BED,
         YAMADA_P1,
         YAMADA_P2,

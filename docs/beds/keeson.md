@@ -257,6 +257,7 @@ only through **Reconfigure**, and the app review in Repairs opens it.
 | ComfortBaseForBluetooth | bed type `comfortbase` | K1 `E6`, little-endian, side `00` | app controller | app controller | app controller | renewable lease |
 | Ortho Falcon 1.0 | bed type `ortho_falcon` | K1 `E6`, little-endian, model `00` | app controller | app controller | app controller | renewable lease |
 | Ortho Falcon 1.0.2 | bed type `ortho_falcon_102` | K1 `E6`, little-endian, model `00` | app controller | app controller | app controller | renewable lease |
+| Ortho Titan 1.0.2 | bed type `ortho_titan` | K1 `E6`, little-endian, model `00` | app controller | app controller | app controller | renewable lease |
 | OkinComfortBed Ⅱ (Jalon) | bed type `jalon_bed` | K1 `E6`, little-endian, model `00` | app controller | app controller | app controller | renewable lease |
 | アシステック P1 | bed type `yamada`, P1 | K1 `E6`, little-endian, side `00` | app controller | app controller | app controller | renewable lease |
 | アシステック P2 | bed type `yamada`, P2 | P2 7-byte (`05`) | app controller | app controller | app controller | renewable lease |
@@ -319,9 +320,9 @@ Comfort Enhancements, ComfortBaseForBluetooth, ComfortFurniture, Cool Base,
 Dynasty Bases, Glideaway Motion, Heal Every Night, INNOVA, OkinComfortBed II P1,
 OkinComfortBed II P2, OkinComfortBed II P3, OkinComfortBed Ⅱ (Jalon), Leva Sleep,
 Malouf legacy OKIN, MaxCoil Una, OkimattMotion, OKIN Comfort Bed, OKIN-Seating,
-ORE Ultramatic, Ortho Falcon 1.0, Ortho Falcon 1.0.2, Rondure, Scott Living, Simon
-Li, Sleepy's BOX15, アシステック P1, アシステック P2 keep their key tables with their app
-controllers; see their sections.
+ORE Ultramatic, Ortho Falcon 1.0, Ortho Falcon 1.0.2, Ortho Titan 1.0.2, Rondure,
+Scott Living, Simon Li, Sleepy's BOX15, アシステック P1, アシステック P2 keep their key tables
+with their app controllers; see their sections.
 
 | Profile | Flat | Zero G | Lounge | TV | Anti-snore | Memory recall | Memory save |
 |---|---|---|---|---|---|---|---|
@@ -443,7 +444,7 @@ family's codec exists.
 
 | Frame | Layout | Head up | Profiles |
 |---|---|---|---|
-| K1 `E6`, little-endian, side `00` | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 00 04` | OkinComfortBed II P1, OkinComfortBed II P2, Sleep Harmony (base-i5), Glideaway Motion, Malouf legacy OKIN, Sleepy's BOX15, AdjustaMattress P1, ComfortBaseForBluetooth, Ortho Falcon 1.0, Ortho Falcon 1.0.2, OkinComfortBed Ⅱ (Jalon), アシステック P1, BetterLiving2 P2, 2 motors, BetterLiving2 P2, 3 motors |
+| K1 `E6`, little-endian, side `00` | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 00 04` | OkinComfortBed II P1, OkinComfortBed II P2, Sleep Harmony (base-i5), Glideaway Motion, Malouf legacy OKIN, Sleepy's BOX15, AdjustaMattress P1, ComfortBaseForBluetooth, Ortho Falcon 1.0, Ortho Falcon 1.0.2, Ortho Titan 1.0.2, OkinComfortBed Ⅱ (Jalon), アシステック P1, BetterLiving2 P2, 2 motors, BetterLiving2 P2, 3 motors |
 | P2 7-byte (`05`) | `05 02` + big-endian word + `00` | `05 02 00 00 00 01 00` | OkinComfortBed II P3, アシステック P2 |
 | K1 `E5`, little-endian | `header FE 16` + word + checksum | `E5 FE 16 01 00 00 00 05` | Base (BaseI4/I5), Ergomotion, Purple Premium, Restonic BT remote A, Restonic BT remote B, INNOVA, Rondure, Cool Base |
 | K1 `E6`, little-endian | `header FE 16` + word + checksum | `E6 FE 16 01 00 00 00 04` | OKIN FFE, BetterLiving CB1322 |
@@ -2407,6 +2408,7 @@ frames of other families and keep it.
 | OkinComfortBed Ⅱ (Jalon) | `jalon_bed` | K1 `E6`, little-endian, model `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [OkinComfortBed Ⅱ (Jalon)](#okincomfortbed-ⅱ-jalon) |
 | Ortho Falcon 1.0 | `ortho_falcon` | K1 `E6`, little-endian, model `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Ortho Falcon](#ortho-falcon) |
 | Ortho Falcon 1.0.2 | `ortho_falcon_102` | K1 `E6`, little-endian, model `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Ortho Falcon](#ortho-falcon) |
+| Ortho Titan 1.0.2 | `ortho_titan` | K1 `E6`, little-endian, model `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Ortho Titan](#ortho-titan) |
 | Glideaway Motion | `glideaway_motion` | K1 `E6`, little-endian, side `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Glideaway Motion](#glideaway-motion) |
 | Malouf legacy OKIN | `malouf_legacy_okin` | K1 `E6`, little-endian, side `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | renewable lease | [Malouf](malouf.md) |
 | Sleepy's BOX15 | `sleepys_box15` | K1 `E6`, little-endian, side `00` | `E6 FE 16 01 00 00 00 00 04` | `E6 FE 16 00 00 00 00 00 05` | no | [Sleepy's](sleepys.md) |
@@ -8124,10 +8126,10 @@ response. There is no app initialization write or bond handshake.
 | massage wave next | `0x00400000` | `E6 FE 16 00 00 40 00 00 C5` |
 | massage wave previous | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
 
-| App version | Memory A | Memory B | Complete 23-byte report |
-|---|---|---|---|
-| 1.0 (1) | `E6 FE 16 00 00 01 00 00 04` | `E6 FE 16 00 00 04 00 00 01` | No |
-| 1.0.2 (3) | `E6 FE 16 00 40 00 00 00 C5` | `E6 FE 16 00 00 01 00 00 04` | Yes |
+| App version | Motor count | Memory A | Memory B | Complete 23-byte report |
+|---|---|---|---|---|
+| 1.0 (1) | 3 | `E6 FE 16 00 00 01 00 00 04` | `E6 FE 16 00 00 04 00 00 01` | No |
+| 1.0.2 (3) | 3 | `E6 FE 16 00 40 00 00 00 C5` | `E6 FE 16 00 00 01 00 00 04` | Yes |
 
 | Wake alarm operation | Frame |
 |---|---|
@@ -8198,3 +8200,112 @@ Based on Ortho Falcon 1.0 (1) and 1.0.2 (3). Offline vectors cover the command
 and report formats for both. ATT mode, receiver movement and release, preset
 persistence, massage and timer transitions, and alarm execution still need
 confirmation on hardware.
+
+### Ortho Titan
+
+**App:** Ortho Titan 1.0.2 (4), `com.ore.titan.otromattresss`
+
+**Status:** Not yet tested on hardware
+
+#### Setup
+
+Choose **Ortho Titan 1.0.2 app** for a bed known to work with that app. Select
+its Bluetooth address or enter it manually. Home Assistant may suggest the
+app when a name contains `OKIN-BLE`. That name and the GATT roles are shared
+with other apps, so you choose the profile. The layout is fixed to head and feet.
+
+The selected receiver must expose both GATT roles below. Home Assistant uses
+acknowledged writes when available and subscribes to reports before accepting
+commands. There is no app initialization write or bond handshake.
+
+#### Controls
+
+<!-- generated:keeson-ortho-titan -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Role | Service | Characteristic |
+|---|---|---|
+| Commands | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` |
+| Reports | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` |
+
+| Control | Word | Frame |
+|---|---|---|
+| Head up | `0x00000001` | `E6 FE 16 01 00 00 00 00 04` |
+| Head down | `0x00000002` | `E6 FE 16 02 00 00 00 00 03` |
+| Foot up | `0x00000004` | `E6 FE 16 04 00 00 00 00 01` |
+| Foot down | `0x00000008` | `E6 FE 16 08 00 00 00 00 FD` |
+| Movement release / raw alarm follow-up | `0x00000000` | `E6 FE 16 00 00 00 00 00 05` |
+| flat | `0x08000000` | `E6 FE 16 00 00 00 08 00 FD` |
+| zero g | `0x00001000` | `E6 FE 16 00 10 00 00 00 F5` |
+| reading | `0x00002000` | `E6 FE 16 00 20 00 00 00 E5` |
+| anti snore | `0x00008000` | `E6 FE 16 00 80 00 00 00 85` |
+| light toggle | `0x00020000` | `E6 FE 16 00 00 02 00 00 03` |
+| massage toggle | `0x00000100` | `E6 FE 16 00 01 00 00 00 04` |
+| massage timer step | `0x00000200` | `E6 FE 16 00 02 00 00 00 03` |
+| massage foot up | `0x00000400` | `E6 FE 16 00 04 00 00 00 01` |
+| massage foot down | `0x01000000` | `E6 FE 16 00 00 00 01 00 04` |
+| massage head up | `0x00000800` | `E6 FE 16 00 08 00 00 00 FD` |
+| massage head down | `0x00800000` | `E6 FE 16 00 00 80 00 00 85` |
+| Wave | `0x10000000` | `E6 FE 16 00 00 00 10 00 F5` |
+
+| App version | Motor count | Memory A | Memory B | Complete 23-byte report |
+|---|---|---|---|---|
+| 1.0.2 (4) | 2 | `E6 FE 16 00 40 00 00 00 C5` | `E6 FE 16 00 00 01 00 00 04` | Yes |
+
+| Wake alarm operation | Frame |
+|---|---|
+| Read | `E1 80 03 9B` |
+| Clock sync | `E7 80 01 year−1900 month−1 day hour minute second checksum` |
+| Set | `ED 80 03 hour minute weekday 09 00 00 00 00 00 00 00 00 checksum` |
+| Clear | `ED 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8F` |
+
+| Timing / writes | Value |
+|---|---|
+| Directional refresh / immediate release writes | 100 ms / 2 |
+| Preset hold duration / refresh | up to 6000 ms / 100 ms |
+| Clock-to-alarm delay / clear writes | 100 ms / 2 |
+<!-- /generated -->
+
+Flat sends once. Zero gravity, Reading, Anti-snore and both memory slots can
+be tapped or held. Memory 1 and Memory 2 correspond to the app's Memory A
+and Memory B. Preset programming is unavailable.
+
+The light button toggles the lamp. Massage has a toggle, a timer step,
+head and foot intensity steps, and a single **Wave** button.
+
+#### Timing
+
+A held direction refreshes until release, then Home Assistant attempts the
+movement STOP sequence shown above on the same connection. Preset holds end
+by stopping the refresh.
+
+#### Notifications
+
+Massage state can arrive in standalone 16-byte reports or complete or split
+23-byte reports. Home Assistant shows whether massage is running, the head
+and foot intensity steps, wave markers and the 10, 20 or 30 minute timer
+choice. The raw UBB field and ordinary 10-byte reports remain diagnostic.
+Motor positions are unavailable.
+
+Standalone 10- or 16-byte alarm reports show the enabled state, time,
+weekdays and reported wake action. Notifications update state without sending
+commands. Partial reports are discarded when their connection ends.
+
+#### Services
+
+Use `adjustable_bed.set_alarm` for one wake-with-massage alarm. Supply a
+whole-minute local `time` to enable it. A time later than the current
+minute uses today's weekday bit. The current minute or an earlier time uses
+tomorrow's. Enabling syncs the clock first, waits for the delay shown above,
+writes the alarm record and sends one STOP. Clearing attempts both clear
+writes and sends one STOP.
+The full sequence stays on its original connection.
+
+Use `adjustable_bed.sync_clock` to set the clock independently or enable the
+**Refresh alarm** diagnostic button to request alarm state.
+
+#### Evidence
+
+Based on Ortho Titan 1.0.2 (4). Offline vectors cover the command frames and
+synthetic report formats. Receiver compatibility, physical control effects
+and the receiver's need for the alarm STOP writes remain unverified.

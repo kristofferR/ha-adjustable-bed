@@ -2092,6 +2092,9 @@
  "button:massage_timer_step": {
   "card_section": "massage"
  },
+ "button:massage_wave": {
+  "card_section": "massage"
+ },
  "button:massage_wave_frequency_down": {
   "card_section": "massage"
  },

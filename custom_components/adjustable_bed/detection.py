@@ -154,6 +154,7 @@ from .const import (
     BED_TYPE_ORMATEK,
     BED_TYPE_ORTHO_FALCON,
     BED_TYPE_ORTHO_FALCON_102,
+    BED_TYPE_ORTHO_TITAN,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_REMACRO,
@@ -308,6 +309,7 @@ from .const import (
     OKIN_GENERIC_NAME_PATTERNS,
     OKIN_SMART_REMOTE_CSS_SERVICE_UUID,
     OKIN_SMART_REMOTE_CSS_WRITE_CHAR_UUID,
+    ORTHO_APP_BED_TYPES,
     REMACRO_SERVICE_UUID,
     REMACRO_VARIANT_JEROMES,
     REMACRO_VARIANT_THE_BRICK,
@@ -843,6 +845,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_JALON_BED: "OkinComfortBed II app",
     BED_TYPE_ORTHO_FALCON: "Ortho Falcon 1.0 app",
     BED_TYPE_ORTHO_FALCON_102: "Ortho Falcon 1.0.2 app",
+    BED_TYPE_ORTHO_TITAN: "Ortho Titan 1.0.2 app",
     BED_TYPE_SYMPHONY: "Symphony Sleep Sense app",
     BED_TYPE_ORMATEK: "OrmatekTechnoSmart app",
     BED_TYPE_JEROME_ADJUSTABLE_BASE: "Jerome's Adjustable Base app",
@@ -2058,10 +2061,9 @@ def _detect_shared_app_candidates(
             result.confidence = 0.3
         elif shared_okin_ffe:
             result.confidence = 0.5
-        candidates = (BED_TYPE_ORTHO_FALCON, BED_TYPE_ORTHO_FALCON_102)
         result.ambiguous_types = list(dict.fromkeys([
             *(result.ambiguous_types or ()),
-            *(candidate for candidate in candidates if candidate != result.bed_type),
+            *(candidate for candidate in ORTHO_APP_BED_TYPES if candidate != result.bed_type),
         ]))
         result.signals.append("hint:ortho_falcon_app_candidate")
 

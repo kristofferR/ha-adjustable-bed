@@ -69,6 +69,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_ORTHO_TITAN,
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
@@ -1243,6 +1244,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_MPE_V2,
+                        BED_TYPE_ORTHO_TITAN,
                     )
                     onboarding_deadline = (
                         asyncio.get_running_loop().time() + (
