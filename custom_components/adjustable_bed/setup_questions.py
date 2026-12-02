@@ -68,6 +68,7 @@ from .const import (
     BED_TYPE_COMFYDS,
     BED_TYPE_COSYWORLD,
     BED_TYPE_CUSTOMATIC_DEMO,
+    BED_TYPE_DANDY_HOME,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
@@ -199,6 +200,7 @@ from .const import (
     CONF_BLE_DEVICE_NAME,
     CONF_CB24_BED_SELECTION,
     CONF_COMFORTBASE_A118_RECEIVER,
+    CONF_DANDY_HOME_CONFIRMED_ADDRESS,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_EMONS_CONFIRMED_ADDRESS,
     CONF_ENSO2_PROPERTY_FALLBACK,
@@ -1598,6 +1600,14 @@ def _isleep_products(_data: Mapping[str, Any]) -> Mapping[Any, str]:
     from .profiles.kaidi import ISLEEP_PRODUCTS
 
     return {product: str(product) for product in ISLEEP_PRODUCTS}
+
+
+def _dandy_home_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.dandy_home import confirmed_address
+
+    if confirmed_address(data.get(CONF_ADDRESS), data.get(CONF_DANDY_HOME_CONFIRMED_ADDRESS)):
+        return {}
+    return {CONF_DANDY_HOME_CONFIRMED_ADDRESS: "dandy_home_confirmation_required"}
 
 
 def _ergo_wellness_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
@@ -4884,6 +4894,28 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_COUNT: 4,
             CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
+    ),
+    BED_TYPE_DANDY_HOME: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 300,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+        },
+        questions=(
+            Question(
+                CONF_DANDY_HOME_CONFIRMED_ADDRESS,
+                lambda data: {
+                    "unconfirmed": "I haven’t confirmed this receiver",
+                    data.get(CONF_ADDRESS) or "": "DANDY HOME already controls this receiver",
+                },
+                "unconfirmed",
+            ),
+        ),
+        validate=_dandy_home_errors,
+        imports=("profiles.dandy_home",),
     ),
     BED_TYPE_EASY_REST: SetupProfile(
         owns={

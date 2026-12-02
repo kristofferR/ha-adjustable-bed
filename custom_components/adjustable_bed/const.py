@@ -669,6 +669,8 @@ BED_TYPE_SLEEPTIME: Final = "sleeptime"
 BED_TYPE_MINAMOTO: Final = "minamoto"
 MINAMOTO_VARIANTS: Final = {"p1": "P1 (OKIN)", "p2": "P2 (SmartBed)"}
 BED_TYPE_CALMA: Final = "calma"
+BED_TYPE_DANDY_HOME: Final = "dandy_home"
+CONF_DANDY_HOME_CONFIRMED_ADDRESS: Final = "dandy_home_confirmed_address"
 BED_TYPE_MPE_V2: Final = "mpe_v2"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
@@ -1076,6 +1078,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_CALMA,
+    BED_TYPE_DANDY_HOME,
     BED_TYPE_EASY_REST,
     BED_TYPE_EMONS,
     BED_TYPE_ULTRAMATIC_SMART_BED,
@@ -3312,6 +3315,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_RESIDENT: (4, 300),  # Resident 300 ms refresh; four pulses bound an HA tap.
     BED_TYPE_SLEEPTIME: (4, 300),
     BED_TYPE_CALMA: (4, 100),
+    BED_TYPE_DANDY_HOME: (1, 300),
     BED_TYPE_EASY_REST: (2, 100),
     BED_TYPE_ULTRAMATIC_SMART_BED: (4, 300),  # HA finite tap; app held refresh is 300 ms.
     BED_TYPE_ADJUSTABLE_LUMBAR: (10, 100),  # APK 100 ms hold refresh; ~1 s HA movement

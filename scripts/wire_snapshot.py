@@ -1689,6 +1689,11 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == "dandy_home":
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_DANDY_HOME_CONFIRMED_ADDRESS: "AA:BB:CC:DD:EE:FF"},
+        )
     if bed_type in const.RIZE_IFLEX_RECEIVER_KEYS:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="ifit",
@@ -3668,7 +3673,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
             return
-        if controller._coordinator.bed_type in {"easyctrl", "smart_sleep", "cheerssleep", "enso2", "relax_motion", "comfortbase_a118"}:
+        if controller._coordinator.bed_type in {"dandy_home", "easyctrl", "smart_sleep", "cheerssleep", "enso2", "relax_motion", "comfortbase_a118"}:
             # These v5 profiles own startup in their hook, without session helpers.
             await controller.async_on_connect(None)
             return

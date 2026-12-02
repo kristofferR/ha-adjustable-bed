@@ -61,6 +61,7 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_DANDY_HOME,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
     BED_TYPE_EMONS,
@@ -1291,6 +1292,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_BEYOSA,
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_COMFORTBASE_A118,
+                        BED_TYPE_DANDY_HOME,
                         BED_TYPE_EASY_REST,
                         BED_TYPE_EMONS,
                         BED_TYPE_FURNIMOVE,
@@ -1383,7 +1385,7 @@ class CoordinatorConnectionMixin:
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif self._bed_type in (
-                            BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
+                            BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             *RIZE_IFLEX_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
