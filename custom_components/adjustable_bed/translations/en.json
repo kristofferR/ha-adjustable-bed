@@ -2051,6 +2051,18 @@
   },
   "entity": {
     "button": {
+      "shus_left_traction_start": {
+        "name": "Start left traction"
+      },
+      "shus_left_traction_end": {
+        "name": "End left traction"
+      },
+      "shus_right_traction_start": {
+        "name": "Start right traction"
+      },
+      "shus_right_traction_end": {
+        "name": "End right traction"
+      },
       "falcon_refresh_alarm": {"name": "Refresh alarm"},
       "release_held_control": {"name": "Release held control"},
       "tss_refresh": {"name": "Refresh bed features"},
@@ -7705,6 +7717,21 @@
       }
     },
     "number": {
+      "shus_heat": {
+        "name": "Heat level"
+      },
+      "shus_left_firmness": {
+        "name": "Left firmness"
+      },
+      "shus_right_firmness": {
+        "name": "Right firmness"
+      },
+      "shus_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "shus_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
       "comfortbase_a118_wave": {"name": "Massage wave"},
       "comfortbase_a118_intensity": {"name": "Massage intensity"},
       "ergosportive_brightness": {"name": "Bedside lamp brightness"},
@@ -8268,6 +8295,15 @@
       }
     },
     "select": {
+      "shus_mode": {
+        "name": "Bed mode",
+        "state": {
+          "off": "Off",
+          "anti_snore": "Anti-snore",
+          "child": "Child mode",
+          "pregnancy": "Pregnancy mode"
+        }
+      },
       "movita_massage_mode": {
         "name": "Massage mode",
         "state": {
@@ -9409,6 +9445,60 @@
     }
   },
   "services": {
+    "shus_set_inflation": {
+      "name": "Set automatic inflation (SHUS)",
+      "description": "Set or turn off the receiver's repeating inflation schedule.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The SHUS receiver to control."
+        },
+        "enabled": {
+          "name": "Enabled",
+          "description": "Enable or turn off the inflation schedule."
+        },
+        "hour": {
+          "name": "Hour",
+          "description": "Local hour. When turning the schedule off, omit both time fields to use the last reported time."
+        },
+        "minute": {
+          "name": "Minute",
+          "description": "Local minute."
+        },
+        "weekdays": {
+          "name": "Weekdays",
+          "description": "Days on which to repeat. Choose at least one when enabling."
+        }
+      }
+    },
+    "shus_run_firmness_gauge": {
+      "name": "Run firmness gauge (SHUS)",
+      "description": "Run the feedback-driven firmness sequence on one side of a ONE layout mattress.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The SHUS receiver to control."
+        },
+        "mattress_side": {
+          "name": "Mattress side",
+          "description": "The side to adjust."
+        },
+        "level": {
+          "name": "Final firmness",
+          "description": "The final firmness level to request."
+        }
+      }
+    },
+    "shus_cancel_firmness_gauge": {
+      "name": "Cancel firmness gauge (SHUS)",
+      "description": "Cancel the remaining steps of the active firmness gauge.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The SHUS receiver to control."
+        }
+      }
+    },
     "cancel_hold": {
       "name": "Cancel held control",
       "description": "End a cancelled gesture and stop its movement."
@@ -13644,6 +13734,42 @@
     }
   },
   "exceptions": {
+    "shus_address": {
+      "message": "Bluetooth connected to a different address than the SHUS receiver you selected."
+    },
+    "shus_gatt_unavailable": {
+      "message": "The selected SHUS receiver must expose one writable command characteristic and one notification characteristic."
+    },
+    "shus_feedback_required": {
+      "message": "The SHUS receiver did not provide the required up-to-date feedback. Wait for the receiver to report its settings, then try again."
+    },
+    "shus_invalid_level": {
+      "message": "Choose a level from {minimum} to {maximum} in steps of {step}."
+    },
+    "shus_layout_required": {
+      "message": "Choose the matching SHUS mattress layout in Configure to use this control."
+    },
+    "shus_mode_invalid": {
+      "message": "Choose one of the available SHUS bed modes."
+    },
+    "shus_mode_unavailable": {
+      "message": "The SHUS receiver reported an unsupported bed mode. Change the mode in the SHUS app first."
+    },
+    "shus_motion_unavailable": {
+      "message": "SHUS supports mattress comfort controls only."
+    },
+    "shus_schedule_weekdays": {
+      "message": "Choose at least one weekday for a repeating SHUS schedule."
+    },
+    "shus_schedule_time": {
+      "message": "Choose a valid local hour and minute for the SHUS schedule."
+    },
+    "shus_gauge_running": {
+      "message": "The SHUS firmness gauge is already running."
+    },
+    "shus_gauge_incomplete": {
+      "message": "The SHUS firmness gauge ended before the receiver reported the requested level."
+    },
     "duroflex_address": {
       "message": "Bluetooth connected to a different address than the Duroflex Wave receiver you selected."
     },

@@ -723,6 +723,7 @@ BED_TYPE_COMFORT_ENHANCEMENT3: Final = "comfort_enhancement3"
 BED_TYPE_AMADA: Final = "amada"
 BED_TYPE_N32_MOTION_BED: Final = "n32_motion_bed"
 BED_TYPE_SHUDA: Final = "shuda"
+BED_TYPE_SHUS: Final = "shus"
 # Explicit Richmat MH app profiles: one shared library, five catalogs.
 BED_TYPE_PERSONAL_COMFORT: Final = "personal_comfort"
 BED_TYPE_INSTANT_COMFORT: Final = "instant_comfort"
@@ -1093,6 +1094,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AMADA,
     BED_TYPE_N32_MOTION_BED,
     BED_TYPE_SHUDA,
+    BED_TYPE_SHUS,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_ERGOGUEST,
