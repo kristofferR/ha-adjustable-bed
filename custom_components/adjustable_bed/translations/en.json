@@ -307,6 +307,14 @@
           "action": "What next"
         }
       },
+      "retry_mlily_classic_receiver": {
+        "title": "Check the MLILY Bluetooth connection",
+        "description": "**{name}** must pass the MLILY Bluetooth connection check before setup can finish.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "verify_connection": {
         "title": "Check the connection",
         "description": "Checked the connection to **{name}**:\n\n{capabilities}\n\nSubmitting finishes setup. A failed connection does not block it: the integration keeps trying to connect afterwards.",
@@ -1123,6 +1131,7 @@
       "invalid_mac_address": "Invalid Bluetooth address format. Use XX:XX:XX:XX:XX:XX.",
       "invalid_number": "Enter a valid number.",
       "invalid_pin": "PIN must be empty or exactly 4 digits.",
+      "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
       "a136_confirm_receiver": "Select the exact Bluetooth address you control with Adjustable bed 8.0.",
@@ -2146,6 +2155,7 @@
       "rmcontrol_needs_reconfigure_paired": "This product needs another bed model or remote. Separate the combined bed, change the affected bed in Reconfigure, then combine them again.",
       "cheerssleep_model_required": "Choose the bed model the CheersSleep app shows.",
       "suta_name": "Enter the complete case-sensitive SUTA Bluetooth name. Names shorter than nine characters and drawer controllers have no supported bed controls.",
+      "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
@@ -15388,6 +15398,18 @@
     "baseremote_layout": {
       "message": "Choose a bed layout. Desk, manufacturing and test layouts are excluded."
     },
+    "mlily_classic_faceplate": {
+      "message": "Choose the matching MLILY 1.0.3 remote layout in Reconfigure."
+    },
+    "mlily_classic_gatt": {
+      "message": "The receiver does not offer a complete Bluetooth connection for this MLILY app with the selected settings."
+    },
+    "mlily_classic_led_missing": {
+      "message": "The bed did not report a supported LED light."
+    },
+    "mlily_classic_led_timeout": {
+      "message": "Enter a light timeout in whole seconds from 0 to 300."
+    },
     "richmat_classic_control": {
       "message": "This button does something else on this bed's Bluetooth connection, so nothing was sent. The bed's own buttons are listed now."
     },
@@ -16453,6 +16475,7 @@
         "zerogravity": "Zero Gravity app",
         "mlily_remote": "MLILY Remote app",
         "mlily0": "MLILY 3.1.1 app",
+        "mlily_classic": "MLILY 1.0.3 app",
         "sleep_evolution": "SleepEvolution app",
         "wsilver_legacy": "W.Silver Products app (older version)",
         "nisco": "Nisco app",

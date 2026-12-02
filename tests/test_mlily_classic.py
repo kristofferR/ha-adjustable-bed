@@ -1,0 +1,690 @@
+"""MLILY 1.0.3 literal parity, selected faceplates and link-owned writes."""
+
+import asyncio
+import json
+from contextlib import ExitStack
+from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+from zoneinfo import ZoneInfo
+
+import pytest
+import voluptuous as vol
+from homeassistant.const import CONF_ADDRESS
+from homeassistant.core import ServiceCall
+from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.adjustable_bed import const, services
+from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.beds.mlily_classic.controller import MlilyClassicController
+from custom_components.adjustable_bed.beds.mlily_classic.receive import SettingsReplies
+from custom_components.adjustable_bed.beds.richmat_classic import protocol
+from custom_components.adjustable_bed.beds.richmat_classic.transport import ROUTES
+from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, _should_add_button
+from custom_components.adjustable_bed.codec import richmat
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandKind,
+    HoldLease,
+)
+from custom_components.adjustable_bed.command_target import command_targets_allowed
+from custom_components.adjustable_bed.controller_factory import create_controller
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
+from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.profile_migration import reconfigure_context
+from custom_components.adjustable_bed.profiles.mlily_classic import FACEPLATES, Action
+from tests.error_helpers import raises_key
+from tests.form_helpers import marker_default
+from tests.hold_lease_wire import virtual_clock
+from tests.test_detection import _make_service_info
+from tests.test_richmat_classic_transport import Service, Services, channel, route
+from tests.test_richmat_family_flow import ADDRESS, setup_flow
+from tests.test_vibradorm_family_flow import bluetooth_patches
+
+ROOT = Path(__file__).parent / "fixtures/mlily_classic"
+ORDINARY = json.loads((ROOT / "ordinary.json").read_text())
+BINDINGS = json.loads((ROOT / "faceplates.json").read_text())
+SETTINGS = json.loads((ROOT / "settings.json").read_text())
+EXPECTED = {row[0]: bytes.fromhex(row[-1]) for row in ORDINARY}
+
+
+@pytest.fixture
+async def clock():
+    with virtual_clock() as value:
+        yield value
+
+
+def make_client(*services):
+    client = SimpleNamespace(
+        address=ADDRESS,
+        is_connected=True,
+        services=Services(services),
+        write_gatt_char=AsyncMock(),
+        start_notify=AsyncMock(),
+        stop_notify=AsyncMock(),
+        disconnect=AsyncMock(),
+    )
+
+    async def disconnect():
+        client.is_connected = False
+
+    client.disconnect.side_effect = disconnect
+    return client
+
+
+def make(code="Y6RM", *services, name=None, third_service=False):
+    client = make_client(*(services or (route(2),)))
+    c = SimpleNamespace(
+        client=client, cancel_command=asyncio.Event(), motor_pulse_count=3, motor_count=2,
+        name="Bed", address="AA:BB:CC:DD:EE:FF", record_command_trace=Mock(),
+        handle_controller_state_updates=Mock(),
+    )
+    return MlilyClassicController(c, faceplate=code, device_name=name, third_service=third_service), c
+
+
+def frames(client):
+    return [bytes(call.args[1]).hex() for call in client.write_gatt_char.call_args_list]
+
+
+@pytest.mark.parametrize("id,encoding,mode,operand,expected", ORDINARY, ids=[r[0] for r in ORDINARY])
+def test_existing_codec_replays_every_ordinary_literal(id, encoding, mode, operand, expected):
+    wire = "FRAMED" if encoding == "P1" else "RAW"
+    assert protocol.control(bytes.fromhex(operand), wire, mode) == bytes.fromhex(expected)
+
+
+@pytest.mark.parametrize("faceplate", BINDINGS)
+def test_admitted_faceplate_replays_its_own_widget_bindings(faceplate):
+    profile = FACEPLATES[faceplate]
+    for key, (p1, p2) in BINDINGS[faceplate].items():
+        action: object = profile
+        for part in key.split("."):
+            if part.isdigit():
+                assert isinstance(action, tuple)
+                action = action[int(part)]
+            else:
+                action = getattr(action, part)
+        assert isinstance(action, Action)
+        assert protocol.control(action.payload(raw=False), "FRAMED") == EXPECTED[p1], key
+        assert protocol.control(action.payload(raw=True), "RAW") == EXPECTED[p2], key
+
+
+@pytest.mark.parametrize("id,inputs,expected", SETTINGS, ids=[r[0] for r in SETTINGS])
+def test_frozen_settings_builders_and_checksum(id, inputs, expected):
+    match inputs["kind"]:
+        case "additive" if "-massage-popup-" in id:
+            actual = protocol.massage_popup(id.rsplit("-", 1)[-1])
+        case "additive":
+            actual = richmat.frame(*bytes.fromhex(inputs["prefix"]))
+        case "raw":
+            actual = next(
+                packet for name, packet in (
+                    ("alarm", protocol.ALARM_QUERY), ("led", protocol.LAMP_QUERY),
+                    ("aroma", protocol.AROMA_QUERY),
+                ) if f"-{name}-probe" in id
+            )
+        case "alarm":
+            actual = b"".join(richmat.countdown(inputs["minutes"], inputs["action"]))
+        case "rgb":
+            actual = richmat.rgb(*inputs["rgb"])
+        case "group":
+            actual = richmat.local_group(inputs["group"])
+        case "rebind":
+            actual = richmat.local_group(None)
+        case "notify":
+            actual = bytes.fromhex(inputs["packet"])
+            assert richmat.is_valid(actual) is inputs["valid"]
+        case _:
+            pytest.fail(f"Missing proof for {id}")
+    assert actual == bytes.fromhex(expected)
+
+
+def test_fragmented_settings_reject_corruption_and_recover():
+    parser = SettingsReplies()
+    assert not parser.feed(bytes.fromhex("6e 09 01"))
+    assert parser.feed(bytes.fromhex("00 79 6e 0e 00 03 7f 6e 07")) == ["led_on"]
+    assert parser.feed(bytes.fromhex("01 01 77 6e 1a 00 02 8a 6e 09 01 00 78")) == [
+        "alarm_set_ack", "alarm_capable",
+    ]
+
+
+@pytest.mark.parametrize("index", range(4))
+async def test_fixed_routes_use_distinct_current_handles(index, clock):
+    controller, c = make("6BRM", route(index))
+    session = c.client.services[0]
+    await controller.start_notify()
+    await controller.start_notify()
+    c.client.start_notify.assert_awaited_once()
+    assert c.client.start_notify.call_args.args[0] is session.characteristics[1]
+    await controller.move_back_up()
+    expected = ["34"] * 3 + ["6e"] if index == 2 else [
+        "6e02010071", "6e01002493", "6e01002493", "6e01002493", "6e01006edd",
+    ]
+    assert frames(c.client) == expected
+    assert all(call.args[0] is session.characteristics[0] for call in c.client.write_gatt_char.call_args_list)
+    assert all(call.kwargs["response"] is True for call in c.client.write_gatt_char.call_args_list)
+
+
+async def test_property_fallback_is_opt_in_and_excludes_the_group_service(clock):
+    tx = channel("tx", "write-without-response")
+    rx = channel("rx", "read")
+    third = Service("third", [channel("first-tx", "write"), channel("first-rx", "notify"), tx, rx])
+    table = [Service("one", []), Service("two", []), third]
+    controller, _ = make("Y6RM", *table)
+    with raises_key("mlily_classic_gatt"):
+        await controller.start_notify()
+    controller, c = make("Y6RM", *table, third_service=True)
+    await controller.start_notify()
+    c.client.start_notify.assert_not_awaited()
+    await controller.preset_flat()
+    assert frames(c.client) == ["31", "6e"]
+    assert all(call.args[0] is tx and call.kwargs["response"] is False
+               for call in c.client.write_gatt_char.call_args_list)
+    third.uuid = richmat.TRANSPORTS["w3"].service_uuid
+    with raises_key("mlily_classic_gatt"):
+        await make("Y6RM", *table, third_service=True)[0].start_notify()
+
+
+async def test_first_incomplete_fixed_service_refuses_a_lower_priority_route(clock):
+    controller, c = make("Y6RM", route(2), Service(ROUTES[0][0], []), third_service=True)
+    with raises_key("mlily_classic_gatt"):
+        await controller.start_notify()
+    c.client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("faceplate", "device_name", "route_index", "tick"),
+    [("Y6RM", " MLRM019", 0, 110), ("6BRM", "alias", 2, 150), ("Y6RM", "6brm001", 2, 170)],
+)
+async def test_worker_cadence_uses_the_device_name_independently_of_faceplate(
+    faceplate, device_name, route_index, tick, clock,
+):
+    controller, c = make(faceplate, route(route_index), name=device_name)
+    await controller.start_notify()
+    started = asyncio.get_running_loop().time()
+    times = []
+
+    async def record(*args, **kwargs):
+        times.append(round((asyncio.get_running_loop().time() - started) * 1000))
+
+    c.client.write_gatt_char.side_effect = record
+    await controller.move_back_up()
+    assert times == [0, tick, 2 * tick, 2 * tick + 50]
+
+
+@pytest.mark.parametrize("cancel_task", [True, False])
+async def test_in_flight_write_settles_before_release(cancel_task, clock):
+    controller, c = make()
+    await controller.start_notify()
+    entered, finish = asyncio.Event(), asyncio.Event()
+
+    async def write(_char, packet, **kwargs):
+        if packet == b"\x24":
+            entered.set()
+            await finish.wait()
+
+    c.client.write_gatt_char.side_effect = write
+    task = asyncio.create_task(controller.move_back_up())
+    await entered.wait()
+    c.cancel_command.set()
+    if cancel_task:
+        task.cancel()
+    await asyncio.sleep(0)
+    assert frames(c.client) == ["24"]
+    finish.set()
+    if cancel_task:
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    else:
+        await task
+    assert frames(c.client) == ["24", "6e"]
+
+
+async def test_reconnect_drops_stale_callbacks_and_never_receives_an_old_release(clock):
+    controller, c = make()
+    await controller.start_notify()
+    original = c.client
+    rx, callback = original.start_notify.call_args.args
+    first_write, drained = asyncio.Event(), asyncio.Event()
+
+    async def write(*args, **kwargs):
+        first_write.set()
+        await drained.wait()
+
+    original.write_gatt_char.side_effect = write
+    movement = asyncio.create_task(controller.move_back_up())
+    await first_write.wait()
+    c.cancel_command.set()
+    controller.on_disconnect()
+    c.client = make_client(route(0))
+    callback(rx, bytearray.fromhex("6e09010078"))
+    drained.set()
+    await controller.start_notify()
+    await movement
+    assert controller.protocol_diagnostics["settings_replies"] == []
+    assert frames(original) == ["24"]
+    assert frames(c.client) == ["6e02010071"]
+
+
+async def test_stream_lease_outlasts_tap_budget_without_duplicate_release(clock):
+    controller, c = make()
+    await controller.start_notify()
+    context = CommandContext(
+        scheduler_token=object(), cancel_event=c.cancel_command, admitted_stop_epoch=0,
+        intent_id="press", kind=CommandKind.HOLD, group_id=None, resources=frozenset({"motor:back"}),
+        lease=HoldLease(owner="card", generation=1, action="up", duration_s=1),
+    )
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        asyncio.get_running_loop().call_later(0.76, c.cancel_command.set)
+        await controller.move_back_up()
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    assert frames(c.client) == ["24"] * 6 + ["6e"]
+    assert context.cleanup_stop_sent
+
+
+async def test_standard_actions_and_direct_popup_keep_their_own_framing(clock):
+    controller, c = make()
+    await controller.start_notify()
+    assert [axis.key for axis in controller.motor_control_specs] == ["back", "legs"]
+    assert controller.memory_slot_count == 2
+    assert not controller.supports_massage_timer
+    await controller.preset_memory(1)
+    await controller.program_memory(2)
+    await controller.lights_toggle()
+    await controller.massage_toggle()
+    with controller.side_scope("right"), raises_key("side_not_supported"):
+        await controller.preset_flat()
+    assert frames(c.client) == ["2e", "6e", "2c", "6e", "3c", "6e", "6e01005ecd"]
+
+
+async def test_live_alarm_and_led_gate_direct_writes_on_p2(clock):
+    controller, c = make()
+    await controller.start_notify()
+    rx, callback = c.client.start_notify.call_args.args
+    alarm = AlarmRequest(
+        enabled=True, hour=1, minute=30, wake_action="memory_1",
+        reference_time=datetime(2026, 12, 1, tzinfo=UTC),
+    )
+    with raises_key("alarm_not_supported"):
+        await controller.configure_alarm(alarm)
+    assert frames(c.client) == ["6e08010178"]
+    callback(rx, bytearray.fromhex("6e09010078 6e0e00017d"))
+    with patch("homeassistant.util.dt.now", return_value=alarm.reference_time):
+        await controller.configure_alarm(alarm)
+    await controller.controller_number_specs[0].set_fn(controller, 300)
+    assert frames(c.client)[1:] == ["6e055a00cd", "6e06002ea2", "6e0b012ca6"]
+
+
+def test_discovery_and_setup_cannot_infer_a_faceplate():
+    detected = detect_bed_type_detailed(_make_service_info("MPE_HJ002-123"))
+    assert (
+        detected.bed_type == const.BED_TYPE_MLILY_CLASSIC
+        or const.BED_TYPE_MLILY_CLASSIC in detected.ambiguous_types
+    )
+    assert "name:mlily_classic_app_candidate" in detected.signals
+    with raises_key("mlily_classic_faceplate"):
+        make("QRRM")
+
+
+async def test_richmat_flow_requires_the_exact_faceplate(hass):
+    flow = setup_flow(hass)
+    flow._discovery_info = None
+    with patch.object(flow, "_verification_possible", return_value=False):
+        result = await flow.async_step_richmat_family({"choice": "mlily_classic"})
+        assert result["step_id"] == "profile_questions"
+        schema = result["data_schema"]
+        assert schema is not None
+        assert (await flow.async_step_profile_questions({}))["errors"] == {
+            const.CONF_PROTOCOL_VARIANT: "mlily_classic_faceplate"
+        }
+        for data in ({const.CONF_PROTOCOL_VARIANT: "auto"}, {const.CONF_PROTOCOL_VARIANT: "FNRM"}):
+            with pytest.raises(vol.Invalid):
+                schema(data)
+        with ExitStack() as stack:
+            client = make_client(route(2))
+            bluetooth_patches(stack, client)
+            result = await flow.async_step_profile_questions(
+                schema({const.CONF_PROTOCOL_VARIANT: "Y6RM"})
+            )
+            assert result["type"] is FlowResultType.SHOW_PROGRESS
+            await hass.async_block_till_done()
+            await flow.async_step_setup_progress()
+            result = await flow.async_step_verify_connection()
+            assert result["step_id"] == "verify_connection"
+            result = await flow.async_step_verify_connection({})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][const.CONF_BED_TYPE] == const.BED_TYPE_MLILY_CLASSIC
+    assert result["data"][const.CONF_PROTOCOL_VARIANT] == "Y6RM"
+    client.start_notify.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
+
+
+async def test_factory_preserves_profile_and_rejects_multi_receiver_targets(hass, clock):
+    _, coordinator = make()
+    coordinator.hass = hass
+    coordinator.entry = SimpleNamespace(data={})
+    controller = await create_controller(
+        coordinator, const.BED_TYPE_MLILY_CLASSIC, "6BRM", coordinator.client, "Y6RM001",
+    )
+    assert isinstance(controller, MlilyClassicController)
+    assert [axis.key for axis in controller.motor_control_specs] == ["back", "legs", "back_legs"]
+    assert controller.requires_single_command_target
+    selection = [SimpleNamespace(operation_identity=i, capability_controller=controller) for i in (1, 2)]
+    assert command_targets_allowed(selection[:1])
+    assert not command_targets_allowed(selection)
+    await controller.start_notify()
+    await controller.motor_control_specs[-1].open_fn(controller)
+    assert frames(coordinator.client) == ["38", "38", "38", "6e"]
+
+
+@pytest.mark.parametrize("slow_ms", [80, 220])
+async def test_movement_paces_from_each_submission_after_queueing(slow_ms, clock):
+    controller, coordinator = make()
+    await controller.start_notify()
+    started = asyncio.get_running_loop().time()
+    times = []
+
+    async def record(_char, packet, **_kwargs):
+        times.append(round((asyncio.get_running_loop().time() - started) * 1000))
+        if packet == b"\x24":
+            await asyncio.sleep(slow_ms / 1000)
+
+    coordinator.client.write_gatt_char.side_effect = record
+    async with controller._ble_lock:
+        movement = asyncio.create_task(controller.move_back_up())
+        await asyncio.sleep(0.34)
+        assert not times
+    await movement
+
+    tick = max(150, slow_ms)
+    assert times == [340, 340 + tick, 340 + 2 * tick, 390 + 2 * tick + slow_ms]
+
+
+@pytest.mark.parametrize(
+    ("call_time", "dispatch_time", "hour", "minute", "low_word"),
+    [
+        (
+            datetime(2026, 12, 1, 12, 55, tzinfo=UTC),
+            datetime(2026, 12, 1, 13, 6, tzinfo=UTC),
+            17, 20, "6e05fe0071",
+        ),
+        (
+            datetime(2026, 3, 29, 0, 30, tzinfo=ZoneInfo("Europe/London")),
+            datetime(2026, 3, 29, 0, 30, tzinfo=ZoneInfo("Europe/London")),
+            2, 30, "6e053c00af",
+        ),
+        (
+            datetime(2026, 12, 1, 12, 55, tzinfo=UTC),
+            datetime(2026, 12, 1, 13, 6, tzinfo=UTC),
+            13, 0, "6e05010074",
+        ),
+    ],
+    ids=("queued", "spring-forward", "occurrence-passed"),
+)
+async def test_alarm_countdown_uses_dispatch_time_for_both_words(
+    clock, call_time, dispatch_time, hour, minute, low_word,
+):
+    controller, coordinator = make()
+    await controller.start_notify()
+    rx, callback = coordinator.client.start_notify.call_args.args
+    callback(rx, bytearray.fromhex("6e09010078"))
+    alarm = AlarmRequest(
+        enabled=True, hour=hour, minute=minute, wake_action="memory_1", reference_time=call_time,
+    )
+    with patch("homeassistant.util.dt.now", return_value=call_time) as now:
+        async with controller._ble_lock:
+            pending = asyncio.create_task(controller.configure_alarm(alarm))
+            await asyncio.sleep(0)
+            now.assert_not_called()
+            assert frames(coordinator.client) == []
+            now.return_value = dispatch_time
+
+        async def write(_char, _packet, **_kwargs):
+            # Even a clock change between the two writes keeps the high and low words paired.
+            now.return_value = call_time
+
+        coordinator.client.write_gatt_char.side_effect = write
+        await pending
+        now.assert_called_once()
+    assert frames(coordinator.client) == [low_word, "6e06002ea2"]
+
+
+@pytest.mark.parametrize("code", FACEPLATES)
+async def test_selected_faceplate_exposes_only_its_standard_massage_keys(code, clock):
+    controller, coordinator = make(code)
+    await controller.start_notify()
+    expected = {
+        "D1RM": {"massage_head_up", "massage_foot_up"},
+        "D9RM": {"massage_head_up", "massage_foot_up"},
+        "MLRM": {"massage_head_up", "massage_foot_up", "massage_head_down", "massage_foot_down"},
+        "Y6RM": {"massage_head_up", "massage_foot_up"},
+    }.get(code, set())
+    controls = {
+        spec.key: spec for spec in BUTTON_DESCRIPTIONS
+        if spec.key.startswith(("massage_head_", "massage_foot_"))
+        and _should_add_button(spec, controller, controller.auto_enable_massage)
+    }
+    assert set(controls) == expected
+    assert not any("massage" in spec.key for spec in controller.controller_button_specs)
+    for key in sorted(controls):
+        press = controls[key].press_fn
+        assert press is not None
+        await press(controller)
+    assert frames(coordinator.client) == [
+        packet for key in sorted(expected)
+        for packet in ({
+            "massage_head_up": "4c", "massage_foot_up": "4e",
+            "massage_head_down": "4d", "massage_foot_down": "4f",
+        }[key], "6e")
+    ]
+
+
+def fallback_service(uuid="third"):
+    return Service(uuid, [channel("tx", "write-without-response"), channel("rx", "notify")])
+
+
+@pytest.mark.parametrize(
+    ("gatt_services", "opt_in", "qualified"),
+    [
+        ((route(0), route(2)), False, True),
+        ((Service("one", []), Service("two", []), fallback_service()), False, False),
+        ((Service("one", []), Service("two", []), fallback_service()), True, True),
+        ((
+            Service("one", []), Service("two", []),
+            fallback_service(richmat.TRANSPORTS["w3"].service_uuid),
+        ), True, False),
+        ((Service(ROUTES[0][0], []), route(2), fallback_service()), True, False),
+    ],
+    ids=("fixed", "fallback_disabled", "fallback_enabled", "group", "broken_first_fixed"),
+)
+async def test_setup_qualifies_only_the_selected_ordinary_transport(hass, gatt_services, opt_in, qualified):
+    flow = setup_flow(hass)
+    flow._discovery_info = None
+    client = make_client(*gatt_services)
+    with ExitStack() as stack:
+        connect = bluetooth_patches(stack, client)
+        await flow.async_step_richmat_family({"choice": "mlily_classic"})
+        result = await flow.async_step_profile_questions({
+            const.CONF_PROTOCOL_VARIANT: "6BRM",
+            "advanced": {const.CONF_RICHMAT_CLASSIC_THIRD_SERVICE: opt_in},
+        })
+        assert result["type"] is FlowResultType.SHOW_PROGRESS
+        await hass.async_block_till_done()
+        await flow.async_step_setup_progress()
+        result = await flow.async_step_verify_connection()
+        assert result["step_id"] == ("verify_connection" if qualified else "retry_mlily_classic_receiver")
+        result = await flow.async_step_verify_connection({"action": "finish"})
+    if qualified:
+        assert result["type"] is FlowResultType.CREATE_ENTRY
+    else:
+        assert result["step_id"] == "retry_mlily_classic_receiver"
+    assert connect.call_args.kwargs["use_services_cache"] is False
+    client.start_notify.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("fixed", "opt_in"), [(False, False), (False, True), (True, False)],
+    ids=["foreign_opt_in", "explicit_opt_in", "fixed_route"],
+)
+async def test_reconfigure_drops_avocado_fallback_before_qualification(
+    hass, enable_custom_integrations, fixed, opt_in,
+):
+    fallback = const.CONF_RICHMAT_CLASSIC_THIRD_SERVICE
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, title="Bed", unique_id=ADDRESS, version=5,
+        data={
+            CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: const.BED_TYPE_RICHMAT_CLASSIC_APPS,
+            const.CONF_PROTOCOL_VARIANT: "avocadoecobase", fallback: True,
+        },
+        options={fallback: True},
+    )
+    entry.add_to_hass(hass)
+    saved = dict(entry.data)
+    manager = hass.config_entries.flow
+    gatt_services = (route(2),) if fixed else (Service("one", []), Service("two", []), fallback_service())
+    client = make_client(*gatt_services)
+    with ExitStack() as stack:
+        bluetooth_patches(stack, client)
+        result = await manager.async_init(
+            const.DOMAIN, context=reconfigure_context(entry, const.BED_TYPE_MLILY_CLASSIC)
+        )
+        assert result["step_id"] == "reconfigure_bed_type"
+        result = await manager.async_configure(result["flow_id"], {
+            const.CONF_BED_TYPE: const.BED_TYPE_MLILY_CLASSIC,
+        })
+        assert result["step_id"] == "profile_questions"
+        advanced = result["data_schema"].schema["advanced"].schema.schema
+        assert marker_default(next(marker for marker in advanced if marker == fallback)) is False
+        answers = {const.CONF_PROTOCOL_VARIANT: "D1RM"}
+        if opt_in:
+            answers["advanced"] = {fallback: True}
+        result = await manager.async_configure(result["flow_id"], answers)
+        assert result["type"] is FlowResultType.SHOW_PROGRESS
+        await hass.async_block_till_done()
+        result = await manager.async_configure(result["flow_id"])
+        assert entry.data == saved
+        assert entry.options == {fallback: True}
+        if fixed or opt_in:
+            assert result["step_id"] == "migration_confirm"
+            result = await manager.async_configure(result["flow_id"], {"action": "apply"})
+            assert result["reason"] == "migration_applied"
+            assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_MLILY_CLASSIC
+            assert entry.data[fallback] is opt_in
+            assert fallback not in entry.options
+        else:
+            assert result["step_id"] == "migration_check_failed"
+            manager.async_abort(result["flow_id"])
+    client.start_notify.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.fixture
+def runtime(hass):
+    entry = MockConfigEntry(domain=const.DOMAIN, data={
+        CONF_ADDRESS: ADDRESS,
+        const.CONF_BED_TYPE: const.BED_TYPE_MLILY_CLASSIC,
+        const.CONF_PROTOCOL_VARIANT: "Y6RM",
+        const.CONF_DISABLE_ANGLE_SENSING: True,
+    })
+    entry.add_to_hass(hass)
+    runtime = AdjustableBedCoordinator(hass, entry)
+    controller = MlilyClassicController(runtime, faceplate="Y6RM")
+    runtime._controller = controller
+    return runtime, controller
+
+
+async def attach(runtime, controller, client):
+    runtime._client = client
+    runtime._position_connection_generation += 1
+    await controller.start_notify()
+
+
+@pytest.mark.parametrize("cover_stop", [False, True], ids=["public_stop", "cover_stop"])
+@pytest.mark.parametrize("replace_link", [False, True], ids=["same_link", "replacement_link"])
+async def test_stop_settles_the_movement_release_on_its_original_link(
+    hass, runtime, cover_stop, replace_link, clock,
+):
+    coordinator, controller = runtime
+    old, replacement = make_client(route(2)), make_client(route(2))
+    await attach(coordinator, controller, old)
+    submitted, settle = asyncio.Event(), asyncio.Event()
+
+    async def write(_char, packet, **_kwargs):
+        if packet == b"\x24":
+            submitted.set()
+            await settle.wait()
+
+    old.write_gatt_char.side_effect = write
+    cover = AdjustableBedCover(coordinator, _build_cover_description(controller.motor_control_specs[0]))
+    cover.async_write_ha_state = Mock()
+
+    async def stop():
+        if cover_stop:
+            await cover.async_stop_cover()
+        else:
+            call = ServiceCall(hass, const.DOMAIN, services.SERVICE_STOP_ALL, {"device_id": ["bed"]})
+            await services.handle_stop_all(call)
+
+    with (
+        patch.object(coordinator, "async_ensure_connected", AsyncMock(return_value=True)) as ensure,
+        patch.object(services, "_resolve_sided_target", return_value=(coordinator, None)),
+    ):
+        active = asyncio.create_task(cover.async_open_cover())
+        await submitted.wait()
+        ensure.reset_mock()
+        previous = coordinator.cancel_counter
+        pending = asyncio.create_task(stop())
+        while coordinator.cancel_counter == previous and not pending.done():
+            await asyncio.sleep(0)
+        assert coordinator.cancel_counter > previous
+        if replace_link:
+            old.is_connected = False
+            controller.on_disconnect()
+            await attach(coordinator, controller, replacement)
+        settle.set()
+        await active
+        await pending
+        ensure.assert_not_awaited()
+
+    assert frames(old) == (["24"] if replace_link else ["24", "6e"])
+    assert frames(replacement) == []
+    await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("cover_stop", [False, True], ids=["public_stop", "cover_stop"])
+async def test_paired_stop_also_captures_its_link_before_waiting(hass, runtime, cover_stop, clock):
+    coordinator, controller = runtime
+    entry = MockConfigEntry(domain=const.DOMAIN, data={const.CONF_PAIR_ID: "mlily-test"})
+    entry.add_to_hass(hass)
+    pair = PairedBedCoordinator(hass, entry, {const.SIDE_LEFT: coordinator})
+
+    async def stop():
+        if cover_stop:
+            spec = controller.motor_control_specs[0]
+            await pair.async_stop_motor(spec.stop_fn, "motor:*", side=const.SIDE_LEFT)
+        else:
+            await pair.async_stop_command(side=const.SIDE_LEFT)
+
+    old, replacement = make_client(route(2)), make_client(route(2))
+    await attach(coordinator, controller, old)
+    with patch.object(coordinator, "async_ensure_connected", AsyncMock(return_value=True)) as ensure:
+        async with pair._connection_mode_transition_lock, coordinator._command_lock:
+            pending = asyncio.create_task(stop())
+            while coordinator.cancel_counter == 0 and not pending.done():
+                await asyncio.sleep(0)
+            assert coordinator.cancel_counter > 0
+            old.is_connected = False
+            controller.on_disconnect()
+            await attach(coordinator, controller, replacement)
+        await pending
+        ensure.assert_not_awaited()
+
+    assert frames(old) == frames(replacement) == []
+    await pair.async_shutdown()
