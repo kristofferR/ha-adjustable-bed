@@ -666,6 +666,7 @@ BED_TYPE_SWISSFLEX: Final = "swissflex"
 BED_TYPE_RUMMEL_REMOTE: Final = "rummel_remote"
 OKIN_GATEWAY_APP_TYPES: Final = (BED_TYPE_SWISSFLEX, BED_TYPE_RUMMEL_REMOTE)
 CONF_OKIN_GATEWAY_RECEIVER: Final = "okin_gateway_receiver"
+CONF_M_FIRM_900_RECEIVER: Final = "m_firm_900_receiver"
 CONF_RIZE_AVIADA_RECEIVER: Final = "rize_aviada_receiver"
 CONF_RIZE_CONTEMPO_III_RECEIVER: Final = "rize_contempo_iii_receiver"
 CONF_RIZE_CLARITY_II_RECEIVER: Final = "rize_clarity_ii_receiver"
@@ -729,12 +730,14 @@ BED_TYPE_ADJUSTABLE_LUMBAR: Final = "adjustable_lumbar"
 BED_TYPE_RESIDENT: Final = "resident"
 BED_TYPE_ULTRAMATIC_SMART_BED: Final = "ultramatic_smart_bed"
 BED_TYPE_SUPERIOR_SLEEP: Final = "superior_sleep"
+BED_TYPE_M_FIRM_900: Final = "m_firm_900"
 BED_TYPE_RIZE_AVIADA: Final = "rize_aviada"
 BED_TYPE_RIZE_CONTEMPO_III: Final = "rize_contempo_iii"
 BED_TYPE_RIZE_CLARITY_II: Final = "rize_clarity_ii"
 BED_TYPE_JEROME_C3: Final = "jerome_c3"
 BED_TYPE_POWER_BOB_ULTRA: Final = "power_bob_ultra"
 IFLEX_RECEIVER_KEYS: Final = {
+    BED_TYPE_M_FIRM_900: CONF_M_FIRM_900_RECEIVER,
     BED_TYPE_RIZE_CONTEMPO_III: CONF_RIZE_CONTEMPO_III_RECEIVER,
     BED_TYPE_RIZE_CLARITY_II: CONF_RIZE_CLARITY_II_RECEIVER,
     BED_TYPE_JEROME_C3: CONF_JEROME_C3_RECEIVER,
@@ -742,7 +745,7 @@ IFLEX_RECEIVER_KEYS: Final = {
 }
 # Check identity before connecting and require a new client after proxy cache clearing.
 STRICT_IFLEX_RECEIVER_TYPES: Final = frozenset(
-    {BED_TYPE_RIZE_CLARITY_II, BED_TYPE_JEROME_C3, BED_TYPE_POWER_BOB_ULTRA}
+    {BED_TYPE_M_FIRM_900, BED_TYPE_RIZE_CLARITY_II, BED_TYPE_JEROME_C3, BED_TYPE_POWER_BOB_ULTRA}
 )
 BED_TYPE_RIZE_HOME: Final = "rize_home"
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
@@ -1112,6 +1115,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_RESIDENT,
     BED_TYPE_RIZE_HOME,
+    BED_TYPE_M_FIRM_900,
     BED_TYPE_RIZE_AVIADA,
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_CLARITY_II,

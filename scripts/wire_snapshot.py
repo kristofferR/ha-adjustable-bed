@@ -1428,6 +1428,7 @@ class Coordinator:
         )
         self.hass = SimpleNamespace(
             data={},
+            bluetooth_scanners={},
             loop=asyncio.get_running_loop(),
             async_add_import_executor_job=_run_inline,
             async_add_executor_job=_run_inline,
@@ -3642,13 +3643,18 @@ def deterministic_process_state() -> Generator[None]:
         stack.enter_context(patch.object(secrets, "token_bytes", lambda n=32: rng.randbytes(n)))
         stack.enter_context(patch.object(secrets, "token_hex", lambda n=32: rng.randbytes(n).hex()))
         stack.enter_context(patch.object(APP_SEQUENCE, "value", 0))
-        # No advertisement history or scanners: lookups answer like an empty HA.
+        # Start with an empty Bluetooth view. Scenarios can register their
+        # simulated scanner for the lifetime of a connected receiver.
         from homeassistant.components import bluetooth
 
         stack.enter_context(
             patch.object(bluetooth, "async_last_service_info", lambda *_, **__: None)
         )
         stack.enter_context(patch.object(bluetooth, "async_current_scanners", lambda *_: []))
+        stack.enter_context(patch.object(
+            bluetooth, "async_scanner_by_source",
+            lambda hass, source: getattr(hass, "bluetooth_scanners", {}).get(source),
+        ))
         yield
 
 
@@ -3773,6 +3779,7 @@ async def _timed(awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock
 async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dict[str, Any]:
     """Replay the coordinator's post-connect hooks and record any handshake traffic."""
     from custom_components.adjustable_bed.const import (
+        BED_TYPE_M_FIRM_900,
         BED_TYPE_POWER_BOB_ULTRA,
         IFLEX_RECEIVER_KEYS,
         ORTHO_APP_BED_TYPES,
@@ -3987,7 +3994,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 raw=bytes((len(name) + 1, 9)) + name,
             )
             with contextlib.ExitStack() as stack:
-                if bed_type == BED_TYPE_POWER_BOB_ULTRA:
+                if bed_type in (BED_TYPE_M_FIRM_900, BED_TYPE_POWER_BOB_ULTRA):
                     scanner = SimpleNamespace(
                         source=info.source,
                         connectable=True,
@@ -3998,10 +4005,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                         ),
                     )
                     session.client._connected_scanner = scanner
-                    stack.enter_context(patch(
-                        "homeassistant.components.bluetooth.async_scanner_by_source",
-                        return_value=scanner,
-                    ))
+                    coordinator.hass.bluetooth_scanners[scanner.source] = scanner
                 else:
                     stack.enter_context(patch(
                         "homeassistant.components.bluetooth.async_last_service_info", return_value=info,
