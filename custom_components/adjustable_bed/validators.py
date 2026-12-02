@@ -35,6 +35,7 @@ from .const import (
     BED_TYPE_COMFORTBASE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_ENSO2,
     BED_TYPE_ESHINE_OKIN,
@@ -130,6 +131,7 @@ from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
+from .profiles.jiecang import DUROFLEX_LAYOUT_CHOICES
 from .profiles.junasleep import CHOICES as JUNASLEEP_CHOICES
 from .profiles.kingkoil import CHOICES as KINGKOIL_CHOICES
 from .profiles.konfurt import CHOICES as KONFURT_CHOICES
@@ -252,6 +254,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "silksnow": SILKSNOW_CHOICES,
     "ai_bed": AI_BED_VARIANTS,
     BED_TYPE_MPE_V2: MPE_V2_MODELS,
+    BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
     "ronco_motion": RONCO_MOTION_VARIANTS,
     "luuna": LUUNA_VARIANTS,
     "thrivesleep": THRIVESLEEP_VARIANTS,
