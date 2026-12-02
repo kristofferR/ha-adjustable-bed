@@ -180,7 +180,6 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
-    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOSA,
     BED_TYPE_BOBPOWERBASE,
@@ -259,6 +258,7 @@ from .const import (
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
+    BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RIZE,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
@@ -445,6 +445,7 @@ from .profile_migration import (
     async_control_changes,
     reconfigure_family,
 )
+from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
 from .runtime_data import loaded_runtime
 from .setup_operation import (
     BluetoothOperationMixin,
@@ -501,7 +502,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_AMINACH_BASIC,
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
-        BED_TYPE_BEDTECH_BED_CONTROL,
+        *VERIFIED_A8RM_APPS,
         BED_TYPE_MPE_V2,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
      BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
@@ -2530,7 +2531,7 @@ class CapabilityReport:
     flexx_motion_transport_valid: bool | None = None
     langjue_receiver_valid: bool | None = None
     movita_transport_valid: bool | None = None
-    bedtech_a8rm_verified: bool = False
+    a8rm_receiver_verified: bool = False
     ergoguest_transport_valid: bool | None = None
     mattresspoint_uart_valid: bool | None = None
     sleeptime_uart_valid: bool | None = None
@@ -2881,7 +2882,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_requires_check(self) -> bool:
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and staged.get(CONF_BED_TYPE) in (
-            BED_TYPE_AMBIENT, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_CALMA,
+            BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA,
             BED_TYPE_DANDY_HOME, BED_TYPE_DORSAL,
             BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED, BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS,
             BED_TYPE_HASTENS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *ORTHO_APP_BED_TYPES,
@@ -3250,7 +3251,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         data = self._manual_data
         self._migration_verified = False
         self._migration_preview = {}
-        if bed_type in ("relax_motion", BED_TYPE_BEDTECH_BED_CONTROL) and data[CONF_BED_TYPE] != bed_type:
+        if bed_type in ("relax_motion", *VERIFIED_A8RM_APPS) and data[CONF_BED_TYPE] != bed_type:
             data.pop(CONF_PRODUCT_TYPE, None)
         langjue_settings = (CONF_PRODUCT_TYPE, CONF_HAS_LIGHT, CONF_HAS_MASSAGE)
         entering_langjue = bed_type == BED_TYPE_LANGJUE and data[CONF_BED_TYPE] != bed_type
@@ -6980,7 +6981,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
-                BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS,
+                *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS,
                 BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             )
         ) or (
@@ -7141,8 +7142,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and report.movita_transport_valid is not True
             )
             or (
-                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEDTECH_BED_CONTROL
-                and not report.bedtech_a8rm_verified
+                self._pending_entry.get(CONF_BED_TYPE) in VERIFIED_A8RM_APPS
+                and not report.a8rm_receiver_verified
             )
             or report.ergoguest_transport_valid is False
             or (
@@ -7280,7 +7281,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         assert self._pending_entry is not None
         if report is not None and report.error and (
             report.ergoguest_transport_valid is False
-            or self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEDTECH_BED_CONTROL
+            or self._pending_entry.get(CONF_BED_TYPE) in VERIFIED_A8RM_APPS
             and report.freshness is FreshnessStatus.FRESH
         ):
             return report.error
@@ -7366,9 +7367,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         has_position_feedback = bed_type_has_position_feedback(bed_type, protocol_variant)
         report = CapabilityReport(position_feedback=has_position_feedback)
-        bedtech_a8rm = bed_type == BED_TYPE_BEDTECH_BED_CONTROL
-        must_release_client = migration_check is not None or bedtech_a8rm or bed_type in (
-            BED_TYPE_EASY_REST, BED_TYPE_MPE_V2,
+        a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
+        must_release_client = (
+            migration_check is not None or a8rm_app is not None
+            or bed_type in (BED_TYPE_EASY_REST, BED_TYPE_MPE_V2)
         )
         if bed_type == BED_TYPE_STARCODE_ABM5_4:
             report.starcode_transport_selector = starcode_transport_selector
@@ -7437,13 +7439,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         try:
             async with async_get_connect_lock(self.hass, address):
                 try:
-                    if bedtech_a8rm:
+                    if a8rm_app is not None:
                         await async_import_modules(self.hass, "beds.richmat.smart_base")
-                        from .beds.richmat.smart_base import require_bedtech_receiver
+                        from .beds.richmat.smart_base import require_receiver
 
-                        require_bedtech_receiver(self.hass, address)
+                        require_receiver(self.hass, address, a8rm_app)
                         if device.address.upper() != address.upper():
-                            raise BedNotConnectedError("bedtech_a8rm_receiver")
+                            raise BedNotConnectedError(a8rm_app.receiver_error)
                     _report(SetupAction.CONNECTING)
                     client = await establish_connection(
                         BleakClient,
@@ -7457,7 +7459,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         ),
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
-                            BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED, BED_TYPE_DANDY_HOME, BED_TYPE_EASY_REST,
+                            *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED, BED_TYPE_DANDY_HOME, BED_TYPE_EASY_REST,
                             BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE, BED_TYPE_HASTENS,
                             BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *ORTHO_APP_BED_TYPES, BED_TYPE_VINDO,
                         ),
@@ -7468,8 +7470,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         # from the moment it exists.
                         client_tracker(client)
                     report.connected = bool(client.is_connected)
-                    if bedtech_a8rm and client.address.upper() != address.upper():
-                        raise BedNotConnectedError("bedtech_a8rm_receiver")
+                    if a8rm_app is not None and client.address.upper() != address.upper():
+                        raise BedNotConnectedError(a8rm_app.receiver_error)
                     # Record the real path straight after the connect, before
                     # anything else can fail: it is the only moment the routed
                     # source is known for *this* attempt.
@@ -7504,7 +7506,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             client_tracker(client)
                         require_fresh_proxy_reconnect(client, previous, proxy_source)
                     if bed_type in (
-                        BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_DANDY_HOME, BED_TYPE_EASY_REST, BED_TYPE_HASTENS,
+                        *VERIFIED_A8RM_APPS, BED_TYPE_DANDY_HOME, BED_TYPE_EASY_REST, BED_TYPE_HASTENS,
                         BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
                     ) and (
                         client_uses_esphome_proxy(client) or is_esphome_proxy_path(report.actual_path)
@@ -7559,15 +7561,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.mpe_v2_receiver_valid = True
                             report.writable_count = 1
                         return report
-                    if bedtech_a8rm:
-                        from .beds.richmat.smart_base import require_bedtech_receiver, select_link
-                        from .profiles.smart_base import BEDTECH
+                    if a8rm_app is not None:
+                        from .beds.richmat.smart_base import require_receiver, select_link
 
                         if not services_discovered:
-                            raise BedNotConnectedError(BEDTECH.gatt_error)
-                        require_bedtech_receiver(self.hass, address)
-                        select_link(client, BEDTECH, address=address)
-                        report.bedtech_a8rm_verified = True
+                            raise BedNotConnectedError(a8rm_app.gatt_error)
+                        require_receiver(self.hass, address, a8rm_app)
+                        select_link(client, a8rm_app, address=address)
+                        report.a8rm_receiver_verified = True
                         report.service_count = len(list(client.services))
                         report.writable_count = 1
                         return report
@@ -7955,8 +7956,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if client_tracker is not None:
                                 client_tracker(None)
                         finally:
-                            if bedtech_a8rm and client.is_connected:
-                                report.bedtech_a8rm_verified = False
+                            if a8rm_app is not None and client.is_connected:
+                                report.a8rm_receiver_verified = False
                                 report.error = str(BedNotConnectedError())
                             if must_release_client and client.is_connected:
                                 self.async_retain_failed_setup_client(client, address)
@@ -8297,12 +8298,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST
             and not report.easy_rest_receiver_valid
         )
-        bedtech_unverified = (
-            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BEDTECH_BED_CONTROL
-            and (not report.connected or not report.bedtech_a8rm_verified)
+        a8rm_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) in VERIFIED_A8RM_APPS
+            and (not report.connected or not report.a8rm_receiver_verified)
         )
         transport_mismatch = (
-            beyosa_unverified or easy_rest_unverified or bedtech_unverified
+            beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or dandy_home_unverified or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified
         ) or any(valid is False for valid in (
             report.sven_transport_valid,
@@ -8416,10 +8417,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             step_id = "retry_movita_receiver"
         elif beyosa_unverified:
             step_id = "retry_beyosa_receiver"
-        elif bedtech_unverified:
-            step_id = "retry_bedtech_receiver"
+        elif a8rm_unverified:
+            step_id = (
+                "retry_richmat_easy_rest_receiver"
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_RICHMAT_EASY_REST
+                else "retry_bedtech_receiver"
+            )
         capabilities = ""
-        if bedtech_unverified:
+        if a8rm_unverified:
             if report.freshness is FreshnessStatus.FRESH:
                 capabilities = report.error or ""
         elif not movita_unverified or report.movita_transport_valid is False:
@@ -8455,6 +8460,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Retry verification or choose a different app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_richmat_easy_rest_receiver(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Retry the Easy Rest receiver check, or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_roomi_receiver(
