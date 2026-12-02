@@ -647,6 +647,8 @@ CONF_SMARTREST_CONFIRMED_ADDRESS: Final = "smartrest_confirmed_address"
 BED_TYPE_DYNASTY_BASE_A: Final = "dynasty_base_a"
 BED_TYPE_SOMOS: Final = "somos"
 BED_TYPE_COMFORTBASE: Final = "comfortbase"
+BED_TYPE_COMFORTBASE_A118: Final = "comfortbase_a118"
+CONF_COMFORTBASE_A118_RECEIVER: Final = "comfortbase_a118_receiver"
 BED_TYPE_LEVA: Final = "leva"
 BED_TYPE_HASTENS: Final = "hastens"
 CONF_RIZE_CONTEMPO_III_RECEIVER: Final = "rize_contempo_iii_receiver"
@@ -1094,6 +1096,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_SOMOS,
     BED_TYPE_COMFORTBASE,
+    BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_ESHINE,
     BED_TYPE_MOTIONFLEX,
     BED_TYPE_ALYA,
@@ -3274,6 +3277,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_COMFORTBASE: (10, 100),
     BED_TYPE_AGINGPLACE: (5, 200),
     BED_TYPE_ERGO_WELLNESS: (5, 200),  # App refresh cadence, bounded HA tap.
+    BED_TYPE_COMFORTBASE_A118: (1, 100),
     BED_TYPE_SOFLIER: (1, 100),  # One frame on tap, 100 ms between held refreshes.
     BED_TYPE_GARDAFLEX: (1, 100),
     BED_TYPE_SMARTREST: (1, 100),

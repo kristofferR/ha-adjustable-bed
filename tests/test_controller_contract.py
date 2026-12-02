@@ -77,6 +77,7 @@ class _FactoryCoordinator(SimpleNamespace):
             _pairlink_runtime=None,
             entry=SimpleNamespace(
                 title="Contract Test Bed",
+                entry_id="contract-test",
                 async_on_unload=lambda callback: None,
                 options={},
                 data={

@@ -607,6 +607,21 @@ async def test_bluez_preserves_genuine_errors_on_the_original_link(bluez_transpo
     assert frames == [MOVES["move_head_up"], STOP]
 
 
+async def test_bluez_bus_loss_keeps_jingzao_notification_error(bluez_transport):
+    client, tx, _ = receiver()
+    coordinator, controller = controller_for(client)
+    call = AsyncMock(return_value=bluez_transport.ok)
+    bluez_transport.attach(client, tx, call)
+    await subscribe(coordinator, controller)
+    client._backend._bus = None
+
+    with virtual_clock(), pytest.raises(BedNotConnectedError) as error:
+        await controller.hold_control("head_up", 50)
+
+    assert error.value.translation_key == "jd_jingzao_notify"
+    call.assert_not_awaited()
+
+
 async def test_bluez_bus_loss_keeps_jingzao_error_and_skipped_frame(bluez_transport):
     client, tx, _ = receiver()
     coordinator, controller = controller_for(client)
