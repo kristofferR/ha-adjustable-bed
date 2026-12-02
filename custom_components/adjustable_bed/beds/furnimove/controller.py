@@ -645,14 +645,20 @@ class FurniMoveController(BedController):
             # A renewable hold (#483) refreshes until its lease ends.
             else self.leased_hold_refreshes(100) or self._coordinator.motor_pulse_count
         )
+        loop = asyncio.get_running_loop()
         try:
             for index in range(count):
                 if self._coordinator.cancel_command.is_set():
                     break
+                # The 100 ms refresh is a period: a slow acknowledged write, as
+                # over a Bluetooth proxy, eats into the pause rather than
+                # stretching it (#633).
+                started = loop.time()
                 await self.write_command(frame)
                 wait = min(100, duration_ms - index * 100) if duration_ms else 100
                 if index < count - 1 or duration_ms is not None:
-                    if not await self._pause(wait):
+                    elapsed = int((loop.time() - started) * 1000)
+                    if not await self._pause(max(0, wait - elapsed)):
                         break
         finally:
             await self._finish_cleanup()
