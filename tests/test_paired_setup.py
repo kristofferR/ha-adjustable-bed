@@ -87,6 +87,7 @@ from custom_components.adjustable_bed.const import (
     CONNECTION_MODE_IDLE,
     DOMAIN,
     ESHINE_OKIN_PROFILES,
+    IFLEX_RECEIVER_KEYS,
     KAIDI_VARIANT_SEAT_1,
     KAIDI_VARIANT_SEAT_1_2,
     LEGGETT_VARIANT_GEN2,
@@ -102,7 +103,6 @@ from custom_components.adjustable_bed.const import (
     PAIR_MODE_SINGLE_ADDRESS,
     PAIR_SIDES,
     QPLUS_VARIANT_BOTH,
-    RIZE_IFLEX_RECEIVER_KEYS,
     SIDE_BOTH,
     SIDE_LEFT,
     SIDE_RIGHT,
@@ -4629,8 +4629,8 @@ class TestOfflineSafeBedTypes:
                 child[CONF_BLE_DEVICE_NAME] = (
                     "QMS4-left" if child[CONF_SIDE] == SIDE_LEFT else "SealyMF-right"
                 )
-            elif bed_type in RIZE_IFLEX_RECEIVER_KEYS:
-                child[RIZE_IFLEX_RECEIVER_KEYS[bed_type]] = child[CONF_ADDRESS]
+            elif bed_type in IFLEX_RECEIVER_KEYS:
+                child[IFLEX_RECEIVER_KEYS[bed_type]] = child[CONF_ADDRESS]
             elif bed_type == "truemotion":
                 child[CONF_BLE_DEVICE_NAME] = (
                     "SUTA-B604-left" if child[CONF_SIDE] == SIDE_LEFT else "SUTA-B202D-right"

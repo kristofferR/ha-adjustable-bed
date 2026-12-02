@@ -116,6 +116,7 @@ from custom_components.adjustable_bed.switch import (
     SWITCH_DESCRIPTIONS,
     AdjustableBedControllerSwitch,
     AdjustableBedSwitch,
+    PairedBedCombinedControllerSwitch,
 )
 from tests.entity_translation_reachability import (
     INTEGRATION,
@@ -195,10 +196,13 @@ def spec_entities(controller: BedController) -> Iterator[Placed]:
             # An untranslated action takes the class's shared "remote_action" key.
             key = "remote_action" if spec.translation_key is None else spec.translation_key
             yield Placed(ControllerActionButton, (spec,), key, spec.card)
+    for spec in controller.controller_switch_specs:
+        yield Placed(AdjustableBedControllerSwitch, (spec,), spec.translation_key, spec.card)
+        if spec.combine_sides and spec.state_key is not None:
+            yield Placed(PairedBedCombinedControllerSwitch, (spec,), spec.translation_key, spec.card)
     for cls, specs in (
         (AdjustableBedControllerSelect, controller.controller_select_specs),
         (AdjustableBedControllerNumber, controller.controller_number_specs),
-        (AdjustableBedControllerSwitch, controller.controller_switch_specs),
         (AdjustableBedControllerStateSensor, controller.controller_state_sensor_specs),
         (AdjustableBedControllerStateBinarySensor, controller.controller_state_binary_sensor_specs),
     ):

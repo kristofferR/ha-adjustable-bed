@@ -19,14 +19,19 @@ from .beds.entity_specs import ControllerSwitchSpec
 from .beds.octo.runtime import octo_controller
 from .card import CARD_LIGHTING, CARD_UTILITY, CardPlacement, CardSection
 from .command_scheduler import Delivery, delivered
-from .const import DOMAIN
+from .const import DOMAIN, SIDE_BOTH
 from .controller_state import ControllerState, StateKey, sided
-from .entity import AdjustableBedEntity
+from .entity import AdjustableBedEntity, PlacedInCard, RenamesInPlace
 from .entity_discovery import async_setup_dynamic_entities
 from .entity_runtime import EntityRuntime
 from .entity_sweep import PlatformEntities, records_entities
 from .errors import invalid
-from .paired_coordinator import PairedSideError, entity_runtimes
+from .paired_coordinator import (
+    PairedBedCoordinator,
+    PairedSideError,
+    SingleAddressPairedCoordinator,
+    entity_runtimes,
+)
 from .runtime_data import entry_runtime
 from .state_keys import (
     AUTOMATIC_LIGHT,
@@ -134,6 +139,11 @@ async def async_setup_entry(
             async_add_entities,
             lambda runtime=runtime: _switch_entities_for(hass, runtime),
         )
+    if isinstance(coordinator, PairedBedCoordinator):
+        async_add_entities(
+            PairedBedCombinedControllerSwitch(coordinator, spec)
+            for spec in _combined_switch_specs(coordinator)
+        )
 
 
 def _switch_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> list[SwitchEntity]:
@@ -214,8 +224,87 @@ def _switch_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> lis
     ]
 
 
+def _reported_switch_state(spec: ControllerSwitchSpec, state: ControllerState) -> bool | None:
+    value = state.get(spec.state_key) if spec.state_key is not None else None
+    if value is None or type(value) is not type(spec.on_value):
+        return None
+    return value == spec.on_value
+
+
+def _combined_switch_specs(coordinator: PairedBedCoordinator) -> tuple[ControllerSwitchSpec, ...]:
+    if isinstance(coordinator, SingleAddressPairedCoordinator) or len(coordinator.sides) != 2:
+        return ()
+    left, right = (child.capability_controller for child in coordinator.children.values())
+    if left is None or right is None:
+        return ()
+    right_specs = right.controller_switch_specs
+    return tuple(
+        spec for spec in left.controller_switch_specs
+        if spec.combine_sides and spec.state_key is not None and spec in right_specs
+    )
+
+
+class PairedBedCombinedControllerSwitch(RenamesInPlace, PlacedInCard, SwitchEntity):
+    """One parent switch for compatible on/off controls on separate receivers."""
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(self, coordinator: PairedBedCoordinator, spec: ControllerSwitchSpec) -> None:
+        self._coordinator = coordinator
+        self._spec = spec
+        self._card = spec.card
+        self._attr_assumed_state = spec.assumed_state
+        self._attr_translation_key = spec.translation_key
+        self._attr_icon = spec.icon
+        self._attr_device_info = coordinator.device_info
+        self._attr_unique_id = coordinator.entity_unique_id(f"controller_switch_{spec.key}_both")
+        self._attr_extra_state_attributes = {"bed_side": SIDE_BOTH}
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        for child in self._coordinator.children.values():
+            self.async_on_remove(child.register_controller_state_callback(self._state_changed))
+
+    @callback
+    def _state_changed(self, state: ControllerState) -> None:
+        if self._spec.state_key in state:
+            self.async_write_ha_state()
+
+    @property
+    def available(self) -> bool:
+        return self._spec in _combined_switch_specs(self._coordinator)
+
+    @property
+    def is_on(self) -> bool | None:
+        if not self.available:
+            return None
+        left, right = (
+            _reported_switch_state(self._spec, child.controller_state)
+            for child in self._coordinator.children.values()
+        )
+        return left if left == right else None
+
+    async def _async_set(self, on: bool) -> None:
+        if not self.available:
+            raise invalid("option_unavailable")
+
+        async def apply(controller: BedController) -> None:
+            if self._spec not in controller.controller_switch_specs:
+                raise invalid("option_unavailable")
+            await self._spec.set_fn(controller, on)
+
+        await self._coordinator.async_execute_controller_command(apply, side=SIDE_BOTH)
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._async_set(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._async_set(False)
+
+
 class AdjustableBedControllerSwitch(AdjustableBedEntity, SwitchEntity):
-    """A declared on/off product setting, unknown until the bed reports it."""
+    """A declared on/off setting with reported or commanded state."""
 
     _attr_should_poll = False
 
@@ -281,11 +370,7 @@ class AdjustableBedControllerSwitch(AdjustableBedEntity, SwitchEntity):
     def is_on(self) -> bool | None:
         if self._spec.state_key is None:
             return self._commanded
-        value = self._coordinator.controller_state.get(self._spec.state_key)
-        # A cleared or mistyped report is unknown, never "off".
-        if value is None or type(value) is not type(self._spec.on_value):
-            return None
-        return value == self._spec.on_value
+        return _reported_switch_state(self._spec, self._coordinator.controller_state)
 
     @property
     def available(self) -> bool:
