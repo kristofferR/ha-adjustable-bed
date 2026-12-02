@@ -29,7 +29,7 @@ import contextlib
 import logging
 import time
 from collections import OrderedDict, deque
-from collections.abc import Awaitable, Callable, Collection, Coroutine, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Collection, Coroutine, Generator, Mapping
 from contextvars import Context, ContextVar, Token, copy_context
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -806,7 +806,7 @@ _MORE_COMMANDS_FOLLOW: ContextVar[bool] = ContextVar(
 
 
 @contextlib.contextmanager
-def more_commands_follow(more: bool = True) -> Iterator[None]:
+def more_commands_follow(more: bool = True) -> Generator[None]:
     """Mark that a sequence still has frames to send after the commands in this block.
 
     A controller must then not wait on the bed after its own frames, or the
@@ -844,7 +844,7 @@ _PREPARING_LINK: ContextVar[CommandContext | None] = ContextVar(
 
 
 @contextlib.contextmanager
-def command_frames_not_counted() -> Iterator[None]:
+def command_frames_not_counted() -> Generator[None]:
     """Send link preparation (connect, startup, session join, PIN) uncounted.
 
     Names the running command in this task's context, so only its preparation
@@ -868,7 +868,7 @@ _FRAMES_COUNTED: ContextVar[bool] = ContextVar("adjustable_bed_frames_counted", 
 
 
 @contextlib.contextmanager
-def command_frames_counted() -> Iterator[None]:
+def command_frames_counted() -> Generator[None]:
     """Count frames the command sends with an event of their own (STOP cannot stop them)."""
     token = _FRAMES_COUNTED.set(True)
     try:
@@ -943,7 +943,7 @@ def _delivery_since(
 
 
 @contextlib.contextmanager
-def delivered(show: Callable[[Delivery], None]) -> Iterator[None]:
+def delivered(show: Callable[[Delivery], None]) -> Generator[None]:
     """Run one step of a command, then ``show`` what of it reached the bed.
 
     The only way to read delivery (tests/test_frame_delivery_guard.py), so it is

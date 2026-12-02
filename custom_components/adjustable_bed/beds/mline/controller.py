@@ -666,7 +666,8 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
                 )
                 while True:
                     self._live(link)
-                    if self._history_error:
+                    # The notification handler sets _history_error during the transfer.
+                    if self._history_error:  # ty: ignore[redundant-condition]
                         raise ValueError(self._history_error)
                     self._history_event.clear()
                     try:
@@ -677,7 +678,7 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
                     except TimeoutError:
                         break
             self._live(link)
-            if self._history_error:
+            if self._history_error:  # ty: ignore[redundant-condition]
                 raise ValueError(self._history_error)
             groups = history.grouped(self._history)
             token = uuid4().hex

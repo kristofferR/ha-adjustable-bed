@@ -176,7 +176,8 @@ class OkinOreController(BedController):
             response=True,
         )
 
-    async def _move_with_stop(self, cmd_value: int) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+    # BedController never calls this helper; only this family does, with its own command type.
+    async def _move_with_stop(self, cmd_value: int) -> None:  # ty: ignore[incompatible-method-override]
         """Execute a movement command and always send STOP at the end."""
         async with self.releasing(
             lambda: self.write_command(
@@ -191,7 +192,8 @@ class OkinOreController(BedController):
                 repeat_delay_ms=pulse_delay,
             )
 
-    async def _preset_with_stop(self, command: bytes) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+    # BedController never calls this helper; only this family does, with its own command type.
+    async def _preset_with_stop(self, command: bytes) -> None:  # ty: ignore[incompatible-method-override]
         """Execute a preset command and always send STOP at the end."""
         async with self.releasing(
             lambda: self.write_command(

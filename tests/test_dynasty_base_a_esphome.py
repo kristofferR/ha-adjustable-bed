@@ -7,7 +7,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aioesphomeapi._frame_helper.plain_text import APIPlaintextFrameHelper
-from aioesphomeapi.api_pb2 import BluetoothDeviceConnectionResponse, BluetoothGATTReadResponse
+from aioesphomeapi.api_pb2 import (
+    BluetoothDeviceConnectionResponse,  # ty: ignore[missing-module-member]
+    BluetoothGATTReadResponse,  # ty: ignore[missing-module-member]
+)
 from aioesphomeapi.client import APIClient
 from aioesphomeapi.connection import APIConnection, ConnectionParams, ConnectionState
 from aioesphomeapi.zeroconf import ZeroconfManager

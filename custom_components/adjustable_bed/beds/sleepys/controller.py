@@ -123,7 +123,8 @@ class SleepysBox15Controller(ProfileExecution[keeson_profiles.KeesonProfile], Be
         """Build a nine-byte E6 frame with the preset bytes at positions 4 and 6."""
         return keeson_profiles.encode(self.profile, byte4 << 8 | byte6 << 24)
 
-    async def _move_with_stop(self, motor_cmd: int) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+    # BedController never calls this helper; only this family does, with its own command type.
+    async def _move_with_stop(self, motor_cmd: int) -> None:  # ty: ignore[incompatible-method-override]
         """Execute a movement command and always send STOP at the end."""
         command = self._build_motor_command(motor_cmd)
         async with self.releasing(
@@ -312,7 +313,8 @@ class SleepysBox24Controller(BedController):
         """
         return SleepysBox24Commands.HEADER + bytes([motor_cmd])
 
-    async def _move_with_stop(self, motor_cmd: int) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
+    # BedController never calls this helper; only this family does, with its own command type.
+    async def _move_with_stop(self, motor_cmd: int) -> None:  # ty: ignore[incompatible-method-override]
         """Execute a movement command and always send STOP at the end."""
         command = self._build_command(motor_cmd)
         async with self.releasing(

@@ -208,7 +208,7 @@ def moodbase_controls() -> str:
         MoodBaseProfile,
     )
 
-    controls = dict.fromkeys(
+    controls: dict[tuple[str, str, bool, str], None] = dict.fromkeys(
         (c.key, c.letter, c.held, c.release)
         for pair in LAYOUT_EXAMPLES
         for flag in ("X", "H")

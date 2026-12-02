@@ -33,9 +33,9 @@ class Advertisement(NamedTuple):
 
 
 def _bed_types(bed_types: Iterable[str]) -> frozenset[str]:
-    if isinstance(bed_types, str) or not bed_types:
+    if isinstance(bed_types, str) or not (types := frozenset(bed_types)):
         raise TypeError("bed_types is a non-empty collection of bed types")
-    return frozenset(bed_types)
+    return types
 
 
 def _connectable(matcher: Matcher, connectable: bool | None) -> Matcher:

@@ -28,7 +28,7 @@ import inspect
 import json
 import os
 import sys
-from collections.abc import Awaitable, Callable, Coroutine, Iterator
+from collections.abc import Awaitable, Callable, Coroutine, Generator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from types import MethodType
@@ -212,7 +212,7 @@ def _instrument(coordinator: AdjustableBedCoordinator, who: str, trace: Trace) -
     original_hold = coordinator.hold_command_connection
 
     @contextlib.contextmanager
-    def hold() -> Iterator[None]:
+    def hold() -> Generator[None]:
         trace.add(who, "hold")
         try:
             with original_hold():
@@ -264,9 +264,9 @@ def _physical(
             return False
         self._connection_source = "proxy"
         client = TraceClient(who, trace, layout)
-        self._client = client  # type: ignore[assignment]
+        self._client = client
         variant = "cb24_ab" if bed_type == BED_TYPE_SMARTBED else None
-        self._controller = await create_controller(self, bed_type, variant, client)  # type: ignore[arg-type]
+        self._controller = await create_controller(self, bed_type, variant, client)
         self._notify_connection_state_change(True)
         if reset_timer:
             self._reset_disconnect_timer()

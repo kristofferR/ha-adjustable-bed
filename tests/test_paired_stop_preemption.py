@@ -98,7 +98,7 @@ def _receiver(hass: HomeAssistant, index: int, wire: Wire, tag: str) -> Adjustab
     client.write_gatt_char = write
     coordinator._client = client
     coordinator._controller = LeggettOkinController(coordinator, app_profile="prodigy4")
-    coordinator._async_refresh_controller_auth = AsyncMock()  # type: ignore[method-assign]
+    coordinator._async_refresh_controller_auth = AsyncMock()
 
     async def connect(*_args: object, **_kwargs: object) -> bool:
         client.is_connected = True
@@ -109,9 +109,9 @@ def _receiver(hass: HomeAssistant, index: int, wire: Wire, tag: str) -> Adjustab
         client.is_connected = False
         return True
 
-    coordinator.async_connect = connect  # type: ignore[method-assign]
-    coordinator.async_ensure_connected = connect  # type: ignore[method-assign]
-    coordinator.async_disconnect = disconnect  # type: ignore[method-assign]
+    coordinator.async_connect = connect
+    coordinator.async_ensure_connected = connect
+    coordinator.async_disconnect = disconnect
     return coordinator
 
 
@@ -284,7 +284,7 @@ async def test_a_sequential_stop_on_the_disconnected_side_sends_nothing(
     """A side without the shared link already halted when it dropped."""
     wire = Wire()
     pair = _two_address(hass, wire, "sequential")
-    pair.children[SIDE_RIGHT]._client.is_connected = False  # type: ignore[union-attr]
+    pair.children[SIDE_RIGHT]._client.is_connected = False
     move = _move(pair, SIDE_LEFT)
     await wire.until("L", HEAD, 3)
     requested = wire.mark()
@@ -313,7 +313,7 @@ async def test_a_paired_cover_stop_takes_the_preempting_path(
         for cover in _cover_entities_for(hass, _proxy(pair, SIDE_LEFT))
     }
     for cover in covers.values():
-        cover.async_write_ha_state = lambda: None  # type: ignore[method-assign]
+        cover.async_write_ha_state = lambda: None
     move = asyncio.create_task(covers["head"].async_open_cover())
     await wire.until("L", HEAD, 4)
     requested = wire.mark()

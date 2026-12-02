@@ -268,7 +268,7 @@ class VindoController(BedController):
             if self._live() is not link:
                 raise BedNotConnectedError
 
-            if callable(frame):
+            if not isinstance(frame, bytes):
                 try:
                     outbound = frame()
                 except HomeAssistantError:

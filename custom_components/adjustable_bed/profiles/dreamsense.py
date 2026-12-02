@@ -103,11 +103,9 @@ ALARM_NAMES: Final = {
 def _load() -> dict[str, DreamSenseProfile]:
     return {
         row["key"]: DreamSenseProfile(
-            **{
-                **{k: v for k, v in row.items() if k != "key"},
-                "product": row["key"],
-                "controls": tuple(Action(**a) for a in row["controls"]),
-            }
+            **{k: v for k, v in row.items() if k not in ("key", "controls")},
+            product=row["key"],
+            controls=tuple(Action(**a) for a in row["controls"]),
         )
         for row in json.loads(Path(__file__).with_suffix(".json").read_text())
     }

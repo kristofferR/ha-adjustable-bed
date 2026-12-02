@@ -61,7 +61,7 @@ def tranquil(**kwargs) -> TranquilController:
 
 
 def zseries(model: str, **kwargs) -> ZSeriesController:
-    return ZSeriesController(_coordinator(**kwargs), model=model)  # type: ignore[arg-type]
+    return ZSeriesController(_coordinator(**kwargs), model=model)
 
 
 def written(controller) -> list[str]:

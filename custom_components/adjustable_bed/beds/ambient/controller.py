@@ -248,7 +248,7 @@ class AmbientController(BedController):
                     characteristic=link.write,
                     expected_client=link.client,
                     before_write=admit,
-                    command_factory=frame if callable(frame) else None,
+                    command_factory=None if isinstance(frame, bytes) else frame,
                     track_command_write=not query,
                     settle_write=True,
                 )

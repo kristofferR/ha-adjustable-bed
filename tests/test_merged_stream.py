@@ -269,7 +269,7 @@ async def test_tick_failure_reaches_every_member(clock: Any) -> None:
     async def broken(_members: tuple[StreamMember, ...]) -> None:
         raise ConnectionError("link lost")
 
-    driver.write_stream_tick = broken  # type: ignore[method-assign]
+    driver.write_stream_tick = broken
     for task in (back, legs):
         with pytest.raises(ConnectionError, match="link lost"):
             await asyncio.wait_for(task, 1)
@@ -301,7 +301,7 @@ async def test_slow_cleanup_never_lets_an_expired_member_tick(clock: Any) -> Non
             await asyncio.sleep(0.05)  # legs expires meanwhile
         await original_end(item, remaining)
 
-    driver.end_stream_member = slow_end  # type: ignore[method-assign]
+    driver.end_stream_member = slow_end
     back = join(scheduler, driver, member("back", seconds=0.02))
     legs = join(scheduler, driver, member("legs", seconds=0.04))
     await asyncio.wait_for(asyncio.gather(back, legs), 1)
@@ -358,12 +358,12 @@ async def test_stop_during_the_final_release_lets_it_finish(clock: Any) -> None:
         await finish_release.wait()
         driver.events.append(("release",))
 
-    driver.release_stream = slow_release  # type: ignore[method-assign]
+    driver.release_stream = slow_release
 
     async def preemptible(body: Callable[[StreamDriver], Awaitable[None]]) -> None:
         # The coordinator cancels the operation task when STOP sets its event.
         task = asyncio.ensure_future(body(driver))
-        context_event = scheduler._active.context.cancel_event  # type: ignore[union-attr]
+        context_event = scheduler._active.context.cancel_event
         stop = asyncio.ensure_future(context_event.wait())
         await asyncio.wait({task, stop}, return_when=asyncio.FIRST_COMPLETED)
         if not task.done():
@@ -395,7 +395,7 @@ async def test_last_member_returns_before_a_newcomer_streams(clock: Any) -> None
         await asyncio.sleep(0.02)
         await original_end(item, remaining)
 
-    driver.end_stream_member = slow_end  # type: ignore[method-assign]
+    driver.end_stream_member = slow_end
     back = join(scheduler, driver, member("back", seconds=0.02))
     await asyncio.wait_for(cleanup_started.wait(), 1)
     legs = join(scheduler, driver, member("legs", seconds=0.05))
@@ -425,7 +425,7 @@ async def test_members_ending_back_to_back_close_the_stream(clock: Any) -> None:
         if item.motor == "legs":
             legs_ended.set()
 
-    driver.end_stream_member = slow_end  # type: ignore[method-assign]
+    driver.end_stream_member = slow_end
     back = join(scheduler, driver, member("back", seconds=0.02))
     legs = join(scheduler, driver, member("legs"))
     await asyncio.wait_for(back_cleanup.wait(), 1)
@@ -480,7 +480,7 @@ async def test_stopping_the_last_member_during_cleanup_closes_admission(clock: A
             await finish.wait()
         await original_end(item, remaining)
 
-    driver.end_stream_member = gated_end  # type: ignore[method-assign]
+    driver.end_stream_member = gated_end
     back = join(scheduler, driver, member("back"))
     legs = join(scheduler, driver, member("legs"))
     await settle(driver)
@@ -508,7 +508,7 @@ async def test_a_cancelled_cleanup_write_still_settles_its_caller(clock: Any) ->
             entered.set()
             await write  # cancelled under the cleanup
 
-    driver.end_stream_member = end  # type: ignore[method-assign]
+    driver.end_stream_member = end
     back = join(scheduler, driver, member("back"))
     legs = join(scheduler, driver, member("legs"))
     await settle(driver)
@@ -535,7 +535,7 @@ async def test_an_unexpected_write_cancellation_fails_the_stream(clock: Any) -> 
             pending.append(asyncio.get_running_loop().create_future())
             await pending[-1]
 
-    driver.write_stream_tick = tick  # type: ignore[method-assign]
+    driver.write_stream_tick = tick
     back = join(scheduler, driver, member("back"))
     await asyncio.wait_for(driver.ticked.wait(), 1)
     pending[0].cancel()  # cancelled under the write, not by the scheduler
@@ -555,7 +555,7 @@ async def test_a_failed_write_reaches_a_member_retired_just_before(clock: Any) -
         except asyncio.CancelledError:
             raise ConnectionError("link lost") from None
 
-    driver.write_stream_tick = tick  # type: ignore[method-assign]
+    driver.write_stream_tick = tick
     timed = StreamMember(
         motor="back",
         resource="motor:back",
@@ -586,19 +586,19 @@ async def test_a_write_failing_after_a_stop_preemption_reports_the_failure(clock
         except asyncio.CancelledError:
             raise ConnectionError("link lost") from None
 
-    driver.write_stream_tick = tick  # type: ignore[method-assign]
+    driver.write_stream_tick = tick
 
     async def preemptible(body: Callable[[StreamDriver], Awaitable[None]]) -> None:
         # The coordinator cancels the operation task when STOP sets its event.
         task = asyncio.ensure_future(body(driver))
-        stop = asyncio.ensure_future(scheduler._active.context.cancel_event.wait())  # type: ignore[union-attr]
+        stop = asyncio.ensure_future(scheduler._active.context.cancel_event.wait())
         await asyncio.wait({task, stop}, return_when=asyncio.FIRST_COMPLETED)
         if not task.done():
             task.cancel()
         stop.cancel()
         await asyncio.gather(task, stop, return_exceptions=True)
-        if not task.cancelled() and task.exception() is not None:
-            raise task.exception()  # type: ignore[misc]
+        if not task.cancelled() and (error := task.exception()) is not None:
+            raise error
 
     held = member("back")
     held.on_wire = lambda: None

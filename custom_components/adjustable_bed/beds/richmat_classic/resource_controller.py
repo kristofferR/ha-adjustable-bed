@@ -120,7 +120,7 @@ class ResourceBedController(SessionController):
 
     def _publish(self) -> None:
         received = self._receive
-        state = {
+        state: dict[str, object] = {
             "last_notification": received.last_value,
             "alarm_capable": received.alarm_capable,
             "light_capable": received.light_capable,
@@ -155,7 +155,7 @@ class ResourceBedController(SessionController):
         )
 
     def _notification(
-        self, session: Transport, _sender: BleakGATTCharacteristic, data: bytearray
+        self, session: Transport, _sender: BleakGATTCharacteristic, data: bytearray, /
     ) -> None:
         if (
             self._session is not session

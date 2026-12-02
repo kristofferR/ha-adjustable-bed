@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
@@ -107,7 +107,7 @@ _REQUIRED: ContextVar[RequiredFrames | None] = ContextVar("bedtech_required_fram
 
 
 @contextmanager
-def required_frames(count: int) -> Iterator[None]:
+def required_frames(count: int) -> Generator[None]:
     if _REQUIRED.get() is not None:
         yield
         return
@@ -211,7 +211,7 @@ class BedTechClassicController(RichmatMHAppController):
                 raise asyncio.CancelledError
 
     @contextmanager
-    def _operation(self) -> Iterator[Owner]:
+    def _operation(self) -> Generator[Owner]:
         owner = _OPERATION.get() or self._owner()
         self._check(owner)
         token = _OPERATION.set(owner)

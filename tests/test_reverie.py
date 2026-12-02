@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Coroutine
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -534,7 +536,7 @@ class TestReverieComfortProgression:
         controller = coordinator.controller
         now = 0.0
         monkeypatch.setattr(controller, "_comfort_now", lambda: now)
-        queued: list[object] = []
+        queued: list[Coroutine[Any, Any, None]] = []
         monkeypatch.setattr(
             hass,
             "async_create_task",
@@ -549,7 +551,7 @@ class TestReverieComfortProgression:
         assert len(queued) == 1
 
         await controller.async_set_comfort(ReverieComfortRequest(head_position=30))
-        await queued.pop()  # type: ignore[misc]
+        await queued.pop()
 
         assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
             controller._build_command(ReverieCommands.STOP_MASSAGE),

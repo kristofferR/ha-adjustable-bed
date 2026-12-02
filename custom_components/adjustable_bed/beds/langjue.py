@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Generator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, replace
 from functools import partial
@@ -53,7 +53,7 @@ _ALARM_RECEIVERS = DomainKey[set[str]]("langjue_alarm_receivers")
 
 
 @contextmanager
-def reserve_alarm_receivers(hass: HomeAssistant, addresses: Collection[str]) -> Iterator[None]:
+def reserve_alarm_receivers(hass: HomeAssistant, addresses: Collection[str]) -> Generator[None]:
     """Claim every Langjue receiver before any check can read its alarm record."""
     receivers = {address.upper() for address in addresses}
     active = domain_registry(hass, _ALARM_RECEIVERS, set)
@@ -822,7 +822,8 @@ class LangjueController(BedController):
                 frame = codec.alarm_enabled(payload, enabled)
                 if enabled:
                     self._live(motion=True)
-                    _, _, mode, action, mask, hour, minute, _ = payload
+                    # alarm_enabled has rejected a record that is not eight bytes.
+                    _, _, mode, action, mask, hour, minute, _ = payload  # ty: ignore[invalid-assignment]
                     if (
                         mode not in (1, 2)
                         or action not in app.ALARM_ACTIONS.values()

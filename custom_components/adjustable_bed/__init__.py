@@ -1183,7 +1183,7 @@ def _async_migrate_v5_9_entities(hass: HomeAssistant, entry: ConfigEntry) -> Non
     with the same command and meaning, and goes when the bed next loads.
     """
     data = entry.data
-    beds = [data] if data.get(CONF_BED_TYPE) == _SBI else []
+    beds: list[Mapping[str, Any]] = [data] if data.get(CONF_BED_TYPE) == _SBI else []
     beds += [
         view
         for side in PAIR_SIDES

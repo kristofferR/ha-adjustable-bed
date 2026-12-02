@@ -66,7 +66,7 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Awaitable, Callable, Generator, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Generator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace, coroutine
@@ -984,7 +984,7 @@ def _yield_loop() -> Generator[None]:
 
 
 @contextlib.contextmanager
-def virtual_time(clock: FakeClock) -> Iterator[None]:
+def virtual_time(clock: FakeClock) -> Generator[None]:
     """Run ``asyncio`` timing on the fake clock for the duration of the block."""
     real = {
         name: getattr(asyncio, name)
@@ -1062,7 +1062,8 @@ def virtual_time(clock: FakeClock) -> Iterator[None]:
             if self._guard is not None:
                 self._guard.cancel()
             if self._expired and exc_type is asyncio.CancelledError:
-                self._task.uncancel()  # type: ignore[union-attr]
+                if self._task is not None:
+                    self._task.uncancel()
                 raise TimeoutError from exc
             return None
 
@@ -1117,12 +1118,13 @@ def virtual_time(clock: FakeClock) -> Iterator[None]:
 
     proxy = _LoopProxy(loop, clock)
     loop.set_task_factory(counting_factory)
-    asyncio.sleep = fake_sleep  # type: ignore[assignment]
-    asyncio.wait = fake_wait  # type: ignore[assignment]
-    asyncio.wait_for = fake_wait_for  # type: ignore[assignment]
-    asyncio.timeout = fake_timeout  # type: ignore[assignment]
-    asyncio.timeout_at = FakeTimeout  # type: ignore[assignment]
-    asyncio.get_running_loop = lambda: proxy  # type: ignore[assignment]
+    # The fakes match how integration code calls these, not their full signatures.
+    asyncio.sleep = fake_sleep  # ty: ignore[invalid-assignment]
+    asyncio.wait = fake_wait  # ty: ignore[invalid-assignment]
+    asyncio.wait_for = fake_wait_for  # ty: ignore[invalid-assignment]
+    asyncio.timeout = fake_timeout  # ty: ignore[invalid-assignment]
+    asyncio.timeout_at = FakeTimeout  # ty: ignore[invalid-assignment]
+    asyncio.get_running_loop = lambda: proxy  # ty: ignore[invalid-assignment]
     try:
         yield
     finally:
@@ -1458,7 +1460,7 @@ class Coordinator:
         return None
 
     @contextlib.contextmanager
-    def hold_command_connection(self) -> Iterator[None]:
+    def hold_command_connection(self) -> Generator[None]:
         yield
 
     def _uses_persistent_connection(self) -> bool:
@@ -3324,7 +3326,7 @@ def build_scenarios() -> list[Scenario]:
 
 
 @contextlib.contextmanager
-def deterministic_process_state() -> Iterator[None]:
+def deterministic_process_state() -> Generator[None]:
     """Seed randomness, reset app-global counters and empty HA's Bluetooth history.
 
     Nonces, session ids and process-wide sequence numbers then repeat, whatever

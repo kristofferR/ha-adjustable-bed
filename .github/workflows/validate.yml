@@ -60,8 +60,8 @@ jobs:
           uv sync --extra dev
           uv run --no-sync python scripts/ha_bluetooth_test_requirements.py > /tmp/ha-bluetooth-requirements.txt
           uv pip install -r /tmp/ha-bluetooth-requirements.txt
-      - name: Pyright
-        run: uvx pyright@1.1.411 custom_components tests scripts
+      - name: ty
+        run: uv run --no-sync ty check
       - name: Bluetooth matchers match the discovery hints
         run: uv run --no-sync python scripts/generate_bluetooth_matchers.py --check
 
@@ -176,8 +176,8 @@ jobs:
           uv pip install 'homeassistant==2026.11.0' 'pytest-homeassistant[bluetooth] @ https://github.com/home-assistant/core/archive/refs/tags/2026.11.0.tar.gz#subdirectory=packages/pytest-homeassistant'
           uv run --no-sync python scripts/ha_bluetooth_test_requirements.py > /tmp/ha-bluetooth-requirements.txt
           uv pip install -r /tmp/ha-bluetooth-requirements.txt
-      - name: Pyright against minimum HA
-        run: uvx pyright@1.1.411 custom_components tests scripts
+      - name: ty against minimum HA
+        run: uv run --no-sync ty check
       - name: Validate minimum registry, flow, Bluetooth, and service APIs
         run: >-
           uv run --no-sync pytest -q

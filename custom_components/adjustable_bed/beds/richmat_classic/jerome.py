@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import asdict, replace
@@ -135,7 +135,7 @@ class JeromeController(RichmatClassicController):
         self._preferences = {}
 
     @contextmanager
-    def _transaction(self) -> Iterator[Transport]:
+    def _transaction(self) -> Generator[Transport]:
         session = self._live()
         token = _SCOPE.set((self, session))
         try:

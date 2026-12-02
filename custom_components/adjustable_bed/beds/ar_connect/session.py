@@ -186,10 +186,14 @@ class ArSessionController(BedController):
     def memory_slot_count(self) -> int:
         return 0
 
-    async def unavailable(self, memory_num: int = 0) -> None:
+    async def unavailable(self) -> None:
+        raise self.not_supported("motor or memory control")
+
+    async def unavailable_memory(self, memory_num: int) -> None:
         raise self.not_supported("motor or memory control")
 
     move_head_up = move_head_down = move_back_up = move_back_down = unavailable
     move_legs_up = move_legs_down = move_feet_up = move_feet_down = unavailable
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = unavailable
-    preset_flat = preset_memory = program_memory = unavailable
+    preset_flat = unavailable
+    preset_memory = program_memory = unavailable_memory

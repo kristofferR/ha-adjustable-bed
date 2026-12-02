@@ -15,7 +15,7 @@ import contextlib
 import importlib.util
 import json
 import sys
-from collections.abc import Awaitable, Callable, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Generator, Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
@@ -50,7 +50,7 @@ def _tool() -> Any:
 
 
 @contextlib.contextmanager
-def virtual_clock() -> Iterator[Any]:
+def virtual_clock() -> Generator[Any]:
     """The harness's virtual clock alone, for scheduler tests with fake drivers.
 
     ``asyncio`` sleeps, waits, timeouts and the loop's clock and timers run on

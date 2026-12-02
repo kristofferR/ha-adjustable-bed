@@ -277,8 +277,9 @@ class OkinUuidController(ProfileExecution[OkinNFrameProfile], OkinNFrameControll
     def protocol_diagnostics(self) -> dict[str, object]:
         return {"variant": self._variant}
 
+    # ProfileExecution only reads profile; this controller derives it.
     @property
-    def profile(self) -> OkinNFrameProfile:
+    def profile(self) -> OkinNFrameProfile:  # ty: ignore[incompatible-property-override]
         """This route's profile."""
         return self._route_profile
 
@@ -430,7 +431,9 @@ class OkinUuidController(ProfileExecution[OkinNFrameProfile], OkinNFrameControll
                 err,
             )
 
-    def _handle_position_notification(self, _: BleakGATTCharacteristic, data: bytearray) -> None:
+    def _handle_position_notification(
+        self, _: BleakGATTCharacteristic | None, data: bytearray
+    ) -> None:
         """Handle a position notification (see ``codec.parse_position``).
 
         Head 0-16000 raw maps to 0-60 degrees and foot 0-12000 raw to 0-45.
@@ -491,7 +494,7 @@ class OkinUuidController(ProfileExecution[OkinNFrameProfile], OkinNFrameControll
                 data = await self.client.read_gatt_char(codec.POSITION_UUID)
             if data:
                 _LOGGER.debug("Read Okin UUID position data: %s", data.hex())
-                self._handle_position_notification(0, bytearray(data))  # type: ignore[arg-type]
+                self._handle_position_notification(None, bytearray(data))
         except BleakError as err:
             _LOGGER.debug("Could not read position data: %s", err)
 

@@ -195,10 +195,10 @@ async def test_keep_in_a_guided_change_leaves_the_entry_unchanged(hass, enable_c
 def test_route_check_matches_what_each_route_needs(data, services, ok):
     client = gatt_client(*services)
     if ok:
-        require_logicdata_route(client, {CONF_ADDRESS: "x", **data})  # type: ignore[arg-type]
+        require_logicdata_route(client, {CONF_ADDRESS: "x", **data})
     else:
         with pytest.raises(ConnectionError):
-            require_logicdata_route(client, {CONF_ADDRESS: "x", **data})  # type: ignore[arg-type]
+            require_logicdata_route(client, {CONF_ADDRESS: "x", **data})
 
 
 async def test_the_comfort_motion_review_continues_into_the_logicdata_question(

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from importlib import import_module
 from typing import Any
@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 
 @contextmanager
-def patch_with_family(family: str, target: str, *args: Any, **kwargs: Any) -> Iterator[Any]:
+def patch_with_family(family: str, target: str, *args: Any, **kwargs: Any) -> Generator[Any]:
     """Patch ``target`` in ``services`` and the same name in ``family`` with one mock.
 
     Generic actions resolve shared helpers in ``services``; a family module that

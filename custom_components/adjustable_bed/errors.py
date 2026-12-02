@@ -9,7 +9,7 @@ translation up. These builders are the only place an error message is written.
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -84,7 +84,7 @@ class BedCommandTimedOutError(HomeAssistantError, TimeoutError):
 
 
 @contextmanager
-def bluetooth_errors_translated() -> Iterator[None]:
+def bluetooth_errors_translated() -> Generator[None]:
     """Raise a Bluetooth error or a timeout that ends a command in the integration's wording."""
     try:
         yield

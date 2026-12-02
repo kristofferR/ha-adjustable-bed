@@ -123,7 +123,7 @@ def _install_fake_connected_octosession(
             assert resume_first_connection is not None
             first_connection_started.set()
             await resume_first_connection.wait()
-        coordinator._client = client  # type: ignore[assignment]
+        coordinator._client = client
         coordinator._controller = controller
         coordinator._ready = True
         return True

@@ -31,8 +31,8 @@ def _flow(hass, family: AppFamily) -> AdjustableBedConfigFlow:
         const.CONF_MOTOR_COUNT: 2,
     }
     # Stop where the route is staged: its questions, its own step or the finish.
-    flow._async_finish_family_route = AsyncMock(return_value=_STAGED)  # type: ignore[method-assign]
-    flow.async_step_profile_questions = AsyncMock(return_value=_STAGED)  # type: ignore[method-assign]
+    flow._async_finish_family_route = AsyncMock(return_value=_STAGED)
+    flow.async_step_profile_questions = AsyncMock(return_value=_STAGED)
     return flow
 
 

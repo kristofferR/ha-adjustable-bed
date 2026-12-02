@@ -696,7 +696,7 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
         reported = self._state.massage_timer
         shown = reported if reported is not None else self._shown_massage_timer
         if minutes == 0:
-            if shown not in _MASSAGE_TIMERS:
+            if shown is None or shown not in _MASSAGE_TIMERS:
                 raise ValueError("No massage timer is running to turn off")
             key = _MASSAGE_TIMERS[shown]
         elif minutes not in _MASSAGE_TIMERS:

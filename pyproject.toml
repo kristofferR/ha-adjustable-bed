@@ -14,6 +14,7 @@ dev = [
     "pytest-split>=0.10.0",
     "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.5.0",
+    "ty==1.0.0",
     "aioesphomeapi>=42.0.0",
 ]
 
@@ -45,27 +46,35 @@ line-length = 100
 select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM"]
 ignore = ["E501", "SIM102", "SIM105", "SIM108"]
 
-[tool.pyright]
-pythonVersion = "3.14"
-typeCheckingMode = "standard"
-venvPath = "."
-venv = ".venv"
-stubPath = "typings"  # Mirror HA's runtime Voluptuous/Probatio alias
+[tool.ty.environment]
+python-version = "3.14"
+extra-paths = ["typings"]  # Mirror HA's runtime Voluptuous/Probatio alias
+
+[tool.ty.src]
 include = ["custom_components", "tests", "scripts"]
-# Pyright's default excludes, plus a uv inline script whose Playwright dependency CI lacks.
-exclude = ["**/node_modules", "**/__pycache__", "**/.*", "scripts/test_compact_card_browser.py"]
-reportIncompatibleVariableOverride = "none"  # HA entities use @property over cached_property
-reportUnusedImport = "none"  # Covered by ruff F401; pyright also flags TYPE_CHECKING-only imports
+# A uv inline script whose Playwright dependency CI lacks.
+exclude = ["scripts/test_compact_card_browser.py"]
+
+[tool.ty.rules]
+possibly-unresolved-reference = "error"  # Pyright reported possibly unbound names
+incompatible-mutable-override = "ignore"  # Subclasses narrow attribute types, as Pyright allowed
+
+# HA entities override writable cached_property attributes with @property. Bed
+# controllers keep the rule, which also compares overridden property types.
+[[tool.ty.overrides]]
+include = ["custom_components/adjustable_bed/*.py"]
+
+[tool.ty.overrides.rules]
+incompatible-property-override = "ignore"
 
 # Tests get relaxed rules (mocks, private-member access, asserts on known state).
-# Production code in custom_components/ runs at full standard strictness.
-[[tool.pyright.executionEnvironments]]
-root = "tests"
-extraPaths = ["."]  # Resolve custom_components imports from the repo root
-reportTypedDictNotRequiredAccess = "none"  # Tests assert on known state
-reportOptionalMemberAccess = "none"  # Tests use coordinator.controller after setup
-reportAttributeAccessIssue = "none"  # Tests access private methods
-reportOperatorIssue = "none"  # Tests use "in" on optional strings
-reportArgumentType = "none"  # Tests use mock objects for type parameters
-reportOptionalOperand = "none"  # Tests use optional remote values that are known set
-reportOptionalSubscript = "none"  # Tests index into flow results asserted non-None
+[[tool.ty.overrides]]
+include = ["tests/**"]
+
+[tool.ty.overrides.rules]
+missing-union-attribute = "ignore"  # Tests use coordinator.controller after setup
+missing-attribute = "ignore"  # Tests access private methods
+invalid-assignment = "ignore"  # Tests patch typed attributes with mocks
+invalid-argument-type = "ignore"  # Tests use mock objects for type parameters
+not-subscriptable = "ignore"  # Tests index into flow results asserted non-None
+unsupported-operator = "ignore"  # Tests use "in" on optional strings

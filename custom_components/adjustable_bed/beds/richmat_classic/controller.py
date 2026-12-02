@@ -214,10 +214,11 @@ class RichmatClassicController(BedController):
     def _restore_wire(self, state: Mapping[str, object]) -> None:
         """Take the stored command format: it names the controls before the first connection."""
         wire = state.get("wire")
-        if wire not in (None, "RAW", "FRAMED"):
+        if wire is None:
+            return
+        if not isinstance(wire, str) or wire not in ("RAW", "FRAMED"):
             raise ValueError("Invalid stored command format")
-        if wire is not None:
-            self._wire = wire
+        self._wire = wire
 
     @property
     def _resolved_wire(self) -> Wire | None:
@@ -348,7 +349,7 @@ class RichmatClassicController(BedController):
         )
         return (DESK_HEIGHT_SENSOR, status) if self.layout in ("FWRM", "WFRM") else (status,)
 
-    def _notification(self, session: Transport, _sender: BleakGATTCharacteristic, data: bytearray) -> None:
+    def _notification(self, session: Transport, _sender: BleakGATTCharacteristic, data: bytearray, /) -> None:
         if self._session is not session or self.client is not session.client or not session.client.is_connected:
             return
         self.forward_raw_notification(session.notify.uuid, bytes(data))

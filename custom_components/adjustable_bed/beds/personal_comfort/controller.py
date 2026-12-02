@@ -31,7 +31,7 @@ async def _massage(controller: BedController, *, action: Button) -> None:
 
 # Richmat's legacy _move_with_stop(int) has a different signature from the
 # base helper. This class uses _move/held_axis instead of either helper.
-class PersonalComfortBase(RichmatProfileController, PersonalComfortSession):  # pyright: ignore[reportIncompatibleMethodOverride]
+class PersonalComfortBase(RichmatProfileController, PersonalComfortSession):
     profile: PersonalComfortProfile
 
     def __init__(

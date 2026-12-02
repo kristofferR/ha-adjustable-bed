@@ -150,7 +150,7 @@ async def _hold(route: Route, end: str, end_after_s: float) -> Any:
         route.scenario,
         move,
         end_after_s=2 + end_after_s,
-        end=end,  # type: ignore[arg-type]
+        end=end,
         entry_data=route.entry_data,
         variant=route.variant,
         timed_move=True,

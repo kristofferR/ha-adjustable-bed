@@ -11,12 +11,12 @@ import asyncio
 import logging
 from abc import abstractmethod
 from collections.abc import (
-    AsyncIterator,
+    AsyncGenerator,
     Awaitable,
     Callable,
     Collection,
     Coroutine,
-    Iterator,
+    Generator,
     Mapping,
     Sequence,
 )
@@ -165,7 +165,7 @@ class BedController(GattWriter):
         return self._command_side.get()
 
     @contextmanager
-    def side_scope(self, side: str | None) -> Iterator[None]:
+    def side_scope(self, side: str | None) -> Generator[None]:
         """Bind ``side`` to calls on this controller inside the block.
 
         Single-address paired beds share one controller and one BLE command
@@ -652,7 +652,7 @@ class BedController(GattWriter):
     @asynccontextmanager
     async def releasing(
         self, release: Callable[[], Coroutine[Any, Any, object]]
-    ) -> AsyncIterator[None]:
+    ) -> AsyncGenerator[None]:
         """Run the movement in the block, then always ``release`` it.
 
         A failed release raises, unless the movement already failed: its own

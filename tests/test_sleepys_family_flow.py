@@ -263,7 +263,7 @@ async def test_keep_in_a_guided_change_leaves_the_entry_unchanged(hass, enable_c
 def test_route_check_matches_what_each_route_needs(data, services, ok):
     client = gatt_client(*services)
     if ok:
-        require_sleepys_route(client, data)  # type: ignore[arg-type]
+        require_sleepys_route(client, data)
     else:
         with pytest.raises(ConnectionError):
-            require_sleepys_route(client, data)  # type: ignore[arg-type]
+            require_sleepys_route(client, data)

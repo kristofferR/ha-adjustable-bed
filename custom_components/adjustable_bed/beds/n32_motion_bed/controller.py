@@ -367,7 +367,7 @@ class N32MotionBedController(Okin64BitController):
                 raise ValueError("N32 alarm changed while waiting to write; refresh and retry")
             if on_dispatch is not None:
                 on_dispatch()
-            frame = frame() if callable(frame) else frame
+            frame = frame if isinstance(frame, bytes) else frame()
             self._record_command_trace(
                 link.write.uuid, frame, response=True, characteristic=link.write
             )

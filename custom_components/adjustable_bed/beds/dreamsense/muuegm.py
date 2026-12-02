@@ -70,7 +70,7 @@ class MuuegmController(DreamSenseController):
         return data.get(CONF_BED_TYPE) == "muuegm" and data.get(CONF_PROTOCOL_VARIANT) == product
 
     def _notification(
-        self, session: Session, _sender: BleakGATTCharacteristic, data: bytearray
+        self, session: Session, _sender: BleakGATTCharacteristic, data: bytearray, /
     ) -> None:
         if not self._current(session):
             return
@@ -264,7 +264,7 @@ class MuuegmController(DreamSenseController):
 
     async def _configure_simple_alarm(self, alarm: AlarmRequest, cancel: asyncio.Event) -> None:
         session = self._live()
-        pending = (
+        pending: dict[str, object] = (
             {"hour": alarm.hour, "minute": alarm.minute, "wake_action": alarm.wake_action}
             if alarm.enabled
             else {}

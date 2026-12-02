@@ -153,7 +153,7 @@ class _VirtualClock:
             # executor, which let a write's deadline fire before the write.
             for _ in range(10_000):
                 await asyncio.sleep(0)
-                if not loop._ready:  # type: ignore[attr-defined]
+                if not loop._ready:
                     break
             if task.done():
                 return task.result()
@@ -1247,8 +1247,8 @@ async def test_a_control_box_without_reports_keeps_its_target_numbers(
     coordinator = AdjustableBedCoordinator(hass, entry)
     controller = SleepysEliteAppController(coordinator, "BOX2442")
     coordinator._controller = controller
-    controller.follow_autonomous_move = AsyncMock()  # type: ignore[method-assign]
-    controller._write_route = AsyncMock()  # type: ignore[method-assign]
+    controller.follow_autonomous_move = AsyncMock()
+    controller._write_route = AsyncMock()
 
     numbers = _number_entities_for(hass, coordinator)
     assert {
@@ -1272,7 +1272,7 @@ async def test_box25_target_and_recall_follow_and_other_actions_do_not(
     _hass, coordinator, controller, client = sleepys_runtime
     clock = _VirtualClock()
     follow = AsyncMock()
-    controller.follow_autonomous_move = follow  # type: ignore[method-assign]
+    controller.follow_autonomous_move = follow
     with (
         patch.object(controller, "_monotonic", clock.monotonic),
         patch.object(controller, "_sleep", clock.sleep),

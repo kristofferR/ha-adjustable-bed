@@ -45,6 +45,7 @@ class Transport:
     single: bool = False
 
 
+_WILINKE_KEYS: Final[tuple[TransportKey, ...]] = ("w0", "w1", "w2", "w3", "w4", "w5")
 TRANSPORTS: Final[dict[TransportKey, Transport]] = {
     "n1": Transport(
         NORDIC_UART_SERVICE_UUID, NORDIC_UART_WRITE_CHAR_UUID, NORDIC_UART_READ_CHAR_UUID, True
@@ -52,7 +53,7 @@ TRANSPORTS: Final[dict[TransportKey, Transport]] = {
     **{
         key: Transport(service, *RICHMAT_WILINKE_CHAR_UUIDS[index])
         for index, (key, service) in enumerate(
-            zip(("w0", "w1", "w2", "w3", "w4", "w5"), RICHMAT_WILINKE_SERVICE_UUIDS, strict=True)
+            zip(_WILINKE_KEYS, RICHMAT_WILINKE_SERVICE_UUIDS, strict=True)
         )
     },
 }

@@ -49,7 +49,7 @@ class StreamController(_ContractController):
     """Streams the back motor's frame per pulse and releases in ``finally``."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, execution: ExecutionCapabilities):
-        super().__init__(coordinator)  # type: ignore[arg-type]
+        super().__init__(coordinator)
         self._execution = execution
         self.frames: list[str] = []
 
@@ -378,8 +378,8 @@ async def test_a_renewed_hold_is_one_estimated_movement(runtime, clock, action, 
             ended.append(seconds)
             end_move(token, direction, seconds)
 
-        bed.begin_move = record_begin  # type: ignore[method-assign]
-        bed.end_move = record_end  # type: ignore[method-assign]
+        bed.begin_move = record_begin
+        bed.end_move = record_end
 
         async def call() -> None:
             data = (

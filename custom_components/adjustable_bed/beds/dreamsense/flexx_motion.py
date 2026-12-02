@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 from functools import partial
@@ -166,7 +166,7 @@ class FlexxMotionController(MuuegmController):
     @contextmanager
     def sent_state(
         self, *updates: StateUpdate, is_current: Callable[[], bool] | None = None
-    ) -> Iterator[None]:
+    ) -> Generator[None]:
         side = self._selection.side
         with super().sent_state(
             *updates,

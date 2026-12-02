@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import cast
 from unittest.mock import AsyncMock
 
 import pytest
@@ -372,7 +373,7 @@ async def test_a8_a9_actual_join_timer_rearm_and_stale_unload():
         decrypt_user_frame,
         status_sync_payloads,
     )
-    from tests.test_reverie_pairlink import _controller, _join_central
+    from tests.test_reverie_pairlink import _controller, _join_central, _ScheduledCall
     controller, client, runtime, tasks = _controller()
     await _join_central(controller, client, runtime, tasks)
     loop = controller._coordinator.hass.loop
@@ -398,7 +399,7 @@ async def test_a8_a9_actual_join_timer_rearm_and_stale_unload():
     assert len([call for call in loop.calls if call.delay == 5]) == 1
     await controller.stop_notify()
     controller.on_disconnect()
-    assert next_tick.cancelled and clock.cancelled
+    assert cast(_ScheduledCall, next_tick).cancelled and cast(_ScheduledCall, clock).cancelled
     before = len(client.writes)
     # Even direct delivery of an already-dispatched stale callback is harmless.
     next_tick.callback(*next_tick.args)

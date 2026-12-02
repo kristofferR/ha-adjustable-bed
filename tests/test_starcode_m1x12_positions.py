@@ -76,7 +76,7 @@ async def test_reports_reach_the_position_system_as_readings(
 async def test_recalls_follow_and_other_actions_do_not(hass: HomeAssistant) -> None:
     _coordinator, controller = await _create_controller(hass, client=_GattClient())
     follow = AsyncMock()
-    controller.follow_autonomous_move = follow  # type: ignore[method-assign]
+    controller.follow_autonomous_move = follow
     with (
         patch.object(controller, "write_command", AsyncMock()) as write,
         patch(f"{GROUP}.interrupt_conflicting_group", AsyncMock()),

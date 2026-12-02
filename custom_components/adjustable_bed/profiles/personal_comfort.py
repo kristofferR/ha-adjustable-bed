@@ -16,7 +16,7 @@ class PersonalComfortProfile(RichmatProfile):
     notify_service: str | None = None
 
 
-MODELS: Final = {
+MODELS: Final[dict[str, str]] = {
     key.lower(): label
     for key, label in (
         ("PF2", "PF2"),

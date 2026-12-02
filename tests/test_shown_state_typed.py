@@ -68,7 +68,7 @@ async def test_on_off_light_shows_what_reached_the_bed(hass, frames, cancel_at, 
     async with beds(hass, 1) as made:
         bed = made.items[0]
         _on_off(bed)
-        bed.frames = frames  # type: ignore[attr-defined]
+        bed.frames = frames
         light = _entity(AdjustableBedOnOffLight(bed, LIGHT_DESCRIPTION))
         assert light.is_on is None
         setattr(bed, cancel_at, _cancel_while_writing)
@@ -80,7 +80,7 @@ async def test_on_off_light_shows_what_reached_the_bed(hass, frames, cancel_at, 
             await light.async_turn_on()
         assert light.is_on is True
         # A turn-off cancelled before any frame keeps it on.
-        bed.before_write = _cancel_while_writing  # type: ignore[attr-defined]
+        bed.before_write = _cancel_while_writing
         with virtual_clock():
             await light.async_turn_off()
         assert light.is_on is True

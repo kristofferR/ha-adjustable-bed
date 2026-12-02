@@ -101,7 +101,7 @@ async def test_cover_stop_ends_only_its_streaming_motor(
     spec = next(spec for spec in controller.motor_control_specs if spec.key == "back")
     cover = AdjustableBedCover(coordinator, _build_cover_description(spec))
     cover.hass = hass
-    cover.async_write_ha_state = lambda: None  # type: ignore[method-assign]
+    cover.async_write_ha_state = lambda: None
     back = asyncio.create_task(_move(hass, "back", 5000))
     legs = asyncio.create_task(_move(hass, "legs", 300))
     while "back:up+legs:up" not in controller.frames:
@@ -130,7 +130,7 @@ async def test_repeated_cover_stop_stays_member_scoped(
     spec = next(spec for spec in controller.motor_control_specs if spec.key == "back")
     cover = AdjustableBedCover(coordinator, _build_cover_description(spec))
     cover.hass = hass
-    cover.async_write_ha_state = lambda: None  # type: ignore[method-assign]
+    cover.async_write_ha_state = lambda: None
     back = asyncio.create_task(_move(hass, "back", 5000))
     legs = asyncio.create_task(_move(hass, "legs", 300))
     while "back:up+legs:up" not in controller.frames:

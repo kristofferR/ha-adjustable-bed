@@ -363,10 +363,10 @@ async def test_configure_saves_settings_but_never_the_handset_code(hass):
 def test_endpoint_check_matches_what_each_route_writes(bed_type, endpoints, ok):
     client = okin_client(*endpoints)
     if ok:
-        require_okin_route_endpoint(client, bed_type)  # type: ignore[arg-type]
+        require_okin_route_endpoint(client, bed_type)
     else:
         with pytest.raises(ConnectionError):
-            require_okin_route_endpoint(client, bed_type)  # type: ignore[arg-type]
+            require_okin_route_endpoint(client, bed_type)
 
 
 async def test_discovered_cst_bed_is_asked_with_its_apps_first(

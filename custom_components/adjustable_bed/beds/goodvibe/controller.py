@@ -736,7 +736,7 @@ class GoodVibeController(BedController):
                 except TimeoutError:
                     pass
 
-    def _notification(self, link: Link, _sender: BleakGATTCharacteristic, data: bytearray) -> None:
+    def _notification(self, link: Link, _sender: BleakGATTCharacteristic, data: bytearray, /) -> None:
         if self._link is not link or self.client is not link.client or not link.client.is_connected:
             return
         if self.catalog.bed is not None and self._coordinator.controller is not self:

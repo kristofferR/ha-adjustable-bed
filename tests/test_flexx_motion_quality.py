@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -37,7 +38,7 @@ async def test_card_metadata_comes_from_registered_ha_entities_and_states(hass, 
     buttons = _button_entities_for(hass, coord)
     await async_add_entry_entities(hass, coord.entry, "button", buttons)
     registry = er.async_get(hass)
-    metadata = []
+    metadata: list[dict[str, Any]] = []
     owners = set()
     for button in buttons:
         state = hass.states.get(button.entity_id)

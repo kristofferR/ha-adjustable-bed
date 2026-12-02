@@ -435,7 +435,11 @@ class JensenController(BedController):
                     data.hex(),
                 )
             else:
-                _LOGGER.warning("Unusable Jensen config response: %s", data.hex() if data else None)
+                # The notification callback sets _config_data while the query waits.
+                _LOGGER.warning(
+                    "Unusable Jensen config response: %s",
+                    data.hex() if data else None,  # ty: ignore[redundant-condition]
+                )
                 self._use_stored_config(JensenFeatureFlags.NONE)
 
         except BleakError as err:

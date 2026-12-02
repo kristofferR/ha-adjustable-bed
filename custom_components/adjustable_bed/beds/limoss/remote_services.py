@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import AsyncIterator, Callable, Coroutine
+from collections.abc import AsyncGenerator, Callable, Coroutine
 from typing import TYPE_CHECKING, Any
 
 import voluptuous as vol
@@ -94,7 +94,7 @@ def _limoss_remote_controller(
 @contextlib.asynccontextmanager
 async def _limoss_remote_reload_transaction(
     targets: list[tuple[BedTarget, str]],
-) -> AsyncIterator[None]:
+) -> AsyncGenerator[None]:
     """Defer selected receivers' entity reloads through all service phases."""
     from ...coordinator import AdjustableBedCoordinator
 

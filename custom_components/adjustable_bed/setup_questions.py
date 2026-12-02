@@ -1154,7 +1154,9 @@ def vmatbasic_integer(value: object) -> int:
     return int(value)
 
 
-class _WholeNumber(NumberSelector):
+# HA registers selectors with a decorator typed as returning type[Selector],
+# so ty sees the concrete selector names as variables, not classes.
+class _WholeNumber(NumberSelector):  # ty: ignore[unsupported-base]
     """A number box up to ``maximum`` that saves a whole number and rejects a fraction.
 
     A plain function cannot be a form field: Home Assistant fails to serialize
