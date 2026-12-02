@@ -58,6 +58,9 @@ save_preset:
           min: 1
           max: 255
           mode: box
+    confirmed:
+      selector:
+        boolean:
     side:
       required: false
       selector:

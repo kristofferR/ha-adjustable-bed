@@ -1,0 +1,554 @@
+{
+  "artifact": {
+    "package_id": "com.droflex.app.android.bed",
+    "version_name": "1.0.2",
+    "version_code": "3",
+    "artifact_set_sha256": "62cbc09acaea44b0e1f2bca325734f3dfa01eb552095810358044c52ccfb6736"
+  },
+  "test_vectors": [
+    {
+      "id": "back_up_selector_1",
+      "protocol": "P1",
+      "command_id": "back_up",
+      "action": "Back / head assembly including split left-head alias up",
+      "inputs": {
+        "kind": "motion",
+        "selector": 1,
+        "direction": "up"
+      },
+      "expected_bytes": "F1F1010101037E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E08",
+        "E09",
+        "E11",
+        "E07"
+      ]
+    },
+    {
+      "id": "back_down_selector_1",
+      "protocol": "P1",
+      "command_id": "back_down",
+      "action": "Back / head assembly including split left-head alias down",
+      "inputs": {
+        "kind": "motion",
+        "selector": 1,
+        "direction": "down"
+      },
+      "expected_bytes": "F1F1020101047E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E08",
+        "E09",
+        "E11",
+        "E07"
+      ]
+    },
+    {
+      "id": "leg_up_selector_3",
+      "protocol": "P1",
+      "command_id": "leg_up",
+      "action": "Legs including split common leg up",
+      "inputs": {
+        "kind": "motion",
+        "selector": 3,
+        "direction": "up"
+      },
+      "expected_bytes": "F1F1030101057E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E08",
+        "E09",
+        "E11",
+        "E07"
+      ]
+    },
+    {
+      "id": "leg_down_selector_3",
+      "protocol": "P1",
+      "command_id": "leg_down",
+      "action": "Legs including split common leg down",
+      "inputs": {
+        "kind": "motion",
+        "selector": 3,
+        "direction": "down"
+      },
+      "expected_bytes": "F1F1040101067E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E08",
+        "E09",
+        "E11",
+        "E07"
+      ]
+    },
+    {
+      "id": "release",
+      "protocol": "P1",
+      "command_id": "release",
+      "action": "Release remote control",
+      "inputs": {
+        "kind": "fixed",
+        "key": "release"
+      },
+      "expected_bytes": "F1F14E004E7E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E08",
+        "E13",
+        "E07"
+      ]
+    },
+    {
+      "id": "zero_gravity",
+      "protocol": "P1",
+      "command_id": "zero_gravity",
+      "action": "Recall Zero Gravity",
+      "inputs": {
+        "kind": "fixed",
+        "key": "zero_gravity"
+      },
+      "expected_bytes": "F1F1070101097E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E13",
+        "E07"
+      ]
+    },
+    {
+      "id": "flat",
+      "protocol": "P1",
+      "command_id": "flat",
+      "action": "Recall Flat",
+      "inputs": {
+        "kind": "fixed",
+        "key": "flat"
+      },
+      "expected_bytes": "F1F10801010A7E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E13",
+        "E07"
+      ]
+    },
+    {
+      "id": "anti_snore",
+      "protocol": "P1",
+      "command_id": "anti_snore",
+      "action": "Recall Anti Snore",
+      "inputs": {
+        "kind": "fixed",
+        "key": "anti_snore"
+      },
+      "expected_bytes": "F1F10901010B7E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E13",
+        "E07"
+      ]
+    },
+    {
+      "id": "recall_1",
+      "protocol": "P1",
+      "command_id": "recall_1",
+      "action": "Recall Memory 1 / A",
+      "inputs": {
+        "kind": "fixed",
+        "key": "recall_1"
+      },
+      "expected_bytes": "F1F10B01010D7E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E13",
+        "E07"
+      ]
+    },
+    {
+      "id": "recall_2",
+      "protocol": "P1",
+      "command_id": "recall_2",
+      "action": "Recall Memory 2 / B",
+      "inputs": {
+        "kind": "fixed",
+        "key": "recall_2"
+      },
+      "expected_bytes": "F1F10D01010F7E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E13",
+        "E07"
+      ]
+    },
+    {
+      "id": "save_1",
+      "protocol": "P1",
+      "command_id": "save_1",
+      "action": "Save Memory 1 / A",
+      "inputs": {
+        "kind": "fixed",
+        "key": "save_1"
+      },
+      "expected_bytes": "F1F10A01010C7E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E13",
+        "E14",
+        "E07"
+      ]
+    },
+    {
+      "id": "save_2",
+      "protocol": "P1",
+      "command_id": "save_2",
+      "action": "Save Memory 2 / B",
+      "inputs": {
+        "kind": "fixed",
+        "key": "save_2"
+      },
+      "expected_bytes": "F1F10C01010E7E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E13",
+        "E14",
+        "E07"
+      ]
+    },
+    {
+      "id": "startup_actuator",
+      "protocol": "P1",
+      "command_id": "startup_actuator",
+      "action": "Startup actuator-status query",
+      "inputs": {
+        "kind": "fixed",
+        "key": "startup_actuator"
+      },
+      "expected_bytes": "F1F1000150517E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E05",
+        "E06",
+        "E07"
+      ]
+    },
+    {
+      "id": "startup_hardware",
+      "protocol": "P1",
+      "command_id": "startup_hardware",
+      "action": "Startup hardware-configuration query",
+      "inputs": {
+        "kind": "fixed",
+        "key": "startup_hardware"
+      },
+      "expected_bytes": "F1F1000140417E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E05",
+        "E06",
+        "E07"
+      ]
+    },
+    {
+      "id": "startup_massage",
+      "protocol": "P1",
+      "command_id": "startup_massage",
+      "action": "Startup vibration-intensity query",
+      "inputs": {
+        "kind": "fixed",
+        "key": "startup_massage"
+      },
+      "expected_bytes": "F1F1000108097E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E05",
+        "E06",
+        "E16",
+        "E07"
+      ]
+    },
+    {
+      "id": "startup_alarm",
+      "protocol": "P1",
+      "command_id": "startup_alarm",
+      "action": "Startup local alarm-configuration query",
+      "inputs": {
+        "kind": "fixed",
+        "key": "startup_alarm"
+      },
+      "expected_bytes": "F1F1000110117E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E05",
+        "E06",
+        "E16",
+        "E07"
+      ]
+    }
+  ],
+  "feedback_vectors": [
+    {
+      "id": "short_06",
+      "input": "F2F2060002000400",
+      "expected": {},
+      "top_split": false,
+      "origin": "SYNTHETIC_CALLBACK_BYTES",
+      "evidence": [
+        "E16"
+      ]
+    },
+    {
+      "id": "06_standard",
+      "input": "F2F206000200040040",
+      "expected": {
+        "levels": [
+          2,
+          4,
+          2,
+          4
+        ],
+        "light_on": true
+      },
+      "top_split": false,
+      "origin": "SYNTHETIC_CALLBACK_BYTES",
+      "evidence": [
+        "E16"
+      ]
+    },
+    {
+      "id": "06_top_split_no_header",
+      "input": "000006000300020000",
+      "expected": {
+        "levels": [
+          3,
+          2,
+          3,
+          2
+        ],
+        "show_light_control": true,
+        "light_on": false
+      },
+      "top_split": true,
+      "origin": "SYNTHETIC_CALLBACK_BYTES",
+      "evidence": [
+        "E16"
+      ]
+    },
+    {
+      "id": "05_light_only",
+      "input": "F2F20500FF00FF0040",
+      "expected": {
+        "light_on": true
+      },
+      "top_split": false,
+      "origin": "SYNTHETIC_CALLBACK_BYTES",
+      "evidence": [
+        "E16"
+      ]
+    },
+    {
+      "id": "0f_ready",
+      "input": "F2F20F00000000",
+      "expected": {
+        "show_bed": true
+      },
+      "top_split": false,
+      "origin": "SYNTHETIC_CALLBACK_BYTES",
+      "evidence": [
+        "E16"
+      ]
+    },
+    {
+      "id": "0f_too_short",
+      "input": "F2F20F000000",
+      "expected": {},
+      "top_split": false,
+      "origin": "SYNTHETIC_CALLBACK_BYTES",
+      "evidence": [
+        "E16"
+      ]
+    },
+    {
+      "id": "clock_request_and_min_length",
+      "input": "F2F250000000",
+      "expected": {
+        "request_clock": true
+      },
+      "top_split": false,
+      "origin": "SYNTHETIC_CALLBACK_BYTES",
+      "evidence": [
+        "E16"
+      ]
+    },
+    {
+      "id": "alarm_tab_only",
+      "input": "F2F25100000000",
+      "expected": {
+        "show_alarm": true
+      },
+      "top_split": false,
+      "origin": "SYNTHETIC_CALLBACK_BYTES",
+      "evidence": [
+        "E16"
+      ]
+    },
+    {
+      "id": "alarm_values",
+      "input": "F2F2510801018A071E0402030000",
+      "expected": {
+        "show_alarm": true,
+        "alarm": {
+          "enabled": true,
+          "day_indices": [
+            1,
+            3,
+            7
+          ],
+          "hour": 7,
+          "minute": 30,
+          "position_index": 1,
+          "back": 2,
+          "leg": 3
+        }
+      },
+      "top_split": false,
+      "origin": "SYNTHETIC_CALLBACK_BYTES",
+      "evidence": [
+        "E16"
+      ]
+    },
+    {
+      "id": "query_write_echo_ignored",
+      "input": "F1F1000150517E",
+      "expected": {},
+      "top_split": false,
+      "origin": "SYNTHETIC_CALLBACK_BYTES",
+      "evidence": [
+        "E16"
+      ]
+    }
+  ],
+  "gesture_vectors": [
+    {
+      "id": "tap",
+      "case": "tap",
+      "parameters": {},
+      "action": "F1F1010101037E",
+      "expected": [
+        [
+          0,
+          "F1F1010101037E"
+        ],
+        [
+          100,
+          "F1F14E004E7E"
+        ]
+      ],
+      "evidence": [
+        "E08"
+      ],
+      "origin": "SYNTHETIC_APP_SCHEDULE"
+    },
+    {
+      "id": "hold_up_aligned",
+      "case": "held_touch_up",
+      "parameters": {
+        "hold_ticks": 2
+      },
+      "action": "F1F1010101037E",
+      "expected": [
+        [
+          0,
+          "F1F1010101037E"
+        ],
+        [
+          100,
+          "F1F1010101037E"
+        ],
+        [
+          200,
+          "F1F1010101037E"
+        ],
+        [
+          300,
+          "F1F14E004E7E"
+        ]
+      ],
+      "evidence": [
+        "E08"
+      ],
+      "origin": "SYNTHETIC_APP_SCHEDULE"
+    },
+    {
+      "id": "cancel_after_queue",
+      "case": "touch_cancel",
+      "parameters": {
+        "queued_repeat": true
+      },
+      "action": "F1F1010101037E",
+      "expected": [
+        [
+          0,
+          "F1F1010101037E"
+        ]
+      ],
+      "evidence": [
+        "E08"
+      ],
+      "origin": "SYNTHETIC_APP_SCHEDULE"
+    },
+    {
+      "id": "cancel_before_long_click",
+      "case": "touch_cancel",
+      "parameters": {},
+      "action": "F1F1010101037E",
+      "expected": [],
+      "evidence": [
+        "E08"
+      ],
+      "origin": "SYNTHETIC_APP_SCHEDULE"
+    },
+    {
+      "id": "recall",
+      "case": "recall",
+      "parameters": {},
+      "action": "F1F10B01010D7E",
+      "expected": [
+        [
+          0,
+          "F1F10B01010D7E"
+        ],
+        [
+          100,
+          "F1F14E004E7E"
+        ]
+      ],
+      "evidence": [
+        "E13"
+      ],
+      "origin": "SYNTHETIC_APP_SCHEDULE"
+    },
+    {
+      "id": "save",
+      "case": "save",
+      "parameters": {},
+      "action": "F1F10A01010C7E",
+      "expected": [
+        [
+          0,
+          "F1F10A01010C7E"
+        ],
+        [
+          30,
+          "F1F10A01010C7E"
+        ],
+        [
+          60,
+          "F1F10A01010C7E"
+        ]
+      ],
+      "evidence": [
+        "E14"
+      ],
+      "origin": "SYNTHETIC_APP_SCHEDULE"
+    }
+  ]
+}
