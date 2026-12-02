@@ -661,6 +661,7 @@ beds, Reconfigure that bed, then combine them again.
 | Linx | See the [setup steps](beds/linx.md#setup). |
 | LOGICDATA | One question for the app ([SILVERmotion / SimplicityFrame](beds/logicdata.md), [MOTIONrelax phone or tablet](beds/jiecang.md#motionrelax-phone-and-tablet), or [Sleep Smart](beds/jiecang.md#sleep-smart-air-mattress-bed) bed base or [separate air pump](beds/logicdata-sleep-smart.md)), then the app's command family, the layouts it offers, the light and the connection. Configure keeps the light; another app or layout goes through Reconfigure. |
 | Smart Base | Choose Smart Base, then 200IV2 / A8RM (FEE9). Refresh bed settings to discover RGB, timeout and alarm cancellation on the current connection. See the [Smart Base guide](beds/richmat.md#smart-base). |
+| Bedtech Bed Control | Choose Bedtech Bed Control, then 200IV2 / A8RM (FEE9). Setup must verify the receiver. Refresh bed settings to enable RGB and timeout when the bed responds. See the [Bedtech Bed Control guide](beds/richmat.md#bedtech-bed-control). |
 | Sinca Comfort Bed | Choose the receiver and motor layout from the [Sinca Comfort Bed setup steps](beds/mline.md#sinca-comfort-bed). Shared Bluetooth names and services leave the app choice to you. |
 | M Line | See the [setup steps](beds/mline.md#m-line-family). |
 | AR Connect | Choose Adjustable bed or Headboard, then the bed's actual sections. Native beds require a bond on the active Bluetooth route; headboards have their own light/routine capability read. See [AR Connect setup](beds/linak.md#ar-connect). |

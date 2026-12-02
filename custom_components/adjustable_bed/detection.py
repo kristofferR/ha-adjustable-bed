@@ -30,6 +30,7 @@ from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APPS
 from .beds.silvermotion.discovery import scan_matches as silvermotion_scan_matches
 from .beds.starcode.abm5_4_profiles import TRANSPORTS as STARCODE_ABM5_4_TRANSPORTS
 from .beds.svane.state import is_svane_discovery_name
+from .bluetooth_freshness import has_fresh_complete_local_name
 from .bluetooth_transport import advertised_local_name
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
@@ -50,6 +51,7 @@ from .const import (
     # - OKIN 64-bit: By post-connection characteristic check (62741625 read char)
     # Full auto-detection requires connecting to examine GATT characteristics.
     BED_TYPE_BEDTECH,
+    BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BF,
     BED_TYPE_CALMA,
@@ -911,6 +913,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_REVERIE_NIGHTSTAND: "Reverie Nightstand app",
     BED_TYPE_REVERIE_PAIRLINK: "Reverie Pairlink (R510L / Harmoniq)",
     BED_TYPE_SMART_BASE: "Smart Base app (200IV2 / A8RM)",
+    BED_TYPE_BEDTECH_BED_CONTROL: "Bedtech Bed Control (200IV2 / A8RM)",
     BED_TYPE_PURELY_SLEEP: "Purely Sleep app (NXPS200 / PS200, normal mode)",
     BED_TYPE_COMFORT_BED: "Comfort Bed app (ComfortCareBed)",
     BED_TYPE_ATLAS_LIFT: "Atlas Lift app (Cama Lift)",
@@ -2235,6 +2238,12 @@ def _detect_shared_app_candidates(
         else:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SMART_BASE]))
         result.signals.append("name:smart_base_app_candidate")
+        if first.name(BED_TYPE_BEDTECH_BED_CONTROL) and has_fresh_complete_local_name(
+            service_info, SMART_BASE_NAME,
+        ):
+            result.ambiguous_types = list(
+                dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_BEDTECH_BED_CONTROL])
+            )
     if (
         isinstance(local_name, str)
         and ATLAS_LIFT_NAME_HINT.matches_name(local_name)

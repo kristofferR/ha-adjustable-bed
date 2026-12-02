@@ -25,6 +25,7 @@ APPS = [
     "topcare",
     "comfort_bed",
     "smart_base",
+    "bedtech_bed_control",
     "jerome_adjustable_base",
     "rmcontrol",
     "luuna",
