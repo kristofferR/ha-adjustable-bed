@@ -1,15 +1,13 @@
-# Solace, Woosa Sleep, BedSense and Motion Bed
+# Solace, Woosa Sleep, BedSense, Motion Bed and ELECTROBED
 
 **Status:** Partly tested (the Solace S4-Y layout and Woosa Sleep controls are user-confirmed, Woosa in [#606](https://github.com/kristofferR/ha-adjustable-bed/issues/606); the other profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), Bonopaws and [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt)
 
-One wire codec (`FF FF FF FF ...` frames on one FFE1 characteristic) serves four
-apps and three bed types: the name-selected **Solace** routes and the explicit
-**Woosa Sleep** variant (bed type `solace`), the **BedSense** app (`bedsense`)
-and the **Motion Bed** app (`motion_bed`). This guide covers the codec first, then
-one section per profile. See [Protocol codecs and app profiles](../design/protocol-codecs.md)
-for the architecture.
+One wire codec (`FF FF FF FF ...` frames on one FFE1 characteristic) serves the
+**Solace** routes, **Woosa Sleep**, **BedSense**, **Motion Bed**, **Sophie**,
+**Sealy FlexiRest** and **ELECTROBED S3-4**.
+See [Protocol codecs and app profiles](../design/protocol-codecs.md) for the architecture.
 
 The apps overlap, but each has its own features. Each bed type and variant is
 chosen in setup or by its own Bluetooth name rules; a name another app also uses
@@ -26,6 +24,7 @@ never switches you to that app's controls.
   BEDSENSE-250, BEDSENSE-150, BEDSENSE-350, Resten Hi-Low and the app's Default layout
 - Motion Bed modular products: TL-B motor module, TL-A air massage, TL-W thermal
   control and the TL-Q hub
+- ELECTROBED app: S3-4 beds
 
 Bluetooth names such as `QMS-MQ` and `QMS2` are used by several of these apps,
 so the name does not tell which app's controls your bed needs.
@@ -40,6 +39,7 @@ so the name does not tell which app's controls your bed needs.
 | ✅ | [Woosa Sleep](https://play.google.com/store/apps/details?id=com.sn.woosa) 1.1.9 (13) | `com.sn.woosa` | [Woosa Sleep](#woosa-sleep) |
 | ✅ | [BedSense](https://play.google.com/store/apps/details?id=com.fenmenbielei.bedsense) 1.8 (18) | `com.fenmenbielei.bedsense` | [BedSense](#bedsense) |
 | ✅ | [Motion Bed](https://play.google.com/store/apps/details?id=com.sn.blackdianqi) 1.24 (34) | `com.sn.blackdianqi` | [Motion Bed](#motion-bed) |
+| ✅ | [ELECTROBED](https://apkpure.net/electrobed/com.sn.b4u) 1.6 (6) | `com.sn.b4u` | [ELECTROBED S3-4](#electrobed-s3-4) |
 
 - Bedsense Bases (`com.ore.bedsense`) is a different app and wire format; see its
   [profile](keeson.md#ore-comfort-bed-profiles).
@@ -48,18 +48,18 @@ so the name does not tell which app's controls your bed needs.
 
 ## Features
 
-| Feature | Solace name routes | Woosa Sleep | BedSense | Motion Bed |
-|---------|--------------------|-------------|----------|------------|
-| Motor Control | ✅ Back and legs; head plus hip (K1) or lumbar (K2); bed height and tilt on the S4-Y | ✅ Back and legs | ✅ Per layout: back, waist/hip, head, legs, back and leg, lift, rise and fall | ✅ Your layout's controls, including split and linked sides |
-| Position Feedback | ❌ | ❌ | ❌ | ⚠️ Raw positions A–D (units unknown) |
-| Presets | ✅ Flat, Zero-G, Anti-Snore, TV on every identified route (none on beds whose route is unknown); relaxing bedtime on MotionFlex | ✅ Flat, Favourite, Anti-Snore, TV, Zero-G | ✅ Flat, TV, Zero Gravity, Anti Snore where your layout has them | ✅ The app's named presets, recall and save |
-| Memory Presets | ✅ 2 numbered slots | ✅ 1 Favourite slot, saves for four stored presets | ✅ Five recalls and saves, plus clear buttons | ✅ As named in the app |
-| Massage | ⚠️ Home profiles only (zones, wave, K1 circulation, timers) | ✅ Back and leg levels 0–3, four modes, timers, steps, Off | ✅ Circulation (types 1–5), head/foot, wave, timers | ✅ Bed massage; TL-A air programs and pressure |
-| Lights | ⚠️ MotionFlex levels 0–10 and timers; timers only on HomeKobo and Sweet Night routes | ✅ Levels 0–10, timed lighting, Off | ⚠️ Light-duration buttons only | ✅ |
-| Audio, clock and alarm | ⚠️ MotionFlex | ⚠️ Alarm only | ❌ | ✅ |
-| Sleep, thermal and hub controls | ❌ | ❌ | ❌ | ✅ Sleep angles, calibration, timers, reports; TL-W thermal; TL-Q modules |
-| Wi-Fi provisioning and cloud | ❌ | ❌ | ❌ | ❌ |
-| Hold until release | ✅ ([renewable](../SERVICES.md#renewable-holds), latched: up to 10 s, then STOP); ❌ on the older S4-Y route and on beds whose route is unknown | ✅ ([renewable](../SERVICES.md#renewable-holds), latched: up to 10 s, then STOP) | ✅ ([renewable](../SERVICES.md#renewable-holds), latched: up to 10 s, then STOP) | ❌ |
+| Feature | Solace name routes | Woosa Sleep | BedSense | Motion Bed | ELECTROBED S3-4 |
+|---------|--------------------|-------------|----------|------------|-----------------|
+| Motor Control | ✅ Back and legs; head plus hip (K1) or lumbar (K2); bed height and tilt on the S4-Y | ✅ Back and legs | ✅ Per layout: back, waist/hip, head, legs, back and leg, lift, rise and fall | ✅ Your layout's controls, including split and linked sides | ✅ Back, Legs and Lift |
+| Position Feedback | ❌ | ❌ | ❌ | ⚠️ Raw positions A–D (units unknown) | ❌ |
+| Presets | ✅ Flat, Zero-G, Anti-Snore, TV on every identified route (none on beds whose route is unknown); relaxing bedtime on MotionFlex | ✅ Flat, Favourite, Anti-Snore, TV, Zero-G | ✅ Flat, TV, Zero Gravity, Anti Snore where your layout has them | ✅ The app's named presets, recall and save | ❌ |
+| Memory Presets | ✅ 2 numbered slots | ✅ 1 Favourite slot, saves for four stored presets | ✅ Five recalls and saves, plus clear buttons | ✅ As named in the app | ❌ |
+| Massage | ⚠️ Home profiles only (zones, wave, K1 circulation, timers) | ✅ Back and leg levels 0–3, four modes, timers, steps, Off | ✅ Circulation (types 1–5), head/foot, wave, timers | ✅ Bed massage; TL-A air programs and pressure | ❌ |
+| Lights | ⚠️ MotionFlex levels 0–10 and timers; timers only on HomeKobo and Sweet Night routes | ✅ Levels 0–10, timed lighting, Off | ⚠️ Light-duration buttons only | ✅ | ❌ |
+| Audio, clock and alarm | ⚠️ MotionFlex | ⚠️ Alarm only | ❌ | ✅ | ❌ |
+| Sleep, thermal and hub controls | ❌ | ❌ | ❌ | ✅ Sleep angles, calibration, timers, reports; TL-W thermal; TL-Q modules | ❌ |
+| Wi-Fi provisioning and cloud | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Hold until release | ✅ ([renewable](../SERVICES.md#renewable-holds), latched: up to 10 s, then STOP); ❌ on the older S4-Y route and on beds whose route is unknown | ✅ ([renewable](../SERVICES.md#renewable-holds), latched: up to 10 s, then STOP) | ✅ ([renewable](../SERVICES.md#renewable-holds), latched: up to 10 s, then STOP) | ❌ | ✅ ([renewable](../SERVICES.md#renewable-holds), up to 10 s, then STOP) |
 
 ## Choosing a profile
 
@@ -71,6 +71,8 @@ so the name does not tell which app's controls your bed needs.
   the Bluetooth name or a `bedsense_1` to `bedsense_9` variant.
 - **Motion Bed** (bed type `motion_bed`) is an explicit choice that follows the
   app's ordered name routing.
+- **ELECTROBED app (S3-4)** (bed type `electrobed`) is an explicit choice for
+  manual movement on an S3-4 bed.
 
 ### Home Assistant setup
 
@@ -129,6 +131,7 @@ release behavior](#stop-and-release-behavior).
 | Unverified | none | none |
 | Woosa Sleep | Woosa startup schedule | presets: STOP, 200 ms, preset; massage start steps 400 ms apart; after a save, each preset query 300 ms apart |
 | BedSense | read every FFE1 characteristic after 200 ms; memory queries from +2000 ms, 200 ms apart | memory refresh: +2000 ms, then 200 ms apart |
+| ELECTROBED S3-4 | Subscribe to FFE1 when it supports notifications | tap: 1000 ms, then release |
 
 ### Woosa startup schedule
 
@@ -176,7 +179,8 @@ module and state.
 
 | Service | Write and notify | Profiles |
 |---|---|---|
-| `0000ffe0-0000-1000-8000-00805f9b34fb` (advertised, not required) | `0000ffe1-0000-1000-8000-00805f9b34fb` | all |
+| `0000ffe0-0000-1000-8000-00805f9b34fb` (advertised, not required) | `0000ffe1-0000-1000-8000-00805f9b34fb` | Solace routes, Woosa Sleep, BedSense, Motion Bed, Sophie, and Sealy FlexiRest |
+| Any discovered service | `0000ffe1-0000-1000-8000-00805f9b34fb` (one writable instance) | ELECTROBED S3-4 |
 <!-- /generated -->
 
 - Every app traverses all discovered services; none requires the service UUID.
@@ -464,24 +468,23 @@ trailers. Each profile section names the replies it consumes:
   light, volume, alarm and Woosa massage replies).
 - **BedSense**: the ordered memory-indicator rules in `profiles/ff_frame.py`.
 - **Motion Bed**: the state parser in `beds/motion_bed/state.py`.
+- **ELECTROBED S3-4**: forwards raw notifications to support captures.
 
 ### STOP and release behavior
 
 - STOP is the kind `05` frame with code `00` (see [Motion](#motion)) on every
   profile. Motion Bed air and thermal surfaces stop with their module's own
   frames (see [Motion Bed](#motion-bed)).
-- Movement sends one start frame and the controller latches until STOP. There is
-  no refresh cadence. Home Assistant ends the move after a bounded window (Solace
-  and Woosa 5 s, BedSense the motor pulse count times its delay, Motion Bed the
-  action's duration) or on an explicit stop, and always sends STOP in cleanup
-  with a fresh cancel event.
+- Movement sends one start frame. Home Assistant sends STOP after a bounded
+  window or on release or cancellation, with a fresh cancel event for cleanup.
+  Solace and Woosa use 5 s, BedSense uses the motor pulse count times its delay,
+  and Motion Bed uses the action's duration. See [Timing](#timing) for ELECTROBED.
 - These windows are integration safety caps, not firmware timeouts.
 
 ### Vectors
 
-`tests/ff_frame_vectors.py` lists each profile's frozen frames: every complete
-written frame in the app (its command table and write-builder
-vectors) for the app profiles, and the pre-v5 controller's frames for the
+`tests/ff_frame_vectors.py` lists each profile's frozen frames, including the
+ELECTROBED S3-4 W11 manual controls and the pre-v5 controller's frames for the
 Legacy S4-Y and Unverified routes. `tests/test_ff_frame_vectors.py` proves that
 every literal round-trips through the codec byte for byte (the BedSense background-tap
 frame, whose trailer is not its CRC, is listed separately and must not), and that every fixed frame a
@@ -1361,6 +1364,52 @@ parser, native entity/service and captured-session tests. Actual GATT properties
 successful write mode, motor mapping, release behavior, save/clear semantics and
 onboard alarm/light behavior still need external user validation.
 
+### ELECTROBED S3-4
+
+**App:** [ELECTROBED](https://apkpure.net/electrobed/com.sn.b4u) 1.6 (6), `com.sn.b4u`
+
+**Status:** Not yet tested on hardware
+
+#### Setup
+
+Detection: none. Choose **ELECTROBED app (S3-4)** in setup or Reconfigure and
+select your S3-4 bed. The app profile needs one writable FFE1 characteristic
+in the discovered GATT table. It uses write without response when the
+characteristic advertises that property and write with response otherwise.
+
+#### Controls
+
+Back, Legs and Lift each have Raise, Lower and Stop. Lift is the app's control
+name. The actual movement of Lift still needs confirmation on an S3-4 bed.
+The shared `adjustable_bed.timed_move` action accepts `back`, `legs` and `lift`.
+
+<!-- generated:ff-frame-electrobed -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Control | Raise (hex) | Lower (hex) | Release (hex) |
+|---|---|---|---|
+| Back | `FF FF FF FF 05 00 00 00 03 97 01` | `FF FF FF FF 05 00 00 00 04 D6 C3` | `FF FF FF FF 05 00 00 00 00 D7 00` |
+| Legs | `FF FF FF FF 05 00 00 00 06 57 02` | `FF FF FF FF 05 00 00 00 07 96 C2` | `FF FF FF FF 05 00 00 00 00 D7 00` |
+| Lift | `FF FF FF FF 05 00 00 00 0D 16 C5` | `FF FF FF FF 05 00 00 00 0E 56 C4` | `FF FF FF FF 05 00 00 00 00 D7 00` |
+<!-- /generated -->
+
+#### Timing
+
+The controller sends one direction frame when movement starts and sends the
+shared STOP on release, cancellation or timeout. A STOP acts on the bed side.
+See [Timing](#timing) for the Home Assistant tap duration.
+
+#### Notifications
+
+The controller subscribes when FFE1 supports notifications and makes the raw
+data available in support captures. Position feedback is unavailable.
+
+#### Evidence
+
+Based on the ELECTROBED 1.6 S3-4 manual control tab. A cold-connection capture
+can confirm whether the bed needs startup writes before movement and which
+parts of the bed move for Lift.
+
 ## Notes
 
 ### Analysis provenance
@@ -1370,3 +1419,4 @@ onboard alarm/light behavior still need external user validation.
 - BedSense: based on BedSense 1.8 (`com.fenmenbielei.bedsense`).
 - Sophie: based on Sophie 1.0.6 (`com.sddq.sophienew`).
 - Motion Bed: based on Motion Bed 1.24 (`com.sn.blackdianqi`).
+- ELECTROBED S3-4: based on ELECTROBED 1.6 (`com.sn.b4u`).

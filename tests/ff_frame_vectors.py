@@ -8,6 +8,18 @@ the frames the pre-v5 controller sent.
 """
 
 FROZEN_FRAMES: dict[str, frozenset[str]] = {
+    # ELECTROBED 1.6 (6), S3-4 W11.
+    "electrobed": frozenset(
+        {
+            "ffffffff05000000039701",
+            "ffffffff0500000004d6c3",
+            "ffffffff05000000065702",
+            "ffffffff050000000796c2",
+            "ffffffff050000000d16c5",
+            "ffffffff050000000e56c4",
+            "ffffffff0500000000d700",
+        }
+    ),
     # HomeKobo 1.4 and Sweet Night 1.0.6, which both route the common names
     "common": frozenset(
         {

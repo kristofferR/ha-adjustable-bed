@@ -102,6 +102,10 @@ def _census(key: str) -> set[str]:
         frames = {action.frame for action in profiles.BEDSENSE.actions.values()}
     elif key == "motion_bed":
         frames = {*profiles.MOTION_BED.commands.values(), profiles.MOTION_BED.stop}
+    elif key == "electrobed":
+        profile = profiles.ELECTROBED_S3_4
+        frames = {frame for directions in profile.movement.values() for frame in directions}
+        frames.add(profile.stop)
     else:
         frames = _solace_census(profiles.SOLACE_PROFILES[key])
     return {frame.hex() for frame in frames}
@@ -135,8 +139,7 @@ def test_anomalies_are_frozen_verbatim_frames(profile: str, literal: str) -> Non
 def test_profile_sends_only_frozen_frames(key: str) -> None:
     census = _census(key)
     assert census <= FROZEN_FRAMES[key]
-    if key in ("legacy_s4_y", "unverified", "bedsense"):
-        # No report for the first two; BedSense's report is its complete command table.
+    if key in ("legacy_s4_y", "unverified", "bedsense", "electrobed"):
         assert census == FROZEN_FRAMES[key]
 
 

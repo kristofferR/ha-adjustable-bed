@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
 
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import memory_card
 from ...codec import jiecang as codec
 from ...command_scheduler import (
@@ -20,10 +21,19 @@ from ...command_scheduler import (
 )
 from ...const import CONF_PRODUCT_TYPE
 from ...errors import BedNotConnectedError, invalid
-from ...profiles.jiecang import A80, A80_STOP, memory_command
+from ...profiles.jiecang import (
+    A80,
+    A80_ALARM_ACTIONS,
+    A80_ALARM_DELAY_MS,
+    A80_MODELS,
+    A80_STOP,
+    QUERY_LIGHT,
+    A80Model,
+    memory_command,
+)
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
-from ..base import BedController
-from ..cancellation import settled
+from ..base import LIGHT_REPORT_WAIT_SECONDS, BedController
+from ..cancellation import cancellable, settled
 from ..entity_specs import ControllerButtonSpec, MotorControlSpec
 from .controller import JiecangProfileController
 
@@ -50,12 +60,15 @@ class _Link:
 class A80Controller(JiecangProfileController):
     """Use the first matching route in GATT enumeration order."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator, *, elite: bool) -> None:
-        super().__init__(coordinator, A80, "standard_3_neck" if elite else "standard_2")
+    def __init__(self, coordinator: AdjustableBedCoordinator, *, model: A80Model) -> None:
+        super().__init__(coordinator, A80, model.layout)
+        self._model = model
         self._link: _Link | None = None
         self._subscription: object | None = None
         self._notifying = False
         self._lamp_on: bool | None = None
+        self._accept_lamp_reports = True
+        self._lamp_reported = asyncio.Event()
         self._motors: tuple[int, ...] | None = None
         self._massage: tuple[int, ...] | None = None
 
@@ -150,7 +163,8 @@ class A80Controller(JiecangProfileController):
     async def _hydrate(self, cancel: asyncio.Event) -> None:
         link = self._live()
         if not await self._pause(A80.bootstrap[0][0], cancel):
-            for _, command in A80.bootstrap:
+            queries = A80.bootstrap if self.supports_massage else A80.bootstrap[:1]
+            for _, command in queries:
                 await self._write(link, command, cancel, command_frame=False)
 
     async def stop_notify(self) -> None:
@@ -178,13 +192,18 @@ class A80Controller(JiecangProfileController):
         self._clear_status()
 
     def _clear_status(self) -> None:
-        self._lamp_on = None
+        self._accept_lamp_reports = True
+        self._clear_lamp()
         self._motors = self._massage = None
         self.forward_controller_state_updates(
-            UNDER_BED_LIGHTS_ON(None),
             massage_intensity("head")(None),
             massage_intensity("foot")(None),
         )
+
+    def _clear_lamp(self) -> None:
+        self._lamp_reported.clear()
+        self._lamp_on = None
+        self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
 
     def _receive(self, data: bytes) -> None:
         if not data.startswith(b"\xf2\xf2") or len(data) < 5:
@@ -192,8 +211,10 @@ class A80Controller(JiecangProfileController):
         fields = data[4:-2]
         if data[2] == 1 and len(fields) >= 5:
             self._motors = tuple(fields[:4])
-            self._lamp_on = fields[4] == 0x40
-            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(self._lamp_on))
+            if self._accept_lamp_reports:
+                self._lamp_on = fields[4] == 0x40
+                self._lamp_reported.set()
+                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(self._lamp_on))
         elif data[2] == 6 and len(fields) >= 4:
             self._massage = tuple(fields[:4])
             levels = {wire: level for level, wire in enumerate(A80.massage_levels)}
@@ -418,12 +439,78 @@ class A80Controller(JiecangProfileController):
         )
 
     @property
+    def supports_lights(self) -> bool:
+        return self._model.accessories
+
+    @property
+    def supports_light_toggle_control(self) -> bool:
+        return self.supports_lights
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        return self.supports_lights
+
+    async def lights_toggle(self) -> None:
+        if not self.supports_lights:
+            raise invalid("not_supported_by_bed", feature="toggling the light")
+        await self._toggle_lamp(self._live(), self._coordinator.cancel_command)
+
+    async def _toggle_light_to(self, on: bool) -> None:
+        if not self.supports_lights:
+            raise invalid("not_supported_by_bed", feature="switching the light")
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        if self._lamp_on is None:
+            if not await self._query_lamp(link, cancel):
+                note_frame_skipped()
+                return
+            try:
+                async with asyncio.timeout(LIGHT_REPORT_WAIT_SECONDS):
+                    await cancellable(self._lamp_reported.wait(), cancel)
+            except TimeoutError as err:
+                raise invalid("light_state_unknown") from err
+        if not self._current(link):
+            raise BedNotConnectedError()
+        if self._lamp_on is None:
+            raise invalid("light_state_unknown")
+        if self._lamp_on != on:
+            await self._toggle_lamp(link, cancel)
+
+    async def _toggle_lamp(self, link: _Link, cancel: asyncio.Event) -> None:
+        def invalidate() -> None:
+            # A delayed report from the previous query can arrive during the write.
+            self._accept_lamp_reports = False
+            self._clear_lamp()
+
+        written = await self._write(
+            link, codec.light_toggle(codec.BILATERAL), cancel, on_submit=invalidate
+        )
+        if written and not await self._pause(A80.bootstrap[0][0], cancel):
+            await self._query_lamp(link, cancel)
+
+    async def _query_lamp(self, link: _Link, cancel: asyncio.Event) -> bool:
+        def accept_reports() -> None:
+            self._accept_lamp_reports = True
+
+        return await self._write(
+            link, QUERY_LIGHT, cancel, command_frame=False, on_submit=accept_reports
+        )
+
+    @property
     def supports_massage(self) -> bool:
-        return True
+        return self._model.accessories
 
     @property
     def supports_massage_intensity_control(self) -> bool:
-        return True
+        return self.supports_massage
+
+    @property
+    def supports_massage_mode_step_control(self) -> bool:
+        return self.supports_massage
+
+    @property
+    def supports_massage_off_control(self) -> bool:
+        return self.supports_massage
 
     @property
     def massage_intensity_zones(self) -> list[str]:
@@ -437,7 +524,11 @@ class A80Controller(JiecangProfileController):
         return 1
 
     async def set_massage_intensity(self, zone: str, level: int) -> None:
-        if zone not in self.massage_intensity_zones or level not in (1, 2, 3):
+        if (
+            not self.supports_massage
+            or zone not in self.massage_intensity_zones
+            or level not in (1, 2, 3)
+        ):
             raise invalid("progressive_sleep_massage")
         command = codec.massage(
             "back" if zone == "head" else "legs", A80.massage_levels[level], bilateral=True
@@ -450,34 +541,89 @@ class A80Controller(JiecangProfileController):
             await self._write(link, command, self._coordinator.cancel_command)
 
     async def massage_mode_step(self) -> None:
+        if not self.supports_massage:
+            raise invalid("not_supported_by_bed", feature="changing massage mode")
         await self.write_command(codec.massage_mode(bilateral=True))
 
     async def massage_off(self) -> None:
-        await self.write_command(codec.massage_stop(bilateral=True))
+        if not self.supports_massage:
+            raise invalid("not_supported_by_bed", feature="stopping massage")
+        link, previous = self._live(), self._massage
+        with self.sent_state(
+            massage_intensity("head")(0),
+            massage_intensity("foot")(0),
+            is_current=lambda: self._current(link) and self._massage is previous,
+        ):
+            await self._write(
+                link, codec.massage_stop(bilateral=True), self._coordinator.cancel_command
+            )
 
     @property
     def supports_clock_sync(self) -> bool:
         return True
 
     async def sync_clock(self) -> None:
-        now = dt_util.now()
-        await self.write_command(
-            codec.frame(
-                0x50,
-                bytes(
-                    (
-                        now.year - 1970,
-                        now.month,
-                        now.day,
-                        now.isoweekday(),
-                        now.hour,
-                        now.minute,
-                        now.second,
-                    )
-                ),
-            )
+        await self.write_command(codec.clock(dt_util.now(), iso_weekday=True))
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        if not self._model.accessories:
+            return None
+        return AlarmCapability(
+            wake_actions=A80_ALARM_ACTIONS,
+            weekdays=True,
+            slots=5,
+            requires_slot=True,
+            massage_levels=3,
+            light=True,
         )
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        if self.alarm_capability is None:
+            raise invalid("alarm_not_supported", device_name=self._coordinator.name)
+        if alarm.enabled and not alarm.weekdays:
+            raise invalid("alarm_weekdays_required")
+        if (alarm.enabled or alarm.time_provided) and alarm.wake_action not in A80_ALARM_ACTIONS:
+            raise invalid(
+                "alarm_wake_action_not_supported",
+                device_name=self._coordinator.name,
+                wake_action=alarm.wake_action,
+                wake_actions=", ".join(A80_ALARM_ACTIONS),
+            )
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        self.validate_alarm(alarm)
+        if alarm.enabled or alarm.time_provided:
+            frame = codec.slotted_alarm(
+                alarm.slot,
+                enabled=alarm.enabled,
+                weekdays=alarm.weekdays,
+                hour=alarm.hour,
+                minute=alarm.minute,
+                wake=cast("codec.Wake", alarm.wake_action),
+                back_level=alarm.head_massage_level,
+                leg_level=alarm.foot_massage_level,
+                light=alarm.light,
+            )
+        else:
+            frame = codec.slotted_alarm(alarm.slot)
+
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        if not await self._write(
+            link, codec.clock(dt_util.now(), iso_weekday=True), cancel, command_frame=False
+        ):
+            note_frame_skipped()
+            if not self._current(link):
+                raise BedNotConnectedError
+            return
+        if await self._pause(A80_ALARM_DELAY_MS, cancel):
+            note_frame_skipped()
+            return
+        if not await self._write(link, frame, cancel) and not self._current(link):
+            raise BedNotConnectedError
 
 
 async def build_controller(ctx: BuildContext) -> A80Controller:
-    return A80Controller(ctx.coordinator, elite=ctx.data.get(CONF_PRODUCT_TYPE) == "elite")
+    model = A80_MODELS.get(str(ctx.data.get(CONF_PRODUCT_TYPE)), A80_MODELS["classic"])
+    return A80Controller(ctx.coordinator, model=model)

@@ -390,6 +390,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | AdjustaMattress app | `adjustamattress` | 5 | 200 ms |
 | Aging in Place / Dawn House app | `agingplace` | 5 | 200 ms |
 | Alya Smart Furnishing app (choose BLE type and motor layout) | `alya` | 10 | 300 ms |
+| AMINACH Basic | `aminach_basic` | 10 | 170 ms |
 | AMINACH Platinum | `aminach` | 10 | 170 ms |
 | AVEK Ergo System | `avek` | 10 | 90 ms |
 | Calma / 까르마 app | `calma` | 4 | 100 ms |
@@ -400,6 +401,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Customatic Jerome's C app | `customatic_jeromes` | 8 | 120 ms |
 | Customatic Remedy app (Rize Remedy) | `customatic_remedy` | 8 | 120 ms |
 | Dreamotion Smart (DreamMotion Pro app) | `dreamotion_smart` | 4 | 300 ms |
+| Ergo Wellness app | `ergo_wellness` | 5 | 200 ms |
 | eShine app (E2000 to E5000) | `eshine_okin` | 10 | 300 ms |
 | Flexispot app | `flexispot` | 5 | 200 ms |
 | FSM Relax app | `fsm_relax` | 10 | 60 ms |

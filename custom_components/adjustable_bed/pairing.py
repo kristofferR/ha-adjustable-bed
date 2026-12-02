@@ -180,6 +180,7 @@ class ChildDescriptor(TypedDict, total=False):
     preferred_adapter: str
     octo_pin: str
     jensen_pin: str
+    ergo_wellness_bed_id: str
     cb24_bed_selection: int
     capabilities: dict[str, Any]
     vmatbasic_profile: str

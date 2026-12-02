@@ -1425,6 +1425,16 @@
  "button:enso_timer_massage_page": {
   "card_section": "massage"
  },
+ "button:ergo_wellness_head_extension_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "ergo_wellness_head_extension"
+ },
+ "button:ergo_wellness_head_extension_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "ergo_wellness_head_extension"
+ },
  "button:ergobq_motor_1_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -1903,6 +1913,16 @@
  },
  "button:leva_release": {
   "card_section": "hidden"
+ },
+ "button:lift_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "lift"
+ },
+ "button:lift_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "lift"
  },
  "button:light_cycle": {
   "card_section": "lighting",
@@ -4138,6 +4158,10 @@
   "card_section": "motors",
   "card_motor": "elevate_both"
  },
+ "cover:ergo_wellness_head_extension": {
+  "card_section": "motors",
+  "card_motor": "ergo_wellness_head_extension"
+ },
  "cover:ergobq_motor_1": {
   "card_section": "motors",
   "card_motor": "ergobq_motor_1"
@@ -4245,6 +4269,10 @@
  "cover:legs_right": {
   "card_section": "motors",
   "card_motor": "legs_right"
+ },
+ "cover:lift": {
+  "card_section": "motors",
+  "card_motor": "lift"
  },
  "cover:lumbar": {
   "card_section": "motors",
@@ -4774,6 +4802,9 @@
   "card_section": "utility"
  },
  "number:enso2_light_timer": {
+  "card_section": "lighting"
+ },
+ "number:ergo_wellness_brightness": {
   "card_section": "lighting"
  },
  "number:ergobed_light_timer": {

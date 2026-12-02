@@ -83,12 +83,17 @@ def clock_frame(now: datetime) -> bytes:
     ))
 
 
+def alarm_repeat(weekdays: tuple[int, ...]) -> int:
+    """Map Home Assistant's weekdays to the receiver's Sunday-first mask."""
+    days = sum(1 << ((day + 1) % 7) for day in set(weekdays))
+    return days | 0x80 if days else 0
+
+
 def alarm_frame(request: AlarmRequest, cached: codec.CalmaAlarmReport | None) -> bytes:
     """Encode the only alarm slot, carrying handset fields through on disable."""
     if request.enabled:
-        days = sum(1 << ((day + 1) % 7) for day in set(request.weekdays))
         fields = (
-            days | 0x80 if days else 0,
+            alarm_repeat(request.weekdays),
             WAKE_ACTIONS[request.wake_action],
             request.hour, request.minute,
         )

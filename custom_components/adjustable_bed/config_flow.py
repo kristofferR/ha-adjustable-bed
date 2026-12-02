@@ -163,6 +163,8 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AMINACH,
+    BED_TYPE_AMINACH_BASIC,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
@@ -179,7 +181,9 @@ from .const import (
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_EASYCTRL,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
+    BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FURNIMOVE,
@@ -264,6 +268,7 @@ from .const import (
     CONF_CONNECTION_MODE,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_DISABLE_DISCOVERY,
+    CONF_ERGO_WELLNESS_BED_ID,
     CONF_FURNIMOVE_REMOTE,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
@@ -469,6 +474,7 @@ _NAME_ONLY_CONFIDENCE = 0.3
 _EXPLICIT_APP_HINTS = frozenset(
     {
         "ar_connect",
+        BED_TYPE_AMINACH_BASIC,
         BED_TYPE_CALMA,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
      BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
@@ -554,6 +560,14 @@ _CHECK_FALLBACKS: Final[dict[str, str]] = {
         "❌ Couldn't connect. Beds allow one connection at a time, so close the bed's app "
         "and put the remote down, or move the bed closer. You can still finish setup and "
         "try again later."
+    ),
+    "check_ergo_wellness_unverified": (
+        "❌ Ergo Wellness requires a Bluetooth connection check before setup can finish. "
+        "Wake the bed, close its app, then select **Check again**."
+    ),
+    "check_ergo_wellness_unresolved": (
+        "⚠️ The bed is advertising, but Home Assistant couldn't open a Bluetooth "
+        "connection to it. Select **Check again**."
     ),
     "check_pairing_window": (
         "❌ The bed is advertising but did not accept the connection, which usually means "
@@ -1409,7 +1423,8 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         "ar_connect",
         "askona",
         "amada",
-        "aminach",
+        BED_TYPE_AMINACH,
+        BED_TYPE_AMINACH_BASIC,
         "scott_living",
         "ergomotion_4",
         "relax_motion",
@@ -1452,6 +1467,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         "nerum",
         "cheerssleep",
         "easyctrl",
+        "ergo_wellness",
         BED_TYPE_LEGGETT_LP_LEGACY,
         *STARCODE_FAMILY.direct,
     }
@@ -1498,7 +1514,7 @@ def _motor_count_options(
         return [profile.motor_count] if profile is not None else [2]
     if bed_type == BED_TYPE_ALYA:
         return [int(protocol_variant.rsplit("_", 1)[-1])] if protocol_variant in ALYA_LAYOUTS else [2]
-    if bed_type in {"aminach", "relax_motion"}:
+    if bed_type in {BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, "relax_motion"}:
         return [1, 2, 3]
     if bed_type == BED_TYPE_BETTERLIVING2:
         return [2, 3]
@@ -1591,9 +1607,10 @@ def _default_motor_count(
     device_name: str | None = None,
 ) -> int:
     """Return the default motor count, including the historical OCTO RTV fallback."""
-    if bed_type == "aminach":
-        from .profiles.aminach import PLATINUM
-        return PLATINUM.default_motor_count
+    if bed_type in (BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC):
+        from .profiles.aminach import PROFILES
+
+        return PROFILES[bed_type].default_motor_count
     if (
         bed_type == BED_TYPE_OCTO
         and device_name is not None
@@ -2478,6 +2495,7 @@ class CapabilityReport:
     mattresspoint_uart_valid: bool | None = None
     sleeptime_uart_valid: bool | None = None
     calma_uart_valid: bool | None = None
+    electrobed_transport_valid: bool | None = None
     ambient_transport_valid: bool | None = None
     vindo_transport_valid: bool | None = None
     sven_transport_valid: bool | None = None
@@ -2489,6 +2507,7 @@ class CapabilityReport:
     starcode_transport_selector: str | None = None
     starcode_ble_device_name: str | None = None
     dorsal_endpoint_error: str | None = None
+    ergo_wellness_error: str | None = None
     # Which path the probe expected to take, and which one it really took. They
     # can differ: Home Assistant re-ranks every scanner when it connects, so a
     # prediction is never a promise (issue #456).
@@ -2818,7 +2837,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_requires_check(self) -> bool:
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and staged.get(CONF_BED_TYPE) in (
-            BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
+            BED_TYPE_AMBIENT, BED_TYPE_CALMA, BED_TYPE_DORSAL, BED_TYPE_ELECTROBED,
+            BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_MOVITA,
             "easyctrl", "ergosportive", "kingkoil", "konfurt", "scott_living", "flexx_motion",
         ):
             return True
@@ -2835,6 +2855,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             if gatt_roles(client.services) is None:
                 raise BedNotConnectedError("calma_gatt")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_ELECTROBED:
+            from .beds.electrobed import select_link
+
+            select_link(client)
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_MOVITA:
             from .profiles.movita import resolve_write
@@ -2884,6 +2909,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Import what the staged route's family check reads, off the event loop."""
         if data.get(CONF_BED_TYPE) == BED_TYPE_CALMA:
             await async_import_modules(self.hass, "beds.uart_roles")
+        if data.get(CONF_BED_TYPE) == BED_TYPE_ELECTROBED:
+            await async_import_modules(self.hass, "beds.electrobed")
         if data.get(CONF_BED_TYPE) == "flexx_motion":
             await async_import_modules(self.hass, "beds.dreamsense.flexx_motion")
         if data.get(CONF_BED_TYPE) == "easyctrl":
@@ -6841,6 +6868,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
+            entry_data.get(CONF_BED_TYPE) == BED_TYPE_ERGO_WELLNESS
+        ) or (
             entry_data.get(CONF_BED_TYPE) in (BED_TYPE_AMBIENT, "roewa") and self._verification_possible()
         ) or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_EASYCTRL
@@ -6933,6 +6962,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             octo_pin=self._pending_entry.get(CONF_OCTO_PIN, ""),
             starcode_transport_selector=starcode_transport,
             leva_profile=leva_profile,
+            ergo_wellness_bed_id=self._pending_entry.get(CONF_ERGO_WELLNESS_BED_ID),
             migration_check=self._migration_probe_check(),
         )
         if report.starcode_transport_selector is not None:
@@ -6964,6 +6994,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.mattresspoint_uart_valid is False
             or report.sleeptime_uart_valid is False
             or report.calma_uart_valid is False
+            or report.electrobed_transport_valid is False
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AMBIENT
                 and report.ambient_transport_valid is not True
@@ -7113,6 +7144,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         octo_pin: str = "",
         starcode_transport_selector: str | None = None,
         leva_profile: LevaProfile | None = None,
+        ergo_wellness_bed_id: str | None = None,
         migration_check: Callable[[BleakClient], None] | None = None,
     ) -> CapabilityReport:
         """Connect once and report device information and Octo PIN acceptance.
@@ -7230,7 +7262,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         ),
                         use_services_cache=bed_type not in (
                             "topcare", BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
-                            BED_TYPE_COMFORT_BED, BED_TYPE_FURNIMOVE, BED_TYPE_VINDO,
+                            BED_TYPE_COMFORT_BED, BED_TYPE_ELECTROBED, BED_TYPE_FURNIMOVE,
+                            BED_TYPE_VINDO,
                         ),
                     )
                     if client_tracker is not None:
@@ -7287,6 +7320,24 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if not report.calma_uart_valid:
                                 report.error = str(BedNotConnectedError("calma_gatt"))
                                 return report
+                    if bed_type == BED_TYPE_ERGO_WELLNESS:
+                        await async_import_modules(self.hass, "beds.keeson.ergo_wellness")
+                        from .beds.keeson.ergo_wellness import async_check_access
+                        from .bluetooth_transport import async_last_advertised_local_name
+                        from .errors import failed
+                        from .profiles import ergo_wellness
+
+                        bed_id = ergo_wellness.known_bed_id(ergo_wellness_bed_id)
+                        if bed_id is None:
+                            raise failed("ergo_wellness_bed_id")
+                        observed_name = async_last_advertised_local_name(self.hass, address)
+                        if not ergo_wellness.matches_id(bed_id, observed_name):
+                            raise failed("ergo_wellness_name_mismatch")
+                        _report(SetupAction.READING_CAPABILITIES)
+                        await async_check_access(client, bed_id)
+                        report.service_count = len(list(client.services))
+                        report.writable_count = 1  # The probe admitted one command characteristic.
+                        return report
                     if migration_check is not None:
                         migration_check(client)
                     service_table = client.services
@@ -7301,6 +7352,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             ):
                                 writable += 1
                     report.writable_count = writable
+                    if bed_type == BED_TYPE_ELECTROBED and migration_check is None:
+                        await async_import_modules(self.hass, "beds.electrobed")
+                        from .beds.electrobed import select_link
+                        from .errors import BedNotConnectedError
+
+                        if client.is_connected:
+                            try:
+                                select_link(client)
+                            except BedNotConnectedError as err:
+                                report.electrobed_transport_valid = False
+                                report.error = str(err)
+                            else:
+                                report.electrobed_transport_valid = True
+                        return report
                     if bed_type == "flexx_motion":
                         await async_import_modules(self.hass, "beds.dreamsense.flexx_motion")
                         from .beds.dreamsense.flexx_motion import select_link as select_flexx_link
@@ -7547,9 +7612,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
             if migration_check is not None or bed_type in (
-                BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_LANGJUE, BED_TYPE_RESTFUL, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
+                BED_TYPE_AMBIENT, BED_TYPE_DORSAL, BED_TYPE_ERGO_WELLNESS, BED_TYPE_LANGJUE, BED_TYPE_RESTFUL, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
             ):
                 report.connected = False
+            if bed_type == BED_TYPE_ERGO_WELLNESS and (
+                isinstance(err, HomeAssistantError) and err.translation_domain == DOMAIN
+            ):
+                report.ergo_wellness_error = err.translation_key
             report.error = str(err) or err.__class__.__name__
             report.connection_aborted = isinstance(err, BleakAbortedError)
             _LOGGER.debug("Capability probe for %s failed: %s", address, err)
@@ -7578,6 +7647,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 f"step.verify_connection.data_description.{key}", _CHECK_FALLBACKS[key]
             )
             return text.format(**values) if values else text
+
+        if (
+            self._pending_entry is not None
+            and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGO_WELLNESS
+            and not report.connected
+        ):
+            if report.ergo_wellness_error and report.error:
+                reason = await _async_translation(
+                    self.hass, "exceptions", f"{report.ergo_wellness_error}.message", report.error
+                )
+                return f"❌ {reason}"
+            if report.freshness is FreshnessStatus.DEVICE_UNRESOLVED:
+                return await line("check_ergo_wellness_unresolved")
+            if report.freshness is not None and report.freshness is not FreshnessStatus.FRESH:
+                return await line("check_not_advertising")
+            return await line("check_ergo_wellness_unverified")
 
         if report.freshness is FreshnessStatus.DEVICE_UNRESOLVED:
             # The bed answered a scan, so "wake it up" would be wrong advice.
@@ -7720,6 +7805,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if report.calma_uart_valid is False:
             return self.async_abort(reason="calma_receiver_mismatch")
 
+        if report.electrobed_transport_valid is False:
+            return self.async_abort(reason="electrobed_receiver_mismatch")
+
         if report.ambient_transport_valid is False:
             return self.async_abort(reason="ambient_receiver_mismatch")
 
@@ -7799,7 +7887,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 profile, self._manual_data, {CONF_PROTOCOL_VARIANT: report.dorsal_endpoint_error}
             )
 
-        transport_mismatch = any(valid is False for valid in (
+        ergo_wellness_unverified = (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGO_WELLNESS and not report.connected
+        )
+        transport_mismatch = ergo_wellness_unverified or any(valid is False for valid in (
             report.movita_transport_valid,
             report.sven_transport_valid,
             report.easyctrl_transport_valid,
@@ -7902,13 +7993,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         self._verify_form_shown = True
         return self.async_show_form(
-            step_id="verify_connection",
+            step_id="retry_ergo_wellness" if ergo_wellness_unverified else "verify_connection",
             data_schema=vol.Schema(schema),
             description_placeholders={
                 "name": self._pending_entry.get(CONF_NAME) or self._pending_entry[CONF_ADDRESS],
                 "capabilities": await self._format_capabilities(report),
             },
         )
+
+    async def async_step_retry_ergo_wellness(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Retry or change the app when Ergo Wellness did not pass its required check."""
+        return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_roomi_receiver(
         self, user_input: dict[str, Any] | None = None

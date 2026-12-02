@@ -463,16 +463,18 @@ async def test_startup_and_reconnect_subscribe_before_clock_and_query(hass):
 
 
 @pytest.mark.parametrize(
-    ("vector", "cached", "enabled", "action", "time", "weekdays"),
+    ("vector", "cached", "enabled", "action", "time", "weekdays", "changed_alarm_byte"),
     [
-        ("alarm-enable-as", False, True, "anti_snore", "06:30:00", ["sunday"]),
-        ("alarm-enable-flat", False, True, "flat", "23:59:00", ["saturday"]),
-        ("alarm-disable", True, False, None, None, []),
-        ("alarm-disable-empty", False, False, None, None, []),
+        ("alarm-enable-as", False, True, "anti_snore", "06:30:00", ["sunday"], None),
+        ("alarm-enable-flat", False, True, "flat", "23:59:00", ["saturday"], None),
+        ("alarm-enable-flat", False, True, "flat", "23:59:00", ["saturday"], 4),
+        ("alarm-enable-flat", False, True, "flat", "23:59:00", ["saturday"], 5),
+        ("alarm-disable", True, False, None, None, [], None),
+        ("alarm-disable-empty", False, False, None, None, [], None),
     ],
 )
 async def test_shared_alarm_action_sends_and_verifies_frozen_settings(
-    hass, vector, cached, enabled, action, time, weekdays
+    hass, vector, cached, enabled, action, time, weekdays, changed_alarm_byte,
 ):
     coordinator = _receiver(hass, "AA:BB:CC:DD:EE:01")
     controller, client = coordinator.controller, coordinator.client
@@ -491,7 +493,10 @@ async def test_shared_alarm_action_sends_and_verifies_frozen_settings(
             client.start_notify.await_args.args[1](None, old)
         if data == (expected if enabled else query):
             # The app accepts eligible feedback before its delayed query. The query still runs.
-            client.start_notify.await_args.args[1](None, bytearray(report))
+            feedback = bytearray(report)
+            if changed_alarm_byte is not None:
+                feedback[changed_alarm_byte] = 0x81 if changed_alarm_byte == 4 else 4
+            client.start_notify.await_args.args[1](None, feedback)
 
     fields = {
         "time": time, "wake_action": action, "weekdays": weekdays,
@@ -514,7 +519,12 @@ async def test_shared_alarm_action_sends_and_verifies_frozen_settings(
                     )
                 assert error.value.translation_key == "alarm_confirmation_required"
                 assert frames == []
-            await invoke(hass, [(coordinator, const.SIDE_BOTH)], "set_alarm", enabled=enabled, **fields)
+            if changed_alarm_byte is not None:
+                with pytest.raises(ServiceValidationError) as error:
+                    await invoke(hass, [(coordinator, const.SIDE_BOTH)], "set_alarm", enabled=enabled, **fields)
+                assert error.value.translation_key == "calma_alarm_not_confirmed"
+            else:
+                await invoke(hass, [(coordinator, const.SIDE_BOTH)], "set_alarm", enabled=enabled, **fields)
         assert frames == ([_VECTORS["clock-sun"][0]] if enabled else []) + [expected, query]
         assert coordinator.controller_state.get(ALARM_ENABLED) is enabled
         assert coordinator.controller_state.get(ALARM_TIME) == f"{expected[4]:02}:{expected[5]:02}"

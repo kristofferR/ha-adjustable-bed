@@ -391,7 +391,11 @@ class CalmaController(OkinUartController):
             self._live(link)
             if (
                 report is None or report.enabled != alarm.enabled
-                or alarm.enabled and (report.hour, report.minute) != (alarm.hour, alarm.minute)
+                or alarm.enabled and (
+                    report.hour != alarm.hour or report.minute != alarm.minute
+                    or report.repeat != calma.alarm_repeat(alarm.weekdays)
+                    or report.wake != calma.WAKE_ACTIONS[alarm.wake_action]
+                )
             ):
                 raise invalid("calma_alarm_not_confirmed")
         finally:

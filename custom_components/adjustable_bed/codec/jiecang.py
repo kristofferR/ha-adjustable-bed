@@ -222,7 +222,37 @@ def alarm(
     )
 
 
-def clock(value: datetime) -> bytes:
+def slotted_alarm(
+    slot: int,
+    *,
+    enabled: bool = False,
+    weekdays: tuple[int, ...] = (),
+    hour: int = 0,
+    minute: int = 0,
+    wake: Wake = "flat",
+    back_level: int = 0,
+    leg_level: int = 0,
+    light: bool = False,
+) -> bytes:
+    """A80 alarm record. Omitting the settings clears the selected slot."""
+    _range("alarm slot", slot, 1, 5)
+    _range("hour", hour, 0, 23)
+    _range("minute", minute, 0, 59)
+    _range("back level", back_level, 0, 3)
+    _range("leg level", leg_level, 0, 3)
+    if any(day not in range(7) for day in weekdays):
+        raise ValueError("Weekdays must be numbered Monday 0 through Sunday 6")
+    mask = sum(1 << day for day in set(weekdays))
+    return frame(
+        0x51,
+        bytes(
+            (slot, int(enabled), int(bool(mask)), mask, hour, minute, WAKE_CODES[wake],
+             back_level, leg_level, int(light))
+        ),
+    )
+
+
+def clock(value: datetime, *, iso_weekday: bool = False) -> bytes:
     _range("year", value.year, 1970, 2225)
     return frame(
         0x50,
@@ -231,7 +261,7 @@ def clock(value: datetime) -> bytes:
                 value.year - 1970,
                 value.month,
                 value.day,
-                (value.weekday() + 1) % 7,
+                value.isoweekday() if iso_weekday else value.isoweekday() % 7,
                 value.hour,
                 value.minute,
                 value.second,

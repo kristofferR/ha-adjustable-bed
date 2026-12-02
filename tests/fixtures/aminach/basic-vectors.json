@@ -1,0 +1,22 @@
+[
+  {"id":"back_up","inputs":{"button":1},"expected_bytes":"B0 05 10 00 C0 01 00 86"},
+  {"id":"back_down","inputs":{"button":2},"expected_bytes":"B0 05 10 00 C0 02 00 87"},
+  {"id":"foot_up","inputs":{"button":3},"expected_bytes":"B0 05 10 00 C0 04 00 89"},
+  {"id":"foot_down","inputs":{"button":4},"expected_bytes":"B0 05 10 00 C0 08 00 8D"},
+  {"id":"head_up","inputs":{"button":5},"expected_bytes":"B0 05 10 00 C0 10 00 95"},
+  {"id":"head_down","inputs":{"button":6},"expected_bytes":"B0 05 10 00 C0 20 00 A5"},
+  {"id":"address_1","inputs":{"adapter_address":"02:11:22:33:44:55"},"expected_bytes":"B1 07 00 02 11 22 33 44 55 B9"},
+  {"id":"address_2","inputs":{"adapter_address":"C2:FF:80:00:7F:F0"},"expected_bytes":"B1 07 00 C2 FF 80 00 7F F0 68"},
+  {"id":"address_3","inputs":{"adapter_address":"00:00:00:00:00:00"},"expected_bytes":"B1 07 00 00 00 00 00 00 00 B8"},
+  {"id":"request_exact","inputs":{"recognized":false},"expected_bytes":"B0 02 01 01 B4","expected_effect":"address_request"},
+  {"id":"request_bad_trailer","inputs":{"recognized":false},"expected_bytes":"B0 02 01 01 B5","expected_effect":null},
+  {"id":"request_extra_byte","inputs":{"recognized":false},"expected_bytes":"B0 02 01 01 B4 00","expected_effect":null},
+  {"id":"request_wrong_stage","inputs":{"recognized":true},"expected_bytes":"B0 02 01 01 B4","expected_effect":null},
+  {"id":"status_before_recognition","inputs":{"recognized":false},"expected_bytes":"B2 02 01 81 00","expected_effect":null},
+  {"id":"status_0","inputs":{"recognized":true},"expected_bytes":"B2 02 00 00","expected_effect":0},
+  {"id":"status_1_with_trailer","inputs":{"recognized":true},"expected_bytes":"B2 02 01 81 00","expected_effect":1},
+  {"id":"status_unknown","inputs":{"recognized":true},"expected_bytes":"B2 02 02 01","expected_effect":null},
+  {"id":"status_wrong_length_field","inputs":{"recognized":true},"expected_bytes":"B2 03 01 81","expected_effect":null},
+  {"id":"status_truncated","inputs":{"recognized":true},"expected_bytes":"B2 02 01","expected_effect":"index_error"},
+  {"id":"status_truncated_header","inputs":{"recognized":true},"expected_bytes":"B2","expected_effect":"index_error"}
+]

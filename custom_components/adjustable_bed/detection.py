@@ -39,6 +39,8 @@ from .const import (
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_AMINACH,
+    BED_TYPE_AMINACH_BASIC,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
@@ -73,6 +75,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOMOTION,
@@ -644,7 +647,9 @@ def _rests_on_shared_service(
         # App prefixes do not corroborate an unrelated shared-UUID receiver.
         and not any(
             isinstance(hint, ManufacturerHint)
-            or isinstance(hint, NameHint) and not hint.bed_types.issubset({"avek", "aminach", "softide"})
+            or isinstance(hint, NameHint) and not hint.bed_types.issubset(
+                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, "softide"}
+            )
             for hint in first.hints
         )
         and not any(
@@ -659,7 +664,8 @@ def _rests_on_shared_service(
 BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "ar_connect": "AR Connect (adjustable bed or headboard)",
     "intellibed": "Intellibed Sleep Genius app",
-    "aminach": "AMINACH Platinum",
+    BED_TYPE_AMINACH: "AMINACH Platinum",
+    BED_TYPE_AMINACH_BASIC: "AMINACH Basic",
     "ifit": "iFit app (manual selection)",
     "topcare": "TOP CARE app",
     "dorsal": "Dorsal app / Roomi",
@@ -669,6 +675,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "easyctrl": "EasyCtrl app",
     "cheerssleep": "CheersSleep app",
     "agingplace": "Aging in Place / Dawn House app",
+    "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
@@ -932,6 +939,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_VMATBASIC: "V-MAT Basic app",
     BED_TYPE_STARCODE_ABM5_4: "AdjustableM5X4 app",
     BED_TYPE_MOTION_BED: "Motion Bed app",
+    BED_TYPE_ELECTROBED: "ELECTROBED app (S3-4)",
     BED_TYPE_DOUBLESLEEP: "OKIN SleepEase (DoubleSleep / XiaoBao)",
     BED_TYPE_SLEEPTRACKER: "Tempur Sleeptracker-AI (ProSmart, ActiveBreeze)",
     # Diagnostic
@@ -1754,6 +1762,10 @@ def _detect_with_first_pass(
         elif result.bed_type != "agingplace":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "agingplace"]))
             result.signals.append("name:agingplace")
+    # KSWF19S is shared by Dawn House. Offer Ergo Wellness only as an app choice.
+    if first.name("ergo_wellness") and not any(signal.startswith("excluded:") for signal in result.signals):
+        result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "ergo_wellness"]))
+        result.signals.append("name:ergo_wellness_app_candidate")
     # The app's scan filter is wider than the manifest gate, so it refines
     # advertisements another matcher admitted; it declares no hint of its own.
     if galaxy_scan_matches(service_info.name) and result.bed_type != BED_TYPE_GALAXY and not any(
@@ -2030,12 +2042,16 @@ def _detect_shared_app_candidates(
             result = DetectionResult("nerum", 0.3, ["name:nerum_app_candidate"])
         elif result.bed_type != "nerum":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "nerum"]))
-    if first.name("aminach") and not any(signal.startswith("excluded:") for signal in result.signals):
-        if result.bed_type is None:
-            result = DetectionResult("aminach", 0.3, [*result.signals, "name:aminach_app_candidate"])
-        elif result.bed_type != "aminach":
-            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "aminach"]))
-            result.signals.append("name:aminach_app_candidate")
+    if not any(signal.startswith("excluded:") for signal in result.signals):
+        for bed_type in (BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC):
+            if not first.name(bed_type):
+                continue
+            signal = f"name:{bed_type}_app_candidate"
+            if result.bed_type is None:
+                result = DetectionResult(bed_type, 0.3, [*result.signals, signal])
+            elif result.bed_type != bed_type:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), bed_type]))
+                result.signals.append(signal)
     if first.name("kingkoil") and not any(signal.startswith("excluded:") for signal in result.signals):
         if result.bed_type is None:
             result = DetectionResult("kingkoil", 0.3, [*result.signals, "name:kingkoil_app_candidate"])

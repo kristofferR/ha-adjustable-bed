@@ -70,6 +70,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE,
@@ -184,6 +185,8 @@ from .const import (
     CONF_CB24_BED_SELECTION,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_ENSO2_PROPERTY_FALLBACK,
+    CONF_ERGO_WELLNESS_BED_ID,
+    CONF_ERGO_WELLNESS_TIMED_MODES,
     CONF_FSM_RELAX_MEMORY_NAMES,
     CONF_FURNIMOVE_REMOTE,
     CONF_GMMOTOR_SIDE,
@@ -302,6 +305,7 @@ from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
 from .profiles import enso2 as enso2_profiles
+from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
 from .profiles import jiecang as jiecang_profiles
 from .profiles import langjue as langjue_app
@@ -412,6 +416,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "truemotion": GENERIC_FIELDS,
     "suta_king_koil": GENERIC_FIELDS,
     "agingplace": GENERIC_FIELDS,
+    "ergo_wellness": GENERIC_FIELDS,
     "hush_sleep_mm": GENERIC_FIELDS,
     "hush_sleep_sxb": GENERIC_FIELDS,
     BED_TYPE_RESTONIC: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -490,6 +495,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_VIBRADORM_APP: _APP_DEFINED,
     BED_TYPE_VMATBASIC: _APP_DEFINED,
     BED_TYPE_MOTION_BED: _APP_DEFINED,
+    BED_TYPE_ELECTROBED: _APP_DEFINED,
     "bedgear": _APP_DEFINED,
     "l2motion": _APP_DEFINED,
     BED_TYPE_AMBIENT: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -1495,6 +1501,19 @@ def _isleep_products(_data: Mapping[str, Any]) -> Mapping[Any, str]:
     from .profiles.kaidi import ISLEEP_PRODUCTS
 
     return {product: str(product) for product in ISLEEP_PRODUCTS}
+
+
+def _ergo_wellness_check(context: FlowContext, data: Mapping[str, Any]) -> dict[str, str]:
+    from .bluetooth_transport import async_last_advertised_local_name
+
+    address = data.get(CONF_ADDRESS) or ""
+    bed_id = ergo_wellness_app.known_bed_id(data.get(CONF_ERGO_WELLNESS_BED_ID))
+    if bed_id is None:
+        return {CONF_ERGO_WELLNESS_BED_ID: "ergo_wellness_bed_id"}
+    name = async_last_advertised_local_name(context.hass, address)
+    if not ergo_wellness_app.matches_id(bed_id, name):
+        return {CONF_ERGO_WELLNESS_BED_ID: "ergo_wellness_name_mismatch"}
+    return {}
 
 
 def _isleep_seed(
@@ -2797,7 +2816,16 @@ def _linx_errors(data: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _a80_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
-    return jiecang_profiles.A80_MODELS
+    return {key: model.label for key, model in jiecang_profiles.A80_MODELS.items()}
+
+
+def _a80_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    models = jiecang_profiles.A80_MODELS
+    model = models.get(str(data.get(CONF_PRODUCT_TYPE)), models["classic"])
+    return {
+        CONF_MOTOR_COUNT: len(jiecang_profiles.A80.layouts[model.layout]),
+        CONF_HAS_MASSAGE: model.accessories,
+    }
 
 
 def _leva_models(_data: Mapping[str, Any]) -> dict[str, str]:
@@ -3355,6 +3383,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         seed=_motion_bed_seed,
         title=lambda _data: "Aging in Place / Dawn House",
+    ),
+    "ergo_wellness": _asking(
+        "ergo_wellness",
+        owns={
+            CONF_MOTOR_COUNT: 4,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: ergo_wellness_app.TAP_MS // ergo_wellness_app.HOLD_MS,
+            CONF_MOTOR_PULSE_DELAY_MS: ergo_wellness_app.HOLD_MS,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+        },
+        questions=(
+            Question(CONF_ERGO_WELLNESS_BED_ID, text=True),
+            Question(CONF_ERGO_WELLNESS_TIMED_MODES, default=False),
+        ),
+        check=_ergo_wellness_check,
+        title=lambda _data: "Ergo Wellness",
     ),
     BED_TYPE_CUSTOMATIC_DEMO: SetupProfile(
         owns={
@@ -4360,15 +4405,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PRODUCT_TYPE, okimattmotion_app.LAYOUTS, okimattmotion_app.DEFAULT_LAYOUT,
         ),),
     ),
-    "aminach": SetupProfile(
-        owns={
-            CONF_HAS_MASSAGE: False,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
-            CONF_MOTOR_PULSE_DELAY_MS: aminach_app.PLATINUM.refresh_ms,
-        },
-        questions=(Question(CONF_MOTOR_COUNT, aminach_app.LAYOUT_CHOICES, aminach_app.PLATINUM.default_motor_count),),
-    ),
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+                CONF_MOTOR_PULSE_DELAY_MS: profile.refresh_ms,
+            },
+            questions=(Question(CONF_MOTOR_COUNT, aminach_app.LAYOUT_CHOICES, profile.default_motor_count),),
+        )
+        for bed_type, profile in aminach_app.PROFILES.items()
+    },
     "sven": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 50,
@@ -4448,7 +4496,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_PROGRESSIVE_SLEEP: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
-            CONF_HAS_MASSAGE: True,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
@@ -4457,7 +4505,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             {} if data.get(CONF_PRODUCT_TYPE) in jiecang_profiles.A80_MODELS
             else {CONF_PRODUCT_TYPE: "invalid_variant_for_bed_type"}
         ),
-        derive=lambda data: {CONF_MOTOR_COUNT: 3 if data.get(CONF_PRODUCT_TYPE) == "elite" else 2},
+        derive=_a80_settings,
     ),
     BED_TYPE_DREAMOTION_SMART: SetupProfile(
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: False,

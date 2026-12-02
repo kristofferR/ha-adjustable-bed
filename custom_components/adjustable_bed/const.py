@@ -378,6 +378,7 @@ TIMED_MOVE_MOTOR_OPTIONS: Final = (
     "pillow",
     "lumbar",
     "bed_height",
+    "lift",
     "elevate",
     "stair",
     "m1x12_part_1",
@@ -652,6 +653,9 @@ BED_TYPE_AGINGPLACE: Final = "agingplace"
 CONF_AGINGPLACE_BED_MODE: Final = "agingplace_bed_mode"
 CONF_AGINGPLACE_BED_SIDE: Final = "agingplace_bed_side"
 CONF_AGINGPLACE_SELECTED_SIDE: Final = "agingplace_selected_side"
+BED_TYPE_ERGO_WELLNESS: Final = "ergo_wellness"
+CONF_ERGO_WELLNESS_BED_ID: Final = "ergo_wellness_bed_id"
+CONF_ERGO_WELLNESS_TIMED_MODES: Final = "ergo_wellness_timed_modes"
 # Explicit OKIN Bedding app profiles sharing the Serenity controller core.
 OKIN_BEDDING_APP_BED_TYPES: Final = frozenset(
     {BED_TYPE_SERENITY, BED_TYPE_TRANQUIL, BED_TYPE_RESTFUL, BED_TYPE_ZSERIES, BED_TYPE_RIZE_REMEDY_II, BED_TYPE_JOBS}
@@ -758,6 +762,7 @@ BED_TYPE_JENSEN: Final = "jensen"  # Jensen JMC400/LinON Entry (6-byte commands)
 BED_TYPE_SLEEP_NUMBER: Final = "sleep_number"  # Sleep Number Climate 360 / Fuzion bamkey BLE
 BED_TYPE_SLEEP_NUMBER_MCR: Final = "sleep_number_mcr"  # Sleep Number BAM/MCR BLE
 BED_TYPE_AMINACH: Final = "aminach"
+BED_TYPE_AMINACH_BASIC: Final = "aminach_basic"
 BED_TYPE_IFIT: Final = "ifit"
 BED_TYPE_OKIN_CB35: Final = "okin_cb35"  # DewertOkin CB35 Star (Sealy Posturematic, NUS 7-byte)
 BED_TYPE_OKIN_64BIT: Final = "okin_64bit"  # OKIN 64-bit protocol (10-byte commands)
@@ -804,6 +809,7 @@ SLEEPTRACKER_CONFIG_KEYS: Final = frozenset(
 )
 SLEEPTRACKER_SERVICE_UUID: Final = "f6380280-6d90-442c-8feb-3aec76948f06"
 BED_TYPE_MOTION_BED: Final = "motion_bed"
+BED_TYPE_ELECTROBED: Final = "electrobed"
 BED_TYPE_RONDURE: Final = "rondure"  # 1500 Tilt Base / Rondure Hump (8/9-byte FurniBus protocol)
 BED_TYPE_REMACRO: Final = (
     "remacro"  # Remacro SynData protocol (Slumberland, The Brick and Jerome's apps)
@@ -884,6 +890,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_MATTRESSPOINT,
     BED_TYPE_INTELLIBED,
     BED_TYPE_AMINACH,
+    BED_TYPE_AMINACH_BASIC,
     BED_TYPE_IFIT,
     BED_TYPE_POWERSBEDDING,
     BED_TYPE_HESTIA_MOTION,
@@ -896,6 +903,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SMARTBED,
     BED_TYPE_CHEERSSLEEP,
     BED_TYPE_AGINGPLACE,
+    BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_ASSIST_PRO,
@@ -1104,6 +1112,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_MOTION_BED,
+    BED_TYPE_ELECTROBED,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_SLEEPTRACKER,
     # Rondure / 1500 Tilt Base
@@ -1241,6 +1250,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         # can gain controls from live manufacturer classification.
         BED_TYPE_STARCODE_ABM5_4,
         BED_TYPE_MOTION_BED,
+        BED_TYPE_ELECTROBED,
         BED_TYPE_SLEEPTRACKER,
         BED_TYPE_ISLEEP,
         BED_TYPE_KOMFYD,
@@ -3213,6 +3223,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_SOMOS: (10, 300),
     BED_TYPE_COMFORTBASE: (10, 100),
     BED_TYPE_AGINGPLACE: (5, 200),
+    BED_TYPE_ERGO_WELLNESS: (5, 200),  # App refresh cadence, bounded HA tap.
     BED_TYPE_COMFORT_ENHANCEMENTS: (5, 200),  # app 200 ms refresh, bounded HA tap
     BED_TYPE_ALYA: (10, 300),
     BED_TYPE_ESHINE_OKIN: (10, 300),  # App refresh cadence; count bounds HA movement
@@ -3255,6 +3266,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # (BluetoothLeService.onCharacteristicWrite Thread.sleep(100) loop)
     BED_TYPE_OKIN_DOT: (10, 100),
     BED_TYPE_AMINACH: (10, 170),
+    BED_TYPE_AMINACH_BASIC: (10, 170),
     BED_TYPE_IFIT: (10, 220),
     BED_TYPE_SVEN: (1, 50),
     BED_TYPE_ROEWA: (10, 80),
