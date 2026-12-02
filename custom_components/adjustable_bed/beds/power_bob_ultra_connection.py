@@ -55,8 +55,9 @@ def require_connected_power_bob_receiver(
     address: str,
     *,
     expected_scanner: BaseHaScanner | None = None,
-) -> None:
-    """Check the connected scanner instance and its own raw packet for this address."""
+    require_fresh: bool = True,
+) -> BaseHaScanner:
+    """Check the connected scanner instance and, on admission, its raw packet."""
     scanner = getattr(client, "_connected_scanner", None)
     if (
         not client.is_connected
@@ -65,7 +66,12 @@ def require_connected_power_bob_receiver(
         or (expected_scanner is not None and scanner is not expected_scanner)
     ):
         raise BedNotConnectedError(CONF_POWER_BOB_ULTRA_RECEIVER)
-    _require_current_packet(scanner, bluetooth.async_scanner_by_source(hass, scanner.source), address)
+    registered = bluetooth.async_scanner_by_source(hass, scanner.source)
+    if require_fresh:
+        _require_current_packet(scanner, registered, address)
+    elif registered is not scanner or not scanner.connectable:
+        raise BedNotConnectedError(CONF_POWER_BOB_ULTRA_RECEIVER)
+    return scanner
 
 
 @dataclass(frozen=True, slots=True)

@@ -114,7 +114,10 @@ def test_gardaflex_rejects_stale_merged_name_with_a_fresh_unrelated_scanner(hass
 
 
 @pytest.mark.parametrize(
-    "phase", ("stabilizing", "waking", "reactivating", "rewaking", "restoring_active"),
+    "phase", (
+        "stabilizing", "waking", "reactivating", "rewaking", "restoring_active",
+        "reactivating_expired", "restoring_expired",
+    ),
 )
 @pytest.mark.parametrize("replace", (False, True), ids=("current", "replaced"))
 async def test_runtime_activation_proves_the_connected_scanner_instance(
@@ -180,9 +183,14 @@ async def test_runtime_activation_proves_the_connected_scanner_instance(
             controller, client = coordinator.controller, coordinator.client
             assert controller is not None and client is not None
             expected = [POWER_BOB_ULTRA.wake[0]]
-            if phase in ("reactivating", "rewaking"):
+            if phase in ("reactivating", "rewaking", "reactivating_expired"):
                 await controller.async_prepare_disconnect(client)
                 expected.append(TEARDOWN)
+            if phase.endswith("_expired"):
+                from custom_components.adjustable_bed import bluetooth_freshness
+
+                now = bluetooth_freshness.advertisement_time_marker()
+                monkeypatch.setattr(bluetooth_freshness, "_monotonic", lambda: now + 100)
             if phase == "rewaking":
                 backend.write_gatt_char.side_effect = during_wake
                 expected.append(POWER_BOB_ULTRA.wake[0])
@@ -193,7 +201,7 @@ async def test_runtime_activation_proves_the_connected_scanner_instance(
                     await controller.async_resume_session()
             else:
                 await controller.async_resume_session()
-                if phase == "reactivating":
+                if phase in ("reactivating", "reactivating_expired"):
                     expected.append(POWER_BOB_ULTRA.wake[0])
         assert (replacement is not None) is replace
         assert written(backend) == expected

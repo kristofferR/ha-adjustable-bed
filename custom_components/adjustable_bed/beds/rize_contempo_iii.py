@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final, cast
 
 from homeassistant.components import bluetooth
@@ -60,6 +60,7 @@ from .power_bob_ultra_connection import require_connected_power_bob_receiver, se
 if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
+    from habluetooth import BaseHaScanner
     from homeassistant.core import HomeAssistant
 
     from ..coordinator import AdjustableBedCoordinator
@@ -138,6 +139,7 @@ class _Link:
     client: BleakClient
     write: BleakGATTCharacteristic
     is_current: Callable[[], bool]
+    qualified_scanner: BaseHaScanner | None = None
 
 
 class _WriteEnded(Exception):
@@ -619,16 +621,24 @@ class PowerBobUltraController(_IFlexController):
 
     async def async_resume_session(self) -> None:
         link = self._live()
+        hass, address = self._coordinator.hass, self._coordinator.address
+        qualified = link.qualified_scanner
+        scanner = qualified or require_connected_power_bob_receiver(
+            hass, link.client, address, require_fresh=False,
+        )
 
         def require_route() -> None:
             require_connected_power_bob_receiver(
-                self._coordinator.hass, link.client, self._coordinator.address,
+                hass, link.client, address, expected_scanner=scanner,
+                require_fresh=qualified is None,
             )
 
         if self._active:
             require_route()
             return
         await self._activate(link, require_route=require_route)
+        if qualified is None:
+            self._link = replace(link, qualified_scanner=scanner)
 
     @property
     def supports_massage_off_control(self) -> bool:
