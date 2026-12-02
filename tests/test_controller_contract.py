@@ -241,6 +241,17 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_TSI_RFP_RECEIVER] = coordinator.address
     if bed_type in const.IFLEX_RECEIVER_KEYS:
         coordinator.entry.data[const.IFLEX_RECEIVER_KEYS[bed_type]] = coordinator.address
+    if bed_type in const.OKIN_GATEWAY_APP_TYPES:
+        from custom_components.adjustable_bed.profiles.okin_gateway_apps import (
+            PROFILES,
+            receiver_confirmation,
+        )
+
+        if variant in (None, VARIANT_AUTO):
+            variant = next(iter(PROFILES[bed_type].layouts))
+        coordinator.entry.data[const.CONF_OKIN_GATEWAY_RECEIVER] = receiver_confirmation(
+            bed_type, variant, coordinator.address,
+        )
     if bed_type == const.BED_TYPE_HASTENS:
         coordinator.entry.data[const.CONF_HASTENS_RECEIVER_ADDRESS] = coordinator.address
         variant = variant or "HE150"
