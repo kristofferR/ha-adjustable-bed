@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.profiles import (
     calma,
     customatic_demo,
+    easy_rest,
     leva,
     mattresspoint,
     minamoto,
@@ -1163,10 +1164,23 @@ def render_hastens() -> str:
         _table(("Role", "Service", "Characteristic"), roles),
         _table(("Operation", "Timing"), timing),
     )
+
+
+def render_easy_rest() -> str:
+    rows = [
+        (control.replace("_", " ").capitalize(), _hex(okin_codec.frame40(key)))
+        for control, key in easy_rest.MOVEMENT.items()
+    ]
+    rows.extend((
+        ("Flat", _hex(okin_codec.frame40(easy_rest.FLAT))),
+        ("STOP", _hex(okin_codec.frame40(easy_rest.STOP))),
+    ))
+    return _block(_table(("Control", "Okin N-frame"), rows))
 BLOCKS: list[Block] = [
     (GUIDE, "dandy-home-controls", render_dandy_home),
     (GUIDE, "calma-controls", render_calma),
     (GUIDE, "hastens-controls", render_hastens),
+    (GUIDE, "easy-rest-controls", render_easy_rest),
     (GUIDE, "roewa-controls", render_roewa),
     (GUIDE, "leva-routes", render_leva_routes),
     (GUIDE, "leva-controls", render_leva_controls),

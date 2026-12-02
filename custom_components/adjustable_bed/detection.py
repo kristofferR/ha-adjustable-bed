@@ -78,6 +78,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_EASY_REST,
     BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
@@ -375,6 +376,7 @@ from .profiles.calma import matches_advertisement as calma_advertisement
 from .profiles.calma import receiver_name as calma_receiver_name
 from .profiles.comfort_bed import SCAN_KEYWORDS as COMFORT_BED_SCAN_KEYWORDS
 from .profiles.customatic_demo import NAME_PREFIX as CUSTOMATIC_DEMO_NAME_PREFIX
+from .profiles.easy_rest import advertises_p1 as advertises_easy_rest_p1
 from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
@@ -755,6 +757,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_STARCODE_M1X12: "Adjustable Comfort M1X12 app",
     BED_TYPE_CALMA: "Calma / 까르마 app",
     BED_TYPE_DANDY_HOME: "DANDY HOME app",
+    BED_TYPE_EASY_REST: "Easy Rest app (ER-800)",
     BED_TYPE_FURNIMOVE: "FurniMove / OKIN Smart Remote app",
     BED_TYPE_SERENITY: "Jordan's Serenity app",
     BED_TYPE_TRANQUIL: "Jordan's Tranquil app",
@@ -2299,6 +2302,13 @@ def _detect_shared_app_candidates(
         else:
             result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_CALMA]
         result.signals.append("manufacturer:calma_dot")
+    if (
+        first.name(BED_TYPE_EASY_REST)
+        and advertises_easy_rest_p1(service_info)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_EASY_REST]
+        result.signals.append("advertisement:easy_rest_p1_candidate")
     return result
 
 

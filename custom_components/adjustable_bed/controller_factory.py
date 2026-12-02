@@ -62,6 +62,7 @@ from .const import (
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DYNASTY_BASE_A,
+    BED_TYPE_EASY_REST,
     BED_TYPE_ELECTROBED,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
@@ -319,6 +320,7 @@ class _BuilderSpec:
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     "ergoguest": _ControllerSpec("keeson.ergoguest", "ErgoGuestController"),
+    BED_TYPE_EASY_REST: _ControllerSpec("easy_rest", "EasyRestController"),
     BED_TYPE_TOPCARE: _ControllerSpec("richmat.topcare", "TopcareController"),
     BED_TYPE_SMART_BASE: _ControllerSpec("richmat.smart_base", "SmartBaseController"),
     BED_TYPE_COMFORT_BED: _ControllerSpec("comfort_bed.controller", "ComfortBedController"),
