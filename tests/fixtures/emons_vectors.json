@@ -1,0 +1,1562 @@
+{
+  "vectors": [
+    {
+      "id": "back-up",
+      "protocol": "P1",
+      "action": "back-up",
+      "inputs": {
+        "codes": [
+          219
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 db 56",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "back-down",
+      "protocol": "P1",
+      "action": "back-down",
+      "inputs": {
+        "codes": [
+          44
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 2c 05",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "legs-up",
+      "protocol": "P1",
+      "action": "legs-up",
+      "inputs": {
+        "codes": [
+          84
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 54 dd",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "legs-down",
+      "protocol": "P1",
+      "action": "legs-down",
+      "inputs": {
+        "codes": [
+          68
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 44 ed",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "third-up",
+      "protocol": "P1",
+      "action": "third-up",
+      "inputs": {
+        "codes": [
+          32
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 20 11",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "third-down",
+      "protocol": "P1",
+      "action": "third-down",
+      "inputs": {
+        "codes": [
+          171
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 ab 86",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "motion-release",
+      "protocol": "P1",
+      "action": "motion-release",
+      "inputs": {
+        "codes": [
+          14
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 0e 23",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "recall-zero-gravity",
+      "protocol": "P1",
+      "action": "recall-zero-gravity",
+      "inputs": {
+        "codes": [
+          73
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 49 e8",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "PRESET"
+      ]
+    },
+    {
+      "id": "recall-flat",
+      "protocol": "P1",
+      "action": "recall-flat",
+      "inputs": {
+        "codes": [
+          83
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 53 de",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "PRESET"
+      ]
+    },
+    {
+      "id": "recall-anti-snore",
+      "protocol": "P1",
+      "action": "recall-anti-snore",
+      "inputs": {
+        "codes": [
+          206
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 ce 63",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "PRESET"
+      ]
+    },
+    {
+      "id": "recall-a",
+      "protocol": "P1",
+      "action": "recall-a",
+      "inputs": {
+        "codes": [
+          35
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 23 0e",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "PRESET"
+      ]
+    },
+    {
+      "id": "recall-b",
+      "protocol": "P1",
+      "action": "recall-b",
+      "inputs": {
+        "codes": [
+          117
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 75 bc",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "PRESET"
+      ]
+    },
+    {
+      "id": "preset-toggle-stop",
+      "protocol": "P1",
+      "action": "preset-toggle-stop",
+      "inputs": {
+        "codes": [
+          131
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 83 ae",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "PRESET"
+      ]
+    },
+    {
+      "id": "save-zero-gravity",
+      "protocol": "P1",
+      "action": "save-zero-gravity",
+      "inputs": {
+        "codes": [
+          255
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 ff 32",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "save-anti-snore",
+      "protocol": "P1",
+      "action": "save-anti-snore",
+      "inputs": {
+        "codes": [
+          175
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 af 82",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "save-a",
+      "protocol": "P1",
+      "action": "save-a",
+      "inputs": {
+        "codes": [
+          66
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 42 ef",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "save-b",
+      "protocol": "P1",
+      "action": "save-b",
+      "inputs": {
+        "codes": [
+          42
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 2a 07",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "POSITION"
+      ]
+    },
+    {
+      "id": "massage-off",
+      "protocol": "P1",
+      "action": "massage-off",
+      "inputs": {
+        "codes": [
+          203
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "MASSAGE"
+      ]
+    },
+    {
+      "id": "massage-intensity-1",
+      "protocol": "P1",
+      "action": "massage-intensity-1",
+      "inputs": {
+        "codes": [
+          26
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "MASSAGE"
+      ]
+    },
+    {
+      "id": "massage-intensity-2",
+      "protocol": "P1",
+      "action": "massage-intensity-2",
+      "inputs": {
+        "codes": [
+          101
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "MASSAGE"
+      ]
+    },
+    {
+      "id": "massage-intensity-3",
+      "protocol": "P1",
+      "action": "massage-intensity-3",
+      "inputs": {
+        "codes": [
+          193
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "B707",
+        "FRAME",
+        "MASSAGE"
+      ]
+    },
+    {
+      "id": "massage-on-0-0",
+      "protocol": "P1",
+      "action": "massage-on",
+      "inputs": {
+        "wave": 0,
+        "intensity": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-wave-0-0",
+      "protocol": "P1",
+      "action": "massage-wave-1",
+      "inputs": {
+        "wave": 0,
+        "intensity": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-0-0-0",
+      "protocol": "P1",
+      "action": "massage-timer-10",
+      "inputs": {
+        "wave": 0,
+        "intensity": 0,
+        "timer": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-1-0-0",
+      "protocol": "P1",
+      "action": "massage-timer-20",
+      "inputs": {
+        "wave": 0,
+        "intensity": 0,
+        "timer": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 30 01 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-2-0-0",
+      "protocol": "P1",
+      "action": "massage-timer-30",
+      "inputs": {
+        "wave": 0,
+        "intensity": 0,
+        "timer": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 88 a9 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-on-1-0",
+      "protocol": "P1",
+      "action": "massage-on",
+      "inputs": {
+        "wave": 1,
+        "intensity": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-wave-1-0",
+      "protocol": "P1",
+      "action": "massage-wave-2",
+      "inputs": {
+        "wave": 1,
+        "intensity": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-0-1-0",
+      "protocol": "P1",
+      "action": "massage-timer-10",
+      "inputs": {
+        "wave": 1,
+        "intensity": 0,
+        "timer": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-1-1-0",
+      "protocol": "P1",
+      "action": "massage-timer-20",
+      "inputs": {
+        "wave": 1,
+        "intensity": 0,
+        "timer": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 30 01 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-2-1-0",
+      "protocol": "P1",
+      "action": "massage-timer-30",
+      "inputs": {
+        "wave": 1,
+        "intensity": 0,
+        "timer": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 88 a9 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-on-2-0",
+      "protocol": "P1",
+      "action": "massage-on",
+      "inputs": {
+        "wave": 2,
+        "intensity": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-wave-2-0",
+      "protocol": "P1",
+      "action": "massage-wave-3",
+      "inputs": {
+        "wave": 2,
+        "intensity": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-0-2-0",
+      "protocol": "P1",
+      "action": "massage-timer-10",
+      "inputs": {
+        "wave": 2,
+        "intensity": 0,
+        "timer": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-1-2-0",
+      "protocol": "P1",
+      "action": "massage-timer-20",
+      "inputs": {
+        "wave": 2,
+        "intensity": 0,
+        "timer": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 30 01 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-2-2-0",
+      "protocol": "P1",
+      "action": "massage-timer-30",
+      "inputs": {
+        "wave": 2,
+        "intensity": 0,
+        "timer": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 88 a9 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 1a 17",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-on-0-1",
+      "protocol": "P1",
+      "action": "massage-on",
+      "inputs": {
+        "wave": 0,
+        "intensity": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-wave-0-1",
+      "protocol": "P1",
+      "action": "massage-wave-1",
+      "inputs": {
+        "wave": 0,
+        "intensity": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-0-0-1",
+      "protocol": "P1",
+      "action": "massage-timer-10",
+      "inputs": {
+        "wave": 0,
+        "intensity": 1,
+        "timer": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-1-0-1",
+      "protocol": "P1",
+      "action": "massage-timer-20",
+      "inputs": {
+        "wave": 0,
+        "intensity": 1,
+        "timer": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 30 01 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-2-0-1",
+      "protocol": "P1",
+      "action": "massage-timer-30",
+      "inputs": {
+        "wave": 0,
+        "intensity": 1,
+        "timer": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 88 a9 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-on-1-1",
+      "protocol": "P1",
+      "action": "massage-on",
+      "inputs": {
+        "wave": 1,
+        "intensity": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-wave-1-1",
+      "protocol": "P1",
+      "action": "massage-wave-2",
+      "inputs": {
+        "wave": 1,
+        "intensity": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-0-1-1",
+      "protocol": "P1",
+      "action": "massage-timer-10",
+      "inputs": {
+        "wave": 1,
+        "intensity": 1,
+        "timer": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-1-1-1",
+      "protocol": "P1",
+      "action": "massage-timer-20",
+      "inputs": {
+        "wave": 1,
+        "intensity": 1,
+        "timer": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 30 01 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-2-1-1",
+      "protocol": "P1",
+      "action": "massage-timer-30",
+      "inputs": {
+        "wave": 1,
+        "intensity": 1,
+        "timer": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 88 a9 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-on-2-1",
+      "protocol": "P1",
+      "action": "massage-on",
+      "inputs": {
+        "wave": 2,
+        "intensity": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-wave-2-1",
+      "protocol": "P1",
+      "action": "massage-wave-3",
+      "inputs": {
+        "wave": 2,
+        "intensity": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-0-2-1",
+      "protocol": "P1",
+      "action": "massage-timer-10",
+      "inputs": {
+        "wave": 2,
+        "intensity": 1,
+        "timer": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-1-2-1",
+      "protocol": "P1",
+      "action": "massage-timer-20",
+      "inputs": {
+        "wave": 2,
+        "intensity": 1,
+        "timer": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 30 01 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-2-2-1",
+      "protocol": "P1",
+      "action": "massage-timer-30",
+      "inputs": {
+        "wave": 2,
+        "intensity": 1,
+        "timer": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 88 a9 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 65 cc",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-on-0-2",
+      "protocol": "P1",
+      "action": "massage-on",
+      "inputs": {
+        "wave": 0,
+        "intensity": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-wave-0-2",
+      "protocol": "P1",
+      "action": "massage-wave-1",
+      "inputs": {
+        "wave": 0,
+        "intensity": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-0-0-2",
+      "protocol": "P1",
+      "action": "massage-timer-10",
+      "inputs": {
+        "wave": 0,
+        "intensity": 2,
+        "timer": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-1-0-2",
+      "protocol": "P1",
+      "action": "massage-timer-20",
+      "inputs": {
+        "wave": 0,
+        "intensity": 2,
+        "timer": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 30 01 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-2-0-2",
+      "protocol": "P1",
+      "action": "massage-timer-30",
+      "inputs": {
+        "wave": 0,
+        "intensity": 2,
+        "timer": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 88 a9 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 37 fa / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-on-1-2",
+      "protocol": "P1",
+      "action": "massage-on",
+      "inputs": {
+        "wave": 1,
+        "intensity": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-wave-1-2",
+      "protocol": "P1",
+      "action": "massage-wave-2",
+      "inputs": {
+        "wave": 1,
+        "intensity": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-0-1-2",
+      "protocol": "P1",
+      "action": "massage-timer-10",
+      "inputs": {
+        "wave": 1,
+        "intensity": 2,
+        "timer": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-1-1-2",
+      "protocol": "P1",
+      "action": "massage-timer-20",
+      "inputs": {
+        "wave": 1,
+        "intensity": 2,
+        "timer": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 30 01 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-2-1-2",
+      "protocol": "P1",
+      "action": "massage-timer-30",
+      "inputs": {
+        "wave": 1,
+        "intensity": 2,
+        "timer": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 88 a9 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 73 be / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-on-2-2",
+      "protocol": "P1",
+      "action": "massage-on",
+      "inputs": {
+        "wave": 2,
+        "intensity": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-wave-2-2",
+      "protocol": "P1",
+      "action": "massage-wave-3",
+      "inputs": {
+        "wave": 2,
+        "intensity": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-0-2-2",
+      "protocol": "P1",
+      "action": "massage-timer-10",
+      "inputs": {
+        "wave": 2,
+        "intensity": 2,
+        "timer": 0
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 91 a0 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-1-2-2",
+      "protocol": "P1",
+      "action": "massage-timer-20",
+      "inputs": {
+        "wave": 2,
+        "intensity": 2,
+        "timer": 1
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 30 01 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "massage-timer-2-2-2",
+      "protocol": "P1",
+      "action": "massage-timer-30",
+      "inputs": {
+        "wave": 2,
+        "intensity": 2,
+        "timer": 2
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 cb 66 / 1d 5c 55 00 00 00 88 a9 / 1d 5c 55 00 00 00 1a 17 / 1d 5c 55 00 00 00 7c b5 / 1d 5c 55 00 00 00 c1 70",
+      "evidence": [
+        "MASSAGE",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "stop-alarm",
+      "protocol": "P1",
+      "action": "stop-alarm",
+      "inputs": {
+        "codes": [
+          131,
+          203
+        ]
+      },
+      "expected_bytes": "1d 5c 55 00 00 00 83 ae / 1d 5c 55 00 00 00 cb 66",
+      "evidence": [
+        "ALARM",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "clock-0",
+      "protocol": "P1",
+      "action": "sync-clock",
+      "inputs": {
+        "day": 0,
+        "seconds": 0
+      },
+      "expected_bytes": "1d 5c a7 01 00 00 00 de",
+      "evidence": [
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "clock-1",
+      "protocol": "P1",
+      "action": "sync-clock",
+      "inputs": {
+        "day": 1,
+        "seconds": 1
+      },
+      "expected_bytes": "1d 5c a7 40 00 00 01 9e",
+      "evidence": [
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "clock-2",
+      "protocol": "P1",
+      "action": "sync-clock",
+      "inputs": {
+        "day": 2,
+        "seconds": 43199
+      },
+      "expected_bytes": "1d 5c a7 20 00 a8 bf 58",
+      "evidence": [
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "clock-3",
+      "protocol": "P1",
+      "action": "sync-clock",
+      "inputs": {
+        "day": 3,
+        "seconds": 43200
+      },
+      "expected_bytes": "1d 5c a7 10 00 a8 c0 67",
+      "evidence": [
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "clock-4",
+      "protocol": "P1",
+      "action": "sync-clock",
+      "inputs": {
+        "day": 4,
+        "seconds": 43201
+      },
+      "expected_bytes": "1d 5c a7 08 01 00 01 d5",
+      "evidence": [
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "clock-5",
+      "protocol": "P1",
+      "action": "sync-clock",
+      "inputs": {
+        "day": 5,
+        "seconds": 72000
+      },
+      "expected_bytes": "1d 5c a7 04 01 70 80 ea",
+      "evidence": [
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "clock-6",
+      "protocol": "P1",
+      "action": "sync-clock",
+      "inputs": {
+        "day": 6,
+        "seconds": 86399
+      },
+      "expected_bytes": "1d 5c a7 02 01 a8 bf 75",
+      "evidence": [
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "clock-7",
+      "protocol": "P1",
+      "action": "sync-clock",
+      "inputs": {
+        "day": 0,
+        "seconds": 46800
+      },
+      "expected_bytes": "1d 5c a7 01 01 0e 10 bf",
+      "evidence": [
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "alarm-0",
+      "protocol": "P1",
+      "action": "set-alarm",
+      "inputs": {
+        "enabled": false,
+        "days": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "mode": 0,
+        "position": 0,
+        "intensity": 0,
+        "seconds": 0,
+        "current": {
+          "day": 0,
+          "seconds": 40321
+        }
+      },
+      "expected_bytes": "1d 5c a7 01 00 9d 81 c0 / 1d 5c 8b 00 02 00 00 f9",
+      "evidence": [
+        "ALARM",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "alarm-1",
+      "protocol": "P1",
+      "action": "set-alarm",
+      "inputs": {
+        "enabled": true,
+        "days": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "mode": 0,
+        "position": 1,
+        "intensity": 0,
+        "seconds": 43200,
+        "current": {
+          "day": 1,
+          "seconds": 40322
+        }
+      },
+      "expected_bytes": "1d 5c a7 40 00 9d 82 80 / 1d 5c 8b ff 04 a8 c0 90",
+      "evidence": [
+        "ALARM",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "alarm-2",
+      "protocol": "P1",
+      "action": "set-alarm",
+      "inputs": {
+        "enabled": true,
+        "days": [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "mode": 1,
+        "position": 0,
+        "intensity": 0,
+        "seconds": 41400,
+        "current": {
+          "day": 2,
+          "seconds": 40323
+        }
+      },
+      "expected_bytes": "1d 5c a7 20 00 9d 83 9f / 1d 5c 8b c0 20 a1 b8 c2",
+      "evidence": [
+        "ALARM",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "alarm-3",
+      "protocol": "P1",
+      "action": "set-alarm",
+      "inputs": {
+        "enabled": true,
+        "days": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "mode": 1,
+        "position": 0,
+        "intensity": 1,
+        "seconds": 43260,
+        "current": {
+          "day": 3,
+          "seconds": 40324
+        }
+      },
+      "expected_bytes": "1d 5c a7 10 00 9d 84 ae / 1d 5c 8b a0 41 00 3c de",
+      "evidence": [
+        "ALARM",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "alarm-4",
+      "protocol": "P1",
+      "action": "set-alarm",
+      "inputs": {
+        "enabled": false,
+        "days": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "mode": 1,
+        "position": 0,
+        "intensity": 2,
+        "seconds": 85800,
+        "current": {
+          "day": 4,
+          "seconds": 40325
+        }
+      },
+      "expected_bytes": "1d 5c a7 08 00 9d 85 b5 / 1d 5c 8b 10 81 a6 68 5c",
+      "evidence": [
+        "ALARM",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "alarm-5",
+      "protocol": "P1",
+      "action": "set-alarm",
+      "inputs": {
+        "enabled": true,
+        "days": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false
+        ],
+        "mode": 2,
+        "position": 0,
+        "intensity": 0,
+        "seconds": 45000,
+        "current": {
+          "day": 5,
+          "seconds": 40326
+        }
+      },
+      "expected_bytes": "1d 5c a7 04 00 9d 86 b8 / 1d 5c 8b 88 09 07 08 5b",
+      "evidence": [
+        "ALARM",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "alarm-6",
+      "protocol": "P1",
+      "action": "set-alarm",
+      "inputs": {
+        "enabled": true,
+        "days": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ],
+        "mode": 2,
+        "position": 1,
+        "intensity": 0,
+        "seconds": 78000,
+        "current": {
+          "day": 6,
+          "seconds": 40327
+        }
+      },
+      "expected_bytes": "1d 5c a7 02 00 9d 87 b9 / 1d 5c 8b 85 11 87 f0 ee",
+      "evidence": [
+        "ALARM",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "alarm-7",
+      "protocol": "P1",
+      "action": "set-alarm",
+      "inputs": {
+        "enabled": true,
+        "days": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          false
+        ],
+        "mode": 1,
+        "position": 0,
+        "intensity": 0,
+        "seconds": 1800,
+        "current": {
+          "day": 0,
+          "seconds": 40328
+        }
+      },
+      "expected_bytes": "1d 5c a7 01 00 9d 88 b9 / 1d 5c 8b 82 20 07 08 4a",
+      "evidence": [
+        "ALARM",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "sleep-0",
+      "protocol": "P1",
+      "action": "sleep-timer-0",
+      "inputs": {
+        "minutes": 0,
+        "current": {
+          "day": 5,
+          "seconds": 54211
+        }
+      },
+      "expected_bytes": "1d 5c a7 04 01 2b 03 ac / 1d 5c df 00 00 00 00 a7",
+      "evidence": [
+        "SLEEP",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "sleep-10",
+      "protocol": "P1",
+      "action": "sleep-timer-10",
+      "inputs": {
+        "minutes": 10,
+        "current": {
+          "day": 5,
+          "seconds": 54211
+        }
+      },
+      "expected_bytes": "1d 5c a7 04 01 2b 03 ac / 1d 5c df 00 00 02 58 4d",
+      "evidence": [
+        "SLEEP",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "sleep-15",
+      "protocol": "P1",
+      "action": "sleep-timer-15",
+      "inputs": {
+        "minutes": 15,
+        "current": {
+          "day": 5,
+          "seconds": 54211
+        }
+      },
+      "expected_bytes": "1d 5c a7 04 01 2b 03 ac / 1d 5c df 00 00 03 84 20",
+      "evidence": [
+        "SLEEP",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "sleep-20",
+      "protocol": "P1",
+      "action": "sleep-timer-20",
+      "inputs": {
+        "minutes": 20,
+        "current": {
+          "day": 5,
+          "seconds": 54211
+        }
+      },
+      "expected_bytes": "1d 5c a7 04 01 2b 03 ac / 1d 5c df 00 00 04 b0 f3",
+      "evidence": [
+        "SLEEP",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "sleep-25",
+      "protocol": "P1",
+      "action": "sleep-timer-25",
+      "inputs": {
+        "minutes": 25,
+        "current": {
+          "day": 5,
+          "seconds": 54211
+        }
+      },
+      "expected_bytes": "1d 5c a7 04 01 2b 03 ac / 1d 5c df 00 00 05 dc c6",
+      "evidence": [
+        "SLEEP",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "sleep-30",
+      "protocol": "P1",
+      "action": "sleep-timer-30",
+      "inputs": {
+        "minutes": 30,
+        "current": {
+          "day": 5,
+          "seconds": 54211
+        }
+      },
+      "expected_bytes": "1d 5c a7 04 01 2b 03 ac / 1d 5c df 00 00 07 08 98",
+      "evidence": [
+        "SLEEP",
+        "B707",
+        "FRAME"
+      ]
+    },
+    {
+      "id": "sleep-35",
+      "protocol": "P1",
+      "action": "sleep-timer-35",
+      "inputs": {
+        "minutes": 35,
+        "current": {
+          "day": 5,
+          "seconds": 54211
+        }
+      },
+      "expected_bytes": "1d 5c a7 04 01 2b 03 ac / 1d 5c df 00 00 08 34 6b",
+      "evidence": [
+        "SLEEP",
+        "B707",
+        "FRAME"
+      ]
+    }
+  ],
+  "scan_inputs": [
+    {
+      "id": "service-complete",
+      "bytes": "02 01 06 11 07 e8 e5 a7 f8 ad 00 14 02 10 97 41 7e e5 ff 8e 51",
+      "matches": true
+    },
+    {
+      "id": "service-incomplete",
+      "bytes": "11 06 e8 e5 a7 f8 ad 00 14 02 10 97 41 7e e5 ff 8e 51",
+      "matches": true
+    },
+    {
+      "id": "local-name-alone",
+      "bytes": "02 01 06 06 09 68 65 6c 6c 6f",
+      "matches": false
+    }
+  ]
+}

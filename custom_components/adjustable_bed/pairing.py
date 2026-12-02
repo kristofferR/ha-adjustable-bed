@@ -39,6 +39,7 @@ from .const import (
     BED_TYPE_COMFYDS,
     BED_TYPE_COSYWORLD,
     BED_TYPE_DUROFLEX_WAVE,
+    BED_TYPE_EMONS,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE_OKIN,
@@ -233,6 +234,7 @@ PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
     BED_TYPE_AMBIENT: "M3 Ambient",
+    BED_TYPE_EMONS: "Emons Motion Bed",
     BED_TYPE_JD_JINGZAO: "JD Jingzao",
     BED_TYPE_SOFLIER: "Soflier",
     BED_TYPE_GARDAFLEX: "Gardaflex",

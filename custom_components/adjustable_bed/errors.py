@@ -74,6 +74,13 @@ class SmartrestManagementBackendError(BedNotConnectedError):
         super().__init__("smartrest_management_backend")
 
 
+class EmonsManagementBackendError(BedNotConnectedError):
+    """Emons release timing requires a backend that can fence the write."""
+
+    def __init__(self) -> None:
+        super().__init__("emons_management_backend")
+
+
 class BedCommandFailedError(HomeAssistantError, BleakError):
     """A Bluetooth error that ended a command, shown with the integration's wording.
 
