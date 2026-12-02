@@ -170,6 +170,14 @@ def has_fresh_complete_local_name(
     info: bluetooth.BluetoothServiceInfoBleak, name: str,
 ) -> bool:
     """Match an exact Complete Local Name AD field on a recent raw packet."""
+    expected = name.encode()
+    return has_fresh_complete_local_name_matching(info, lambda raw_name: raw_name == expected)
+
+
+def has_fresh_complete_local_name_matching(
+    info: bluetooth.BluetoothServiceInfoBleak, matches: Callable[[bytes], bool],
+) -> bool:
+    """Match a unique Complete Local Name AD field on a recent raw packet."""
     raw = getattr(info, "raw", None)
     if not isinstance(raw, bytes) or not info.address or not info.source:
         return False
@@ -177,7 +185,6 @@ def has_fresh_complete_local_name(
     if age is None or age > MAX_ADVERTISEMENT_AGE_SECONDS or info.rssi <= RSSI_INVALIDATED:
         return False
 
-    expected = name.encode()
     matched = False
     offset = 0
     while offset < len(raw):
@@ -186,7 +193,7 @@ def has_fresh_complete_local_name(
         if end > len(raw):
             return False
         if length and raw[offset + 1] == 0x09:
-            if matched or raw[offset + 2:end] != expected:
+            if matched or not matches(raw[offset + 2:end]):
                 return False
             matched = True
         offset = end

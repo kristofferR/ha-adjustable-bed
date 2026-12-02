@@ -133,6 +133,7 @@ from .const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
     BED_TYPE_RIZE,
+    BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
@@ -449,6 +450,12 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "personal_comfort": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "aminach": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     BED_TYPE_AMINACH_BASIC: replace(
+        _NO_ANGLES_SCOPED,
+        owns_device_info_reads=True,
+        single_address_native_both=False,
+        cancellation_only_stop=True,
+    ),
+    BED_TYPE_RIZE_CONTEMPO_III: replace(
         _NO_ANGLES_SCOPED,
         owns_device_info_reads=True,
         single_address_native_both=False,

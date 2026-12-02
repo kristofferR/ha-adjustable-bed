@@ -10,6 +10,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_STAR_ELEVATE,
 )
 from custom_components.adjustable_bed.profiles import okin_5a as okin_5a_profiles
+from custom_components.adjustable_bed.profiles import rize_contempo_iii as rize
 from custom_components.adjustable_bed.profiles import sealy
 from custom_components.adjustable_bed.profiles.ifit import IFIT
 from scripts.codec_docs._common import Block, _block, _hex, _table
@@ -211,7 +212,7 @@ def _okin_5a_commands(group: str) -> str:
     profiles = okin_5a_profiles.PROFILES
     missing = set(get_args(okin_5a_profiles.Action)) - {
         action for actions in _OKIN_5A_GROUPS.values() for action in actions
-    } - set(IFIT.frames)
+    } - set(IFIT.frames) - set(rize.RIZE_CONTEMPO_III.frames)
     if missing:
         raise ValueError(f"Okin 5A actions without a command table: {sorted(missing)}")
     return _block(
@@ -349,3 +350,20 @@ def render_ifit_commands() -> str:
 
 
 BLOCKS += [(GUIDE, "ifit-commands", render_ifit_commands)]
+
+
+def render_rize_contempo_iii_commands() -> str:
+    profile = rize.RIZE_CONTEMPO_III
+    rows = [
+        (action.replace("_", " ").capitalize(), _hex(frame),
+         f"{rize.REFRESH_MS} ms while held" if action in rize.HOLDS else "Once")
+        for action, frame in profile.frames.items()
+    ]
+    rows.extend((
+        ("Session activation", _hex(profile.wake[0]), "On the qualified live link"),
+        ("Session teardown", _hex(rize.TEARDOWN), "Before intentional close"),
+    ))
+    return _block(_table(("Control", "Bytes", "Timing"), rows))
+
+
+BLOCKS += [(GUIDE, "rize-contempo-iii-commands", render_rize_contempo_iii_commands)]
