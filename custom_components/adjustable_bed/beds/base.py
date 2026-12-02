@@ -3040,6 +3040,9 @@ class BedController(GattWriter):
     async def async_resume_session(self) -> None:
         """Re-arm authentication and keepalive on a link that stayed connected."""
 
+    async def async_prepare_disconnect(self, client: BleakClient) -> None:
+        """Run protocol teardown before intentionally closing this live client."""
+
     async def stop_keepalive(self) -> None:
         """Stop session-owned keepalive work before the link is released."""
 

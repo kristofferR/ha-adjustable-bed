@@ -184,6 +184,7 @@ from .const import (
     BED_TYPE_RICHMAT_IDEALBED,
     BED_TYPE_RICHMAT_REVIVE,
     BED_TYPE_RIZE,
+    BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
@@ -780,6 +781,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_ADJUSTABLE_LUMBAR: "Adjustable bed (Lumbar) app",
     BED_TYPE_SUPERIOR_SLEEP: "Superior sleep app (SS350 / SS650)",
     BED_TYPE_RIZE_HOME: "Rize Home app",
+    BED_TYPE_RIZE_CONTEMPO_III: "Rize Contempo III app (iFlex)",
     BED_TYPE_OKIN_MOTIONBED: "OKIN Motion Bed app",
     BED_TYPE_OKIMATTMOTION: "OkimattMotion app",
     BED_TYPE_COMFORT_ENHANCEMENT3: "Comfort Enhancement 3 / Comfort Plus3 app",
@@ -3981,16 +3983,19 @@ def _detect_bed_type_detailed(
             ],
         )
 
-    # Check for Mattress Firm 900 (iFlex) - name-based detection
-    # Must check before Richmat Nordic since they share the same UUID
-    if "iflex" in device_name:
-        signals.append("name:iflex")
-        _LOGGER.info(
-            "Detected Mattress Firm 900 bed at %s (name: %s)",
-            service_info.address,
-            service_info.name,
+    # iFlex is shared by Mattress Firm 900 and Rize Contempo III. A matching
+    # packet name offers both choices before the shared Nordic UUID fallback.
+    if first.name(BED_TYPE_RIZE_CONTEMPO_III):
+        return DetectionResult(
+            bed_type=BED_TYPE_OKIN_NORDIC,
+            confidence=0.5,
+            signals=[*signals, "name:iflex"],
+            ambiguous_types=[BED_TYPE_RIZE_CONTEMPO_III],
         )
-        return DetectionResult(bed_type=BED_TYPE_OKIN_NORDIC, confidence=0.9, signals=signals)
+    if "iflex" in device_name:
+        return DetectionResult(
+            bed_type=BED_TYPE_OKIN_NORDIC, confidence=0.9, signals=[*signals, "name:iflex"],
+        )
 
     # NORA_CON / NORACON Mattress Firm controllers use OKIN's 64-bit Nordic UART
     # profile. Without this name-specific check, the shared Nordic UART service
