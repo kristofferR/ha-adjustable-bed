@@ -342,6 +342,7 @@ def _resolve_sided_targets(
     explicit_side: str | None,
     *,
     problems: list[BaseException] | None = None,
+    exact_side: bool = False,
 ) -> tuple[list[tuple[BedTarget, str]], list[str]]:
     """Group sided-service targets by coordinator, merging inferred sides.
 
@@ -351,8 +352,8 @@ def _resolve_sided_targets(
     appears once in first-seen order. Returns (targets, missing_device_ids).
 
     With ``problems`` (STOP), nothing raises: a device that cannot be resolved
-    is recorded there and skipped, and a side that cannot be honoured is
-    recorded and widened to the whole bed, so every reachable bed still stops.
+    is recorded there and skipped. An invalid side is widened to the whole bed
+    for stop requests, or skipped when an exact side is required for lease release.
     """
     ordered: list[int] = []
     by_key: dict[int, tuple[BedTarget, set[str | None]]] = {}
@@ -367,7 +368,11 @@ def _resolve_sided_targets(
             continue
         if resolved is None:
             if problems is not None:
-                problems.append(invalid("devices_not_found", device_ids=device_id))
+                problems.append(
+                    _missing_device_error(device_id)
+                    if exact_side
+                    else invalid("devices_not_found", device_ids=device_id)
+                )
             missing.append(device_id)
             continue
         coordinator, inferred_side = resolved
@@ -382,6 +387,8 @@ def _resolve_sided_targets(
             if problems is None:
                 raise problem
             problems.append(problem)
+            if exact_side:
+                continue
             inferred_side = SIDE_BOTH
         key = id(coordinator)
         if key not in by_key:
@@ -1054,30 +1061,30 @@ async def handle_stop_all(call: ServiceCall) -> None:
 
     _LOGGER.info("Service stop_all called (side=%s)", explicit_side)
 
-    if (owner := call.data.get(ATTR_HOLD_OWNER)) is not None:
-        # A gesture release must resolve its exact target before touching a lease.
-        targets, missing = _resolve_sided_targets(hass, device_ids, explicit_side)
-        if missing:
-            raise _missing_device_error(missing[0])
-        await asyncio.gather(
-            *(
-                child.async_release_hold(
-                    owner,
-                    call.data[ATTR_HOLD_GENERATION],
-                    cancelled=call.data.get(ATTR_HOLD_CANCELLED, False),
-                )
-                for coordinator, side in targets
-                for child in _command_targets(coordinator, side)
-            )
-        )
-        return
+    owner = call.data.get(ATTR_HOLD_OWNER)
 
-    # STOP is a safety action: attempt every bed that resolves before surfacing
-    # an error, so one bad target never leaves another bed still moving.
+    # Attempt every valid STOP or release before surfacing target errors.
     problems: list[BaseException] = []
-    targets, _missing = _resolve_sided_targets(hass, device_ids, explicit_side, problems=problems)
+    targets, _missing = _resolve_sided_targets(
+        hass, device_ids, explicit_side, problems=problems, exact_side=owner is not None
+    )
 
     async def _stop_one(coordinator: BedTarget, side: str) -> None:
+        if owner is not None:
+            results = await asyncio.gather(
+                *(
+                    child.async_release_hold(
+                        owner,
+                        call.data[ATTR_HOLD_GENERATION],
+                        cancelled=call.data.get(ATTR_HOLD_CANCELLED, False),
+                    )
+                    for child in _command_targets(coordinator, side)
+                ),
+                return_exceptions=True,
+            )
+            problems.extend(result for result in results if isinstance(result, BaseException))
+            return
+
         try:
             _command_targets(coordinator, side)
         except ServiceValidationError as err:
