@@ -112,6 +112,8 @@ class ControllerSwitchSpec:
     icon: str | None = None
     # The published state echoes the last command rather than a bed readback.
     assumed_state: bool = field(default=False, kw_only=True)
+    # Opt in for an offline-known, wire-backed switch with per-receiver state.
+    combine_sides: bool = field(default=False, kw_only=True)
     # A setting the integration keeps itself sends no frame: applied without connecting.
     local_set_fn: Callable[[bool], None] | None = field(default=None, kw_only=True)
     # Turning off sends no frame (only turning on does): applied without connecting.

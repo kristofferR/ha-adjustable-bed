@@ -8,19 +8,24 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed import _build_paired_children, const
+from custom_components.adjustable_bed import (
+    _async_ensure_paired_device_registry,
+    _build_paired_children,
+    const,
+)
+from custom_components.adjustable_bed.adapter import AdapterSelectionResult
 from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
 from custom_components.adjustable_bed.beds.rize_contempo_iii import (
-    RizeClarityIIController,
-    RizeContempoIIIController,
     require_receiver,
     select_write_role,
 )
@@ -29,13 +34,17 @@ from custom_components.adjustable_bed.button import (
     ControllerActionButton,
     PairedBedCombinedMotorButton,
     PairedBedGestureReleaseButton,
+    _button_entities_for,
     _combined_button_entities_for,
 )
 from custom_components.adjustable_bed.codec.okin_5a import TRANSPORTS
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
-from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.detection import (
+    BED_TYPE_DISPLAY_NAMES,
+    detect_bed_type_detailed,
+)
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.paired_coordinator import (
@@ -48,8 +57,18 @@ from custom_components.adjustable_bed.pairing import (
     supports_single_address_pairing,
 )
 from custom_components.adjustable_bed.profiles.rize_contempo_iii import RIZE_CONTEMPO_III, TEARDOWN
+from custom_components.adjustable_bed.runtime_data import entry_runtime
+from custom_components.adjustable_bed.switch import (
+    AdjustableBedControllerSwitch,
+    PairedBedCombinedControllerSwitch,
+    _switch_entities_for,
+)
+from custom_components.adjustable_bed.switch import (
+    async_setup_entry as async_setup_switches,
+)
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import leased_hold, virtual_clock
+from tests.jerome_c3_vectors import VECTORS as JEROME_VECTORS
 from tests.rize_clarity_ii_vectors import VECTORS as CLARITY_VECTORS
 from tests.rize_contempo_iii_vectors import VECTORS
 from tests.test_okin_family_flow import ADDRESS, finish_check
@@ -57,19 +76,23 @@ from tests.test_vibradorm_family_flow import bluetooth_patches
 
 BED = const.BED_TYPE_RIZE_CONTEMPO_III
 CLARITY = const.BED_TYPE_RIZE_CLARITY_II
+JEROME = const.BED_TYPE_JEROME_C3
+IFLEX_APPS = (BED, CLARITY, JEROME)
 RIGHT = "11:22:33:44:55:67"
 NUS = TRANSPORTS["nus"]
 FRAMES = {action: bytes.fromhex(frame) for _, action, frame in VECTORS}
 CLARITY_FRAMES = {
     action: bytes.fromhex(frame) for _, action, frame, reachable in CLARITY_VECTORS if reachable
 }
+JEROME_FRAMES = {action: bytes.fromhex(frame) for _, action, frame in JEROME_VECTORS}
+APP_FRAMES = {BED: FRAMES, CLARITY: CLARITY_FRAMES, JEROME: JEROME_FRAMES}
 
 
 def selection(address: str = ADDRESS, *, bed_type: str = BED):
     return {
         CONF_ADDRESS: address,
         const.CONF_BED_TYPE: bed_type,
-        const.RIZE_IFLEX_RECEIVER_KEYS[bed_type]: address,
+        const.IFLEX_RECEIVER_KEYS[bed_type]: address,
         const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS,
     }
 
@@ -134,6 +157,7 @@ def test_packet_name_offers_a_choice_without_auto_selecting_rize():
     assert result.confidence < 0.8
     assert BED in result.ambiguous_types
     assert CLARITY not in result.ambiguous_types
+    assert JEROME not in result.ambiguous_types
     legacy = detect_bed_type_detailed(packet(name=b"iflex"))
     assert BED not in (legacy.ambiguous_types or ())
 
@@ -151,7 +175,7 @@ def test_packet_name_offers_a_choice_without_auto_selecting_rize():
         "wrong_address",
     ],
 )
-@pytest.mark.parametrize("bed_type", (BED, CLARITY))
+@pytest.mark.parametrize("bed_type", IFLEX_APPS)
 def test_rejects_unqualified_advertisement(hass, case, bed_type):
     info = packet()
     if case == "stale":
@@ -181,7 +205,7 @@ def test_rejects_unqualified_advertisement(hass, case, bed_type):
 @pytest.mark.parametrize(
     "case", ["missing", "wrong_service", "not_writable", "duplicate", "wrong_address"]
 )
-@pytest.mark.parametrize("bed_type", (BED, CLARITY))
+@pytest.mark.parametrize("bed_type", IFLEX_APPS)
 def test_write_role_must_be_unique_on_the_selected_address(case, bed_type):
     client = receiver(properties=("read",) if case == "not_writable" else ("write",))
     service = client.services.get_service(NUS.service_uuid)
@@ -213,7 +237,7 @@ async def test_factory_cannot_use_another_receivers_confirmation(hass):
     assert not supports_single_address_pairing(BED)
 
 
-@pytest.mark.parametrize("bed_type", (BED, CLARITY))
+@pytest.mark.parametrize("bed_type", IFLEX_APPS)
 @pytest.mark.parametrize("receiver_mode", ("writable", "read_only", "native_management"))
 async def test_manual_setup_requires_confirmation_and_a_read_only_probe(
     hass, enable_custom_integrations, receiver_mode, bed_type,
@@ -248,8 +272,9 @@ async def test_manual_setup_requires_confirmation_and_a_read_only_probe(
         result = await manager.async_init(const.DOMAIN, context={"source": SOURCE_USER})
         flow_id = result["flow_id"]
         await manager.async_configure(flow_id, {CONF_ADDRESS: "select_by_app"})
-        app = "Rize Contempo III" if bed_type == BED else "Rize Clarity II"
-        result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: f"{app} app (iFlex)"})
+        result = await manager.async_configure(
+            flow_id, {const.CONF_BED_TYPE: BED_TYPE_DISPLAY_NAMES[bed_type]},
+        )
         assert result["step_id"] == "manual_entry"
         result = await manager.async_configure(flow_id, {CONF_ADDRESS: ADDRESS})
         assert result["step_id"] == "finish_settings"
@@ -270,7 +295,7 @@ async def test_manual_setup_requires_confirmation_and_a_read_only_probe(
             assert result["step_id"] == "verify_connection"
             result = await manager.async_configure(flow_id, {})
             assert result["type"] is FlowResultType.CREATE_ENTRY
-            assert result["data"][const.RIZE_IFLEX_RECEIVER_KEYS[bed_type]] == ADDRESS
+            assert result["data"][const.IFLEX_RECEIVER_KEYS[bed_type]] == ADDRESS
         else:
             assert result["step_id"] == f"retry_{bed_type}_receiver"
             reason = result["description_placeholders"]["capabilities"]
@@ -284,7 +309,7 @@ async def test_manual_setup_requires_confirmation_and_a_read_only_probe(
             }
 
 
-@pytest.fixture(params=(BED, CLARITY))
+@pytest.fixture(params=IFLEX_APPS)
 def rize_runtime(
     request, hass, monkeypatch, mock_coordinator_connected, mock_establish_connection,
     mock_async_ble_device_from_address,
@@ -308,9 +333,9 @@ async def test_runtime_controls_and_graceful_close(rize_runtime):
     coordinator, client = rize_runtime
     assert await coordinator.async_connect()
     ctrl = coordinator.controller
+    assert ctrl is not None
     clarity = coordinator.bed_type == CLARITY
-    assert isinstance(ctrl, RizeClarityIIController if clarity else RizeContempoIIIController)
-    frames = CLARITY_FRAMES if clarity else FRAMES
+    frames = APP_FRAMES[coordinator.bed_type]
     assert written(client) == [frames["activate"]]
     assert not _light_entities_for(coordinator.hass, coordinator)
     assert not ctrl.memory_slot_count
@@ -323,6 +348,12 @@ async def test_runtime_controls_and_graceful_close(rize_runtime):
     specs = {
         spec.key.removeprefix(coordinator.bed_type + "_"): spec for spec in ctrl.controller_button_specs
     }
+    button_ids = {
+        button.unique_id for button in _button_entities_for(coordinator.hass, coordinator)
+    }
+    jerome = coordinator.bed_type == JEROME
+    assert "massage_on" not in specs
+    assert (coordinator.entity_unique_id("massage_all_off") in button_ids) is not jerome
     for action in ("save_zero_g", "save_incline", "save_lounge"):
         button = ControllerActionButton(coordinator, specs[action])
         assert specs[action].requires_confirmation and specs[action].hold is None
@@ -345,10 +376,25 @@ async def test_runtime_controls_and_graceful_close(rize_runtime):
     ):
         await ControllerActionButton(coordinator, specs[action]).async_press()
         expected.append(frames[action])
+    switches = _switch_entities_for(coordinator.hass, coordinator)
+    if jerome:
+        assert len(switches) == 1
+        massage = switches[0]
+        assert isinstance(massage, AdjustableBedControllerSwitch)
+        assert massage.assumed_state and massage.is_on is None
+        assert written(client) == expected
+        await massage.async_turn_on()
+        expected.append(frames["massage_on"])
+        assert massage.is_on is True
+        await massage.async_turn_off()
+        expected.append(frames["massage_off"])
+        assert massage.is_on is False
+    else:
+        assert not switches
     for method, action in (
         ("massage_intensity_up", "massage_up"),
         ("massage_intensity_down", "massage_down"),
-        ("massage_off", "massage_off"),
+        *((("massage_off", "massage_off"),) if not jerome else ()),
         ("lights_toggle", "light_toggle"),
     ):
         await coordinator.async_execute_controller_command(lambda c, m=method: getattr(c, m)())
@@ -369,12 +415,12 @@ async def test_runtime_controls_and_graceful_close(rize_runtime):
 @pytest.mark.parametrize("end", ["expire", "stop"])
 @pytest.mark.parametrize(
     ("bed_type", "control"),
-    [(bed_type, control) for bed_type in (BED, CLARITY) for control in (
+    [(bed_type, control) for bed_type in IFLEX_APPS for control in (
         "head_up", "head_down", "feet_up", "feet_down", "massage_up_held", "massage_down_held",
-    )] + [(BED, "lumbar_up"), (BED, "lumbar_down")],
+    )] + [(bed_type, control) for bed_type in (BED, JEROME) for control in ("lumbar_up", "lumbar_down")],
 )
 async def test_hold_cadence_and_packet_free_release(end, bed_type, control):
-    frames = CLARITY_FRAMES if bed_type == CLARITY else FRAMES
+    frames = APP_FRAMES[bed_type]
     wire = await leased_hold(
         bed_type, lambda c: c.hold_control(control, 350), end_after_s=0.65, end=end,
     )
@@ -416,7 +462,7 @@ async def test_stalled_hold_paces_from_the_last_dispatch(rize_runtime):
     coordinator, client = rize_runtime
     assert await coordinator.async_connect()
     controller = coordinator.controller
-    assert isinstance(controller, (RizeContempoIIIController, RizeClarityIIController))
+    assert controller is not None
     sent = []
     try:
         with virtual_clock() as clock:
@@ -445,7 +491,7 @@ async def test_cancelled_busy_teardown_propagates_cancellation(rize_runtime, mon
     coordinator, client = rize_runtime
     assert await coordinator.async_connect()
     controller = coordinator.controller
-    assert isinstance(controller, (RizeContempoIIIController, RizeClarityIIController))
+    assert controller is not None
     characteristic = select_write_role(client, ADDRESS)
     characteristic.obj = ("/org/bluez/hci0/dev_11_22_33_44_55_66/service0001/char0002",)
     started, reply = asyncio.Event(), asyncio.Event()
@@ -587,7 +633,7 @@ async def test_bluez_busy_retry_checks_ownership_and_deadlines(rize_runtime, end
 
 
 @pytest.mark.parametrize("right_qualified", [True, False])
-@pytest.mark.parametrize("bed_type", (BED, CLARITY))
+@pytest.mark.parametrize("bed_type", IFLEX_APPS)
 async def test_two_link_group_qualifies_each_side_before_moving(
     hass,
     monkeypatch,
@@ -609,10 +655,6 @@ async def test_two_link_group_qualifies_each_side_before_moving(
     mock_establish_connection.side_effect = lambda _cls, device, *_a, **_kw: addresses[
         device.address
     ]
-    from bleak.backends.device import BLEDevice
-
-    from custom_components.adjustable_bed.adapter import AdapterSelectionResult
-
     monkeypatch.setattr(
         "custom_components.adjustable_bed.coordinator_connection.select_adapter",
         AsyncMock(
@@ -637,9 +679,9 @@ async def test_two_link_group_qualifies_each_side_before_moving(
         child._max_retries = 1
         await child.async_prime_offline_controller()
     try:
+        combined = _combined_button_entities_for(pair, list(children.values()))
         motors = [
-            button for button in _combined_button_entities_for(pair, list(children.values()))
-            if isinstance(button, PairedBedCombinedMotorButton)
+            button for button in combined if isinstance(button, PairedBedCombinedMotorButton)
         ]
         assert motors
         for button in motors:
@@ -647,12 +689,29 @@ async def test_two_link_group_qualifies_each_side_before_moving(
             assert attributes["hold_release_button_key"] == "release_held_control"
             assert attributes["hold_start_delay_ms"] == 500
         await PairedBedGestureReleaseButton(pair).async_press()
+        _async_ensure_paired_device_registry(hass, entry, pair)
+        hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = pair
+        switches = []
+        await async_setup_switches(hass, entry, switches.extend)
         assert not written(left) and not written(right)
-        operation = pair.async_execute_controller_command(
-            lambda c: c.preset_flat(), side=const.SIDE_BOTH
-        )
+        by_side = {switch.extra_state_attributes["bed_side"]: switch for switch in switches}
+        if bed_type == JEROME:
+            assert len(switches) == 3
+            assert isinstance(by_side[const.SIDE_BOTH], PairedBedCombinedControllerSwitch)
+            assert all(switch.assumed_state and switch.is_on is None for switch in switches)
+            assert pair.entity_unique_id("massage_all_off_both") not in {
+                button.unique_id for button in combined
+            }
+        else:
+            assert not switches
+
+        async def flat():
+            await pair.async_execute_controller_command(
+                lambda c: c.preset_flat(), side=const.SIDE_BOTH
+            )
+
         if right_qualified:
-            await operation
+            await flat()
             assert written(left) == written(right) == [FRAMES["activate"], FRAMES["flat"]]
             token = CONTROLLER_GESTURE_RELEASE.set(True)
             try:
@@ -660,13 +719,126 @@ async def test_two_link_group_qualifies_each_side_before_moving(
             finally:
                 CONTROLLER_GESTURE_RELEASE.reset(token)
             assert written(left) == written(right) == [FRAMES["activate"], FRAMES["flat"]]
+            if bed_type == JEROME:
+                both_switch = by_side[const.SIDE_BOTH]
+                left_switch = by_side[const.SIDE_LEFT]
+                right_switch = by_side[const.SIDE_RIGHT]
+                await both_switch.async_turn_on()
+                on_frames = [
+                    FRAMES["activate"], FRAMES["flat"], JEROME_FRAMES["massage_on"],
+                ]
+                assert written(left) == written(right) == on_frames
+                assert all(switch.is_on is True for switch in switches)
+                off = JEROME_FRAMES["massage_off"]
+                await left_switch.async_turn_off()
+                assert written(left) == [*on_frames, off]
+                assert written(right) == on_frames
+                assert left_switch.is_on is False and right_switch.is_on is True
+                assert both_switch.is_on is None
+                await both_switch.async_turn_off()
+                assert written(left) == [*on_frames, off, off]
+                assert written(right) == [*on_frames, off]
+                assert all(switch.is_on is False for switch in switches)
         else:
             with pytest.raises(PairedSideError):
-                await operation
+                if bed_type == JEROME:
+                    await by_side[const.SIDE_BOTH].async_turn_on()
+                else:
+                    await flat()
             assert set(written(left)) <= {FRAMES["activate"], FRAMES["teardown"]}
             assert not written(right)
+            assert all(switch.is_on is None for switch in switches)
     finally:
         await pair.async_shutdown()
+
+
+async def test_jerome_paired_massage_lost_completion_is_unknown(
+    hass, enable_custom_integrations, monkeypatch, mock_coordinator_connected,
+    mock_establish_connection,
+):
+    left, initial_right, right = receiver(), receiver(RIGHT), receiver(RIGHT)
+    clients = {ADDRESS: left, RIGHT: initial_right}
+    callbacks = {}
+
+    def connect(_cls, device, *_args, disconnected_callback, **_kwargs):
+        callbacks[device.address] = disconnected_callback
+        return clients[device.address]
+
+    mock_establish_connection.side_effect = connect
+    monkeypatch.setattr(
+        bluetooth, "async_last_service_info", lambda _hass, address, **_kw: packet(address),
+    )
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.coordinator_connection.select_adapter",
+        AsyncMock(side_effect=lambda _hass, address, *_a, **_kw: AdapterSelectionResult(
+            device=BLEDevice(address, "iFlex", {}), source="hci0", rssi=-55,
+            connectable=True, available_sources=["hci0"],
+        )),
+    )
+    data = build_pair_entry_data(
+        selection(bed_type=JEROME), selection(RIGHT, bed_type=JEROME), name="Pair",
+    )
+    entry = MockConfigEntry(domain=const.DOMAIN, data=data, version=5, minor_version=11)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    registry = er.async_get(hass)
+    key = "controller_switch_jerome_c3_massage"
+    both_id = registry.async_get_entity_id("switch", const.DOMAIN, pair.entity_unique_id(f"{key}_both"))
+    left_id, right_id = (
+        registry.async_get_entity_id("switch", const.DOMAIN, child.entity_unique_id(key))
+        for child in pair.children.values()
+    )
+    assert both_id and left_id and right_id
+    try:
+        await hass.services.async_call("switch", "turn_off", {"entity_id": both_id}, blocking=True)
+        assert [hass.states.get(eid).state for eid in (left_id, right_id, both_id)] == ["off"] * 3
+        assert written(left) == written(initial_right) == [
+            JEROME_FRAMES["activate"], JEROME_FRAMES["massage_off"],
+        ]
+
+        right_child = pair.children[const.SIDE_RIGHT]
+        clients[RIGHT] = right
+        assert await right_child.async_disconnect(reason="idle_timeout")
+        assert hass.states.get(both_id).state == "off"
+        assert await right_child.async_ensure_connected()
+        assert written(right) == [JEROME_FRAMES["activate"]]
+        assert hass.states.get(both_id).state == "off"
+
+        replacement = clients[RIGHT] = receiver(RIGHT)
+        connections = mock_establish_connection.await_count
+        right_dropped = asyncio.Event()
+        on = JEROME_FRAMES["massage_on"]
+
+        async def fail_left(_characteristic, frame, **_kwargs):
+            assert frame == on
+            await right_dropped.wait()
+            raise BleakError("left write failed")
+
+        async def drop_right(_characteristic, frame, **_kwargs):
+            assert frame == on
+            right.is_connected = False
+            callbacks[RIGHT](right)
+            right_dropped.set()
+
+        for client in (left, right):
+            client.write_gatt_char.reset_mock()
+        left.write_gatt_char.side_effect = fail_left
+        right.write_gatt_char.side_effect = drop_right
+        with pytest.raises(PairedSideError):
+            await hass.services.async_call("switch", "turn_on", {"entity_id": both_id}, blocking=True)
+        assert written(left) == written(right) == [on]
+        assert mock_establish_connection.await_count == connections
+        replacement.write_gatt_char.assert_not_awaited()
+        assert hass.states.get(left_id).state == "off"
+        assert hass.states.get(right_id).state == "unknown"
+        assert hass.states.get(both_id).state == "unknown"
+    finally:
+        for client in (left, right):
+            client.write_gatt_char.side_effect = None
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_shared_movement_actions_use_native_hold_frames(rize_runtime, monkeypatch):

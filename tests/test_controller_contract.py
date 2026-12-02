@@ -237,8 +237,8 @@ async def _create_controller_for_bed_type(
     """Create a controller through the factory for a bed type and optional variant."""
     coordinator = _FactoryCoordinator()
     client = _make_connected_client()
-    if bed_type in const.RIZE_IFLEX_RECEIVER_KEYS:
-        coordinator.entry.data[const.RIZE_IFLEX_RECEIVER_KEYS[bed_type]] = coordinator.address
+    if bed_type in const.IFLEX_RECEIVER_KEYS:
+        coordinator.entry.data[const.IFLEX_RECEIVER_KEYS[bed_type]] = coordinator.address
     if bed_type == const.BED_TYPE_HASTENS:
         coordinator.entry.data[const.CONF_HASTENS_RECEIVER_ADDRESS] = coordinator.address
         variant = variant or "HE150"
