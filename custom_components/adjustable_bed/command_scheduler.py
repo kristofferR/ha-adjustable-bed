@@ -633,6 +633,8 @@ class CommandContext:
     # lane. The immediately admitted replacement can use this acknowledgement
     # to avoid sending a duplicate STOP after it acquires the lane.
     preempted_contexts: tuple[CommandContext, ...] = ()
+    # An admitted hold owns release even if cancellation prevents its first write.
+    hold_owns_release: bool = False
     cleanup_stop_sent: bool = False
     hold_cleanup_error: Exception | None = field(default=None, repr=False)
     # A submitted linked frame can bind abort cleanup to its actual wire session.

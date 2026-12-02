@@ -75,6 +75,7 @@ from .const import (
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
+    BED_TYPE_GARDAFLEX,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
@@ -434,6 +435,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_VIBRADORM: _ControllerSpec("vibradorm.controller", "VibradormController"),
     BED_TYPE_ELECTROBED: _ControllerSpec("electrobed", "ElectrobedController"),
     BED_TYPE_SOFLIER: _ControllerSpec("keeson.soflier", "SoflierController"),
+    BED_TYPE_GARDAFLEX: _ControllerSpec("keeson.gardaflex", "GardaflexController"),
 }
 
 

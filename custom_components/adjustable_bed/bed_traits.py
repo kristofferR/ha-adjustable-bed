@@ -63,6 +63,7 @@ from .const import (
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
+    BED_TYPE_GARDAFLEX,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
@@ -388,6 +389,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_JUNASLEEP: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, cancellation_only_stop=True),
     BED_TYPE_MOVITA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     BED_TYPE_SOFLIER: replace(
+        _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False, single_command_target=True,
+    ),
+    BED_TYPE_GARDAFLEX: replace(
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, single_command_target=True,
     ),
