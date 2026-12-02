@@ -51,7 +51,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Jiecang](beds/jiecang.md) | Jiecang remotes, Beyosa, Comfort Motion, the Dream apps and the LOGICDATA apps | Shared |
 | [JMC400](beds/jmc.md) | Jensen JMC400 beds, from the Jensen and Svane Remote apps | Shared |
 | [Kaidi](beds/kaidi.md) | Rize Beds, Rize Seat, Floyd Home, ISleep, KomfyD and ComfyDS | Shared |
-| [Keeson](beds/keeson.md) | KONFURT, Keeson remotes, Ergomotion, Serta, Tempur, Purple, Sino, the ORE apps, Ortho Falcon, Ortho Titan, Ergomotion 4.0, OrmatekTechnoSmart, Somos, Yamada and other Keeson-based apps | Shared |
+| [Keeson](beds/keeson.md) | KONFURT, Keeson remotes, Ergomotion, Serta, Tempur, Purple, Sino, the ORE apps, Ortho Falcon, Ortho Titan, Ergomotion 4.0, Sherwood Bedding, OrmatekTechnoSmart, Somos, Yamada and other Keeson-based apps | Shared |
 | [Flexispot](beds/flexispot.md) | Flexispot app and EB632, EB703, EB704 and EB803 models | |
 | [Langjue](beds/langjue.md) | The Comfort Smart Bed app | |
 | [Leggett & Platt](beds/leggett-platt.md) | LP Control, LP Comfort Connect and the L&P remotes | |
@@ -69,8 +69,8 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [BERUN](beds/berun.md) | BERUN versions 6–9 | Shared |
 | [Nerum](beds/nerum.md) | The Nerum app | |
 | [OCTO Smart Control](beds/octo.md) | OCTO receivers, the RTV TV lift, Octo Remote Star2 and Cosyworld Smart Control | |
-| [Nectar, Mattress Firm 900 and Sealy (Okin)](beds/okin-5a.md) | Nectar, Mattress Firm 900 / iFlex, Sealy Posturematic (the CB35 receiver and the Sealy Posturematic app), DewertOkin ELEVATE, Rize Contempo III and Rize Clarity II | Shared |
-| [Okin and DewertOkin](beds/okin-nframe.md) | DANDY HOME, HILDING ANDERS, Easy Rest ER-800, RÖWA Fernbedienung, Okimat, DewertOkin, Okin CST and DOT, Leggett & Platt Okin, Customatic, Jordan's, SIMMONS, Simmons Blue, SleepEase, StarCode AdjustableM5X4, Shuda, Okin 64-Bit, eShine E2000 to E5000, Superior sleep, Leva Bed Remote and other Okin apps | Shared |
+| [Nectar, Mattress Firm 900 and Sealy (Okin)](beds/okin-5a.md) | Nectar, Mattress Firm 900 / iFlex, Sealy Posturematic (the CB35 receiver and the Sealy Posturematic app), DewertOkin ELEVATE, Rize Contempo III, Rize Clarity II and Jerome's C3 | Shared |
+| [Okin and DewertOkin](beds/okin-nframe.md) | DANDY HOME, HILDING ANDERS, Easy Rest ER-800, swissflex, rummel remote, RÖWA Fernbedienung, Okimat, DewertOkin, Okin CST and DOT, Leggett & Platt Okin, Customatic, Jordan's, SIMMONS, Simmons Blue, SleepEase, StarCode AdjustableM5X4, Shuda, Okin 64-Bit, eShine E2000 to E5000, Superior sleep, Leva Bed Remote and other Okin apps | Shared |
 | [Okin SoundWave and Symphony](beds/okin-soundwave.md) | Symphony Sleep Sense and the SoundWave pages | Shared |
 | [OKIN Smart Sleep](beds/smart-sleep.md) | The OKIN Smart Sleep app | |
 | [Paramount](beds/paramount.md) | The Paramount bed operation app | |
@@ -85,6 +85,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [RUF and related apps](beds/ruf-richmat-apps.md) | RUF Betten, W.Silver Products, AMERICANSTAR, Bailey's Bed Control and TX | |
 | [Sleep Assist](beds/sleep-assistant.md) | The original Sleep Assist app, ErgoSportive and Softide | |
 | [Sleep Assist Pro](beds/sleep-assist-pro.md) | The Sleep Assist Pro app and its five Bluetooth routes | |
+| [SHUS](beds/shus.md) | The SHUS Android app and its mattress comfort layouts | |
 | [Sleep Number](beds/sleep_number.md) | Sleep Number Fuzion and BAM/MCR bases ([commands](beds/sleep-number-services.md)) | |
 | [SleepSpa S9000AI](beds/sleepstar.md) | The SleepSpa S9000AI | |
 | [Sleeptracker](beds/sleeptracker.md) | The Tempur Sleeptracker-AI processor | |

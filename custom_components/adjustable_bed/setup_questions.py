@@ -99,6 +99,7 @@ from .const import (
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_JENSEN,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
+    BED_TYPE_JEROME_C3,
     BED_TYPE_JIECANG_APP,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
@@ -154,7 +155,9 @@ from .const import (
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SERENITY,
+    BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
+    BED_TYPE_SHUS,
     BED_TYPE_SILVERMOTION,
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
@@ -254,6 +257,7 @@ from .const import (
     CONF_RICHMAT_REMOTE,
     CONF_RMCONTROL_PRODUCT,
     CONF_RMCONTROL_SIDE,
+    CONF_SHERWOOD_CONFIRMED_ADDRESS,
     CONF_SLEEPTRACKER_PROCESSOR_TYPE,
     CONF_SLEEPTRACKER_RESTRICTED,
     CONF_SLEEPTRACKER_SNAPSHOT_SIDE,
@@ -332,7 +336,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons
+from .profiles import emons, okin_gateway_apps
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -455,6 +459,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "ergo_wellness": GENERIC_FIELDS,
     BED_TYPE_SOFLIER: GENERIC_FIELDS,
     BED_TYPE_GARDAFLEX: GENERIC_FIELDS,
+    BED_TYPE_SHERWOOD: GENERIC_FIELDS,
     BED_TYPE_SMARTREST: GENERIC_FIELDS,
     "hush_sleep_mm": GENERIC_FIELDS,
     "hush_sleep_sxb": GENERIC_FIELDS,
@@ -2841,6 +2846,12 @@ def _onlysnore_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return {model: model for model in MODELS}
 
 
+def _shus_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.shus import LAYOUTS
+
+    return dict(LAYOUTS)
+
+
 def _onlysnore_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -3462,6 +3473,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         questions=(Question(CONF_PRODUCT_TYPE, _onlysnore_models, "unKnow", searchable=True),),
         seed=_onlysnore_seed,
+    ),
+    BED_TYPE_SHUS: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,  # Compatibility field; SHUS exposes no lift motors.
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+            CONF_PROTOCOL_VARIANT: "auto",
+        },
+        questions=(Question(CONF_PRODUCT_TYPE, _shus_layouts),),
+        imports=("profiles.shus",),
     ),
     "smart_sleep": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
@@ -4096,6 +4119,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_GARDAFLEX: _address_qualified_keeson(
         BED_TYPE_GARDAFLEX, CONF_GARDAFLEX_CONFIRMED_ADDRESS,
+    ),
+    BED_TYPE_SHERWOOD: _address_qualified_keeson(
+        BED_TYPE_SHERWOOD, CONF_SHERWOOD_CONFIRMED_ADDRESS,
     ),
     BED_TYPE_SMARTREST: _address_qualified_keeson(
         BED_TYPE_SMARTREST, CONF_SMARTREST_CONFIRMED_ADDRESS,
@@ -4760,7 +4786,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 90,
         },
     ),
-    BED_TYPE_RIZE_CONTEMPO_III: SetupProfile(
+    **dict.fromkeys((BED_TYPE_RIZE_CONTEMPO_III, BED_TYPE_JEROME_C3), SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 3,
             CONF_HAS_MASSAGE: True,
@@ -4768,7 +4794,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
-    ),
+    )),
     BED_TYPE_RIZE_CLARITY_II: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
@@ -4894,6 +4920,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda data: {CONF_MOTOR_COUNT: 2 if data.get(CONF_PROTOCOL_VARIANT) == "m2" else 3},
         validate=_emons_errors,
     ),
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: SET_BY_PROFILE,
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: okin_gateway_apps.REFRESH_MS,
+            },
+            questions=(Question(CONF_PROTOCOL_VARIANT, okin_gateway_apps.LAYOUT_CHOICES[bed_type]),),
+            derive=lambda data, layouts=app.layouts: {
+                CONF_MOTOR_COUNT: len(layout.motors)
+            } if (layout := layouts.get(data.get(CONF_PROTOCOL_VARIANT))) is not None else {},
+        )
+        for bed_type, app in okin_gateway_apps.PROFILES.items()
+    },
     BED_TYPE_HASTENS: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
         questions=(Question(CONF_PROTOCOL_VARIANT, HASTENS_LAYOUTS),),

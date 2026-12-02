@@ -414,6 +414,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | GhostBed app | `ghostbed` | 5 | 200 ms |
 | iFit app (manual selection) | `ifit` | 10 | 220 ms |
 | Jensen Adjustable Sleep app, JMC400 bed | `jensen` | 4 | 300 ms |
+| Jerome's C3 app (iFlex) | `jerome_c3` | 3 | 200 ms |
 | JobsAI智能助眠床 / Jobs AI app | `jobs` | 10 | 200 ms |
 | JunaSleep app | `junasleep` | 10 | 300 ms |
 | King Koil (SUTA) app | `suta_king_koil` | 1 | 150 ms |
@@ -442,8 +443,10 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Rize Clarity II app (iFlex) | `rize_clarity_ii` | 3 | 200 ms |
 | Rize Contempo III app (iFlex) | `rize_contempo_iii` | 3 | 200 ms |
 | Rize Home app | `rize_home` | 3 | 200 ms |
+| rummel remote | `rummel_remote` | 4 | 90 ms |
 | RÖWA Fernbedienung | `roewa` | 10 | 80 ms |
 | RÖWA remote 1.0 (legacy) | `roewa_legacy` | 1 | 90 ms |
+| Sherwood Bedding app | `sherwood` | 1 | 100 ms |
 | Shuda app | `shuda` | 5 | 200 ms |
 | SIMMONS app | `simmons` | 4 | 300 ms |
 | Simmons Blue app | `simmons_blue` | 5 | 200 ms |
@@ -455,6 +458,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Somos / SomosBeds app | `somos` | 10 | 300 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |
 | Sven & Son (Classic, Harmony, Bliss, Platinum) | `sven` | 1 | 50 ms |
+| swissflex | `swissflex` | 4 | 90 ms |
 | Symphony Sleep app | `symphony_sleep` | 4 | 300 ms |
 | Ultramatic Smart Bed app | `ultramatic_smart_bed` | 4 | 300 ms |
 | V-MAT Basic app | `vmatbasic` | 34 | 30 ms |
@@ -658,6 +662,7 @@ beds, Reconfigure that bed, then combine them again.
 | Instant Comfort | [Choose the air-unit or base route and pressure layout or base model](beds/personal-comfort.md#instant-comfort). |
 | HJBed | [The exact app product](beds/richmat.md#hjbed). |
 | Jensen / Svane | Answer the [Jensen / Svane question](beds/jensen.md#home-assistant-setup) with your app and bed: the Jensen Adjustable Sleep app with a [JMC400](beds/jensen.md) bed (then its PIN) or a [LinOn](beds/jensen.md#linon) bed, or the [Svane Remote](beds/svane.md) app with a Svane Bed or a JMC400 bed. Change an existing bed's app or bed with **Reconfigure**. |
+| [Jerome's C3](beds/okin-5a.md#jerome-c3) | Choose the iFlex app manually and confirm the Bluetooth address you control with it. Setup checks the live receiver. |
 | Jiecang | [App profiles](beds/jiecang.md#choosing-a-profile): choose the app ([ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask), [Dream Motion](beds/jiecang.md#dream-motion-dreamotion), [Dream Motion HD](beds/jiecang.md#dream-motion-hd) or [Comfort Motion](beds/jiecang.md#comfort-motion-app)), then layout and local light/massage presence, with the transport under **Advanced**. Comfort Motion supports three layouts. The [profile tables](beds/jiecang.md#choosing-a-profile) list each app's layouts and connections. |
 | Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one standard two-motor, non-split bed. Enter the confirmed stock-app address and select its receiver service. |
 | Kaidi | [ISleep](beds/kaidi.md#isleep): product, room number and actuator number. [Floyd Home](beds/kaidi.md#floyd-home): product 139. |

@@ -26,6 +26,7 @@ from custom_components.adjustable_bed.profiles import (
     leva,
     mattresspoint,
     minamoto,
+    okin_gateway_apps,
     rize_home,
     shuda,
     simmons_blue,
@@ -1133,6 +1134,55 @@ def render_dandy_home() -> str:
     )
 
 
+def _render_gateway_app(app: okin_gateway_apps.GatewayApp) -> str:
+    p = okin_gateway_apps
+    layouts = [
+        (
+            selector, layout.label, ", ".join(layout.motors).replace("feet", "foot").capitalize(),
+            str(layout.slots), *(_hex(okin_codec.gateway_frame(word)) for word in layout.combined),
+        )
+        for selector, layout in app.layouts.items()
+    ]
+    frames = [
+        (f"{'Foot' if axis == 'feet' else axis.capitalize()} {direction}", _hex(okin_codec.gateway_frame(word)))
+        for axis, keys in app.motion_keys.items()
+        for direction, word in zip(("up", "down"), keys, strict=True)
+    ]
+    frames.extend(
+        (f"Recall and save phase for memory {slot}", _hex(okin_codec.gateway_frame(word)))
+        for slot, word in enumerate(app.memory_keys, 1)
+    )
+    frames.extend((
+        ("Arm memory save", _hex(okin_codec.gateway_frame(p.ARM_MASK))),
+        ("Release / STOP", _hex(okin_codec.gateway_frame(0))),
+    ))
+    roles = [("Command", p.WRITE_UUID), ("Feedback", p.FEEDBACK_UUID)]
+    timing = [
+        ("Hold and recall refresh", f"{p.REFRESH_MS} ms"),
+        ("Release after submitted hold", f"Immediate neutral, then {p.RELEASE_TICKS} neutral attempts, first due immediately and the rest {p.REFRESH_MS} ms apart"),
+        ("Confirmed memory save", f"{p.ARM_TICKS} arm attempts, then {p.SAVE_TICKS} selected slot attempts, at {p.REFRESH_MS} ms intervals"),
+    ]
+    feedback = [
+        (_hex(signature), role.replace("_", " ").capitalize(), appearance)
+        for signature, (role, appearance) in app.feedback.items()
+    ]
+    return _block(
+        _table(("Selector", "Layout", "Individual sections", "Memory slots", "Combined up", "Combined down"), layouts),
+        _table(("Control", "Gateway frame"), frames),
+        _table(("Role", "Characteristic"), roles),
+        _table(("Operation", "Nominal timing"), timing),
+        _table(("Feedback slice", "App indicator", "Appearance"), feedback),
+    )
+
+
+def render_swissflex() -> str:
+    return _render_gateway_app(okin_gateway_apps.SWISSFLEX)
+
+
+def render_rummel_remote() -> str:
+    return _render_gateway_app(okin_gateway_apps.RUMMEL_REMOTE)
+
+
 def render_hastens() -> str:
     from custom_components.adjustable_bed.beds.hastens import INFO_SERVICE, MODEL_UUID
     from custom_components.adjustable_bed.execution import HOLD_CEILING_MS
@@ -1243,6 +1293,8 @@ BLOCKS: list[Block] = [
     (GUIDE, "calma-controls", render_calma),
     (GUIDE, "hastens-controls", render_hastens),
     (GUIDE, "hilding-anders-controls", render_hilding_anders),
+    (GUIDE, "swissflex-controls", render_swissflex),
+    (GUIDE, "rummel-remote-controls", render_rummel_remote),
     (GUIDE, "froli-remote-controls", lambda: render_legacy_remote("froli_remote")),
     (GUIDE, "roewa-legacy-controls", lambda: render_legacy_remote("roewa_legacy")),
     (GUIDE, "easy-rest-controls", render_easy_rest),

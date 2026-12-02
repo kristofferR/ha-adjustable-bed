@@ -70,6 +70,7 @@ from custom_components.adjustable_bed.const import (
     CONF_LP_LEGACY_WRITE_UUID,
     CONF_MOTOR_COUNT,
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
+    CONF_OKIN_GATEWAY_RECEIVER,
     CONF_PAIR_CHILDREN,
     CONF_PAIR_ID,
     CONF_PAIR_MEMBER_ADDRESSES,
@@ -87,6 +88,7 @@ from custom_components.adjustable_bed.const import (
     CONNECTION_MODE_IDLE,
     DOMAIN,
     ESHINE_OKIN_PROFILES,
+    IFLEX_RECEIVER_KEYS,
     KAIDI_VARIANT_SEAT_1,
     KAIDI_VARIANT_SEAT_1_2,
     LEGGETT_VARIANT_GEN2,
@@ -95,6 +97,7 @@ from custom_components.adjustable_bed.const import (
     LINAK_VARIANT_PERFORMANCE,
     OCTO_VARIANT_STAR2,
     OFFLINE_CAPABILITY_SAFE_BED_TYPES,
+    OKIN_GATEWAY_APP_TYPES,
     PAIR_CONNECTION_MODE_AUTO,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
@@ -102,7 +105,6 @@ from custom_components.adjustable_bed.const import (
     PAIR_MODE_SINGLE_ADDRESS,
     PAIR_SIDES,
     QPLUS_VARIANT_BOTH,
-    RIZE_IFLEX_RECEIVER_KEYS,
     SIDE_BOTH,
     SIDE_LEFT,
     SIDE_RIGHT,
@@ -4629,8 +4631,19 @@ class TestOfflineSafeBedTypes:
                 child[CONF_BLE_DEVICE_NAME] = (
                     "QMS4-left" if child[CONF_SIDE] == SIDE_LEFT else "SealyMF-right"
                 )
-            elif bed_type in RIZE_IFLEX_RECEIVER_KEYS:
-                child[RIZE_IFLEX_RECEIVER_KEYS[bed_type]] = child[CONF_ADDRESS]
+            elif bed_type in OKIN_GATEWAY_APP_TYPES:
+                from custom_components.adjustable_bed.profiles.okin_gateway_apps import (
+                    PROFILES,
+                    receiver_confirmation,
+                )
+
+                variant = next(iter(PROFILES[bed_type].layouts))
+                child[CONF_PROTOCOL_VARIANT] = variant
+                child[CONF_OKIN_GATEWAY_RECEIVER] = receiver_confirmation(
+                    bed_type, variant, child[CONF_ADDRESS],
+                )
+            elif bed_type in IFLEX_RECEIVER_KEYS:
+                child[IFLEX_RECEIVER_KEYS[bed_type]] = child[CONF_ADDRESS]
             elif bed_type == "truemotion":
                 child[CONF_BLE_DEVICE_NAME] = (
                     "SUTA-B604-left" if child[CONF_SIDE] == SIDE_LEFT else "SUTA-B202D-right"

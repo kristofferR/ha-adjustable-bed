@@ -70,6 +70,7 @@ from .const import (
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
+    BED_TYPE_JEROME_C3,
     BED_TYPE_JIECANG_APP,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
@@ -124,6 +125,7 @@ from .const import (
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_ROEWA_LEGACY,
     BED_TYPE_SHUDA,
+    BED_TYPE_SHUS,
     BED_TYPE_SILVERMOTION,
     BED_TYPE_SIMMONS,
     BED_TYPE_SIMMONS_BLUE,
@@ -155,6 +157,7 @@ from .const import (
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_HASTENS_RECEIVER_ADDRESS,
+    CONF_JEROME_C3_RECEIVER,
     CONF_JIECANG_APP_PROFILE,
     CONF_KAIDI_PRODUCT_ID,
     CONF_KAIDI_ROOM_ID,
@@ -164,6 +167,7 @@ from .const import (
     CONF_MOTOR_COUNT,
     CONF_MOTOR_PULSE_COUNT,
     CONF_MOTOR_PULSE_DELAY_MS,
+    CONF_OKIN_GATEWAY_RECEIVER,
     CONF_PAIRLINK_HOME_ID,
     CONF_PAIRLINK_HOST_SOURCE,
     CONF_PAIRLINK_PASSWORD_HEX,
@@ -194,6 +198,7 @@ from .const import (
     KEESON_VARIANT_SIMON_LI,
     LEGGETT_VARIANT_OKIN,
     OKIN_CST_VARIANT_NECTAR_MOVE,
+    OKIN_GATEWAY_APP_TYPES,
     RICHMAT_MH_BED_TYPES,
     SOLACE_VARIANT_FLEXIREST,
     SOLACE_VARIANT_SOPHIE,
@@ -242,6 +247,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_RIZE_CLARITY_II: SideProfile(
         "Rize Clarity II", frozenset({CONF_RIZE_CLARITY_II_RECEIVER}),
     ),
+    BED_TYPE_JEROME_C3: SideProfile("Jerome's C3", frozenset({CONF_JEROME_C3_RECEIVER})),
     "easyctrl": SideProfile("EasyCtrl"),
     "cheerssleep": SideProfile("CheersSleep"),
     "askona": SideProfile("Askona model", variant_owned=True),
@@ -264,6 +270,11 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_LEVA: SideProfile(
         "Leva Bed Remote", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True
     ),
+    **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, SideProfile(
+        "DewertOkin app layout",
+        frozenset({CONF_OKIN_GATEWAY_RECEIVER, CONF_MOTOR_COUNT}),
+        variant_owned=True,
+    )),
     BED_TYPE_HASTENS: SideProfile(
         "Hästens remote", frozenset({CONF_HASTENS_RECEIVER_ADDRESS}), variant_owned=True
     ),
@@ -451,6 +462,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_AMADA: SideProfile("Amada Smart"),
     BED_TYPE_N32_MOTION_BED: SideProfile("N32 Motion Bed"),
     BED_TYPE_SHUDA: SideProfile("Shuda"),
+    BED_TYPE_SHUS: SideProfile("SHUS"),
     BED_TYPE_RESIDENT: SideProfile("Resident Adjustable Base"),
     "mattresspoint": SideProfile("MattressPoint", variant_owned=True),
     "sleeptime": SideProfile("Sleeptime", variant_owned=True),

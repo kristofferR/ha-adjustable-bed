@@ -104,6 +104,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Sealy Posturematic | [Sealy Posturematic (CB35)](beds/okin-5a.md#sealy-posturematic-cb35), tested; the [Sealy Posturematic app](beds/okin-5a.md#sealy-posturematic-app) route is not yet tested |
 | SealyMF | [Solace](beds/ff_frame.md) |
 | Serta | [Keeson](beds/keeson.md) |
+| Sherwood Bedding app | [Keeson](beds/keeson.md#sherwood-bedding), select the app and address manually |
 | SILVERmotion | [LOGICDATA](beds/logicdata.md) |
 | Simmons | [Okin](beds/okin-nframe.md) |
 | SimplicityFrame | [LOGICDATA](beds/logicdata.md) |
