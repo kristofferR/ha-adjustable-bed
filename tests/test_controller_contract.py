@@ -187,6 +187,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "sn300"
     if bed_type == const.BED_TYPE_MLILY0:
         return "bedc"
+    if bed_type == const.BED_TYPE_MLILY_CLASSIC:
+        return "Y6RM"
     if bed_type == const.BED_TYPE_CASPER_BASE:
         return "casperpro"
     if bed_type == const.BED_TYPE_PURELY_SLEEP:

@@ -1,0 +1,342 @@
+{
+  "6BRM": {
+    "back.0": [
+      "P1-layout-001",
+      "P2-layout-002"
+    ],
+    "back.1": [
+      "P1-layout-003",
+      "P2-layout-004"
+    ],
+    "legs.0": [
+      "P1-layout-005",
+      "P2-layout-006"
+    ],
+    "legs.1": [
+      "P1-layout-007",
+      "P2-layout-008"
+    ],
+    "both.0": [
+      "P1-layout-009",
+      "P2-layout-010"
+    ],
+    "both.1": [
+      "P1-layout-011",
+      "P2-layout-012"
+    ]
+  },
+  "D1RM": {
+    "back.0": [
+      "P1-layout-001",
+      "P2-layout-025"
+    ],
+    "zero_g.recall": [
+      "P1-layout-019",
+      "P2-layout-021"
+    ],
+    "zero_g.save": [
+      "P1-layout-020",
+      "P2-layout-022"
+    ],
+    "legs.0": [
+      "P1-layout-005",
+      "P2-layout-028"
+    ],
+    "back.1": [
+      "P1-layout-003",
+      "P2-layout-029"
+    ],
+    "anti_snore.recall": [
+      "P1-layout-015",
+      "P2-layout-017"
+    ],
+    "anti_snore.save": [
+      "P1-layout-016",
+      "P2-layout-018"
+    ],
+    "legs.1": [
+      "P1-layout-007",
+      "P2-layout-032"
+    ],
+    "memories.0.recall": [
+      "P1-layout-039",
+      "P2-layout-041"
+    ],
+    "memories.0.save": [
+      "P1-layout-040",
+      "P2-layout-042"
+    ],
+    "memories.1.recall": [
+      "P1-layout-047",
+      "P2-layout-049"
+    ],
+    "memories.1.save": [
+      "P1-layout-048",
+      "P2-layout-050"
+    ],
+    "flat": [
+      "P1-layout-013",
+      "P2-layout-014"
+    ],
+    "massage_up.0": [
+      "P1-layout-037",
+      "P2-layout-038"
+    ],
+    "massage_off": [
+      "P1-layout-051",
+      "P2-layout-052"
+    ],
+    "massage_up.1": [
+      "P1-layout-043",
+      "P2-layout-044"
+    ],
+    "light": [
+      "P1-layout-023",
+      "P2-layout-024"
+    ]
+  },
+  "D9RM": {
+    "back.0": [
+      "P1-layout-001",
+      "P2-layout-025"
+    ],
+    "zero_g.recall": [
+      "P1-layout-019",
+      "P2-layout-021"
+    ],
+    "zero_g.save": [
+      "P1-layout-020",
+      "P2-layout-022"
+    ],
+    "legs.0": [
+      "P1-layout-005",
+      "P2-layout-028"
+    ],
+    "back.1": [
+      "P1-layout-003",
+      "P2-layout-029"
+    ],
+    "anti_snore.recall": [
+      "P1-layout-015",
+      "P2-layout-017"
+    ],
+    "anti_snore.save": [
+      "P1-layout-016",
+      "P2-layout-018"
+    ],
+    "legs.1": [
+      "P1-layout-007",
+      "P2-layout-032"
+    ],
+    "memories.0.recall": [
+      "P1-layout-039",
+      "P2-layout-041"
+    ],
+    "memories.0.save": [
+      "P1-layout-040",
+      "P2-layout-042"
+    ],
+    "memories.1.recall": [
+      "P1-layout-047",
+      "P2-layout-049"
+    ],
+    "memories.1.save": [
+      "P1-layout-048",
+      "P2-layout-050"
+    ],
+    "flat": [
+      "P1-layout-013",
+      "P2-layout-014"
+    ],
+    "massage_up.0": [
+      "P1-layout-037",
+      "P2-layout-038"
+    ],
+    "massage_off": [
+      "P1-layout-051",
+      "P2-layout-052"
+    ],
+    "massage_up.1": [
+      "P1-layout-043",
+      "P2-layout-044"
+    ],
+    "light": [
+      "P1-layout-023",
+      "P2-layout-024"
+    ]
+  },
+  "TWRM": {
+    "back.0": [
+      "P1-layout-001",
+      "P2-layout-002"
+    ],
+    "back.1": [
+      "P1-layout-003",
+      "P2-layout-004"
+    ],
+    "legs.0": [
+      "P1-layout-005",
+      "P2-layout-006"
+    ],
+    "legs.1": [
+      "P1-layout-007",
+      "P2-layout-008"
+    ],
+    "both.0": [
+      "P1-layout-009",
+      "P2-layout-010"
+    ],
+    "both.1": [
+      "P1-layout-011",
+      "P2-layout-012"
+    ],
+    "flat": [
+      "P1-layout-013",
+      "P2-layout-078"
+    ]
+  },
+  "MLRM": {
+    "memories.0.recall": [
+      "P1-layout-039",
+      "P2-layout-041"
+    ],
+    "memories.0.save": [
+      "P1-layout-040",
+      "P2-layout-042"
+    ],
+    "anti_snore.recall": [
+      "P1-layout-015",
+      "P2-layout-017"
+    ],
+    "anti_snore.save": [
+      "P1-layout-016",
+      "P2-layout-018"
+    ],
+    "zero_g.recall": [
+      "P1-layout-019",
+      "P2-layout-021"
+    ],
+    "zero_g.save": [
+      "P1-layout-020",
+      "P2-layout-022"
+    ],
+    "back.0": [
+      "P1-layout-001",
+      "P2-layout-025"
+    ],
+    "legs.0": [
+      "P1-layout-005",
+      "P2-layout-028"
+    ],
+    "back.1": [
+      "P1-layout-003",
+      "P2-layout-029"
+    ],
+    "flat": [
+      "P1-layout-013",
+      "P2-layout-014"
+    ],
+    "legs.1": [
+      "P1-layout-007",
+      "P2-layout-032"
+    ],
+    "massage_up.0": [
+      "P1-layout-037",
+      "P2-layout-038"
+    ],
+    "light": [
+      "P1-layout-023",
+      "P2-layout-024"
+    ],
+    "massage_up.1": [
+      "P1-layout-043",
+      "P2-layout-044"
+    ],
+    "massage_down.0": [
+      "P1-layout-114",
+      "P2-layout-115"
+    ],
+    "massage_down.1": [
+      "P1-layout-116",
+      "P2-layout-117"
+    ],
+    "massage_mode": [
+      "P1-layout-267",
+      "P2-layout-268"
+    ],
+    "massage_off": [
+      "P1-layout-153",
+      "P2-layout-155"
+    ]
+  },
+  "Y6RM": {
+    "anti_snore.recall": [
+      "P1-layout-015",
+      "P2-layout-017"
+    ],
+    "anti_snore.save": [
+      "P1-layout-016",
+      "P2-layout-018"
+    ],
+    "memories.0.recall": [
+      "P1-layout-039",
+      "P2-layout-041"
+    ],
+    "memories.0.save": [
+      "P1-layout-040",
+      "P2-layout-042"
+    ],
+    "zero_g.recall": [
+      "P1-layout-019",
+      "P2-layout-021"
+    ],
+    "zero_g.save": [
+      "P1-layout-020",
+      "P2-layout-022"
+    ],
+    "memories.1.recall": [
+      "P1-layout-047",
+      "P2-layout-049"
+    ],
+    "memories.1.save": [
+      "P1-layout-048",
+      "P2-layout-050"
+    ],
+    "back.0": [
+      "P1-layout-001",
+      "P2-layout-025"
+    ],
+    "legs.0": [
+      "P1-layout-005",
+      "P2-layout-028"
+    ],
+    "back.1": [
+      "P1-layout-003",
+      "P2-layout-029"
+    ],
+    "legs.1": [
+      "P1-layout-007",
+      "P2-layout-032"
+    ],
+    "flat": [
+      "P1-layout-013",
+      "P2-layout-014"
+    ],
+    "massage_up.0": [
+      "P1-layout-037",
+      "P2-layout-038"
+    ],
+    "massage_up.1": [
+      "P1-layout-043",
+      "P2-layout-044"
+    ],
+    "light": [
+      "P1-layout-023",
+      "P2-layout-024"
+    ],
+    "massage_mode": [
+      "P1-layout-045",
+      "P2-layout-046"
+    ]
+  }
+}
