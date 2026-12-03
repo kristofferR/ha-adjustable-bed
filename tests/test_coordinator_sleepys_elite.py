@@ -981,8 +981,10 @@ async def test_stale_both_hold_preflight_preserves_new_left_hold(
         explicit_side: str | None = None,
         *,
         problems: list[BaseException] | None = None,
+        exact_side: bool = False,
     ) -> tuple[list[tuple[PairedBedCoordinator, str]], list[str]]:
         # The pair resolves, so a STOP has no problem to record.
+        assert not exact_side
         return [(pair, explicit_side or SIDE_BOTH)], []
 
     old_both_hold: asyncio.Task[object] | None = None
@@ -1094,14 +1096,19 @@ async def test_stale_both_hold_preflight_preserves_new_left_hold(
                     side_effect=resolve_targets,
                 ),
             ):
-                with suppress(Exception, asyncio.CancelledError):
-                    await hass.services.async_call(
-                        DOMAIN,
-                        "stop_all",
-                        {"device_id": ["sleepys-admission-pair"], "side": SIDE_BOTH},
-                        blocking=True,
-                    )
-                await asyncio.gather(*pending, return_exceptions=True)
+                try:
+                    with suppress(Exception, asyncio.CancelledError):
+                        await hass.services.async_call(
+                            DOMAIN,
+                            "stop_all",
+                            {"device_id": ["sleepys-admission-pair"], "side": SIDE_BOTH},
+                            blocking=True,
+                        )
+                finally:
+                    for task in pending:
+                        if not task.done():
+                            task.cancel()
+                    await asyncio.gather(*pending, return_exceptions=True)
         await right.async_shutdown()
 
 

@@ -77,6 +77,7 @@ from .const import (
     BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_FURNIMOVE,
+    BED_TYPE_HUGEL,
     BED_TYPE_KEESON,
     BED_TYPE_LANGJUE,
     BED_TYPE_LIMOSS_REMOTE,
@@ -132,6 +133,7 @@ from .position_estimate import (
     track_stream_member,
 )
 from .profile_id import entry_profile_id, profile_route
+from .profiles.hugel import EXECUTION as HUGEL_EXECUTION
 from .runtime_data import loaded_runtime
 from .support_logs import async_setup_support_logs
 
@@ -340,6 +342,7 @@ def _resolve_sided_targets(
     explicit_side: str | None,
     *,
     problems: list[BaseException] | None = None,
+    exact_side: bool = False,
 ) -> tuple[list[tuple[BedTarget, str]], list[str]]:
     """Group sided-service targets by coordinator, merging inferred sides.
 
@@ -349,8 +352,8 @@ def _resolve_sided_targets(
     appears once in first-seen order. Returns (targets, missing_device_ids).
 
     With ``problems`` (STOP), nothing raises: a device that cannot be resolved
-    is recorded there and skipped, and a side that cannot be honoured is
-    recorded and widened to the whole bed, so every reachable bed still stops.
+    is recorded there and skipped. An invalid side is widened to the whole bed
+    for stop requests, or skipped when an exact side is required for lease release.
     """
     ordered: list[int] = []
     by_key: dict[int, tuple[BedTarget, set[str | None]]] = {}
@@ -365,7 +368,11 @@ def _resolve_sided_targets(
             continue
         if resolved is None:
             if problems is not None:
-                problems.append(invalid("devices_not_found", device_ids=device_id))
+                problems.append(
+                    _missing_device_error(device_id)
+                    if exact_side
+                    else invalid("devices_not_found", device_ids=device_id)
+                )
             missing.append(device_id)
             continue
         coordinator, inferred_side = resolved
@@ -380,6 +387,8 @@ def _resolve_sided_targets(
             if problems is None:
                 raise problem
             problems.append(problem)
+            if exact_side:
+                continue
             inferred_side = SIDE_BOTH
         key = id(coordinator)
         if key not in by_key:
@@ -1052,21 +1061,17 @@ async def handle_stop_all(call: ServiceCall) -> None:
 
     _LOGGER.info("Service stop_all called (side=%s)", explicit_side)
 
-    # STOP is a safety action: attempt every bed that resolves before surfacing
-    # an error, so one bad target never leaves another bed still moving.
+    owner = call.data.get(ATTR_HOLD_OWNER)
+
+    # Attempt every valid STOP or release before surfacing target errors.
     problems: list[BaseException] = []
-    targets, _missing = _resolve_sided_targets(hass, device_ids, explicit_side, problems=problems)
+    targets, _missing = _resolve_sided_targets(
+        hass, device_ids, explicit_side, problems=problems, exact_side=owner is not None
+    )
 
     async def _stop_one(coordinator: BedTarget, side: str) -> None:
-        try:
-            _command_targets(coordinator, side)
-        except ServiceValidationError as err:
-            # A side this bed does not have stops the whole bed.
-            problems.append(err)
-            side = SIDE_BOTH
-        if (owner := call.data.get(ATTR_HOLD_OWNER)) is not None:
-            # Gesture release belongs to its lease, not whichever link/move is live now.
-            await asyncio.gather(
+        if owner is not None:
+            results = await asyncio.gather(
                 *(
                     child.async_release_hold(
                         owner,
@@ -1074,9 +1079,19 @@ async def handle_stop_all(call: ServiceCall) -> None:
                         cancelled=call.data.get(ATTR_HOLD_CANCELLED, False),
                     )
                     for child in _command_targets(coordinator, side)
-                )
+                ),
+                return_exceptions=True,
             )
-        elif isinstance(coordinator, PairedBedCoordinator):
+            problems.extend(result for result in results if isinstance(result, BaseException))
+            return
+
+        try:
+            _command_targets(coordinator, side)
+        except ServiceValidationError as err:
+            # A side this bed does not have stops the whole bed.
+            problems.append(err)
+            side = SIDE_BOTH
+        if isinstance(coordinator, PairedBedCoordinator):
             await coordinator.async_stop_command(side=side)
         else:
             await coordinator.async_stop_command()
@@ -2331,12 +2346,9 @@ async def handle_hold_control(call: ServiceCall) -> None:
     if str(call.data[ATTR_CONTROL]).startswith("memory_"):
         targets = _primary_app_targets(targets)
     admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
-    # The other family action modules load with the services, this one does not.
-    await async_import_modules(call.hass, "beds.vmatbasic.services")
     from .beds.limoss.remote_services import _hold_limoss_remote
     from .beds.richmat_classic.profiles import current_control_name
     from .beds.svane.services import _hold_svane
-    from .beds.vmatbasic.services import _hold_vmatbasic_floor
 
     control = current_control_name(call.data[ATTR_CONTROL])
     duration_ms = int(call.data[ATTR_DURATION] * 1000)
@@ -2385,7 +2397,9 @@ async def handle_hold_control(call: ServiceCall) -> None:
         for coordinator, side in targets
         for target in _command_targets(coordinator, side)
     ):
-        await async_import_modules(call.hass, "beds.vmatbasic.controller")
+        await async_import_modules(call.hass, "beds.vmatbasic.controller", "beds.vmatbasic.services")
+        from .beds.vmatbasic.services import _hold_vmatbasic_floor
+
         await _hold_vmatbasic_floor(targets, control, duration_ms)
     else:
         await _hold_targets(targets, control, duration_ms, admissions=admissions)
@@ -2393,19 +2407,23 @@ async def handle_hold_control(call: ServiceCall) -> None:
 
 def _declares_hold(targets: list[tuple[BedTarget, str]], control: str) -> bool:
     """Whether every executing target declares a renewable hold on ``control``."""
+    def declares(target: BedChild) -> bool:
+        if (controller := target.capability_controller) is not None:
+            return controller.execution.hold_for(control) is not None
+        if target.bed_type == BED_TYPE_HUGEL:
+            # The explicit profile's controls remain fixed on a cold connection.
+            return HUGEL_EXECUTION.hold_for(control) is not None
+        return (
+            target.bed_type == BED_TYPE_LINAK
+            and profile_route(entry_profile_id(target.entry.data)).variant == LINAK_VARIANT_TEMPUR_RELAX
+        )
+
     executing = [
         target
         for coordinator, side in targets
         for target in _command_targets(coordinator, side)
     ]
-    return bool(executing) and all(
-        target.capability_controller.execution.hold_for(control) is not None
-        if target.capability_controller is not None else (
-            target.bed_type == BED_TYPE_LINAK
-            and profile_route(entry_profile_id(target.entry.data)).variant == LINAK_VARIANT_TEMPUR_RELAX
-        )
-        for target in executing
-    )
+    return bool(executing) and all(map(declares, executing))
 
 
 def _windowed_press(
@@ -2541,7 +2559,14 @@ async def _hold_targets(
         _require_held_control(target, controller, control)
         if lease is not None:
             _require_hold_execution(target, controller, control)
-        controller.validate_hold_control(control, duration_ms)
+        # An explicitly capped lease uses its execution ceiling at validation
+        # and dispatch. Finite requests keep their requested duration.
+        duration = (
+            _hold_ceiling(controller, duration_ms)
+            if lease is not None and controller.execution.max_hold_ms is not None
+            else duration_ms
+        )
+        controller.validate_hold_control(control, duration)
         if isinstance(target, SingleAddressSideCoordinator) and any(
             spec.shared_across_sides
             and spec.hold is not None
