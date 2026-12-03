@@ -106,8 +106,9 @@ async def test_signed_layout_and_literals(app, layout, motor_names, slots, combi
     controller = OkinGatewayAppController(coordinator, app, app.layouts[layout], ADDRESS)
     assert tuple(spec.key for spec in controller.motor_control_specs) == (*motor_names, "combined")
     assert controller.memory_slot_count == slots
-    assert len(controller.controller_button_specs) == slots
-    assert all(spec.enforce_confirmation and spec.hold is None for spec in controller.controller_button_specs)
+    saves = [spec for spec in controller.controller_button_specs if spec.key.startswith("program_memory_")]
+    assert len(saves) == slots
+    assert all(spec.enforce_confirmation and spec.hold is None for spec in saves)
     for i, motor in enumerate(("back", "legs", "head", "feet")):
         assert tuple(map(gateway_frame, app.motion_keys[motor])) == MOTION[2 * i:2 * i + 2]
         assert (f"{motor}_up" in controller.held_control_options) is (motor in motor_names)
@@ -215,6 +216,25 @@ def gateway_link():
         return controller, client, coordinator.cancel_command
 
     return build
+
+
+@pytest.mark.parametrize("app", [p.SWISSFLEX, p.RUMMEL_REMOTE])
+async def test_accessory_taps_use_the_signed_keys_and_neutral_on_the_qualified_link(gateway_link, app):
+    controller, client, _ = gateway_link(app)
+    with virtual_time(FakeClock()):
+        await controller.async_on_connect(session(client))
+        assert frames(client) == []  # The lock key is only user-initiated.
+        await controller.lights_toggle()
+        assert frames(client) == [ICONS[2]] + [IDLE] * 12
+        for key, expected in (
+            ("toggle_sync", ICONS[0]), ("toggle_outlet", ICONS[1]), ("toggle_child_lock", ICONS[3]),
+        ):
+            client.write_gatt_char.reset_mock()
+            spec = next(spec for spec in controller.controller_button_specs if spec.key == key)
+            assert not spec.entity_registry_enabled_default
+            assert spec.hold is None
+            await spec.press_fn(controller)
+            assert frames(client) == [expected] + [IDLE] * 12
 
 
 @pytest.mark.parametrize("app", [p.SWISSFLEX, p.RUMMEL_REMOTE])

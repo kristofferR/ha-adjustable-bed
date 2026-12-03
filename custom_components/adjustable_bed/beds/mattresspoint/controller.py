@@ -21,6 +21,7 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
     ControllerStateBinarySensorSpec,
+    ControllerStateSensorSpec,
     ControllerSwitchSpec,
     MotorCommandCallable,
     MotorControlSpec,
@@ -33,6 +34,7 @@ if TYPE_CHECKING:
 
 MASSAGE_ACTIVE: Final = StateKey[bool | None]("mattresspoint_massage_active")
 ALARM_ENABLED: Final = StateKey[bool | None]("mattresspoint_alarm_enabled")
+ALARM_TIME: Final = StateKey[str | None]("mattresspoint_alarm_time")
 _RELEASE: Final = "mattresspoint_release"
 
 
@@ -61,7 +63,9 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         self._massage_version += 1
         self._alarm_version += 1
         self._raw_report = None
-        self.forward_controller_state_updates(MASSAGE_ACTIVE(None), ALARM_ENABLED(None))
+        self.forward_controller_state_updates(
+            MASSAGE_ACTIVE(None), ALARM_ENABLED(None), ALARM_TIME(None)
+        )
         super().on_disconnect()
 
     @property
@@ -90,8 +94,14 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
             self.forward_controller_state_updates(MASSAGE_ACTIVE(bool(report.head or report.foot)))
         else:
             self._alarm_version += 1
+            alarm_time = (
+                f"{report.hour:02d}:{report.minute:02d}"
+                if report.enabled and report.hour < 24 and report.minute < 60
+                else None
+            )
             self.forward_controller_state_updates(
-                ALARM_ENABLED(bool(report.enabled) if report.enabled in (0, 1) else None)
+                ALARM_ENABLED(bool(report.enabled)),
+                ALARM_TIME(alarm_time),
             )
 
     async def _sequence(
@@ -270,6 +280,7 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         link, version = self._live(), self._alarm_version
         with self.sent_state(
             ALARM_ENABLED(False),
+            ALARM_TIME(None),
             is_current=lambda: self._current(link) and self._alarm_version == version,
         ):
             await self._sequence(
@@ -361,15 +372,34 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         )
 
     @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        return (
+            ControllerStateSensorSpec(
+                "mattresspoint_alarm_time",
+                "mattresspoint_alarm_time",
+                ALARM_TIME,
+                "mdi:alarm",
+                entity_category=None,
+                entity_registry_enabled_default=True,
+                card=CARD_UTILITY,
+            ),
+        )
+
+    @property
     def protocol_diagnostics(self) -> dict[str, object]:
         from dataclasses import asdict
+
+        report = self._raw_report
+        last_report = asdict(report) if report is not None else None
+        if isinstance(report, codec.MassageReport) and last_report is not None:
+            last_report["timer_bucket"] = app.massage_timer_bucket(report.seconds)
 
         return {
             "app": "com.okin.MattressPoint 1.0.3 (5)",
             "box": self.variant,
             "source_status": "PARTIAL",
             "hardware": "UNVERIFIED",
-            "last_report": asdict(self._raw_report) if self._raw_report is not None else None,
+            "last_report": last_report,
         }
 
 

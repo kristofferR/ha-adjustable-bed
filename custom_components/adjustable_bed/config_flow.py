@@ -287,6 +287,7 @@ from .const import (
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUS,
     BED_TYPE_SIMMONS,
@@ -361,6 +362,7 @@ from .const import (
     CONF_RICHMAT_CLASSIC_THIRD_SERVICE,
     CONF_RIZE_AVIADA_RECEIVER,
     CONF_RMCONTROL_PRODUCT,
+    CONF_SECRET_MOTIONBED_RECEIVER,
     CONF_STARCODE_LIFT_ENTRIES,
     CONF_STARCODE_M1X12_PROFILE,
     CONF_STARCODE_M5X5_PROFILE,
@@ -564,6 +566,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
         BED_TYPE_EMONS,
+        BED_TYPE_SECRET_MOTIONBED,
         *VERIFIED_A8RM_APPS,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
@@ -1562,6 +1565,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_DANDY_HOME,
         *QUALIFIED_KEESON_RECEIVERS,
         BED_TYPE_LANGJUE,
+        BED_TYPE_SECRET_MOTIONBED,
         BED_TYPE_COMFORT_ENHANCEMENT3,
         BED_TYPE_MOTION_BED,
         "ultramatic_smart_bed",
@@ -2685,6 +2689,7 @@ class CapabilityReport:
     dr_oz_error: str | None = None
     smart_zone_bed_error: str | None = None
     moteck_tba5_error: str | None = None
+    secret_motionbed_gatt_valid: bool | None = None
     tsi_rfp_receiver_error: str | None = None
     # Which path the probe expected to take, and which one it really took. They
     # can differ: Home Assistant re-ranks every scanner when it connects, so a
@@ -3793,6 +3798,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         confirmation_key = {
             BED_TYPE_ADJUSTABLE_BED_A136: CONF_A136_RECEIVER,
             BED_TYPE_EMONS: CONF_EMONS_CONFIRMED_ADDRESS,
+            BED_TYPE_SECRET_MOTIONBED: CONF_SECRET_MOTIONBED_RECEIVER,
             BED_TYPE_HILDING_ANDERS: CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
             BED_TYPE_LUFFABENZPRO3: CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS,
         }.get(data.get(CONF_BED_TYPE))
@@ -7380,7 +7386,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
                 BED_TYPE_FLEXX_LINK, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP,
-                BED_TYPE_MOTECK_TBA5,
+                BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
                 *QUALIFIED_KEESON_RECEIVERS,
             )
@@ -7695,6 +7701,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or report.leva_receiver_valid is False
             or report.alya_transport_valid is False
+            or report.secret_motionbed_gatt_valid is False
             or report.starcode_transport_valid is False
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_transport_valid is False)
@@ -8696,6 +8703,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.service_count = len(list(client.services))
                         report.writable_count = 1
                         return report
+                    if bed_type == BED_TYPE_SECRET_MOTIONBED:
+                        await async_import_modules(self.hass, "beds.secret_motionbed")
+                        from .beds.secret_motionbed import require_roles
+
+                        try:
+                            if client.address.casefold() != address.casefold():
+                                raise BedNotConnectedError("secret_motionbed_gatt")
+                            require_roles(client)
+                        except (BedNotConnectedError, BleakError) as err:
+                            report.secret_motionbed_gatt_valid = False
+                            report.error = str(err)
+                        else:
+                            report.secret_motionbed_gatt_valid = True
+                            report.writable_count = 1
+                        return report
                     if bed_type == BED_TYPE_EMONS:
                         from .beds.emons import require_advertisement, resolve_writer
 
@@ -9548,6 +9570,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             profile = setup_profile_for(self._manual_data)
             assert profile is not None
             return self._show_profile_questions(profile, self._manual_data, {CONF_PROTOCOL_VARIANT: "alya_layout_invalid"})
+
+        if report.secret_motionbed_gatt_valid is False:
+            return self.async_abort(reason="secret_motionbed_gatt")
 
         if report.calma_uart_valid is False:
             return self.async_abort(reason="calma_receiver_mismatch")

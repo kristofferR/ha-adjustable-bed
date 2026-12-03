@@ -167,6 +167,7 @@ from .const import (
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
@@ -278,6 +279,7 @@ from .const import (
     CONF_RICHMAT_REMOTE,
     CONF_RMCONTROL_PRODUCT,
     CONF_RMCONTROL_SIDE,
+    CONF_SECRET_MOTIONBED_RECEIVER,
     CONF_SHERWOOD_CONFIRMED_ADDRESS,
     CONF_SLEEPTRACKER_PROCESSOR_TYPE,
     CONF_SLEEPTRACKER_RESTRICTED,
@@ -359,7 +361,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons, moteck_tba5, okin_gateway_apps
+from .profiles import emons, moteck_tba5, okin_gateway_apps, secret_motionbed
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -398,6 +400,8 @@ from .profiles.mlily_classic import FACEPLATES as MLILY_CLASSIC_PROFILES
 from .profiles.mlily_classic import VARIANTS as MLILY_CLASSIC_FACEPLATES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
+from .profiles.motionflex import PRODUCTS as MOTIONFLEX_PRODUCTS
+from .profiles.motionflex import SERIES_CHOICES as MOTIONFLEX_SERIES_CHOICES
 from .profiles.muuegm import CHOICES as MUUEGM_CHOICES
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.myside import PROFILES as MYSIDE_PROFILES
@@ -3703,7 +3707,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     "ai_bed": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 500},
-        questions=(Question(CONF_PROTOCOL_VARIANT, {"limos": "Limos", "qrrm": "QRRM (Sleep only)", "hj001": "HJ001/HJ010/HJ011", "305": "Primary 305 (bounded subset)"}, "305"),
+        questions=(Question(CONF_PROTOCOL_VARIANT, {"limos": "Limos", "qrrm": "QRRM (Sleep only)", "hj001": "HJ001/HJ010/HJ011", "305": "305, 307 and 309 (shared controls)"}, "305"),
                    Question(CONF_BLE_DEVICE_NAME, default=lambda data: data.get(CONF_NAME, ""), text=True)),
     ),
     BED_TYPE_JD_JINGZAO: SetupProfile(
@@ -4468,16 +4472,24 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                    Question(CONF_PRODUCT_TYPE, BOB_LAYOUTS, "standard")),
     ),
     "motionflex": SetupProfile(
-        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
+        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
-        questions=(Question(CONF_PROTOCOL_VARIANT, MOTIONFLEX_CHOICES),),
-        derive=lambda data: {CONF_MOTOR_COUNT: {"sn300": 2, "sn500": 4, "hc800": 3}[str(data[CONF_PROTOCOL_VARIANT])]},
+        questions=(Question(
+            CONF_PROTOCOL_VARIANT,
+            lambda data: MOTIONFLEX_CHOICES
+            if data.get(CONF_PROTOCOL_VARIANT) in ("sn300", "sn500", "hc800")
+            else MOTIONFLEX_SERIES_CHOICES,
+        ),),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: MOTIONFLEX_PRODUCTS[str(data[CONF_PROTOCOL_VARIANT])].motor_count,
+            CONF_HAS_MASSAGE: MOTIONFLEX_PRODUCTS[str(data[CONF_PROTOCOL_VARIANT])].has_massage,
+        },
         title=lambda _data: "MotionFlex",
     ),
     BED_TYPE_MLILY_CLASSIC: _asking(
         BED_TYPE_MLILY_CLASSIC,
         questions=(
-            Question(CONF_PROTOCOL_VARIANT, MLILY_CLASSIC_FACEPLATES, lambda _data: REQUIRED),
+            Question(CONF_PROTOCOL_VARIANT, MLILY_CLASSIC_FACEPLATES, lambda _data: REQUIRED, searchable=True),
             Question(CONF_RICHMAT_CLASSIC_THIRD_SERVICE, default=False, advanced=True),
         ),
         validate=lambda data: (
@@ -4486,7 +4498,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         derive=lambda data: {
             CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: MLILY_CLASSIC_PROFILES[str(data[CONF_PROTOCOL_VARIANT])].massage_up is not None,
+            CONF_HAS_MASSAGE: MLILY_CLASSIC_PROFILES[str(data[CONF_PROTOCOL_VARIANT])].has_massage,
             CONF_DISABLE_ANGLE_SENSING: True,
         },
     ),
@@ -5161,6 +5173,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_leva_errors, derive=_leva_settings,
         title=lambda _data: "Leva Bed Remote",
         imports=("profiles.leva",),
+    ),
+    BED_TYPE_SECRET_MOTIONBED: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: secret_motionbed.REFRESH_MS,
+        },
+        questions=(Question(CONF_SECRET_MOTIONBED_RECEIVER, text=True),),
+        validate=lambda data: (
+            {} if secret_motionbed.address_matches(
+                data.get(CONF_ADDRESS), data.get(CONF_SECRET_MOTIONBED_RECEIVER),
+            )
+            else {CONF_SECRET_MOTIONBED_RECEIVER: "secret_motionbed_confirm_receiver"}
+        ),
     ),
     BED_TYPE_EMONS: SetupProfile(
         owns={
