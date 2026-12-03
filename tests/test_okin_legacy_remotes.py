@@ -418,6 +418,8 @@ async def test_froli_memory_and_light_through_home_assistant(
     assert "preset_memory_4" not in entities
     light = entities["toggle_light"]
     save = entities["program_memory_3"]
+    save_state = hass.states.get(save.entity_id)
+    assert save_state and save_state.attributes["requires_confirmation"] is True
     targets = {"device_id": save.device_id, "preset": 3}
     with virtual_clock():
         device.calls.clear()
@@ -426,10 +428,17 @@ async def test_froli_memory_and_light_through_home_assistant(
         with pytest.raises(ServiceValidationError):
             await hass.services.async_call(const.DOMAIN, "save_preset", targets, blocking=True)
         assert frames(device) == []
+        save_frames = ["e5fe160001000005"] * 9 + ["e5fe1600004000c6"] * 5
+        await hass.services.async_call(
+            const.DOMAIN, "press_confirmed",
+            {"entity_id": save.entity_id, "confirmed": True}, blocking=True,
+        )
+        assert frames(device) == save_frames
+        device.calls.clear()
         await hass.services.async_call(
             const.DOMAIN, "save_preset", {**targets, "confirmed": True}, blocking=True,
         )
-        assert frames(device) == ["e5fe160001000005"] * 9 + ["e5fe1600004000c6"] * 5
+        assert frames(device) == save_frames
         device.calls.clear()
         await hass.services.async_call(const.DOMAIN, "goto_preset", targets, blocking=True)
         assert frames(device) == ["e5fe1600004000c6"] * 12 + [FRAMES["r0"][0]] * 11

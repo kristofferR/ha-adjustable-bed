@@ -702,7 +702,8 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
                 ControllerButtonSpec(
                     key=f"program_memory_{slot}", name=f"Save memory {slot}",
                     press_fn=lambda c, n=slot: c.program_memory_confirmed(n),
-                    translation_key=f"program_memory_{slot}", enforce_confirmation=True,
+                    translation_key=f"program_memory_{slot}",
+                    requires_confirmation=True, enforce_confirmation=True,
                     scheduler_resource="configuration", combine_sides=False,
                     card=memory_card(slot, save=True),
                 )
