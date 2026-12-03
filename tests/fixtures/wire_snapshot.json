@@ -107616,7 +107616,7 @@
 "number:vibradorm_app_massage_speed=5": {"status":"ok","writes":[[0,"00001550",true,"90300005000000000000",1,0]]}
 }},
 "vindo": {
-"info": {"bed_type": "vindo", "controller": "VindoController", "gaps": ["memory_recall_1", "memory_program_1", "memory_program_2", "memory_recall_2", "memory_program_3", "memory_recall_3", "memory_program_4", "memory_recall_4", "memory_program_5", "memory_recall_5"], "module": "vindo", "pulse": [4, 300]},
+"info": {"bed_type": "vindo", "controller": "VindoController", "gaps": ["preset_tv", "memory_recall_1", "memory_program_1", "memory_program_2", "memory_recall_2", "memory_program_3", "memory_recall_3", "memory_program_4", "memory_recall_4", "memory_program_5", "memory_recall_5", "preset_reading", "button:vindo_preset_rest", "button:vindo_preset_sleep", "button:vindo_preset_work"], "module": "vindo", "pulse": [4, 300]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"99fa0027","notify","",1,0],[0,"99fa0028","notify","",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"99fa0002",true,"0b00",4,307],[928,"99fa0002",true,"ff00",1,0]]},
@@ -107633,6 +107633,7 @@
 "feet_stop": {"status":"ok","writes":[[0,"99fa0002",true,"ff00",1,0]]},
 "stop_all": {"status":"ok","writes":[[0,"99fa0002",true,"ff00",1,0]]},
 "preset_flat": {"status":"ok","writes":[[0,"99fa0002",true,"0000",66,307],[20000,"99fa0002",true,"ff00",1,0]]},
+"preset_tv": {"error":"HomeAssistantError","status":"error","writes":[]},
 "memory_recall_1": {"error":"ServiceValidationError","status":"error","writes":[]},
 "memory_program_1": {"error":"ServiceValidationError","status":"error","writes":[]},
 "lights_toggle": {"status":"ok","writes":[[0,"99fa0002",true,"9400",1,0]]},
@@ -107657,11 +107658,15 @@
 "massage_foot_up": {"status":"ok","writes":[[0,"99fa0002",true,"8f00",1,0]]},
 "massage_head_down": {"status":"ok","writes":[[0,"99fa0002",true,"8e00",1,0]]},
 "massage_head_up": {"status":"ok","writes":[[0,"99fa0002",true,"8d00",1,0]]},
+"preset_reading": {"error":"HomeAssistantError","status":"error","writes":[]},
 "move_back_legs_up": {"status":"ok","writes":[[0,"99fa0002",true,"3700",4,307],[928,"99fa0002",true,"ff00",1,0]]},
 "stop:back_open": {"status":"ok","writes":[[0,"99fa0002",true,"0b00",1,0],[300,"99fa0002",true,"ff00",2,7]]},
 "stop:back_close": {"status":"ok","writes":[[0,"99fa0002",true,"0a00",1,0],[300,"99fa0002",true,"ff00",2,7]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"99fa0002",true,"0900",1,0],[300,"99fa0002",true,"ff00",2,7]]},
 "stop:legs_close": {"status":"ok","writes":[[0,"99fa0002",true,"0800",1,0],[300,"99fa0002",true,"ff00",2,7]]},
+"button:vindo_preset_rest": {"error":"HomeAssistantError","status":"error","writes":[]},
+"button:vindo_preset_sleep": {"error":"HomeAssistantError","status":"error","writes":[]},
+"button:vindo_preset_work": {"error":"HomeAssistantError","status":"error","writes":[]},
 "button:vindo_massage_pattern_1": {"status":"ok","writes":[[0,"99fa0002",true,"8000",1,0],[807,"99fa0002",true,"9100",1,0],[1614,"99fa0002",true,"8100",1,0]]},
 "button:vindo_massage_pattern_2": {"status":"ok","writes":[[0,"99fa0002",true,"8000",1,0],[807,"99fa0002",true,"9100",1,0],[1614,"99fa0002",true,"8100",2,807]]},
 "button:vindo_massage_pattern_3": {"status":"ok","writes":[[0,"99fa0002",true,"8000",1,0],[807,"99fa0002",true,"9100",1,0],[1614,"99fa0002",true,"8100",3,807]]},
