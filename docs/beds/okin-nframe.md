@@ -6667,8 +6667,10 @@ physical purpose of the fragment is unverified.
 
 Use the head and foot cover controls or `adjustable_bed.timed_move` for
 movement. `adjustable_bed.hold_control` also accepts the named presets and
-`light_toggle` for a finite hold. **Refresh massage** and **Refresh alarm**
-are diagnostic buttons.
+`light_toggle` for a finite hold. `adjustable_bed.stop_all` uses the connection
+present when Stop is requested. If that connection has dropped, the action
+reports the lost link. **Refresh massage** and **Refresh alarm** are
+diagnostic buttons.
 `adjustable_bed.sync_clock` sets the bed's clock using Home Assistant's
 local time. `adjustable_bed.set_alarm` accepts `time`, `weekdays` and
 `wake_action`. Disabling reads every selected receiver's current alarm

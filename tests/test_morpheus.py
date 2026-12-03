@@ -121,6 +121,17 @@ async def _connected(hass, monkeypatch, *, notify=("notify",), address=ADDRESS):
     return controller, coordinator, client
 
 
+def _register_device(hass, coordinator):
+    entry = coordinator.entry
+    assert isinstance(entry, MockConfigEntry)
+    entry.add_to_hass(hass)
+    entry._async_set_state(hass, ConfigEntryState.LOADED, None)
+    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
+    return dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, coordinator.address)}
+    )
+
+
 async def test_manual_route_requires_address_confirmation_and_has_no_discovery_hint(hass):
     data = {CONF_ADDRESS: ADDRESS, CONF_BED_TYPE: BED_TYPE_MORPHEUS}
     profile = setup_profile_for(data)
@@ -326,6 +337,92 @@ async def test_pending_release_and_old_status_cannot_cross_a_generation(hass, mo
     assert _writes(old) == [bytes.fromhex("05 02 00 00 00 02 01")]
     new.write_gatt_char.assert_not_awaited()
     publish.assert_not_called()
+
+
+@pytest.mark.parametrize("active_hold", [False, True], ids=["after-preset", "active-hold"])
+@pytest.mark.parametrize("replace_link", [False, True], ids=["same-link", "replacement-link"])
+async def test_public_stop_stays_on_the_admitted_link(hass, monkeypatch, active_hold, replace_link):
+    controller, coordinator, client = await _connected(hass, monkeypatch)
+    device = _register_device(hass, coordinator)
+    await services.async_register_services(hass)
+    client.write_gatt_char.reset_mock()
+
+    async def call(action, **data):
+        await hass.services.async_call(
+            DOMAIN, action, {"device_id": device.id, **data}, blocking=True
+        )
+
+    stop_admitted = asyncio.Event()
+    admit_stop = coordinator.command_scheduler.admit_stop
+
+    def admit(*args, **kwargs):
+        task = admit_stop(*args, **kwargs)
+        stop_admitted.set()
+        return task
+
+    monkeypatch.setattr(coordinator.command_scheduler, "admit_stop", admit)
+    finish_write = asyncio.Event()
+    movement = None
+    replacement = None
+    with virtual_clock():
+        if active_hold:
+            write_started = asyncio.Event()
+
+            async def hold_write(_char, frame, *, response):
+                if frame != app.STOP:
+                    write_started.set()
+                    await finish_write.wait()
+
+            client.write_gatt_char.side_effect = hold_write
+            movement = asyncio.create_task(call("hold_control", control="back_up", duration=3))
+            await asyncio.wait_for(write_started.wait(), 2)
+            expected = [bytes.fromhex("05 02 00 00 00 01 01")]
+        else:
+            await call("goto_preset", preset=1)
+            expected = [bytes.fromhex("05 02 00 01 00 00 01"), app.STOP]
+            await coordinator._command_lock.acquire()
+
+        coordinator.async_ensure_connected.reset_mock()
+        stop = asyncio.create_task(call("stop_all"))
+        try:
+            await asyncio.wait_for(stop_admitted.wait(), 2)
+            assert coordinator._command_lock.locked()
+            assert not stop.done()
+            if replace_link:
+                client.is_connected = False
+                controller.on_disconnect()
+                replacement = coordinator._client = _client()
+                replacement.disconnect.side_effect = lambda: setattr(
+                    replacement, "is_connected", False
+                )
+                coordinator._position_connection_generation += 1
+                new_controller = await create_controller(
+                    coordinator, BED_TYPE_MORPHEUS, None, replacement
+                )
+                coordinator._controller = new_controller
+                await new_controller.async_discover_capabilities()
+                await new_controller.async_on_connect(
+                    SimpleNamespace(async_start_notify=new_controller.start_notify)
+                )
+                replacement.write_gatt_char.reset_mock()
+        finally:
+            if active_hold:
+                finish_write.set()
+            else:
+                coordinator._command_lock.release()
+
+        (result,) = await asyncio.gather(stop, return_exceptions=True)
+        if movement is not None:
+            await movement
+
+    if replacement is not None:
+        replacement.write_gatt_char.assert_not_awaited()
+        assert isinstance(result, BedNotConnectedError)
+    else:
+        assert result is None
+        expected.append(app.STOP)
+    assert _writes(client) == expected
+    coordinator.async_ensure_connected.assert_not_awaited()
 
 
 async def test_recalls_release_and_memory_programming_requires_confirmation(hass, monkeypatch):
@@ -606,18 +703,9 @@ async def test_alarm_disable_rechecks_a_peer_while_waiting_for_the_first_gatt_lo
     first, first_coordinator, first_client = await _connected(hass, monkeypatch)
     _, peer_coordinator, peer_client = await _connected(hass, monkeypatch, address=OTHER)
     await services.async_register_services(hass)
-    devices = dr.async_get(hass)
     device_ids = []
     for coordinator, client in ((first_coordinator, first_client), (peer_coordinator, peer_client)):
-        entry = coordinator.entry
-        assert isinstance(entry, MockConfigEntry)
-        entry.add_to_hass(hass)
-        entry._async_set_state(hass, ConfigEntryState.LOADED, None)
-        hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
-        device = devices.async_get_or_create(
-            config_entry_id=entry.entry_id, identifiers={(DOMAIN, coordinator.address)}
-        )
-        device_ids.append(device.id)
+        device_ids.append(_register_device(hass, coordinator).id)
         sender, receive = client.start_notify.await_args.args
         client.write_gatt_char.reset_mock()
         client.write_gatt_char.side_effect = lambda *_a, sender=sender, receive=receive, **_kw: (
