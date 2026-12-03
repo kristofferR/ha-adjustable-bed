@@ -6317,6 +6317,9 @@
  "sensor:ergobq_light_remaining": {
   "card_section": "hidden"
  },
+ "sensor:ergoguest_anti_snore_sensitivity": {
+  "card_section": "hidden"
+ },
  "sensor:ergosportive_twitch": {
   "card_section": "hidden"
  },

@@ -578,6 +578,47 @@ async def test_native_light_and_timer_only_show_reported_state(hass, bed):
     assert hass.states.get(timer).state == "unknown"
 
 
+async def test_anti_snore_refresh_only_publishes_valid_connection_feedback(hass, bed):
+    _, client = bed
+    registry = er.async_get(hass)
+    button = registry.async_get_entity_id("button", const.DOMAIN, f"{ADDRESS}_ergoguest_anti_snore_query")
+    sensor = registry.async_get_entity_id(
+        "sensor", const.DOMAIN, f"{ADDRESS}_ergoguest_anti_snore_sensitivity"
+    )
+    assert button is not None and sensor is not None
+    entry_id = registry.async_update_entity(button, disabled_by=None).config_entry_id
+    assert entry_id is not None
+    registry.async_update_entity(sensor, disabled_by=None)
+    assert await hass.config_entries.async_reload(entry_id)
+    await hass.async_block_till_done()
+    coordinator = entry_runtime(hass, entry_id)
+    client.write_gatt_char.assert_not_awaited()
+    notify = client.services.get_characteristic(codec.NOTIFY)
+    receive = client.start_notify.await_args.args[1]
+    high = bytearray.fromhex("840001000000000000000000000000000000")
+    low = bytearray.fromhex("840003000000000000000000000000000000")
+
+    await hass.services.async_call(
+        "button", "press",
+        {"entity_id": button},
+        blocking=True,
+    )
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        bytes.fromhex("373930333136303230313641"),
+    ]
+    assert hass.states.get(sensor).state == "unknown"
+    receive(notify, high)
+    assert hass.states.get(sensor).state == "high"
+    receive(notify, low[:-1])
+    assert hass.states.get(sensor).state == "high"
+    receive(notify, low)
+    assert hass.states.get(sensor).state == "low"
+
+    await coordinator.controller.stop_notify()
+    receive(notify, high)
+    assert hass.states.get(sensor).state == "unknown"
+
+
 async def test_timer_cycle_invalidates_old_duration_until_report(hass, bed):
     coordinator, client = bed
     receive = client.start_notify.await_args.args[1]

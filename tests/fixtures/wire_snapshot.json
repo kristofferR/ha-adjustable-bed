@@ -26898,7 +26898,8 @@
 "button:ergoguest_massage_head_down": {"status":"ok","writes":[[0,"6e400002",false,"aa03000a000401000080007af355",1,0],[507,"6e400002",false,"aa03000a00040100000000faf355",1,0]]},
 "button:ergoguest_massage_foot_up": {"status":"ok","writes":[[0,"6e400002",false,"aa03000a00040100040000f6f355",1,0],[507,"6e400002",false,"aa03000a00040100000000faf355",1,0]]},
 "button:ergoguest_massage_foot_down": {"status":"ok","writes":[[0,"6e400002",false,"aa03000a00040100000001f9f355",1,0],[507,"6e400002",false,"aa03000a00040100000000faf355",1,0]]},
-"button:ergoguest_inquiry": {"status":"ok","writes":[[300,"6e400002",false,"aa03000a00040100000000faf355",3,200]]}
+"button:ergoguest_inquiry": {"status":"ok","writes":[[300,"6e400002",false,"aa03000a00040100000000faf355",3,200]]},
+"button:ergoguest_anti_snore_query": {"status":"ok","writes":[[0,"6e400002",false,"373930333136303230313641",1,0]]}
 }},
 "ergomotion": {
 "info": {"bed_type": "ergomotion", "controller": "KeesonController", "module": "keeson.controller", "pulse": [10, 100]},

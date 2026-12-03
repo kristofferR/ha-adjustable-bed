@@ -72,6 +72,16 @@ def ergoguest_remote_fields(data: bytes) -> tuple[int | None, bool | None]:
     return _ERGOGUEST_TIMER_MINUTES.get(data[light_offset + 1]), light
 
 
+_ERGOGUEST_ANTI_SNORE_SENSITIVITY: Final = {0: "off", 1: "high", 2: "medium", 3: "low"}
+
+
+def ergoguest_anti_snore_sensitivity(data: bytes) -> str | None:
+    """Decode the My Bed anti-snore status response."""
+    if len(data) != 18 or data[0] != 0x84:
+        return None
+    return _ERGOGUEST_ANTI_SNORE_SENSITIVITY.get(data[2])
+
+
 def rgb(mode: int, value: int, red: int = 0, green: int = 0, blue: int = 0) -> bytes:
     body = b"\xaa\x01\x00\x10\x00\x0a\x01\x00\x00\x00\x00" + bytes(
         (mode & 255, value & 255, 0xBB, red & 255, green & 255, blue & 255)
