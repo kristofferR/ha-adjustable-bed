@@ -79,6 +79,7 @@ QUEUE_HEADER = "| Order | Status | App | Version | Details |"
 # Every queue status and its label in the Status count table, in lifecycle order.
 STATUSES: dict[str, str] = {
     "MERGED": "Merged",
+    "FOLLOW-UP": "Follow-up",
     "PARTIAL": "Partial",
     "IN REVIEW": "In review",
     "IN PROGRESS": "In progress",
@@ -87,7 +88,7 @@ STATUSES: dict[str, str] = {
     "OUT OF SCOPE": "Out of scope",
 }
 # These statuses always link their implementation PR in the Details cell.
-PR_STATUSES = frozenset({"MERGED", "PARTIAL", "IN REVIEW"})
+PR_STATUSES = frozenset({"MERGED", "FOLLOW-UP", "PARTIAL", "IN REVIEW"})
 COUNTS_HEADER = "| Status | Count |"
 MAX_QUEUE_CELL = 160
 # A formal cluster's app cell also lists its member packages, so it may run longer.
@@ -176,6 +177,8 @@ def _lint_queue(lines: list[str]) -> list[str]:
             problems.append(f"queue row {order}: write each PR as [PR #N]({PR_URL}N)")
         if status in PR_STATUSES and not linked:
             problems.append(f"queue row {order}: a {status} row links its PR")
+        if status == "FOLLOW-UP" and not _PR_LINK.sub("", details).strip(" ·-,:;"):
+            problems.append(f"queue row {order}: a FOLLOW-UP row says what is deferred in Details")
         if status in ("BLOCKED", "OUT OF SCOPE") and not details:
             problems.append(f"queue row {order}: a {status} row says why in Details")
         if version and not _VERSIONS.fullmatch(version):
