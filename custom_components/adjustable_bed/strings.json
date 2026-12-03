@@ -5862,6 +5862,9 @@
     },
     "sensor": {
       "dauphin_alarm_time": {"name": "Bed alarm time"},
+      "jd_jingzao_head_massage_level": {"name": "Head massage level"},
+      "jd_jingzao_foot_massage_level": {"name": "Foot massage level"},
+      "jd_jingzao_massage_timer": {"name": "Current massage timer"},
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },

@@ -6637,6 +6637,16 @@
  "sensor:jalon_massage_timer_bucket": {
   "card_section": "hidden"
  },
+ "sensor:jd_jingzao_foot_massage_level": {
+  "card_section": "massage"
+ },
+ "sensor:jd_jingzao_head_massage_level": {
+  "card_section": "massage"
+ },
+ "sensor:jd_jingzao_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
  "sensor:jerome_adjustable_base_clock": {
   "card_section": "hidden"
  },
