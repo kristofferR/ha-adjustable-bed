@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, cast
 
@@ -40,6 +40,7 @@ from ..const import (
     KEESON_VARIANT_MAXCOIL_UNA,
     KEESON_VARIANT_OKIN_COMFORT_BED,
     KEESON_VARIANT_ORE_ULTRAMATIC,
+    KEESON_VARIANT_SIALIY,
 )
 from ..controller_state import StateKey
 from ..errors import failed
@@ -56,6 +57,8 @@ from .entity_specs import (
 )
 
 if TYPE_CHECKING:
+    from bleak.backends.service import BleakGATTService
+
     from ..coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -91,6 +94,7 @@ ORE_COMFORT_BED_APPS: Final[dict[str, OreComfortBedApp]] = {
     KEESON_VARIANT_BEDSENSE_BASES: OreComfortBedApp(
         "Bedsense Bases", "com.ore.sfmc2bedsence", "1.1 (3)"
     ),
+    KEESON_VARIANT_SIALIY: OreComfortBedApp("SIALIY", "com.ore.sialiy", "1.0 (1)"),
 }
 
 # Action words (MainActivity key codes); frames and timing are the profiles.
@@ -141,6 +145,21 @@ LAYOUTS: Final[dict[int, tuple[_Axis, ...]]] = {
 _LAYOUT_NAMES: Final = {2: "bedding2 (2M)", 3: "bedding3 (3M)", 4: "bedding4 (4M)"}
 
 
+def resolve_roles(
+    services: Iterable[BleakGATTService],
+) -> tuple[BleakGATTCharacteristic | None, BleakGATTCharacteristic | None]:
+    """Find the last FFE9 and FFE4 independently across the GATT table."""
+    write = notify = None
+    for service in services:
+        for char in service.characteristics:
+            uuid = str(char.uuid).lower()
+            if uuid == KEESON_BASE_WRITE_CHAR_UUID:
+                write = char
+            elif uuid == KEESON_BASE_NOTIFY_CHAR_UUID:
+                notify = char
+    return write, notify
+
+
 class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
     """Controller for the artifact-verified ORE comfort-bed app profiles."""
 
@@ -174,15 +193,7 @@ class OreComfortBedController(ProfileExecution[KeesonProfile], BedController):
         client = self.client
         if client is None or not client.is_connected or client.services is None:
             raise ConnectionError("Not connected to bed")
-        write: BleakGATTCharacteristic | None = None
-        notify: BleakGATTCharacteristic | None = None
-        for service in client.services:
-            for char in service.characteristics:
-                uuid = str(char.uuid).lower()
-                if uuid == KEESON_BASE_WRITE_CHAR_UUID:
-                    write = char
-                elif uuid == KEESON_BASE_NOTIFY_CHAR_UUID:
-                    notify = char
+        write, notify = resolve_roles(client.services)
         if write is None or notify is None:
             self.log_discovered_services(level=logging.INFO)
             raise failed("bed_missing_service")
