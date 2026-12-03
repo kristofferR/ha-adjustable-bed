@@ -605,7 +605,7 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 sleep_timer=20, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
-    if controller._coordinator.bed_type in {"ergobed", "moodbase", "vivasleep"} and controller.alarm_capability:
+    if controller._coordinator.bed_type in {"adjustable_lift_bed", "ergobed", "moodbase", "vivasleep"} and controller.alarm_capability:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
         for intensity in (0, 1, 2):
@@ -1790,6 +1790,15 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_ADJUSTABLE_LIFT_BED:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="bedgear",
+            properties=("notify", "write-without-response"),
+            entry_data={
+                const.CONF_ADJUSTABLE_LIFT_BED_RECEIVER: FakeClient.address,
+                const.CONF_BLE_DEVICE_NAME: "HHC0000095BM0X",
+            },
+        )
     if bed_type == const.BED_TYPE_TSI_RFP:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3826,6 +3835,12 @@ def build_scenarios() -> list[Scenario]:
             entry_data={"ble_device_name": "HHC0000001B00X"},
         )
     )
+    lift_bed = default_scenario("adjustable_lift_bed")
+    for label, suffix in (("combined", "01BE0X"), ("mood_clock", "15DM0X"), ("mood_alarm", "71DE0X")):
+        scenarios.append(replace(
+            lift_bed, id=f"adjustable_lift_bed:{label}",
+            entry_data={**lift_bed.entry_data, "ble_device_name": f"HHC00000{suffix}"},
+        ))
 
     for product, route in (("JLRN", "n1"), ("VJRM", "n1"), ("VJRM", "w1")):
         scenarios.append(Scenario(id=f"purely_sleep:{product}:{route}", bed_type="purely_sleep",
@@ -4104,6 +4119,35 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(SimpleNamespace(
                 client=controller.client, address=coordinator.address, is_current=lambda: True,
             ))
+            return
+        if controller._coordinator.bed_type == "adjustable_lift_bed":
+            from custom_components.adjustable_bed.bluetooth_freshness import (
+                advertisement_time_marker,
+            )
+
+            client = controller.client
+            name = controller.profile.name.encode()
+            address = client.address
+            scanner = SimpleNamespace(
+                source="mock-adapter", connectable=True,
+                serialize_discovered_devices=lambda: SimpleNamespace(
+                    discovered_device_advertisement_datas={
+                        address: (SimpleNamespace(address=address), SimpleNamespace(rssi=-60)),
+                    },
+                    discovered_device_raw={address: bytes((len(name) + 1, 9)) + name},
+                    discovered_device_timestamps={address: advertisement_time_marker()},
+                ),
+            )
+            client._connected_scanner = scanner
+            session = SimpleNamespace(
+                hass=controller._coordinator.hass, is_current=lambda: client.is_connected,
+                async_start_notify=controller.start_notify,
+            )
+            session.hass.bluetooth_scanners[scanner.source] = scanner
+            await controller.async_on_connect(session)
+            await controller.async_after_connect(session)
+            if (startup_task := controller._startup_task) is not None:
+                await startup_task
             return
         if controller._coordinator.bed_type == "moteck_tba5":
             await _connect_moteck_tba5(controller)

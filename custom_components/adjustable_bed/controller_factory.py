@@ -27,6 +27,7 @@ from .beds.builder import BuildContext, ControllerBuilder
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_BED_A136,
+    BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
@@ -631,6 +632,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "bedgear": _BuilderSpec("bedgear.controller"),
     "l2motion": _BuilderSpec("bedgear.controller"),
     BED_TYPE_ERGOBED: _BuilderSpec("bedgear.ergobed"),
+    BED_TYPE_ADJUSTABLE_LIFT_BED: _BuilderSpec("bedgear.adjustable_lift_bed"),
     BED_TYPE_MOODBASE: _BuilderSpec("bedgear.moodbase"),
     BED_TYPE_VIVASLEEP: _BuilderSpec("bedgear.vivasleep"),
     BED_TYPE_MOTOSLEEP: _BuilderSpec("motosleep"),

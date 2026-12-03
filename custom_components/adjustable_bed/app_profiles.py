@@ -25,6 +25,7 @@ from typing import Final
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_BED_A136,
+    BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
@@ -160,6 +161,7 @@ from .const import (
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
     BED_TYPE_ZSERIES,
+    CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
     CONF_BLE_DEVICE_NAME,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_HAS_LIGHT,
@@ -396,6 +398,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "bedgear": SideProfile("Bedgear"),
     "l2motion": SideProfile("L2 Motion"),
     BED_TYPE_ERGOBED: SideProfile("ErgoBed Control"),
+    BED_TYPE_ADJUSTABLE_LIFT_BED: SideProfile(
+        "Adjustable Lift Bed", frozenset({CONF_BLE_DEVICE_NAME, CONF_ADJUSTABLE_LIFT_BED_RECEIVER}),
+    ),
     BED_TYPE_MOODBASE: SideProfile("MoodBase"),
     BED_TYPE_VIVASLEEP: SideProfile("VivaSleep"),
     BED_TYPE_MOTOMOTION: SideProfile("MotoMotion"),

@@ -4605,6 +4605,9 @@ class TestOfflineSafeBedTypes:
                 child[CONF_PRODUCT_TYPE] = "a" if child[CONF_SIDE] == SIDE_LEFT else "b"
             elif bed_type in ("bedgear", "ergobed", "l2motion", "moodbase", "vivasleep"):
                 child[CONF_BLE_DEVICE_NAME] = "HHC0000001D00X"
+            elif bed_type == "adjustable_lift_bed":
+                child["adjustable_lift_bed_receiver"] = child[CONF_ADDRESS]
+                child[CONF_BLE_DEVICE_NAME] = "HHC0000012BE00"
             elif bed_type == "motomotion":
                 child[CONF_BLE_DEVICE_NAME] = "SOFA000001S000H"
             elif bed_type in ("isleep", "rize", "komfyd", "comfyds"):

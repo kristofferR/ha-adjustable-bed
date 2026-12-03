@@ -124,6 +124,7 @@ bed has been tested on real hardware.
 | [MotionFlex](docs/beds/richmat.md#motionflex) | Series 1, 2 and 3 (not yet tested) | MotionFlex app |
 | [ENSO Sleep Control](docs/beds/richmat.md#enso-sleep-control) | Enso 2 app, including framed and raw-key receivers | ENSO Sleep |
 | [ErgoBed Control](docs/beds/motomotion.md#ergobed-control) | [ErgoBed Control app](docs/beds/motomotion.md#ergobed-control) | HHC receivers supported by ErgoBed Control |
+| [Adjustable Lift Bed](docs/beds/motomotion.md#adjustable-lift-bed) | [Adjustable Lift Bed 1.0.4 app](docs/beds/motomotion.md#adjustable-lift-bed) | HHC receivers confirmed by their owner in the app, hardware testing pending |
 | [eShine E6000](docs/beds/richmat.md#eshine) | [eShine app, E6000](docs/beds/richmat.md#eshine) | eShine |
 | [Galaxy Bed Control](docs/beds/richmat.md#galaxy-bed-control) | [Galaxy Bed Control](docs/beds/richmat.md#galaxy-bed-control) | Star International |
 | [GM Control](docs/beds/gmmotor.md) | [GM Control](docs/beds/gmmotor.md), [GM Control sleep module, MM or SXB](docs/beds/gmmotor.md#sleep-modules) | GM Control |

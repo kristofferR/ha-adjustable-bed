@@ -1,4 +1,4 @@
-# MotoMotion, MotoSleep, Power Bob, Bedgear, L2 Motion, MoodBase and ErgoBed Control
+# MotoMotion, MotoSleep, Power Bob and HHC apps
 
 **Status:** Partly tested (existing MotoSleep HHC support user tested in [#51](https://github.com/kristofferR/ha-adjustable-bed/issues/51) and [#445](https://github.com/kristofferR/ha-adjustable-bed/issues/445); MotoMotion, Power Bob and the other MotoSleep models need testing)
 
@@ -21,6 +21,8 @@
   you use. A model in one app is not assumed to match a model in another.
 - **MoodBase:** HHC receivers that appear in Bob Mills Furniture’s MoodBase app.
   The app lists Bluetooth names with uppercase `HHC` and 14 UTF-16 code units.
+- **Adjustable Lift Bed:** HHC receivers the owner has confirmed in the app.
+  The Bluetooth name selects the layout.
 
 ## Apps
 
@@ -31,6 +33,7 @@
 | ✅ | [Bedgear](https://play.google.com/store/apps/details?id=com.Bedgear.AdjustableBed) 2.0.1 (`2024031901`) | `com.Bedgear.AdjustableBed` | [Bedgear](#bedgear) |
 | ✅ | [MoodBase](https://play.google.com/store/apps/details?id=com.BobMills.MoodBase) 1.0.5 | `com.BobMills.MoodBase` | [MoodBase](#moodbase) |
 | ✅ | [ErgoBed Control](https://play.google.com/store/apps/details?id=com.FOA.ergobed) 1.0.3 | `com.FOA.ergobed` | [ErgoBed Control](#ergobed-control) |
+| ✅ | [Adjustable Lift Bed](https://play.google.com/store/apps/details?id=com.MotoPalliser.AjustableBeds) 1.0.4 (2025060301) | `com.MotoPalliser.AjustableBeds` | [Adjustable Lift Bed](#adjustable-lift-bed) |
 | ✅ | [MotoMotion](https://play.google.com/store/apps/details?id=com.HHC.MotoMotion) 3.1.9 (code 2026051101) | `com.HHC.MotoMotion` | [MotoMotion](#motomotion) |
 | ✅ | [MotoSleep](https://play.google.com/store/apps/details?id=com.HHC.MotoSleep) 5.1.5 (`2026071001`) | `com.HHC.MotoSleep` | [MotoSleep](#motosleep) |
 | ✅ | [Power Bob for Adjustable Bed](https://play.google.com/store/apps/details?id=com.HHC.PowerBob) 2.0.3 (`2025061101`) | `com.HHC.PowerBob` | [Power Bob](#power-bob) |
@@ -68,6 +71,7 @@ each profile's Setup.
 | [Bedgear](#bedgear) | `bedgear` | `bedgear` | Explicit app choice; exact 14-unit Bluetooth name selects the layout and independent flags |
 | [MoodBase](#moodbase) | `moodbase` | `moodbase` | Explicit app choice; the original Bluetooth name selects controls |
 | [ErgoBed Control](#ergobed-control) | `ergobed` | `ergobed` | Explicit app choice and a Bluetooth local name with a supported panel selector |
+| [Adjustable Lift Bed](#adjustable-lift-bed) | `adjustable_lift_bed` | `adjustable_lift_bed` | Explicit app choice, confirmed address and original Bluetooth name checked on the live link |
 | [VivaSleep](#vivasleep) | `vivasleep` | `vivasleep` | Explicit app choice and the original Bluetooth name; its own controls and optional gates |
 | [MotoMotion](#motomotion) | `motomotion` | `motomotion` | The explicit app choice; the exact Bluetooth name selects the panel and flags |
 | [MotoSleep](#motosleep) | `motosleep` | `motosleep` | A name longer than 14 characters containing `HHC`, or a name starting with `MOTO` |
@@ -1327,6 +1331,164 @@ reported a valid time, supply one to turn the alarm off.
 
 Based on ErgoBed Control 1.0.3. The [literal vector tests](../../tests/test_ergobed.py)
 cover its short letters, decimal settings and clock records.
+
+### Adjustable Lift Bed
+
+**App:** [Adjustable Lift Bed](https://play.google.com/store/apps/details?id=com.MotoPalliser.AjustableBeds) 1.0.4, `com.MotoPalliser.AjustableBeds`
+
+**Status:** Not yet tested on hardware.
+
+#### Setup
+
+In the official app, confirm which Bluetooth receiver controls your bed. Copy
+the exact Bluetooth name shown in its device picker, including capitalization,
+and close the app. In Home Assistant select **Adjustable Lift Bed app**, choose
+that receiver, enter its Bluetooth address again to confirm it and enter the
+name from the app. The name must contain uppercase `HHC` and be 14 UTF-16 code
+units long. Home Assistant uses indices 8 and 9 to select the layout.
+
+Home Assistant checks the Bluetooth address and the exact local name in a
+recent raw advertisement from the adapter or proxy that opens the connection.
+It uses your preferred adapter when that adapter has a matching packet and
+limits setup and reconnects to routes with matching packets. Support for the
+BlueZ Bleak fallback that provides only decoded properties is deferred because
+a connection change can repeat a cached name and signal reading. Home Assistant
+also requires the service and characteristic below and a successful notification
+subscription before sending commands. Select the app manually because other
+apps use the same HHC names and UUIDs. Repeat setup through Reconfigure if the
+receiver or its advertised name changes.
+
+#### Controls
+
+The selector determines the movement axes, preset buttons, memories, light
+toggle and massage controls. Save memory writes the selected slot once.
+The combined head-and-foot control on PanelZero moves both with a single
+command. The lift pictogram on PanelZero needs physical identification before
+it can be given a Home Assistant control.
+
+<!-- generated:adjustable-lift-bed-layouts -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Selector examples | Panel | Motor controls | Presets | Memory slots |
+|---|---|---|---|---|
+| 01 | PanelZero | head (K/L), foot (M/N), combined (p/q) | flat | 2 |
+| 11 | PanelOne | head (K/L) | flat | 0 |
+| 12 | PanelOne | head (K/L), foot (M/N) | flat | 0 |
+| 13, 19 | PanelOne | neck (P/Q), head (K/L), foot (M/N) | flat | 0 |
+| 15, A1 | PanelA | head (K/L), foot (M/N), lumbar (P/Q) | flat, anti snore, tv, zero g | 2 |
+| 21 | PanelTwo | head (K/L) | flat | 2 |
+| 22, 29 | PanelTwo | head (K/L), foot (M/N) | flat | 2 |
+| 23 | PanelTwo | neck (P/Q), head (K/L), foot (M/N) | flat | 2 |
+| 25 | PanelFour | head (K/L), lumbar (P/Q), foot (M/N) | flat, anti snore, tv, zero g | 2 |
+| 31 | PanelThree | head (K/L) | flat, anti snore, tv, zero g | 2 |
+| 32, 34 | PanelThree | head (K/L), foot (M/N) | flat, anti snore, tv, zero g | 2 |
+| 33 | PanelThree | neck (P/Q), head (K/L), foot (M/N) | flat, anti snore, tv, zero g | 2 |
+| 35, C1 | PanelD | head (K/L), foot (M/N), neck (P/Q) | flat | 2 |
+| 41 | PanelFour | head (K/L) | flat, anti snore, tv, zero g | 2 |
+| 42, 46, 96, B1 | PanelFour | head (K/L), foot (M/N) | flat, anti snore, tv, zero g | 2 |
+| 43 | PanelFour | neck (P/Q), head (K/L), foot (M/N) | flat, anti snore, tv, zero g | 2 |
+| 44, 97 | PanelFour | neck (P/Q), head (K/L), lumbar (p/q), foot (M/N) | flat, anti snore, tv, zero g | 2 |
+| 45 | PanelD | head (K/L), foot (M/N), lumbar (P/Q) | flat | 2 |
+| 51 | PanelFive | head (K/L) | flat | 0 |
+| 55 | PanelFour | neck (P/Q), head (K/L), foot (M/N), tilt (p/q) | flat, anti snore, tv, zero g | 2 |
+| 61 | PanelSix | head (K/L), foot (M/N) | flat | 0 |
+| 65 | PanelThree | head (K/L), lumbar (P/Q), foot (M/N) | flat, anti snore, tv, zero g | 2 |
+| 71 | PanelSeven | head (K/L), foot (M/N) | flat | 2 |
+| 75 | PanelThree | neck (P/Q), head (K/L), lumbar (p/q), foot (M/N) | flat, anti snore, tv, zero g | 2 |
+| 81 | PanelEight | head (K/L), foot (M/N) | flat, anti snore, tv, zero g | 2 |
+| 85 | PanelD | head (K/L), foot (M/N), tilt (P/Q) | flat | 2 |
+| 91 | PanelNine | head (K/L), foot (M/N) | flat | 0 |
+| 95 | PanelFour | head (K/L), foot (M/N), tilt (p/q) | flat, anti snore, tv, zero g | 2 |
+| 98 | PanelFour | head (K/L), lumbar (p/q), foot (M/N) | flat, anti snore, tv, zero g | 2 |
+| D1 | PanelSixZG | head (K/L), foot (M/N) | zero g | 0 |
+<!-- /generated -->
+
+<!-- generated:adjustable-lift-bed-controls -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Control | Bytes | Writes |
+|---|---|---|
+| head up | `24 4B` | First tick, then every 100 ms |
+| head down | `24 4C` | First tick, then every 100 ms |
+| foot up | `24 4D` | First tick, then every 100 ms |
+| foot down | `24 4E` | First tick, then every 100 ms |
+| combined up | `24 70` | First tick, then every 100 ms |
+| combined down | `24 71` | First tick, then every 100 ms |
+| preset flat | `24 4F` | First tick, then every 100 ms |
+| memory 1 | `24 55` | First tick, then every 100 ms |
+| memory 2 | `24 56` | First tick, then every 100 ms |
+| light toggle | `24 41` | Once |
+| massage head up | `24 47` | First tick, then every 100 ms |
+| massage head down | `24 48` | First tick, then every 100 ms |
+| massage head stop | `24 4A` | First tick, then every 100 ms |
+| massage foot up | `24 45` | First tick, then every 100 ms |
+| massage foot down | `24 46` | First tick, then every 100 ms |
+| massage foot stop | `24 49` | First tick, then every 100 ms |
+| neck up | `24 50` | First tick, then every 100 ms |
+| neck down | `24 51` | First tick, then every 100 ms |
+| lumbar up | `24 50` | First tick, then every 100 ms |
+| lumbar down | `24 51` | First tick, then every 100 ms |
+| preset anti snore | `24 52` | First tick, then every 100 ms |
+| preset tv | `24 53` | First tick, then every 100 ms |
+| preset zero g | `24 54` | First tick, then every 100 ms |
+| massage head | `24 43` | Once |
+| massage foot | `24 42` | Once |
+| massage stop | `24 44` | Once |
+| lumbar up | `24 70` | First tick, then every 100 ms |
+| lumbar down | `24 71` | First tick, then every 100 ms |
+| tilt up | `24 70` | First tick, then every 100 ms |
+| tilt down | `24 71` | First tick, then every 100 ms |
+| tilt up | `24 50` | First tick, then every 100 ms |
+| tilt down | `24 51` | First tick, then every 100 ms |
+| Save memory 1 | `24 5A` | Once |
+| Save memory 2 | `24 61` | Once |
+<!-- /generated -->
+
+Index 10 equal to `D` enables mood color. Other values enable the night-light
+motion sensor timer, where zero seconds turns the timer off. The panel's light
+toggle is available independently of the setting. Index 11 equal to `E`
+enables [Set alarm](../SERVICES.md#set_alarm) with two massage strengths.
+Turning the alarm off uses its reported time or a time you supply.
+On other layouts the controller requests status and sets the local clock on
+connect. The same layouts support the shared clock sync action.
+
+#### Timing
+
+Motion, held presets and held memory recall send the first frame at the first
+refresh tick. Releasing or stopping ends the refresh without writing a motor
+STOP frame. A release before the first tick can send zero frames. The Stop
+massage button is a separate command on panels with massage cycles.
+
+<!-- generated:adjustable-lift-bed-settings -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Setting | Value or example bytes | Schedule |
+|---|---|---|
+| Transport | `0000ffe0-0000-1000-8000-00805f9b34fb` / `0000ffe1-0000-1000-8000-00805f9b34fb` | One exact service / shared write and notify characteristic |
+| Status query | `24 7A` | Before each settings write and at 500 ms after discovery on layouts without alarm |
+| Local clock | `24 23 39 37 35 31 31 30 30 30 30 30 31 31 41 0D` | 09:07:05 example, immediately after the startup query |
+| Red | `24 23 30 30 33 31 35 30 30 31 32 30 30 30 30 30 34 52 0D` | 255/255, at +50 ms |
+| Green | `24 23 30 30 33 31 36 30 30 30 36 30 30 30 30 30 32 52 0D` | 128/255, at +150 ms |
+| Blue | `24 23 30 30 33 31 37 30 30 30 30 30 30 30 30 30 35 52 0D` | 0/255, at +250 ms |
+| Light timer | `24 23 30 30 33 31 39 30 30 31 32 30 30 30 30 30 38 52 0D` | 120 s example. Range 0–540 s, 50 ms after query |
+| Alarm off | `24 23 30 30 31 37 30 37 33 30 30 30 30 30 30 30 32 52 0D` | 07:30 example, 50 ms after query |
+| Alarm strength 1 | `24 23 30 31 31 38 31 32 33 34 30 30 30 30 30 31 32 52 0D` | 12:34 example, 50 ms after query |
+| Alarm strength 2 | `24 23 30 32 31 39 32 33 34 35 30 30 30 30 30 31 30 52 0D` | 23:45 example, 50 ms after query |
+<!-- /generated -->
+
+#### Notifications
+
+The shared ErgoBed parser assembles status notifications on the subscribed
+characteristic. The reply contains 75 space-separated fields and the profile
+uses only the fields for the exposed alarm, mood color or motion sensor timer.
+State stays unknown until a value is reported or sent on the current link.
+The receiver provides no movement position feedback or command acknowledgement.
+
+#### Evidence
+
+The [vector and Home Assistant tests](../../tests/test_adjustable_lift_bed.py)
+cover the app's short commands, settings, notification parser and selector
+table. Physical motion, timing and receiver compatibility need hardware validation.
 
 ### VivaSleep
 

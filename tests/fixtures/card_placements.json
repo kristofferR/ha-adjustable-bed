@@ -4858,6 +4858,9 @@
  "light:under_bed_lights": {
   "card_section": "lighting"
  },
+ "number:adjustable_lift_bed_light_timer": {
+  "card_section": "lighting"
+ },
  "number:adjustamattress_alarm_draft_hour": {
   "card_section": "utility"
  },

@@ -285,14 +285,21 @@ BLOCKS.extend([
 ])
 
 
-def ergobed_layouts() -> str:
+def _hhc_profiles(adjustable_lift_bed: bool):
+    from custom_components.adjustable_bed.profiles.adjustable_lift_bed import (
+        AdjustableLiftBedProfile,
+    )
     from custom_components.adjustable_bed.profiles.ergobed import LAYOUT_EXAMPLES, ErgoBedProfile
 
+    profile_type = AdjustableLiftBedProfile if adjustable_lift_bed else ErgoBedProfile
+    return [(selector, profile_type(f"HHC00000{selector}DE00")) for selector in LAYOUT_EXAMPLES]
+
+
+def ergobed_layouts(*, adjustable_lift_bed: bool = False) -> str:
     layouts = {}
-    for selector in LAYOUT_EXAMPLES:
-        profile = ErgoBedProfile(f"HHC00000{selector}DE00")
+    for selector, profile in _hhc_profiles(adjustable_lift_bed):
         layout = (
-            profile.panel,
+            getattr(profile, "panel_label", profile.panel),
             ", ".join(f"{axis} ({up}/{down})" for axis, up, down in profile.axes),
             ", ".join(key.replace("_", " ") for key, _ in profile.presets),
             str(profile.memory_slots),
@@ -306,13 +313,13 @@ def ergobed_layouts() -> str:
     )
 
 
-def ergobed_controls() -> str:
-    from custom_components.adjustable_bed.profiles.ergobed import LAYOUT_EXAMPLES, ErgoBedProfile
+def ergobed_controls(*, adjustable_lift_bed: bool = False) -> str:
+    from custom_components.adjustable_bed.profiles.ergobed import ErgoBedProfile
 
     controls = dict.fromkeys(
         control
-        for selector in LAYOUT_EXAMPLES
-        for control in ErgoBedProfile(f"HHC00000{selector}DE00").controls
+        for _, profile in _hhc_profiles(adjustable_lift_bed)
+        for control in profile.controls
     )
     rows = [
         (
@@ -329,9 +336,13 @@ def ergobed_controls() -> str:
     return _block(_table(("Control", "Bytes", "Writes"), rows))
 
 
-def ergobed_settings() -> str:
+def ergobed_settings(*, adjustable_lift_bed: bool = False) -> str:
     from datetime import datetime
 
+    from custom_components.adjustable_bed.profiles.adjustable_lift_bed import (
+        CHARACTERISTIC,
+        SERVICE,
+    )
     from custom_components.adjustable_bed.profiles.ergobed import (
         CHARACTERISTIC_MARKER,
         COLOR_COMMANDS,
@@ -345,9 +356,15 @@ def ergobed_settings() -> str:
         timer_frame,
     )
 
+    transport = (
+        (f"`{SERVICE}` / `{CHARACTERISTIC}`", "One exact service / shared write and notify characteristic")
+        if adjustable_lift_bed else
+        (f"`{SERVICE_MARKER.upper()}` / `{CHARACTERISTIC_MARKER.upper()}`", "Service / shared write and notify characteristic, matched by UUID substring")
+    )
+    clock_layouts = "layouts without alarm" if adjustable_lift_bed else "alarm layouts"
     rows = [
-        ("Transport", f"`{SERVICE_MARKER.upper()}` / `{CHARACTERISTIC_MARKER.upper()}`", "Service / shared write and notify characteristic, matched by UUID substring"),
-        ("Status query", _hex(codec.TIMER_PREFIX), f"Before each settings write and at {STARTUP_DELAY_MS} ms after discovery on alarm layouts"),
+        ("Transport", *transport),
+        ("Status query", _hex(codec.TIMER_PREFIX), f"Before each settings write and at {STARTUP_DELAY_MS} ms after discovery on {clock_layouts}"),
         ("Local clock", _hex(clock_frame(datetime(2026, 1, 1, 9, 7, 5))), "09:07:05 example, immediately after the startup query"),
     ]
     rows.extend(
@@ -370,4 +387,7 @@ BLOCKS.extend([
     (GUIDE, "ergobed-layouts", ergobed_layouts),
     (GUIDE, "ergobed-controls", ergobed_controls),
     (GUIDE, "ergobed-settings", ergobed_settings),
+    (GUIDE, "adjustable-lift-bed-layouts", lambda: ergobed_layouts(adjustable_lift_bed=True)),
+    (GUIDE, "adjustable-lift-bed-controls", lambda: ergobed_controls(adjustable_lift_bed=True)),
+    (GUIDE, "adjustable-lift-bed-settings", lambda: ergobed_settings(adjustable_lift_bed=True)),
 ])
