@@ -8055,9 +8055,11 @@ cannot publish status into a replacement connection.
 
 #### Services
 
-Standard position and preset actions use the same selected profile. App-saved
-named positions are local phone records, with no device memory-save opcode;
-this route does not advertise device memory programming.
+Standard position and preset actions use the selected model. On the 633 and
+Element, use [`adjustable_bed.askona_position`](../SERVICES.md#askona_position)
+to save and recall named positions. Home Assistant stores the two reported
+angles for each receiver and model. Recall sends one Bluetooth target for both
+angles. Save and recall require a status report from the current connection.
 
 #### Evidence
 
@@ -8066,6 +8068,12 @@ Twenty frozen builder packets and three synthetic parser inputs are retained
 in `tests/fixtures/askona/vectors.json` and exercised by `tests/test_askona.py`.
 Synthetic input is not a captured valid hardware notification. Physical
 movement, units, stopping and real notifications remain unverified.
+
+The APK audit traces custom position saves to the phone database and recall to
+the bed's existing two-angle target. Home Assistant manages its own names and
+replacements. The app selects Smart Pillow and SleepDot as separate Bluetooth
+sensor devices. Their connection and packet formats still need verification
+before Home Assistant can read them.
 
 ### Askona analysis provenance
 

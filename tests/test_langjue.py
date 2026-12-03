@@ -286,6 +286,43 @@ async def test_session_sequence_and_corrected_notifications(hass):
     assert coord.controller_state.get(UNDER_BED_LIGHTS_ON) is None
 
 
+@pytest.mark.parametrize("alya", [False, True])
+async def test_unmapped_replies_are_connection_scoped_diagnostics(hass, alya):
+    client = make_client(alya=alya)
+    version_write = ALYA_WIRE["tx-22"] if alya else WIRE["P1-W02"]
+    date_write = ALYA_WIRE["tx-23"] if alya else bytes.fromhex("550000008300")
+    # Synthetic payloads exercise byte preservation, with no assumed format.
+    client.replies[version_write] = bytes.fromhex("55000000820300abff")
+    client.replies[date_write] = bytes.fromhex("55000000830420261203")
+    config = {CONF_PROTOCOL_VARIANT: app.ALYA_VARIANT, CONF_PRODUCT_TYPE: app.HEAD_FOOT} if alya else {}
+    coord, ctrl = await make_controller(hass, client, has_light=True, has_massage=True, **config)
+    with virtual_clock():
+        await ctrl.start_notify()
+    assert coord.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+    sender, emit = client.start_notify.await_args.args
+    emit(sender, bytearray.fromhex("550000001001ab"))
+    emit(sender, bytearray.fromhex("550000002a0203fe"))
+    assert coord.controller_state[UNDER_BED_LIGHTS_ON] is None
+    assert massage_intensity("head") not in coord.controller_state
+    assert MASSAGE_TIMER_MINUTES not in coord.controller_state
+    expected = {"massage_status_code": 3}
+    if not alya:
+        expected = {
+            **expected,
+            "reported_motor_count": 2,
+            "control_box_version_payload": "00abff",
+            "release_date_payload": "20261203",
+            "light_state_code": 0xAB,
+            "massage_status_payload": "03fe",
+        }
+    assert ctrl.protocol_diagnostics == expected
+
+    await ctrl.stop_notify()
+    emit(sender, bytearray.fromhex("550000008201ff"))
+    assert ctrl.protocol_diagnostics == {}
+
+
 @pytest.mark.parametrize("case", ["no-quick", "two-writers", "wrong-service"])
 async def test_ambiguous_gatt_roles_fail_before_any_io(hass, case):
     client = make_client(

@@ -46,6 +46,16 @@ def rgb(channel: str, value: int) -> bytes:
     return binary_command(_RGB_OPCODES[channel], value)
 
 
+def parse_rgb_echo(data: bytes) -> tuple[str, int] | None:
+    """Read one unsigned channel from a complete RGB command echo."""
+    if len(data) == 9 and data.startswith(b"\x24\x23\x80"):
+        value = data[5]
+        for channel in _RGB_OPCODES:
+            if data == rgb(channel, value):
+                return channel, value
+    return None
+
+
 def massage(zone: MassageZone, level: int) -> bytes:
     opcode, values = _MASSAGE[zone]
     if not 0 <= level < len(values):

@@ -96,6 +96,8 @@ async def _async_paired_diagnostics(
             "profile_id": (get_child(entry.data, side) or {}).get(CONF_PROFILE_ID),
             "profile_recommendations": await async_profile_decision_history(hass, child.address),
         }
+        if child_controller is not None and (protocol_state := child_controller.protocol_diagnostics):
+            sides[side]["protocol_state"] = protocol_state
         if child.bed_type in {BED_TYPE_VIBRADORM_APP, BED_TYPE_VMATBASIC}:
             service_info, connectable = find_service_info_by_address(
                 hass, child.address, allow_non_connectable=True
