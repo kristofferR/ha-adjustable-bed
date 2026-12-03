@@ -198,6 +198,19 @@ def alarm(
     leg_level: int,
 ) -> bytes:
     """Store the bed's alarm; weekdays run Monday through Sunday."""
+    return alarm_for_code(enabled, weekdays, hour, minute, WAKE_CODES[wake], back_level, leg_level)
+
+
+def alarm_for_code(
+    enabled: bool,
+    weekdays: tuple[bool, ...],
+    hour: int,
+    minute: int,
+    wake_code: int,
+    back_level: int,
+    leg_level: int,
+) -> bytes:
+    """Store an alarm using the wake code selected by the app profile."""
     if len(weekdays) != 7:
         raise ValueError("Weekdays must contain Monday through Sunday")
     _range("hour", hour, 0, 23)
@@ -214,7 +227,7 @@ def alarm(
                 mask,
                 hour,
                 minute,
-                WAKE_CODES[wake],
+                wake_code,
                 back_level,
                 leg_level,
             )

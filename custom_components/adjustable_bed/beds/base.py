@@ -1168,6 +1168,11 @@ class BedController(GattWriter):
         return False
 
     @property
+    def supports_rgb_turn_on(self) -> bool:
+        """Whether one action can apply power, RGB and level and publish its state."""
+        return False
+
+    @property
     def publishes_rgb_light_state(self) -> bool:
         """Return whether the controller publishes the complete state of an RGB command."""
         return False
@@ -2828,6 +2833,12 @@ class BedController(GattWriter):
             NotImplementedError: If the bed doesn't support direct RGB color control
         """
         raise NotImplementedError("Light color control not supported on this bed")
+
+    async def lights_on_rgb(
+        self, rgb_color: tuple[int, int, int] | None, level: int | None,
+    ) -> None:
+        """Apply an RGB turn-on request using current settings for omitted values."""
+        raise NotImplementedError("Combined RGB power-on not supported on this bed")
 
     async def set_light_color_with_level(
         self, rgb_color: tuple[int, int, int], level: int

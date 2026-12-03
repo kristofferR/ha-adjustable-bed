@@ -77,6 +77,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_JEROMES,
     BED_TYPE_CUSTOMATIC_REMEDY,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
@@ -140,6 +141,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
@@ -847,6 +849,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_BETTERLIVING2: "BetterLiving / BetterLiving2 app",
     BED_TYPE_LEVA: "Leva Bed Remote (Leva Smart App)",
     BED_TYPE_HASTENS: "Hästens remote",
+    BED_TYPE_DAUPHIN: "DAUPHIN SMART CONTROL app (FJORA)",
     BED_TYPE_HILDING_ANDERS: "HILDING ANDERS app",
     BED_TYPE_SWISSFLEX: "swissflex",
     BED_TYPE_RUMMEL_REMOTE: "rummel remote",
@@ -944,6 +947,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_OKIN_RF_ECO_BT: "OKIN RF ECO BT stair lift",
     # Protocol-based types (Leggett & Platt family)
     BED_TYPE_LEGGETT_GEN2: "LP Control and LP Comfort Connect (Leggett & Platt Gen2)",
+    BED_TYPE_LP_COMFORT: "LP Comfort (Prodigy HF)",
     BED_TYPE_LEGGETT_LP_LEGACY: "L&P Adjustable Base app (older version)",
     BED_TYPE_LEGGETT_OKIN: (
         "Leggett & Platt Okin (Prodigy CE, Prodigy 2, Prodigy 2L, U Series and LP Control apps, "
@@ -1220,6 +1224,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_FLEXX_LINK,
         BED_TYPE_HASTENS,
+        BED_TYPE_DAUPHIN,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         BED_TYPE_EMONS,
