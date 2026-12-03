@@ -254,6 +254,7 @@ from .const import (
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
+    BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
@@ -1037,6 +1038,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_ELECTROBED: "ELECTROBED app (S3-4)",
     BED_TYPE_DOUBLESLEEP: "OKIN SleepEase (DoubleSleep / XiaoBao)",
     BED_TYPE_HARLEQUIN: "Harlequin adjustable mattress",
+    BED_TYPE_VISPRING: "Vispring Remote",
     BED_TYPE_SLEEPTRACKER: "Tempur Sleeptracker-AI (ProSmart, ActiveBreeze)",
     # Diagnostic
     # Kept in the list: a discovered bed nothing supports can still be added to
@@ -2138,6 +2140,14 @@ def _detect_shared_app_candidates(
     """Append shared app hints while retaining earlier receiver priorities."""
     from .profiles.mpe_v2 import receiver_model as mpe_model
     from .profiles.symphony import scan_matches as symphony_scan_matches
+
+    if first.service(BED_TYPE_VISPRING) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        result.ambiguous_types = list(dict.fromkeys([
+            *(result.ambiguous_types or ()), BED_TYPE_VISPRING,
+        ]))
+        result.signals.append("hint:vispring_app_candidate")
 
     shared_uart = first.service(BED_TYPE_SECRET_MOTIONBED) and result.bed_type in (
         None, BED_TYPE_RICHMAT, BED_TYPE_KEESON, BED_TYPE_OKIN_NORDIC, BED_TYPE_OKIN_64BIT, "smartbed",

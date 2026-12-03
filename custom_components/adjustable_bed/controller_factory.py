@@ -230,6 +230,7 @@ from .const import (
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
+    BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
@@ -352,6 +353,7 @@ class _BuilderSpec:
 # Bed types whose construction is "import this class and pass the coordinator
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
+    BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
     BED_TYPE_HILDING_ANDERS: _ControllerSpec("hilding_anders", "HildingAndersController"),
     "ergoguest": _ControllerSpec("keeson.ergoguest", "ErgoGuestController"),
     BED_TYPE_EASY_REST: _ControllerSpec("easy_rest", "EasyRestController"),

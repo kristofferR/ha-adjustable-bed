@@ -102,6 +102,7 @@ from .const import (
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VISPRING,
     BED_TYPE_VMATBASIC,
     CONF_MALOUF_APP_PROFILE,
     CONF_PAIRLINK_ROLE,
@@ -794,7 +795,7 @@ class CoordinatorConnectionMixin:
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
-                BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
+                BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,
             )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -1482,6 +1483,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_ORTHO_TITAN,
                         BED_TYPE_ORTHO_TITAN_10,
                         BED_TYPE_TSI_RFP,
+                        BED_TYPE_VISPRING,
                     )
                     onboarding_deadline = (
                         asyncio.get_running_loop().time() + (
@@ -1625,7 +1627,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
-                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_TSI_RFP,
+                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,

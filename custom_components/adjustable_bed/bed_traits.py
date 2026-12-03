@@ -188,6 +188,7 @@ from .const import (
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
+    BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
@@ -246,6 +247,8 @@ class BedTraits:
     # STOP requires a completed release for the preempted hold or a reply on
     # the original link. An unconfirmed release survives loss of that link.
     requires_stop_ack: bool = False
+    # A scoped STOP checks its own hold's cleanup even after lease expiry.
+    requires_scoped_stop_ack: bool = False
     # A bounded card press has a generation-scoped release.
     scoped_hold_release: bool = False
     # Queue each command when a replacement could discard an unrelated action.
@@ -483,6 +486,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_CUSTOMATIC_REMEDY: _NO_ANGLES,
     # Realtime sensor reports and report continuation use the live RX stream.
     BED_TYPE_DOUBLESLEEP: _NO_ANGLES_PERSISTENT,
+    BED_TYPE_VISPRING: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_address_native_both=False, single_command_target=True, requires_scoped_stop_ack=True,
+        allow_position_estimates=False,
+    ),
     BED_TYPE_HARLEQUIN: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
         single_command_target=True,

@@ -707,6 +707,7 @@ BED_TYPE_DANDY_HOME: Final = "dandy_home"
 CONF_DANDY_HOME_CONFIRMED_ADDRESS: Final = "dandy_home_confirmed_address"
 BED_TYPE_MPE_V2: Final = "mpe_v2"
 BED_TYPE_HARLEQUIN: Final = "harlequin"
+BED_TYPE_VISPRING: Final = "vispring"
 BED_TYPE_ADJUSTABLE_BED_A136: Final = "adjustable_bed_a136"
 CONF_A136_RECEIVER: Final = "a136_receiver"
 BED_TYPE_FROLI_REMOTE: Final = "froli_remote"
@@ -1010,6 +1011,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_VISPRING,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
@@ -1310,6 +1312,7 @@ SUPPORTED_BED_TYPES: Final = [
 OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_RIZE_AVIADA,
+        BED_TYPE_VISPRING,
         *IFLEX_RECEIVER_KEYS,
         *OKIN_GATEWAY_APP_TYPES,
         BED_TYPE_DORSAL,
@@ -3400,6 +3403,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
     BED_TYPE_SECRET_MOTIONBED: (2, secret_motionbed_profile.REFRESH_MS),
+    BED_TYPE_VISPRING: (2, 90),
     BED_TYPE_LANGJUE: (2, langjue_profile.MOTOR_REFRESH_MS),  # HA tap at the app's refresh rate.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_FLEXISPOT: (5, 200),

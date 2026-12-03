@@ -33,6 +33,7 @@ from custom_components.adjustable_bed.profiles import (
     simmons_blue,
     sleeptime,
     ultramatic,
+    vispring,
 )
 from custom_components.adjustable_bed.profiles import n32_motion_bed as n32
 from custom_components.adjustable_bed.profiles import okin_nframe as okin_profiles
@@ -1189,6 +1190,34 @@ def _render_gateway_app(app: okin_gateway_apps.GatewayApp) -> str:
     )
 
 
+def render_vispring() -> str:
+    profile = vispring
+    controls = [
+        *((key.replace("_", " ").capitalize(), word) for key, word in profile.MOVEMENT.items()),
+        *profile.ACCESSORIES.values(), ("Release / STOP", 0),
+    ]
+    return _block(
+        _table(("Control", "Gateway frame", "Plain frame"), [
+            (label, _hex(okin_codec.gateway_frame(word)), _hex(okin_codec.frame(word)))
+            for label, word in controls
+        ]),
+        _table(("Role", "Service UUID", "Characteristic UUID"), [
+            ("Key commands", profile.SERVICE, profile.KEY_WRITE),
+            ("LED notifications", profile.SERVICE, profile.LED_NOTIFY),
+            ("Plain-format selector", profile.SERVICE, profile.PLAIN_SELECTOR),
+            ("CSS Range request", profile.CSS_SERVICE, profile.CSS_WRITE),
+            ("CSS Range notifications", profile.CSS_SERVICE, profile.CSS_NOTIFY),
+            *(("Device Information", profile.DIS_SERVICE, uuid) for uuid in profile.DIS_ORDER),
+        ]),
+        _table(("Operation", "Timing or payload"), [
+            ("CSS request", _hex(profile.CSS_REQUEST)),
+            ("Hold refresh", f"Immediate, then every {profile.REFRESH_MS} ms"),
+            ("Release", f"Immediate neutral, then {profile.RELEASE_TICKS} neutral attempts at "
+                        f"{profile.REFRESH_MS} ms intervals"),
+        ]),
+    )
+
+
 def render_swissflex() -> str:
     return _render_gateway_app(okin_gateway_apps.SWISSFLEX)
 
@@ -1345,6 +1374,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "hastens-controls", render_hastens),
     (GUIDE, "hilding-anders-controls", render_hilding_anders),
     (GUIDE, "swissflex-controls", render_swissflex),
+    (GUIDE, "vispring-controls", render_vispring),
     (GUIDE, "rummel-remote-controls", render_rummel_remote),
     (GUIDE, "froli-remote-controls", lambda: render_legacy_remote("froli_remote")),
     (GUIDE, "roewa-legacy-controls", lambda: render_legacy_remote("roewa_legacy")),

@@ -194,6 +194,39 @@ def parse_position(data: bytes) -> tuple[int, int] | None:
     return data[3] | (data[4] << 8), data[5] | (data[6] << 8)
 
 
+def parse_vispring_led(data: bytes, *, plain: bool, previous: int) -> tuple[int, int | None] | None:
+    """Apply one Vispring LED update and return its optional unsigned status."""
+    if len(data) < 4:
+        return None
+    offset = 2 if plain else 3
+    size = int.from_bytes(data[:1], signed=True) if plain else (data[0] & 0x0F) - 1
+    if not 0 <= size <= len(data) - offset:
+        return None
+    payload = data[offset : offset + size]
+    opcode = data[offset - 1]
+    # The Java accumulator keeps the low 64 bits as each byte is shifted in.
+    mask = int.from_bytes(payload[-8:])
+    status = None
+    if opcode == 0x06:
+        previous |= mask
+    elif opcode in (0x07, 0x09):
+        previous &= ~mask
+    elif opcode == 0x08 and size != 6:
+        previous ^= mask
+    elif opcode == 0x0B:
+        half = size // 2
+        previous = int.from_bytes(payload[:half][-8:]) & int.from_bytes(payload[half : 2 * half][-8:])
+        status = payload[-1] if size % 2 else None
+    return previous, status
+
+
+def parse_vispring_range(data: bytes) -> int | None:
+    """Decode the signed, unitless value from the Vispring CSS Range reply."""
+    if len(data) >= 3 and 0 < data[0] < 0x80 and data[1] == 0x03:
+        return int.from_bytes(data[2:3], signed=True)
+    return None
+
+
 def parse_status(data: bytes) -> tuple[int, int] | None:
     """Reconstruct the Leggett Prodigy LED mask and signed status byte."""
     if len(data) < 4:
