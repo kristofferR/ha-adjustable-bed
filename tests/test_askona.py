@@ -481,9 +481,9 @@ async def native_askona(hass):
 
     beds = []
 
-    async def create(model="633"):
+    async def create(model="633", *, address=None):
         _, _, client, _, notify = await bed(model)
-        address = f"AA:BB:CC:DD:EE:{len(beds):02X}"
+        address = address or f"AA:BB:CC:DD:EE:{len(beds):02X}"
         entry = MockConfigEntry(
             domain=const.DOMAIN,
             title="Askona",
@@ -598,3 +598,278 @@ async def test_position_service_checks_every_model_and_range_before_moving(
         )
     assert frames(first_client) == []
     assert frames(second_client) == []
+
+
+@pytest.mark.parametrize(
+    ("model", "report_index", "head", "foot", "target"),
+    (("633", 20, 68, 44, "e5fe170044002c95"), ("element", 22, 100, 36, "e5fe17006400247d")),
+)
+async def test_saved_position_reloads_and_recalls_one_frozen_target(
+    hass, native_askona, model, report_index, head, foot, target
+):
+    from custom_components.adjustable_bed import services
+    from custom_components.adjustable_bed.app_state_store import discard_app_state_store
+
+    co, _, client, notify = await native_askona(model)
+    await services.async_register_services(hass)
+
+    async def action(operation, *, response=False):
+        return await hass.services.async_call(
+            const.DOMAIN, "askona_position",
+            {"device_id": "bed", "name": "Reading", "operation": operation},
+            blocking=True, return_response=response,
+        )
+
+    with patch.object(services, "_resolve_sided_targets", return_value=([(co, const.SIDE_BOTH)], [])):
+        report(client, notify, 21)
+        await action("save")
+        report(client, notify, report_index)
+        await action("save")
+        assert frames(client) == []
+
+    discard_app_state_store(hass, co.address)
+    restarted, _, new_client, new_notify = await native_askona(model, address=co.address)
+    report(new_client, new_notify, 21)
+    feedback = dict(restarted.position_data)
+    with patch.object(
+        services, "_resolve_sided_targets", return_value=([(restarted, const.SIDE_BOTH)], [])
+    ):
+        assert await action("list", response=True) == {
+            "positions": [{"name": "Reading", "back": head, "legs": foot}]
+        }
+        await action("recall")
+
+    assert frames(new_client) == [target]
+    assert restarted.position_data == feedback
+
+
+async def test_saved_position_management_targets_one_physical_side(hass, native_askona):
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.adjustable_bed import services
+    from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+
+    left, _, left_client, _ = await native_askona()
+    right, _, right_client, _ = await native_askona()
+    pair = PairedBedCoordinator(
+        hass, MockConfigEntry(data={const.CONF_PAIR_ID: "askona-test-pair"}),
+        {const.SIDE_LEFT: left, const.SIDE_RIGHT: right},
+    )
+    await services.async_register_services(hass)
+
+    async def action(side, operation, *, response=False):
+        with patch.object(services, "_resolve_sided_targets", return_value=([(pair, side)], [])):
+            return await hass.services.async_call(
+                const.DOMAIN, "askona_position",
+                {"device_id": "pair", "side": side, "name": "Reading", "operation": operation},
+                blocking=True, return_response=response,
+            )
+
+    with raises_key("one_bed_only"):
+        await action(const.SIDE_BOTH, "save")
+    await action(const.SIDE_LEFT, "save")
+    assert await action(const.SIDE_RIGHT, "list", response=True) == {"positions": []}
+    left_client.is_connected = False
+    left.async_ensure_connected.reset_mock()
+    await action(const.SIDE_LEFT, "delete")
+    assert await action(const.SIDE_LEFT, "list", response=True) == {"positions": []}
+    with raises_key("saved_position_not_found"):
+        await action(const.SIDE_LEFT, "recall")
+    left.async_ensure_connected.assert_not_awaited()
+    assert frames(left_client) == frames(right_client) == []
+
+
+@pytest.mark.parametrize(("model", "error"), (
+    ("633", "askona_feedback_required"), ("180x200", "askona_saved_position_unsupported"),
+))
+async def test_saved_position_requires_a_qualified_model_and_current_feedback(
+    hass, native_askona, model, error
+):
+    from custom_components.adjustable_bed import services
+
+    co, controller, client, _ = await native_askona(model)
+    await controller.stop_notify()
+    await services.async_register_services(hass)
+    with (
+        patch.object(services, "_resolve_sided_targets", return_value=([(co, const.SIDE_BOTH)], [])),
+        raises_key(error),
+    ):
+        await hass.services.async_call(
+            const.DOMAIN, "askona_position",
+            {"device_id": "bed", "operation": "save", "name": "Reading"}, blocking=True,
+        )
+    assert frames(client) == []
+
+
+@pytest.mark.parametrize("operation", ("save", "delete"))
+async def test_saved_position_write_error_preserves_visible_and_reopened_state(
+    hass, native_askona, hass_storage, operation
+):
+    from homeassistant.helpers import storage
+    from homeassistant.util.file import WriteError
+
+    from custom_components.adjustable_bed import services
+    from custom_components.adjustable_bed.app_state_store import discard_app_state_store
+
+    co, _, client, notify = await native_askona()
+    await services.async_register_services(hass)
+
+    async def action(operation, *, response=False):
+        return await hass.services.async_call(
+            const.DOMAIN, "askona_position",
+            {"device_id": "bed", "name": "Reading", "operation": operation},
+            blocking=True, return_response=response,
+        )
+
+    with patch.object(services, "_resolve_sided_targets", return_value=([(co, const.SIDE_BOTH)], [])):
+        await action("save")
+        expected = {"positions": [{"name": "Reading", "back": 68, "legs": 44}]}
+        report(client, notify, 21)
+
+        with (
+            patch.object(storage._FileStoreIO, "async_write", side_effect=WriteError("disk full")),
+            raises_key("askona_saved_position_store_failed"),
+        ):
+            await action(operation)
+
+        assert await action("list", response=True) == expected
+        discard_app_state_store(hass, co.address)
+        assert await action("list", response=True) == expected
+
+
+@pytest.mark.parametrize(
+    "interrupt",
+    ("stop", "cancel_service", "profile_history", "unload", "deferred", "final_write", "remove"),
+)
+async def test_saved_position_waits_for_an_earlier_write_after_interruption(
+    hass, native_askona, hass_storage, interrupt
+):
+    from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
+    from homeassistant.core import CoreState, Event
+    from homeassistant.helpers import storage
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.adjustable_bed import services
+    from custom_components.adjustable_bed.app_state_store import (
+        AppStateStore,
+        app_state_store,
+        async_remove_app_states,
+        discard_app_state_store,
+    )
+    from custom_components.adjustable_bed.profile_decisions import (
+        async_profile_decision_history,
+        async_record_profile_decision,
+    )
+    from tests.test_profile_decisions import record
+
+    co, _, client, notify = await native_askona()
+    await services.async_register_services(hass)
+    first_started = asyncio.Event()
+    finish_first = asyncio.Event()
+    second_attempted = asyncio.Event()
+    second_started = asyncio.Event()
+    original_write = storage._FileStoreIO.async_write
+    original_update = AppStateStore.async_update_durable
+    executor_write = None
+
+    async def held_write(io, mode, data):
+        nonlocal executor_write
+        if first_started.is_set():
+            second_started.set()
+            await original_write(io, mode, data)
+            return
+
+        async def write_in_progress():
+            await finish_first.wait()
+            await original_write(io, mode, data)
+
+        executor_write = asyncio.create_task(write_in_progress())
+        first_started.set()
+        # Cancelling the await does not cancel a started executor write.
+        await asyncio.shield(executor_write)
+
+    async def durable_update(store, slot, update):
+        if first_started.is_set():
+            second_attempted.set()
+        await original_update(store, slot, update)
+
+    async def action(operation, *, response=False):
+        return await hass.services.async_call(
+            const.DOMAIN, "askona_position",
+            {"device_id": "bed", "name": "Reading", "operation": operation},
+            blocking=True, return_response=response,
+        )
+
+    app_store = app_state_store(hass, co.address)
+    preference = {"memory_name": "Previous preference"}
+    if interrupt == "remove":
+        await async_record_profile_decision(hass, co.address, record("first"), ("first",))
+
+    async def first_write():
+        if interrupt in ("stop", "cancel_service"):
+            await action("save")
+        elif interrupt == "profile_history":
+            await async_record_profile_decision(hass, co.address, record("first"), ("first",))
+        elif interrupt == "remove":
+            await async_remove_app_states(hass, [co.address])
+        else:
+            await app_store.async_slot("linak:auto")
+            app_store.update("linak:auto", preference)
+            if interrupt == "unload":
+                await app_store.async_save()
+            elif interrupt == "deferred":
+                await app_store._async_delayed_save(dt_util.utcnow())
+            else:
+                previous_state = hass.state
+                hass.set_state(CoreState.stopping)
+                try:
+                    await app_store.async_save()
+                finally:
+                    hass.set_state(previous_state)
+                await app_store._store._async_callback_final_write(Event(EVENT_HOMEASSISTANT_FINAL_WRITE))
+
+    saves = []
+    with patch.object(services, "_resolve_sided_targets", return_value=([(co, const.SIDE_BOTH)], [])):
+        with (
+            patch.object(storage._FileStoreIO, "async_write", new=held_write),
+            patch.object(AppStateStore, "async_update_durable", new=durable_update),
+        ):
+            try:
+                async with asyncio.timeout(3):
+                    first = asyncio.create_task(first_write())
+                    saves.append(first)
+                    await first_started.wait()
+                    if interrupt == "stop":
+                        with raises_key("askona_movement_unavailable"):
+                            await co.async_stop_command()
+                    else:
+                        first.cancel()
+                    report(client, notify, 21)
+                    second = asyncio.create_task(action("save"))
+                    saves.append(second)
+                    await second_attempted.wait()
+                    assert not first.done()
+                    assert not second_started.is_set()
+                    finish_first.set()
+                    if interrupt != "stop":
+                        with pytest.raises(asyncio.CancelledError):
+                            await first
+                    else:
+                        await first
+                    await second
+            finally:
+                finish_first.set()
+                await asyncio.gather(*saves, return_exceptions=True)
+                if executor_write is not None:
+                    await executor_write
+
+        assert second_started.is_set()
+        discard_app_state_store(hass, co.address)
+        assert await action("list", response=True) == {
+            "positions": [{"name": "Reading", "back": 0, "legs": 44}]
+        }
+        if interrupt in ("profile_history", "remove"):
+            history = await async_profile_decision_history(hass, co.address)
+            assert [event["rule"] for event in history["history"]] == ["first"]
+        elif interrupt in ("unload", "deferred", "final_write"):
+            assert await app_state_store(hass, co.address).async_slot("linak:auto") == preference

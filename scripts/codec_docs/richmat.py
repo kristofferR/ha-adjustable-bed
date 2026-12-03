@@ -65,6 +65,7 @@ from custom_components.adjustable_bed.profiles import sonicsleep as sonic
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI
 from custom_components.adjustable_bed.profiles.richmat_legacy import profiles as legacy_profiles
 from scripts.codec_docs import (
+    _aminach_control,
     _bedtech_classic,
     _dorsal,
     _dreamlab,
@@ -2320,6 +2321,20 @@ def render_silksnow_commands() -> str:
 def render_silksnow_settings() -> str:
     rows = [(action, _hex(codec.function(code, action=action))) for action, code in (("deviceFunctionItemExitLimit", 0), ("deviceFunctionItemCheckClock", 1), ("deviceFunctionItemCheckLight", 1))]
     rows += [("RGB power on", _hex(codec.record(4, 4, 1, (0, 1)))), ("RGB power off", _hex(codec.record(4, 4, 1, (0, 0)))), ("RGB color 18, 52, 86", _hex(codec.record(4, 1, 1, (0, 18, 52, 86)))), ("RGB timer 300 minutes", _hex(codec.record(4, 2, 1, (0, 1, 44)))), ("RGB scroll", _hex(codec.record(4, 5, 1, (0, 2, 4)))), ("RGB cycling", _hex(codec.record(4, 5, 1, (0, 1, 3)))), ("RGB breathe", _hex(codec.record(4, 6, 1, (0,)))), ("White color 18, 52, 86 (one write)", _hex(codec.rgb(18, 52, 86))), ("White timer 300 seconds", _hex(codec.light_timer(1, 44))), ("White always on", _hex(codec.light_timer(255, 255))), ("Cancel legacy clock, low then high", "; ".join(_hex(frame) for frame in codec.countdown(0, 0))), ("List repeating alarms", _hex(codec.record(5, 1, 0, (0,)))), ("Delete alarm 1", _hex(codec.record(5, 2, 1, (1,)))), ("Local calendar example", _hex(codec.calendar(datetime(2026, 11, 27, 8, 30, 15))))]
+    rows += [
+        (
+            "Set legacy alarm to zero gravity in 300 minutes, low then high",
+            "; ".join(_hex(frame) for frame in codec.countdown(
+                300, silksnow.PROFILES["niscobaseplus"].alarm_actions["zero_g"]
+            )),
+        ),
+        (
+            "Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday",
+            _hex(codec.record(
+                5, 1, 1, (1, 0, 7, 30, silksnow.PROFILES["nisconup300"].alarm_actions["zero_g"], 0x83)
+            )),
+        ),
+    ]
     return _block(_table(("Setting", "Frame"), rows))
 
 
@@ -2336,6 +2351,7 @@ BLOCKS.append((GUIDE, "innova-control", render_innova_control))
 
 
 BLOCKS.extend(MYSIDE_BLOCKS)
+BLOCKS.extend(_aminach_control.BLOCKS)
 
 
 def render_topcare() -> str:
