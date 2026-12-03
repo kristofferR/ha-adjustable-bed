@@ -459,7 +459,8 @@ async def test_sleep_receiver_attempts_three_subscriptions_in_total():
     assert not frames(client)
 
 
-async def test_separate_receiver_reads_attributes_before_writing_settings():
+@pytest.mark.parametrize("fragmented", [True, False], ids=["fragmented", "complete"])
+async def test_separate_receiver_reads_attributes_before_writing_settings(fragmented):
     client, controller = await build_sleep()
     with virtual_clock():
         await controller.start_notify()
@@ -468,12 +469,13 @@ async def test_separate_receiver_reads_attributes_before_writing_settings():
                 await controller.set_sleep_option("mode", "double")
             # A CRC-valid null attribute is acknowledged even though it clears settings.
             notify(client, "fa0671126e756c6c")
-            # Frozen double-sleeper attributes split at the receiver's chosen boundary.
-            notify(
-                client,
-                "fa2a28127b2253444d6f6465223a322c2253444d6f6465536574223a322c224c49223a312c225249",
-            )
-            notify(client, "223a307d")
+            first = "fa2a28127b2253444d6f6465223a322c2253444d6f6465536574223a322c224c49223a312c225249"
+            last = "223a307d"
+            if fragmented:
+                notify(client, first)
+                notify(client, last)
+            else:
+                notify(client, first + last)
             await controller.set_sleep_option("right_intervention", "on")
             notify(client, "fa05a9a5140300")  # Stock treats other-than-2 mode as single.
             with pytest.raises(ServiceValidationError, match="two sleepers"):

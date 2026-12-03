@@ -76,7 +76,7 @@ class ThomasSleepController(RichmatMHAppSleepController):
             if len(data) < 4:
                 return
             self._buffer.clear()
-            if 18 < data[1] < 128:
+            if 18 < data[1] < 128 and len(data) < data[1] + 2:
                 self._buffer.extend(data)
                 return
             frame = bytes(data)
