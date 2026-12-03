@@ -142,6 +142,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
@@ -408,6 +409,8 @@ from .profiles.motionflex import SERIES_CHOICES as MOTIONFLEX_SERIES_CHOICES
 from .profiles.muuegm import CHOICES as MUUEGM_CHOICES
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.myside import PROFILES as MYSIDE_PROFILES
+from .profiles.nordic_ergo import AFEG300 as NORDIC_ERGO_AFEG300
+from .profiles.nordic_ergo import CHOICES as NORDIC_ERGO_CHOICES
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okin_nframe import HASTENS_LAYOUTS, hilding_anders_confirms_address
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
@@ -525,6 +528,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "majestichome": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_OKIMIKI: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_LIKIMIO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    BED_TYPE_NORDIC_ERGO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "progressive_sleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_DUROFLEX_WAVE: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
@@ -4443,6 +4447,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda data: {CONF_HAS_MASSAGE: data[CONF_PROTOCOL_VARIANT] == LIKIMIO_ABM10},
         title=lambda _data: "Likimio",
     ),
+    BED_TYPE_NORDIC_ERGO: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, NORDIC_ERGO_CHOICES, REQUIRED),),
+        derive=lambda data: {CONF_HAS_MASSAGE: data[CONF_PROTOCOL_VARIANT] == NORDIC_ERGO_AFEG300},
+        title=lambda _data: "Nordic-Ergo",
+    ),
     "muuegm": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
@@ -5173,13 +5188,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_DUROFLEX_WAVE: SetupProfile(
         owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: False,
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
-        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_DUROFLEX_WAVE), lambda _data: REQUIRED),),
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_DUROFLEX_WAVE), lambda _data: REQUIRED),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question(CONF_HAS_LIGHT, default=False),
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: jiecang_profiles.DUROFLEX_LAYOUT_COUNTS.get(
+                data.get(CONF_PROTOCOL_VARIANT), 2
+            ),
+        },
     ),
     BED_TYPE_DREAMOTION_SMART: SetupProfile(
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: False,

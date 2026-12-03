@@ -44,16 +44,16 @@ from custom_components.adjustable_bed.beds.ruf_richmat.profiles import LEGACY_CO
 from custom_components.adjustable_bed.beds.sonicsleep import protocol as sonic_protocol
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.codec import richmat as richmat_codec
-from custom_components.adjustable_bed.profiles import aeroflex_bed
-from custom_components.adjustable_bed.profiles import bobpowerbase as bob_profiles
-from custom_components.adjustable_bed.profiles import casper as casper_profiles
 from custom_components.adjustable_bed.profiles import (
+    aeroflex_bed,
     dreamsense,
     mlily_classic,
     muuegm,
     saatva,
     silksnow,
 )
+from custom_components.adjustable_bed.profiles import bobpowerbase as bob_profiles
+from custom_components.adjustable_bed.profiles import casper as casper_profiles
 from custom_components.adjustable_bed.profiles import hush as hush_profiles
 from custom_components.adjustable_bed.profiles import luniosmart as lunio
 from custom_components.adjustable_bed.profiles import luuna as luuna_profiles
@@ -2454,3 +2454,7 @@ def render_aeroflex_bed() -> str:
 
 
 BLOCKS.append((GUIDE, "aeroflex-bed", render_aeroflex_bed))
+
+from scripts.codec_docs import _nordic_ergo  # noqa: E402
+
+BLOCKS.append((GUIDE, "nordic-ergo", _nordic_ergo.render))
