@@ -197,7 +197,7 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
                 return None
             self._live(link)
         try:
-            return bytes(value).decode("utf-8")
+            return bytes(value).decode("utf-8").rstrip("\0")
         except UnicodeDecodeError:
             return None
 

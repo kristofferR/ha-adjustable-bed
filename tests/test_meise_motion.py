@@ -653,6 +653,8 @@ async def test_sleep_entities_appear_when_an_initially_offline_pair_side_connect
     ("device_info", "legacy_on", "newer_on", "privacy_on"),
     (
         ((b"1.1", b"SENSOR_VOICE"), False, True, True),
+        pytest.param((b"1.1", b"SENSOR_VOICE\x00"), False, True, True, id="padded-protocol"),
+        pytest.param((b"1.1\x00", b"SENSOR_VOICE"), False, True, True, id="padded-firmware"),
         ((b"1.0", b"SENSOR_VOICE"), True, False, True),
         ((b"1.0", b"SENSOR_VOICE"), False, True, False),
         ((b"1.1", b"SENSOR_VOICE"), False, False, False),
@@ -720,11 +722,11 @@ async def test_pending_privacy_during_reconnect_gates_registered_sensor(
                 waiting.cancel()
                 await asyncio.gather(waiting, return_exceptions=True)
                 assert await reconnect
-            assert co.controller_state[runtime.PRIVACY] is privacy_on
             assert hass.states.get(entity_id).state == ("unknown" if pending_on else "72")
             await asyncio.sleep(0.501)
             sample("a610034b1006")
             assert hass.states.get(entity_id).state == ("75" if privacy_on is False else "unknown")
+            assert co.controller_state[runtime.PRIVACY] is privacy_on
     finally:
         await hass.config_entries.async_unload_platforms(co.entry, (Platform.SENSOR,))
 
