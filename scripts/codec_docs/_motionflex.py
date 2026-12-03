@@ -2,6 +2,7 @@
 
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles.motionflex import (
+    CHOICES,
     LIGHT_DELAY_S,
     MENU_DELAY_S,
     PRODUCTS,
@@ -14,21 +15,22 @@ from ._common import Block, _block, _hex, _table
 def render() -> str:
     rows = []
     for key, product in PRODUCTS.items():
+        model = CHOICES[key]
         for action, code in (product.wire.codes or {}).items():
             release = (
                 "refresh then STOP"
-                if action.endswith(("_up", "_down"))
+                if action.endswith(("_up", "_down")) and not action.startswith("massage_")
                 else "once then STOP"
                 if action == "flat" or action == "light_toggle" or action.startswith("massage_")
                 else "once"
             )
             rows.append(
-                (key.upper(), action, _hex(codec.command(code)), _hex(bytes((code,))), release)
+                (model, action, _hex(codec.command(code)), _hex(bytes((code,))), release)
             )
         for name, code in product.saves:
             rows.append(
                 (
-                    key.upper(),
+                    model,
                     "save_" + name,
                     _hex(codec.command(code)),
                     _hex(bytes((code,))),
@@ -39,7 +41,7 @@ def render() -> str:
             for action, code in (("recall", recall), ("save", save)):
                 rows.append(
                     (
-                        key.upper(),
+                        model,
                         f"{action}_memory_{slot}",
                         _hex(codec.command(code)),
                         _hex(bytes((code,))),
@@ -75,11 +77,12 @@ def render() -> str:
                     + _hex(codec.light_timer(900 >> 8, 900 & 255)),
                 ),
                 ("RGB byte channels 18,52,86 (one write)", _hex(codec.rgb(18, 52, 86))),
+                ("Series 3 repeat alarm list", _hex(codec.fixed_length_repeat_alarm_list())),
                 (
-                    "Single alarm, 300 minutes / zero gravity",
+                    "Legacy single alarm, 300 minutes / zero gravity",
                     " / ".join(_hex(p) for p in codec.countdown(300, 0x45)),
                 ),
-                ("Cancel single alarm", " / ".join(_hex(p) for p in codec.countdown(0, 0))),
+                ("Cancel legacy single alarm", " / ".join(_hex(p) for p in codec.countdown(0, 0))),
             ),
         ),
     )

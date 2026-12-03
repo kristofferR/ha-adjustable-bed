@@ -129,6 +129,159 @@ async def test_alarm_countdown_accounts_for_connection_delay():
     assert frames(c) == ["6e052b009e", "6e06012ea3", "6e1400fe80"]
 
 
+async def test_acknowledged_alarm_restores_without_writing():
+    controller, c = make("bedM6")
+    await controller.start_notify()
+    notify_char, notify = c.client.start_notify.call_args.args
+    now = datetime(2026, 11, 27, 7, tzinfo=UTC)
+    request = AlarmRequest(
+        enabled=True, hour=12, minute=30, wake_action="memory_2",
+        weekdays=tuple(range(7)), reference_time=now,
+    )
+    with patch("custom_components.adjustable_bed.beds.mlily0.controller.dt_util.now", return_value=now):
+        await controller.configure_alarm(request)
+    assert frames(c) == ["6e054a00bd", "6e0601f065", "6e1401fe81"]
+    assert controller.persisted_app_state == {}
+    notify(notify_char, bytearray.fromhex("6e07010278"))
+    assert controller.persisted_app_state == {}
+    notify(notify_char, bytearray.fromhex("6e07010177"))
+    c.save_app_state.assert_called_once_with(controller)
+    stored = {"hour": 12, "minute": 30, "wake_action": "memory_2", "daily": True}
+    assert controller.persisted_app_state == stored
+
+    restored, other = make("bedM6")
+    restored.restore_persisted_app_state(stored)
+    await restored.start_notify()
+    assert restored.protocol_diagnostics["last_acknowledged_alarm"] == stored
+    assert frames(other) == []
+
+    await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
+    assert controller.persisted_app_state == stored
+    notify(notify_char, bytearray.fromhex("6e07010278"))
+    assert controller.persisted_app_state == {}
+    assert c.save_app_state.call_count == 2
+
+
+@pytest.mark.parametrize("end", ("failure", "disconnect"))
+async def test_unfinished_alarm_never_becomes_the_saved_alarm(end):
+    controller, c = make()
+    await controller.start_notify()
+    notify_char, notify = c.client.start_notify.call_args.args
+    now = datetime(2026, 11, 27, 7, tzinfo=UTC)
+
+    async def write(_char, frame, **_kwargs):
+        if frame[1] == 6:
+            notify(notify_char, bytearray.fromhex("6e07010177"))
+        if frame[1] == 0x14 and end == "failure":
+            raise TimeoutError("repeat write failed")
+
+    c.client.write_gatt_char.side_effect = write if end == "failure" else None
+    request = AlarmRequest(enabled=True, hour=12, wake_action="memory_1", reference_time=now)
+    if end == "failure":
+        with pytest.raises(TimeoutError, match="repeat write failed"):
+            await controller.configure_alarm(request)
+    else:
+        await controller.configure_alarm(request)
+        await controller.stop_notify()
+        await controller.start_notify()
+        fresh_char, fresh_notify = c.client.start_notify.call_args.args
+        fresh_notify(fresh_char, bytearray.fromhex("6e07010177"))
+    assert controller.persisted_app_state == {}
+    c.save_app_state.assert_not_called()
+
+
+def test_alarm_restore_rejects_unproved_actions_and_repeat_on_non_repeat_product():
+    controller, _ = make("bedpowercool")
+    stored = {"hour": 8, "minute": 30, "wake_action": "anti_snore", "daily": False}
+    controller.restore_persisted_app_state(stored)
+    assert controller.persisted_app_state == stored
+    with pytest.raises(ValueError, match="Invalid saved"):
+        controller.restore_persisted_app_state({**stored, "wake_action": "memory_2"})
+    with pytest.raises(ValueError, match="Invalid saved"):
+        controller.restore_persisted_app_state({**stored, "daily": True})
+
+
+async def test_delayed_ack_cannot_be_assigned_to_a_later_alarm():
+    controller, c = make("bedpowercool")
+    await controller.start_notify()
+    notify_char, notify = c.client.start_notify.call_args.args
+    now = datetime(2026, 11, 27, 7, tzinfo=UTC)
+    for hour in (8, 9):
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=hour, wake_action="anti_snore", reference_time=now,
+        ))
+    notify(notify_char, bytearray.fromhex("6e07010177"))
+    assert controller.persisted_app_state == {}
+    c.save_app_state.assert_not_called()
+
+
+@pytest.mark.parametrize("unanswered_adds", (1, 2))
+async def test_unanswered_adds_do_not_hide_an_acknowledged_cancel(unanswered_adds):
+    controller, c = make("bedpowercool")
+    controller.restore_persisted_app_state(
+        {"hour": 7, "minute": 30, "wake_action": "anti_snore", "daily": False}
+    )
+    await controller.start_notify()
+    notify_char, notify = c.client.start_notify.call_args.args
+    now = datetime(2026, 11, 27, 7, tzinfo=UTC)
+    for hour in range(8, 8 + unanswered_adds):
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=hour, wake_action="anti_snore", reference_time=now,
+        ))
+    await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
+    notify(notify_char, bytearray.fromhex("6e07010278"))
+    assert controller.persisted_app_state == {}
+    c.save_app_state.assert_called_once_with(controller)
+    notify(notify_char, bytearray.fromhex("6e07010177"))
+    assert controller.persisted_app_state == {}
+    c.save_app_state.assert_called_once_with(controller)
+
+
+@pytest.mark.parametrize(
+    ("product", "enabled", "weekdays", "last_opcode"),
+    (
+        ("bedpowercool", True, (), 0x06),
+        ("bedc", True, tuple(range(7)), 0x14),
+        ("bedpowercool", False, (), 0x06),
+    ),
+)
+async def test_acknowledged_alarm_is_saved_when_cancelled_waiter_finishes_write(
+    product, enabled, weekdays, last_opcode,
+):
+    controller, c = make(product)
+    saved = {"hour": 8, "minute": 30, "wake_action": "anti_snore", "daily": False}
+    if not enabled:
+        controller.restore_persisted_app_state(saved)
+    await controller.start_notify()
+    notify_char, notify = c.client.start_notify.call_args.args
+    entered, release = asyncio.Event(), asyncio.Event()
+    reply = bytes.fromhex("6e07010177" if enabled else "6e07010278")
+
+    async def write(_char, frame, **_kwargs):
+        if frame[1] == last_opcode:
+            entered.set()
+            await release.wait()
+            notify(notify_char, bytearray(reply))
+
+    c.client.write_gatt_char.side_effect = write
+    request = AlarmRequest(
+        enabled=enabled, hour=8, minute=30, wake_action="anti_snore",
+        weekdays=weekdays, reference_time=datetime(2026, 11, 27, 7, tzinfo=UTC),
+    )
+    task = asyncio.create_task(controller.configure_alarm(request))
+    await entered.wait()
+    task.cancel()
+    c.cancel_command.set()
+    await asyncio.sleep(0)
+    assert not task.done()
+    c.save_app_state.assert_not_called()
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    c.save_app_state.assert_called_once_with(controller)
+    assert controller.persisted_app_state == ({**saved, "daily": bool(weekdays)} if enabled else {})
+
+
 @pytest.mark.parametrize("revocation", ["session", "caller"])
 async def test_submission_has_no_extra_scheduling_gap(monkeypatch, revocation):
     controller, c = make()

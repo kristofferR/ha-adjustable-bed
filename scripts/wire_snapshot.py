@@ -59,6 +59,7 @@ import dataclasses
 import datetime
 import difflib
 import faulthandler
+import functools
 import inspect
 import json
 import logging
@@ -351,13 +352,14 @@ def _base_actions() -> list[str]:
     return sorted({*names, *FAMILY_ACTIONS})
 
 
-def plan_commands(controller: Any) -> list[Command]:
+def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> list[Command]:
     """The command plan for one controller.
 
     The first block keeps the order of the original plan so earlier captures stay
     comparable; everything after it only adds coverage.
     """
     slots = max(int(_value(controller, "memory_slot_count", 0) or 0), 1)
+    mlily_classic = controller._coordinator.bed_type == "mlily_classic"
     save = (
         "program_memory_confirmed" if controller.memory_programming_requires_confirmation
         else "program_memory"
@@ -391,11 +393,19 @@ def plan_commands(controller: Any) -> list[Command]:
         Command(
             "memory_program_1",
             _method(save, 1),
-            _flag(controller, "supports_memory_programming"),
+            controller.is_memory_slot_programmable(1) if mlily_classic
+            else _flag(controller, "supports_memory_programming"),
         )
     )
     for name in ("lights_toggle", "lights_on", "lights_off", "massage_toggle", "massage_off"):
-        plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
+        # These relative light commands can honor an explicit power request
+        # after the receiver reports its current state.
+        feedback_power = (
+            name in {"lights_on", "lights_off"}
+            and controller._coordinator.bed_type in {"beyosa", "duroflex_wave"}
+            and controller.supports_light_state_feedback
+        )
+        plan.append(Command(name, _method(name), feedback_power or _flag(controller, ACTION_FLAGS.get(name))))
 
     # Added coverage: further memory slots, other actions and controller specs.
     for slot in range(2, slots + 1):
@@ -404,7 +414,8 @@ def plan_commands(controller: Any) -> list[Command]:
                 f"memory_program_{slot}",
                 _method(save, slot),
                 _flag(controller, "supports_memory_programming") and (
-                    controller._coordinator.bed_type != "ar_connect" or controller.is_memory_slot_programmable(slot)
+                    controller._coordinator.bed_type not in {"ar_connect", "mlily_classic"}
+                    or controller.is_memory_slot_programmable(slot)
                 ),
             )
         )
@@ -412,7 +423,8 @@ def plan_commands(controller: Any) -> list[Command]:
             Command(
                 f"memory_recall_{slot}",
                 _method("preset_memory", slot),
-                _flag(controller, "supports_memory_presets"),
+                controller.is_memory_slot_recallable(slot) if mlily_classic
+                else _flag(controller, "supports_memory_presets"),
             )
         )
     if _flag(controller, "supports_held_memory_recall"):
@@ -459,6 +471,14 @@ def plan_commands(controller: Any) -> list[Command]:
             "easy_rest": 0.15, "gardaflex": 0.05, "hugel": 0.35, "mattress1st": 0.05,
             "mlily_classic": 0.1, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05,
         }.get(controller._coordinator.bed_type, STOP_AFTER_S)
+        if stop_during_timed_move and spec.timed_move_fn is not None:
+            for direction, up in (("open", True), ("close", False)):
+                call = functools.partial(spec.timed_move_fn, up=up, duration_ms=1000)
+                plan.append(Command(
+                    f"stop:{spec.key}_{direction}", _stopped(call, scheduled=True, after_s=0.125),
+                    True, movement=True,
+                ))
+            continue
         plan.append(Command(
             f"stop:{spec.key}_open", _stopped(spec.open_fn, scheduled=scheduled, after_s=after_s), True, movement=True
         ))
@@ -517,6 +537,13 @@ def plan_commands(controller: Any) -> list[Command]:
             )
     if _value(_value(controller, "_coordinator", None), "bed_type", None) == "betterliving2":
         plan = _betterliving2_historical_actions(plan, _value(controller, "wire", ""))
+    if controller._coordinator.bed_type == "nordic_ergo" and controller.alarm_capability:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled, wake in ((True, "memory_1"), (False, "none")):
+            alarm = AlarmRequest(enabled=enabled, hour=8, minute=4, wake_action=wake,
+                                 reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
+            plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "konfurt":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
@@ -858,6 +885,8 @@ def _argument_commands(controller: Any) -> list[Command]:
         # The picker admits every minute. Bound the wire fixture to off, on and
         # both edges; artifact vectors and HA tests cover its parameter domain.
         timer_options = [option for option in ("Off", "1 min", "10 min", "1439 min") if option in timer_options]
+    elif c._coordinator.bed_type == "mattress1st":
+        timer_options = [option for option in ("Off", "5 min", "1093 min") if option in timer_options]
     for option in timer_options:
         add("supports_light_timer", "set_light_timer", f"light_timer_{option}", option)
     if _flag(c, "supports_massage_intensity_control"):
@@ -865,7 +894,7 @@ def _argument_commands(controller: Any) -> list[Command]:
         for zone in _value(c, "massage_intensity_zones", []):
             bottom = (
                 c.massage_intensity_min(zone)
-                if c._coordinator.bed_type in {"okimattmotion", "progressive_sleep"}
+                if c._coordinator.bed_type in {"mattress1st", "okimattmotion", "progressive_sleep"}
                 else 0
             )
             for level in range(bottom, top + 1):
@@ -1270,6 +1299,7 @@ class FakeServices:
             for uuid in layout["pool"]
         }
         properties = layout.get("properties", {})
+        descriptors = layout.get("descriptors", {})
         default = properties.get("*", ALL_PROPERTIES)
         self._services: list[FakeService] = []
         self.characteristics: dict[int, FakeChar] = {}
@@ -1280,6 +1310,7 @@ class FakeServices:
             for char_uuid in chars:
                 props = properties.get(char_uuid, default)
                 char = FakeChar(char_uuid, handle, service, props)
+                char.descriptors = [SimpleNamespace(uuid=uuid) for uuid in descriptors.get(char_uuid, ())]
                 handle += 1
                 service.characteristics.append(char)
                 self.characteristics[char.handle] = char
@@ -1601,7 +1632,9 @@ class Scenario:
     # Extra keyword arguments for ``create_controller``.
     factory_kwargs: dict[str, Any] = field(default_factory=dict)
     # Scripted notifications, see ``FakeClient``.
+    # ``before:<action>`` delivers a fresh report for an independent action.
     replies: dict[str, str] = field(default_factory=dict)
+    stop_during_timed_move: bool = False
     # The stored GATT layout to use, when it is another scenario's.
     layout_id: str | None = None
     # Properties every characteristic advertises, overriding the stored layout.
@@ -1833,6 +1866,11 @@ def default_scenario(bed_type: str) -> Scenario:
         return okin_legacy_remote_scenario(bed_type, variant, "r0", sid=bed_type)
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
+    if bed_type == const.BED_TYPE_DAUPHIN:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="p1", layout_id="harlequin",
+            entry_data={const.CONF_PRODUCT_TYPE: "confort", const.CONF_HAS_MASSAGE: True},
+        )
     if bed_type == const.BED_TYPE_HILDING_ANDERS:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -1853,6 +1891,21 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == const.BED_TYPE_AMINACH_CONTROL:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach_control",
                         entry_data={const.CONF_MOTOR_COUNT: 1})
+    if bed_type == const.BED_TYPE_LP_COMFORT:
+        return Scenario(
+            id=bed_type,
+            bed_type=bed_type,
+            factory_kwargs={
+                "device_name": "Prodigy Smart Bed",
+                "manufacturer_data": {0x092D: bytes.fromhex("43501027")},
+            },
+            replies={
+                "write:4842454154": "48424541542041434b",
+                "write:474554205354415445": "000000000000a411223340000000",
+                "write:4d20": "4d2041434b",
+                "write:4c4f434b20": "4c4f434b2041434b",
+            },
+        )
     if bed_type == const.BED_TYPE_MOTECK_TBA5:
         from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
 
@@ -2045,6 +2098,12 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == const.BED_TYPE_RESTONIC:
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="box15",
                         entry_data={const.CONF_PRODUCT_TYPE: "prime"})
+    if bed_type == const.BED_TYPE_SECRET_MOTIONBED:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_SECRET_MOTIONBED_RECEIVER: FakeClient.address},
+            replies={"write:2a00000581": "2a00000581", "write:aa0000010200": "aa0000010200"},
+        )
     if bed_type == const.BED_TYPE_LANGJUE:
         return Scenario(id=bed_type, bed_type=bed_type, replies={
             "write:558d000081": "55000000810102",
@@ -2110,6 +2169,11 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type, protocol_variant="ss350",
             entry_data={"ble_device_name": "Smartbed123"},
             layout_id="superior_sleep:nordic",
+        )
+    if bed_type == const.BED_TYPE_NORDIC_ERGO:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="AFEG300", layout_id="dreamsense",
+            entry_data={const.CONF_BED_TYPE: bed_type, const.CONF_PROTOCOL_VARIANT: "AFEG300"},
         )
     if bed_type == const.BED_TYPE_LIKIMIO:
         return Scenario(
@@ -2226,6 +2290,7 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
             entry_data={const.CONF_BLE_DEVICE_NAME: "KSBT012345678",
                         "sleep_assist_pro_controls": ["head", "feet", "flat", "zero_g"]},
+            replies={"write:37313032303630363830": ",".join(["83000000000000000000"] * 6)},
         )
     if bed_type == "sleep_assistant":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="sleep_assistant")
@@ -2567,6 +2632,12 @@ def route_scenarios() -> list[Scenario]:
         for variant in variants:
             if bed_type == "solace" and variant == "flexirest":
                 # Its explicit app/name cases below supply actual config data.
+                continue
+            if bed_type == const.BED_TYPE_KEESON and variant == const.KEESON_VARIANT_SIALIY:
+                scenarios.append(Scenario(
+                    id="keeson:sialiy", bed_type=bed_type, protocol_variant=variant,
+                    layout_id="keeson:americanstar", properties=WRITE_ONLY,
+                ))
                 continue
             scenarios.append(
                 dataclasses.replace(
@@ -3459,6 +3530,13 @@ def build_scenarios() -> list[Scenario]:
     )
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
     scenarios.append(replace(
+        default_scenario("dauphin"), id="dauphin:p2", protocol_variant="p2",
+        replies={
+            "write:2a0000048100": "2a000004810602013c5080c4",
+            "write:2a000002810103": "2a000002810103000000000000",
+        },
+    ))
+    scenarios.append(replace(
         default_scenario("mattress1st"),
         id="mattress1st:without-response", layout_id="mattress1st:without-response",
     ))
@@ -3495,6 +3573,25 @@ def build_scenarios() -> list[Scenario]:
         replace(beyosa, id="beyosa:g3", entry_data={
             **beyosa.entry_data, CONF_BEYOSA_RECEIVER: "g3",
         }),
+        replace(
+            beyosa, id="beyosa:four_motor_split", layout_id="beyosa", stop_during_timed_move=True,
+            entry_data={
+                **beyosa.entry_data,
+                const.CONF_JIECANG_APP_LAYOUT: "standard_4_bilateral",
+                const.CONF_HAS_LIGHT: True,
+                const.CONF_HAS_MASSAGE: True,
+            },
+            replies={
+                # Frozen RGB-first receive order, then software and accessory state.
+                "write:f1f100024000427e": "f2f2520733221137025801007e,f2f20e02ff24007e",
+                "write:f1f1000108097e": "f2f206050200040000007e",
+            },
+        ),
+        replace(
+            beyosa, id="beyosa:rgb", layout_id="beyosa",
+            entry_data={**beyosa.entry_data, const.CONF_HAS_LIGHT: True},
+            replies={"write:f1f100024000427e": "f2f2520733221137025801007e,f2f20e02ff24007e"},
+        ),
         Scenario(id="minamoto:p2", bed_type="minamoto", protocol_variant="p2",
                  layout_id="ultramatic_smart_bed"),
         _harlequin_scenario("harlequin:xiaobao", "xiaobao", "sleepbt-example", "00000000000086"),
@@ -3550,8 +3647,21 @@ def build_scenarios() -> list[Scenario]:
         )
         for model in A118_MODELS if model != "0"
     )
-    scenarios.append(dataclasses.replace(
-        default_scenario("duroflex_wave"), id="duroflex_wave:g3", layout_id="duroflex_wave:g3",
+    duroflex = default_scenario("duroflex_wave")
+    scenarios.extend((
+        replace(duroflex, id="duroflex_wave:g3", layout_id="duroflex_wave:g3"),
+        replace(
+            duroflex, id="duroflex_wave:top_split", protocol_variant="standard_3_split_upper",
+            stop_during_timed_move=True,
+            entry_data={const.CONF_HAS_MASSAGE: True, const.CONF_HAS_LIGHT: True},
+            replies={
+                **duroflex.replies,
+                "write:f1f1000108097e": "000006000300020000",
+                "write:f1f1000110117e": "f2f250000000",
+                "before:lights_on": "000006000300020000",
+                "before:lights_off": "f2f20500ff00ff0040",
+            },
+        ),
     ))
     jingzao = default_scenario("jd_jingzao")
     scenarios.append(dataclasses.replace(
@@ -3560,6 +3670,16 @@ def build_scenarios() -> list[Scenario]:
     ))
     scenarios.append(Scenario(id="mpe_v2:202", bed_type="mpe_v2", protocol_variant="202",
                               layout_id="mpe_v2", entry_data={"ble_device_name": "MpeV2B-2"}))
+    for model, name, layout in (
+        ("305", "MpeV3B-5", "mpe_v2"),
+        ("limos", "limos", "mpe_v2"),
+        ("hj001", "MPE_HJ001", "ai_bed:hj001"),
+        ("qrrm", "QRRM", "ai_bed:qrrm"),
+    ):
+        scenarios.append(Scenario(
+            id=f"mpe_v2:{model}", bed_type="mpe_v2", protocol_variant=model,
+            layout_id=layout, entry_data={"ble_device_name": name},
+        ))
     scenarios.extend(dataclasses.replace(default_scenario("roewa"), id=f"roewa:{layout}",
         protocol_variant=layout, entry_data={"protocol_variant": layout})
         for layout in ("remote2Drive", "remote3Drive", "remote4Drive"))
@@ -3586,6 +3706,11 @@ def build_scenarios() -> list[Scenario]:
         Scenario(id="okimattmotion:20", bed_type="okimattmotion",
                  entry_data={"product_type": "20"}, layout_id="okimattmotion")
     )
+    secret_motionbed = default_scenario(const.BED_TYPE_SECRET_MOTIONBED)
+    scenarios.append(dataclasses.replace(
+        secret_motionbed, id=f"{secret_motionbed.id}:retry", layout_id=secret_motionbed.id,
+        replies={"write:2a00000581": "2a00000581", "write:2a000001030109": "2a400001030109"},
+    ))
     scenarios.append(dataclasses.replace(
         default_scenario("langjue"), id="langjue:head_foot", layout_id="langjue",
         entry_data={"product_type": "head_foot", "has_light": True, "has_massage": True},
@@ -3694,6 +3819,25 @@ def build_scenarios() -> list[Scenario]:
                 protocol_variant=product, entry_data={"bed_type": "muuegm", "protocol_variant": product},
                 layout_id="dreamsense" if route == 0 else f"dreamsense:gatt:{route}",
                 replies={"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f", "write:01": "6e09010078 6e0e00037f"}))
+    from custom_components.adjustable_bed.profiles.nordic_ergo import (
+        PROFILES as NORDIC_ERGO_PROFILES,
+    )
+
+    for product in NORDIC_ERGO_PROFILES:
+        for route in ("dreamsense", "dreamsense:gatt:1"):
+            scenarios.append(Scenario(
+                id=f"nordic_ergo:{product}:{route}",
+                bed_type=const.BED_TYPE_NORDIC_ERGO,
+                protocol_variant=product,
+                layout_id=route,
+                entry_data={const.CONF_BED_TYPE: const.BED_TYPE_NORDIC_ERGO, const.CONF_PROTOCOL_VARIANT: product},
+                replies={
+                    "write:01" if route == "dreamsense" else "write:6e080177": "6e09010078",
+                    "write:6e06012ea3": "6e07010177",
+                    "write:6e06000074": "6e07010278",
+                },
+            ))
+
     from custom_components.adjustable_bed.profiles.likimio import NO_PRODUCT as LIKIMIO_NO_PRODUCT
 
     scenarios.append(Scenario(
@@ -3959,7 +4103,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             coordinator.controller_state.update((update.key, update.value) for update in updates)
 
         coordinator.handle_controller_state_updates = receive
-    if scenario.bed_type in {"askona", "ar_connect"} or (
+    if scenario.bed_type in {"askona", "ar_connect", "lp_comfort"} or (
         scenario.bed_type == "richmat_sleep_receiver" and scenario.protocol_variant == "thomas"
     ):
         # These commands require the state published by their notification handlers.
@@ -4072,12 +4216,20 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         BED_TYPE_M_FIRM_900,
         BED_TYPE_POWER_BOB_ULTRA,
         IFLEX_RECEIVER_KEYS,
+        KEESON_VARIANT_SIALIY,
         ORTHO_APP_BED_TYPES,
     )
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
+        if getattr(getattr(controller, "profile", None), "key", None) == KEESON_VARIANT_SIALIY:
+            coordinator = controller._coordinator
+            coordinator.connection_generation += 1
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, address=coordinator.address, is_current=lambda: True,
+            ))
+            return
         if controller._coordinator.bed_type == "moteck_tba5":
             await _connect_moteck_tba5(controller)
             return
@@ -4218,7 +4370,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
             return
-        if controller._coordinator.bed_type in {"beyosa", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
+        if controller._coordinator.bed_type in {"beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit"}:
@@ -4343,7 +4495,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                     ))
                 await controller.async_on_connect(session)
             return
-        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion", "aminach_control"}:
+        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "lp_comfort", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion", "aminach_control"}:
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=lambda: controller.start_notify(lambda *_: None),
@@ -4465,7 +4617,7 @@ async def _capture(
     with deterministic_process_state(), virtual_time(clock):
         controller = await _build(scenario, FakeClient(recorder, layout, scenario.replies))
         commands = {"connect": await _connect(controller, recorder, clock)}
-        plan = plan_commands(controller)
+        plan = plan_commands(controller, stop_during_timed_move=scenario.stop_during_timed_move)
         shus_feedback = None
         if scenario.bed_type == "shus":
             shus_feedback = ShusFeedback()
@@ -4474,8 +4626,27 @@ async def _capture(
             # virtual clock reaches their movement deadlines at the same times.
             plan.sort(key=lambda command: command.name in {"lights_on", "lights_off"})
         for command in plan:
+            if replies := scenario.replies.get(f"before:{command.name}"):
+                for frame in replies.split(","):
+                    for target, callback in controller.client._subscribers:
+                        callback(target, bytearray.fromhex(frame))
             if shus_feedback is not None:
                 shus_feedback.publish(controller.client)
+            if scenario.bed_type == "lp_comfort":
+                from custom_components.adjustable_bed.profiles.lp_comfort import STATE
+
+                # Replay a fresh .103 report for each independent action. Wave
+                # speed changes start in Wave with an active head and foot.
+                mode = "00" if command.name.startswith("select:massage_wave_speed=") else "22"
+                for target, callback in controller.client._subscribers:
+                    if target.uuid == STATE:
+                        callback(target, bytearray.fromhex(f"{mode}0080820000a411223340000000"))
+                if command.name.startswith("switch:control_lock="):
+                    locked = "80" if command.name.endswith("=on") else "00"
+                    controller.client._replies = {
+                        **scenario.replies,
+                        "write:474554205354415445": f"220080820000a41122334000{locked}00",
+                    }
             if scenario.bed_type == "sven":
                 # Independent cases start after an explicit user reconciliation.
                 # Off/pattern cases represent prior locally commanded active zones.

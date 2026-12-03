@@ -1,4 +1,4 @@
-"""MotionFlex 1.0.2's three Motion-picker products, over the Richmat codec."""
+"""MotionFlex 1.0.2 models over the Richmat codec."""
 
 from dataclasses import dataclass
 from typing import Final
@@ -21,25 +21,49 @@ COMMON: Final[dict[Button, int]] = {
     "anti_snore": 0x46,
     "save_zero_g": 0x66,
     "save_anti_snore": 0x69,
-    "light_toggle": 0x3C,
-    "light_off": 0x75,
-    "massage_head": 0x4C,
-    "massage_foot": 0x4E,
+}
+_MASSAGE_MENU: Final[dict[Button, int]] = {
     "massage_mode": 0x48,
     "massage_off": 0x5E,
     "massage_timer_10": 0x5F,
     "massage_timer_20": 0x63,
     "massage_timer_30": 0x61,
 }
+MASSAGE: Final[dict[Button, int]] = {
+    "massage_head_up": 0x4C,
+    "massage_foot_up": 0x4E,
+    **_MASSAGE_MENU,
+}
+COMBINED: Final[dict[Button, int]] = {"head_feet_up": 0x29, "head_feet_down": 0x2A}
+LUMBAR: Final[dict[Button, int]] = {"lumbar_up": 0x3F, "lumbar_down": 0x40}
+PILLOW: Final[dict[Button, int]] = {"pillow_up": 0x41, "pillow_down": 0x42}
 
 
 @dataclass(frozen=True)
 class Product:
     wire: RichmatProfile
     saves: tuple[tuple[str, int], ...]
+    motor_count: int
+    clock: bool = False
+    legacy: bool = False
+    repeat_alarm: bool = False
+
+    @property
+    def has_massage(self) -> bool:
+        return "massage_off" in (self.wire.codes or {})
 
 
-def _product(key: str, motors: dict[Button, int], *, memory: bool, tv: bool = False) -> Product:
+def _product(
+    key: str,
+    motor_count: int,
+    codes: dict[Button, int],
+    *,
+    slots: int = 1,
+    clock: bool = False,
+    legacy: bool = False,
+    repeat_alarm: bool = False,
+) -> Product:
+    codes = {**COMMON, **codes}
     return Product(
         RichmatProfile(
             key="motionflex_" + key,
@@ -47,22 +71,47 @@ def _product(key: str, motors: dict[Button, int], *, memory: bool, tv: bool = Fa
             execution=STREAM_HOLD,
             motor_repeat_ms=REFRESH_MS,
             pace_from_write_start=True,
-            codes={**COMMON, **motors, **({"tv": 0x58} if tv else {})},
-            memory=((0x2E, 0x2B),) if memory else (),
+            codes=codes,
+            memory=((0x2E, 0x2B), (0x2F, 0x2C))[:slots],
         ),
-        (("zero_g", 0x66), ("anti_snore", 0x69), *((("tv", 0x64),) if tv else ())),
+        tuple(
+            (name, code)
+            for name, code in (("zero_g", 0x66), ("anti_snore", 0x69), ("tv", 0x64), ("lounge", 0x65))
+            if name in codes
+        ),
+        motor_count,
+        clock=clock,
+        legacy=legacy,
+        repeat_alarm=repeat_alarm,
     )
 
 
+SERIES: Final = {
+    "series_1": _product("series_1", 2, {**COMBINED, "tv": 0x58, "lounge": 0x59}),
+    "series_2": _product("series_2", 2, {**COMBINED, **MASSAGE, "light_toggle": 0x3C}, slots=2),
+    "series_3": _product(
+        "series_3", 4, {**LUMBAR, **PILLOW, **MASSAGE, "light_off": 0x75},
+        clock=True, repeat_alarm=True,
+    ),
+}
+
+# Keep the previously shipped profiles available to existing entries.
+_LEGACY_ACCESSORIES: Final[dict[Button, int]] = {
+    "light_toggle": 0x3C,
+    "light_off": 0x75,
+    "massage_head": 0x4C,
+    "massage_foot": 0x4E,
+    **_MASSAGE_MENU,
+}
 PRODUCTS: Final = {
     "sn300": _product(
-        "sn300", {"head_feet_up": 0x29, "head_feet_down": 0x2A}, memory=True, tv=True
+        "sn300", 2, {**COMBINED, **_LEGACY_ACCESSORIES, "tv": 0x58}, clock=True, legacy=True
     ),
     "sn500": _product(
-        "sn500",
-        {"lumbar_up": 0x3F, "lumbar_down": 0x40, "pillow_up": 0x41, "pillow_down": 0x42},
-        memory=False,
+        "sn500", 4, {**LUMBAR, **PILLOW, **_LEGACY_ACCESSORIES}, slots=0, clock=True, legacy=True
     ),
-    "hc800": _product("hc800", {"lumbar_up": 0x3F, "lumbar_down": 0x40}, memory=True),
+    "hc800": _product("hc800", 3, {**LUMBAR, **_LEGACY_ACCESSORIES}, clock=True, legacy=True),
+    **SERIES,
 }
-CHOICES: Final = {key: key.upper() for key in PRODUCTS}
+SERIES_CHOICES: Final = {"series_1": "Series 1", "series_2": "Series 2", "series_3": "Series 3"}
+CHOICES: Final = {"sn300": "SN300", "sn500": "SN500", "hc800": "HC800", **SERIES_CHOICES}

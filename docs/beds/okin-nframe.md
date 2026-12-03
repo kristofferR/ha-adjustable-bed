@@ -2595,7 +2595,18 @@ A Bluetooth disconnect ends the hold. Stop uses the link that was active when it
 
 #### Notifications
 
-The control session subscribes to the Nordic UART notification characteristic. Measured position, split sides, massage, lights, stretching, alarms and sensor controls are unavailable in this profile.
+The control session subscribes to the Nordic UART notification characteristic.
+Enable the diagnostic **Refresh bed status** button to request massage and
+alarm status for a support capture. Replies are available as raw Bluetooth
+notifications. Measured position, split sides, massage controls, lights,
+stretching, alarm programming and sensor controls are unavailable in this profile.
+
+#### Services
+
+The standard `adjustable_bed.sync_clock` action writes Home Assistant's local
+date and time using the selected receiver's clock format. XiaoBao uses a
+whole-hour UTC offset, truncated toward zero. Clock sync and status refresh
+wait for the current hold and its release.
 
 #### Evidence
 
@@ -6079,6 +6090,22 @@ to cancel a recall that is still running. A failure, cancellation or missed
 ordering deadline ends the recall with STOP on its original link if still
 available. A successful recall ends after the last recall write.
 
+#### Notifications
+
+Enable the diagnostic **Refresh alarm status** button to query an owner-confirmed
+receiver that advertises the OK6 manufacturer selector. This requires a live
+connection, a recent raw advertisement, an acknowledged write channel and a
+working notification or indication channel. A scanner that reports raw packets,
+such as an ESPHome proxy, can supply the advertisement separately from the bed's
+connection. A sighting whose order cannot be verified blocks the query.
+Bluetooth diagnostics show the first alarm's reported time and whether the rest
+of the table contains data. The query leaves the alarm and clock settings intact.
+
+If movement ends without a confirmed STOP, alarm queries stay blocked across
+reconnects. To clear the block, send STOP on a qualified local BlueZ connection
+while the raw OK6 evidence is current. Bluetooth proxies continue to use the
+ordinary STOP sequence.
+
 #### Evidence
 
 Based on DANDY HOME for Android 1.0.50 (55).
@@ -6212,13 +6239,17 @@ busy, then follows its single frame with STOP on the next eligible tick.
 
 #### Notifications
 
-Incoming values are available in Bluetooth diagnostics. The profile publishes
-no state from them and sends no status requests.
+Enable the diagnostic **Refresh bed status** button to request under-bed light,
+massage and alarm status. The Bluetooth diagnostics include the decoded fields
+from the current connection. The massage timer index is the app's status bucket.
 
 #### Services
 
 The standard held-control action accepts `head_up`, `head_down`, `foot_up`,
 `foot_down`, `head_foot_up`, and `head_foot_down`.
+The standard `adjustable_bed.sync_clock` action writes Home Assistant's local
+date and time to the receiver. Clock sync and status refresh wait for the
+current hold and its release.
 
 #### Evidence
 
@@ -7512,8 +7543,9 @@ BOX2422 and BOX2442, with Bluetooth platform names starting with `SmartBed`.
 
 Back, legs and combined back/legs movement; BOX2442 also offers head tilt and
 lumbar. Lighting is a toggle. Massage has start, off, zone strength steps,
-wave steps and a timer-cycle button. The alarm can be disabled or queried,
-and the bed clock can be synchronized. No position feedback is available.
+wave steps and a timer-cycle button. The alarm can be disabled or queried for
+its status and scheduled time. The bed clock can be synchronized. No position
+feedback is available.
 
 Preset recall, save and reset controls are unavailable while their model-specific
 gestures remain unresolved. Alarm programming choices, massage level limits and
@@ -7581,9 +7613,11 @@ paired-bed setup. Single-address left/right addressing is unavailable.
 The single-record parser accepts complete `A5 0B 0E` massage and `A5 0C 0E` or
 `ED 80 03` alarm reports. Short matching records are rejected. The app's special
 20-byte `FE 16` chunk buffering does not establish a general fragment protocol.
-Raw remaining-time, mode and zone fields stay in diagnostics, because their
-complete user-facing ranges are not yet established. Alarm enabled status uses
-the reported enable field; newer reports take priority over last-sent intent.
+Diagnostics include the reported massage time, timer bucket, wave and zone
+values. **Refresh alarm** queries the bed for its enabled status and scheduled
+time. The **Bed alarm time** sensor shows a reported enabled alarm in HH:MM.
+Newer reports take priority over last-sent intent. The scheduled time clears
+when the alarm is disabled, the time fields are invalid or the link disconnects.
 
 #### Command Timing
 
@@ -7783,6 +7817,11 @@ The memory buttons recall the app's stored positions. Saving one requires
 confirmation in the dashboard card or `confirmed: true` with
 `adjustable_bed.save_preset`.
 
+Use **Toggle light** for the under-bed light. Enable the synchronization,
+outlet or child lock button in the entity registry if your receiver has
+that feature. These buttons send a short press of the corresponding
+handset key. Synchronization uses the main button's neutral release.
+
 <!-- generated:swissflex-controls -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
@@ -7808,6 +7847,10 @@ confirmation in the dashboard card or `confirmed: true` with
 | Recall and save phase for memory 3 | `E5 FE 16 00 00 40 00 C6` |
 | Recall and save phase for memory 4 | `E5 FE 16 00 00 80 00 86` |
 | Arm memory save | `E5 FE 16 00 01 00 00 05` |
+| Synchronization | `E5 FE 16 00 00 01 00 05` |
+| Outlet | `E5 FE 16 00 00 02 00 04` |
+| Under-bed light | `E5 FE 16 00 02 00 00 04` |
+| Child lock | `E5 FE 16 08 00 00 00 FE` |
 | Release / STOP | `E5 FE 16 00 00 00 00 06` |
 
 | Role | Characteristic |
@@ -7848,10 +7891,9 @@ app. This profile exposes no measured position.
 
 #### Evidence
 
-Based on Android swissflex 1.0 (6). Its automatic startup sends the app's lock
-key followed by neutral. Home Assistant leaves that sequence disabled while
-the receiver's lock behavior is unverified. The app icon actions, including
-the alternate Sync gesture, lack verified receiver effects.
+Based on Android swissflex 1.0 (6). The app presses the lock key at startup.
+Home Assistant sends the lock key only when you press the child lock button
+because the effect of that startup write remains unverified.
 
 ### rummel remote
 
@@ -7873,6 +7915,10 @@ Use the individual sections and memory slots listed for your layout.
 **Combined movement** uses the same mask on every layout, including bits for
 sections that may lack an individual control. Confirm memory saves in the
 dashboard card or use `confirmed: true` with `adjustable_bed.save_preset`.
+
+Use **Toggle light** for the under-bed light. Enable the synchronization,
+outlet or child lock button in the entity registry if your receiver has
+that feature. A press sends the corresponding handset key and releases it.
 
 <!-- generated:rummel-remote-controls -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -7897,6 +7943,10 @@ dashboard card or use `confirmed: true` with `adjustable_bed.save_preset`.
 | Recall and save phase for memory 2 | `E5 FE 16 00 00 20 00 E6` |
 | Recall and save phase for memory 3 | `E5 FE 16 00 00 40 00 C6` |
 | Arm memory save | `E5 FE 16 00 01 00 00 05` |
+| Synchronization | `E5 FE 16 00 00 01 00 05` |
+| Outlet | `E5 FE 16 00 00 02 00 04` |
+| Under-bed light | `E5 FE 16 00 02 00 00 04` |
+| Child lock | `E5 FE 16 08 00 00 00 FE` |
 | Release / STOP | `E5 FE 16 00 00 00 00 06` |
 
 | Role | Characteristic |
@@ -8221,7 +8271,8 @@ Based on RÖWA Fernbedienung 1.1.0.
 Select the exact stock app and layout in setup. Confirm that the app moves
 your bed at the Bluetooth address shown in Home Assistant. Setup verifies the
 selected receiver's Bluetooth services through a local Linux adapter using
-BlueZ. Detection requires explicit app selection.
+BlueZ. All controls require that local adapter. Detection requires explicit
+app selection.
 
 Each connection checks for a unique command and notification characteristic
 inside the Key/LED service. The marker selects R1 when it appears inside that
@@ -8231,13 +8282,14 @@ only supported form.
 
 #### Controls
 
-The selected layout supplies individual up and down controls and Stop. The
-controls report no position. Both apps use the same two encoders with their
-own direction assignments.
+The selected layout supplies individual up and down controls, **Lower all
+sections**, memory recall, **Toggle light** and Stop. Both apps use the same
+two encoders with their own direction assignments. The controls report no
+position.
 
 #### Timing
 
-A tap sends a single directional frame. A hold refreshes one direction at a
+A tap sends a single key frame. A hold refreshes one active key at a
 time and uses the normal Home Assistant lease ceiling. When a hold ends, the
 controller attempts one neutral burst on the connection that received the
 movement. Stop ends the active hold and waits for this release. A submitted
@@ -8248,12 +8300,12 @@ with a completed neutral burst clears that outcome.
 
 #### Notifications
 
-The most recent LED notification is available in protocol diagnostics for
-the current connection.
+The most recent LED notification and its decoded indicator flags are available
+in protocol diagnostics for the current connection.
 
 #### Services
 
-- `hold_control` runs a bounded hold for one direction in the selected layout.
+- `hold_control` runs a bounded hold for a direction, all-down or memory recall.
 
 ### Froli remote
 
@@ -8269,6 +8321,17 @@ Choose **Froli remote 1.0 (DewertOkin)** and confirm the four-axis app layout.
 For the Vibradorm app, choose [Froli Control](vibradorm.md#froli-control).
 
 #### Controls
+
+Froli offers three memory positions. Memory 3 uses the movement page's key,
+which matches the confirmed-save sequence. To save a position, confirm in
+the dashboard card or pass `confirmed: true` to `adjustable_bed.save_preset`.
+A confirmed save sends nine arm frames followed by five slot frames. The
+controller blocks saving when the receiver reports the child lock indicator
+as active.
+
+Enable the synchronization, outlet, child lock or massage buttons in the
+entity registry if your receiver has those features. They send a short
+press of the corresponding handset key.
 
 <!-- generated:froli-remote-controls -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -8287,7 +8350,22 @@ For the Vibradorm app, choose [Froli Control](vibradorm.md#froli-control).
 | Head down | four_axes | `E5 FE 16 00 00 00 20 E6` | `04 02 00 00 00 20` |
 | Feet up | four_axes | `E5 FE 16 00 00 00 40 C6` | `04 02 00 00 00 40` |
 | Feet down | four_axes | `E5 FE 16 00 00 00 80 86` | `04 02 00 00 00 80` |
+| Lower all sections | four_axes | `E5 FE 16 00 00 00 AA 5C` | `04 02 00 00 00 AA` |
+| Memory 1 | four_axes | `E5 FE 16 00 00 10 00 F6` | `04 02 00 00 10 00` |
+| Memory 2 | four_axes | `E5 FE 16 00 00 20 00 E6` | `04 02 00 00 20 00` |
+| Memory 3 | four_axes | `E5 FE 16 00 00 40 00 C6` | `04 02 00 00 40 00` |
+| Under-bed light | four_axes | `E5 FE 16 00 02 00 00 04` | `04 02 00 02 00 00` |
+| Synchronization | four_axes | `E5 FE 16 00 00 01 00 05` | `04 02 00 00 01 00` |
+| Outlet | four_axes | `E5 FE 16 00 00 02 00 04` | `04 02 00 00 02 00` |
+| Child lock | four_axes | `E5 FE 16 08 00 00 00 FE` | `04 02 08 00 00 00` |
+| Massage mode 1 | four_axes | `E5 FE 16 20 00 00 00 E6` | `04 02 20 00 00 00` |
+| Massage mode 2 | four_axes | `E5 FE 16 40 00 00 00 C6` | `04 02 40 00 00 00` |
+| Massage mode 3 | four_axes | `E5 FE 16 80 00 00 00 86` | `04 02 80 00 00 00` |
+| Stop massage | four_axes | `E5 FE 16 00 00 04 00 02` | `04 02 00 00 04 00` |
+| Head massage | four_axes | `E5 FE 16 00 08 00 00 FE` | `04 02 00 08 00 00` |
+| Foot massage | four_axes | `E5 FE 16 00 10 00 00 F6` | `04 02 00 10 00 00` |
 | Neutral | four_axes | `E5 FE 16 00 00 00 00 06` | `04 02 00 00 00 00` |
+| Arm memory save | four_axes | `E5 FE 16 00 01 00 00 05` | `04 02 00 01 00 00` |
 
 | Role | Service | Characteristic |
 |---|---|---|
@@ -8297,14 +8375,17 @@ For the Vibradorm app, choose [Froli Control](vibradorm.md#froli-control).
 
 | Operation | Timing |
 |---|---|
-| Direction refresh | 90 ms |
+| Key refresh | 90 ms |
 | Maximum hold | 30 seconds |
 | Neutral burst | Immediate zero, then 10 at 90 ms (11 before the first held refresh) |
+| Confirmed memory save | 9 arm writes, then 5 slot writes, at 90 ms intervals |
 <!-- /generated -->
 
 #### Evidence
 
-Based on Froli remote 1.0 (10).
+Based on Froli remote 1.0 (10). The meaning of the auxiliary page's alternate
+Memory 3 key and the receiver effects of sync, outlet, child lock and massage
+still need hardware verification.
 
 ### Legacy RÖWA remote
 
@@ -8323,6 +8404,10 @@ write and notify roles. It subscribes to AUX and sends the startup frame on
 that characteristic before subscribing to LED notifications.
 
 #### Controls
+
+Legacy RÖWA offers four memory recall keys. Saving requires receiver evidence
+of how the separate Store key interacts with a memory key. **Lower all
+sections** uses all four down bits even in the two- and three-section layouts.
 
 <!-- generated:roewa-legacy-controls -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -8343,6 +8428,12 @@ that characteristic before subscribing to LED notifications.
 | Legs down | hs2, hs3, hs4 | `E5 FE 16 00 00 00 20 E6` | `04 02 00 00 00 20` |
 | Feet up | hs3, hs4 | `E5 FE 16 00 00 00 40 C6` | `04 02 00 00 00 40` |
 | Feet down | hs3, hs4 | `E5 FE 16 00 00 00 80 86` | `04 02 00 00 00 80` |
+| Lower all sections | hs2, hs3, hs4 | `E5 FE 16 00 00 00 AA 5C` | `04 02 00 00 00 AA` |
+| Memory 1 | hs2, hs3, hs4 | `E5 FE 16 00 00 10 00 F6` | `04 02 00 00 10 00` |
+| Memory 2 | hs2, hs3, hs4 | `E5 FE 16 00 00 20 00 E6` | `04 02 00 00 20 00` |
+| Memory 3 | hs2, hs3, hs4 | `E5 FE 16 00 00 40 00 C6` | `04 02 00 00 40 00` |
+| Memory 4 | hs2, hs3, hs4 | `E5 FE 16 00 00 80 00 86` | `04 02 00 00 80 00` |
+| Under-bed light | hs2, hs3, hs4 | `E5 FE 16 00 02 00 00 04` | `04 02 00 02 00 00` |
 | Neutral | hs2, hs3, hs4 | `E5 FE 16 00 00 00 00 06` | `04 02 00 00 00 00` |
 
 | Role | Service | Characteristic |
@@ -8355,15 +8446,16 @@ that characteristic before subscribing to LED notifications.
 
 | Operation | Timing |
 |---|---|
-| Direction refresh | 90 ms |
+| Key refresh | 90 ms |
 | Maximum hold | 30 seconds |
 | Neutral burst | Immediate zero, then 10 at 90 ms (11 before the first held refresh) |
 <!-- /generated -->
 
 #### Notifications
 
-The most recent AUX notification is available in protocol diagnostics for
-the current connection.
+Protocol diagnostics show the most recent AUX notification and the signed
+Range value reported by the receiver. Its physical meaning and unit are
+unknown.
 
 #### Evidence
 

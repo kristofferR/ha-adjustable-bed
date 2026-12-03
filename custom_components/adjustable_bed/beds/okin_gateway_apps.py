@@ -131,6 +131,16 @@ class OkinGatewayAppController(BedController):
         return False
 
     @property
+    def supports_lights(self) -> bool:
+        return True
+
+    async def lights_toggle(self) -> None:
+        await self._press_icon(20)
+
+    async def _press_icon(self, key: int) -> None:
+        await self._hold(self._app.icon_keys[key], profile.REFRESH_MS, self._coordinator.cancel_command)
+
+    @property
     def execution(self) -> ExecutionCapabilities:
         return STREAM_HOLD
 
@@ -501,7 +511,7 @@ class OkinGatewayAppController(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return tuple(
+        memory_saves = tuple(
             ControllerButtonSpec(
                 key=f"program_memory_{slot}", name=f"Save memory {slot}",
                 press_fn=lambda c, n=slot: c.program_memory_confirmed(n),
@@ -511,6 +521,19 @@ class OkinGatewayAppController(BedController):
             )
             for slot in range(1, self.memory_slot_count + 1)
         )
+        accessory_presses = tuple(
+            ControllerButtonSpec(
+                key=key, name=name,
+                press_fn=lambda c, icon_id=icon_id: require_controller(c, OkinGatewayAppController)._press_icon(icon_id),
+                cancel_movement=False, combine_sides=False, entity_registry_enabled_default=False,
+            )
+            for key, name, icon_id in (
+                ("toggle_sync", "Synchronization", 13),
+                ("toggle_outlet", "Outlet", 14),
+                ("toggle_child_lock", "Child lock", 25),
+            )
+        )
+        return (*memory_saves, *accessory_presses)
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
