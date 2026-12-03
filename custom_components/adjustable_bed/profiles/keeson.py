@@ -378,11 +378,18 @@ ADJUSTABLE_LITE_KSBT03C: Final = replace(
 )
 # JD Jingzao 3.0.6 (20): both Bluetooth layouts bind the same four motor
 # gestures and five presets. Plus massage and the status query are separate.
+JD_JINGZAO_PLUS: Final = "104"
 JD_JINGZAO_LAYOUTS: Final[Mapping[str, str]] = MappingProxyType({
     "103": "Normal (好眠系列2.0)",
-    "104": "Plus (优享系列2.0)",
+    JD_JINGZAO_PLUS: "Plus (优享系列2.0)",
 })
 JD_JINGZAO_STRETCH: Final = 0x00040000
+JD_JINGZAO_PLUS_MASSAGE: Final = (
+    ("massage_head_cycle", "Cycle head massage level", K.MASSAGE_HEAD_UP),
+    ("massage_foot_cycle", "Cycle foot massage level", K.MASSAGE_FOOT_UP),
+    ("massage_timer_cycle", "Cycle massage timer", K.MASSAGE_TIMER_STEP),
+)
+JD_JINGZAO_STATUS_POLL_MS: Final = 1000
 JD_JINGZAO: Final = KeesonProfile(
     key="jd_jingzao",
     execution=STREAM_HOLD,

@@ -548,6 +548,7 @@ class AdjustableBedCoordinator(
         self._controller_state_refresh_retry_count = 0
         self._controller_state_refresh_completed = False
         self._diagnostic_poll_task: asyncio.Task[None] | None = None
+        self._diagnostic_poll_query: asyncio.Task[None] | None = None
         self._diagnostic_advertisement_task: asyncio.Task[None] | None = None
         self._passive_position_reconciliation_interval_s: float | None = None
         self._passive_position_reconciliation_task: asyncio.Task[None] | None = None
@@ -3339,6 +3340,11 @@ class AdjustableBedCoordinator(
             preserve_idle_deadline=True,
         )
 
+    def _interrupt_diagnostic_poll(self) -> None:
+        """Release a background query's command lane without ending its schedule."""
+        if (query := self._diagnostic_poll_query) is not None and not query.cancelling():
+            query.cancel()
+
     def _cancel_diagnostic_polling(self) -> None:
         """End live-link queries and invalidate this connection's observed values."""
         task = self._diagnostic_poll_task
@@ -3409,6 +3415,7 @@ class AdjustableBedCoordinator(
                 and self._client.is_connected
                 and not self._connecting
                 and not self._shutting_down
+                and not self._command_scheduler.has_pending_stop
             )
 
         try:
@@ -3426,8 +3433,8 @@ class AdjustableBedCoordinator(
                     and not self._command_scheduler.has_pending
                 ):
                     next_attempt = asyncio.get_running_loop().time() + interval
-                    try:
-                        await self.async_execute_controller_query(
+                    query = self._diagnostic_poll_query = asyncio.create_task(
+                        self.async_execute_controller_query(
                             lambda current: current.async_refresh_diagnostics(),
                             cancel_running=False,
                             skip_disconnect=True,
@@ -3435,12 +3442,18 @@ class AdjustableBedCoordinator(
                             run_if=available,
                             preserve_idle_deadline=True,
                         )
+                    )
+                    try:
+                        await query
                     except asyncio.CancelledError:
                         current_task = asyncio.current_task()
                         if current_task is not None and current_task.cancelling():
                             raise
                     except Exception as error:
                         _LOGGER.debug("Background diagnostic refresh failed: %s", error)
+                    finally:
+                        if self._diagnostic_poll_query is query:
+                            self._diagnostic_poll_query = None
                     await asyncio.sleep(max(0, next_attempt - asyncio.get_running_loop().time()))
                 else:
                     await asyncio.sleep(interval)
