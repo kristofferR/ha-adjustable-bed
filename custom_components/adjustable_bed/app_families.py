@@ -54,6 +54,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
@@ -1075,7 +1076,7 @@ LEGGETT_FAMILY: Final = AppFamily(
     step="leggett_family",
     row=BED_TYPE_LEGGETT_OKIN,
     name="Leggett & Platt",
-    apps="Prodigy CE, Prodigy 2, Prodigy 2L, U Series, LP Control and L&P Adjustable Base apps",
+    apps="Prodigy CE, Prodigy 2, Prodigy 2L, U Series, LP Control, LP Comfort and L&P Adjustable Base apps",
     answers={
         "prodigy_ce": _leggett_app("prodigy4"),
         "prodigy2": _leggett_app("prodigy2"),
@@ -1085,6 +1086,7 @@ LEGGETT_FAMILY: Final = AppFamily(
         # keeps its default layout, which no LP Control product is proven to change.
         "lp_control_okin": _leggett_app(LEGGETT_APP_DEFAULT_PROFILE),
         "lp_control_gen2": Answer(BED_TYPE_LEGGETT_GEN2, data=_NO_LEGGETT_APP),
+        "lp_comfort": Answer(BED_TYPE_LP_COMFORT, data=_NO_LEGGETT_APP),
         "lp_app_mlrm": Answer(BED_TYPE_LEGGETT_WILINKE, data=_NO_LEGGETT_APP),
         "lp_app_qrrm": Answer(
             BED_TYPE_RICHMAT,
@@ -1094,7 +1096,7 @@ LEGGETT_FAMILY: Final = AppFamily(
         ),
         "lp_legacy": Answer(BED_TYPE_LEGGETT_LP_LEGACY, data=_NO_LEGGETT_APP, member=False),
     },
-    routes=frozenset({BED_TYPE_LEGGETT_GEN2, BED_TYPE_LEGGETT_WILINKE}),
+    routes=frozenset({BED_TYPE_LEGGETT_GEN2, BED_TYPE_LP_COMFORT, BED_TYPE_LEGGETT_WILINKE}),
     # The automatic setup of 4.x: its beds keep it, or take the app chosen here.
     also=frozenset({BED_TYPE_LEGGETT_PLATT}),
     offers_keep=keep_always,
