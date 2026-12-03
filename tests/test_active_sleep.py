@@ -14,6 +14,7 @@ from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.beds.active_sleep.controller import (
     HEART,
+    MODEL,
     RESPIRATION,
     WARNING,
     ActiveSleepController,
@@ -22,7 +23,7 @@ from custom_components.adjustable_bed.codec import active_sleep as codec
 from custom_components.adjustable_bed.controller_state import ControllerState
 from custom_components.adjustable_bed.detection import detect_bed_type, detect_bed_type_detailed
 from custom_components.adjustable_bed.execution import HOLD_CEILING_MS
-from tests.active_sleep_vectors import VECTORS
+from tests.active_sleep_vectors import MANUAL_FIRMNESS_VECTORS, VECTORS
 from tests.error_helpers import raises_key
 
 
@@ -113,6 +114,9 @@ class Bed:
         self.position = codec.Position((10, 5, 40, 0), 0, False, 0)
         self.mattress = codec.Mattress((1, 2, 3, 4, 5, 6), 1, 0, False, 3, 0, 0, 0)
         self.model = 3
+        self.has_bed = True
+        self.has_mattress = True
+        self.mattress_write_failure = 0
         self.auth = 0
         self.callback = None
         self.swap = False
@@ -142,7 +146,9 @@ class Bed:
         if raw[0] == 0x81:
             payload = b"12345678"
         elif raw[0] == 0x82:
-            payload = bytes((0x31, 0, 0, 0x10 | self.model, 0, 0, 0x21, 0, 0))
+            bed_info = (0x10 if self.has_bed else 0) | self.model
+            mattress_info = 0x21 if self.has_mattress else 0
+            payload = bytes((0x31, 0, 0, bed_info, 0, 0, mattress_info, 0, 0))
         elif raw[0] == 0x84:
             payload = bytes((self.auth,))
         elif raw[0] == 0xB1:
@@ -162,9 +168,16 @@ class Bed:
         elif raw[0] == 0xB4:
             payload = bytes((raw[2], *(v & 255 for v in self.position.posture), 0))
         elif raw[0] == 0xC1:
-            payload = self.mattress.encode()[2:6] + bytes(12)
+            payload = (
+                self.mattress.encode()[2:6]
+                + bytes((self.mattress.remaining, 0, self.mattress.busy))
+                + bytes(8)
+                + bytes((self.mattress.fail,))
+            )
         elif raw[0] == 0xC2:
-            self.mattress = codec.Mattress.parse(raw[2:6] + bytes(12))
+            self.mattress = codec.Mattress.parse(
+                raw[2:6] + bytes(11) + bytes((self.mattress_write_failure,))
+            )
         elif raw[0] == 0xA2:
             payload = bytes((1, *range(8), 0, 75, 75))
         self.emit(bytes((reply, len(payload))) + payload)
@@ -321,6 +334,57 @@ async def test_settings_and_mattress_read_modify_readback_preserve_other_fields(
     assert codec.arrow(0) not in bed.writes
 
 
+@pytest.mark.parametrize(("zone", "level", "expected"), MANUAL_FIRMNESS_VECTORS)
+async def test_manual_firmness_uses_fresh_state_and_updates_one_zone(bed, zone, level, expected):
+    ctrl = await bed.connect()
+    # The bed changes independently after startup. The write must use fresh flags.
+    bed.mattress = replace(bed.mattress, ventilation=1, fukatto=True)
+    spec = next(s for s in ctrl.controller_number_specs if s.key == f"active_sleep_firmness_{zone}")
+    assert (spec.native_min_value, spec.native_max_value, spec.native_step) == (1, 10, 1)
+    await spec.set_fn(ctrl, float(level))
+    assert bed.writes == [bytes.fromhex("c100c1"), bytes.fromhex(expected), bytes.fromhex("c100c1")]
+    assert bed.coordinator.controller_state[spec.state_key] == level
+
+
+@pytest.mark.parametrize("level", (0, 11, 3.5, True, float("nan"), float("inf")))
+async def test_manual_firmness_rejects_invalid_levels_before_a_write(bed, level):
+    ctrl = await bed.connect()
+    spec = ctrl.controller_number_specs[0]
+    with raises_key("value_out_of_range", ServiceValidationError):
+        await spec.set_fn(ctrl, level)
+    assert not bed.writes
+
+
+async def test_manual_firmness_rejects_busy_status_and_failed_readback(bed):
+    ctrl = await bed.connect()
+    spec = ctrl.controller_number_specs[0]
+    bed.mattress = replace(bed.mattress, busy=1)
+    with raises_key("active_sleep_mattress_busy", ServiceValidationError):
+        await spec.set_fn(ctrl, 5)
+    assert bed.writes == [bytes.fromhex("c100c1")]
+
+    bed.writes.clear()
+    bed.mattress = replace(bed.mattress, busy=0)
+    bed.mattress_write_failure = 2
+    with raises_key("active_sleep_mattress_unconfirmed", ServiceValidationError):
+        await spec.set_fn(ctrl, 5)
+    assert [frame[0] for frame in bed.writes] == [0xC1, 0xC2, 0xC1]
+
+
+@pytest.mark.parametrize("has_mattress", [True, False])
+async def test_firmness_capabilities_restore_without_motor_limits(bed, has_mattress):
+    bed.has_bed = False
+    bed.has_mattress = has_mattress
+    ctrl = await bed.connect()
+    snapshot = ctrl.capability_snapshot()
+    assert snapshot["limits"] == ""
+    offline = ActiveSleepController(bed.coordinator, snapshot=snapshot)
+    assert len(ctrl.controller_number_specs) == len(offline.controller_number_specs) == (
+        6 if has_mattress else 0
+    )
+    assert not offline.motor_control_specs
+
+
 async def test_realtime_sequence_suppression_and_invalid_clear(bed):
     ctrl = await bed.connect()
     await ctrl.read_positions()
@@ -344,13 +408,22 @@ async def test_live_model_presence_locks_and_ranges_gate_native_entities(bed):
     assert {s.key for s in ctrl.motor_control_specs} == {"head", "legs", "height", "tilt"}
     assert {s.position_key for s in ctrl.position_number_specs} == {"head", "legs"}
     assert not ctrl.supports_memory_programming and ctrl.memory_slot_count == 0
-    assert not ctrl.controller_number_specs  # No guessed user pressure range.
     bed.position = replace(bed.position, locks=1)
     await ctrl.read_positions()
     with raises_key("active_sleep_motor_locked", ServiceValidationError):
         ctrl.validate_hold_control("head_up", 1)
-    ctrl._spec = replace(ctrl._spec, model=0)
+
+
+@pytest.mark.parametrize("model", [0, 6, 15])
+async def test_unknown_models_report_identity_without_admitting_movement(bed, model):
+    bed.model = model
+    ctrl = await bed.connect()
+    assert bed.coordinator.controller_state[MODEL] == "Unknown"
     assert not ctrl.motor_control_specs
+    assert not ctrl.held_control_options
+    with raises_key("active_sleep_motor_unavailable", ServiceValidationError):
+        await ctrl.set_motor_position("head", 20)
+    assert not bed.writes
 
 
 @pytest.mark.parametrize(
@@ -408,6 +481,7 @@ async def test_native_setup_entities_and_services(
     mock_bleak_client,
     mock_async_ble_device_from_address,
     enable_custom_integrations,
+    monkeypatch,
 ):
     from homeassistant.const import CONF_ADDRESS, CONF_NAME
     from homeassistant.helpers import entity_registry as er
@@ -417,6 +491,8 @@ async def test_native_setup_entities_and_services(
     from custom_components.adjustable_bed.runtime_data import entry_runtime
     from scripts.wire_snapshot import FakeServices
 
+    # This test measures the command's wire traffic independently of idle polling.
+    monkeypatch.setattr(ActiveSleepController, "diagnostic_poll_interval", None)
     simulator = Bed()
     mock_bleak_client.services = FakeServices(
         {
@@ -460,6 +536,35 @@ async def test_native_setup_entities_and_services(
         )
         assert simulator.position.fast
         assert hass.states.get(speed).state == "fast"
+
+        firmness = registry.async_get_entity_id(
+            "number", const.DOMAIN, f"{address}_controller_number_active_sleep_firmness_head"
+        )
+        assert firmness
+        assert float(hass.states.get(firmness).state) == 1
+        simulator.writes.clear()
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": firmness, "value": 10}, blocking=True
+        )
+        assert [frame for frame in simulator.writes if frame[0] == 0xC2] == [
+            bytes.fromhex("c2042a43658f45")
+        ]
+        assert float(hass.states.get(firmness).state) == 10
+
+        heel_firmness = registry.async_get_entity_id(
+            "number", const.DOMAIN, f"{address}_controller_number_active_sleep_firmness_heel"
+        )
+        assert heel_firmness
+        await asyncio.gather(
+            hass.services.async_call(
+                "number", "set_value", {"entity_id": firmness, "value": 8}, blocking=True
+            ),
+            hass.services.async_call(
+                "number", "set_value", {"entity_id": heel_firmness, "value": 7}, blocking=True
+            ),
+        )
+        assert float(hass.states.get(firmness).state) == 8
+        assert float(hass.states.get(heel_firmness).state) == 7
         assert not any(x[0] in (0x91, 0x92, 0x93, 0x94, 0xF1, 0xF2, 0xF3) for x in simulator.writes)
     finally:
         mock_bleak_client.start_notify.side_effect = None

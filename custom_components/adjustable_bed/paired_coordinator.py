@@ -70,6 +70,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
+    BED_TYPE_NORDIC_ERGO,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SLEEP_NUMBER,
     CONF_BED_TYPE,
@@ -733,6 +734,7 @@ class PairedBedCoordinator:
                 BED_TYPE_EASY_REST,
                 BED_TYPE_MEISE_MOTION,
                 BED_TYPE_MLILY_CLASSIC,
+                BED_TYPE_NORDIC_ERGO,
                 BED_TYPE_SECRET_MOTIONBED,
             ):
                 remaining.append((side, child))

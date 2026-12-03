@@ -157,6 +157,7 @@ from .const import (
     KEESON_VARIANT_PURPLE,
     KEESON_VARIANT_RESTONIC_A,
     KEESON_VARIANT_RESTONIC_B,
+    KEESON_VARIANT_SIALIY,
     KEESON_VARIANT_SIMON_LI,
     KEESON_VARIANT_SLEEP_HARMONY,
     LEGGETT_APP_DEFAULT_PROFILE,
@@ -944,10 +945,7 @@ def _keeson_group(*routes: tuple[str, str | None]) -> tuple[Answer, ...]:
     return tuple(Answer(bed_type, variant, member=False) for bed_type, variant in routes)
 
 
-# Shared names cannot tell the app. The Keeson controllers fall back across
-# their write roles and never refuse a link, so a Keeson route has no endpoint
-# or bond to check; Configure switched these routes unchecked too. The variant
-# picks the app or remote.
+# Shared names cannot tell the app. The variant picks the app or remote.
 KEESON_FAMILY: Final = AppFamily(
     step="keeson_family",
     row=BED_TYPE_KEESON,
@@ -979,6 +977,7 @@ KEESON_FAMILY: Final = AppFamily(
                 (BED_TYPE_KEESON, KEESON_VARIANT_INNOVA),
                 (BED_TYPE_KEESON, KEESON_VARIANT_MAXCOIL_UNA),
                 (BED_TYPE_KEESON, KEESON_VARIANT_DYNASTY_BASES),
+                (BED_TYPE_KEESON, KEESON_VARIANT_SIALIY),
             ),
         ),
         "okin_seating_apps": Answer(
