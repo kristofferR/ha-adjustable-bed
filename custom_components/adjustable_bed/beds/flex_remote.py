@@ -15,6 +15,8 @@ from ..bluetooth_transport import esphome_backend
 from ..card import CARD_LIGHTING, CARD_UTILITY
 from ..codec.okin_nframe import parse_flex_range, parse_flex_status
 from ..command_scheduler import (
+    StreamCleanupDeferred,
+    StreamReleaseRequired,
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
@@ -400,6 +402,7 @@ class FlexRemoteController(BedController):
                 settle_write=True, write_timeout=PROXY_WRITE_TIMEOUT if proxy is not None else _IO_TIMEOUT,
                 track_command_write=track,
             )
+            self._check_link(link)
         except (BleakError, TimeoutError, BedNotConnectedError) as err:
             if link.uncertain_key_reply:
                 raise BedNotConnectedError("bed_stop_unconfirmed") from err
@@ -472,11 +475,12 @@ class FlexRemoteController(BedController):
 
     async def _write_stream_mask(
         self, stream: _Stream, members: tuple[StreamMember, ...], *, refresh: bool,
-    ) -> None:
+    ) -> bool:
         link = stream.link
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         mask = 0
+        dispatched = False
         for member in members:
             mask |= app.MOVEMENT[f"{member.motor}_{member.action}"]
 
@@ -486,6 +490,8 @@ class FlexRemoteController(BedController):
                 raise _PressEnded
 
         def submitted() -> None:
+            nonlocal dispatched
+            dispatched = True
             if refresh and link.pending_release:
                 stream.next_tick = loop.time() + _INTERVAL
             link.pending_release = True
@@ -497,8 +503,9 @@ class FlexRemoteController(BedController):
                 on_submit=submitted, validate_press=validate,
             )
         except _PressEnded:
-            # The scheduler retires the expired members and recomposes the mask.
-            return
+            return False
+        # The GATT writer can also skip a write if cancellation wins the lane.
+        return dispatched
 
     async def write_stream_tick(self, members: tuple[StreamMember, ...]) -> None:
         if self._stream is None:
@@ -512,12 +519,16 @@ class FlexRemoteController(BedController):
         if stream is None or not stream.link.pending_release or member.wire_started is None:
             return
         now = asyncio.get_running_loop().time()
-        active = tuple(
-            other for other in remaining
-            if other.wire_started is not None and other.outcome is None and now < other.deadline
-        )
-        if active:
-            await self._write_stream_mask(stream, active, refresh=False)
+        live = tuple(other for other in remaining if other.outcome is None and now < other.deadline)
+        active = tuple(other for other in live if other.wire_started is not None)
+        if remaining and not live:
+            raise StreamReleaseRequired
+        if live and not active:
+            # The next tick starts these holds under the scheduler's deadline
+            # and cancellation rules. The old mask still needs replacement.
+            raise StreamCleanupDeferred
+        if active and not await self._write_stream_mask(stream, active, refresh=False):
+            raise StreamReleaseRequired
 
     async def release_stream(self) -> None:
         stream, self._stream = self._stream, None

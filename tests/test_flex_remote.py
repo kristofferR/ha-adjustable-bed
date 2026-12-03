@@ -14,8 +14,10 @@ import pytest
 from aioesphomeapi.api_pb2 import BluetoothGATTWriteResponse  # ty: ignore[missing-module-member]
 from aioesphomeapi.core import BluetoothGATTAPIError
 from aioesphomeapi.model import BluetoothGATTError, BluetoothProxyFeature
+from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
 from bleak.exc import BleakError, BleakGATTProtocolError
 from bleak_esphome.backend.client import ESPHomeClient
+from dbus_fast import MessageType
 from homeassistant.components.button import DATA_COMPONENT as BUTTON_COMPONENT
 from homeassistant.components.cover import DOMAIN as COVER_DOMAIN
 from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntryState
@@ -36,7 +38,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.coordinator_connection import _ConnectSession
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
-from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNotConnectedError
 from custom_components.adjustable_bed.execution import HOLD_CEILING_MS
 from custom_components.adjustable_bed.profiles import flex_remote as app
 from custom_components.adjustable_bed.services import async_register_services
@@ -735,6 +737,310 @@ async def test_scoped_stop_reports_original_zero_result(hass, acknowledge_first_
                 await hass.services.async_call(const.DOMAIN, "stop_all", renewed, blocking=True)
                 await new_hold
                 assert receiver.frames == before_old_stop + [idle] * 11
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("reject_zeros", [False, True], ids=["accepted", "all_rejected"])
+async def test_scoped_stop_waits_for_neutral_when_survivor_expires_in_write_lane(hass, reject_zeros):
+    receiver = Receiver(css=False)
+    entry, coordinator, controller, session = await attach(hass, receiver)
+    hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(const.DOMAIN, ADDRESS)},
+    )
+    await async_register_services(hass)
+    await controller.async_on_connect(session)
+    coordinator._link_ready = True
+    legs, idle = (vector(control, False) for control in ("legs_up", "release"))
+    chord = bytes.fromhex(VECTORS["combined"][0][3])
+    reduced_mask = asyncio.Event()
+    first_zero = asyncio.Event()
+    finish_zero = asyncio.Event()
+    write_mask = controller._write_stream_mask
+
+    async def observe_mask(stream, members, *, refresh):
+        if not refresh:
+            assert tuple(member.motor for member in members) == ("legs",)
+            reduced_mask.set()
+        return await write_mask(stream, members, refresh=refresh)
+
+    async def write(char, data, *, response):
+        await receiver.write(char, data, response=response)
+        if data == idle:
+            first_zero.set()
+            await finish_zero.wait()
+            if reject_zeros:
+                raise BleakError("Neutral rejected")
+
+    receiver.client.write_gatt_char.side_effect = write
+
+    def call(service, owner, **data):
+        return hass.services.async_call(const.DOMAIN, service, {
+            "device_id": [device.id], "hold_owner": owner, "hold_generation": 1, **data,
+        }, blocking=True)
+
+    try:
+        with virtual_clock(), patch.object(controller, "_write_stream_mask", observe_mask):
+            back_hold = asyncio.create_task(call("hold_control", "back", control="back_up", duration=0.7))
+            await asyncio.sleep(0.3)
+            legs_hold = asyncio.create_task(call("hold_control", "legs", control="legs_up", duration=0.7))
+            await asyncio.sleep(0.12)
+            assert receiver.frames[-1] == chord
+            async with controller._ble_lock:
+                stop = asyncio.create_task(call("stop_all", "back"))
+                await asyncio.wait_for(reduced_mask.wait(), timeout=0.1)
+                await asyncio.sleep(0.6)  # Legs expires while its reduced mask waits for the lane.
+                assert not stop.done()
+                assert receiver.frames[-1] == chord
+            await asyncio.wait_for(first_zero.wait(), timeout=0.1)
+            legs_stop = asyncio.create_task(call("stop_all", "legs"))
+            try:
+                await asyncio.sleep(0.02)
+                both_pending = not stop.done() and not legs_stop.done()
+            finally:
+                finish_zero.set()
+                results = await asyncio.gather(
+                    back_hold, legs_hold, stop, legs_stop, return_exceptions=True,
+                )
+            assert both_pending
+            assert legs not in receiver.frames
+            assert receiver.frames[-11:] == [idle] * 11
+            if reject_zeros:
+                for result in results:
+                    assert isinstance(result, BedNotConnectedError)
+                    assert result.translation_key == "bed_stop_unconfirmed"
+            else:
+                assert results == [None] * 4
+    finally:
+        finish_zero.set()
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("outcome", ["accepted", "rejected", "expired_in_lane", "stopped_in_lane"])
+async def test_scoped_stop_waits_for_new_survivor_after_combined_write(hass, outcome):
+    receiver = Receiver(css=False)
+    entry, coordinator, controller, session = await attach(hass, receiver)
+    hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(const.DOMAIN, ADDRESS)},
+    )
+    await async_register_services(hass)
+    await controller.async_on_connect(session)
+    coordinator._link_ready = True
+    back, legs, idle = (vector(control, False) for control in ("back_up", "legs_up", "release"))
+    chord = bytes.fromhex(VECTORS["combined"][0][3])
+    submitted = {frame: asyncio.Event() for frame in (chord, legs, idle)}
+    reply = {frame: asyncio.Event() for frame in submitted}
+
+    async def write(char, data, *, response):
+        await receiver.write(char, data, response=response)
+        if data in submitted:
+            submitted[data].set()
+            await reply[data].wait()
+        if outcome == "rejected" and data in (legs, idle):
+            raise BleakError("New survivor rejected" if data == legs else "Neutral rejected")
+
+    receiver.client.write_gatt_char.side_effect = write
+
+    def call(service, owner, generation=1, **data):
+        return asyncio.create_task(hass.services.async_call(const.DOMAIN, service, {
+            "device_id": [device.id], "hold_owner": owner, "hold_generation": generation, **data,
+        }, blocking=True))
+
+    try:
+        with virtual_clock():
+            back_hold = call("hold_control", "back", control="back_up", duration=1.5)
+            await asyncio.sleep(0.12)
+            old_legs = call("hold_control", "legs", control="legs_up", duration=0.2)
+            tasks = [back_hold, old_legs]
+            try:
+                await asyncio.wait_for(submitted[chord].wait(), timeout=0.1)
+                await asyncio.sleep(0.22)  # Original Legs expires while the chord write settles.
+                new_legs = call("hold_control", "legs", 2, control="legs_up", duration=0.7)
+                tasks.append(new_legs)
+                await asyncio.sleep(0.02)
+                back_stop = call("stop_all", "back")
+                tasks.append(back_stop)
+                await asyncio.sleep(0.02)
+                assert not back_stop.done()
+                assert set(receiver.frames[:-1]) == {back}
+                assert receiver.frames[-1] == chord
+
+                reply[chord].set()
+                if outcome.endswith("_in_lane"):
+                    async with controller._ble_lock:
+                        await asyncio.sleep(0.02)
+                        assert not back_stop.done()
+                        if outcome == "stopped_in_lane":
+                            tasks.append(call("stop_all", "legs", 2))
+                            await asyncio.sleep(0.02)
+                        else:
+                            await asyncio.sleep(0.7)
+                        assert receiver.frames[-1] == chord
+                else:
+                    await asyncio.wait_for(submitted[legs].wait(), timeout=0.1)
+                    await asyncio.sleep(0.02)
+                    assert not back_stop.done()
+                    assert receiver.frames[-2:] == [chord, legs]
+                    reply[legs].set()
+
+                if outcome == "accepted":
+                    await asyncio.wait_for(asyncio.shield(back_stop), timeout=0.1)
+                    await asyncio.sleep(0.12)
+                    assert not new_legs.done()
+                    assert not submitted[idle].is_set()
+                    assert receiver.frames[-2:] == [legs, legs]
+                    tasks.append(call("stop_all", "legs", 2))
+
+                await asyncio.wait_for(submitted[idle].wait(), timeout=0.1)
+                await asyncio.sleep(0.02)
+                if outcome != "accepted":
+                    assert not back_stop.done()
+                reply[idle].set()
+
+                results = await asyncio.gather(*tasks, return_exceptions=True)
+                if outcome == "rejected":
+                    for result in results[:3]:
+                        assert isinstance(result, BedCommandFailedError)
+                        assert str(result.__cause__) == "New survivor rejected"
+                    assert isinstance(results[3], BedNotConnectedError)
+                    assert results[3].translation_key == "bed_stop_unconfirmed"
+                    with pytest.raises(BedNotConnectedError) as failure:
+                        await call("stop_all", "back")
+                    assert failure.value.translation_key == "bed_stop_unconfirmed"
+                else:
+                    assert results == [None] * len(tasks)
+                chord_end = receiver.frames.index(chord) + 1
+                assert set(receiver.frames[chord_end:-11]) == (
+                    set() if outcome.endswith("_in_lane") else {legs}
+                )
+                assert receiver.frames[-11:] == [idle] * 11
+            finally:
+                for event in reply.values():
+                    event.set()
+                await asyncio.gather(*tasks, return_exceptions=True)
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("expired", [False, True], ids=["active", "expired"])
+@pytest.mark.parametrize(
+    "fallback", ["all_rejected", "ack_then_timeout", "replaced_link", "replaced_bluez_link"],
+)
+async def test_scoped_stop_waits_for_neutral_after_rejected_survivor(hass, expired, fallback):
+    receiver, replacement = Receiver(css=False), Receiver(k1=True, css=False)
+    address_int = int(ADDRESS.replace(":", ""), 16)
+    native = fallback == "replaced_bluez_link"
+    replaced = native or fallback == "replaced_link"
+    if not native:
+        receiver.client._backend = Mock(
+            spec=ESPHomeClient, _client=object(), _source="proxy",
+            _address_as_int=address_int, is_connected=True,
+        )
+    entry, coordinator, controller, session = await attach(hass, receiver)
+    hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(const.DOMAIN, ADDRESS)},
+    )
+    await async_register_services(hass)
+    await controller.async_on_connect(session)
+    coordinator._link_ready = True
+    back, legs, idle = (vector(control, False) for control in ("back_up", "legs_up", "release"))
+    chord = bytes.fromhex(VECTORS["combined"][0][3])
+    first_zero = asyncio.Event()
+    finish_zero = asyncio.Event()
+    zero_writes = 0
+
+    async def write(char, data, *, response):
+        nonlocal zero_writes
+        await receiver.write(char, data, response=response)
+        if data == idle:
+            zero_writes += 1
+            if zero_writes == 1:
+                first_zero.set()
+                await finish_zero.wait()
+            if replaced:
+                return  # The old ACK arrives after the connection changes.
+            if fallback == "ack_then_timeout":
+                if zero_writes > 1:
+                    await asyncio.Event().wait()
+                return
+        elif data != legs:
+            return
+        error = BluetoothGATTError.from_dict({
+            "address": address_int, "handle": receiver.writer.handle, "error": 3,
+        })
+        reason = "Survivor rejected" if data == legs else "Neutral rejected"
+        raise BleakError(reason) from BluetoothGATTAPIError(error)
+
+    if native:
+        async def bus_call(message):
+            await write(receiver.writer, bytes(message.body[0]), response=True)
+            return SimpleNamespace(error_name=None, message_type=MessageType.METHOD_RETURN)
+
+        receiver.writer.obj = ("/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF/char0002",)
+        receiver.client._backend = Mock(
+            spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=AsyncMock(side_effect=bus_call)),
+        )
+    else:
+        receiver.client.write_gatt_char.side_effect = write
+    back_lease = {"device_id": [device.id], "hold_owner": "back", "hold_generation": 1}
+    legs_lease = {**back_lease, "hold_owner": "legs"}
+
+    def call(service, lease, **data):
+        return hass.services.async_call(const.DOMAIN, service, {**lease, **data}, blocking=True)
+
+    try:
+        with virtual_clock():
+            hold_back = asyncio.create_task(call("hold_control", back_lease, control="back_up", duration=0.7))
+            await asyncio.sleep(0.3)
+            hold_legs = asyncio.create_task(call("hold_control", legs_lease, control="legs_up", duration=0.7))
+            await asyncio.sleep(0.12)
+            assert receiver.frames and receiver.frames[-1] == chord
+            if expired:
+                # Back expires on its own while Legs is still held.
+                await asyncio.wait_for(first_zero.wait(), timeout=0.35)
+            stop = asyncio.create_task(call("stop_all", back_lease))
+            await asyncio.wait_for(first_zero.wait(), timeout=0.1)
+            try:
+                await asyncio.sleep(0.02)
+                assert not stop.done()
+                assert not hold_back.done()
+                assert not hold_legs.done()
+                chord_start = receiver.frames.index(chord)
+                assert receiver.frames[:chord_start] and set(receiver.frames[:chord_start]) == {back}
+                assert set(receiver.frames[chord_start:-2]) == {chord}
+                assert receiver.frames[-2:] == [legs, idle]
+                if replaced:
+                    coordinator._client = replacement.client
+            finally:
+                finish_zero.set()
+                left, right, stopped = await asyncio.gather(
+                    hold_back, hold_legs, stop, return_exceptions=True,
+                )
+
+            for result in (left, right):
+                assert isinstance(result, BedCommandFailedError)
+                assert str(result.__cause__) == "Survivor rejected"
+            lock = async_get_connect_lock(hass, ADDRESS)
+            assert lock.proxy_disconnect_pending is (not native and fallback != "all_rejected")
+            if fallback == "ack_then_timeout":
+                assert stopped is None
+                assert zero_writes == 2
+                await call("stop_all", back_lease)
+            else:
+                assert isinstance(stopped, BedNotConnectedError)
+                assert stopped.translation_key == "bed_stop_unconfirmed"
+                assert zero_writes == (1 if replaced else 11)
+                with pytest.raises(BedNotConnectedError) as failure:
+                    await call("stop_all", back_lease)
+                assert failure.value.translation_key == "bed_stop_unconfirmed"
+            assert receiver.frames[receiver.frames.index(legs) + 1:] == [idle] * zero_writes
+            replacement.client.write_gatt_char.assert_not_awaited()
     finally:
         await coordinator.async_shutdown()
 
