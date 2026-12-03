@@ -98,6 +98,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
+    BED_TYPE_STAREEP,
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
@@ -774,6 +775,8 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("duroflex_address")
         if self._bed_type == BED_TYPE_TSI_RFP and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("tsi_rfp_receiver")
+        if self._bed_type == BED_TYPE_STAREEP and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("stareep_gatt")
         strict_iflex = self._bed_type in STRICT_IFLEX_RECEIVER_TYPES
         if strict_iflex and client.address.upper() != self.address.upper():
             raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[self._bed_type])
@@ -788,7 +791,7 @@ class CoordinatorConnectionMixin:
         source = client_source(client)
         check_cache_features = self._is_dr_oz_profile() or self._bed_type in (
             BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
-            BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
+            BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
         strict = receiver is not None and receiver.strict_path
@@ -1460,6 +1463,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_EMONS,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HARLEQUIN,
+                        BED_TYPE_STAREEP,
                         BED_TYPE_HASTENS,
                         BED_TYPE_HILDING_ANDERS,
                         *OKIN_GATEWAY_APP_TYPES,
@@ -1616,7 +1620,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
-                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_TSI_RFP,
+                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,

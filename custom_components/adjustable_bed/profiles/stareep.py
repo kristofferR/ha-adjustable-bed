@@ -1,0 +1,193 @@
+"""The single-receiver Stareep R3, S3 and MI 70 app routes."""
+
+from __future__ import annotations
+
+from typing import Final
+
+from ..codec import ff_frame
+
+CHOICES: Final = {
+    "fi10": "Stareep R3 (FI10)",
+    "fi11": "Stareep R3 Pro (FI11)",
+    "fi12": "Stareep R3 Plus (FI12)",
+    "fi21": "Stareep R3 Ultra (FI21)",
+    "fi22": "Stareep R3 XT (FI22)",
+    "mi01": "Stareep S3 Air (MI01)",
+    "mi10": "Stareep S3 (MI10)",
+    "mi20": "Stareep S3 Pro (MI20)",
+    "mi21": "Stareep S3 Pro+ (MI21)",
+    "mi30": "Stareep S3 Ultra (MI30)",
+    "mi70": "Stareep MI 70 (temperature control)",
+}
+THERMAL_MODEL: Final = "mi70"
+MI_MOTOR_MODELS: Final = frozenset(
+    model for model in CHOICES if model.startswith("mi") and model != THERMAL_MODEL
+)
+MI_NIGHT_MODEL: Final = "mi30"
+FI_EXTRA_MOTORS: Final = frozenset({"fi21", "fi22"})
+FI_SENSOR_MASSAGE_MODELS: Final = frozenset({"fi11", "fi12", "fi21", "fi22"})
+FI_SNORE_MODELS: Final = FI_SENSOR_MASSAGE_MODELS
+FI_SNORE_SENSITIVITY_MODELS: Final = FI_SNORE_MODELS - {"fi11"}
+
+TAP_MS: Final = 300
+NOTIFY_SETTLE_MS: Final = 200
+FI_RELEASE_MS: Final = 200
+FI_LIGHT_INTERVAL_MS: Final = 100
+FI_SETTING_REFRESH_MS: Final = 200
+FI_SENSOR_DIM_MS: Final = 760
+FI_SENSOR_OFF_MS: Final = 340
+FI_SENSOR_REFRESH_MS: Final = 500
+FI_MASSAGE_REFRESH_MS: Final = 1000
+FI_MASSAGE_INTERVAL_MS: Final = 200
+FI_MASSAGE_POLL_SECONDS: Final = 3.0
+FI_STRETCH_INTERVAL_MS: Final = 35_000
+FI_STRETCH_PART_MS: Final = 200
+STRETCH_SETTLE_MS: Final = 3_000
+MI_STRETCH_INTERVAL_MS: Final = 40_000
+STRETCH_CYCLES: Final = 5
+
+# Every kind-05 command here is a literal from CmdFi, reproduced by the
+# shared codec. Other kind-05 commands need their own catalog evidence.
+FI_MOVEMENT: Final = {
+    "back_up": ff_frame.control(0x03),
+    "back_down": ff_frame.control(0x04),
+    "legs_up": ff_frame.control(0x06),
+    "legs_down": ff_frame.control(0x07),
+    "head_up": ff_frame.control(0x01),
+    "head_down": ff_frame.control(0x02),
+    "waist_up": ff_frame.control(0x0D),
+    "waist_down": ff_frame.control(0x0E),
+}
+FI_STOP: Final = ff_frame.control(0x00)
+FI_FLAT: Final = ff_frame.control(0x08)
+FI_ZERO_G: Final = ff_frame.control(0x09, arg=0x0A)
+FI_LIGHT_LEVELS: Final = tuple(ff_frame.control(0x23, arg=level) for level in range(11))
+FI_LIGHT_ON: Final = ff_frame.control(0x19)
+FI_LIGHT_OFF: Final = ff_frame.control(0x4B)
+FI_LIGHT_QUERY: Final = ff_frame.control(0x23, group=5, arg=0xFF)
+FI_LIGHT_TIMERS: Final = {
+    "10 min": FI_LIGHT_ON,
+    "8 hours": ff_frame.control(0x1A),
+    "10 hours": ff_frame.control(0x1B),
+}
+MI_LIGHT_TIMERS: Final = {
+    "15 min": 15,
+    "30 min": 30,
+    "1 hour": 60,
+    "2 hours": 120,
+    "3 hours": 180,
+    "4 hours": 240,
+    "8 hours": 480,
+}
+FI_SENSOR_LIGHT: Final = {on: ff_frame.summed(1, 0x39, bytes((0, on))) for on in (False, True)}
+FI_SENSOR_LIGHT_QUERY: Final = ff_frame.summed(1, 0x3A, b"\x0f\x00")
+FI_MASSAGE_QUERY: Final = ff_frame.summed(1, 0x1C, b"\x04" + bytes(9))
+FI_MASSAGE_TIMERS: Final = {
+    minutes: ff_frame.control(code) for minutes, code in ((10, 0x16), (20, 0x17), (30, 0x18))
+}
+FI_MASSAGE_FORCE: Final = {
+    "head": tuple(ff_frame.control(0x4F + level) for level in range(4)),
+    "foot": tuple(ff_frame.control(0x53 + level) for level in range(4)),
+}
+FI_MASSAGE_FREQUENCY: Final = tuple(ff_frame.control(0x57 + level) for level in range(4))
+FI_CHILD_LOCK: Final = {
+    True: ff_frame.control(0x0C, group=5, arg=0x0C),
+    False: ff_frame.control(0x0C, group=5, arg=0x0A),
+}
+FI_CHILD_LOCK_QUERY: Final = ff_frame.control(0x0C, group=5, arg=0x0F)
+
+SNORE_MODES: Final = {"immediate": 0, "after_sleep": 1, "off": 2}
+SNORE_SENSITIVITY: Final = {"low": 0x11, "medium": 0x12, "high": 0x13}
+FI_SNORE_QUERY: Final = ff_frame.summed(1, 0x2C, b"\xff\x00\x00\x00\x00\x00\x00")
+
+
+def fi_snore_settings(mode: str, sensitivity: str | None) -> bytes:
+    code = 0x10 if sensitivity is None else SNORE_SENSITIVITY[sensitivity]
+    payload = bytes((0, SNORE_MODES[mode], 0, code, 0, 0, 0))
+    return ff_frame.summed(1, 0x2C, payload)
+
+
+def fi_light_level(data: bytes) -> int | None:
+    if len(data) >= 9 and data[:7] == bytes.fromhex("FFFFFFFF050001") and data[8] == 0x23:
+        return data[7] if data[7] <= 10 else None
+    return None
+
+
+def fi_light_timer(data: bytes) -> str | None:
+    if len(data) >= 9 and data[:8] == bytes.fromhex("FFFFFFFF05000600"):
+        return next(
+            (option for option, frame in FI_LIGHT_TIMERS.items() if frame[8] == data[8]), None
+        )
+    return None
+
+
+def fi_sensor_light(data: bytes) -> bool | None:
+    if (
+        len(data) == 12
+        and data[:8] == FI_SENSOR_LIGHT_QUERY[:8]
+        and data[9] in (0, 1)
+        and ff_frame.with_sum(data[:-2]) == data
+    ):
+        return data[9] == 1
+    return None
+
+
+def fi_massage_state(data: bytes) -> tuple[int, int, int, int] | None:
+    if len(data) != 20 or data[:9] != FI_MASSAGE_QUERY[:9] or ff_frame.with_sum(data[:-2]) != data:
+        return None
+    back, legs, frequency, timer = data[9:13]
+    if back <= 3 and legs <= 3 and frequency <= 3 and timer <= 2:
+        return back, legs, frequency + 1, (10, 20, 30)[timer]
+    return None
+
+
+def fi_stretch_steps(variant: str) -> tuple[tuple[bytes, ...], ...]:
+    """Build the quick action's five raise/flat pairs and supported axes."""
+
+    def angle(part: int, target: int) -> bytes:
+        return ff_frame.summed(1, 0x16, bytes((0x55, part, target)) + bytes(7))
+
+    raise_pair = (angle(2, 40), angle(3, 35))
+    flat_pair = (angle(2, 0), angle(3, 0))
+    extra_flat = (angle(4, 0), angle(1, 0)) if variant in FI_EXTRA_MOTORS else ()
+    first = ((angle(4, 4), angle(1, 0)) if extra_flat else ()) + raise_pair
+    return (
+        (first, flat_pair)
+        + (raise_pair, flat_pair) * (STRETCH_CYCLES - 2)
+        + (raise_pair, extra_flat + flat_pair)
+    )
+
+
+def fi_child_lock(data: bytes) -> bool | None:
+    if data.startswith(
+        (bytes.fromhex("FFFFFFFF0500060A0C31A4"), bytes.fromhex("FFFFFFFF0500060B0C3034"))
+    ):
+        return False
+    if data.startswith((bytes.fromhex("FFFFFFFF0500060C0C"), FI_CHILD_LOCK[True])):
+        return True
+    return None
+
+
+def fi_snore_state(data: bytes) -> tuple[str, str | None] | None:
+    if (
+        len(data) != 17
+        or data[:8] != bytes.fromhex("FFFFFFFF01002C11")
+        or data[8] not in (0, 0xFE, 0xFF)
+        or ff_frame.with_sum(data[:-2]) != data
+    ):
+        return None
+    mode = next((key for key, value in SNORE_MODES.items() if value == data[9]), None)
+    if data[8] == 0xFE:
+        return mode or "off", None
+    sensitivity = next((key for key, value in SNORE_SENSITIVITY.items() if value == data[11]), None)
+    if mode is not None and (sensitivity is not None or data[11] == 0x10):
+        return mode, sensitivity
+    return None
+
+
+def receiver_confirmed(address: object, confirmed: object) -> bool:
+    return (
+        isinstance(address, str)
+        and isinstance(confirmed, str)
+        and address.casefold() == confirmed.casefold()
+    )

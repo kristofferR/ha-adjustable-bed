@@ -592,6 +592,7 @@
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
+          "stareep_receiver": "Standalone Stareep receiver",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
@@ -681,6 +682,7 @@
           "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
@@ -1092,6 +1094,7 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "stareep_verification_required": "Home Assistant could not verify the Bluetooth connection for the selected Stareep model and address.",
       "already_configured": "This Bluetooth address already belongs to an Adjustable Bed entry. Check both active and ignored Adjustable Bed entries under Settings > Devices & services, then reload or reconfigure that entry instead of adding it again.",
       "configured_retrying_suffix": "(already added, still starting)",
       "configured_retrying": "**{name}** is already configured at `{address}`, but Home Assistant is still retrying its previous setup.\n\nOpen the existing bed under **Settings > Devices & services** and reload it, or open **Reconfigure** from its three-dot menu, instead of adding it again. If it keeps failing, run **Adjustable Bed: Create support bundle** for that bed from **Developer tools > Actions**.",
@@ -1130,6 +1133,7 @@
       "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device."
     },
     "error": {
+      "stareep_confirmation_required": "Confirm the address that the Stareep app uses to control your standalone bed.",
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
       "richmat_easy_rest_product": "Choose the A8RM receiver.",
       "rize_aviada_confirm": "Confirm that Rize Aviada 2.5 controls the receiver at this address.",
@@ -1374,6 +1378,7 @@
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
+          "stareep_receiver": "Standalone Stareep receiver",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
@@ -1505,6 +1510,7 @@
           "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm this receiver in Reconfigure.",
@@ -1583,6 +1589,7 @@
         "data": {
           "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "stareep_receiver": "Standalone Stareep receiver",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
@@ -1800,6 +1807,7 @@
         "data": {
           "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "stareep_receiver": "Standalone Stareep receiver",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
@@ -5771,6 +5779,9 @@
       }
     },
     "sensor": {
+      "stareep_night_light_remaining": {"name": "Night light time remaining"},
+      "stareep_left_temperature": {"name": "Left temperature"},
+      "stareep_right_temperature": {"name": "Right temperature"},
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -7330,6 +7341,12 @@
       }
     },
     "switch": {
+      "stareep_back_massage": {"name": "Back massage"},
+      "stareep_leg_massage": {"name": "Leg massage"},
+      "stareep_sensor_light": {"name": "Motion-activated light"},
+      "stareep_left_temperature_power": {"name": "Left temperature control"},
+      "stareep_right_temperature_power": {"name": "Right temperature control"},
+      "stareep_child_lock": {"name": "Child lock"},
       "vivasleep_sync_enabled": {
         "name": "Base synchronization"
       },
@@ -8003,6 +8020,11 @@
       }
     },
     "number": {
+      "stareep_left_target_temperature": {"name": "Left target temperature"},
+      "stareep_right_target_temperature": {"name": "Right target temperature"},
+      "stareep_back_massage_intensity": {"name": "Back massage intensity"},
+      "stareep_leg_massage_intensity": {"name": "Leg massage intensity"},
+      "stareep_massage_frequency": {"name": "Massage frequency"},
       "shus_heat": {
         "name": "Heat level"
       },
@@ -8581,6 +8603,18 @@
       }
     },
     "select": {
+      "stareep_massage_zone": {
+        "name": "Massage settings zone",
+        "state": {"back": "Back", "legs": "Legs"}
+      },
+      "stareep_snore_mode": {
+        "name": "Anti-snore mode",
+        "state": {"immediate": "Immediate", "after_sleep": "After falling asleep", "off": "Off"}
+      },
+      "stareep_snore_sensitivity": {
+        "name": "Anti-snore sensitivity",
+        "state": {"low": "Low", "medium": "Medium", "high": "High"}
+      },
       "shus_mode": {
         "name": "Bed mode",
         "state": {
@@ -14020,6 +14054,24 @@
     }
   },
   "exceptions": {
+    "stareep_model": {
+      "message": "Choose the Stareep model and confirm the address of the standalone receiver."
+    },
+    "stareep_gatt": {
+      "message": "The selected Stareep address must offer an unambiguous Bluetooth write channel and notification channel."
+    },
+    "stareep_write_capacity": {
+      "message": "The current Bluetooth connection cannot send a complete Stareep command in one write. Try another Bluetooth adapter or proxy."
+    },
+    "stareep_motor_base": {
+      "message": "The Stareep receiver did not confirm a motor base with back and leg controls. Check the model and wake the bed."
+    },
+    "stareep_thermal_status": {
+      "message": "The Stareep receiver did not report both temperature zones. Check that the selected address belongs to your MI 70."
+    },
+    "stareep_snore_unavailable": {
+      "message": "The Stareep bed has not reported a connected anti-snore module on this Bluetooth connection."
+    },
     "shus_address": {
       "message": "Bluetooth connected to a different address than the SHUS receiver you selected."
     },

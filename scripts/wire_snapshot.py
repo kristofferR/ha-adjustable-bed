@@ -1764,6 +1764,14 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_STAREEP:
+        from tests.stareep_vectors import MI_BASE_PRESENT, MI_QUERY
+
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="mi20",
+            entry_data={const.CONF_STAREEP_RECEIVER: FakeClient.address, const.CONF_MOTOR_PULSE_COUNT: 1},
+            replies={f"write:{MI_QUERY}": MI_BASE_PRESENT},
+        )
     if bed_type == const.BED_TYPE_TSI_RFP:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3383,6 +3391,21 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    from tests import stareep_vectors as stareep
+
+    scenarios.extend(
+        Scenario(
+            id=f"stareep:{variant}", bed_type="stareep", protocol_variant=variant, layout_id="stareep",
+            entry_data={"stareep_receiver": FakeClient.address, "motor_pulse_count": 1},
+            replies=replies,
+        )
+        for variant, replies in (
+            ("fi10", {}),
+            ("fi21", {f"write:{stareep.FI_OTHER['FI_SNORE_QUERY']}": "ffffffff01002c11ff0200110000004c05"}),
+            ("mi30", {f"write:{stareep.MI_QUERY}": stareep.MI_BASE_PRESENT}),
+            ("mi70", {f"write:{stareep.MI70_QUERY}": stareep.MI70_REPORT}),
+        )
+    )
     scenarios.extend(
         Scenario(
             id=f"dr_oz:{route}", bed_type=BED_TYPE_MALOUF_APP,

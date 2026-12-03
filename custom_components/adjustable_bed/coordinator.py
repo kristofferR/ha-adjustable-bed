@@ -2192,7 +2192,12 @@ class AdjustableBedCoordinator(
                 _LOGGER.exception("STOP failed after its caller was cancelled")
             raise
 
-    async def _async_fence_refresh_stop(self, stop: Callable[[], Awaitable[None]]) -> None:
+    async def _async_fence_refresh_stop(
+        self,
+        stop: Callable[[], Awaitable[None]],
+        *,
+        attempt_stop_after_cleanup_error: bool = False,
+    ) -> None:
         """Settle admitted work and fence its controller without preparing any link.
 
         The scheduler has already cancelled the active operation. Its submitted
@@ -2200,11 +2205,20 @@ class AdjustableBedCoordinator(
         The callback checks the admitted session before any packet cleanup.
         """
         async with self._command_lock:
-            if (context := current_command_context()) is not None:
-                for preempted in context.preempted_contexts:
-                    if preempted.hold_cleanup_error is not None:
-                        with bluetooth_errors_translated():
-                            raise preempted.hold_cleanup_error
+            context = current_command_context()
+            preempted = context.preempted_contexts if context is not None else ()
+            cleanup_error = next(
+                (owner.hold_cleanup_error for owner in preempted if owner.hold_cleanup_error is not None),
+                None,
+            )
+            if cleanup_error is not None:
+                with bluetooth_errors_translated():
+                    if attempt_stop_after_cleanup_error and not self.okin_legacy_stop_unconfirmed:
+                        try:
+                            await stop()
+                        except Exception as stop_error:
+                            raise cleanup_error from stop_error
+                    raise cleanup_error
             if self.okin_legacy_stop_unconfirmed:
                 raise BedNotConnectedError("okin_legacy_write_unconfirmed")
             await stop()
@@ -2837,7 +2851,9 @@ class AdjustableBedCoordinator(
 
         async def stop_current_link(context: CommandContext) -> None:
             if require_current_link and any(
-                preempted.cleanup_stop_sent for preempted in context.preempted_contexts
+                preempted.cleanup_stop_sent and (
+                    preempted.cleanup_covers_motor is None or preempted.cleanup_covers_motor(resource)
+                ) for preempted in context.preempted_contexts
             ):
                 return
             if (
@@ -2856,7 +2872,10 @@ class AdjustableBedCoordinator(
         async def stop_operation(context: CommandContext) -> None:
             with command_target_scope(targets):
                 if cancellation_only and (require_current_link or not self.reconnect_for_explicit_stop):
-                    await self._async_fence_refresh_stop(lambda: stop_current_link(context))
+                    await self._async_fence_refresh_stop(
+                        lambda: stop_current_link(context),
+                        attempt_stop_after_cleanup_error=traits.motor_stop_after_cleanup_error,
+                    )
                     return
                 if require_current_link:
                     await self._async_send_stop_command(

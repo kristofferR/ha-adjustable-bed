@@ -1,0 +1,155 @@
+"""Generated Stareep FI and MI command and model tables."""
+
+from custom_components.adjustable_bed.codec import stareep_mi as mi
+from custom_components.adjustable_bed.profiles import stareep as app
+
+from ._common import Block, _block, _hex, _table
+
+GUIDE = "docs/beds/stareep.md"
+
+
+def profiles() -> str:
+    axes = dict.fromkeys(app.CHOICES, "Back, legs")
+    axes.update(dict.fromkeys(app.FI_EXTRA_MOTORS, "Back, legs, head, waist"))
+    axes[app.THERMAL_MODEL] = "Left and right temperature zones"
+    return _block(
+        _table(
+            ("Model", "Variant", "Axes or zones"),
+            ((name, f"`{variant}`", axes[variant]) for variant, name in app.CHOICES.items()),
+        ),
+        _table(
+            (
+                "Route",
+                "Settle after subscription",
+                "Tap before release",
+                "Release delay",
+                "Write mode",
+            ),
+            (
+                (
+                    "FI",
+                    f"{app.NOTIFY_SETTLE_MS} ms",
+                    f"{app.TAP_MS} ms",
+                    f"{app.FI_RELEASE_MS} ms",
+                    "Write without response",
+                ),
+                (
+                    "MI motor base",
+                    f"{app.NOTIFY_SETTLE_MS} ms",
+                    f"{app.TAP_MS} ms",
+                    "Immediate",
+                    f"Write without response, {mi.WRITE_SIZE} bytes",
+                ),
+                (
+                    "MI 70",
+                    f"{app.NOTIFY_SETTLE_MS} ms",
+                    "N/A",
+                    "N/A",
+                    f"Write without response, {mi.WRITE_SIZE} bytes",
+                ),
+            ),
+        ),
+    )
+
+
+def commands() -> str:
+    return _block(
+        "#### FI commands",
+        _table(
+            ("Command", "Frame"),
+            (
+                (label, _hex(frame))
+                for label, frame in (
+                    *(
+                        (control.replace("_", " ").capitalize(), frame)
+                        for control, frame in app.FI_MOVEMENT.items()
+                    ),
+                    ("STOP", app.FI_STOP),
+                    ("Flat", app.FI_FLAT),
+                    ("Zero gravity", app.FI_ZERO_G),
+                    *(
+                        (f"Night light, {option}", frame)
+                        for option, frame in app.FI_LIGHT_TIMERS.items()
+                    ),
+                    ("Night light off", app.FI_LIGHT_OFF),
+                    ("Query night light", app.FI_LIGHT_QUERY),
+                    *(
+                        (f"Night light {n * 10}%", frame)
+                        for n, frame in enumerate(app.FI_LIGHT_LEVELS)
+                    ),
+                    ("Child lock on", app.FI_CHILD_LOCK[True]),
+                    ("Child lock off", app.FI_CHILD_LOCK[False]),
+                    ("Query child lock", app.FI_CHILD_LOCK_QUERY),
+                    ("Motion-activated light on", app.FI_SENSOR_LIGHT[True]),
+                    ("Motion-activated light off", app.FI_SENSOR_LIGHT[False]),
+                    ("Query motion-activated light", app.FI_SENSOR_LIGHT_QUERY),
+                    ("Query massage", app.FI_MASSAGE_QUERY),
+                    *(
+                        (f"Massage for {minutes} min", frame)
+                        for minutes, frame in app.FI_MASSAGE_TIMERS.items()
+                    ),
+                    *(
+                        (f"{name} massage level {level}", frame)
+                        for name, zone in (("Back", "head"), ("Leg", "foot"))
+                        for level, frame in enumerate(app.FI_MASSAGE_FORCE[zone])
+                    ),
+                    *(
+                        (f"Massage frequency {index}", frame)
+                        for index, frame in enumerate(app.FI_MASSAGE_FREQUENCY, start=1)
+                    ),
+                    ("Query anti-snore module", app.FI_SNORE_QUERY),
+                    *(
+                        (
+                            f"Anti-snore {mode.replace('_', ' ')}, {sensitivity} sensitivity",
+                            app.fi_snore_settings(mode, sensitivity),
+                        )
+                        for mode in app.SNORE_MODES
+                        for sensitivity in app.SNORE_SENSITIVITY
+                    ),
+                    *(
+                        (
+                            f"Anti-snore {mode.replace('_', ' ')} with module unplugged",
+                            app.fi_snore_settings(mode, None),
+                        )
+                        for mode in app.SNORE_MODES
+                    ),
+                )
+            ),
+        ),
+        "#### MI commands",
+        _table(
+            ("Command", "Frame"),
+            (
+                (label, _hex(frame))
+                for label, frame in (
+                    ("Query motor base", mi.BASE_QUERY),
+                    *(
+                        (f"{motor} {motion.name.lower()}", mi.motor(slot, motion))
+                        for slot, motor in enumerate(("Back", "Legs"))
+                        for motion in mi.Motion
+                    ),
+                    ("Flat", mi.recall(mi.Preset.FLAT)),
+                    ("Zero gravity", mi.recall(mi.Preset.ZERO_G)),
+                    ("Cradle sleep", mi.recall(mi.Preset.CRADLE_SLEEP)),
+                    ("Stretch raise", mi.STRETCH_RAISE),
+                    ("Stretch flat", mi.STRETCH_FLAT),
+                    ("Stretch STOP", mi.STRETCH_STOP),
+                    ("MI30 night light at 73% for 4 hours", mi.night_light(True, 73, 240)),
+                    ("MI30 night light off", mi.night_light(False, 0, 0)),
+                    ("MI 70 query temperature zones", mi.THERMAL_QUERY),
+                    (
+                        "MI 70 left temperature control on",
+                        mi.thermal_power(mi.ThermalSide.LEFT, True),
+                    ),
+                    (
+                        "MI 70 right temperature control off",
+                        mi.thermal_power(mi.ThermalSide.RIGHT, False),
+                    ),
+                    ("MI 70 right target 32.9 °C", mi.thermal_target(mi.ThermalSide.RIGHT, 32.9)),
+                )
+            ),
+        ),
+    )
+
+
+BLOCKS: list[Block] = [(GUIDE, "stareep-profiles", profiles), (GUIDE, "stareep-commands", commands)]

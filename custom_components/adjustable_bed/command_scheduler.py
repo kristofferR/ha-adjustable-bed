@@ -665,6 +665,9 @@ class CommandContext:
     # An admitted hold owns release even if cancellation prevents its first write.
     hold_owns_release: bool = False
     cleanup_stop_sent: bool = False
+    # A controller with per-motor releases may narrow the cleanup proof to
+    # a resource on the original still-current connection.
+    cleanup_covers_motor: Callable[[str], bool] | None = field(default=None, repr=False)
     # Snapshot the toggled action before preemption and any reconnect so the
     # incoming request can end that action without starting it again.
     active_action_key: str | None = None
