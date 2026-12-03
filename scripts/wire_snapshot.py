@@ -2220,6 +2220,19 @@ def default_scenario(bed_type: str) -> Scenario:
         )
     if bed_type == "sealy_posturematic":
         data.update({const.CONF_PRODUCT_TYPE: "0", const.CONF_BED_TYPE: "sealy_posturematic"})
+    if bed_type == const.BED_TYPE_SEALY_SMART_LIFE:
+        from custom_components.adjustable_bed.codec.sealy_smart_life import status
+
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_BLE_DEVICE_NAME: "KSSLBED03DEMO"},
+            replies={
+                f"write:{status('KSSLBED00DEMO').hex()}": (
+                    b'{"id":"KSSLBED00DEMO","type":12,"data_hex":'
+                    b'"21 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 01 30 EC 01 00 00 00 03 00 00"}'
+                ).hex(),
+            },
+        )
     if bed_type == const.BED_TYPE_SLEEP_ASSIST_PRO:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
@@ -3932,6 +3945,10 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         client._connected_device = BLEDevice(
             client.address, scenario.entry_data["ble_device_name"], {}
         )
+    if scenario.bed_type == "sealy_smart_life":
+        from bleak.backends.device import BLEDevice
+
+        client._connected_device = BLEDevice(client.address, "KSSLBED00DEMO", {})
     if scenario.bed_type in {"bedtech_bed_control", "richmat_easy_rest", "ergoguest", "konfurt", "movita", "roewa"} or (
         scenario.bed_type == "solace" and scenario.protocol_variant == "flexirest"
     ):
@@ -3943,8 +3960,8 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             coordinator.controller_state.update((update.key, update.value) for update in updates)
 
         coordinator.handle_controller_state_updates = receive
-    if scenario.bed_type in {"askona", "ar_connect"}:
-        # Askona's native light uses typed feedback; leave parent captures alone.
+    if scenario.bed_type in {"askona", "ar_connect", "sealy_smart_life"}:
+        # These controllers' light behavior uses typed feedback.
         from custom_components.adjustable_bed.controller_state import ControllerState
 
         state = ControllerState()

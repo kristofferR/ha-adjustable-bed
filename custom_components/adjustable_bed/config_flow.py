@@ -287,6 +287,7 @@ from .const import (
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUS,
@@ -496,6 +497,7 @@ from .profile_migration import (
     async_control_changes,
     reconfigure_family,
 )
+from .profiles import sealy_smart_life
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.langjue import ALYA_VARIANT as LANGJUE_ALYA_VARIANT
@@ -566,6 +568,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_CALMA,
         BED_TYPE_EMONS,
         BED_TYPE_SECRET_MOTIONBED,
+        BED_TYPE_SEALY_SMART_LIFE,
         *VERIFIED_A8RM_APPS,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
@@ -1558,6 +1561,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         *QUALIFIED_KEESON_RECEIVERS,
         BED_TYPE_LANGJUE,
         BED_TYPE_SECRET_MOTIONBED,
+        BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_COMFORT_ENHANCEMENT3,
         BED_TYPE_MOTION_BED,
         "ultramatic_smart_bed",
@@ -2114,9 +2118,10 @@ def _configure_questions(
     """
     from .setup_questions import setup_profile_for
 
+    # Sealy's receiver identity is saved only by a verified Reconfigure flow.
     if _is_dr_oz(data) or data.get(CONF_BED_TYPE) in (
         BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_A118, BED_TYPE_LATTOFLEX,
-        BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC,
+        BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
     ):
         return None
     profile = setup_profile_for(data)
@@ -2681,6 +2686,7 @@ class CapabilityReport:
     dr_oz_error: str | None = None
     moteck_tba5_error: str | None = None
     secret_motionbed_gatt_valid: bool | None = None
+    sealy_smart_life_receiver: str | None = None
     tsi_rfp_receiver_error: str | None = None
     # Which path the probe expected to take, and which one it really took. They
     # can differ: Home Assistant re-ranks every scanner when it connects, so a
@@ -3015,7 +3021,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME,
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_TSI_RFP, *OKIN_LEGACY_REMOTE_BED_TYPES,
-            BED_TYPE_MOTECK_TBA5,
+            BED_TYPE_MOTECK_TBA5, BED_TYPE_SEALY_SMART_LIFE,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
@@ -3279,6 +3285,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         report = result.payload if result is not None else None
         if self._pending_entry is None or (
             self._migration_requires_check and not self._migration_verified
+        ) or (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE
+            and not self._sealy_smart_life_verified(self._pending_entry)
         ) or (
             self._pending_entry.get(CONF_BED_TYPE) == "roewa"
             and isinstance(report, CapabilityReport)
@@ -7086,6 +7095,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, *, title: str, data: dict[str, Any]
     ) -> ConfigFlowResult:
         """Retain first-selection intent only in this running Home Assistant session."""
+        if data.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE and not self._sealy_smart_life_verified(data):
+            return self.async_abort(reason="sealy_smart_life_gatt")
         if data.get(CONF_BED_TYPE) == BED_TYPE_ORTHO_TITAN_10 and not (
             data is self._pending_entry and self._ortho_titan_10_verified()
         ):
@@ -7377,7 +7388,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
                 BED_TYPE_FLEXX_LINK, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
-                BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
+                BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED, BED_TYPE_SEALY_SMART_LIFE,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
                 *QUALIFIED_KEESON_RECEIVERS,
             )
@@ -7601,6 +7612,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             wait_progress=self.async_report_progress,
             path_reporter=self.async_report_path,
             client_tracker=self.async_track_client,
+            **(
+                {"sealy_smart_life_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE else {}
+            ),
             octo_pin=self._pending_entry.get(CONF_OCTO_PIN, ""),
             starcode_transport_selector=starcode_transport,
             leva_profile=leva_profile,
@@ -7689,6 +7704,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.leva_receiver_valid is False
             or report.alya_transport_valid is False
             or report.secret_motionbed_gatt_valid is False
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE
+                and report.sealy_smart_life_receiver is None
+            )
             or report.starcode_transport_valid is False
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_transport_valid is False)
@@ -7897,7 +7916,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             report.ergoguest_transport_valid is False
             or self._pending_entry.get(CONF_BED_TYPE) in (
                 BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, BED_TYPE_LATTOFLEX,
-                BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SHERWOOD, *VERIFIED_A8RM_APPS,
+                BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
+                BED_TYPE_SHERWOOD, *VERIFIED_A8RM_APPS,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
             )
             and report.freshness is FreshnessStatus.FRESH
@@ -7986,6 +8006,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         emons_selection: Mapping[str, Any] | None = None,
         tsi_rfp_confirmed_address: object = None,
         mattress1st_selection: Mapping[str, Any] | None = None,
+        sealy_smart_life_name: object = None,
     ) -> CapabilityReport:
         """Connect once and report device information and Octo PIN acceptance.
 
@@ -8343,6 +8364,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 *OKIN_LEGACY_REMOTE_BED_TYPES,
                                 *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
                                 *OKIN_GATEWAY_APP_TYPES, BED_TYPE_TSI_RFP, BED_TYPE_VINDO,
+                                BED_TYPE_SEALY_SMART_LIFE,
                             ),
                             **probe_options,
                         )
@@ -8632,6 +8654,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         return report
                     services_discovered = await discover_services(client, address)
+                    if bed_type == BED_TYPE_SEALY_SMART_LIFE:
+                        await async_import_modules(self.hass, "beds.sealy_smart_life")
+                        from .beds.sealy_smart_life import select_link
+
+                        receiver_name = sealy_smart_life.receiver_id(sealy_smart_life_name)
+                        select_link(client, address, receiver_name)
+                        report.sealy_smart_life_receiver = receiver_name
+                        report.writable_count = 1
+                        return report
                     if bed_type == BED_TYPE_DUROFLEX_WAVE:
                         await async_import_modules(self.hass, "beds.jiecang.duroflex")
                         from .beds.jiecang.duroflex import select_receiver
@@ -9184,7 +9215,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_AMBIENT, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 *OKIN_GATEWAY_APP_TYPES,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
-                BED_TYPE_AMINACH_CONTROL, BED_TYPE_SHUS,
+                BED_TYPE_AMINACH_CONTROL, BED_TYPE_SEALY_SMART_LIFE, BED_TYPE_SHUS,
                 *QUALIFIED_KEESON_RECEIVERS, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
             ):
                 report.connected = False
@@ -9420,6 +9451,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         return "\n".join(lines)
 
+    def _sealy_smart_life_verified(self, data: Mapping[str, Any]) -> bool:
+        """Require proof for the address and receiver name that will be saved."""
+        operation = self._operation
+        result = operation.result if operation is not None else None
+        report = result.payload if result is not None else None
+        receiver = sealy_smart_life.receiver_id(data.get(CONF_BLE_DEVICE_NAME))
+        return (
+            operation is not None
+            and operation.address == data.get(CONF_ADDRESS)
+            and result is not None
+            and result.succeeded
+            and isinstance(report, CapabilityReport)
+            and receiver is not None
+            and report.sealy_smart_life_receiver == receiver
+        )
+
     def _ortho_titan_10_verified(self) -> bool:
         """Require a successful probe for the exact staged address."""
         operation = self._operation
@@ -9526,6 +9573,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         if report.secret_motionbed_gatt_valid is False:
             return self.async_abort(reason="secret_motionbed_gatt")
+
+        if (
+            bed_type == BED_TYPE_SEALY_SMART_LIFE
+            and self._migration is None
+            and not self._sealy_smart_life_verified(self._pending_entry)
+        ):
+            return self.async_abort(reason="sealy_smart_life_gatt")
 
         if report.calma_uart_valid is False:
             return self.async_abort(reason="calma_receiver_mismatch")
@@ -10676,6 +10730,8 @@ class AdjustableBedOptionsFlow(
         errors: dict[str, str] = {}
         if user_input is not None:
             changes = dict(user_input)
+            if bed_type == BED_TYPE_SEALY_SMART_LIFE:
+                changes.pop(CONF_BLE_DEVICE_NAME, None)
             # Settings this receiver's answers no longer allow leave it.
             stale: frozenset[str] = frozenset()
             if bed_type == BED_TYPE_REVERIE_PAIRLINK:

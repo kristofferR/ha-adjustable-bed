@@ -212,6 +212,7 @@ from .const import (
     BED_TYPE_RONDURE,
     BED_TYPE_RUMMEL_REMOTE,
     BED_TYPE_SCOTT_LIVING,
+    BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
@@ -733,6 +734,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
+    BED_TYPE_SEALY_SMART_LIFE: "Sealy Smart Life China (direct Bluetooth)",
     "onlysnore": "Snore Monitor app",
     "tsi_rfp": "TSI RFP 1.0.3 app (hardware unverified)",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
@@ -1846,6 +1848,12 @@ def _detect_with_first_pass(
                 *(result.ambiguous_types or ()), BED_TYPE_SLEEP_ASSIST_PRO
             ]
             result.signals.append(signal)
+    if first.name(BED_TYPE_SEALY_SMART_LIFE) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        # Sleep Assist Pro P5 uses the same prefixes and GATT roles.
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SEALY_SMART_LIFE]
+        result.signals.append("app_hint:sealy_smart_life")
     if first.name("intellibed") and not any(s.startswith("excluded:") for s in result.signals):
         signal = "name:intellibed_app_candidate"
         if result.bed_type is None:

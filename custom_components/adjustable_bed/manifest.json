@@ -2324,6 +2324,10 @@
       "connectable": true
     },
     {
+      "local_name": "KSPSBED*",
+      "connectable": true
+    },
+    {
       "local_name": "KSP[sS][bB][eE][dD]*",
       "connectable": true
     },
@@ -2332,6 +2336,10 @@
     },
     {
       "local_name": "KSRN*"
+    },
+    {
+      "local_name": "KSSLBED*",
+      "connectable": true
     },
     {
       "local_name": "KSS[lL][bB][eE][dD]*",
