@@ -200,6 +200,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
@@ -298,6 +299,7 @@ from .const import (
     CONF_STARCODE_TRANSPORT_SELECTOR,
     CONF_STARCODE_UI_SELECTOR,
     CONF_SYMPHONY_SIDE,
+    CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     CONF_TITAN_ENSO_CONFIRMED_ADDRESS,
     CONF_TSI_RFP_RECEIVER,
     CONF_VIBRADORM_APP_METADATA,
@@ -505,6 +507,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_GARDAFLEX: GENERIC_FIELDS,
     BED_TYPE_HUGEL: GENERIC_FIELDS,
     BED_TYPE_LUFFABENZPRO3: GENERIC_FIELDS,
+    BED_TYPE_TEMPUR_CHINA: GENERIC_FIELDS,
     BED_TYPE_SHERWOOD: GENERIC_FIELDS,
     BED_TYPE_TITAN_ENSO: GENERIC_FIELDS,
     BED_TYPE_SMARTREST: GENERIC_FIELDS,
@@ -942,6 +945,8 @@ def _beyosa_errors(data: Mapping[str, Any]) -> dict[str, str]:
         errors[CONF_BEYOSA_CONFIRMED_ADDRESS] = "beyosa_address_confirmation"
     if data.get(CONF_BEYOSA_RECEIVER) not in jiecang_profiles.BEYOSA.receivers:
         errors[CONF_BEYOSA_RECEIVER] = "beyosa_receiver_required"
+    if data.get(CONF_JIECANG_APP_LAYOUT, "standard_2") not in jiecang_profiles.BEYOSA.layouts:
+        errors[CONF_JIECANG_APP_LAYOUT] = "invalid_variant_for_bed_type"
     return errors
 
 
@@ -1063,8 +1068,7 @@ _DECLARED: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_BEYOSA: SetupProfile(
         owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: False,
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: jiecang_profiles.BEYOSA.hold.repeat_ms,
@@ -1073,8 +1077,20 @@ _DECLARED: Final[dict[str, SetupProfile]] = {
         questions=(
             Question(CONF_BEYOSA_CONFIRMED_ADDRESS, text=True),
             Question(CONF_BEYOSA_RECEIVER, {"g1": "FF12", "g3": "FE60"}),
+            Question(
+                CONF_JIECANG_APP_LAYOUT,
+                {layout: JIECANG_APP_LAYOUTS[layout] for layout in jiecang_profiles.BEYOSA.layouts},
+                "standard_2",
+            ),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question(CONF_HAS_LIGHT, default=False),
         ),
         validate=_beyosa_errors,
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: jiecang_profiles.motor_count(
+                data.get(CONF_JIECANG_APP_LAYOUT, "standard_2")
+            ),
+        },
         title=lambda _data: "Beyosa",
     ),
     # The family step asks the app. An entry switched in from another bed type
@@ -4309,6 +4325,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_LUFFABENZPRO3: _address_qualified_keeson(
         BED_TYPE_LUFFABENZPRO3, CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS, has_massage=True,
+    ),
+    BED_TYPE_TEMPUR_CHINA: _address_qualified_keeson(
+        BED_TYPE_TEMPUR_CHINA, CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     ),
     BED_TYPE_SHERWOOD: _address_qualified_keeson(
         BED_TYPE_SHERWOOD, CONF_SHERWOOD_CONFIRMED_ADDRESS,
