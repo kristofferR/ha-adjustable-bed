@@ -3527,6 +3527,25 @@ def build_scenarios() -> list[Scenario]:
         replace(beyosa, id="beyosa:g3", entry_data={
             **beyosa.entry_data, CONF_BEYOSA_RECEIVER: "g3",
         }),
+        replace(
+            beyosa, id="beyosa:four_motor_split", layout_id="beyosa", stop_during_timed_move=True,
+            entry_data={
+                **beyosa.entry_data,
+                const.CONF_JIECANG_APP_LAYOUT: "standard_4_bilateral",
+                const.CONF_HAS_LIGHT: True,
+                const.CONF_HAS_MASSAGE: True,
+            },
+            replies={
+                # Frozen RGB-first receive order, then software and accessory state.
+                "write:f1f100024000427e": "f2f2520733221137025801007e,f2f20e02ff24007e",
+                "write:f1f1000108097e": "f2f206050200040000007e",
+            },
+        ),
+        replace(
+            beyosa, id="beyosa:rgb", layout_id="beyosa",
+            entry_data={**beyosa.entry_data, const.CONF_HAS_LIGHT: True},
+            replies={"write:f1f100024000427e": "f2f2520733221137025801007e,f2f20e02ff24007e"},
+        ),
         Scenario(id="minamoto:p2", bed_type="minamoto", protocol_variant="p2",
                  layout_id="ultramatic_smart_bed"),
         _harlequin_scenario("harlequin:xiaobao", "xiaobao", "sleepbt-example", "00000000000086"),

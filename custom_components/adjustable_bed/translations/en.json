@@ -672,7 +672,7 @@
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
           "jiecang_app_layout": "The layout set in the app.",
-          "beyosa_confirmed_address": "Enter the address only if the Beyosa app already controls this bed and it has a standard two-motor layout with back and leg controls for one non-split bed.",
+          "beyosa_confirmed_address": "Enter the address of the receiver that the Beyosa app already controls. Choose the same motor layout as in the app.",
           "beyosa_receiver": "Choose the service shown for this address in a Bluetooth scanner. Close the scanner and the Beyosa app before continuing.",
           "has_light": "Show the light controls when this bed has under-bed lighting.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
@@ -1477,7 +1477,7 @@
           "jiecang_app_profile": "The app you use with this bed.",
           "jiecang_app_layout": "The layout set in the app.",
           "jiecang_app_transport": "Automatic finds the bed's connection. Change it only if setup can't reach the bed.",
-          "beyosa_confirmed_address": "Enter the address only if the Beyosa app already controls this bed and it has a standard two-motor layout with back and leg controls for one non-split bed.",
+          "beyosa_confirmed_address": "Enter the address of the receiver that the Beyosa app already controls. Choose the same motor layout as in the app.",
           "beyosa_receiver": "Choose the service shown for this address in a Bluetooth scanner. Close the scanner and the Beyosa app before continuing.",
           "lp_legacy_model": "The four-character model code the L&P Adjustable Base app shows.",
           "lp_legacy_mode": "The app does not show this, and the remote code does not tell. It comes from a capture of the app working with this bed; without one, ask in a support request before you guess.",
@@ -15339,6 +15339,9 @@
     "beyosa_receiver": {
       "message": "This connection does not expose the single Beyosa receiver service and roles selected for the confirmed address."
     },
+    "beyosa_name_invalid": {
+      "message": "Use 1 to 20 letters or digits without spaces or accents."
+    },
     "fresh_gatt_proxy_cache": {
       "message": "Home Assistant could not refresh this Bluetooth proxy’s service table. Try an up-to-date ESPHome proxy or a direct Bluetooth adapter."
     },
@@ -16597,7 +16600,7 @@
     },
     "jiecang_family_choice": {
       "options": {
-        "beyosa": "Beyosa app (two motors, non-split)",
+        "beyosa": "Beyosa app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamotion": "Dream Motion app",
         "dreamhd": "Dream Motion HD app",
