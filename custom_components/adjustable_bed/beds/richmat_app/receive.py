@@ -25,7 +25,7 @@ EXACT = {
 }
 
 
-def common(b: bytes) -> dict[str, Value]:
+def common(b: bytes, *, massage_msb_first: bool = False) -> dict[str, Value]:
     if len(b) != 5 or b[:2] != b"\x6e\x90":
         return {}
     t, n = b[2] >> 4, b[2] & 15
@@ -37,12 +37,9 @@ def common(b: bytes) -> dict[str, Value]:
         return {"no": b[2] >> 2 & 3, "status": b[2] & 3, "angle": b[3]}
     if t == 10:
         x = (n << 8) | b[3]
-        return {
-            k: x >> shift & 7
-            for k, shift in zip(
-                ("mode", "massage3", "massage2", "massage1"), (9, 6, 3, 0), strict=True
-            )
-        }
+        outer, inner = (6, 0) if massage_msb_first else (0, 6)
+        return {"mode": x >> 9, "massage1": x >> outer & 7,
+                "massage2": x >> 3 & 7, "massage3": x >> inner & 7}
     if t == 11:
         return {
             "usb": bool(b[2] & 1),
@@ -270,3 +267,23 @@ class Receiver:
                     self.emit(event, {})
                 if value := common(b):
                     self.emit("common", value)
+
+
+class GarveeReceiver:
+    """Garvee common records end at the next marker or notification boundary."""
+
+    def __init__(self, emit: Callable[[str, dict[str, Value]], None]) -> None:
+        self.emit = emit
+        self._buffer = codec.NextHeaderBuffer(length_prefixed_non_bed=False)
+        self.pending = self._buffer.pending
+
+    def feed(self, chunk: bytes) -> None:
+        for frame in self._buffer.feed(chunk):
+            if frame[1:2] == b"\x20":
+                if len(frame) >= 7:
+                    self.emit(f"group_{frame[3]}_{frame[4]}", extended(frame))
+                continue
+            if event := EXACT.get(frame.hex()):
+                self.emit(event, {})
+            if value := common(frame, massage_msb_first=True):
+                self.emit("common", value)

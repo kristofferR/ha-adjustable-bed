@@ -1,5 +1,8 @@
 {
 "lp_comfort": {"services": {"00000000-0000-4000-8000-000000000001": ["45e25101-3171-4cfc-ae89-1d83cf8d8071", "45e25102-3171-4cfc-ae89-1d83cf8d8071", "45e25103-3171-4cfc-ae89-1d83cf8d8071"]}, "properties": {"45e25101-3171-4cfc-ae89-1d83cf8d8071": ["write"], "45e25102-3171-4cfc-ae89-1d83cf8d8071": ["notify"], "45e25103-3171-4cfc-ae89-1d83cf8d8071": ["indicate"]}},
+"beyond_sleep": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a28-0000-1000-8000-00805f9b34fb", "00002a29-0000-1000-8000-00805f9b34fb"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"], "00002a28-0000-1000-8000-00805f9b34fb": ["read"], "00002a29-0000-1000-8000-00805f9b34fb": ["read"]}},
+"beyond_sleep:no_manufacturer": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a28-0000-1000-8000-00805f9b34fb"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["indicate"], "00002a28-0000-1000-8000-00805f9b34fb": ["read"]}},
+"vibra_sonic": {"services": {"0000ab00-0000-1000-8000-00805f9b34fb": ["0000ab01-0000-1000-8000-00805f9b34fb", "0000ab02-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ab01-0000-1000-8000-00805f9b34fb": ["write-without-response"], "0000ab02-0000-1000-8000-00805f9b34fb": ["notify"]}},
 "moteck_tba5": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"*": ["write", "write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
 "okin_legacy_remote:r0": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625-52f9-8864-b1ab-3b3a8d65950b"]}, "properties": {"62741525-52f9-8864-b1ab-3b3a8d65950b": ["write-without-response"], "62741625-52f9-8864-b1ab-3b3a8d65950b": ["notify"]}},
 "okin_legacy_remote:r1": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625-52f9-8864-b1ab-3b3a8d65950b", "00001721-0000-1000-8000-00805f9b34fb"]}, "properties": {"62741525-52f9-8864-b1ab-3b3a8d65950b": ["write"], "62741625-52f9-8864-b1ab-3b3a8d65950b": ["notify"]}},
@@ -6046,6 +6049,30 @@
         "d44bc439-abfd-45a2-b575-925416129600",
         "d44bc439-abfd-45a2-b575-925416129601"
       ]
+    }
+  },
+  "garvee:p1": {
+    "services": {
+      "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+      ]
+    },
+    "properties": {
+      "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"],
+      "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]
+    }
+  },
+  "garvee:p2": {
+    "services": {
+      "0000fee9-0000-1000-8000-00805f9b34fb": [
+        "d44bc439-abfd-45a2-b575-925416129600",
+        "d44bc439-abfd-45a2-b575-925416129601"
+      ]
+    },
+    "properties": {
+      "d44bc439-abfd-45a2-b575-925416129600": ["write"],
+      "d44bc439-abfd-45a2-b575-925416129601": ["notify"]
     }
   },
   "richmat_app_sleep": {

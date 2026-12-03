@@ -22,6 +22,7 @@ else Reflect.deleteProperty(globalThis, "window");
 interface CardUnderTest {
   hass: HomeAssistant;
   _hold: MotorHold;
+  _massage(bed: BedEntities): TemplateResult;
   _utility(bed: BedEntities): TemplateResult;
   disconnectedCallback(): void;
 }
@@ -83,6 +84,63 @@ async function withKeyboard(run: () => Promise<void> | void) {
     else Reflect.deleteProperty(globalThis, "window");
   }
 }
+
+test.each(["keyboard", "pointer"])("a real massage tile leases and releases by %s without Stop", async (input) => {
+  await withKeyboard(async () => {
+    const f = fixture();
+    const id = "button.vibra_intensity_up";
+    delete f.hass.entities["button.mx_memory1"];
+    delete f.hass.entities["button.right_stop"];
+    f.hass.entities[id] = {
+      entity_id: id, platform: "adjustable_bed", device_id: "mattress",
+      translation_key: "massage_all_up",
+    };
+    f.hass.states[id] = {
+      entity_id: id, state: "unknown", attributes: {
+        held_control: "vibration_up", hold_start_delay_ms: 0, hold_release_delay_ms: 0,
+        hold_lease_mode: "stream",
+      },
+    };
+    try {
+      const bed = bedEntitiesForDevice(f.hass, "mattress");
+      expect(bed.stop).toBeUndefined();
+      expect(bed.massage.buttons).toEqual([id]);
+      const section = f.card._massage(bed);
+      const tiles = section.values.find((value): value is TemplateResult =>
+        value?.strings?.some((part: string) => part.includes('class="tiles"')),
+      )!;
+      const button = tile(tiles);
+      const disabled = button.strings.findIndex((part) => part.endsWith("?disabled="));
+      expect(button.values[disabled]).toBe(false);
+      if (input === "keyboard") {
+        handler(button, "keydown")(new KeyEvent("Enter"));
+        handler(button, "keyup")(new KeyEvent("Enter", "keyup"));
+      } else {
+        const pointer = (type: string) => Object.assign(new Event(type, { cancelable: true }), {
+          pointerId: 1, button: 0, isPrimary: true,
+        });
+        const down = pointer("pointerdown");
+        Object.defineProperty(down, "currentTarget", { value: { setPointerCapture() {} } });
+        handler(button, "pointerdown")(down);
+        handler(button, "pointerup")(pointer("pointerup"));
+      }
+      expect(f.calls).toEqual([
+        { domain: "adjustable_bed", service: "hold_control", data: {
+          device_id: ["mattress"], control: "vibration_up", duration: 0.75,
+          hold_owner: expect.any(String), hold_generation: expect.any(Number),
+        } },
+        { domain: "adjustable_bed", service: "stop_all", data: {
+          device_id: "mattress", hold_owner: f.calls[0].data.hold_owner,
+          hold_generation: f.calls[0].data.hold_generation,
+        } },
+      ]);
+    } finally {
+      f.finish();
+      f.card.disconnectedCallback();
+    }
+  });
+});
+
 test.each(["Enter", " "])("real utility tile retains right STOP for %p keyboard hold", async (key) => {
   await withKeyboard(async () => {
     const f = fixture();
