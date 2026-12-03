@@ -689,6 +689,8 @@ class CommandContext:
     # caller resumes and signals cancel_event.
     caller_is_cancelling: Callable[[], bool] | None = field(default=None, repr=False)
     cancel_generation: int = 0
+    discard_queued_motion: bool = field(default=False, init=False)
+    """Once preempted, already queued movement must never resume."""
     cancellation_started_at: float | None = field(default=None, init=False)
     """Monotonic time when the command first ended, before any in-flight I/O settled."""
     _cancel_changed: asyncio.Event = field(default_factory=asyncio.Event, repr=False)
@@ -717,6 +719,10 @@ class CommandContext:
             )
         self.cancel_generation += 1
         self.cancel_reason = outcome
+        if outcome not in (
+            CommandOutcome.RELEASED, CommandOutcome.EXPIRED, CommandOutcome.CALLER_CANCELLED,
+        ):
+            self.discard_queued_motion = True
         self.cancel_event.set()
         self._cancel_changed.set()
         self._cancel_changed = asyncio.Event()

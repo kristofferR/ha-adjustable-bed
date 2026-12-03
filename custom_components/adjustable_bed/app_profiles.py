@@ -31,6 +31,7 @@ from .const import (
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_BASIC,
+    BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
@@ -57,6 +58,7 @@ from .const import (
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXX_LINK,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
@@ -246,6 +248,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "smartbed": SideProfile("SmartBed", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "aminach": SideProfile("AMINACH Platinum"),
     BED_TYPE_AMINACH_BASIC: SideProfile("AMINACH Basic"),
+    BED_TYPE_AMINACH_CONTROL: SideProfile("Aminach Control (SJRN)"),
     BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5"),
     "ifit": SideProfile("iFit"),
     BED_TYPE_RIZE_AVIADA: SideProfile(
@@ -377,6 +380,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         "Duroflex Wave", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True
     ),
     "dreamotion_smart": SideProfile("Dreamotion Smart", frozenset()),
+    BED_TYPE_FLEXX_LINK: SideProfile("FLEXX LINK", variant_owned=True),
     "flexx_motion": SideProfile("Flexx Motion", frozenset(), variant_owned=True),
     "awmotion": SideProfile("AW MOTION", frozenset(), variant_owned=True),
     "muuegm": SideProfile("MUUEGM", variant_owned=True),

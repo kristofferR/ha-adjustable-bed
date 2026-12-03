@@ -29,6 +29,7 @@ MODEL_CHOICES: Final = {
 class AskonaProfile(KeesonProfile):
     max_head: int
     max_foot: int
+    supports_custom_targets: bool
     light_offset: int
     timer_offset: int
     massage_values: tuple[int, ...]
@@ -47,6 +48,7 @@ PROFILES: Final = {
         fixed_write=True,
         max_head=head,
         max_foot=foot,
+        supports_custom_targets=key != "180x200",
         light_offset=light,
         timer_offset=timer,
         massage_values=levels,

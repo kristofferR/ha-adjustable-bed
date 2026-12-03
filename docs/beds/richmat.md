@@ -18,6 +18,7 @@ Brands using Richmat actuators:
 - [Purely Sleep NXPS200 / PS200](#purely-sleep)
 - [Atlas Lift (Cama Lift)](#atlas-lift)
 - [Comfort Bed](#comfort-bed)
+- [Aminach Control SJRN](#aminach-control)
 - L&P Adjustable Base (Leggett & Platt), including MlRM bases and the legacy
   app's [122 remote layouts](#lp-legacy-app)
 - [Sven & Son Classic (200S), Harmony (300S), Bliss (400S) and Platinum (500S)](#sven--son)
@@ -34,6 +35,7 @@ Brands using Richmat actuators:
 - Milemont
 - [Hush Base](#hush-base) (L200 to L500, S175 to S575 and SH split-head models)
 - FLEXX MOTION
+- [FLEXX LINK (RFRN, S5RN, QSRN)](#flexx-link)
 - Likimio
 - Super Colchones AFEG302 and AFEG350
 - Lunio Smart+
@@ -80,12 +82,14 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | Partial | [Atlas Lift](https://play.google.com/store/apps/details?id=com.richmat.atlaslift) 1.0.2 (10200) | `com.richmat.atlaslift` | [Atlas Lift](#atlas-lift) |
 | ✅ | [Dorsal](https://play.google.com/store/apps/details?id=com.germany.dorsal) 1.0.4 | `com.germany.dorsal` | [Dorsal / Roomi](#dorsal--roomi) |
 | Partial | [ROOMI bed](https://play.google.com/store/apps/details?id=com.richmat.roomi) 1.0.3 | `com.richmat.roomi` | [ROOMI bed (S655 Plus)](#roomi-bed-s655-plus) |
+| Partial | [FLEXX LINK](https://play.google.com/store/apps/details?id=com.richmat.flexxlink) 1.0.0 | `com.richmat.flexxlink` | [FLEXX LINK](#flexx-link) |
 | Partial | ENSO Sleep Control 1.0.7 (8) | `com.richmat.enso2` | [ENSO Sleep Control](#enso-sleep-control) |
 | ✅ | [AW MOTION](https://play.google.com/store/apps/details?id=com.richmat.awmotion) 1.0.1 | `com.richmat.awmotion` | [AW MOTION](#aw-motion) |
 | ✅ | [Dream Sense Bed](https://play.google.com/store/apps/details?id=com.richmat.dreamsense) 1.0.4 | `com.richmat.dreamsense` | [Dream Sense Bed](#dream-sense-bed) |
 | Partial | [MUUEGM](https://play.google.com/store/apps/details?id=com.richmat.muuegm) 1.0.2 | `com.richmat.muuegm` | [MUUEGM](#muuegm) |
 | Partial | Likimio 1.0.2 (10201) | `com.richmat.likomio` | [Likimio](#likimio) |
 | ✅ | [Jerome's Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.jeromesadjustablebase) 1.0.3 | `com.richmat.jeromesadjustablebase` | [Jerome's Adjustable Base](#jeromes-adjustable-base) |
+| Partial | [Aminach Control](https://play.google.com/store/apps/details?id=com.richmat.aminachcontrol) 1.0.1 | `com.richmat.aminachcontrol` | [Aminach Control](#aminach-control) |
 | ✅ | [Jerome's power base](https://play.google.com/store/apps/details?id=com.richmat.jerome2) 1.0.9 | `com.richmat.jerome2` | [Jerome's power base](#jeromes-power-base) |
 | ✅ | [Power Bob Base](https://play.google.com/store/apps/details?id=com.richmat.bobpowerbase) 1.0.9 (10900) | `com.richmat.bobpowerbase` | [Power Bob Base](#power-bob-base) |
 | ✅ | [BedSmart / X-Series](https://play.google.com/store/apps/details?id=com.richmat.bedsmart) 1.0.7 (8) | `com.richmat.bedsmart` | [BedSmart / X-Series](#bedsmart--x-series) |
@@ -19507,6 +19511,8 @@ White timers retain half-minute precision; RGB timers use whole minutes.
 | List repeating alarms | `6E 08 20 05 01 00 00 9C` |
 | Delete alarm 1 | `6E 08 20 05 02 01 01 9F` |
 | Local calendar example | `6E 0D 20 08 03 01 38 0B 1B 08 1E 0F 3A` |
+| Set legacy alarm to zero gravity in 300 minutes, low then high | `6E 05 2C 00 9F`; `6E 06 01 45 BA` |
+| Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday | `6E 0D 20 05 01 01 01 00 07 1E 45 83 90` |
 <!-- /generated -->
 
 #### Timing
@@ -19536,15 +19542,18 @@ created. Reports and permissions are cleared on disconnect.
 
 #### Services
 
-Use **Set alarm** with `enabled: false` to cancel a legacy countdown or delete
-one of the seven repeating slots on a product with repeating alarms. Both
-require a fresh alarm-availability report. **Refresh alarms** requests the
-repeating list; **Sync clock** writes local time on repeating-clock products.
-Light settings and alarms apply to the whole receiver; target the parent bed,
-not a one-address child side.
-Creating alarms is unavailable: the legacy stored-action map and the exact
-normal-versus-split wake-position selector still need verification. Set new
-alarms in the app until those routes can be enabled without guessing.
+Use **Set alarm** with a local time and a wake position from the selected
+product's alarm list. CORE, ENHANCED and PREMIER have empty alarm lists and
+offer cancellation only. Other products with an alarm list support a single
+countdown or, when the repeating clock is available, seven alarm slots. On
+repeating products, choose a slot from 1 to 7 to create or replace an alarm.
+Leave weekdays empty for a single occurrence.
+
+Use `enabled: false` to cancel the countdown or delete a repeating slot.
+Setting or cancelling an alarm requires a fresh alarm-availability report.
+**Refresh alarms** requests the repeating list. **Sync clock** writes local
+time on repeating-clock products. For light settings and alarms, target the
+whole receiver using the parent bed when it has child sides.
 
 Wi-Fi setup, network administration, cloud/accounts, updates, audio, unrelated
 mattress and sleep companions are outside this integration's bed controls.
@@ -20603,6 +20612,70 @@ retain each side's selected model; there is no single-address side selector.
 
 Based on AW MOTION 1.0.1. Physical effects and service availability need user
 validation after release.
+
+### Aminach Control
+
+**App:** Aminach Control 1.0.1 (`com.richmat.aminachcontrol`)
+
+**Status:** Not yet tested on hardware.
+
+#### Setup
+
+Select the receiver you use with the Aminach Control app and choose **Aminach
+Control (SJRN)**. Setup checks for one complete supported service, including
+the expected write characteristic and a notification characteristic. A Bluetooth
+name match only helps find the app choice. The AMINACH Basic and Platinum apps
+have [their own profiles](aminach.md).
+
+If an ESPHome proxy caches GATT services, Home Assistant refreshes that table
+before accepting the route.
+
+#### Controls
+
+Move the head up or down, send the bed to Flat, or toggle the bed lamp. The app
+profile has one motor. It has no stored positions, position feedback or separate
+on and off commands for the lamp.
+
+<!-- generated:aminach-control -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Services | Command frames | Movement refresh |
+|---|---|---|
+| n1, w1, w2, w3, w4, w5 | Nordic singleton or WiLinke 6E | 100 ms |
+
+| Command | Nordic | WiLinke |
+|---|---|---|
+| Head up | `24` | `6E 01 00 24 93` |
+| Head down | `25` | `6E 01 00 25 94` |
+| Flat | `31` | `6E 01 00 31 A0` |
+| Toggle bed light | `3C` | `6E 01 00 3C AB` |
+| STOP | `6E` | `6E 01 00 6E DD` |
+
+| Startup write | Scheduled (ms) | Nordic | WiLinke |
+|---|---|---|---|
+| Exit limit | 0 | `00` | `6E 02 01 00 71` |
+| Check clock capability | 50 | `01` | `6E 08 01 01 78` |
+| Check light capability | 100 | `01` | `6E 0A 00 01 79` |
+<!-- /generated -->
+
+#### Session and release
+
+One service owns the framing, writer and notification stream. The writer must
+advertise `write`. When it also advertises `write-without-response`, writes use
+that mode. Subscription uses the first characteristic with `notify` on that
+service. After subscribing, the controller sends the startup commands in table
+order. Clock and lamp capability replies are available in diagnostics.
+The optional **Bed light available** diagnostic sensor reports an affirmative
+lamp capability reply. It returns to unknown after the connection ends.
+
+The first movement goes out after one refresh interval. Ending the gesture
+earlier sends nothing. After a tick, pointer release, pointer cancellation and
+normal hold expiry queue one STOP behind the movement already admitted for
+that gesture. A finite hold ends at its requested duration, including a
+partial final interval. A Home Assistant STOP or replacement cancels pending
+movement and lets the in-flight write settle.
+Flat and the lamp each send one command. Work from a disconnected session
+cannot move to its replacement connection.
 
 ### My Side
 
@@ -21665,6 +21738,159 @@ the selected model's controls. Clock synchronization uses the shared clock hook.
 Based on Flexx Motion 2.0.1 (20100). The profiles use the shared Richmat codec
 and session engine. Hardware timing, physical motion and peripheral responses
 still need verification.
+
+### FLEXX LINK
+
+**App:** [FLEXX LINK](https://play.google.com/store/apps/details?id=com.richmat.flexxlink) 1.0.0, `com.richmat.flexxlink`
+
+**Status:** Not yet tested on hardware.
+
+#### Setup
+
+Choose **FLEXX LINK** under **Set up by app or remote**, then select your bed's
+Bluetooth receiver and the product shown in the app. For QSRN, select
+**Standard** or **Split Head**. Split Head adds a **Bed side** selector on a
+single connection and requires a framed endpoint. Home Assistant checks the
+receiver's GATT roles before finishing setup.
+
+Detection is manual. The app's name fragments and GATT services are shared
+across apps and do not identify a product. Bluetooth names can help find the
+receiver in the device list.
+
+#### Controls
+
+All three products have head and foot movement, flat, underbed light, massage,
+zero gravity, memory 1 and a sleep aid preset. RFRN and QSRN add lumbar movement.
+S5RN adds combined head and foot movement, Lounge and TV presets. RFRN adds
+anti-snore. QSRN adds the light board toggle. Use the side selector on QSRN Split
+Head before operating a side.
+
+The zero gravity and memory controls have separate save buttons, as do RFRN's
+anti-snore and S5RN's Lounge and TV. QSRN offers eight colors and a light timer
+after a compatible light response.
+
+The QSRN music reply enables previous track, next track, volume up, volume down
+and play or pause. Each sends a single default-side write in both QSRN layouts.
+Enable these optional buttons in the device's entity list.
+
+<!-- generated:flexx-link -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Service | Write characteristic | Action encoding |
+|---|---|---|
+| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | One byte |
+| `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | Framed |
+| `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | Framed |
+| `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | Framed |
+| `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | Framed |
+| `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | Framed |
+
+| Control | Model | Nordic | Framed left | Framed right | Gesture |
+|---|---|---|---|---|---|
+| Head up | RFRN, S5RN, QSRN, QSRN-SH | `24` | `6E 01 00 24 93` | `6E 01 01 24 94` | Hold and release |
+| Head down | RFRN, S5RN, QSRN, QSRN-SH | `25` | `6E 01 00 25 94` | `6E 01 01 25 95` | Hold and release |
+| Feet up | RFRN, S5RN, QSRN, QSRN-SH | `26` | `6E 01 00 26 95` | `6E 01 01 26 96` | Hold and release |
+| Feet down | RFRN, S5RN, QSRN, QSRN-SH | `27` | `6E 01 00 27 96` | `6E 01 01 27 97` | Hold and release |
+| Lumbar up | RFRN, QSRN, QSRN-SH | `3F` | `6E 01 00 3F AE` | `6E 01 01 3F AF` | Hold and release |
+| Lumbar down | RFRN, QSRN, QSRN-SH | `40` | `6E 01 00 40 AF` | `6E 01 01 40 B0` | Hold and release |
+| Flat | RFRN, S5RN, QSRN, QSRN-SH | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` | Tap |
+| Toggle underbed light | RFRN, S5RN, QSRN, QSRN-SH | `3C` | `6E 01 00 3C AB` | `6E 01 01 3C AC` | Tap |
+| Anti-snore | RFRN | `46` | `6E 01 00 46 B5` |  | Tap |
+| Save Anti-snore | RFRN | `69` | `6E 01 00 69 D8` |  | Tap |
+| Zero gravity | RFRN, S5RN, QSRN, QSRN-SH | `45` | `6E 01 00 45 B4` | `6E 01 01 45 B5` | Tap |
+| Save Zero gravity | RFRN, S5RN, QSRN, QSRN-SH | `66` | `6E 01 00 66 D5` | `6E 01 01 66 D6` | Tap |
+| Memory 1 | RFRN, S5RN, QSRN, QSRN-SH | `2E` | `6E 01 00 2E 9D` | `6E 01 01 2E 9E` | Tap |
+| Save Memory 1 | RFRN, S5RN, QSRN, QSRN-SH | `2B` | `6E 01 00 2B 9A` | `6E 01 01 2B 9B` | Tap |
+| Sleep aid | RFRN, S5RN, QSRN, QSRN-SH | `86` | `6E 01 00 86 F5` | `6E 01 01 86 F6` | Tap |
+| Head massage intensity step | RFRN, S5RN, QSRN, QSRN-SH | `4C` | `6E 01 00 4C BB` | `6E 01 01 4C BC` | Tap and release |
+| Foot massage intensity step | RFRN, S5RN, QSRN, QSRN-SH | `4E` | `6E 01 00 4E BD` | `6E 01 01 4E BE` | Tap and release |
+| Massage mode step | RFRN, S5RN, QSRN, QSRN-SH | `48` | `6E 01 00 48 B7` | `6E 01 01 48 B8` | Tap and release |
+| Massage off | RFRN, S5RN, QSRN, QSRN-SH | `5E` | `6E 01 00 5E CD` | `6E 01 01 5E CE` | Tap and release |
+| Massage 10 min | RFRN, S5RN, QSRN, QSRN-SH | `5F` | `6E 01 00 5F CE` | `6E 01 01 5F CF` | Tap and release |
+| Massage 20 min | RFRN, S5RN, QSRN, QSRN-SH | `63` | `6E 01 00 63 D2` | `6E 01 01 63 D3` | Tap and release |
+| Massage 30 min | RFRN, S5RN, QSRN, QSRN-SH | `61` | `6E 01 00 61 D0` | `6E 01 01 61 D1` | Tap and release |
+| Head and feet up | S5RN | `29` | `6E 01 00 29 98` |  | Hold and release |
+| Head and feet down | S5RN | `2A` | `6E 01 00 2A 99` |  | Hold and release |
+| Lounge | S5RN | `59` | `6E 01 00 59 C8` |  | Tap |
+| Save Lounge | S5RN | `65` | `6E 01 00 65 D4` |  | Tap |
+| TV | S5RN | `58` | `6E 01 00 58 C7` |  | Tap |
+| Save TV | S5RN | `64` | `6E 01 00 64 D3` |  | Tap |
+| Toggle light board | QSRN, QSRN-SH | `50` | `6E 01 00 50 BF` | `6E 01 01 50 C0` | Tap |
+
+| QSRN music control | Nordic | Framed default side |
+|---|---|---|
+| Previous track | `D2` | `6E 01 00 D2 41` |
+| Next track | `D3` | `6E 01 00 D3 42` |
+| Volume up | `D4` | `6E 01 00 D4 43` |
+| Volume down | `D5` | `6E 01 00 D5 44` |
+| Play or pause | `D7` | `6E 01 00 D7 46` |
+
+| Direct write | Model | Example |
+|---|---|---|
+| Light color (orange) | QSRN | `6E 0C FF FF 78 6E 0D A5 00 20` |
+| Light timer (five minutes) | QSRN | `6E 0B 01 2C A6` |
+| Light timer (always on) | QSRN | `6E 0B FF FF 77` |
+| Clock epoch and timezone | RFRN | `6E 20 0C 08 02 01 65 92 00 80 01 1D` |
+| Clock local calendar | RFRN | `6E 20 0D 08 03 01 36 01 01 01 00 00 E0` |
+| Read alarms | RFRN | `6E 20 08 05 01 00 00 9C` |
+| Set slot 3 | RFRN | `6E 20 0D 05 01 01 03 00 07 1E 45 83 92` |
+| Delete slot 3 | RFRN | `6E 20 08 05 02 01 03 A1` |
+
+| Session action | Nordic | Framed left | Framed right |
+|---|---|---|---|
+| STOP | `6E` | `6E 01 00 6E DD` | `6E 01 01 6E DE` |
+| Initialize | `00` | `6E 02 01 00 71` |  |
+| Check clock | `01` | `6E 08 01 01 78` |  |
+| Check light | `01` | `6E 0A 00 01 79` |  |
+| Check music | `01` | `6E 15 01 01 85` |  |
+
+| Timing | Value |
+|---|---|
+| Motor refresh | 100 ms |
+| GATT operation timeout | 15 s |
+| Menu queries | 300 ms apart |
+| Incomplete notification expiry | 500 ms |
+| RGB timer range | 0–900 seconds |
+<!-- /generated -->
+
+#### Timing
+
+Held movement begins on the first refresh tick. Releasing or cancelling a
+started gesture sends STOP to the side that started it. If a movement write
+times out, the controller attempts STOP on the same connection and side.
+Massage buttons and timer selections send one action followed by STOP.
+Flat, light toggles, preset recall and preset save each send a single write.
+
+The connection selects the first matching characteristic with **Write** and
+the first characteristic with **Notify** in GATT order. If the writer also
+supports **Write Without Response**, that mode is used. An endpoint whose
+encoding conflicts with the final recognized service is rejected. The
+connection subscribes before initialization and the menu queries.
+
+#### Notifications
+
+The light capability response enables QSRN's RGB and timer controls. Reported
+color and timer records can update those controls. Music buttons require the
+music support reply on the current connection. Diagnostics group raw heights
+by reported type and angles by reported position. They include the notification
+characteristic and the app's back or legs label where available. Units, split
+side attribution, and position targets remain unverified.
+
+#### Services
+
+On RFRN, **Set alarm** creates or replaces an explicitly selected slot from 1
+through 7 after the clock support response. The available wake positions are
+anti-snore, zero gravity and memory 1. Disabling or deleting an alarm requires
+a live report for that slot. Use **Refresh alarms** to request the stored list.
+RFRN uses the shared clock sync action.
+
+Use the shared `adjustable_bed.dreamsense_light` action for QSRN RGB color and
+timer settings. All products use the shared memory and held-control actions.
+
+#### Evidence
+
+Based on FLEXX LINK 1.0.0 (10000). Both encodings use the shared Richmat codec
+and the captured literals under `tests/fixtures/flexx_link/`.
 
 ## Smart Base
 

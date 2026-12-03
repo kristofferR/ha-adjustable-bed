@@ -21,12 +21,14 @@ from ..codec import keeson
 from ..const import (
     BED_TYPE_GARDAFLEX,
     BED_TYPE_HUGEL,
+    BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_TITAN_ENSO,
     CONF_GARDAFLEX_CONFIRMED_ADDRESS,
     CONF_HUGEL_CONFIRMED_ADDRESS,
+    CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS,
     CONF_SHERWOOD_CONFIRMED_ADDRESS,
     CONF_SMARTREST_CONFIRMED_ADDRESS,
     CONF_SOFLIER_RECEIVER_CONFIRMED,
@@ -288,8 +290,42 @@ TITAN_RECEIVER: Final = TitanReceiver(
 )
 
 
+class _Luffabenzpro3Receiver(Receiver):
+    def resolve_roles(self, client: BleakClient, address: str) -> Roles:
+        self.require_peer(client, address)
+        if client_uses_hci_management(client):
+            raise BedNotConnectedError("luffabenzpro3_management_backend")
+        services = [
+            service for service in client.services if service.uuid.lower() == keeson.JALON_WRITE_SERVICE
+        ]
+        writers = [
+            char for service in services for char in service.characteristics
+            if char.uuid.lower() == keeson.JALON_WRITE
+        ]
+        if len(services) != 1 or len(writers) != 1:
+            raise BedNotConnectedError("luffabenzpro3_gatt")
+        writer = writers[0]
+        response = "write" in writer.properties
+        no_response = "write-without-response" in writer.properties
+        if not (response or no_response):
+            raise BedNotConnectedError("luffabenzpro3_gatt")
+        # A late proxy write reply can satisfy a later STOP on the same handle.
+        if not no_response and client_uses_esphome_proxy(client):
+            raise BedNotConnectedError("luffabenzpro3_proxy_write")
+        # The APK leaves the characteristic at Android's default write type.
+        return Roles(writer, not no_response)
+
+
+LUFFABENZPRO3_RECEIVER: Final = _Luffabenzpro3Receiver(
+    "LUFFABENZPRO3", (), CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS, confirmed_address,
+    notification_role=False, strict_path=True,
+    management_backend_error=lambda: BedNotConnectedError("luffabenzpro3_management_backend"),
+)
+
+
 RECEIVERS: Final = {
     BED_TYPE_HUGEL: HUGEL_RECEIVER,
+    BED_TYPE_LUFFABENZPRO3: LUFFABENZPRO3_RECEIVER,
     BED_TYPE_TITAN_ENSO: TITAN_RECEIVER,
     BED_TYPE_SOFLIER: Receiver(
         "Soflier", ("base-", "smb-"), CONF_SOFLIER_RECEIVER_CONFIRMED,

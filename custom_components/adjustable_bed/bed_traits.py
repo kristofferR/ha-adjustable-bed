@@ -22,6 +22,7 @@ from .const import (
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_BASIC,
+    BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
@@ -64,6 +65,7 @@ from .const import (
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXX_LINK,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
@@ -108,6 +110,7 @@ from .const import (
     BED_TYPE_LINX,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
@@ -444,6 +447,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, single_command_target=True,
     ),
+    BED_TYPE_LUFFABENZPRO3: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        session_bound_stop=True, single_address_native_both=False, single_command_target=True,
+    ),
     BED_TYPE_HUGEL: replace(
         _NO_ANGLES_SCOPED,
         allow_position_estimates=False,
@@ -526,6 +533,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "instant_comfort": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "personal_comfort": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "aminach": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
+    BED_TYPE_AMINACH_CONTROL: replace(
+        _NO_ANGLES_SCOPED, connection_timeout=5.0, owns_device_info_reads=True,
+        session_bound_stop=True, allow_position_estimates=False,
+    ),
     BED_TYPE_AMINACH_BASIC: replace(
         _NO_ANGLES_SCOPED,
         owns_device_info_reads=True,
@@ -554,6 +565,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "sleep_evolution": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "wsilver_legacy": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_LIKIMIO: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    BED_TYPE_FLEXX_LINK: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "flexx_motion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "awmotion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "dreamsense": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),

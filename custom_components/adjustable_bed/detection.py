@@ -43,6 +43,7 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH,
     BED_TYPE_AMINACH_BASIC,
+    BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
@@ -92,6 +93,7 @@ from .const import (
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXX_LINK,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
@@ -137,6 +139,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
@@ -713,6 +716,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "intellibed": "Intellibed Sleep Genius app",
     BED_TYPE_AMINACH: "AMINACH Platinum",
     BED_TYPE_AMINACH_BASIC: "AMINACH Basic",
+    BED_TYPE_AMINACH_CONTROL: "Aminach Control (SJRN)",
     BED_TYPE_MOTECK_TBA5: "MOTECK TBA5",
     "ifit": "iFit app (manual selection)",
     "topcare": "TOP CARE app",
@@ -860,6 +864,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SOFLIER: "Soflier app",
     BED_TYPE_GARDAFLEX: "Gardaflex app",
     BED_TYPE_HUGEL: "Hugel / Motion Plus",
+    BED_TYPE_LUFFABENZPRO3: "LUFFABENZPRO3 app",
     BED_TYPE_SHERWOOD: "Sherwood Bedding app",
     BED_TYPE_SMARTREST: "Smartrest Motion Bed app",
     BED_TYPE_MATTRESS1ST: "Mattress1st Remote app",
@@ -898,6 +903,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_GOODVIBE: "Good Vibe Sleep app",
     BED_TYPE_MLILY: "MLILY Control app",
     BED_TYPE_OKIMIKI: "Okimiki app",
+    BED_TYPE_FLEXX_LINK: "FLEXX LINK",
     "flexx_motion": "Flexx Motion",
     "awmotion": "AW MOTION (SilentNight / HighClare)",
     "dreamsense": "Dream Sense Bed",
@@ -1205,6 +1211,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ADJUSTABLE_BED_A136,
+        BED_TYPE_FLEXX_LINK,
         BED_TYPE_HASTENS,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -2197,7 +2204,9 @@ def _detect_shared_app_candidates(
         elif result.bed_type != "nerum":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "nerum"]))
     if not any(signal.startswith("excluded:") for signal in result.signals):
-        for bed_type in (BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_MOTECK_TBA5):
+        for bed_type in (
+            BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_AMINACH_CONTROL, BED_TYPE_MOTECK_TBA5,
+        ):
             if not first.name(bed_type):
                 continue
             signal = f"name:{bed_type}_app_candidate"
