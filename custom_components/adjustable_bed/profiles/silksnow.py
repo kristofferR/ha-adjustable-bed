@@ -682,6 +682,16 @@ MASSAGE_TEXT: Final = frozenset(
     {"Massage10MinuteTimer", "Massage20MinuteTimer", "Massage30MinuteTimer", "MassageModeAllOff"}
 )
 
+_WAKE_ACTIONS: Final = {
+    "TVPosition": "tv",
+    "LoungePosition": "lounge",
+    "AntiSnoring": "anti_snore",
+    "ZeroGravity": "zero_g",
+    "MemoryPosition1": "memory_1",
+    "MemoryPosition2": "memory_2",
+    "MemoryPosition3": "memory_3",
+}
+
 
 @dataclass(frozen=True)
 class SilkSnowProfile:
@@ -692,6 +702,16 @@ class SilkSnowProfile:
     @property
     def current(self) -> bool:
         return self.key in CURRENT
+
+    @property
+    def alarm_actions(self) -> dict[str, int]:
+        # Both alarm pickers read product off_34. Normal presets are off_30.
+        return {
+            _WAKE_ACTIONS[name]: short
+            for i in self.row[4]
+            for name, short, _ in (ACTIONS[i],)
+            if name in _WAKE_ACTIONS
+        }
 
 
 PROFILES: Final = {key: SilkSnowProfile(key, row) for key, row in PRODUCTS.items() if key != "none"}

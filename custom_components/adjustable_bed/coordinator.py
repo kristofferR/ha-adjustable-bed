@@ -639,7 +639,7 @@ class AdjustableBedCoordinator(
         self._connection_success_count: int = 0
         self._last_connection_attempt: datetime | None = None
         self._last_connection_error: str | None = None
-        self._last_mattress1st_admission_error: BedNotConnectedError | None = None
+        self._last_bed_admission_error: BedNotConnectedError | None = None
         # Wait before the next recovery of a bed that asks for one; it grows
         # while the bed stays away.
         self._recovery_retry_delay = _AUTO_RECONNECT_DELAY_SECONDS
@@ -2211,8 +2211,8 @@ class AdjustableBedCoordinator(
 
     def _not_connected_error(self) -> BedNotConnectedError:
         """Return the specific reason the bed could not be reached when known."""
-        if self._bed_type == BED_TYPE_MATTRESS1ST and self._last_mattress1st_admission_error is not None:
-            return self._last_mattress1st_admission_error
+        if self._last_bed_admission_error is not None:
+            return self._last_bed_admission_error
         if self._last_connection_error_type == BedGattAccessDeniedError.__name__:
             return BedGattAccessDeniedError()
         if self._last_connection_error_type == ComfortBaseManagementBackendError.__name__:
@@ -2762,6 +2762,16 @@ class AdjustableBedCoordinator(
             admit_if=admit_if,
         )
 
+    async def async_execute_controller_inspection(
+        self, inspect_fn: Callable[[BedController], Coroutine[Any, Any, None]],
+        *, resource: str | None = None,
+    ) -> None:
+        """Queue a read-only action on the device's scheduler."""
+        await self.async_execute_controller_command(
+            inspect_fn, cancel_running=False, resource=resource,
+            kind=CommandKind.INSPECTION, read_positions_after_operation=False,
+        )
+
     def stream_resources(self) -> frozenset[str] | None:
         """Scheduler resources the live controller may merge into one stream (#516)."""
         controller = self.capability_controller
@@ -2990,13 +3000,14 @@ class AdjustableBedCoordinator(
             # Scoped presses can use a hold window or a scheduler lease.
             self.hold_windows.release(SIDE_BOTH, owner, generation)
         controller = self.controller
+        on_release = None
+        if controller is not None and not traits.requires_stop_ack:
+            on_release = controller.on_gesture_cancel if cancelled else controller.on_gesture_release
         await self._command_scheduler.async_release_hold(
             owner,
             generation,
             resources=resources,
-            on_release=controller.on_gesture_release
-            if controller is not None and not cancelled and not traits.requires_stop_ack
-            else None,
+            on_release=on_release,
             require_stop_ack=traits.requires_stop_ack,
         )
 

@@ -22,6 +22,7 @@ _P5_KEYS: Final = {0, 134348800} | (_ONE_BITS - {1 << bit for bit in (28, 29)})
 _JSON_MOVEMENT: Final = {1, 2, 4, 8, 16, 32, 64, 80, 128, 160}
 
 WRITE_CHUNK_SIZE: Final = 20
+MCU_CAPACITY_QUERY: Final = b"AA0100090022E0F7FF1F01DD55"
 
 
 def key(route: Route, word: int, device_id: str = "", *, epoch_seconds: int = 0) -> bytes:
@@ -74,6 +75,33 @@ class Feedback:
     lamp: bool | None = None
     timer_minutes: int | None = None
     brightness: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class AlarmRecord:
+    """Fields from a P3 legacy reply, which carries no verified slot identity."""
+
+    hour: int
+    minute: int
+    action_code: int
+    week_mask: int
+    enabled: bool
+
+
+def alarm_record(data: bytes) -> AlarmRecord | None:
+    """Decode an alarm reply without guessing the meaning of other action codes."""
+    if len(data) != 10 or data[0] != 0x83:
+        return None
+    if data[6] != 0 and (data[3] >= 24 or data[4] >= 60):
+        return None
+    return AlarmRecord(data[3], data[4], data[6], data[7], data[8] == 1)
+
+
+def mcu_capacity_marker(data: bytes) -> int | None:
+    """Read the capacity marker used by the app's ErgoSportive startup callback."""
+    if len(data) == 17 and data[2:4] == b"\x0a\x9f":
+        return data[6]
+    return None
 
 
 _TIMER_BANDS: Final = {0: 10, 1: 20, 2: 30, 0xFF: 0}

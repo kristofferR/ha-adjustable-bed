@@ -208,9 +208,10 @@ def _power_bob_profile(profile_id: str) -> MotoSleepProfile:
         explicit_stop=explicit_stop,
         # The Mood light page offers colour on every panel (Night drops it; see
         # _resolve_power_bob). Users reported single-colour lights that ignore
-        # it on PanelEight (issue #470) and PanelSeven (issue #973), so those
-        # two keep only their root $A toggle.
-        rgb_light=profile_id not in {"seven", "eight"},
+        # it on PanelEight (issue #470), PanelSeven (issue #973) and PanelA15
+        # (Motomotion CB18B-CH13C, HHC4197815CDEF, PR #1318), so those keep only
+        # their root $A toggle.
+        rgb_light=profile_id not in {"seven", "eight", "a15"},
     )
     profile = replace(profile, motion_timer=True)
     if profile_id == "eight":

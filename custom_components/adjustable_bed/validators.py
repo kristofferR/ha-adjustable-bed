@@ -41,6 +41,7 @@ from .const import (
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FLEXX_LINK,
     BED_TYPE_GALAXY,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GOODVIBE,
@@ -135,6 +136,7 @@ from .profiles.dynasty_base_a import CHOICES as DYNASTY_BASE_A_CHOICES
 from .profiles.emons import MODELS as EMONS_MODELS
 from .profiles.enso2 import LAYOUT_CHOICES as ENSO2_LAYOUT_CHOICES
 from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
+from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
@@ -155,7 +157,7 @@ from .profiles.mlily_classic import VARIANTS as MLILY_CLASSIC_FACEPLATES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.movita import LAYOUTS as MOVITA_LAYOUTS
-from .profiles.mpe_v2 import MODEL_CHOICES as MPE_V2_MODELS
+from .profiles.mpe_v2 import MODEL_CHOICES as MPE_MODELS
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okin_gateway_apps import LAYOUT_CHOICES as OKIN_GATEWAY_LAYOUT_CHOICES
@@ -227,6 +229,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
         for bed_type, profile in OKIN_LEGACY_REMOTE_PROFILES.items()
     },
     BED_TYPE_EMONS: dict(EMONS_MODELS),
+    BED_TYPE_FLEXX_LINK: FLEXX_LINK_CHOICES,
     "flexx_motion": FLEXX_CHOICES,
     "askona": ASKONA_MODELS,
     "intellibed": {"old": "Old / white remote", "hhc": "HHC / silver remote"},
@@ -273,7 +276,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "hush_base": HUSH_BASE_VARIANTS,
     "silksnow": SILKSNOW_CHOICES,
     "ai_bed": AI_BED_VARIANTS,
-    BED_TYPE_MPE_V2: MPE_V2_MODELS,
+    BED_TYPE_MPE_V2: MPE_MODELS,
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
     "ronco_motion": RONCO_MOTION_VARIANTS,
     "luuna": LUUNA_VARIANTS,

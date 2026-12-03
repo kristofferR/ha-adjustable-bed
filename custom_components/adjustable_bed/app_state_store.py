@@ -31,17 +31,58 @@ from datetime import datetime
 from typing import Any, Final
 
 from homeassistant.const import EVENT_HOMEASSISTANT_FINAL_WRITE
-from homeassistant.core import Event, HomeAssistant
+from homeassistant.core import CoreState, Event, HomeAssistant
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.storage import Store
+from homeassistant.util.file import WriteError
+from homeassistant.util.json import SerializationError
 
 from .app_session import drop_app_sessions
+from .beds.cancellation import settled
 from .const import DOMAIN
 from .runtime_data import DomainKey, domain_registry
 
 _REGISTRY_KEY: DomainKey[dict[str, AppStateStore]] = DomainKey("app_state_stores")
 _LOGGER = logging.getLogger(__name__)
 PROFILE_DECISIONS_SLOT: Final = "profile_recommendations"
+
+
+class _AppStateStorage(Store[dict[str, dict[str, Any]]]):
+    """Offer confirmed writes alongside Home Assistant's usual best-effort saves."""
+
+    _write_confirmed: bool | None = None
+
+    def __init__(self, hass: HomeAssistant, key: str, app_state_lock: asyncio.Lock) -> None:
+        super().__init__(hass, 1, key)
+        self._app_state_lock = app_state_lock
+
+    async def _async_callback_final_write(self, _event: Event) -> None:
+        # Store may defer a save requested during shutdown to its own listener.
+        async with self._app_state_lock:
+            await settled(super()._async_callback_final_write(_event))
+
+    async def async_save_confirmed(self, data: dict[str, dict[str, Any]]) -> None:
+        """Return only after the file write succeeded, under the app-state lock."""
+        if self.hass.state is CoreState.stopping:
+            raise OSError("Home Assistant is stopping")
+        self._write_confirmed = False
+        try:
+            await self.async_save(data)
+            if not self._write_confirmed:
+                raise OSError("Home Assistant did not write the app state")
+        finally:
+            self._write_confirmed = None
+
+    async def _async_write_data(self, data: dict[str, Any]) -> None:
+        try:
+            await super()._async_write_data(data)
+        except (WriteError, SerializationError) as err:
+            if self._write_confirmed is not None:
+                # Store catches and logs these exceptions. Confirmed callers need the error.
+                raise OSError("Unable to write app state") from err
+            raise
+        if self._write_confirmed is not None:
+            self._write_confirmed = True
 
 
 def app_state_storage_key(address: str) -> str:
@@ -58,16 +99,17 @@ class AppStateStore:
     """Every profile slot stored for one physical address."""
 
     def __init__(self, hass: HomeAssistant, address: str) -> None:
-        self._store: Store[dict[str, dict[str, Any]]] = Store(hass, 1, app_state_storage_key(address))
+        self._lock = asyncio.Lock()
+        self._store = _AppStateStorage(hass, app_state_storage_key(address), self._lock)
         self._data: dict[str, dict[str, Any]] | None = None
         self._pending = False
-        self._lock = asyncio.Lock()
         self._cancel_save: Callable[[], None] | None = None
         self._cancel_final_write: Callable[[], None] | None = None
 
     async def _async_load(self) -> dict[str, dict[str, Any]]:
         if self._data is None:
-            stored = await self._store.async_load()
+            # Home Assistant may write a migrated envelope while loading it.
+            stored = await settled(self._store.async_load(), eager_start=True)
             self._data = (
                 {key: dict(value) for key, value in stored.items() if isinstance(value, dict)}
                 if isinstance(stored, dict)
@@ -100,30 +142,54 @@ class AppStateStore:
         defer_on_error: bool = False,
     ) -> dict[str, Any]:
         """Read, update and save a slot under one lock, without losing concurrent edits."""
+        return await self._async_update(slot, update, defer_on_error=defer_on_error)
+
+    async def async_update_durable(
+        self, slot: str, update: Callable[[dict[str, Any]], Mapping[str, Any]]
+    ) -> None:
+        """Commit a user edit or raise, holding the lock until any started write settles."""
+        await self._async_update(slot, update, confirm_write=True)
+
+    async def _async_update(
+        self,
+        slot: str,
+        update: Callable[[dict[str, Any]], Mapping[str, Any]],
+        *,
+        defer_on_error: bool = False,
+        confirm_write: bool = False,
+    ) -> dict[str, Any]:
         async with self._lock:
             data = await self._async_load()
             state = dict(update(dict(data.get(slot, {}))))
-            if data.get(slot) == state:
+            if not confirm_write and data.get(slot) == state:
                 return dict(state)
-            pending = self._pending
-            self._pending = False
-            self._cancel_scheduled_save()
-            try:
-                await self._store.async_save({**data, slot: state})
-            except OSError:
-                if not defer_on_error:
-                    if pending:
-                        self._schedule_save()
-                    raise
-                # The associated settings have already committed. Retain their
-                # history in memory and retry rather than pretending they failed.
+
+            async def commit() -> None:
+                pending = self._pending
+                self._pending = False
+                self._cancel_scheduled_save()
+                try:
+                    save = (
+                        self._store.async_save_confirmed
+                        if confirm_write
+                        else self._store.async_save
+                    )
+                    await save({**data, slot: state})
+                except OSError:
+                    if not defer_on_error:
+                        if pending:
+                            self._schedule_save()
+                        raise
+                    # The settings have already committed. Keep their history and retry.
+                    self._schedule_save()
+                    _LOGGER.warning(
+                        "Unable to persist committed profile history; retry scheduled",
+                        exc_info=True,
+                    )
                 data[slot] = state
-                self._schedule_save()
-                _LOGGER.warning(
-                    "Unable to persist committed profile history; retry scheduled", exc_info=True
-                )
-                return dict(state)
-            data[slot] = state
+
+            # The executor write and cache update settle before another writer can enter.
+            await settled(commit(), eager_start=True)
             # Updates during the write remain pending for the next locked save.
             return dict(state)
 
@@ -131,7 +197,10 @@ class AppStateStore:
         """Flush pending changes at unload; retain failures for a later retry."""
         # Reloads can unload the entry while a profile decision is being saved.
         async with self._lock:
-            if self._data is not None and self._pending:
+            if self._data is None or not self._pending:
+                return
+
+            async def flush() -> None:
                 self._pending = False
                 self._cancel_scheduled_save()
                 try:
@@ -141,6 +210,8 @@ class AppStateStore:
                     _LOGGER.warning(
                         "Unable to persist app state during unload; retry scheduled", exc_info=True
                     )
+
+            await settled(flush(), eager_start=True)
 
     async def async_rename_slots(self, old_prefix: str, new_prefix: str) -> None:
         """Move slots from ``old_prefix`` to ``new_prefix`` for a schema migration.
@@ -158,9 +229,13 @@ class AppStateStore:
                 return
             kept = {slot: state for slot, state in data.items() if not slot.startswith(old_prefix)}
             updated = {**renamed, **kept}
-            await self._store.async_save(updated)
-            data.clear()
-            data.update(updated)
+
+            async def rename() -> None:
+                await self._store.async_save(updated)
+                data.clear()
+                data.update(updated)
+
+            await settled(rename(), eager_start=True)
 
     async def async_remove(self, *, keep_slots: Iterable[str] = ()) -> None:
         """Forget app preferences, optionally retaining durable support evidence."""
@@ -168,13 +243,17 @@ class AppStateStore:
             slots = frozenset(keep_slots)
             data = await self._async_load() if slots else {}
             retained = {slot: state for slot, state in data.items() if slot in slots}
-            if retained:
-                await self._store.async_save(retained)
-            else:
-                await self._store.async_remove()
-            self._data = None
-            self._pending = False
-            self._cancel_scheduled_save()
+
+            async def remove() -> None:
+                if retained:
+                    await self._store.async_save(retained)
+                else:
+                    await self._store.async_remove()
+                self._data = None
+                self._pending = False
+                self._cancel_scheduled_save()
+
+            await settled(remove(), eager_start=True)
 
     def _schedule_save(self) -> None:
         self._pending = True
@@ -236,11 +315,10 @@ def discard_app_state_store(hass: HomeAssistant, address: str) -> None:
 
 async def async_remove_app_states(hass: HomeAssistant, addresses: Iterable[str]) -> None:
     """Forget the app state and sessions of beds no config entry owns any more."""
-    registry = _registry(hass)
     addresses = list(addresses)
     for address in addresses:
         drop_app_sessions(hass, address)
     for address in addresses:
-        store = registry.pop(address.upper(), None) or AppStateStore(hass, address)
-        await store.async_remove(keep_slots=(PROFILE_DECISIONS_SLOT,))
+        # Re-adding the bed uses the same lock while the removal is settling.
+        await app_state_store(hass, address).async_remove(keep_slots=(PROFILE_DECISIONS_SLOT,))
         await Store(hass, 1, jensen_memory_store_key(address)).async_remove()

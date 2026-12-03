@@ -20,6 +20,9 @@
  "binary_sensor:adjustamattress_demonstration": {
   "card_section": "utility"
  },
+ "binary_sensor:aminach_control_light_available": {
+  "card_section": "hidden"
+ },
  "binary_sensor:bed_presence": {
   "card_section": "utility"
  },
@@ -487,6 +490,10 @@
  },
  "button:ai_bed_capabilities": {
   "card_section": "utility"
+ },
+ "button:ai_bed_decomp_program": {
+  "card_section": "presets",
+  "card_role": "save"
  },
  "button:ai_bed_decomp_recall": {
   "card_section": "presets"
@@ -3128,6 +3135,9 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "button:sleep_assist_pro_refresh_info": {
+  "card_section": "hidden"
+ },
  "button:sleep_assist_pro_side_b_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -4009,6 +4019,15 @@
   "card_section": "presets"
  },
  "button:vindo_move_both_up": {
+  "card_section": "presets"
+ },
+ "button:vindo_preset_rest": {
+  "card_section": "presets"
+ },
+ "button:vindo_preset_sleep": {
+  "card_section": "presets"
+ },
+ "button:vindo_preset_work": {
   "card_section": "presets"
  },
  "button:vmatbasic_floor_hold": {
@@ -5164,6 +5183,9 @@
   "card_section": "lighting",
   "card_role": "level"
  },
+ "number:luffabenzpro3_massage_level": {
+  "card_section": "massage"
+ },
  "number:lumbar_position": {
   "card_section": "motors",
   "card_motor": "lumbar"
@@ -5637,6 +5659,9 @@
  "select:innova_control_timer_progress": {
   "card_section": "utility"
  },
+ "select:intellibed_hhc_light_color": {
+  "card_section": "lighting"
+ },
  "select:jerome_adjustable_base_side": {
   "card_section": "motors"
  },
@@ -5645,6 +5670,12 @@
  },
  "select:light_timer": {
   "card_section": "lighting"
+ },
+ "select:luffabenzpro3_massage_type": {
+  "card_section": "massage"
+ },
+ "select:luffabenzpro3_sleep_duration": {
+  "card_section": "utility"
  },
  "select:massage_left_timer": {
   "card_section": "massage"
@@ -6320,6 +6351,9 @@
  "sensor:ergobq_light_remaining": {
   "card_section": "hidden"
  },
+ "sensor:ergoguest_anti_snore_sensitivity": {
+  "card_section": "hidden"
+ },
  "sensor:ergosportive_twitch": {
   "card_section": "hidden"
  },
@@ -6577,6 +6611,9 @@
  },
  "sensor:massage_timer_mode": {
   "card_section": "hidden"
+ },
+ "sensor:mattresspoint_alarm_time": {
+  "card_section": "utility"
  },
  "sensor:meisemobell_alarm_1": {
   "card_section": "hidden"
@@ -7411,6 +7448,9 @@
   "card_section": "utility"
  },
  "switch:live_sleep_data": {
+  "card_section": "utility"
+ },
+ "switch:luffabenzpro3_regular_sleep": {
   "card_section": "utility"
  },
  "switch:massage": {

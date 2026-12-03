@@ -358,6 +358,7 @@ def plan_commands(controller: Any) -> list[Command]:
     comparable; everything after it only adds coverage.
     """
     slots = max(int(_value(controller, "memory_slot_count", 0) or 0), 1)
+    mlily_classic = controller._coordinator.bed_type == "mlily_classic"
     save = (
         "program_memory_confirmed" if controller.memory_programming_requires_confirmation
         else "program_memory"
@@ -391,7 +392,8 @@ def plan_commands(controller: Any) -> list[Command]:
         Command(
             "memory_program_1",
             _method(save, 1),
-            _flag(controller, "supports_memory_programming"),
+            controller.is_memory_slot_programmable(1) if mlily_classic
+            else _flag(controller, "supports_memory_programming"),
         )
     )
     for name in ("lights_toggle", "lights_on", "lights_off", "massage_toggle", "massage_off"):
@@ -404,7 +406,8 @@ def plan_commands(controller: Any) -> list[Command]:
                 f"memory_program_{slot}",
                 _method(save, slot),
                 _flag(controller, "supports_memory_programming") and (
-                    controller._coordinator.bed_type != "ar_connect" or controller.is_memory_slot_programmable(slot)
+                    controller._coordinator.bed_type not in {"ar_connect", "mlily_classic"}
+                    or controller.is_memory_slot_programmable(slot)
                 ),
             )
         )
@@ -412,7 +415,8 @@ def plan_commands(controller: Any) -> list[Command]:
             Command(
                 f"memory_recall_{slot}",
                 _method("preset_memory", slot),
-                _flag(controller, "supports_memory_presets"),
+                controller.is_memory_slot_recallable(slot) if mlily_classic
+                else _flag(controller, "supports_memory_presets"),
             )
         )
     if _flag(controller, "supports_held_memory_recall"):
@@ -845,6 +849,8 @@ def _argument_commands(controller: Any) -> list[Command]:
         # The picker admits every minute. Bound the wire fixture to off, on and
         # both edges; artifact vectors and HA tests cover its parameter domain.
         timer_options = [option for option in ("Off", "1 min", "10 min", "1439 min") if option in timer_options]
+    elif c._coordinator.bed_type == "mattress1st":
+        timer_options = [option for option in ("Off", "5 min", "1093 min") if option in timer_options]
     for option in timer_options:
         add("supports_light_timer", "set_light_timer", f"light_timer_{option}", option)
     if _flag(c, "supports_massage_intensity_control"):
@@ -852,7 +858,7 @@ def _argument_commands(controller: Any) -> list[Command]:
         for zone in _value(c, "massage_intensity_zones", []):
             bottom = (
                 c.massage_intensity_min(zone)
-                if c._coordinator.bed_type in {"okimattmotion", "progressive_sleep"}
+                if c._coordinator.bed_type in {"mattress1st", "okimattmotion", "progressive_sleep"}
                 else 0
             )
             for level in range(bottom, top + 1):
@@ -1257,6 +1263,7 @@ class FakeServices:
             for uuid in layout["pool"]
         }
         properties = layout.get("properties", {})
+        descriptors = layout.get("descriptors", {})
         default = properties.get("*", ALL_PROPERTIES)
         self._services: list[FakeService] = []
         self.characteristics: dict[int, FakeChar] = {}
@@ -1267,6 +1274,7 @@ class FakeServices:
             for char_uuid in chars:
                 props = properties.get(char_uuid, default)
                 char = FakeChar(char_uuid, handle, service, props)
+                char.descriptors = [SimpleNamespace(uuid=uuid) for uuid in descriptors.get(char_uuid, ())]
                 handle += 1
                 service.characteristics.append(char)
                 self.characteristics[char.handle] = char
@@ -1835,12 +1843,22 @@ def default_scenario(bed_type: str) -> Scenario:
 
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach",
                         entry_data={const.CONF_MOTOR_COUNT: BASIC.default_motor_count})
+    if bed_type == const.BED_TYPE_AMINACH_CONTROL:
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach_control",
+                        entry_data={const.CONF_MOTOR_COUNT: 1})
     if bed_type == const.BED_TYPE_MOTECK_TBA5:
         from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
 
         return Scenario(id=bed_type, bed_type=bed_type, replies={TX: "b0020101b4"})
     if bed_type in const.ORTHO_APP_BED_TYPES:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_JALON_BED)
+    if bed_type == const.BED_TYPE_LUFFABENZPRO3:
+        return Scenario(
+            id=bed_type,
+            bed_type=bed_type,
+            layout_id=const.BED_TYPE_JALON_BED,
+            entry_data={const.CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS: FakeClient.address},
+        )
     if bed_type == "harlequin":
         return _harlequin_scenario(bed_type, "okin24", "smartbed-example", "0000000002")
     if bed_type == "cosyworld":
@@ -2020,6 +2038,12 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == const.BED_TYPE_RESTONIC:
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="box15",
                         entry_data={const.CONF_PRODUCT_TYPE: "prime"})
+    if bed_type == const.BED_TYPE_SECRET_MOTIONBED:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_SECRET_MOTIONBED_RECEIVER: FakeClient.address},
+            replies={"write:2a00000581": "2a00000581", "write:aa0000010200": "aa0000010200"},
+        )
     if bed_type == const.BED_TYPE_LANGJUE:
         return Scenario(id=bed_type, bed_type=bed_type, replies={
             "write:558d000081": "55000000810102",
@@ -2110,6 +2134,12 @@ def default_scenario(bed_type: str) -> Scenario:
             "write:f1f14507a200": "f2f24507a164ff0080012cfd7e",
             "write:f1f1440da200": "f2f2440da164ff00003200ff00190000ff9e7e",
         })
+    if bed_type == const.BED_TYPE_FLEXX_LINK:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="RFRN", layout_id="dreamsense:gatt:1",
+            entry_data={const.CONF_BED_TYPE: bed_type, const.CONF_PROTOCOL_VARIANT: "RFRN"},
+            replies={"*": "6e090100786e0e00037f6e16010186"},
+        )
     if bed_type == "flexx_motion":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="PB450",
                         entry_data={"bed_type": bed_type, "protocol_variant": "PB450"},
@@ -2195,6 +2225,7 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
             entry_data={const.CONF_BLE_DEVICE_NAME: "KSBT012345678",
                         "sleep_assist_pro_controls": ["head", "feet", "flat", "zero_g"]},
+            replies={"write:37313032303630363830": ",".join(["83000000000000000000"] * 6)},
         )
     if bed_type == "sleep_assistant":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="sleep_assistant")
@@ -3457,6 +3488,9 @@ def build_scenarios() -> list[Scenario]:
                  entry_data={"motor_count": count}, layout_id="aminach")
         for count in (1, 2)
     )
+    scenarios.append(dataclasses.replace(
+        default_scenario("aminach_control"), id="aminach_control:w4", layout_id="aminach_control:w4",
+    ))
     tba5 = default_scenario("moteck_tba5")
     scenarios.append(replace(
         tba5, id="moteck_tba5:single_motor", layout_id="moteck_tba5",
@@ -3495,6 +3529,16 @@ def build_scenarios() -> list[Scenario]:
     ))
     scenarios.append(Scenario(id="mpe_v2:202", bed_type="mpe_v2", protocol_variant="202",
                               layout_id="mpe_v2", entry_data={"ble_device_name": "MpeV2B-2"}))
+    for model, name, layout in (
+        ("305", "MpeV3B-5", "mpe_v2"),
+        ("limos", "limos", "mpe_v2"),
+        ("hj001", "MPE_HJ001", "ai_bed:hj001"),
+        ("qrrm", "QRRM", "ai_bed:qrrm"),
+    ):
+        scenarios.append(Scenario(
+            id=f"mpe_v2:{model}", bed_type="mpe_v2", protocol_variant=model,
+            layout_id=layout, entry_data={"ble_device_name": name},
+        ))
     scenarios.extend(dataclasses.replace(default_scenario("roewa"), id=f"roewa:{layout}",
         protocol_variant=layout, entry_data={"protocol_variant": layout})
         for layout in ("remote2Drive", "remote3Drive", "remote4Drive"))
@@ -3521,6 +3565,11 @@ def build_scenarios() -> list[Scenario]:
         Scenario(id="okimattmotion:20", bed_type="okimattmotion",
                  entry_data={"product_type": "20"}, layout_id="okimattmotion")
     )
+    secret_motionbed = default_scenario(const.BED_TYPE_SECRET_MOTIONBED)
+    scenarios.append(dataclasses.replace(
+        secret_motionbed, id=f"{secret_motionbed.id}:retry", layout_id=secret_motionbed.id,
+        replies={"write:2a00000581": "2a00000581", "write:2a000001030109": "2a400001030109"},
+    ))
     scenarios.append(dataclasses.replace(
         default_scenario("langjue"), id="langjue:head_foot", layout_id="langjue",
         entry_data={"product_type": "head_foot", "has_light": True, "has_massage": True},
@@ -3595,6 +3644,22 @@ def build_scenarios() -> list[Scenario]:
                 replies={"write:01": "6e090100786e0e00037f"} if route == 0 else
                         {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f"},
             ))
+    # FLEXX LINK: cover the product layouts over both framing families.
+    from custom_components.adjustable_bed.profiles.flexx_link import PROFILES as LINK_PROFILES
+
+    link_default = default_scenario(const.BED_TYPE_FLEXX_LINK)
+    for product, profile in LINK_PROFILES.items():
+        for route in ((1,) if profile.side else (0, 1)):
+            if product == "RFRN" and route == 1:
+                continue  # The default scenario covers RFRN on the framed route.
+            scenarios.append(replace(
+                link_default,
+                id=f"flexx_link:{product}:gatt:{route}",
+                protocol_variant=product,
+                entry_data={**link_default.entry_data, const.CONF_PROTOCOL_VARIANT: product},
+                layout_id="dreamsense" if route == 0 else "dreamsense:gatt:1",
+            ))
+
     # Dream Sense: each saved BED product plus all six accepted GATT routes.
     from custom_components.adjustable_bed.profiles.dreamsense import PROFILES as DREAMSENSE_PROFILES
     for product in DREAMSENSE_PROFILES:
@@ -4093,7 +4158,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             ))
             return
         if controller._coordinator.bed_type in (
-            "softide", "soflier", "gardaflex", "hugel", "sherwood", "smartrest", *ORTHO_APP_BED_TYPES,
+            "softide", "soflier", "gardaflex", "hugel", "sherwood", "smartrest", "luffabenzpro3",
+            *ORTHO_APP_BED_TYPES,
         ):
             controller._coordinator.connection_generation += 1
             session = SimpleNamespace(client=controller.client, is_current=lambda: True,
@@ -4259,7 +4325,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                     ))
                 await controller.async_on_connect(session)
             return
-        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion"}:
+        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion", "aminach_control"}:
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=lambda: controller.start_notify(lambda *_: None),

@@ -81,6 +81,7 @@ async def test_issue_468_short_panel_eight_keeps_home_preset() -> None:
     [
         pytest.param("HHC0120182CDEH", "power_bob_eight", id="issue_470_panel_eight"),
         pytest.param("HHC0005772CDEF", "power_bob_seven", id="issue_973_panel_seven"),
+        pytest.param("HHC4197815CDEF", "power_bob_a15", id="panel_a15_cb18b"),
     ],
 )
 async def test_reported_short_panels_keep_toggle_only_light(name: str, profile_id: str) -> None:
@@ -541,7 +542,8 @@ async def test_hhc_zero_profile_routes_zone_on_off_actions_as_toggles() -> None:
 
 async def test_power_bob_rgb_matches_clean_room_channel_vectors() -> None:
     """Power Bob writes $z before each selector-before-value channel, 20 ms apart."""
-    controller, client = _controller("HHC0069815CDEF")
+    # Panel D345: A15 is toggle-only since its reported single-colour light.
+    controller, client = _controller("HHC0069835CDEF")
 
     with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep") as sleep:
         await controller.set_light_color((255, 128, 0))

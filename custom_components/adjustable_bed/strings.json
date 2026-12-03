@@ -256,6 +256,14 @@
           "action": "What next"
         }
       },
+      "retry_luffabenzpro3_receiver": {
+        "title": "Check the LUFFABENZPRO3 receiver",
+        "description": "Wake **{name}** and close LUFFABENZPRO3 before trying again. Home Assistant checks the confirmed Bluetooth address and its write channel.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_smartrest_receiver": {
         "title": "Check the Smartrest Motion Bed receiver",
         "description": "Wake **{name}** and close Smartrest Motion Bed before trying again. Home Assistant needs a fresh Bluetooth advertisement with a name containing `FWH` and exactly one FFE9 characteristic with one usable write mode.\n\n{capabilities}",
@@ -602,6 +610,7 @@
           "logicdata_app_layout": "Physical actuator layout",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_layout": "Malouf/Lucid motor layout",
           "malouf_memory_slots": "Malouf/Lucid memory positions",
@@ -641,6 +650,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -692,6 +702,7 @@
           "logicdata_app_layout": "The layout set in the app. Sleep Smart beds use the two-motor standard or split-series layout.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
           "malouf_memory_slots": "Choose the number of memory buttons on the physical remote. Automatic uses one for the two-motor layout and two otherwise.",
@@ -725,6 +736,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
@@ -1092,6 +1104,7 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "secret_motionbed_gatt": "The selected receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed.",
       "already_configured": "This Bluetooth address already belongs to an Adjustable Bed entry. Check both active and ignored Adjustable Bed entries under Settings > Devices & services, then reload or reconfigure that entry instead of adding it again.",
       "configured_retrying_suffix": "(already added, still starting)",
       "configured_retrying": "**{name}** is already configured at `{address}`, but Home Assistant is still retrying its previous setup.\n\nOpen the existing bed under **Settings > Devices & services** and reload it, or open **Reconfigure** from its three-dot menu, instead of adding it again. If it keeps failing, run **Adjustable Bed: Create support bundle** for that bed from **Developer tools > Actions**.",
@@ -1100,6 +1113,7 @@
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "dandy_home_receiver_mismatch": "The selected Bluetooth receiver does not have the required DANDY HOME write channel. Check the receiver and selected app.",
       "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
+      "aminach_control_verification_required": "Connect to the bed to verify the Aminach Control Bluetooth service.",
       "dr_oz_verification_required": "Home Assistant must verify this Dr Oz Base receiver before saving it.",
       "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
@@ -1159,6 +1173,7 @@
       "okin_legacy_confirm_receiver": "Confirm that the selected app moves this receiver at the displayed Bluetooth address.",
       "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
       "comfortbase_a118_choose_model": "Choose the model shown in ComfortBase.",
+      "secret_motionbed_confirm_receiver": "Enter the address of this exact receiver from the Secret Motion Bed app.",
       "dr_oz_confirm_receiver": "Confirm the selected Bluetooth address in the Dr Oz Base app.",
       "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
       "jd_jingzao_choose_layout": "Choose the Normal or Plus Bluetooth layout shown in the app.",
@@ -1168,6 +1183,7 @@
       "mattress1st_address_confirmation": "Enter the selected Bluetooth address to confirm that Mattress1st Remote controls this bed.",
       "titan_enso_address_confirmation": "Enter the selected Bluetooth address to confirm that Titan by Enso controls this bed.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
+      "luffabenzpro3_address_confirmation": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0.",
       "hugel_address_confirmation": "Enter the selected Bluetooth address to confirm that the Hugel® Smart Bed Control app controls this Motion Plus bed.",
       "sherwood_address_confirmation": "Enter the selected Bluetooth address to confirm that Sherwood Bedding controls this bed.",
       "smartrest_address_confirmation": "Enter the selected Bluetooth address to confirm that Smartrest Motion Bed controls this bed.",
@@ -1296,6 +1312,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -1347,6 +1364,7 @@
           "malouf_app_profile": "App",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_transport": "Bluetooth connection",
           "malouf_app_primary": "Primary bed in the app",
           "furnimove_remote": "FurniMove handset ID",
@@ -1465,6 +1483,7 @@
           "malouf_app_profile": "The app you use with this bed.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "vibradorm_app_profile": "The app you use with this bed.",
@@ -1595,6 +1614,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -1644,6 +1664,7 @@
           "logicdata_app_transport": "Bluetooth connection",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_app_transport": "Bluetooth connection",
           "malouf_layout": "Malouf/Lucid motor layout",
@@ -1734,6 +1755,7 @@
           "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
@@ -1812,6 +1834,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -1861,6 +1884,7 @@
           "logicdata_app_transport": "Bluetooth connection",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_app_transport": "Bluetooth connection",
           "malouf_layout": "Malouf/Lucid motor layout",
@@ -1951,6 +1975,7 @@
           "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
@@ -2324,6 +2349,7 @@
       },
       "ai_bed_sleep_recall": {"name": "Sleep recall"},
       "ai_bed_decomp_recall": {"name": "Decompression recall"},
+      "ai_bed_decomp_program": {"name": "Decompression program"},
       "ai_bed_deep_recall": {"name": "Deep recall"},
       "ai_bed_leisure_recall": {"name": "Leisure recall"},
       "ai_bed_deep_program": {"name": "Deep program"},
@@ -2403,6 +2429,9 @@
       "sleep_assist_pro_light_toggle": {
         "name": "Toggle under-bed light"
       },
+      "sleep_assist_pro_refresh_info": {
+        "name": "Refresh bed information"
+      },
       "customatic_demo_auto_sit": {
         "name": "Automatic sitting up"
       },
@@ -2450,6 +2479,15 @@
       },
       "vindo_move_back_down_legs_up": {
         "name": "Lower back and raise legs"
+      },
+      "vindo_preset_rest": {
+        "name": "Rest"
+      },
+      "vindo_preset_sleep": {
+        "name": "Sleep"
+      },
+      "vindo_preset_work": {
+        "name": "Work"
       },
       "vindo_light_brighter": {
         "name": "Increase under-bed light"
@@ -5801,6 +5839,15 @@
       "konfurt_alarm_repeat": {"name": "Bed alarm weekday mask"},
       "konfurt_alarm_type": {"name": "Bed alarm action code"},
       "ergosportive_twitch": {"name": "Movement count"},
+      "ergoguest_anti_snore_sensitivity": {
+        "name": "Anti-snore sensitivity",
+        "state": {
+          "off": "Off",
+          "high": "High",
+          "medium": "Medium",
+          "low": "Low"
+        }
+      },
       "dunlopillo_massage_timer": {"name": "Current massage timer"},
       "dynasty_base_a_timer": {
         "name": "Massage timer"
@@ -7289,6 +7336,9 @@
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
+      "mattresspoint_alarm_time": {
+        "name": "Bed alarm time"
+      },
       "amada_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
@@ -7336,6 +7386,7 @@
       }
     },
     "switch": {
+      "luffabenzpro3_regular_sleep": {"name": "Regular sleep"},
       "vivasleep_sync_enabled": {
         "name": "Base synchronization"
       },
@@ -7667,6 +7718,7 @@
       }
     },
     "binary_sensor": {
+      "aminach_control_light_available": {"name": "Bed light available"},
       "movita_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
@@ -8009,6 +8061,7 @@
       }
     },
     "number": {
+      "luffabenzpro3_massage_level": {"name": "Massage intensity"},
       "shus_heat": {
         "name": "Heat level"
       },
@@ -8590,6 +8643,14 @@
       }
     },
     "select": {
+      "luffabenzpro3_massage_type": {
+        "name": "Massage type",
+        "state": {"type_1": "Type 1", "type_2": "Type 2", "type_3": "Type 3"}
+      },
+      "luffabenzpro3_sleep_duration": {
+        "name": "Regular sleep duration",
+        "state": {"30": "30 minutes", "60": "60 minutes", "90": "90 minutes"}
+      },
       "shus_mode": {
         "name": "Bed mode",
         "state": {
@@ -8619,6 +8680,15 @@
           "white": "White",
           "red": "Red",
           "orange": "Orange"
+        }
+      },
+      "intellibed_hhc_light_color": {
+        "name": "Light color",
+        "state": {
+          "blue": "Blue",
+          "green": "Green",
+          "light_blue": "Light blue",
+          "purple": "Purple"
         }
       },
         "active_sleep_speed": {
@@ -10182,6 +10252,16 @@
           "name": "Confirm bed movement",
           "description": "Confirm you are with the bed and its movement area is clear."
         }
+      }
+    },
+    "askona_position": {
+      "name": "Manage Askona saved positions",
+      "description": "Save, recall, list or delete positions for an Askona 633 or Element. Positions are stored in Home Assistant.",
+      "fields": {
+        "device_id": {"name": "Bed", "description": "Choose one Askona bed or one side of a combined bed."},
+        "side": {"name": "Bed side", "description": "Select one side when targeting a combined bed."},
+        "operation": {"name": "Operation", "description": "Save the reported position, recall a position, list saved positions or delete one."},
+        "name": {"name": "Position name", "description": "Required for save, recall and delete. Saving with an existing name replaces that position."}
       }
     },
     "dorsal_alarm": {
@@ -14081,10 +14161,10 @@
       "message": "The connection did not reach the selected MPE Smart Bedding receiver."
     },
     "mpe_v2_model": {
-      "message": "The live Bluetooth name does not match the MPE Smart Bedding V2 model you selected. Check the model in the stock app."
+      "message": "The live Bluetooth name does not match the MPE Smart Bedding model you selected. Check the model in the stock app."
     },
     "mpe_v2_gatt": {
-      "message": "The MPE Smart Bedding V2 receiver must expose one FFE1 characteristic for commands and notifications under the FFE0 service."
+      "message": "The receiver is missing a Bluetooth command or notification characteristic required by the selected MPE Smart Bedding model."
     },
     "ortho_falcon_gatt": {
       "message": "The selected Ortho app requires a writable FFE5/FFE9 characteristic and an FFE0/FFE4 report channel."
@@ -14249,6 +14329,8 @@
     "askona_movement_unavailable": {"message": "This Askona movement has no verified safe stopping behavior"},
     "askona_feedback_required": {"message": "Wait for a new bed status report before changing this setting"},
     "askona_target_invalid": {"message": "Choose a whole number within the selected model’s range"},
+    "askona_saved_position_unsupported": {"message": "Choose an Askona 633 or Element to manage saved positions."},
+    "askona_saved_position_store_failed": {"message": "Home Assistant could not update the saved positions. Try again."},
     "dunlopillo_layout_invalid": {"message": "Choose a Dunlopillo remote layout: B1, B2, C1 or D1."},
     "dunlopillo_hold_duration": {"message": "Choose a hold duration from 0.1 to 60 seconds."},
     "dunlopillo_name_invalid": {"message": "Use a device name from 1 to 14 characters."},
@@ -14463,7 +14545,10 @@
       "message": "The bed has not reported its light controls on this connection. Reconnect and try again."
     },
     "silksnow_alarm_selection": {
-      "message": "Creating S&S Base alarms is unavailable until its wake-position selection can be verified. Set the alarm in the app."
+      "message": "This S&S Base product has no wake positions for creating an alarm."
+    },
+    "silksnow_alarm_slot": {
+      "message": "Choose a slot from 1 to 7 for the repeating alarm."
     },
     "ergobq_request_invalid": {
       "message": "Check the bed schedule or DIY program. Without program data, choose a saved mode from 11 to 30. Synchronized massage needs matching head and leg settings."
@@ -14515,6 +14600,15 @@
     },
     "memory_recall_not_reached": {
       "message": "{device_name} stopped before reaching memory {preset}. Check the bed, then try again."
+    },
+    "vindo_preset_position_unknown": {
+      "message": "{device_name} has not reported a recent position for both motors. Try the preset again after the bed reports its position."
+    },
+    "vindo_preset_position_lost": {
+      "message": "{device_name} stopped moving to the preset because the position reports became unavailable. Check the bed, then try again."
+    },
+    "vindo_preset_not_reached": {
+      "message": "{device_name} stopped before reaching the preset. Check the bed, then try again."
     },
     "invalid_preset_number": {
       "message": "{device_name} has memory presets 1 to {max_preset}, so preset {requested_preset} is not available. Choose one of those."
@@ -14572,6 +14666,9 @@
     },
     "minamoto_alarm_no_reply": {
       "message": "The bed did not report the alarm slots needed for this change."
+    },
+    "sleep_assist_pro_alarm_reconnect": {
+      "message": "Reconnect the bed before refreshing its information because the previous alarm reply did not finish."
     },
     "minamoto_alarm_reconnect": {
       "message": "A previous alarm query may still have a reply in flight. Reconnect to the bed before changing this alarm."
@@ -15053,6 +15150,10 @@
     "comfortbase_a118_gatt": {
       "message": "The ComfortBase receiver must expose one FFE9 characteristic with a single write mode."
     },
+    "secret_motionbed_selection": {"message": "Confirm this receiver’s Bluetooth address in the Secret Motion Bed app."},
+    "secret_motionbed_gatt": {"message": "This receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed."},
+    "secret_motionbed_init": {"message": "The receiver did not complete the Secret Motion Bed Bluetooth startup."},
+    "secret_motionbed_hold": {"message": "Choose a back or leg direction and hold it for up to 30 seconds."},
     "dr_oz_selection": {"message": "Choose the Dr Oz Base app and its exact model, and confirm this Bluetooth address in the app."},
     "moteck_tba5_endpoint": {"message": "This receiver does not expose the MOTECK TBA5 Bluetooth write and notification channels."},
     "moteck_tba5_adapter": {"message": "Choose a direct Home Assistant Bluetooth adapter with a verifiable address for MOTECK TBA5."},
@@ -15086,6 +15187,15 @@
     },
     "hugel_gatt_roles": {
       "message": "The selected Hugel receiver did not provide the expected Bluetooth write and notification channels."
+    },
+    "luffabenzpro3_gatt": {
+      "message": "The confirmed LUFFABENZPRO3 receiver needs a writable FFE9 characteristic in service FFE5."
+    },
+    "luffabenzpro3_management_backend": {
+      "message": "Use a Bluetooth adapter or proxy that submits LUFFABENZPRO3 writes without the Home Assistant HCI management queue."
+    },
+    "luffabenzpro3_proxy_write": {
+      "message": "This Bluetooth proxy needs a write-without-response channel for LUFFABENZPRO3. Try a local Bluetooth adapter."
     },
     "hugel_receiver_confirmation": {
       "message": "Open Reconfigure and confirm the exact Bluetooth address that the Hugel app controls."
@@ -15338,6 +15448,18 @@
     },
     "motionflex_light_timer": {
       "message": "Choose Always On or a duration from 1 to 15 minutes."
+    },
+    "aminach_control_gatt_route": {
+      "message": "Aminach Control needs one supported Bluetooth service with both a writer and notifications."
+    },
+    "aminach_control_hold": {
+      "message": "Choose a head movement and a duration up to 60 seconds."
+    },
+    "aminach_control_head_only": {
+      "message": "Aminach Control can only move the head of this bed."
+    },
+    "aminach_control_no_memory": {
+      "message": "Aminach Control does not offer memory presets for SJRN."
     },
     "jerome_gatt_route": {
       "message": "The bed must provide one supported writable Jerome Bluetooth service."

@@ -65,6 +65,7 @@ from custom_components.adjustable_bed.profiles import sonicsleep as sonic
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI
 from custom_components.adjustable_bed.profiles.richmat_legacy import profiles as legacy_profiles
 from scripts.codec_docs import (
+    _aminach_control,
     _bedtech_classic,
     _dorsal,
     _dreamlab,
@@ -2196,7 +2197,7 @@ BLOCKS.append((GUIDE, "mlily0-commands", render_mlily0))
 def render_mlily_classic() -> str:
     rows: dict[tuple[str, str, str], list[str]] = {}
     for code, faceplate in mlily_classic.FACEPLATES.items():
-        actions: dict[str, mlily_classic.Action] = {}
+        actions: dict[str, mlily_classic.Action | None] = {}
         for label, directions in (
             ("Back", faceplate.back), ("Legs", faceplate.legs), ("Back and legs", faceplate.both),
         ):
@@ -2204,6 +2205,7 @@ def render_mlily_classic() -> str:
                 actions[f"{label} up"], actions[f"{label} down"] = directions
         for label, preset in (
             ("Zero gravity", faceplate.zero_g), ("Anti-snore", faceplate.anti_snore),
+            ("TV position", faceplate.tv), ("Lounge position", faceplate.lounge),
             *((f"Memory {i}", p) for i, p in enumerate(faceplate.memories, 1)),
         ):
             if preset:
@@ -2218,6 +2220,8 @@ def render_mlily_classic() -> str:
             if levels:
                 actions[f"Head massage {direction}"], actions[f"Foot massage {direction}"] = levels
         for label, action in actions.items():
+            if action is None:
+                continue
             row = (
                 label,
                 _hex(classic_frames.control(action.payload(raw=False), "FRAMED")),
@@ -2230,6 +2234,8 @@ def render_mlily_classic() -> str:
         )),
         _table(("Direct setting", "P1 and P2"), (
             ("Y6RM massage popup toggle", _hex(classic_frames.massage_popup("toggle"))),
+            *((f"Y6RM massage timer, {minutes} minutes", _hex(codec.command(opcode)))
+              for minutes, opcode in mlily_classic.Y6RM_TIMERS.items()),
             ("Alarm capability probe", _hex(classic_frames.ALARM_QUERY)),
             ("Alarm in 90 minutes, memory 1", " / ".join(_hex(p) for p in codec.countdown(90, 0x2E))),
             ("Cancel alarm", " / ".join(_hex(p) for p in codec.countdown(0, 0))),
@@ -2320,6 +2326,20 @@ def render_silksnow_commands() -> str:
 def render_silksnow_settings() -> str:
     rows = [(action, _hex(codec.function(code, action=action))) for action, code in (("deviceFunctionItemExitLimit", 0), ("deviceFunctionItemCheckClock", 1), ("deviceFunctionItemCheckLight", 1))]
     rows += [("RGB power on", _hex(codec.record(4, 4, 1, (0, 1)))), ("RGB power off", _hex(codec.record(4, 4, 1, (0, 0)))), ("RGB color 18, 52, 86", _hex(codec.record(4, 1, 1, (0, 18, 52, 86)))), ("RGB timer 300 minutes", _hex(codec.record(4, 2, 1, (0, 1, 44)))), ("RGB scroll", _hex(codec.record(4, 5, 1, (0, 2, 4)))), ("RGB cycling", _hex(codec.record(4, 5, 1, (0, 1, 3)))), ("RGB breathe", _hex(codec.record(4, 6, 1, (0,)))), ("White color 18, 52, 86 (one write)", _hex(codec.rgb(18, 52, 86))), ("White timer 300 seconds", _hex(codec.light_timer(1, 44))), ("White always on", _hex(codec.light_timer(255, 255))), ("Cancel legacy clock, low then high", "; ".join(_hex(frame) for frame in codec.countdown(0, 0))), ("List repeating alarms", _hex(codec.record(5, 1, 0, (0,)))), ("Delete alarm 1", _hex(codec.record(5, 2, 1, (1,)))), ("Local calendar example", _hex(codec.calendar(datetime(2026, 11, 27, 8, 30, 15))))]
+    rows += [
+        (
+            "Set legacy alarm to zero gravity in 300 minutes, low then high",
+            "; ".join(_hex(frame) for frame in codec.countdown(
+                300, silksnow.PROFILES["niscobaseplus"].alarm_actions["zero_g"]
+            )),
+        ),
+        (
+            "Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday",
+            _hex(codec.record(
+                5, 1, 1, (1, 0, 7, 30, silksnow.PROFILES["nisconup300"].alarm_actions["zero_g"], 0x83)
+            )),
+        ),
+    ]
     return _block(_table(("Setting", "Frame"), rows))
 
 
@@ -2336,6 +2356,7 @@ BLOCKS.append((GUIDE, "innova-control", render_innova_control))
 
 
 BLOCKS.extend(MYSIDE_BLOCKS)
+BLOCKS.extend(_aminach_control.BLOCKS)
 
 
 def render_topcare() -> str:
@@ -2372,3 +2393,7 @@ BLOCKS.append((GUIDE, "comfort-bed", _comfort_bed.render))
 from scripts.codec_docs import _flexx_motion  # noqa: E402
 
 BLOCKS.append((GUIDE, "flexx-motion", _flexx_motion.render))
+
+from scripts.codec_docs import _flexx_link  # noqa: E402
+
+BLOCKS.append((GUIDE, "flexx-link", _flexx_link.render))
