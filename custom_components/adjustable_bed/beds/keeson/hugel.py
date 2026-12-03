@@ -21,9 +21,11 @@ from ...profiles import hugel as app
 from ...profiles.hugel import Action
 from ...profiles.keeson_qualified import HUGEL_RECEIVER, HugelRoles
 from ...state_keys import MASSAGE_TIMER_MINUTES
-from ..base import BedController
+from ..base import BedController, require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
+from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
+    ControllerButtonSpec,
     ControllerMotorHoldSpec,
     ControllerStateSensorSpec,
     MotorControlSpec,
@@ -471,6 +473,16 @@ class HugelController(BedController):
 
     async def program_memory(self, memory_num: int) -> None:
         raise self.not_supported("programming memory presets")
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        light = catalog_button(
+            "hugel_under_bed_light", "Under-bed light",
+            lambda c: require_controller(c, HugelController)._hold(Action.UNDER_BED_LIGHT),
+            kind=Kind.LIGHT, icon="mdi:lightbulb", cancel_movement=False,
+        )
+        assert light is not None
+        return (light,)
 
     @property
     def supports_massage(self) -> bool:
