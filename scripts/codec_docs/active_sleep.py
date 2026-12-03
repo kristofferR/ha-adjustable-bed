@@ -82,7 +82,7 @@ def commands() -> str:
         _table(
             (
                 "Mattress template",
-                "Head / shoulder / hip / thigh / calf / feet",
+                "Head / shoulder / lower back / hip / knee / heel",
                 "Mode",
                 "Bytes, flags off",
             ),
