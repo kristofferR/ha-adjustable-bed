@@ -185,17 +185,27 @@ class NordicErgoController(DreamSenseController):
         await self.check_alarm(alarm)
         cancel = self._coordinator.cancel_command
         with self._transaction() as session:
-            minutes = (
-                profile.alarm_minutes(dt_util.now(), alarm.hour, alarm.minute)
-                if alarm.enabled
-                else 0
-            )
-            if alarm.enabled and minutes <= 0:
-                raise invalid("nordic_ergo_alarm_time")
-            low, high = codec.countdown(minutes, self._alarm_code(alarm) if alarm.enabled else 0)
-            if not await self._send(low, cancel):
+            action = self._alarm_code(alarm) if alarm.enabled else 0
+            high: bytes | None = None
+
+            def first_frame() -> bytes:
+                nonlocal high
+                minutes = (
+                    profile.remaining_alarm_minutes(
+                        alarm.reference_time, dt_util.now(), alarm.hour, alarm.minute
+                    )
+                    if alarm.enabled
+                    else 0
+                )
+                if minutes is None:
+                    raise invalid("nordic_ergo_alarm_time")
+                low, high = codec.countdown(minutes, action)
+                return low
+
+            if not await self._send(first_frame, cancel):
                 note_frame_skipped()
                 return
+            assert high is not None
 
             def submitted() -> None:
                 self._unconfirmed = (session.client, session.generation)

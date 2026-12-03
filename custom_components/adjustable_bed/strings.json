@@ -14841,7 +14841,7 @@
       "message": "Choose AFEG200 or AFEG300 in the Nordic-Ergo setup."
     },
     "nordic_ergo_alarm_time": {
-      "message": "Choose another alarm time. The clock change puts this time outside the bed's countdown window."
+      "message": "Choose another alarm time. The selected occurrence has passed or is outside the bed's countdown range."
     },
     "nordic_ergo_alarm_unconfirmed": {
       "message": "The bed did not confirm the alarm change. Reconnect to the bed before trying again."

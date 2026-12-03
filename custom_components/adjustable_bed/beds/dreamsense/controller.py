@@ -277,7 +277,7 @@ class DreamSenseController(BedController):
 
     async def _send(
         self,
-        packet: bytes,
+        packet: bytes | Callable[[], bytes],
         cancel: asyncio.Event | None = None,
         *,
         own: bool = True,
@@ -323,10 +323,11 @@ class DreamSenseController(BedController):
                     return False
                 if validate is not None:
                     validate()
+                frame = packet if isinstance(packet, bytes) else packet()
                 self._last_write = monotonic()
                 self._record_command_trace(
                     session.write.uuid,
-                    packet,
+                    frame,
                     response=session.response,
                     characteristic=session.write,
                 )
@@ -334,7 +335,7 @@ class DreamSenseController(BedController):
                     on_attempt()
                 async with asyncio.timeout(self._io_timeout_s):
                     await session.client.write_gatt_char(
-                        session.write, packet, response=session.response
+                        session.write, frame, response=session.response
                     )
                 if on_write is not None:
                     on_write()

@@ -37,6 +37,7 @@ from custom_components.adjustable_bed.paired_coordinator import (
 from custom_components.adjustable_bed.profiles import nordic_ergo as profile
 from tests.error_helpers import raises_key
 from tests.form_helpers import finish_new_bed
+from tests.hold_lease_wire import virtual_clock
 from tests.test_dreamsense import make_client, written
 from tests.test_richmat_family_flow import setup_flow
 
@@ -123,6 +124,17 @@ def test_countdown_uses_absolute_local_calendar_minutes():
     assert profile.alarm_minutes(datetime(2026, 12, 2, 6, 7, 8, tzinfo=UTC), 6, 7) == 1440
     repeated = datetime(2026, 10, 25, 2, 30, tzinfo=norway, fold=1)
     assert profile.alarm_minutes(repeated, 2, 30) == 1440
+
+    first = repeated.replace(fold=0)
+    assert profile.remaining_alarm_minutes(first, repeated, 2, 30) == 1380
+
+
+def test_countdown_enforces_its_two_byte_range():
+    boundary = FIXED_TIME - timedelta(minutes=0xFFFF - 300)
+    assert profile.remaining_alarm_minutes(FIXED_TIME, boundary, 11, 7) == 0xFFFF
+    assert (
+        profile.remaining_alarm_minutes(FIXED_TIME, boundary - timedelta(minutes=1), 11, 7) is None
+    )
 
 
 async def runtime(hass, model, client):
@@ -300,6 +312,71 @@ async def test_alarm_matches_each_ack_then_allows_cancel(hass, now, alarm_time, 
 
     with raises_key("nordic_ergo_product"):
         await create_controller(coordinator, const.BED_TYPE_NORDIC_ERGO, "auto", client)
+
+
+@pytest.mark.parametrize(
+    ("admission_delay", "write_delay", "alarm_time", "expected"),
+    [
+        (1, 0, "06:08:00", None),
+        (0, 1, "06:08:00", None),
+        (1, 0, "06:10:00", ["6e05020075", "6e06002ea2"]),
+    ],
+    ids=("expired-during-admission", "expired-during-write-pacing", "elapsed-minute"),
+)
+async def test_public_alarm_keeps_the_occurrence_chosen_on_request(
+    hass, admission_delay, write_delay, alarm_time, expected
+):
+    client = make_client(1)
+    coordinator, controller = await runtime(hass, profile.AFEG200, client)
+    client.write_gatt_char.reset_mock()
+    notify, callback = client.start_notify.await_args.args
+    callback(notify, bytearray.fromhex("6e09010078"))
+    await services.async_register_services(hass)
+
+    async def reply(_char, data, **_kwargs):
+        if data[1] == 0x06:
+            callback(notify, bytearray.fromhex("6e07010177"))
+
+    check_alarm = controller.check_alarm
+
+    async def delayed_check(request):
+        await check_alarm(request)
+        await asyncio.sleep(admission_delay)
+
+    async def pace_write(_milliseconds, _cancel):
+        await asyncio.sleep(write_delay)
+
+    client.write_gatt_char.side_effect = reply
+    start = FIXED_TIME.replace(second=59)
+    with (
+        virtual_clock() as clock,
+        patch(
+            "homeassistant.util.dt.now", side_effect=lambda: start + timedelta(seconds=clock.now)
+        ),
+        patch.object(controller, "check_alarm", side_effect=delayed_check),
+        patch.object(controller, "_wait", side_effect=pace_write),
+        patch.object(controller, "_last_write", 0.0),
+        patch(
+            "custom_components.adjustable_bed.beds.dreamsense.controller.monotonic",
+            side_effect=lambda: clock.now,
+        ),
+        patch.object(
+            services, "_resolve_sided_targets", return_value=([(coordinator, const.SIDE_BOTH)], [])
+        ),
+    ):
+        data = {
+            "device_id": "bed",
+            "enabled": True,
+            "time": alarm_time,
+            "wake_action": "memory_1",
+            "confirm_custom_position": True,
+        }
+        if expected is None:
+            with raises_key("nordic_ergo_alarm_time"):
+                await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
+        else:
+            await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
+    assert written(coordinator) == (expected or [])
 
 
 @pytest.mark.parametrize("model", profile.CHOICES)

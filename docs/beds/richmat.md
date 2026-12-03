@@ -22896,9 +22896,12 @@ model-specific consumers for live motor position, lamp state or massage state.
 
 Use `hold_control` for timed movement, and `sync_clock` to set the clock on
 AFEG200. Its `set_alarm` action sets one countdown to a local time and a selected
-preset. The five wake actions are Anti-snore, Zero gravity, Lounge, TV and
-Memory 1. To clear the alarm, call `set_alarm` with `enabled: false`. The
-clock capability and an acknowledgement come from the bed's Notify stream.
+preset. The occurrence comes from the time the action was requested. Home
+Assistant subtracts elapsed minutes when it sends the countdown and rejects an
+occurrence that has already passed. The five wake actions are Anti-snore,
+Zero gravity, Lounge, TV and Memory 1. To clear the alarm, call `set_alarm`
+with `enabled: false`. The clock capability and an acknowledgement come from
+the bed's Notify stream.
 
 #### Evidence
 

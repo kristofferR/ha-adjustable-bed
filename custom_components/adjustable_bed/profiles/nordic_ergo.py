@@ -104,3 +104,21 @@ def alarm_minutes(now: datetime, hour: int, minute: int) -> int:
     if int(seconds / 60) <= 0:
         seconds += 86400
     return int(seconds / 60)
+
+
+def remaining_alarm_minutes(
+    reference: datetime, now: datetime, hour: int, minute: int
+) -> int | None:
+    """Return the remaining whole-minute countdown to the app's chosen occurrence."""
+    requested = alarm_minutes(reference, hour, minute)
+    if requested <= 0:
+        return None
+
+    # The fold rule chooses the original duration. Count elapsed time on the
+    # real timeline, including both passes through a repeated hour.
+    requested_at = reference.replace(second=0, microsecond=0).timestamp()
+    submitted_at = now.replace(second=0, microsecond=0).timestamp()
+    remaining, seconds = divmod(requested * 60 - (submitted_at - requested_at), 60)
+    if seconds or not 1 <= remaining <= 0xFFFF:
+        return None
+    return int(remaining)
