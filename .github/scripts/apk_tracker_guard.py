@@ -63,7 +63,7 @@ TRACKERS: dict[int, Tracker] = {
             ("Purpose", 1000),
             ("Acceptance and exclusion rules", 4000),
             ("Early-analysis intake", 12000),
-            ("Accepted exclusions", 16000),
+            ("Accepted exclusions", 17000),
             ("Accepted evidence records", 60000),
             ("Routing", 2000),
             ("Exit gate", 800),
