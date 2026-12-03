@@ -84,6 +84,7 @@ from .const import (
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXX_LINK,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
@@ -120,6 +121,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
@@ -250,6 +252,7 @@ from .const import (
     CONF_LP_LEGACY_MODEL,
     CONF_LP_LEGACY_READ_UUID,
     CONF_LP_LEGACY_WRITE_UUID,
+    CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS,
     CONF_MALOUF_APP_MODEL,
     CONF_MALOUF_APP_PRIMARY,
     CONF_MALOUF_APP_PROFILE,
@@ -381,6 +384,7 @@ from .profiles.comfort_enhancement3 import resolve as resolve_apex
 from .profiles.cosyworld import PROFILE as COSYWORLD_PROFILE
 from .profiles.dreamsense import CHOICES as DREAMSENSE_CHOICES
 from .profiles.dreamsense import PROFILES as DREAMSENSE_PROFILES
+from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
 from .profiles.flexx_motion import PROFILES as FLEXX_PROFILES
 from .profiles.jerome_adjustable_base import PRODUCT_CHOICES as JEROME_ADJUSTABLE_BASE_PRODUCTS
@@ -482,6 +486,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_SOFLIER: GENERIC_FIELDS,
     BED_TYPE_GARDAFLEX: GENERIC_FIELDS,
     BED_TYPE_HUGEL: GENERIC_FIELDS,
+    BED_TYPE_LUFFABENZPRO3: GENERIC_FIELDS,
     BED_TYPE_SHERWOOD: GENERIC_FIELDS,
     BED_TYPE_TITAN_ENSO: GENERIC_FIELDS,
     BED_TYPE_SMARTREST: GENERIC_FIELDS,
@@ -515,6 +520,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "progressive_sleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_DUROFLEX_WAVE: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_FLEXX_LINK: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "flexx_motion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "awmotion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "muuegm": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -4256,6 +4262,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         BED_TYPE_HUGEL, CONF_HUGEL_CONFIRMED_ADDRESS,
         motor_count=3, has_massage=True, pulse_delay_ms=hugel_app.REFRESH_MS,
     ),
+    BED_TYPE_LUFFABENZPRO3: _address_qualified_keeson(
+        BED_TYPE_LUFFABENZPRO3, CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS, has_massage=True,
+    ),
     BED_TYPE_SHERWOOD: _address_qualified_keeson(
         BED_TYPE_SHERWOOD, CONF_SHERWOOD_CONFIRMED_ADDRESS,
     ),
@@ -4407,6 +4416,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         title=lambda _data: "MUUEGM",
     ),
     # The app's product sets every control, so its one row asks it.
+    BED_TYPE_FLEXX_LINK: SetupProfile(
+        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
+        questions=(Question(CONF_PROTOCOL_VARIANT, FLEXX_LINK_CHOICES, REQUIRED),),
+        derive=lambda data: {CONF_MOTOR_COUNT: 2 if data[CONF_PROTOCOL_VARIANT] == "S5RN" else 3},
+        title=lambda _data: "FLEXX LINK",
+    ),
     "flexx_motion": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},

@@ -81,6 +81,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LIMOSS_REMOTE,
+    BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
@@ -885,7 +886,7 @@ class CoordinatorConnectionMixin:
             EmonsManagementBackendError.__name__, HildingAndersResponseBackendError.__name__,
         ):
             self._last_connection_error = self._last_connection_error_type = None
-        self._last_mattress1st_admission_error = None
+        self._last_bed_admission_error = None
         with command_frames_not_counted():
             return await self._async_connect_link_locked(reset_timer)
 
@@ -1834,7 +1835,7 @@ class CoordinatorConnectionMixin:
                 self._connection_path = async_path_for_source(self.hass, actual_adapter)
                 self._last_connection_error = None
                 self._last_connection_error_type = None
-                self._last_mattress1st_admission_error = None
+                self._last_bed_admission_error = None
                 attempt_details["actual_source"] = actual_adapter
 
                 connect_elapsed = time.monotonic() - connect_start
@@ -2387,8 +2388,10 @@ class CoordinatorConnectionMixin:
 
                 # Track connection error for diagnostics (issue #168)
                 self._connecting = False
-                if self._bed_type == BED_TYPE_MATTRESS1ST and isinstance(err, BedNotConnectedError):
-                    self._last_mattress1st_admission_error = err
+                if self._bed_type in (BED_TYPE_LUFFABENZPRO3, BED_TYPE_MATTRESS1ST) and isinstance(
+                    err, BedNotConnectedError,
+                ):
+                    self._last_bed_admission_error = err
                 self._last_connection_error = str(err)
                 self._last_connection_error_type = type(err).__name__
 
