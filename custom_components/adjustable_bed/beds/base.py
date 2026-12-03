@@ -1133,6 +1133,11 @@ class BedController(GattWriter):
         return False
 
     @property
+    def exposes_light_toggle_beside_light(self) -> bool:
+        """Offer the native toggle alongside a discrete or colour light, as the app does."""
+        return False
+
+    @property
     def supports_discrete_light_control(self) -> bool:
         """Return True if bed has separate on/off light commands."""
         return False
@@ -1151,6 +1156,16 @@ class BedController(GattWriter):
     def exposes_assumed_toggle_light(self) -> bool:
         """Offer the opt-in estimated on/off entity for a toggle-only light."""
         return True
+
+    @property
+    def light_color_carries_level(self) -> bool:
+        """Brightness is part of the colour frame, so the light sends both together.
+
+        The light entity then sends its own colour and brightness with every
+        change, instead of a level alone that the controller would have to pair
+        with a colour it may not know, for example after a restart.
+        """
+        return False
 
     @property
     def supports_explicit_light_on_control(self) -> bool:
@@ -1462,6 +1477,11 @@ class BedController(GattWriter):
         """
 
     @property
+    def releases_hold_after_prepare(self) -> bool:
+        """Whether a hold released during initial link preparation can send its short action."""
+        return False
+
+    @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         """Return controller-state diagnostic sensors exposed by this protocol."""
         return ()
@@ -1557,6 +1577,14 @@ class BedController(GattWriter):
     def alarm_capability(self) -> AlarmCapability | None:
         """Return what the shared ``set_alarm`` action may send, or None without an alarm."""
         return None
+
+    @property
+    def alarm_capability_requires_live(self) -> bool:
+        """Whether alarm capability validation needs a reply from the current link."""
+        return False
+
+    async def async_prepare_alarm_capability(self) -> None:
+        """Wait for the current link's alarm capability before checking a request."""
 
     @property
     def supports_clock_sync(self) -> bool:
