@@ -60,6 +60,7 @@ from .beds.base import BedController, controller_as
 from .beds.entity_specs import POSITION_UNIT_DEGREES, POSITION_UNIT_PERCENT
 from .command_scheduler import (
     ALL_COMMAND_RESOURCES,
+    CommandKind,
     HoldClaim,
     HoldLease,
     HoldWindow,
@@ -75,8 +76,10 @@ from .command_target import (
 from .const import (
     BED_TYPE_ASKONA,
     BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_EASY_REST,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_FURNIMOVE,
+    BED_TYPE_HARLEQUIN,
     BED_TYPE_HUGEL,
     BED_TYPE_KEESON,
     BED_TYPE_LANGJUE,
@@ -665,6 +668,7 @@ async def _execute_sided(
     expected_pair_generations: Mapping[str, tuple[int, ...]] | None = None,
     expected_stop_epochs: Mapping[str, int] | None = None,
     lease: HoldLease | None = None,
+    inspection: bool = False,
 ) -> None:
     """Run a command on the targeted side(s).
 
@@ -676,6 +680,12 @@ async def _execute_sided(
         expected_stop_epochs = admission.expected_stop_epochs
         expected_stop_epoch = admission.expected_stop_epochs.get(SIDE_BOTH)
     with command_target_scope(admission.command_targets if admission is not None else None):
+        if inspection:
+            await _execute_sided_inspection(
+                coordinator, side, command_fn, resource, expected_stop_epoch,
+                expected_pair_generations, expected_stop_epochs,
+            )
+            return
         if isinstance(coordinator, PairedBedCoordinator):
             await coordinator.async_execute_controller_command(
                 command_fn,
@@ -698,6 +708,33 @@ async def _execute_sided(
                 expected_stop_epoch=expected_stop_epoch,
                 lease=lease,
             )
+
+
+async def _execute_sided_inspection(
+    coordinator: BedTarget,
+    side: str,
+    command_fn: Callable[[BedController], Coroutine[Any, Any, None]],
+    resource: str | None,
+    expected_stop_epoch: int | None,
+    expected_pair_generations: Mapping[str, tuple[int, ...]] | None,
+    expected_stop_epochs: Mapping[str, int] | None,
+) -> None:
+    """Serialize a maintenance write without replacing movement or bypassing STOP."""
+    if isinstance(coordinator, PairedBedCoordinator):
+        async def inspect(child: BedChild) -> None:
+            await child.async_execute_controller_inspection(command_fn, resource=resource)
+
+        await coordinator.async_inspect_child_operation(
+            inspect, side=side, resource=resource,
+            expected_pair_generations=expected_pair_generations,
+            expected_stop_epochs=expected_stop_epochs,
+        )
+    else:
+        await coordinator.async_execute_controller_command(
+            command_fn, cancel_running=False, resource=resource,
+            kind=CommandKind.INSPECTION, read_positions_after_operation=False,
+            expected_stop_epoch=expected_stop_epoch,
+        )
 
 
 async def _execute_sided_translated(
@@ -3136,6 +3173,10 @@ async def handle_sync_clock(call: ServiceCall) -> None:
     command = live.command(targets, sync)
     try:
         for (coordinator, side), admission in zip(targets, admissions, strict=True):
+            inspection = any(
+                child.bed_type in {BED_TYPE_EASY_REST, BED_TYPE_HARLEQUIN}
+                for child in _command_targets(coordinator, side)
+            )
             await _execute_sided_translated(
                 coordinator,
                 side,
@@ -3143,6 +3184,7 @@ async def handle_sync_clock(call: ServiceCall) -> None:
                 cancel_running=False,
                 resource="configuration",
                 admission=admission,
+                inspection=inspection,
             )
     except Exception, asyncio.CancelledError:
         await _release_preflighted(preflighted)

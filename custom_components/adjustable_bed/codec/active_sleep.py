@@ -34,6 +34,7 @@ MODELS: Final = {
     5: "ACTIVE_SLEEP_BED_FMC",
 }
 ZONES: Final = ("head", "shoulder", "hip", "thigh", "calf", "feet")
+MANUAL_MATTRESS_MODE: Final = 15
 type Posture = tuple[int, int, int, int]
 
 

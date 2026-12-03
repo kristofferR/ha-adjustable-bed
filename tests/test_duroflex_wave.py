@@ -5,9 +5,10 @@ from __future__ import annotations
 import asyncio
 import json
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, call
 
 import pytest
 from bleak.exc import BleakError
@@ -16,6 +17,7 @@ from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const, services
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.jiecang.duroflex import select_receiver
 from custom_components.adjustable_bed.bluetooth_freshness import FreshnessStatus
 from custom_components.adjustable_bed.button import ControllerActionButton
@@ -26,6 +28,7 @@ from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles.jiecang import DUROFLEX_STANDARD
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from tests.error_helpers import raises_key
 from tests.form_helpers import suggested
 from tests.hold_lease_wire import virtual_clock
@@ -127,14 +130,17 @@ def wire(client, started):
     return [(round((at - started) * 1000), frame) for at, _, frame, _ in client.writes]
 
 
-async def make_controller(client):
+async def make_controller(client, variant=VARIANT, *, accessories=False):
     co = _FactoryCoordinator()
     co.client = client
     co.address = ADDRESS
     co.connection_generation = 1
     co.motor_pulse_count = 1
     co.record_command_trace = Mock()
-    controller = await create_controller(co, BED, VARIANT, client)
+    co.handle_controller_state_updates = Mock()
+    if accessories:
+        co.entry.data.update({const.CONF_HAS_LIGHT: True, const.CONF_HAS_MASSAGE: True})
+    controller = await create_controller(co, BED, variant, client)
     return co, controller
 
 
@@ -164,12 +170,105 @@ async def test_layout_and_shared_services_never_default_to_duroflex(mock_bluetoo
         assert result.bed_type == const.BED_TYPE_COMFORT_MOTION
         assert config_flow._confident_auto_detect(result) == const.BED_TYPE_COMFORT_MOTION
         assert (result.ambiguous_types or ()) == [BED]
-    for layout in (None, "auto", "split_series", "standard_3_neck"):
+    for layout in (None, "auto", "standard_4_bilateral", "split_after_bilateral"):
         client, *_ = receiver()
         with raises_key("duroflex_layout", BedNotConnectedError):
             select_receiver(client, ADDRESS, layout)
         with raises_key("duroflex_layout", BedNotConnectedError):
             await create_controller(_FactoryCoordinator(), BED, layout, client)
+
+
+@pytest.mark.parametrize(
+    ("layout", "axis", "frame"),
+    [
+        ("standard_3_neck", "head", "neck_hilow_up_selector_4"),
+        ("standard_3_lumbar", "lumbar", "lumbar_up_selector_9"),
+        ("standard_3_hi_low", "bed_height", "neck_hilow_up_selector_4"),
+        ("standard_3_split_upper", "right_back", "right_head_up_selector_13"),
+        ("standard_4_legacy", "head", "neck_hilow_up_selector_7"),
+        ("split_series", "right_back", "right_head_up_selector_13"),
+    ],
+)
+async def test_owner_selected_layout_adds_only_its_frozen_axes(layout, axis, frame):
+    client, *_ = receiver()
+    _, controller = await make_controller(client, layout)
+    with virtual_clock() as clock:
+        await admit(controller)
+        keys = {spec.key for spec in controller.motor_control_specs}
+        assert not keys & {"both", "both_backs"}
+        if layout in {"standard_3_split_upper", "split_series"}:
+            assert keys == {"back", "legs", "right_back"}
+        spec = next(spec for spec in controller.motor_control_specs if spec.key == axis)
+        client.writes.clear()
+        start = clock.time()
+        await spec.open_fn(controller)
+        assert wire(client, start) == [(0, WIRE[frame]), (100, WIRE["release"])]
+
+
+async def test_accessories_publish_frozen_status_and_send_route_specific_commands(monkeypatch):
+    client, _, notify, _ = receiver(replies=(
+        "0f_ready", "06_top_split_no_header", "clock_request_and_min_length", "alarm_values",
+    ))
+    co, controller = await make_controller(client, "standard_3_split_upper", accessories=True)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.jiecang.duroflex.dt_util.now",
+        lambda: datetime(2026, 12, 2, 7, 5, 9),
+    )
+    with virtual_clock() as clock:
+        await admit(controller)
+        assert client.writes[-1][2] == WIRE["clock_sync_1"]
+        assert controller.massage_intensity_zones == ["head", "right"]
+        reported_alarm = controller.protocol_diagnostics["alarm"]
+        assert isinstance(reported_alarm, dict)
+        assert reported_alarm["enabled"] is True
+        assert controller.alarm_capability is not None
+        assert co.handle_controller_state_updates.called
+        callback = client.callbacks[notify.handle]
+        callback(notify, bytearray(FEEDBACK["05_light_only"]))
+        client.writes.clear()
+        start = clock.time()
+        await controller.lights_toggle()
+        assert wire(client, start) == [(0, WIRE["light_toggle"]), (100, WIRE["release"])]
+        with raises_key("feature_not_supported"):
+            await controller.lights_on()
+        await controller.set_massage_intensity("right", 2)
+        await controller.massage_mode_step()
+        await controller.massage_off()
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, weekdays=(0, 2, 6), hour=7, minute=30, wake_action="memory_2",
+            head_massage_level=2, foot_massage_level=3, reference_time=datetime(2026, 12, 2, 7, 5, 9),
+        ))
+        assert [item[2] for item in client.writes[2:]] == [
+            WIRE["massage_right_3"], WIRE["massage_mode"], WIRE["massage_stop"], WIRE["alarm_config_1"],
+        ]
+
+
+async def test_in_flight_massage_feedback_wins_for_each_reported_zone():
+    client, _, notify, _ = receiver()
+    co, controller = await make_controller(client, "standard_3_split_upper", accessories=True)
+    with virtual_clock():
+        await admit(controller)
+        callback = client.callbacks[notify.handle]
+
+        async def report_during_write(_char, frame):
+            # The other zone's out-of-range wire value contributes no report.
+            report = "f2f20605ff00040000007e" if frame[2] == 0x22 else "f2f206050300ff0000007e"
+            callback(notify, bytearray.fromhex(report))
+            await asyncio.sleep(0.01)
+
+        client.emit = report_during_write
+        await controller.set_massage_intensity("right", 2)
+        assert co.handle_controller_state_updates.call_args_list == [
+            call(UNDER_BED_LIGHTS_ON(False)),
+            call(massage_intensity("right")(3)),
+        ]
+        co.handle_controller_state_updates.reset_mock()
+        await controller.massage_off()
+        assert co.handle_controller_state_updates.call_args_list == [
+            call(UNDER_BED_LIGHTS_ON(False)),
+            call(massage_intensity("head")(2)),
+            call(massage_intensity("right")(0)),
+        ]
 
 
 @pytest.mark.parametrize("key", ["g1", "g3"])
