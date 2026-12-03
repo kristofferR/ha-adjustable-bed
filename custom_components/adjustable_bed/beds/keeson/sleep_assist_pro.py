@@ -5,17 +5,24 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.util import dt as dt_util
 
-from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING, CARD_MASSAGE, CARD_MASSAGE_TIMER, CARD_PRESETS
+from ...card import (
+    CARD_HIDDEN,
+    CARD_LIGHT_TOGGLE,
+    CARD_LIGHTING,
+    CARD_MASSAGE,
+    CARD_MASSAGE_TIMER,
+    CARD_PRESETS,
+)
 from ...codec import keeson, sleep_assistant
 from ...codec import sleep_assist_pro as codec
-from ...command_scheduler import current_command_context
+from ...command_scheduler import CommandKind, current_command_context
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import sleep_assist_pro as app
@@ -51,6 +58,7 @@ if TYPE_CHECKING:
 COUNTDOWN: Final = StateKey[int | None]("sleep_assist_pro_massage_countdown")
 RGB_LEVEL: Final = StateKey[str | None]("sleep_assist_pro_rgb_intensity")
 _RGB_LEVELS: Final = {"20": 0.2, "60": 0.6, "100": 1.0}
+_ALARM_REPORT_COUNT: Final = 6
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +67,12 @@ class _Link:
     write: BleakGATTCharacteristic
     receive: BleakGATTCharacteristic
     response: bool
+
+
+@dataclass(slots=True)
+class _AlarmRead:
+    records: list[codec.AlarmRecord] = field(default_factory=list)
+    complete: asyncio.Event = field(default_factory=asyncio.Event)
 
 
 def _action(name: str) -> MotorCommandCallable:
@@ -79,6 +93,11 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         self._lamp: bool | None = None
         self._lamp_reported = asyncio.Event()
         self._hardware_218 = False
+        self._versions: dict[str, str | None] = {}
+        self._mcu_capacity_marker: int | None = None
+        self._pending_alarms: _AlarmRead | None = None
+        self._alarm_read_requires_reconnect = False
+        self._alarm_records: tuple[codec.AlarmRecord, ...] | None = None
         self._rgb_color: tuple[int, int, int] | None = None
         self._rgb_level = "100"
 
@@ -174,6 +193,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         link = self._link
         subscribed = self._subscription is not None
         self._subscription = None
+        self._close_alarm_read()
         if (
             subscribed
             and link is not None
@@ -188,6 +208,11 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         self._lamp = None
         self._lamp_reported.clear()
         self._hardware_218 = False
+        self._versions.clear()
+        self._mcu_capacity_marker = None
+        self._close_alarm_read()
+        self._alarm_read_requires_reconnect = False
+        self._alarm_records = None
         self._rgb_color = None
         self._rgb_level = "100"
         self.forward_controller_state_updates(
@@ -203,8 +228,88 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         await self.start_notify()
 
     async def async_after_connect(self, session: ControllerSession) -> None:
+        # A STOP that rebuilds the link only needs the notification subscription.
+        context = current_command_context()
+        if context is not None and context.kind is CommandKind.STOP:
+            return
         if session.is_current() and (self.supports_light_state_feedback or self.supports_massage):
             await self.async_refresh_diagnostics()
+
+    async def refresh_bed_information(self) -> None:
+        """Read optional P3 diagnostics on the button's command admission."""
+        subscription = self._subscription
+        if self.profile.route != "p3" or subscription is None:
+            raise BedNotConnectedError
+        if self._alarm_read_requires_reconnect:
+            raise invalid("sleep_assist_pro_alarm_reconnect")
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        queries: list[tuple[float, bytes]] = []
+        if self.supports_light_level_control:
+            brightness = sleep_assistant.light()
+            queries.extend(((0.0, brightness), (0.8, brightness)))
+        if self.profile.ergosportive:
+            # The app's Home probes wait another 100 ms after notify succeeds.
+            queries.extend(((0.7, codec.MCU_CAPACITY_QUERY), (1.3, codec.MCU_CAPACITY_QUERY)))
+
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        for offset, frame in sorted(queries):
+            if (wait := start + offset - loop.time()) > 0:
+                await cancellable(asyncio.sleep(wait), cancel)
+            if self._subscription is not subscription:
+                raise BedNotConnectedError
+            if not await self._send(link, frame, cancel):
+                return
+        await self._read_legacy_alarms(link, subscription, cancel)
+
+    async def _read_legacy_alarms(
+        self, link: _Link, subscription: object, cancel: asyncio.Event
+    ) -> None:
+        read = _AlarmRead()
+        self._alarm_records = None
+
+        def arm() -> None:
+            if self._subscription is not subscription:
+                raise BedNotConnectedError
+            read.records.clear()
+            read.complete.clear()
+            # Legacy records carry no request ID. An unfinished submitted read
+            # can leave replies in flight for the rest of this physical connection.
+            self._alarm_read_requires_reconnect = True
+            self._pending_alarms = read
+
+        try:
+            if not await self._send(link, sleep_assistant.ALARM_QUERY, cancel, on_start=arm):
+                return
+            # Use HA's operation budget for the response, independent of receiver timing.
+            async with asyncio.timeout(app.GATT_OPERATION_TIMEOUT_SECONDS):
+                await cancellable(read.complete.wait(), cancel)
+            if self._pending_alarms is not read:
+                raise BedNotConnectedError
+            self._alarm_records = tuple(read.records)
+            self._alarm_read_requires_reconnect = False
+        finally:
+            if self._pending_alarms is read:
+                self._close_alarm_read()
+
+    def _close_alarm_read(self) -> None:
+        if (read := self._pending_alarms) is not None:
+            self._pending_alarms = None
+            read.complete.set()
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        diagnostics: dict[str, object] = {}
+        if self._versions:
+            diagnostics["versions"] = dict(self._versions)
+        if self._mcu_capacity_marker is not None:
+            diagnostics["mcu_capacity_marker"] = self._mcu_capacity_marker
+        if (records := self._alarm_records) is not None:
+            diagnostics["legacy_alarm_records"] = [
+                asdict(record) if record.action_code else None for record in records
+            ]
+        return diagnostics
 
     def _receive(self, data: bytes) -> None:
         route = self.profile.route
@@ -214,14 +319,28 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         elif route == "p3":
             for frame in sleep_assistant.split_notifications(data):
                 if 11 <= len(frame) < 25 and frame[0] == 0x8B:
-                    bt = sleep_assistant.version_fields(frame.hex(), 1)
-                    mcu = sleep_assistant.version_fields(frame.hex(), 2)
+                    frame_hex = frame.hex()
+                    bt = sleep_assistant.version_fields(frame_hex, 1)
+                    mcu = sleep_assistant.version_fields(frame_hex, 2)
+                    self._versions = {
+                        "bt": bt, "mcu": mcu, "dsp": sleep_assistant.version_fields(frame_hex, 3)
+                    }
                     self._hardware_218 = (
                         bt is not None
                         and mcu is not None
                         and float(bt) >= 2.18
                         and float(mcu) >= 2.05
                     )
+                if self.profile.ergosportive and (marker := codec.mcu_capacity_marker(frame)) is not None:
+                    self._mcu_capacity_marker = marker
+                if (
+                    (read := self._pending_alarms) is not None
+                    and not read.complete.is_set()
+                    and (record := codec.alarm_record(frame)) is not None
+                ):
+                    read.records.append(record)
+                    if len(read.records) == _ALARM_REPORT_COUNT:
+                        read.complete.set()
                 self._publish_feedback(codec.smart_feedback(frame, hardware_218=self._hardware_218))
                 if (
                     self.supports_massage
@@ -469,6 +588,19 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs = []
+        if self.profile.route == "p3":
+            specs.append(
+                ControllerButtonSpec(
+                    "sleep_assist_pro_refresh_info",
+                    "Refresh bed information",
+                    lambda ctrl: require_controller(ctrl, SleepAssistProController).refresh_bed_information(),
+                    translation_key="sleep_assist_pro_refresh_info",
+                    cancel_movement=False,
+                    inspection=True,
+                    diagnostic=True,
+                    card=CARD_HIDDEN,
+                )
+            )
         if self.supports_light_state_feedback:
             specs.append(
                 ControllerButtonSpec(

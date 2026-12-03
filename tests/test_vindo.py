@@ -213,6 +213,64 @@ async def test_raw_memory_saves_then_recalls_from_fresh_feedback(receiver, monke
     assert receiver.frames() == ["3700", "ff00"]
 
 
+@pytest.mark.parametrize(
+    ("key", "start", "target", "direction"),
+    [
+        ("preset_reading", (384, 196), (400, 180), "3500"),
+        ("vindo_preset_rest", (166, 114), (150, 130), "3600"),
+        ("vindo_preset_sleep", (16, 16), (0, 0), "3400"),
+        ("preset_tv", (324, 50), (340, 50), "0b00"),
+        ("vindo_preset_work", (400, 234), (400, 250), "0900"),
+    ],
+)
+async def test_suggested_position_recall_uses_app_targets(
+    receiver, monkeypatch, key, start, target, direction
+):
+    bed = receiver.controller
+    await bed.start_notify()
+    receiver.samples(*start)
+
+    async def arrive(*_):
+        receiver.samples(*target)
+
+    monkeypatch.setattr(vindo, "_pause", arrive)
+    if key == "preset_reading":
+        assert bed.supports_preset_reading
+        await bed.preset_reading()
+    elif key == "preset_tv":
+        assert bed.supports_preset_tv
+        await bed.preset_tv()
+    else:
+        spec = next(spec for spec in bed.controller_button_specs if spec.key == key)
+        await spec.press_fn(bed)
+
+    assert receiver.frames() == [direction, "ff00"]
+    receiver.coordinator.async_write_app_state.assert_not_awaited()
+
+
+async def test_suggested_position_requires_usable_feedback_until_stop(receiver, monkeypatch):
+    bed = receiver.controller
+    await bed.start_notify()
+    receiver.samples(100, 0xFFFF)
+    monkeypatch.setattr(vindo, "_POSITION_FRESH_S", 0.001)
+    with pytest.raises(HomeAssistantError) as missing:
+        await bed.preset_reading()
+    assert missing.value.translation_key == "vindo_preset_position_unknown"
+    assert receiver.frames() == []
+
+    monkeypatch.setattr(vindo, "_POSITION_FRESH_S", 2.0)
+    receiver.samples(100, 100)
+
+    async def lose_feedback(*_):
+        receiver.notify(receiver.legs, bytes.fromhex("ffff"))
+
+    monkeypatch.setattr(vindo, "_pause", lose_feedback)
+    with pytest.raises(HomeAssistantError) as lost:
+        await bed.preset_reading()
+    assert lost.value.translation_key == "vindo_preset_position_lost"
+    assert receiver.frames() == ["3700", "ff00"]
+
+
 async def test_empty_and_unavailable_memory_slots_use_translated_errors(receiver):
     bed = receiver.controller
     with pytest.raises(ServiceValidationError) as empty:
