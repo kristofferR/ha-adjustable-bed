@@ -474,13 +474,19 @@ class AxisDriveController(SessionController):
     def _alarm_operation(self, alarm: AlarmRequest) -> tuple[str | None, tuple[bytes, bytes]]:
         available = self._alarm_actions()
         if not available:
-            raise invalid("alarm_not_supported")
+            raise invalid("alarm_not_supported", device_name=self._coordinator.name)
         if not alarm.enabled:
             return None, p.alarm(0, 0)
         try:
             (action,) = p.alarm_choices(available, alarm)
         except ValueError as err:
-            raise invalid("alarm_wake_action_not_supported") from err
+            capability = p.alarm_capability(available)
+            raise invalid(
+                "alarm_wake_action_not_supported",
+                device_name=self._coordinator.name,
+                wake_action=alarm.wake_action,
+                wake_actions=", ".join(capability.wake_actions) if capability else "",
+            ) from err
         return action, p.alarm(alarm.minutes_until(), available[action])
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
@@ -503,7 +509,7 @@ class AxisDriveController(SessionController):
                 async with asyncio.timeout(2):
                     await cancellable(probe(), cancel)
             except TimeoutError as err:
-                raise invalid("alarm_not_supported") from err
+                raise invalid("alarm_not_supported", device_name=self._coordinator.name) from err
             if self.settings_transport is not session:
                 raise ConnectionError("The alarm probe's session has ended")
 
