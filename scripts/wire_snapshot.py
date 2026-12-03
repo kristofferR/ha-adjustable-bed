@@ -3369,6 +3369,7 @@ def build_scenarios() -> list[Scenario]:
         MODEL_CHOICES as A136_MODELS,
     )
     from custom_components.adjustable_bed.profiles.comfortbase_a118 import MODELS as A118_MODELS
+    from custom_components.adjustable_bed.profiles.langjue import ALYA_VARIANT
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
     from custom_components.adjustable_bed.profiles.shus import Layout as ShusLayout
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
@@ -3514,6 +3515,18 @@ def build_scenarios() -> list[Scenario]:
     scenarios.append(dataclasses.replace(
         default_scenario("langjue"), id="langjue:head_foot", layout_id="langjue",
         entry_data={"product_type": "head_foot", "has_light": True, "has_massage": True},
+    ))
+    scenarios.append(Scenario(
+        id=f"langjue:{ALYA_VARIANT}", bed_type="langjue", layout_id="langjue",
+        protocol_variant=ALYA_VARIANT,
+        entry_data={"product_type": "head_foot", "has_light": True, "has_massage": True},
+        replies={
+            "write:558d00000081": "55000000810102",
+            "write:550000000082": "550000008200",
+            "write:550000000083": "550000008300",
+            "write:550000000018": "55000000180102",
+            "write:550000000032": "5500000032080001010300080000",
+        },
     ))
     scenarios.extend(
         dataclasses.replace(default_scenario("mattresspoint"), id=f"mattresspoint:{box}",
