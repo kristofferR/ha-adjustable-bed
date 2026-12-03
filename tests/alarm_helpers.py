@@ -38,9 +38,11 @@ async def call_set_alarm(
     owner = owner if owner is not None else MagicMock()
     scheduled: list[dict[str, Any]] = []
 
-    async def preflight_each(targets, check):
+    async def preflight_each(_targets, check, *, require_live=None):
+        # The caller supplies the controller that the live preflight would find.
         try:
-            check(target, controller)
+            if (pending := check(target, controller)) is not None:
+                await pending
         except ValueError as err:
             raise ServiceValidationError(str(err)) from err
         return []
