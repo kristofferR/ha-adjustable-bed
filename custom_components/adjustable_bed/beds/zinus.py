@@ -271,8 +271,10 @@ class ZinusController(BedController):
                 ),
             ))
         return memories + unique_buttons((
-            catalog_button("zinus_pilates", "Pilates", partial(_press, action="pilates"),
-                           kind=Kind.PRESET),
+            catalog_button(
+                "zinus_pilates", "Pilates", partial(_press, action="pilates"),
+                kind=Kind.PRESET, invalidates_position=True,
+            ),
             catalog_button("zinus_beep", "Enable beep", partial(_press, action="beep")),
             massage_button("zinus_head_timer", "Cycle head massage timer",
                            partial(_cycle_timer, zone="HEAD")),

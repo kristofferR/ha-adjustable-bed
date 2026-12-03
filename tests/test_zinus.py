@@ -20,11 +20,13 @@ from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow
+from custom_components.adjustable_bed import position_estimate as pe
 from custom_components.adjustable_bed.beds.zinus import ZinusController, verify_receiver
 from custom_components.adjustable_bed.bluetooth_freshness import (
     AdvertisementEvidence,
     FreshnessStatus,
 )
+from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.codec import suta, zinus_p2
 from custom_components.adjustable_bed.command_scheduler import (
     CommandIntent,
@@ -470,6 +472,37 @@ async def test_public_timed_move_ends_with_the_matching_release(hass, monkeypatc
             offsets = [timestamp - started_at for timestamp in timestamps]
             assert offsets == ([150, 300, 400, 500, 600, 700] if variant == app.M666 else [0, 200])
     finally:
+        await coordinator.async_shutdown()
+
+
+async def test_m666_pilates_invalidates_calibrated_position_estimates(hass, monkeypatch):
+    entry = MockConfigEntry(domain=DOMAIN, data={**_data(app.M666), CONF_NAME: "Zinus"})
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    client, _, _ = _client(app.M666)
+    client.disconnect = AsyncMock(side_effect=lambda: setattr(client, "is_connected", False))
+    coordinator._client = client
+    controller = await create_controller(coordinator, BED_TYPE_ZINUS, app.M666, None)
+    coordinator._controller, coordinator._link_ready = controller, True
+    monkeypatch.setattr(coordinator, "async_ensure_connected", AsyncMock(return_value=True))
+    manager = await pe.async_setup_position_estimates(hass, entry.entry_id, ((ADDRESS, None),))
+    bed = manager.beds[ADDRESS]
+    bed.configure({"back": (20.0, 10.0), "legs": (10.0, 8.0)})
+    bed.set_reference()
+    assert bed.motors["back"].state is pe.EstimateState.TRACKING
+    spec = next(spec for spec in controller.controller_button_specs if spec.key == "zinus_pilates")
+    button = ControllerActionButton(coordinator, spec)
+    button.hass = hass
+
+    try:
+        with wire_snapshot.virtual_time(wire_snapshot.FakeClock()):
+            await controller.start_notify()
+            await button.async_press()
+        assert client.write_gatt_char.await_args.args[1] == b"AT+MODE=BOTH PILATES\r\n"
+        assert bed.motors["back"].reason is pe.EstimateReason.HARDWARE_PRESET
+        assert bed.motors["legs"].state is pe.EstimateState.UNKNOWN
+    finally:
+        await pe.async_unload_position_estimates(hass, entry.entry_id)
         await coordinator.async_shutdown()
 
 
