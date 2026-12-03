@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.beds.okin_legacy_remotes import (
     verify_receiver,
 )
 from custom_components.adjustable_bed.codec import okin_nframe as codec
+from custom_components.adjustable_bed.command_scheduler import CommandIntent, Delivery, delivered
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import get_bed_type_options
@@ -146,8 +147,6 @@ async def test_every_offered_direction_matches_signed_bytes_and_neutral_cadence(
         _, bed_controller = await controller_for(device, selection(bed, variant))
         assert tuple(spec.key for spec in bed_controller.motor_control_specs) == axes
         assert not bed_controller.supports_preset_flat
-        assert not bed_controller.memory_slot_count
-        assert not bed_controller.supports_lights
         assert not bed_controller.supports_massage
         assert not bed_controller.supports_position_feedback
         assert bed_controller.supports_stop_all
@@ -171,6 +170,281 @@ async def test_every_offered_direction_matches_signed_bytes_and_neutral_cadence(
     device.client.write_gatt_char.assert_not_awaited()
     device.client.read_gatt_char.assert_not_awaited()
     device.client.pair.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("bed", "variant", "slots"), [(FROLI, "four_axes", 3), (ROEWA, "hs2", 4)])
+@pytest.mark.parametrize("route", ["r0", "r1"])
+async def test_legacy_handset_recall_all_down_light_and_confirmed_save(bed, variant, slots, route):
+    device = receiver(route)
+    recall = {
+        "r0": ("e5fe1600001000f6", "e5fe1600002000e6", "e5fe1600004000c6", "e5fe160000800086"),
+        "r1": ("040200001000", "040200002000", "040200004000", "040200008000"),
+    }[route]
+    all_down, light, arm = {
+        "r0": ("e5fe16000000aa5c", "e5fe160002000004", "e5fe160001000005"),
+        "r1": ("0402000000aa", "040200020000", "040200010000"),
+    }[route]
+    with virtual_clock():
+        _, controller = await controller_for(device, selection(bed, variant))
+        assert controller.memory_slot_count == slots
+        assert controller.supports_lights
+        assert not controller.supports_preset_flat
+        for slot, frame in enumerate(recall[:slots], 1):
+            device.calls.clear()
+            await controller.recall_memory(slot, hold_ms=200)
+            assert frames(device) == [frame] * 3 + [FRAMES[route][0]] * 11
+        device.calls.clear()
+        with pytest.raises(ServiceValidationError):
+            await controller.preset_memory(slots + 1)
+        with pytest.raises(ServiceValidationError):
+            await controller.program_memory(1)
+        assert frames(device) == []
+        await controller.hold_control("all_down", 90)
+        assert frames(device) == [all_down] + [FRAMES[route][0]] * 12
+        device.calls.clear()
+        await controller.lights_toggle()
+        assert frames(device) == [light] + [FRAMES[route][0]] * 12
+        device.calls.clear()
+        if bed == ROEWA:
+            assert not controller.supports_memory_programming
+            with pytest.raises(ServiceValidationError):
+                await controller.program_memory_confirmed(1)
+            assert frames(device) == []
+            return
+        assert controller.memory_programming_requires_confirmation
+        for slot, frame in enumerate(recall[:slots], 1):
+            device.calls.clear()
+            start = asyncio.get_running_loop().time()
+            await controller.program_memory_confirmed(slot)
+            assert frames(device) == [arm] * 9 + [frame] * 5
+            assert [round((time - start) * 1000) for time, *_ in device.calls] == list(range(0, 1260, 90))
+
+
+@pytest.mark.parametrize(("key", "r0", "r1"), [
+    ("toggle_sync", "e5fe160000010005", "040200000100"),
+    ("toggle_outlet", "e5fe160000020004", "040200000200"),
+    ("toggle_child_lock", "e5fe1608000000fe", "040208000000"),
+    ("massage_mode_1", "e5fe1620000000e6", "040220000000"),
+    ("massage_mode_2", "e5fe1640000000c6", "040240000000"),
+    ("massage_mode_3", "e5fe168000000086", "040280000000"),
+    ("massage_off", "e5fe160000040002", "040200000400"),
+    ("head_massage", "e5fe1600080000fe", "040200080000"),
+    ("foot_massage", "e5fe1600100000f6", "040200100000"),
+])
+async def test_froli_accessory_tap_uses_the_signed_key_and_neutral(key, r0, r1):
+    for route, frame in (("r0", r0), ("r1", r1)):
+        device = receiver(route)
+        with virtual_clock():
+            _, controller = await controller_for(device, selection())
+            spec = next(spec for spec in controller.controller_button_specs if spec.key == key)
+            assert not spec.entity_registry_enabled_default
+            assert spec.hold is None
+            await spec.press_fn(controller)
+            assert frames(device) == [frame] + [FRAMES[route][0]] * 12
+
+
+async def test_froli_reported_lock_blocks_save_and_interrupted_arm_releases():
+    device = receiver("r1")
+    with virtual_clock():
+        coordinator, controller = await controller_for(device, selection())
+        led = device.chars[codec.STATUS_UUID]
+        callback = device.callbacks[led.uuid]
+        callback(led, bytearray.fromhex("e5fe060400000012"))
+        with pytest.raises(ServiceValidationError):
+            await controller.program_memory_confirmed(1)
+        assert frames(device) == []
+        callback(led, bytearray.fromhex("e5fe070400000011"))
+
+        def stop_on_arm(_):
+            if len(frames(device)) == 1:
+                coordinator.cancel_command.set()
+            return OK
+
+        device.reply.side_effect = stop_on_arm
+        await controller.program_memory_confirmed(1)
+        assert frames(device) == ["040200010000"] + [FRAMES["r1"][0]] * 12
+
+
+@pytest.mark.parametrize(("interrupt", "index"), [("stop", 13), ("stop", 14), ("caller", 14)])
+async def test_froli_interrupted_save_releases_once(
+    hass, mock_coordinator_connected, mock_establish_connection, interrupt, index,
+):
+    entry = MockConfigEntry(domain=const.DOMAIN, data=selection())
+    entry.add_to_hass(hass)
+    device = receiver("r1")
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = device.client
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    final_write = asyncio.Event()
+    finish_reply = asyncio.Event()
+    finished = asyncio.Event()
+    outcomes = []
+
+    async def reply(_message):
+        if len(frames(device)) == index:
+            final_write.set()
+            await finish_reply.wait()
+            if interrupt == "caller":
+                task.cancel()
+        return OK
+
+    async def save(ctrl):
+        try:
+            with delivered(outcomes.append):
+                await ctrl.program_memory_confirmed(1)
+        finally:
+            finished.set()
+
+    device.reply.side_effect = reply
+    try:
+        assert await coordinator.async_connect()
+        with virtual_clock():
+            task = asyncio.create_task(coordinator.async_execute_controller_command(save))
+            await final_write.wait()
+            if interrupt == "stop":
+                stop = coordinator.admit_stop_command()
+                finish_reply.set()
+                await asyncio.gather(task, stop)
+            else:
+                finish_reply.set()
+                with pytest.raises(asyncio.CancelledError):
+                    await task
+                await finished.wait()
+        neutral = FRAMES["r1"][0]
+        assert neutral not in frames(device)[:index]
+        assert frames(device)[index:] == [neutral] * 11
+        assert outcomes == [Delivery.PARTIAL if index < 14 else Delivery.SENT]
+        mock_establish_connection.assert_awaited_once()
+    finally:
+        finish_reply.set()
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(("arm_frames", "neutral_frames"), [(1, 12), (2, 11)])
+async def test_froli_scheduler_shutdown_between_save_frames_reports_partial(
+    hass, monkeypatch, mock_coordinator_connected, mock_establish_connection,
+    arm_frames, neutral_frames,
+):
+    entry = MockConfigEntry(domain=const.DOMAIN, data=selection())
+    entry.add_to_hass(hass)
+    device = receiver("r1")
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = device.client
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    pacing = asyncio.Event()
+    outcomes = []
+
+    async def save(context):
+        wait_for_cancel = context.cancel_event.wait
+
+        async def wait_between_frames():
+            if len(frames(device)) == arm_frames:
+                pacing.set()
+            return await wait_for_cancel()
+
+        monkeypatch.setattr(context.cancel_event, "wait", wait_between_frames)
+        with delivered(outcomes.append):
+            await controller.program_memory_confirmed(1)
+
+    try:
+        assert await coordinator.async_connect()
+        controller = coordinator.controller
+        assert isinstance(controller, LegacyRemoteController)
+        scheduler = coordinator.command_scheduler
+        with virtual_clock():
+            task = asyncio.create_task(scheduler.execute(CommandIntent(save)))
+            await pacing.wait()
+            await scheduler.async_shutdown()
+            await task
+        assert outcomes == [Delivery.PARTIAL]
+        assert frames(device) == ["040200010000"] * arm_frames + [FRAMES["r1"][0]] * neutral_frames
+        mock_establish_connection.assert_awaited_once()
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(("raw", "old", "new"), [
+    ("e5fe060002000014", 0x200, 0x20200),
+    ("e5fe070400000011", 0x04020200, 0x20200),
+    ("e5fe081000000004", 0x200, 0x10000200),
+    ("e5fe090000020011", 0x20200, 0x20000),
+    ("e5fe0600020fff06", 0, 0x20000),
+    ("e7fe0800001000000002", 0x200, 0x200),
+    ("e9fe0b1402000010020000e5", 0x08080200, 0x10020200),
+    ("eafe0b01000202000002020003", 0x04000000, 0x20000),
+])
+def test_froli_feedback_vectors_apply_to_either_outgoing_revision(raw, old, new):
+    for revision in (False, True):
+        assert codec.legacy_handset_feedback(
+            bytes.fromhex(raw), old, froli=True, revision_one=revision,
+        ) == (new, None)
+
+
+@pytest.mark.parametrize(("q0", "q1", "old", "new", "status"), [
+    ("e3fe060030e8", "02060030", 17, 49, None),
+    ("e3fe070030e7", "02070030", 51, 3, None),
+    ("e3fe080030e6", "02080030", 17, 33, None),
+    ("e7fe08000000000030e2", "0608000000000030", 17, 17, None),
+    ("e3fe090030e5", "02090030", 51, 3, None),
+    ("e3fe0a0030e4", "020a0030", 51, 51, None),
+    ("e5fe0b00330013cb", "040b00330013", 32768, 19, None),
+    ("e6fe0b00330013a525", "050b00330013a5", 32768, 19, 165),
+])
+def test_roewa_feedback_vectors_use_revision_specific_offsets(q0, q1, old, new, status):
+    for revision, raw in ((False, q0), (True, q1)):
+        assert codec.legacy_handset_feedback(
+            bytes.fromhex(raw), old, froli=False, revision_one=revision,
+        ) == (new, status)
+
+
+async def test_froli_memory_and_light_through_home_assistant(
+    hass, enable_custom_integrations, mock_coordinator_connected, mock_establish_connection,
+):
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, unique_id=ADDRESS,
+        data={**selection(), const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS},
+    )
+    entry.add_to_hass(hass)
+    device = receiver("r0")
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = device.client
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entities = {
+        entity.unique_id.removeprefix(f"{ADDRESS}_"): entity
+        for entity in er.async_get(hass).entities.values()
+        if entity.config_entry_id == entry.entry_id
+    }
+    assert "preset_memory_4" not in entities
+    light = entities["toggle_light"]
+    save = entities["program_memory_3"]
+    save_state = hass.states.get(save.entity_id)
+    assert save_state and save_state.attributes["requires_confirmation"] is True
+    targets = {"device_id": save.device_id, "preset": 3}
+    with virtual_clock():
+        device.calls.clear()
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call("button", "press", {"entity_id": save.entity_id}, blocking=True)
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(const.DOMAIN, "save_preset", targets, blocking=True)
+        assert frames(device) == []
+        save_frames = ["e5fe160001000005"] * 9 + ["e5fe1600004000c6"] * 5
+        await hass.services.async_call(
+            const.DOMAIN, "press_confirmed",
+            {"entity_id": save.entity_id, "confirmed": True}, blocking=True,
+        )
+        assert frames(device) == save_frames
+        device.calls.clear()
+        await hass.services.async_call(
+            const.DOMAIN, "save_preset", {**targets, "confirmed": True}, blocking=True,
+        )
+        assert frames(device) == save_frames
+        device.calls.clear()
+        await hass.services.async_call(const.DOMAIN, "goto_preset", targets, blocking=True)
+        assert frames(device) == ["e5fe1600004000c6"] * 12 + [FRAMES["r0"][0]] * 11
+        device.calls.clear()
+        await hass.services.async_call("button", "press", {"entity_id": light.entity_id}, blocking=True)
+        assert frames(device) == ["e5fe160002000004"] + [FRAMES["r0"][0]] * 12
 
 
 @pytest.mark.parametrize("issue", ["address", "confirmation", "layout", "proxy", "duplicate", "parent", "notify", "aux"])
@@ -218,6 +492,7 @@ async def test_aux_is_legacy_roewa_only_and_callbacks_expire_on_link_replacement
         if bed == ROEWA:
             first.callbacks[app.AUX_NOTIFY](first.chars[app.AUX_NOTIFY], bytearray.fromhex("0103d8"))
             assert controller.protocol_diagnostics["aux"] == "0103d8"
+            assert controller.protocol_diagnostics["auxiliary_range"] == -40
         coordinator.client = second.client
         coordinator.connection_generation += 1
         await controller.async_on_connect(session(coordinator, second.client))

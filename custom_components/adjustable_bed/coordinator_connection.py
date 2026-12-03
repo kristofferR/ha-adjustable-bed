@@ -796,7 +796,8 @@ class CoordinatorConnectionMixin:
             self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
-                BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
+                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA,
+                BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
             )
         )

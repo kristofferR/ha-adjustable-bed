@@ -12,11 +12,13 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from aioesphomeapi.model import BluetoothProxyFeature
 from bleak import BleakScanner
 from bleak.backends.bluezdbus import defs
 from bleak.backends.bluezdbus.manager import BlueZManager
 from bleak.backends.bluezdbus.scanner import BleakScannerBlueZDBus
 from bleak.exc import BleakError
+from bleak_esphome.backend.client import ESPHomeClient
 from dbus_fast import Message, MessageType, Variant
 from habluetooth import BaseHaRemoteScanner, BluetoothManager, BluetoothScanningMode, HaScanner
 from habluetooth.central_manager import CentralBluetoothManager
@@ -454,9 +456,16 @@ async def test_runtime_reconnect_requires_a_fresh_raw_packet(
     connect = _mock_connection(hass, [first, clients[0], second, clients[1]] if refresh_proxy else clients)
     monkeypatch.setattr(coordinator_connection, "establish_connection", connect)
     monkeypatch.setattr(coordinator_connection, "close_stale_connections_by_address", AsyncMock())
-    if refresh_proxy:
-        monkeypatch.setattr(coordinator_connection, "client_uses_esphome_proxy", lambda _client: True)
-        monkeypatch.setattr(coordinator_connection, "async_clear_proxy_gatt_cache", AsyncMock(return_value=True))
+    if not use_local:
+        flags = (
+            BluetoothProxyFeature.REMOTE_CACHING | BluetoothProxyFeature.CACHE_CLEARING
+            if refresh_proxy else 0
+        )
+        for proxy_client in (*clients, first, second):
+            if proxy_client is not None:
+                proxy_client._backend = Mock(spec=ESPHomeClient)
+                proxy_client._backend._feature_flags = int(flags)
+                proxy_client.clear_cache = AsyncMock(return_value=True)
     attempts_per_session = 2 if refresh_proxy else 1
     coordinator = AdjustableBedCoordinator(hass, entry)
     try:
@@ -488,8 +497,13 @@ async def test_runtime_reconnect_requires_a_fresh_raw_packet(
                 clients[1].start_notify.assert_not_awaited()
                 clients[1].write_gatt_char.assert_not_awaited()
         assert connect.await_count == 2 * attempts_per_session
+        assert all(call.kwargs["use_services_cache"] is False for call in connect.await_args_list)
+        if not use_local:
+            for client in clients:
+                client.clear_cache.assert_not_awaited()
         if first is not None and second is not None:
             for previous in (first, second):
+                previous.clear_cache.assert_awaited_once()
                 previous.disconnect.assert_awaited_once()
                 previous.start_notify.assert_not_awaited()
     finally:
