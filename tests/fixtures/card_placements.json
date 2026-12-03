@@ -3832,6 +3832,9 @@
  "button:truemotion_version": {
   "card_section": "utility"
  },
+ "button:tsi_rfp_status_refresh": {
+  "card_section": "utility"
+ },
  "button:tss_refresh": {
   "card_section": "utility"
  },
