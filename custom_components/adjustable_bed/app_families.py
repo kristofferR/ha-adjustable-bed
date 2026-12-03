@@ -66,6 +66,7 @@ from .const import (
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_FFE,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_REMACRO,
@@ -896,6 +897,9 @@ OKIN_FAMILY: Final = AppFamily(
             BED_TYPE_OKIN_RF_ECO_BT,
             data={CONF_STAIRCASE_LAYOUT_CONFIRMED: True, CONF_MOTOR_COUNT: 1},
             label="No app: single-actuator staircase, RF ECO BT (requires pairing)",
+        ),
+        BED_TYPE_OKIN_REMOTE_BTS: Answer(
+            BED_TYPE_OKIN_REMOTE_BTS, label="OKIN smart remote 2.1 app (DewertOkin)", member=False,
         ),
     },
     routes=frozenset({BED_TYPE_OKIN_UUID, BED_TYPE_OKIN_DOT, BED_TYPE_OKIN_RF_ECO_BT}),

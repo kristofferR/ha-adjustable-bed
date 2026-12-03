@@ -47,6 +47,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_LOGICDATA_APP,
     BED_TYPE_MOTION_BED,
     BED_TYPE_OCTO,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RICHMAT,
     BED_TYPE_RIZE_AVIADA,
@@ -74,6 +75,7 @@ from custom_components.adjustable_bed.const import (
     CONF_MOTOR_COUNT,
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
     CONF_OKIN_GATEWAY_RECEIVER,
+    CONF_OKIN_REMOTE_BTS_RECEIVER,
     CONF_PAIR_CHILDREN,
     CONF_PAIR_ID,
     CONF_PAIR_MEMBER_ADDRESSES,
@@ -4654,6 +4656,9 @@ class TestOfflineSafeBedTypes:
                 )
             elif bed_type == BED_TYPE_RIZE_AVIADA:
                 child[CONF_RIZE_AVIADA_RECEIVER] = child[CONF_ADDRESS]
+            elif bed_type == BED_TYPE_OKIN_REMOTE_BTS:
+                child[CONF_PROTOCOL_VARIANT] = "bedding-all"
+                child[CONF_OKIN_REMOTE_BTS_RECEIVER] = child[CONF_ADDRESS]
             elif bed_type in OKIN_GATEWAY_APP_TYPES:
                 from custom_components.adjustable_bed.profiles.okin_gateway_apps import (
                     PROFILES,

@@ -1835,6 +1835,8 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type, layout_id="ifit",
             entry_data={const.IFLEX_RECEIVER_KEYS[bed_type]: FakeClient.address},
         )
+    if bed_type == const.BED_TYPE_OKIN_REMOTE_BTS:
+        return okin_smart_remote_scenario(bed_type, "bedding-all", "compact_css")
     if bed_type in const.OKIN_GATEWAY_APP_TYPES:
         from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES
 
@@ -3365,6 +3367,19 @@ def mh_app_scenarios() -> list[Scenario]:
     return routes
 
 
+def okin_smart_remote_scenario(sid: str, item: str, route: str) -> Scenario:
+    from custom_components.adjustable_bed.const import (
+        BED_TYPE_OKIN_REMOTE_BTS,
+        CONF_OKIN_REMOTE_BTS_RECEIVER,
+    )
+
+    return Scenario(
+        id=sid, bed_type=BED_TYPE_OKIN_REMOTE_BTS, protocol_variant=item,
+        layout_id=f"okin_remote_bts:{route}",
+        entry_data={CONF_OKIN_REMOTE_BTS_RECEIVER: FakeClient.address},
+    )
+
+
 def okin_gateway_scenario(bed_type: str, layout: str, sid: str) -> Scenario:
     from custom_components.adjustable_bed.const import CONF_OKIN_GATEWAY_RECEIVER
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import receiver_confirmation
@@ -3438,6 +3453,10 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.extend((
+        okin_smart_remote_scenario("okin_remote_bts:legacy", "bedding-all", "legacy"),
+        okin_smart_remote_scenario("okin_remote_bts:seating", "84582", "compact_css"),
+    ))
     scenarios.extend(
         Scenario(
             id=f"dr_oz:{route}", bed_type=BED_TYPE_MALOUF_APP,
@@ -4103,6 +4122,13 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             coordinator.connection_generation += 1
             await controller.async_on_connect(SimpleNamespace(
                 client=controller.client, address=coordinator.address, is_current=lambda: True,
+            ))
+            return
+        if controller._coordinator.bed_type == "okin_remote_bts":
+            client = controller.client
+            await controller.async_on_connect(SimpleNamespace(
+                client=client, is_current=lambda: client.is_connected,
+                address=client.address, store_device_info=lambda *_: None,
             ))
             return
         if controller._coordinator.bed_type == "moteck_tba5":

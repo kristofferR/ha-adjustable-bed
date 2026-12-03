@@ -28,6 +28,7 @@ from custom_components.adjustable_bed.profiles import (
     mattresspoint,
     minamoto,
     okin_gateway_apps,
+    okin_remote_bts,
     rize_home,
     shuda,
     simmons_blue,
@@ -1339,12 +1340,66 @@ def render_harlequin_timing() -> str:
     ]))
 
 
+
+def render_okin_smart_remote() -> str:
+    from collections import defaultdict
+
+    p = okin_remote_bts
+    layouts = defaultdict(list)
+    for item, layout in p.LAYOUTS.items():
+        layouts[layout].append(item)
+
+    def features(layout: okin_remote_bts.Layout) -> str:
+        names = [label for field, label in (
+            ("combined", "combined movement"), ("flat", "flat"), ("save", "save key"),
+            ("massage", "massage"), ("light", "light"), ("sync", "sync"),
+            ("outlet", "outlet"), ("lock", "lock"),
+        ) if getattr(layout, field)]
+        if layout.slots:
+            names.append(f"{layout.slots} memory {'slot' if layout.slots == 1 else 'slots'}")
+        return ", ".join(names)
+
+    # The seating labels share the two auxiliary motor words.
+    directions = [
+        (f"{axis} {direction}", mask)
+        for axis, pair in p.MOTORS.items() if axis not in ("neck", "rise")
+        for direction, mask in zip(("up", "down"), pair, strict=True)
+    ]
+    actions = (
+        *directions, *p.PRESETS.items(), ("Save memory", p.SAVE_MEMORY),
+        *p.MASSAGE.items(), *p.ACCESSORIES.items(), ("Neutral", 0),
+    )
+    return _block(
+        _table(("Role", "Service", "Characteristic"), (
+            ("Key write", okin_codec.SERVICE_UUID, okin_codec.WRITE_UUID),
+            ("LED notifications", okin_codec.SERVICE_UUID, okin_codec.STATUS_UUID),
+            ("Compact format marker", okin_codec.SERVICE_UUID, okin_codec.REVISION_SELECTOR_UUID),
+            ("CSS notifications", p.CSS_SERVICE, okin_codec.SETTINGS_NOTIFY_UUID),
+            (f"CSS startup {_hex(okin_codec.SETTINGS_INIT)} and CSS rename", p.CSS_SERVICE, okin_codec.SETTINGS_WRITE_UUID),
+            ("Plain-name write", p.NAME_SERVICE, p.NAME_WRITE),
+        )),
+        _table(("Control", "Legacy", "Compact"), (
+            (label.replace("_", " ").capitalize(), _hex(okin_codec.gateway_frame(mask)), _hex(okin_codec.frame(mask)))
+            for label, mask in actions
+        )),
+        _table(("Handset items", "Motors", "Other controls"), (
+            (", ".join(items), ", ".join(layout.axes), features(layout))
+            for layout, items in layouts.items()
+        )),
+        _table(("Operation", "Timing"), (
+            ("Held key", f"Immediate change and first refresh, then every {p.REFRESH_MS} ms"),
+            ("Release", f"Immediate zero, then {p.RELEASE_TICKS} zero ticks ({p.RELEASE_TICKS + 1} before the first refresh)"),
+        )),
+    )
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "dandy-home-controls", render_dandy_home),
     (GUIDE, "calma-controls", render_calma),
     (GUIDE, "hastens-controls", render_hastens),
     (GUIDE, "hilding-anders-controls", render_hilding_anders),
     (GUIDE, "swissflex-controls", render_swissflex),
+    (GUIDE, "okin-smart-remote-controls", render_okin_smart_remote),
     (GUIDE, "rummel-remote-controls", render_rummel_remote),
     (GUIDE, "froli-remote-controls", lambda: render_legacy_remote("froli_remote")),
     (GUIDE, "roewa-legacy-controls", lambda: render_legacy_remote("roewa_legacy")),

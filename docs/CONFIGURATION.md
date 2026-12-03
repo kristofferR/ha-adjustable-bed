@@ -444,6 +444,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Okin receiver (13 and 15 series) | `okin_ffe` | 7 | 150 ms |
 | Okin receiver (older ORE remotes) | `okin_ore` | 1 | 300 ms |
 | Okin receiver (Sealy Posturematic and DewertOkin Star beds) | `okin_cb35` | 3 | 300 ms |
+| OKIN smart remote 2.1 app (DewertOkin) | `okin_remote_bts` | 1 | 90 ms |
 | Power Bob Ultra app (iFlex) | `power_bob_ultra` | 3 | 200 ms |
 | Progressive Sleep (Drift A80) | `progressive_sleep` | 4 | 200 ms |
 | Resident Adjustable Base app | `resident` | 4 | 300 ms |
