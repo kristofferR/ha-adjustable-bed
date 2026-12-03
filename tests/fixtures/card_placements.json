@@ -20,6 +20,9 @@
  "binary_sensor:adjustamattress_demonstration": {
   "card_section": "utility"
  },
+ "binary_sensor:aminach_control_light_available": {
+  "card_section": "hidden"
+ },
  "binary_sensor:bed_presence": {
   "card_section": "utility"
  },

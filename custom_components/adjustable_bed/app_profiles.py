@@ -31,6 +31,7 @@ from .const import (
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_BASIC,
+    BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
@@ -247,6 +248,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "smartbed": SideProfile("SmartBed", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "aminach": SideProfile("AMINACH Platinum"),
     BED_TYPE_AMINACH_BASIC: SideProfile("AMINACH Basic"),
+    BED_TYPE_AMINACH_CONTROL: SideProfile("Aminach Control (SJRN)"),
     BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5"),
     "ifit": SideProfile("iFit"),
     BED_TYPE_RIZE_AVIADA: SideProfile(

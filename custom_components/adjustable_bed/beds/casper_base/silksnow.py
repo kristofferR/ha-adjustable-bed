@@ -611,15 +611,31 @@ class SilkSnowController(CasperBaseController):
     def alarm_capability(self) -> AlarmCapability | None:
         if self.command_side in ("left", "right"):
             return None
-        # G1 leaves wake-position list selection unproved. Cancellation is proven independently.
+        actions = tuple(PROFILES[self.model].alarm_actions)
         return AlarmCapability(
-            weekdays=self.product[10], slots=7 if self.product[10] else 1, live_check=True
+            wake_actions=actions,
+            requires_wake_action=bool(actions),
+            weekdays=self.product[10],
+            slots=7 if self.product[10] else 1,
+            live_check=True,
         )
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         self._global_control()
-        if alarm.enabled:
+        if not alarm.enabled:
+            return
+        actions = PROFILES[self.model].alarm_actions
+        if not actions:
             raise invalid("silksnow_alarm_selection")
+        if alarm.wake_action not in actions:
+            raise invalid(
+                "alarm_wake_action_not_supported",
+                device_name=self._coordinator.name,
+                wake_action=alarm.wake_action,
+                wake_actions=", ".join(actions),
+            )
+        if self.product[10] and not alarm.slot_provided:
+            raise invalid("silksnow_alarm_slot")
 
     async def check_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)
@@ -631,11 +647,16 @@ class SilkSnowController(CasperBaseController):
         # Repeat preflight on the dispatch link, including after a sequential reconnect.
         await self.check_alarm(alarm)
         with self._transaction():
-            packets = (
-                (codec.record(5, 2, 1, (alarm.slot,)),)
-                if self.product[10]
-                else codec.countdown(0, 0)
-            )
+            mode = PROFILES[self.model].alarm_actions[alarm.wake_action] if alarm.enabled else 0
+            if self.product[10]:
+                if alarm.enabled:
+                    mask = 1 | sum(1 << (7 - day) for day in alarm.weekdays)
+                    packets = (codec.record(5, 1, 1, (alarm.slot, 0, alarm.hour, alarm.minute, mode, mask)),)
+                else:
+                    packets = (codec.record(5, 2, 1, (alarm.slot,)),)
+            else:
+                minutes = alarm.minutes_until(dt_util.now()) if alarm.enabled else 0
+                packets = codec.countdown(minutes, mode)
             for packet in packets:
                 await self._send(packet)
 

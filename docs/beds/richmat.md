@@ -18,6 +18,7 @@ Brands using Richmat actuators:
 - [Purely Sleep NXPS200 / PS200](#purely-sleep)
 - [Atlas Lift (Cama Lift)](#atlas-lift)
 - [Comfort Bed](#comfort-bed)
+- [Aminach Control SJRN](#aminach-control)
 - L&P Adjustable Base (Leggett & Platt), including MlRM bases and the legacy
   app's [122 remote layouts](#lp-legacy-app)
 - [Sven & Son Classic (200S), Harmony (300S), Bliss (400S) and Platinum (500S)](#sven--son)
@@ -88,6 +89,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | Partial | [MUUEGM](https://play.google.com/store/apps/details?id=com.richmat.muuegm) 1.0.2 | `com.richmat.muuegm` | [MUUEGM](#muuegm) |
 | Partial | Likimio 1.0.2 (10201) | `com.richmat.likomio` | [Likimio](#likimio) |
 | ✅ | [Jerome's Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.jeromesadjustablebase) 1.0.3 | `com.richmat.jeromesadjustablebase` | [Jerome's Adjustable Base](#jeromes-adjustable-base) |
+| Partial | [Aminach Control](https://play.google.com/store/apps/details?id=com.richmat.aminachcontrol) 1.0.1 | `com.richmat.aminachcontrol` | [Aminach Control](#aminach-control) |
 | ✅ | [Jerome's power base](https://play.google.com/store/apps/details?id=com.richmat.jerome2) 1.0.9 | `com.richmat.jerome2` | [Jerome's power base](#jeromes-power-base) |
 | ✅ | [Power Bob Base](https://play.google.com/store/apps/details?id=com.richmat.bobpowerbase) 1.0.9 (10900) | `com.richmat.bobpowerbase` | [Power Bob Base](#power-bob-base) |
 | ✅ | [BedSmart / X-Series](https://play.google.com/store/apps/details?id=com.richmat.bedsmart) 1.0.7 (8) | `com.richmat.bedsmart` | [BedSmart / X-Series](#bedsmart--x-series) |
@@ -19786,6 +19788,8 @@ White timers retain half-minute precision; RGB timers use whole minutes.
 | List repeating alarms | `6E 08 20 05 01 00 00 9C` |
 | Delete alarm 1 | `6E 08 20 05 02 01 01 9F` |
 | Local calendar example | `6E 0D 20 08 03 01 38 0B 1B 08 1E 0F 3A` |
+| Set legacy alarm to zero gravity in 300 minutes, low then high | `6E 05 2C 00 9F`; `6E 06 01 45 BA` |
+| Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday | `6E 0D 20 05 01 01 01 00 07 1E 45 83 90` |
 <!-- /generated -->
 
 #### Timing
@@ -19815,15 +19819,18 @@ created. Reports and permissions are cleared on disconnect.
 
 #### Services
 
-Use **Set alarm** with `enabled: false` to cancel a legacy countdown or delete
-one of the seven repeating slots on a product with repeating alarms. Both
-require a fresh alarm-availability report. **Refresh alarms** requests the
-repeating list; **Sync clock** writes local time on repeating-clock products.
-Light settings and alarms apply to the whole receiver; target the parent bed,
-not a one-address child side.
-Creating alarms is unavailable: the legacy stored-action map and the exact
-normal-versus-split wake-position selector still need verification. Set new
-alarms in the app until those routes can be enabled without guessing.
+Use **Set alarm** with a local time and a wake position from the selected
+product's alarm list. CORE, ENHANCED and PREMIER have empty alarm lists and
+offer cancellation only. Other products with an alarm list support a single
+countdown or, when the repeating clock is available, seven alarm slots. On
+repeating products, choose a slot from 1 to 7 to create or replace an alarm.
+Leave weekdays empty for a single occurrence.
+
+Use `enabled: false` to cancel the countdown or delete a repeating slot.
+Setting or cancelling an alarm requires a fresh alarm-availability report.
+**Refresh alarms** requests the repeating list. **Sync clock** writes local
+time on repeating-clock products. For light settings and alarms, target the
+whole receiver using the parent bed when it has child sides.
 
 Wi-Fi setup, network administration, cloud/accounts, updates, audio, unrelated
 mattress and sleep companions are outside this integration's bed controls.
@@ -20882,6 +20889,70 @@ retain each side's selected model; there is no single-address side selector.
 
 Based on AW MOTION 1.0.1. Physical effects and service availability need user
 validation after release.
+
+### Aminach Control
+
+**App:** Aminach Control 1.0.1 (`com.richmat.aminachcontrol`)
+
+**Status:** Not yet tested on hardware.
+
+#### Setup
+
+Select the receiver you use with the Aminach Control app and choose **Aminach
+Control (SJRN)**. Setup checks for one complete supported service, including
+the expected write characteristic and a notification characteristic. A Bluetooth
+name match only helps find the app choice. The AMINACH Basic and Platinum apps
+have [their own profiles](aminach.md).
+
+If an ESPHome proxy caches GATT services, Home Assistant refreshes that table
+before accepting the route.
+
+#### Controls
+
+Move the head up or down, send the bed to Flat, or toggle the bed lamp. The app
+profile has one motor. It has no stored positions, position feedback or separate
+on and off commands for the lamp.
+
+<!-- generated:aminach-control -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Services | Command frames | Movement refresh |
+|---|---|---|
+| n1, w1, w2, w3, w4, w5 | Nordic singleton or WiLinke 6E | 100 ms |
+
+| Command | Nordic | WiLinke |
+|---|---|---|
+| Head up | `24` | `6E 01 00 24 93` |
+| Head down | `25` | `6E 01 00 25 94` |
+| Flat | `31` | `6E 01 00 31 A0` |
+| Toggle bed light | `3C` | `6E 01 00 3C AB` |
+| STOP | `6E` | `6E 01 00 6E DD` |
+
+| Startup write | Scheduled (ms) | Nordic | WiLinke |
+|---|---|---|---|
+| Exit limit | 0 | `00` | `6E 02 01 00 71` |
+| Check clock capability | 50 | `01` | `6E 08 01 01 78` |
+| Check light capability | 100 | `01` | `6E 0A 00 01 79` |
+<!-- /generated -->
+
+#### Session and release
+
+One service owns the framing, writer and notification stream. The writer must
+advertise `write`. When it also advertises `write-without-response`, writes use
+that mode. Subscription uses the first characteristic with `notify` on that
+service. After subscribing, the controller sends the startup commands in table
+order. Clock and lamp capability replies are available in diagnostics.
+The optional **Bed light available** diagnostic sensor reports an affirmative
+lamp capability reply. It returns to unknown after the connection ends.
+
+The first movement goes out after one refresh interval. Ending the gesture
+earlier sends nothing. After a tick, pointer release, pointer cancellation and
+normal hold expiry queue one STOP behind the movement already admitted for
+that gesture. A finite hold ends at its requested duration, including a
+partial final interval. A Home Assistant STOP or replacement cancels pending
+movement and lets the in-flight write settle.
+Flat and the lamp each send one command. Work from a disconnected session
+cannot move to its replacement connection.
 
 ### My Side
 
