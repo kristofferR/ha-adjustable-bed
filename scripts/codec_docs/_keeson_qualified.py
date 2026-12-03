@@ -6,6 +6,7 @@ from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.codec import keeson as codec
 from custom_components.adjustable_bed.const import (
     KEESON_BASE_NOTIFY_CHAR_UUID,
+    KEESON_BASE_SERVICE_UUID,
     KEESON_BASE_WRITE_CHAR_UUID,
 )
 from custom_components.adjustable_bed.profiles import (
@@ -16,6 +17,7 @@ from custom_components.adjustable_bed.profiles import (
     sherwood,
     smartrest,
     soflier,
+    tempur_china,
 )
 from scripts.codec_docs._common import _block, _hex, _table
 
@@ -61,6 +63,37 @@ def render_gardaflex() -> str:
         [(label, word) for word, label in gardaflex.PRESETS.values()]
         + [("All massage on", gardaflex.ALL_MASSAGE_ON)],
         datetime(2026, 12, 2, 13, 14, 15),
+    )
+
+
+def render_tempur_china() -> str:
+    app = tempur_china
+    controls = [
+        *((key.replace("_", " ").capitalize(), word) for key, word in app.MOVES.items()),
+        *((label, word) for word, label in app.PRESETS.values()),
+        ("Memory 1", app.MEMORY),
+        *((label, word) for word, label in app.MASSAGE_BUTTONS.values()),
+        ("Under-bed light", app.LIGHT),
+    ]
+    return _block(
+        _table(
+            ("Role", "Service", "Characteristic"),
+            [("Write", f"`{KEESON_BASE_SERVICE_UUID}`", f"`{KEESON_BASE_WRITE_CHAR_UUID}`")],
+        ),
+        _table(
+            ("Control", "Word", "Frame"),
+            [(label, f"`0x{word:08X}`", _hex(codec.frame(word))) for label, word in controls]
+            + [("Directional release", "", _hex(app.release_frame()))],
+        ),
+        _table(
+            ("Clock and timing", "Value"),
+            [
+                ("Clock at 2026-12-02 07:10:25 local time", _hex(codec.clock(datetime(2026, 12, 2, 7, 10, 25)))),
+                ("Direction refresh interval", f"{keeson_qualified.REFRESH_MS} ms"),
+                ("Home Assistant tap", f"{keeson_qualified.TAP_MS} ms"),
+                ("Hold ceiling", f"{app.EXECUTION.hold_ceiling_ms} ms"),
+            ],
+        ),
     )
 
 
@@ -207,6 +240,7 @@ def render_sherwood() -> str:
 BLOCKS = [
     ("docs/beds/keeson.md", "keeson-soflier", render_soflier),
     ("docs/beds/keeson.md", "keeson-gardaflex", render_gardaflex),
+    ("docs/beds/keeson.md", "keeson-tempur-china", render_tempur_china),
     ("docs/beds/keeson.md", "keeson-hugel", render_hugel),
     ("docs/beds/keeson.md", "keeson-luffabenzpro3", render_luffabenzpro3),
     ("docs/beds/keeson.md", "keeson-smartrest", render_smartrest),

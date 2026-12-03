@@ -289,6 +289,39 @@ def parse_receipt(data: bytes) -> int | None:
     return int.from_bytes(data[2:6], "big")
 
 
+def parse_bicoflex_feedback(
+    data: bytes, mask: int, *, plain: bool,
+) -> tuple[int, int | None] | None:
+    """Update the BicoFlex key indicators and decode an optional status byte."""
+    if len(data) < 4:
+        return None
+    size, opcode, offset = (data[0], data[1], 2) if plain else ((data[0] & 0x0F) - 1, data[2], 3)
+    end = offset + size
+    if size < 0 or (plain and size >= 0x80) or end > len(data):
+        return None
+    body = data[offset:end]
+    if opcode == 0x0B:
+        half = size // 2
+        valid = int.from_bytes(body[:half][-8:], "big")
+        active = int.from_bytes(body[half:half * 2][-8:], "big")
+        return valid & active, body[-1] if size % 2 else None
+    value = int.from_bytes(body[-8:], "big")
+    if opcode == 0x06:
+        mask |= value
+    elif opcode in (0x07, 0x09):
+        mask &= ~value
+    elif opcode == 0x08 and size != 6:
+        mask ^= value
+    return mask, None
+
+
+def parse_bicoflex_range(data: bytes) -> int | None:
+    """Decode the auxiliary Range field as the app's signed byte."""
+    if len(data) < 3 or not 1 <= data[0] < 0x80 or data[1] != 0x03:
+        return None
+    return int.from_bytes(data[2:3], "big", signed=True)
+
+
 def parse_masked_feedback(data: bytes) -> int | None:
     """RÖWA's complete status/validity record; header byte zero is unchecked."""
     if len(data) < 10 or data[1] != 0x0B:
