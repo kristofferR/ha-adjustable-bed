@@ -7,7 +7,21 @@
 ## Known Models
 
 Select a receiver that you already operate with TSI RFP 1.0.3 (16). Support
-for specific receiver models still needs hardware verification.
+for specific receiver models still needs hardware verification. The Android app
+checks for these case-sensitive prefixes during scan and QR selection. It
+chooses a screen by searching the saved device name for the same strings.
+
+| App name prefix | Extra preset recalls | Massage controls in the app |
+|---|---|---|
+| `GOOD_BOX` | None | None |
+| `GOOD+_BOX` | M2 and M5 | Head increase/decrease and mode |
+| `BETTER_BOX` | M2, M3 and M5 | Head and foot steps and mode |
+| `BEST_BOX` | M3 and M5, plus a picker for M2, M6, M7 and M8 | Head and foot steps, mode and conditional frequency |
+| `BEST+_BOX` | M3 and M5, plus a picker for M2, M6, M7 and M8 | Head and foot steps, mode and conditional frequency |
+
+All five layouts show head, foot and lumbar directions, Flat, Zero G and
+M4. A, AB and B are the app's logical selectors (`01`, `00` and `02`). Physical
+orientation and the receiver's internal topology need hardware verification.
 
 ## Apps
 
@@ -76,13 +90,23 @@ entry. The controller sends only the eight-byte AB records below.
 
 The app recognizes one status per notification, with tag `20`, `24` or `28`
 and a zero key echo at bytes 4 through 7. The parser requires at least 26 bytes.
-Byte 12 bit 0 is the light indicator interpreted by the Android app. The wire
-format provides no transaction token for matching a status to an outbound CSN.
+Byte 12 carries the light bit (bit 0), routine gate flag (bit 2) and music
+massage flag (bit 6). The app reads three signed, little-endian counter values
+at offsets 20, 22 and 24 and uses their magnitudes. With bit 6 clear, the app
+uses byte 13 for mode and BEST frequency and byte `length - 3` for BEST+
+frequency. The units and physical meaning of these raw observations require
+receiver evidence. The wire format provides no transaction token for matching
+a status to an outbound CSN.
 
 ### STOP and release behavior
 
 The profile sends no motion or STOP frames. Interrupted or failed bursts end
 on the current connection. A write already submitted can still complete.
+In the Android app, holding a direction sends a frame immediately and repeats
+every 100 ms. Releasing the direction ends those submissions. Preset buttons
+use three writes followed by three status queries, while the memory picker
+sends one recall. The app's routine interrupt is a separate command. Physical
+release behavior and preset interruption still need hardware verification.
 
 ### Vectors
 
@@ -127,9 +151,11 @@ timeout does not retry the action.
 The refresh accepts a valid response in the time window opened by its
 submission on the qualified link. The receiver's response has no transaction
 identifier or established maximum latency. Each physical connection therefore
-gets one qualifying query. Follow-up replies update the diagnostic light bit
-only. The integration exposes no light state while the physical behavior
-remains unverified.
+gets one qualifying query. Fresh replies also update raw protocol diagnostics
+for the current connection, including its light bit, flags and counter
+magnitudes. The frequency candidates appear only when the music massage flag
+is clear. Physical light state, massage settings and motor positions remain
+unavailable.
 
 #### Evidence
 

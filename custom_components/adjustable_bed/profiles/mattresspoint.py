@@ -100,6 +100,11 @@ def clock(now: datetime) -> bytes:
     )
 
 
+def massage_timer_bucket(remaining_raw: int) -> int:
+    """Decode the reported timer bucket used by the app."""
+    return (remaining_raw + 599) // 600 if 0 < remaining_raw <= 1800 else 0
+
+
 def alarm(
     *,
     repeat: int,
