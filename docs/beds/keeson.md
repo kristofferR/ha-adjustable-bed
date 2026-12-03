@@ -6554,8 +6554,23 @@ held-key release. The profile has no live mode status or remaining-time display.
 
 #### Notifications
 
-B004 is kept subscribed for session readiness. Position, timer and sleep
-measurements are unavailable in Home Assistant.
+B004 stays subscribed for session readiness. Diagnostics count indications
+that match the app's timer or live telemetry JSON shapes after subscription
+on the current connection. Each indication is decoded as one UTF-8 JSON
+object. The telemetry shape requires explicit `si`, `lb`, `hr` and `br`
+integers, with `si` equal to 0 or 1. The timer shape requires an integer
+`timer` and one of the three exact `0x`-prefixed mode keys. Counts reset with
+each connection and contain no readings or bed ID.
+
+Support bundles for a configured Ergo Wellness address retain only exact timer
+replies from B004. Other indications and characteristic readbacks are masked.
+The same policy applies if you enter that configured address directly. For a
+new receiver, set it up as Ergo Wellness before collecting a support bundle.
+
+Timer status, sleep readings, motor positions and side controls remain
+unavailable. The app uses the telemetry side to place readings on its display.
+Physical layout, actuator targeting and timer reply correlation require
+receiver evidence.
 
 #### Evidence
 
