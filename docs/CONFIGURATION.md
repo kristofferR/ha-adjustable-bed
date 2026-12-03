@@ -408,6 +408,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Ergo Wellness app | `ergo_wellness` | 5 | 200 ms |
 | eShine app (E2000 to E5000) | `eshine_okin` | 10 | 300 ms |
 | Flexispot app | `flexispot` | 5 | 200 ms |
+| Froli remote 1.0 (DewertOkin) | `froli_remote` | 1 | 90 ms |
 | FSM Relax app | `fsm_relax` | 10 | 60 ms |
 | Gardaflex app | `gardaflex` | 1 | 100 ms |
 | GhostBed app | `ghostbed` | 5 | 200 ms |
@@ -448,6 +449,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Rize Home app | `rize_home` | 3 | 200 ms |
 | rummel remote | `rummel_remote` | 4 | 90 ms |
 | RÖWA Fernbedienung | `roewa` | 10 | 80 ms |
+| RÖWA remote 1.0 (legacy) | `roewa_legacy` | 1 | 90 ms |
 | Sherwood Bedding app | `sherwood` | 1 | 100 ms |
 | Shuda app | `shuda` | 5 | 200 ms |
 | SIMMONS app | `simmons` | 4 | 300 ms |

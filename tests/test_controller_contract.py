@@ -250,6 +250,17 @@ async def _create_controller_for_bed_type(
         })
     if bed_type == const.BED_TYPE_RIZE_AVIADA:
         coordinator.entry.data[const.CONF_RIZE_AVIADA_RECEIVER] = coordinator.address
+    if bed_type in const.OKIN_LEGACY_REMOTE_BED_TYPES:
+        from custom_components.adjustable_bed.profiles.okin_legacy_remotes import PROFILES
+
+        profile = PROFILES[bed_type]
+        variant = variant or next(iter(profile.layouts))
+        coordinator.entry.data.update({
+            "address": coordinator.address,
+            const.CONF_BED_TYPE: bed_type,
+            const.CONF_PROTOCOL_VARIANT: variant,
+            profile.receiver_key: coordinator.address,
+        })
     if bed_type in const.IFLEX_RECEIVER_KEYS:
         coordinator.entry.data[const.IFLEX_RECEIVER_KEYS[bed_type]] = coordinator.address
     if bed_type in const.OKIN_GATEWAY_APP_TYPES:

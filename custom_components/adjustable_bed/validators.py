@@ -155,6 +155,7 @@ from .profiles.mpe_v2 import MODEL_CHOICES as MPE_V2_MODELS
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okin_gateway_apps import LAYOUT_CHOICES as OKIN_GATEWAY_LAYOUT_CHOICES
+from .profiles.okin_legacy_remotes import PROFILES as OKIN_LEGACY_REMOTE_PROFILES
 from .profiles.okin_nframe import HASTENS_LAYOUTS
 from .profiles.personal_comfort import ROUTES as PERSONAL_COMFORT_ROUTES
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
@@ -217,6 +218,10 @@ MLINE_PROTOCOL_LABELS: Final = {
 VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_HASTENS: dict(HASTENS_LAYOUTS),
     **OKIN_GATEWAY_LAYOUT_CHOICES,
+    **{
+        bed_type: {key: layout.label for key, layout in profile.layouts.items()}
+        for bed_type, profile in OKIN_LEGACY_REMOTE_PROFILES.items()
+    },
     BED_TYPE_EMONS: dict(EMONS_MODELS),
     "flexx_motion": FLEXX_CHOICES,
     "askona": ASKONA_MODELS,
