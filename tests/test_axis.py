@@ -155,6 +155,43 @@ async def test_frozen_notifications_reach_state_or_diagnostics(row):
         assert raw.call_args.args[1].hex(" ") == expected["raw_hex"]
 
 
+async def test_light_on_after_reconnect_uses_current_feedback():
+    controller, coordinator, old_client, state = connected("mancini")
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    old_characteristic, old_callback = old_client.start_notify.await_args.args
+    old_report, current_report = (
+        bytearray.fromhex(row["input_hex"]) for row in FIXTURE["notifications"][:2]
+    )
+    old_callback(old_characteristic, old_report)
+    assert state.get(UNDER_BED_LIGHTS_ON) is True
+    assert state.get(MASSAGE_TIMER_MINUTES) == 10
+
+    old_client.is_connected = False
+    controller.on_disconnect()
+    assert state.get(UNDER_BED_LIGHTS_ON) is None
+    assert state.get(MASSAGE_TIMER_MINUTES) is None
+    _, _, current_client, _ = connected("mancini")
+    coordinator.client = current_client
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    characteristic, callback = current_client.start_notify.await_args.args
+    old_callback(old_characteristic, old_report)
+    assert state.get(UNDER_BED_LIGHTS_ON) is None
+
+    async def report_on_query(_characteristic, frame, *, response):
+        if frame == b"\x00\xb0":
+            callback(characteristic, current_report)
+
+    current_client.write_gatt_char.side_effect = report_on_query
+    with virtual_clock():
+        await controller.lights_on()
+
+    assert state.get(MASSAGE_TIMER_MINUTES) == 20
+    assert state.get(UNDER_BED_LIGHTS_ON) is True
+    assert current_client.write_gatt_char.await_args.args[1] == bytes.fromhex("04 02 00 02 00 00")
+
+
 @pytest.mark.parametrize(
     ("model", "delay", "interval", "poll_delay", "poll_count"),
     [("mancini", 0.01, 0.03, 0.2, 1), ("rio_5", 0.1, 0.2, 0.3, 3), ("rio_6", 0.01, 0.03, 0.2, 3)],

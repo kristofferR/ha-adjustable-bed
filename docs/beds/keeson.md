@@ -57,9 +57,11 @@ Beautyrest bases that use one of the Keeson Bluetooth routes still work.
 
 **DewertOkin/ORE brands** also using FFE5 protocol (31 apps):
 - Simon Li, Cherish Smart, Minghua, Heal Every Night (Simon Li, Heal Every Night and OKIN-Seating have [their own profiles](#simon-li-heal-every-night-and-okin-seating-profiles))
-- Corsicana: Mancini, Rio 5.0 and Rio 6.0
 - ORE: Dynasty, LevaSleep, American Star, Avanti, Comfort Furniture, Hestia Motion, Maxcoil, Power's Bedding, SFM, Ultramatic, Better Living, Koizumi
 - See [DewertOkin](okin-nframe.md#dewertokin) for full list
+
+**Corsicana:** Mancini, Rio 5.0 and Rio 6.0 use Nordic UART through the
+[Axis Adjustable Base profile](#axis-adjustable-base).
 
 ## Apps
 

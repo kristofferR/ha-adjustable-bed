@@ -204,6 +204,11 @@ class AxisController(ProfileExecution[app.Model], BedController):
         self._link = None
         self._subscription = None
         self._timer_seconds = None
+        if self.profile.massage_light:
+            self.forward_controller_state_updates(
+                UNDER_BED_LIGHTS_ON(None),
+                MASSAGE_TIMER_MINUTES(None),
+            )
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
