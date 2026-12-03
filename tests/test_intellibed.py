@@ -13,7 +13,10 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.app_profiles import per_side_profile
-from custom_components.adjustable_bed.beds.intellibed.controller import IntellibedController
+from custom_components.adjustable_bed.beds.intellibed.controller import (
+    LIGHT_COLOR,
+    IntellibedController,
+)
 from custom_components.adjustable_bed.codec import keeson, motomotion
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.detection import detect_bed_type, detect_new_bed
@@ -21,8 +24,10 @@ from custom_components.adjustable_bed.discovery_hints import first_pass
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles.intellibed import PROFILES, uuid
 from custom_components.adjustable_bed.setup_questions import setup_profile_for
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from custom_components.adjustable_bed.validators import is_valid_variant_for_bed_type
 from scripts.wire_snapshot import FakeClock, FakeServices, virtual_time
+from tests.state_helpers import state_writer
 from tests.test_controller_contract import _FactoryCoordinator
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures/intellibed/vectors.json").read_text())
@@ -107,6 +112,53 @@ async def test_every_exposed_control_is_one_frozen_write_on_exact_destination(ro
         not s.combine_sides and not s.invalidates_position for s in bed.controller_button_specs
     )
     assert bed.protocol_diagnostics["raw_status"] is None
+
+
+@pytest.mark.parametrize("option", ("blue", "green", "light_blue", "purple"))
+async def test_hhc_colors_send_each_frozen_component_at_its_offset(option):
+    coordinator, client, bed = make_bed("hhc")
+    state = {}
+    coordinator.handle_controller_state_updates = state_writer(state)
+    await connect(bed)
+    clock = FakeClock()
+    writes = []
+
+    async def record(characteristic, frame, *, response):
+        writes.append((round(clock.elapsed * 1000), frame))
+        assert characteristic is bed._link.write
+        assert response is True
+        assert state[LIGHT_COLOR] is None
+
+    client.write_gatt_char.side_effect = record
+    literals = {v["action"]: bytes.fromhex(v["expected_bytes"]) for v in VECTORS
+                if v["protocol"] == "P2"}
+    with virtual_time(clock):
+        await bed.controller_select_specs[0].select_fn(bed, option)
+    assert writes == [
+        (300, literals["white / light power on"]),
+        *((300 + i * 100, literals[f"{option.replace('_', ' ')} component {i}"])
+          for i in (1, 2, 3)),
+    ]
+    assert state[LIGHT_COLOR] == option
+    assert state[UNDER_BED_LIGHTS_ON] is True
+
+
+async def test_hhc_color_sequence_cannot_cross_subscriptions():
+    coordinator, client, bed = make_bed("hhc")
+    state = {}
+    coordinator.handle_controller_state_updates = state_writer(state)
+    await connect(bed)
+
+    async def replace_subscription(*args, **kwargs):
+        if client.write_gatt_char.await_count == 2:
+            await bed.start_notify()
+
+    client.write_gatt_char.side_effect = replace_subscription
+    with virtual_time(FakeClock()), pytest.raises(BedNotConnectedError):
+        await bed.set_color("blue")
+    assert client.write_gatt_char.await_count == 2
+    assert state[LIGHT_COLOR] is None
+    assert state[UNDER_BED_LIGHTS_ON] is None
 
 
 @pytest.mark.parametrize("route", [None, "auto", "unknown"])

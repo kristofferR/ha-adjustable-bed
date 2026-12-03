@@ -7313,6 +7313,9 @@
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
+      "mattresspoint_alarm_time": {
+        "name": "Bed alarm time"
+      },
       "amada_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
@@ -8663,6 +8666,15 @@
           "white": "White",
           "red": "Red",
           "orange": "Orange"
+        }
+      },
+      "intellibed_hhc_light_color": {
+        "name": "Light color",
+        "state": {
+          "blue": "Blue",
+          "green": "Green",
+          "light_blue": "Light blue",
+          "purple": "Purple"
         }
       },
         "active_sleep_speed": {

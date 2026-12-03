@@ -7512,8 +7512,9 @@ BOX2422 and BOX2442, with Bluetooth platform names starting with `SmartBed`.
 
 Back, legs and combined back/legs movement; BOX2442 also offers head tilt and
 lumbar. Lighting is a toggle. Massage has start, off, zone strength steps,
-wave steps and a timer-cycle button. The alarm can be disabled or queried,
-and the bed clock can be synchronized. No position feedback is available.
+wave steps and a timer-cycle button. The alarm can be disabled or queried for
+its status and scheduled time. The bed clock can be synchronized. No position
+feedback is available.
 
 Preset recall, save and reset controls are unavailable while their model-specific
 gestures remain unresolved. Alarm programming choices, massage level limits and
@@ -7581,9 +7582,11 @@ paired-bed setup. Single-address left/right addressing is unavailable.
 The single-record parser accepts complete `A5 0B 0E` massage and `A5 0C 0E` or
 `ED 80 03` alarm reports. Short matching records are rejected. The app's special
 20-byte `FE 16` chunk buffering does not establish a general fragment protocol.
-Raw remaining-time, mode and zone fields stay in diagnostics, because their
-complete user-facing ranges are not yet established. Alarm enabled status uses
-the reported enable field; newer reports take priority over last-sent intent.
+Diagnostics include the reported massage time, timer bucket, wave and zone
+values. **Refresh alarm** queries the bed for its enabled status and scheduled
+time. The **Bed alarm time** sensor shows a reported enabled alarm in HH:MM.
+Newer reports take priority over last-sent intent. The scheduled time clears
+when the alarm is disabled, the time fields are invalid or the link disconnects.
 
 #### Command Timing
 

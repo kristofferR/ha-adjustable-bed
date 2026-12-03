@@ -5646,6 +5646,9 @@
  "select:innova_control_timer_progress": {
   "card_section": "utility"
  },
+ "select:intellibed_hhc_light_color": {
+  "card_section": "lighting"
+ },
  "select:jerome_adjustable_base_side": {
   "card_section": "motors"
  },
@@ -6595,6 +6598,9 @@
  },
  "sensor:massage_timer_mode": {
   "card_section": "hidden"
+ },
+ "sensor:mattresspoint_alarm_time": {
+  "card_section": "utility"
  },
  "sensor:meise_motion_alarm_time": {
   "card_section": "hidden"
