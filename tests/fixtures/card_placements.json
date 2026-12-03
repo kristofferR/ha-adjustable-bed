@@ -5284,6 +5284,9 @@
  "number:personal_comfort_right_firmness": {
   "card_section": "firmness"
  },
+ "number:power_bob_motion_sensor_timer": {
+  "card_section": "lighting"
+ },
  "number:relax_motion_light_time": {
   "card_section": "utility"
  },

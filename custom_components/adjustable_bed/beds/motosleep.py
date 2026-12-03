@@ -4,25 +4,36 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import TYPE_CHECKING, cast
+from math import floor
+from typing import TYPE_CHECKING, Final, cast
 
-from ..codec.motomotion import ascii_command, binary_command, letter_command
+from ..card import CARD_LIGHTING
+from ..codec.motomotion import TIMER_PREFIX, ascii_command, binary_command, letter_command
 from ..const import MOTOSLEEP_CHAR_UUID
+from ..controller_state import StateKey, StateUpdate
+from ..errors import invalid
 from ..profiles.motosleep import (
+    MOTION_TIMER_DELAY_MS,
+    MOTION_TIMER_MAX_SECONDS,
+    MOTION_TIMER_REGISTER,
+    RGB_REGISTERS,
+    RGB_STEP_MS,
     Command,
     MotoSleepProfile,
     MotoSleepTransport,
     resolve_motosleep_profile,
 )
-from .base import BedController
+from ..state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
+from .base import BedController, require_controller
 from .builder import BuildContext
-from .entity_specs import MotorCommandCallable, MotorControlSpec
+from .entity_specs import ControllerNumberSpec, MotorCommandCallable, MotorControlSpec
 
 if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
+MOTION_TIMER: Final = StateKey[int | None]("power_bob_motion_sensor_timer")
 _FFE1 = "0000ffe1-0000-1000-8000-00805f9b34fb"
 _FFF1 = "0000fff1-0000-1000-8000-00805f9b34fb"
 
@@ -37,7 +48,6 @@ class MotoSleepController(BedController):
         self._device_name = device_name or coordinator.ble_device_name
         self.profile: MotoSleepProfile = resolve_motosleep_profile(self._device_name)
         self._write_with_response = self.profile.write_with_response
-        self._light_rgb = (255, 255, 255)
         _LOGGER.info(
             "MotoSleep local name %r resolved to profile %s",
             self._device_name,
@@ -107,6 +117,20 @@ class MotoSleepController(BedController):
     @property
     def supports_light_toggle_control(self) -> bool:
         return self.profile.light_toggle is not None
+
+    @property
+    def supports_light_level_control(self) -> bool:
+        # Power Bob's brightness is the colour's HSV value: it scales the channels.
+        return self.profile.rgb_light and self.profile.transport is MotoSleepTransport.POWER_BOB_ASCII
+
+    @property
+    def light_level_max(self) -> int:
+        return 255
+
+    @property
+    def exposes_light_toggle_beside_light(self) -> bool:
+        # Power Bob shows its remote light button beside the Settings RGB page.
+        return self.profile.transport is MotoSleepTransport.POWER_BOB_ASCII
 
     @property
     def supported_color_mode(self) -> str | None:
@@ -385,13 +409,13 @@ class MotoSleepController(BedController):
 
     async def lights_on(self) -> None:
         if self.profile.rgb_light:
-            await self.set_light_color(self._light_rgb)
+            await self.set_light_color(self._last_light()[0])
             return
         await self.lights_toggle()
 
     async def lights_off(self) -> None:
         if self.profile.rgb_light:
-            await self.set_light_color((0, 0, 0))
+            await self._write_rgb((0, 0, 0))
             return
         await self.lights_toggle()
 
@@ -400,23 +424,96 @@ class MotoSleepController(BedController):
             raise NotImplementedError("Light toggle is not present on this model")
         await self._send_action(self.profile.light_toggle)
 
+    def _last_light(self) -> tuple[tuple[int, int, int], int]:
+        """The last colour and level sent, kept in published state across reconnects."""
+        state = self._coordinator.controller_state
+        rgb, level = state.get(UNDER_BED_LIGHTS_RGB), state.get(LIGHT_LEVEL)
+        if not (
+            isinstance(rgb, tuple) and len(rgb) == 3 and all(type(c) is int for c in rgb)
+        ):
+            rgb = (255, 255, 255)
+        return rgb, level if type(level) is int and 0 < level <= 255 else 255
+
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
+        if self.supports_light_level_control:
+            await self.set_light_color_with_level(rgb_color, self._last_light()[1])
+            return
+        await self._write_rgb(rgb_color, rgb_color)
+
+    async def set_light_level(self, level: int) -> None:
+        await self.set_light_color_with_level(self._last_light()[0], level)
+
+    async def set_light_color_with_level(self, rgb_color: tuple[int, int, int], level: int) -> None:
+        if not self.supports_light_level_control:
+            raise NotImplementedError("Light brightness is not present on this model")
+        red, green, blue = (round(c * level / 255) for c in rgb_color)
+        await self._write_rgb((red, green, blue), rgb_color, LIGHT_LEVEL(level))
+
+    async def _write_rgb(
+        self,
+        rgb_color: tuple[int, int, int],
+        shown: tuple[int, int, int] | None = None,
+        *updates: StateUpdate,
+    ) -> None:
+        """Write the three channels and publish the light as sent: on with ``shown``
+        when a channel is lit, otherwise off with the last colour kept.
+
+        The light entity also settles its own commands, so a cut-off write it
+        sent shows unknown; this state covers the Light level number.
+        """
         if not self.profile.rgb_light:
             raise NotImplementedError("RGB light is not present on this model")
+        levels = [int(c / 255 * 120) for c in rgb_color]
+        on = any(levels)
+        if on and shown is not None:
+            updates = (UNDER_BED_LIGHTS_RGB(shown), *updates)
         # Power Bob sends the channel selector before its level; MotoSleep after.
         power_bob = self.profile.transport is MotoSleepTransport.POWER_BOB_ASCII
         frames = [
             ascii_command(selector, level) if power_bob else ascii_command(level, selector)
-            for selector, level in zip(
-                (315, 316, 317), (int(c / 255 * 120) for c in rgb_color), strict=True
-            )
+            for selector, level in zip(RGB_REGISTERS, levels, strict=True)
         ]
-        for index, frame in enumerate(frames):
-            await self.write_command(frame)
-            if index < 2:
-                await asyncio.sleep(0.02)
-        if any(rgb_color):
-            self._light_rgb = rgb_color
+        if power_bob:
+            # A single colour change in the app writes $z before each channel.
+            frames = [frame for channel in frames for frame in (TIMER_PREFIX, channel)]
+        with self.sent_state(UNDER_BED_LIGHTS_ON(on), *updates):
+            for index, frame in enumerate(frames):
+                if index:
+                    await asyncio.sleep(RGB_STEP_MS / 1000)
+                await self.write_command(frame)
+
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        if not self.profile.motion_timer:
+            return ()
+        return (
+            ControllerNumberSpec(
+                "power_bob_motion_sensor_timer",
+                "power_bob_motion_sensor_timer",
+                MOTION_TIMER,
+                0,
+                MOTION_TIMER_MAX_SECONDS,
+                1,
+                lambda ctrl, value: require_controller(ctrl, MotoSleepController).set_motion_timer(
+                    value
+                ),
+                "s",
+                assumed_state=True,
+                card=CARD_LIGHTING,
+            ),
+        )
+
+    async def set_motion_timer(self, seconds: float) -> None:
+        """Set how long the motion-sensor light stays on; 0 turns it off."""
+        if not self.profile.motion_timer:
+            raise NotImplementedError("Motion sensor timer is not present on this model")
+        if not 0 <= seconds <= MOTION_TIMER_MAX_SECONDS:
+            raise invalid("value_out_of_range", min=0, max=MOTION_TIMER_MAX_SECONDS, step=1)
+        value = floor(seconds + 0.5)
+        await self.write_command(TIMER_PREFIX)
+        await asyncio.sleep(MOTION_TIMER_DELAY_MS / 1000)
+        with self.sent_state(MOTION_TIMER(value)):
+            await self.write_command(ascii_command(MOTION_TIMER_REGISTER, value))
 
     async def _massage(self, key: str) -> None:
         action = self.profile.massage.get(key)

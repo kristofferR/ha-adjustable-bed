@@ -16,6 +16,9 @@ from custom_components.adjustable_bed.profiles.motosleep import (
     MotoSleepTransport,
     resolve_motosleep_profile,
 )
+from tests import test_bedgear as bedgear
+
+runtime = bedgear.runtime
 
 
 def _moto_name(page: str, *, feature: str = "Q", led: str = "D") -> str:
@@ -40,6 +43,8 @@ def _moto_name(page: str, *, feature: str = "Q", led: str = "D") -> str:
         ("HHC0000080CDEF", "power_bob_eight"),
         ("HHC0000090CDEF", "power_bob_nine"),
         ("HHC00000D0CDEF", "power_bob_six_zg"),
+        ("HHC0000065CDEF", "power_bob_three"),
+        ("HHC0000075CDEF", "power_bob_three"),
     ],
 )
 def test_power_bob_selector_matrix(name: str, profile_id: str) -> None:
@@ -135,6 +140,25 @@ def test_power_bob_minimal_panels_keep_orthogonal_rgb_settings(name: str) -> Non
     assert profile.light_toggle is None
     assert controller.supports_light_color_control is True
     assert controller.supports_light_toggle_control is False
+
+
+@pytest.mark.parametrize(("page", "rgb"), [("C", True), ("D", False)])
+def test_power_bob_light_page_keeps_the_remote_toggle(page: str, rgb: bool) -> None:
+    """Index 10 D selects Night (timer only), anything else Mood (colour).
+
+    Either page sits beside the panel's own $A button, so the toggle stays.
+    """
+    from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, _should_add_button
+
+    controller, _client = _controller(f"HHC0000000{page}DEF")
+    toggle = next(d for d in BUTTON_DESCRIPTIONS if d.key == "toggle_light")
+
+    assert controller.profile.profile_id == "power_bob_zero"
+    assert controller.profile.rgb_light is rgb
+    assert controller.supports_light_color_control is rgb
+    assert controller.profile.motion_timer is True
+    assert controller.profile.light_toggle == "A"
+    assert _should_add_button(toggle, controller, False) is True
 
 
 def test_neutral_axis_builds_a_generic_cover_description() -> None:
@@ -516,19 +540,22 @@ async def test_hhc_zero_profile_routes_zone_on_off_actions_as_toggles() -> None:
 
 
 async def test_power_bob_rgb_matches_clean_room_channel_vectors() -> None:
-    """Power Bob scales RGB and sends selector-before-value channel frames."""
+    """Power Bob writes $z before each selector-before-value channel, 20 ms apart."""
     controller, client = _controller("HHC0069815CDEF")
 
     with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep") as sleep:
         await controller.set_light_color((255, 128, 0))
 
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        b"$z",
         b"$#003150012000004R\r",
+        b"$z",
         b"$#003160006000002R\r",
+        b"$z",
         b"$#003170000000005R\r",
     ]
     assert all(call.kwargs["response"] is False for call in client.write_gatt_char.await_args_list)
-    assert sleep.await_args_list == [call(0.02), call(0.02)]
+    assert sleep.await_args_list == [call(0.02)] * 5
 
 
 async def test_rgb_off_uses_absolute_zero_channels() -> None:
@@ -605,3 +632,113 @@ def test_swing_is_only_exposed_by_swing_models() -> None:
     assert swing.profile.swing == 0x8014
     assert wr219.profile.swing == 0x9089
     assert normal.supports_preset_swing is False
+
+
+async def test_power_bob_motion_sensor_timer_matches_app_vectors() -> None:
+    """The timer writes $z, then register 319 with whole seconds 50 ms later."""
+    controller, client = _controller("HHC0005772CDEF")
+
+    (spec,) = controller.controller_number_specs
+    assert (spec.native_min_value, spec.native_max_value, spec.native_step) == (0, 540, 1)
+    with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep") as sleep:
+        await controller.set_motion_timer(30)
+        await controller.set_motion_timer(0)
+
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        b"$z",
+        b"$#003190003000008R\r",
+        b"$z",
+        b"$#003190000000011R\r",
+    ]
+    assert sleep.await_args_list == [call(0.05), call(0.05)]
+    assert resolve_motosleep_profile(_hhc_name("0")).motion_timer is False
+
+
+async def test_power_bob_brightness_scales_the_mood_light_channels(runtime) -> None:
+    """Brightness scales each channel, like the app's slider, across a reconnect."""
+    from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedLight
+
+    hass, co = runtime
+    co._controller = MotoSleepController(co, device_name="HHC0000000CDEF")
+    light = AdjustableBedLight(co, LIGHT_DESCRIPTION)
+    light.hass = hass
+    light.async_write_ha_state = MagicMock()
+    light.async_get_last_state = AsyncMock(return_value=None)
+    await light.async_added_to_hass()
+    co.client.write_gatt_char.reset_mock()
+
+    with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep"):
+        await light.async_turn_on(rgb_color=(255, 128, 0), brightness=128)
+        # A reconnect builds a new controller; the colour comes from published state.
+        co._controller = MotoSleepController(co, device_name="HHC0000000CDEF")
+        await light.async_turn_on(brightness=64)
+        await co.async_execute_controller_command(lambda ctrl: ctrl.set_light_level(0))
+
+    channels = [w for w in bedgear.writes(co) if w != b"$z"]
+    assert channels == [
+        ascii_command(315, 60),
+        ascii_command(316, 30),
+        ascii_command(317, 0),
+        ascii_command(315, 30),
+        ascii_command(316, 15),
+        ascii_command(317, 0),
+        ascii_command(315, 0),
+        ascii_command(316, 0),
+        ascii_command(317, 0),
+    ]
+    assert light.is_on is False
+    assert light.rgb_color == (255, 128, 0)
+
+
+async def test_power_bob_motion_timer_cut_off_after_prefix_keeps_the_last_value(runtime) -> None:
+    """Only `$z` reached the bed, so the bed keeps, and shows, its last timer."""
+    from custom_components.adjustable_bed.beds.motosleep import MOTION_TIMER
+
+    _hass, co = runtime
+    co._controller = MotoSleepController(co, device_name="HHC0000000CDEF")
+    with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep"):
+        await co.async_execute_controller_command(lambda ctrl: ctrl.set_motion_timer(60))
+    co.client.write_gatt_char.reset_mock()
+
+    async def cancel(_seconds: float) -> None:
+        co.cancel_command.set()
+
+    with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep", cancel):
+        await co.async_execute_controller_command(lambda ctrl: ctrl.set_motion_timer(30))
+
+    assert bedgear.writes(co) == [b"$z"]
+    assert co.controller_state[MOTION_TIMER] == 60
+
+
+async def test_power_bob_light_power_follows_what_reached_the_channels(runtime) -> None:
+    """Quantized-dark channels show off; a cut-off turn-off leaves power unknown."""
+    from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedLight
+    from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
+
+    hass, co = runtime
+    co._controller = MotoSleepController(co, device_name="HHC0000000CDEF")
+    light = AdjustableBedLight(co, LIGHT_DESCRIPTION)
+    light.hass = hass
+    light.async_write_ha_state = MagicMock()
+    light.async_get_last_state = AsyncMock(return_value=None)
+    await light.async_added_to_hass()
+
+    with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep"):
+        await co.async_execute_controller_command(
+            lambda ctrl: ctrl.set_light_color_with_level((255, 255, 255), 1)
+        )
+        assert co.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+        await light.async_turn_on(rgb_color=(255, 0, 0), brightness=255)
+        assert light.is_on is True
+        co.client.write_gatt_char.reset_mock()
+
+        async def cut_off(_char, _data, **_kwargs) -> None:
+            if co.client.write_gatt_char.await_count == 2:
+                co.cancel_command.set()
+
+        co.client.write_gatt_char.side_effect = cut_off
+        await light.async_turn_off()
+
+    assert bedgear.writes(co) == [b"$z", ascii_command(315, 0)]
+    assert light.is_on is None

@@ -8369,6 +8369,9 @@
       "ergobed_light_timer": {
         "name": "Light timer"
       },
+      "power_bob_motion_sensor_timer": {
+        "name": "Motion sensor timer"
+      },
       "moodbase_light_timer": {
         "name": "Light timer duration"
       },

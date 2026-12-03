@@ -23,6 +23,15 @@ MotorPair = tuple[Command, Command]
 StopAction = Command | tuple[int, int]
 ProfileKey = Literal["power_bob", "motosleep", "legacy"]
 
+# Power Bob's Settings light page. RGB channels are scaled to 0..120; the motion
+# sensor timer takes 0..540 seconds, 0 being Off. The app writes $z before a
+# setting: 20 ms before each colour channel, 50 ms before the timer.
+RGB_REGISTERS: Final = (315, 316, 317)
+MOTION_TIMER_REGISTER: Final = 319
+MOTION_TIMER_MAX_SECONDS: Final = 540
+RGB_STEP_MS: Final = 20
+MOTION_TIMER_DELAY_MS: Final = 50
+
 
 class MotoSleepTransport(StrEnum):
     """Frame forms: raw letters, letters raw or wrapped by name, binary words."""
@@ -48,6 +57,7 @@ class MotoSleepProfile:
     memory_save: tuple[Command, ...] = ()
     light_toggle: Command | None = None
     rgb_light: bool = False
+    motion_timer: bool = False
     massage: Mapping[str, Command] = MappingProxyType({})
     stop: tuple[StopAction, int, int] | None = None
     write_with_response: bool = True
@@ -165,13 +175,13 @@ def _power_bob_profile(profile_id: str) -> MotoSleepProfile:
         motors=motors,
         commands=_POWER_BOB_COMMANDS[profile_id],
         explicit_stop=explicit_stop,
-        # Settings always routes to PanelRGB. Character 10 selects its Mood or
-        # Night configuration independently of the root motor panel. This proves
-        # app reachability only. Users reported single-colour lights that ignore
-        # the PanelRGB controls on PanelEight (issue #470) and PanelSeven (issue
-        # #973), so those two use their root $A toggle instead.
+        # The Mood light page offers colour on every panel (Night drops it; see
+        # _resolve_power_bob). Users reported single-colour lights that ignore
+        # it on PanelEight (issue #470) and PanelSeven (issue #973), so those
+        # two keep only their root $A toggle.
         rgb_light=profile_id not in {"seven", "eight"},
     )
+    profile = replace(profile, motion_timer=True)
     if profile_id == "eight":
         # MotoSleep's PanelEight sends $O for Home, and issue #468 confirms it
         # on a short-name HHC bed that otherwise follows Power Bob routing.
@@ -182,19 +192,22 @@ def _power_bob_profile(profile_id: str) -> MotoSleepProfile:
 POWER_BOB_PANELS: Final[Mapping[str, MotoSleepProfile]] = MappingProxyType(
     {panel: _power_bob_profile(panel) for panel in _POWER_BOB_COMMANDS}
 )
-# The APK has no default root route for an unmatched selector.
+# The APK has no default root route for an unmatched selector, but its
+# Settings light page stays reachable.
 POWER_BOB_UNKNOWN: Final = MotoSleepProfile(
     key="power_bob",
     profile_id="power_bob_unknown",
     transport=MotoSleepTransport.POWER_BOB_ASCII,
     motors=_frozen(),
     presets=_frozen(),
+    rgb_light=True,
+    motion_timer=True,
     write_with_response=False,
 )
 
 
 def _resolve_power_bob(name: str) -> MotoSleepProfile:
-    c8, c9 = name[8], name[9]
+    c8, c9 = name[8].upper(), name[9].upper()
     profile_id: str | None
     if (c8, c9) == ("1", "5") or c8 == "A":
         profile_id = "a15"
@@ -204,6 +217,8 @@ def _resolve_power_bob(name: str) -> MotoSleepProfile:
         profile_id = "four"
     elif c8 == "9" and c9 in "5678":
         profile_id = "wr1140"
+    elif c8 in "67" and c9 == "5":
+        profile_id = "three"
     else:
         profile_id = {
             "0": "zero",
@@ -217,7 +232,12 @@ def _resolve_power_bob(name: str) -> MotoSleepProfile:
             "9": "nine",
             "D": "six_zg",
         }.get(c8)
-    return POWER_BOB_PANELS[profile_id] if profile_id else POWER_BOB_UNKNOWN
+    profile = POWER_BOB_PANELS[profile_id] if profile_id else POWER_BOB_UNKNOWN
+    # Settings shows one light page whatever the panel: Night (motion sensor
+    # timer only) for an uppercase D at index 10, otherwise Mood (colour and timer).
+    if name[10] == "D":
+        profile = replace(profile, rgb_light=False)
+    return profile
 
 
 _HHC_COMMANDS = {
@@ -474,7 +494,7 @@ def resolve_motosleep_profile(device_name: str | None) -> MotoSleepProfile:
     if upper_name.startswith("MOTO"):
         return _resolve_moto(upper_name)
     if "HHC" in upper_name and len(name) == 14:
-        return _resolve_power_bob(upper_name)
+        return _resolve_power_bob(name)
     if "HHC" in upper_name and len(name) >= 14:
         return _resolve_hhc(upper_name)
     return LEGACY

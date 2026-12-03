@@ -1133,6 +1133,11 @@ class BedController(GattWriter):
         return False
 
     @property
+    def exposes_light_toggle_beside_light(self) -> bool:
+        """Offer the native toggle alongside a discrete or colour light, as the app does."""
+        return False
+
+    @property
     def supports_discrete_light_control(self) -> bool:
         """Return True if bed has separate on/off light commands."""
         return False

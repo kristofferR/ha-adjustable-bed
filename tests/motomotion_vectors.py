@@ -111,6 +111,11 @@ MOTOSLEEP_FRAMES: dict[str, frozenset[str]] = {
         b"$#003150000000007R\r",
         b"$#003160000000004R\r",
         b"$#003170000000005R\r",
+        # The settings prefix, then the motion sensor timer at off, 30 s and 540 s.
+        b"$z",
+        b"$#003190000000011R\r",
+        b"$#003190003000008R\r",
+        b"$#003190054000010R\r",
     ),
     "motosleep": _hex(
         *_RAW_LETTERS,

@@ -74,7 +74,8 @@ MOTOSLEEP_PROFILES: tuple[MotoSleepProfile, ...] = (
 
 
 def _census(profile: MotoSleepProfile) -> set[str]:
-    """Every fixed frame the profile's controls send; the RGB light at white and off."""
+    """Every fixed frame the profile's controls send; the RGB light at white and off,
+    the motion sensor timer at off, 30 s and its maximum."""
     stop = () if profile.stop is None else (profile.stop[0],)
     actions = {
         *(command for pair in profile.motors.values() for command in pair),
@@ -95,13 +96,18 @@ def _census(profile: MotoSleepProfile) -> set[str]:
     wrapped = profile.transport is Transport.HHC_ASCII and not profile.raw_hhc
     frames = {codec.letter_command(a, wrapped=wrapped) for a in actions if isinstance(a, str)}
     frames |= {codec.ascii_command(opcode) for opcode in profile.synchro or ()}
+    power_bob = profile.transport is Transport.POWER_BOB_ASCII
     if profile.rgb_light:
-        power_bob = profile.transport is Transport.POWER_BOB_ASCII
         frames |= {
             codec.ascii_command(s, level) if power_bob else codec.ascii_command(level, s)
             for s in (315, 316, 317)
             for level in (0, 120)
         }
+        if power_bob:
+            frames.add(codec.TIMER_PREFIX)
+    if profile.motion_timer:
+        frames.add(codec.TIMER_PREFIX)
+        frames |= {codec.ascii_command(319, seconds) for seconds in (0, 30, 540)}
     return {frame.hex() for frame in frames}
 
 
