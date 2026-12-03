@@ -3688,7 +3688,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     "ai_bed": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 500},
-        questions=(Question(CONF_PROTOCOL_VARIANT, {"limos": "Limos", "qrrm": "QRRM (Sleep only)", "hj001": "HJ001/HJ010/HJ011", "305": "Primary 305 (bounded subset)"}, "305"),
+        questions=(Question(CONF_PROTOCOL_VARIANT, {"limos": "Limos", "qrrm": "QRRM (Sleep only)", "hj001": "HJ001/HJ010/HJ011", "305": "305, 307 and 309 (shared controls)"}, "305"),
                    Question(CONF_BLE_DEVICE_NAME, default=lambda data: data.get(CONF_NAME, ""), text=True)),
     ),
     BED_TYPE_JD_JINGZAO: SetupProfile(

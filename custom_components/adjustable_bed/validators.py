@@ -155,7 +155,7 @@ from .profiles.mlily_classic import VARIANTS as MLILY_CLASSIC_FACEPLATES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.movita import LAYOUTS as MOVITA_LAYOUTS
-from .profiles.mpe_v2 import MODEL_CHOICES as MPE_V2_MODELS
+from .profiles.mpe_v2 import MODEL_CHOICES as MPE_MODELS
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okin_gateway_apps import LAYOUT_CHOICES as OKIN_GATEWAY_LAYOUT_CHOICES
@@ -273,7 +273,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "hush_base": HUSH_BASE_VARIANTS,
     "silksnow": SILKSNOW_CHOICES,
     "ai_bed": AI_BED_VARIANTS,
-    BED_TYPE_MPE_V2: MPE_V2_MODELS,
+    BED_TYPE_MPE_V2: MPE_MODELS,
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
     "ronco_motion": RONCO_MOTION_VARIANTS,
     "luuna": LUUNA_VARIANTS,
