@@ -125,6 +125,7 @@ class QualifiedKeesonController(BedController):
         deadline: float | None = None,
         on_submit: Callable[[], None] | None = None,
         cleanup: bool = False,
+        command_factory: Callable[[], bytes] | None = None,
     ) -> None:
         guarded = deadline is not None or self.receiver.bounded_writes
         # A release owns its deadline and event even if the movement was cancelled.
@@ -170,6 +171,7 @@ class QualifiedKeesonController(BedController):
             await write_bluez_with_admission(
                 link.client, backend, link.roles.writer, outbound, response=link.roles.response,
                 admit=check, on_submit=on_submit,
+                track_command_write=track,
             )
 
         await self._write_gatt_with_retry(
@@ -180,6 +182,7 @@ class QualifiedKeesonController(BedController):
             characteristic=link.roles.writer,
             expected_client=link.client,
             before_write=check,
+            command_factory=command_factory,
             track_command_write=track,
             settle_write=True,
             write_timeout=WRITE_TIMEOUT,
@@ -263,10 +266,7 @@ class QualifiedKeesonController(BedController):
                 return
             try:
                 self._require_current(link)
-                await self._write(
-                    link, codec.frame(codec.RELEASE, order=self.word_order), asyncio.Event(),
-                    track=False, cleanup=True,
-                )
+                await self._release_movement(link, track=False)
             except Exception as err:
                 if context is not None:
                     context.hold_cleanup_error = err
@@ -279,6 +279,12 @@ class QualifiedKeesonController(BedController):
                 await self._await_hold_refresh(refresh(), cancel, deadline)
             except _HoldEnded:
                 return
+
+    async def _release_movement(self, link: _Link, *, track: bool) -> None:
+        await self._write(
+            link, codec.frame(codec.RELEASE, order=self.word_order), asyncio.Event(),
+            track=track, cleanup=True,
+        )
 
     async def _await_hold_refresh(
         self, refresh: Coroutine[object, object, None], cancel: asyncio.Event, deadline: float,

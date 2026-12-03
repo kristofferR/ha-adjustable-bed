@@ -108,6 +108,7 @@ from .const import (
     BED_TYPE_LINX,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
@@ -442,6 +443,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_GARDAFLEX: replace(
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, single_command_target=True,
+    ),
+    BED_TYPE_LUFFABENZPRO3: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        session_bound_stop=True, single_address_native_both=False, single_command_target=True,
     ),
     BED_TYPE_HUGEL: replace(
         _NO_ANGLES_SCOPED,
