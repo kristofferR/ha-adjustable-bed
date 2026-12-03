@@ -69,6 +69,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SLEEP_NUMBER,
     CONF_BED_TYPE,
     CONF_PAIR_ID,
@@ -612,6 +613,11 @@ class PairedBedCoordinator:
     async def async_stop_command(self, *, side: str = SIDE_BOTH) -> None:
         """Stop the targeted side(s); never let one side's failure skip another."""
         targets = self._topology.cancellation_targets(self.targets_for(side))
+        if side in (SIDE_BOTH, SIDE_RIGHT) and not CONTROLLER_GESTURE_RELEASE.get():
+            both = self.targets_for(SIDE_BOTH)
+            if len(both) == 2 and all(child.bed_type == BED_TYPE_SECRET_MOTIONBED for _, child in both):
+                # The app mirrors explicit STOP even when ordinary writes target the second bed.
+                targets = sorted(both, key=lambda target: target[0] != SIDE_RIGHT)
         # Bump EVERY targeted side's counter first so a movement still queued on
         # a lane for that side drops instead of starting after this stop,
         # including a side that gets no STOP frame below.
@@ -723,14 +729,14 @@ class PairedBedCoordinator:
         errors: dict[str, BaseException] = {}
         for side, child in targets:
             if isinstance(child, SingleAddressSideCoordinator) or child.bed_type not in (
-                BED_TYPE_EASY_REST, BED_TYPE_MLILY_CLASSIC,
+                BED_TYPE_EASY_REST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SECRET_MOTIONBED,
             ):
                 remaining.append((side, child))
                 continue
             try:
                 if child.is_connected:
                     tasks[side] = child.admit_stop_command(
-                        current_link_only=child.bed_type == BED_TYPE_EASY_REST, resources=resources
+                        current_link_only=child.bed_type != BED_TYPE_MLILY_CLASSIC, resources=resources
                     )
                 else:
                     child.request_command_cancel(resources=resources)

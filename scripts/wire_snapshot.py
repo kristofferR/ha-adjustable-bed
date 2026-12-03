@@ -1257,6 +1257,7 @@ class FakeServices:
             for uuid in layout["pool"]
         }
         properties = layout.get("properties", {})
+        descriptors = layout.get("descriptors", {})
         default = properties.get("*", ALL_PROPERTIES)
         self._services: list[FakeService] = []
         self.characteristics: dict[int, FakeChar] = {}
@@ -1267,6 +1268,7 @@ class FakeServices:
             for char_uuid in chars:
                 props = properties.get(char_uuid, default)
                 char = FakeChar(char_uuid, handle, service, props)
+                char.descriptors = [SimpleNamespace(uuid=uuid) for uuid in descriptors.get(char_uuid, ())]
                 handle += 1
                 service.characteristics.append(char)
                 self.characteristics[char.handle] = char
@@ -2030,6 +2032,12 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == const.BED_TYPE_RESTONIC:
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="box15",
                         entry_data={const.CONF_PRODUCT_TYPE: "prime"})
+    if bed_type == const.BED_TYPE_SECRET_MOTIONBED:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_SECRET_MOTIONBED_RECEIVER: FakeClient.address},
+            replies={"write:2a00000581": "2a00000581", "write:aa0000010200": "aa0000010200"},
+        )
     if bed_type == const.BED_TYPE_LANGJUE:
         return Scenario(id=bed_type, bed_type=bed_type, replies={
             "write:558d000081": "55000000810102",
@@ -3551,6 +3559,11 @@ def build_scenarios() -> list[Scenario]:
         Scenario(id="okimattmotion:20", bed_type="okimattmotion",
                  entry_data={"product_type": "20"}, layout_id="okimattmotion")
     )
+    secret_motionbed = default_scenario(const.BED_TYPE_SECRET_MOTIONBED)
+    scenarios.append(dataclasses.replace(
+        secret_motionbed, id=f"{secret_motionbed.id}:retry", layout_id=secret_motionbed.id,
+        replies={"write:2a00000581": "2a00000581", "write:2a000001030109": "2a400001030109"},
+    ))
     scenarios.append(dataclasses.replace(
         default_scenario("langjue"), id="langjue:head_foot", layout_id="langjue",
         entry_data={"product_type": "head_foot", "has_light": True, "has_massage": True},

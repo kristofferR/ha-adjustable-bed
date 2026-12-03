@@ -212,6 +212,7 @@ from .const import (
     BED_TYPE_RONDURE,
     BED_TYPE_RUMMEL_REMOTE,
     BED_TYPE_SCOTT_LIVING,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
     BED_TYPE_SHERWOOD,
@@ -729,6 +730,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "agingplace": "Aging in Place / Dawn House app",
     "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
+    BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     "onlysnore": "Snore Monitor app",
@@ -2134,6 +2136,19 @@ def _detect_shared_app_candidates(
     """Append shared app hints while retaining earlier receiver priorities."""
     from .profiles.mpe_v2 import receiver_model as mpe_model
     from .profiles.symphony import scan_matches as symphony_scan_matches
+
+    shared_uart = first.service(BED_TYPE_SECRET_MOTIONBED) and result.bed_type in (
+        None, BED_TYPE_RICHMAT, BED_TYPE_KEESON, BED_TYPE_OKIN_NORDIC, BED_TYPE_OKIN_64BIT, "smartbed",
+    )
+    if (
+        result.confidence < 0.8
+        and (first.name(BED_TYPE_SECRET_MOTIONBED) or shared_uart)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        result.ambiguous_types = list(dict.fromkeys([
+            *(result.ambiguous_types or ()), BED_TYPE_SECRET_MOTIONBED,
+        ]))
+        result.signals.append("hint:secret_motionbed_app_candidate")
 
     if (
         first.name(BED_TYPE_MPE_V2)
