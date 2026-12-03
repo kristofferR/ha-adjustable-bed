@@ -3454,6 +3454,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.kaidi.floyd_services import async_register_floyd_services
     from .beds.kaidi.rize_services import async_register_rize_services
     from .beds.keeson.agingplace_services import register_services as register_agingplace_services
+    from .beds.keeson.askona_services import register_services as register_askona_services
     from .beds.keeson.betterliving2_services import (
         register_services as register_betterliving2_services,
     )
@@ -3580,6 +3581,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_apex_services,
         register_betterliving2_services,
         register_agingplace_services,
+        register_askona_services,
         register_onlysnore_services,
         register_shus_services,
         register_customatic_demo_services,
