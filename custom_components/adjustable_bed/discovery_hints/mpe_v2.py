@@ -1,4 +1,4 @@
-"""MPE V2 model names are candidates for explicit stock-app setup."""
+"""MPE Smart Bedding model names are candidates for explicit stock-app setup."""
 
 from ..const import BED_TYPE_MPE_V2
 from ..profiles.mpe_v2 import MODEL_SELECTORS

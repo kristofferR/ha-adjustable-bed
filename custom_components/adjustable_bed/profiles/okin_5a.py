@@ -87,6 +87,7 @@ Action = Literal[
     "save_lounge",
     "save_incline",
     "save_anti_snore",
+    "reset_lift_presets",
     "massage_wave_1",
     "massage_wave_2",
     "massage_wave_3",

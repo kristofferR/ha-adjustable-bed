@@ -17,6 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.intellibed import controller as intellibed
 from custom_components.adjustable_bed.beds.intellibed.controller import IntellibedController
 from custom_components.adjustable_bed.command_scheduler import current_command_context
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -68,9 +69,14 @@ async def native(hass, mock_coordinator_connected, mock_bleak_client, enable_cus
         for zone, spec in zip(("head", "foot"), bed.controller_number_specs, strict=True)
     }
     assert all(numbers.values())
+    color = registry.async_get_entity_id(
+        "select", const.DOMAIN, f"{ADDRESS}_controller_select_intellibed_hhc_light_color"
+    )
+    light = registry.async_get_entity_id("light", const.DOMAIN, f"{ADDRESS}_under_bed_lights")
+    assert color is not None and light is not None
     try:
         yield SimpleNamespace(hass=hass, runtime=runtime, bed=bed, client=mock_bleak_client,
-                              numbers=numbers)
+                              numbers=numbers, color=color, light=light)
     finally:
         assert await hass.config_entries.async_unload(entry.entry_id)
 
@@ -78,6 +84,12 @@ async def native(hass, mock_coordinator_connected, mock_bleak_client, enable_cus
 async def invoke(native, value, zone="head"):
     await native.hass.services.async_call(
         "number", "set_value", {"entity_id": native.numbers[zone], "value": value}, blocking=True
+    )
+
+
+async def invoke_color(native, option):
+    await native.hass.services.async_call(
+        "select", "select_option", {"entity_id": native.color, "option": option}, blocking=True
     )
 
 
@@ -128,6 +140,77 @@ async def test_failed_level_write_preserves_last_delivered_level(native):
         await invoke(native, 2)
     native.client.write_gatt_char.assert_awaited_once()
     assert float(shown(native)) == 1
+
+
+@pytest.mark.parametrize("interrupt", ("cancel", "failed_write"))
+async def test_native_light_color_shows_only_complete_current_sequences(native, monkeypatch, interrupt):
+    monkeypatch.setattr(intellibed, "COLOR_OFFSETS_MS", (0, 0, 0, 0))
+    color, light = native.color, native.light
+    assert native.hass.states.get(color).state == "unknown"
+    assert native.hass.states.get(color).attributes["options"] == [
+        "blue", "green", "light_blue", "purple"
+    ]
+    assert native.hass.states.get(color).attributes["card_section"] == "lighting"
+
+    await invoke_color(native, "blue")
+    assert native.hass.states.get(color).state == "blue"
+    assert native.hass.states.get(light).state == "on"
+    native.client.write_gatt_char.reset_mock()
+
+    async def interrupt_sequence(*args, **kwargs):
+        if native.client.write_gatt_char.await_count == 2:
+            if interrupt == "failed_write":
+                raise BleakError("component write failed")
+            native.runtime.cancel_command.set()
+
+    native.client.write_gatt_char.side_effect = interrupt_sequence
+    if interrupt == "failed_write":
+        with pytest.raises(HomeAssistantError):
+            await invoke_color(native, "purple")
+    else:
+        await invoke_color(native, "purple")
+    assert native.client.write_gatt_char.await_count == 2
+    assert native.hass.states.get(color).state == "unknown"
+    assert native.hass.states.get(light).state == "on"
+
+    native.client.write_gatt_char.side_effect = None
+    await invoke_color(native, "green")
+    assert native.hass.states.get(color).state == "green"
+    await native.hass.services.async_call("light", "turn_off", {"entity_id": light}, blocking=True)
+    assert native.hass.states.get(light).state == "off"
+    assert native.hass.states.get(color).state == "unknown"
+
+
+async def test_new_color_replaces_previous_sequence_without_interleaving(native, monkeypatch):
+    monkeypatch.setattr(intellibed, "COLOR_OFFSETS_MS", (0, 0, 0, 0))
+    writing, finish = asyncio.Event(), asyncio.Event()
+    contexts = []
+
+    async def pending_component(*args, **kwargs):
+        if native.client.write_gatt_char.await_count == 2:
+            contexts.append(current_command_context())
+            writing.set()
+            await finish.wait()
+
+    native.client.write_gatt_char.side_effect = pending_component
+    first = asyncio.create_task(invoke_color(native, "green"))
+    await asyncio.wait_for(writing.wait(), 1)
+    second = asyncio.create_task(invoke_color(native, "blue"))
+    try:
+        assert contexts[0] is not None
+        await asyncio.wait_for(contexts[0].cancel_event.wait(), 1)
+        assert native.client.write_gatt_char.await_count == 2
+    finally:
+        finish.set()
+        await asyncio.gather(first, second)
+
+    profile = PROFILES["hhc"]
+    power_on = profile.encode(profile.actions["light_on"])
+    assert [call.args[1] for call in native.client.write_gatt_char.await_args_list] == [
+        power_on, profile.colors["green"].frames()[0], power_on, *profile.colors["blue"].frames()
+    ]
+    assert contexts[0].frames_skipped > 0
+    assert native.hass.states.get(native.color).state == "blue"
 
 
 async def test_relative_step_invalidates_only_its_zone_and_all_off_sets_both_zero(native):

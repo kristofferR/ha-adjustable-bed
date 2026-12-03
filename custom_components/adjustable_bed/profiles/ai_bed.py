@@ -1,4 +1,4 @@
-"""AI Bed 5.7.9 and MPE Smart Bedding 5.8.0 route data."""
+"""AI Bed 5.7.9 routes and shared controller profile types."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ class Action:
 @dataclass(frozen=True, slots=True)
 class Profile:
     key: str
-    codec: Literal["limoss", "richmat", "ai_bed"]
+    codec: Literal["limoss", "limoss-plaintext-sum", "richmat", "ai_bed"]
     refresh_ms: int
     actions: dict[str, Action]
     service: str
@@ -29,6 +29,7 @@ class Profile:
     notify: str
     release_count: int = 0
     heartbeat: bool = False
+    hold_recalls: bool = False
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -39,13 +40,15 @@ class Profile:
             hold_controls=frozenset(
                 key
                 for key, action in self.actions.items()
-                if action.motion or self.key == "limos" and not action.save
+                if action.motion or self.hold_recalls and not action.save
             ),
         )
 
     def encode(self, action: Action) -> bytes:
         if self.codec == "limoss":
             return limoss.frame(limoss.body(action.code), 1)
+        if self.codec == "limoss-plaintext-sum":
+            return limoss.plaintext_sum_frame(limoss.body(action.code), 1)
         if self.codec == "richmat":
             return richmat.command(action.code)
         return ai_bed.frame(action.code, action.parameters)
@@ -113,34 +116,9 @@ PRIMARY_ACTIONS: Final = {
     "sleep_recall": Action("Sleep recall", 0x14, (2, 0), motion=False, save=False),
 }
 
-V2_RECALLS: Final = {
-    **{
-        key: PRIMARY_ACTIONS[key]
-        for key in ("sleep_recall", "leisure_recall", "deep_recall", "relax_recall", "sleep_aid_recall")
-    },
-    "decomp_recall": Action("Decompression recall", 0x14, (17, 0)),
-}
-
-MPE_V2_PROFILES: Final = {
-    "mpe_v2_201": Profile(
-        "mpe_v2_201", "ai_bed", 300, AA_MOTION, FFE0, FFE1, FFE1, release_count=2, heartbeat=True
-    ),
-    "mpe_v2_202": Profile(
-        "mpe_v2_202", "ai_bed", 500, AA_MOTION | V2_RECALLS, FFE0, FFE1, FFE1,
-        release_count=2, heartbeat=True,
-    ),
-}
-MPE_V2_MODEL_PROFILES: Final = {
-    "201": MPE_V2_PROFILES["mpe_v2_201"],
-    "203": MPE_V2_PROFILES["mpe_v2_201"],
-    "202": MPE_V2_PROFILES["mpe_v2_202"],
-    "207": MPE_V2_PROFILES["mpe_v2_202"],
-    "209": MPE_V2_PROFILES["mpe_v2_202"],
-}
-
 PROFILES: Final = {
     "unselected": Profile("unselected", "ai_bed", 500, {}, FFE0, FFE1, FFE1),
-    "limos": Profile("limos", "limoss", 100, LIMOS_ACTIONS, FFE0, FFE1, FFE1),
+    "limos": Profile("limos", "limoss", 100, LIMOS_ACTIONS, FFE0, FFE1, FFE1, hold_recalls=True),
     "hj001": Profile("hj001", "richmat", 30, HJ001_ACTIONS, FEE9, HJ_WRITE, HJ_NOTIFY),
     "qrrm": Profile(
         "qrrm",
@@ -157,7 +135,7 @@ ROUTE_CHOICES: Final = {
     "limos": "AI Bed: Limos",
     "qrrm": "AI Bed: QRRM (Sleep only)",
     "hj001": "AI Bed: HJ001/HJ010/HJ011",
-    "305": "AI Bed: primary 305 (bounded subset)",
+    "305": "AI Bed: 305, 307 and 309 (shared controls)",
 }
 
 

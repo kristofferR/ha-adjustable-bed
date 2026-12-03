@@ -570,6 +570,7 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
             str(CAPABILITIES): sorted(self.features),
             str(ALARMS): [alarm.attributes() for alarm in self.alarms],
             str(SLEEP_NAME): self.sleep_name,
+            "myside_sleep_sensor_family": app.sleep_sensor_family(self.sleep_name),
         }
 
     def validate_operation(

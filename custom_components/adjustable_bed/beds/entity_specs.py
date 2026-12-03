@@ -33,6 +33,8 @@ class ControllerButtonSpec:
     translation_key: str | None = None
     cancel_movement: bool = field(default=True, kw_only=True)
     scheduler_resource: str | None = field(default=None, kw_only=True)
+    # A read-only action queues without replacing admitted work.
+    inspection: bool = field(default=False, kw_only=True)
     hold: ControllerHoldSpec | None = field(default=None, kw_only=True)
     # The parent of a separate-address pair offers the action when both sides
     # have it. False keeps it per side, where evidence rules out a Both press.
