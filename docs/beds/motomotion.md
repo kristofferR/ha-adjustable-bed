@@ -556,11 +556,11 @@ Behaves as the [MotoSleep and Power Bob family](#motosleep-and-power-bob-family)
 ##### Power Bob profiles (14-character names)
 
 First matching rule wins. Power Bob always sends raw actions. Every profile
-except Panel Seven and Panel Eight also routes to the RGB settings.
+except Panel A15, Panel Seven and Panel Eight also routes to the RGB settings.
 
 | Profile | Rule (chars 8, 9) | Motors (up/down) | Presets and memory | Light and massage | Release STOP |
 |---|---|---|---|---|---|
-| A15 | `15`, or char 8 `A` | Back `$K`/`$L`, legs `$M`/`$N`, lumbar `$P`/`$Q` | All four, memory | `$A` | None |
+| A15 | `15`, or char 8 `A` | Back `$K`/`$L`, legs `$M`/`$N`, lumbar `$P`/`$Q` | All four, memory | `$A` only, no RGB | None |
 | D345 | char 8 `3`/`4`/`8` with `5`, or char 8 `C` | Back, legs, auxiliary `$P`/`$Q` | Flat, memory | `$A`; massage `$C`/`$B`/`$D` | None |
 | Four | char 8 `4`, `25`, `55`, or char 8 `B` | Back, legs, auxiliary 1 `$p`/`$q`, auxiliary 2 `$P`/`$Q` | All four, memory | `$A`; massage `$C`/`$B`/`$D` | `$b` |
 | WR1140 | char 8 `9` with `5`–`8` | Back, legs, lumbar `$p`/`$q`, auxiliary `$P`/`$Q` | All four, memory | `$A`; massage `$C`/`$B`/`$D` | `$b` |
@@ -586,8 +586,11 @@ except Panel Seven and Panel Eight also routes to the RGB settings.
   ([issue #470](https://github.com/kristofferR/ha-adjustable-bed/issues/470)).
 - A reported Panel Seven bed has a single-colour light that ignores the RGB
   settings, so Home Assistant sends the root `$A` toggle and exposes no RGB
-  controls. The toggle is not yet confirmed on that bed
+  controls. The reporter confirmed the toggle on 5.0.1
   ([issue #973](https://github.com/kristofferR/ha-adjustable-bed/issues/973)).
+- A Panel A15 bed (Motomotion CB18B-CH13C, `HHC4197815CDEF`) has a
+  single-colour light that ignores the RGB settings. The root `$A` toggle is
+  user-confirmed to switch it, so Home Assistant exposes no RGB controls.
 
 The Power Bob app's RGB settings route is independent of the selected root
 motor panel. Advertised-name character 10 selects the Mood configuration when
