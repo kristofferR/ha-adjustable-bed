@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
@@ -34,6 +35,14 @@ WAKE_ACTIONS = {
 }
 
 
+@dataclass(slots=True)
+class _AlarmChange:
+    request: AlarmRequest
+    last_packet: bytes  # The exact packet object passed to the final write.
+    acknowledged: bool = False
+    delivered: bool = False
+
+
 class MlilyController(MlilyRemoteController):
     """Keep product opcodes, alarm targets and session ownership app-specific."""
 
@@ -48,6 +57,8 @@ class MlilyController(MlilyRemoteController):
     def __init__(self, coordinator: AdjustableBedCoordinator, *, product: str) -> None:
         super().__init__(coordinator, product=product)
         self._receiver = Receiver(self._event)
+        self._alarm_change: _AlarmChange | None = None
+        self._alarm_replies: dict[str, _AlarmChange | None] = {}
 
     @property
     def cooling(self) -> bool:
@@ -82,19 +93,51 @@ class MlilyController(MlilyRemoteController):
 
     @property
     def persisted_app_state(self) -> Mapping[str, object]:
-        return {}  # Local alarm persistence/DB restoration remains unresolved.
+        return dict(self._alarm)
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
-        return
+        if state:
+            hour, minute = state.get("hour"), state.get("minute")
+            action, daily = state.get("wake_action"), state.get("daily")
+            if (
+                state.keys() != {"hour", "minute", "wake_action", "daily"}
+                or type(hour) is not int
+                or not 0 <= hour < 24
+                or type(minute) is not int
+                or not 0 <= minute < 60
+                or not isinstance(action, str)
+                or WAKE_ACTIONS.get(action) not in self.alarm_modes
+                or type(daily) is not bool
+                or (daily and not self.product[10])
+            ):
+                raise ValueError("Invalid saved MLILY 3.1.1 alarm")
+        self._alarm = dict(state)
+
+    def on_app_state_replaced(self) -> None:
+        self._alarm_change = None
+
+    def on_disconnect(self) -> None:
+        self._alarm_change = None
+        self._alarm_replies.clear()
+        super().on_disconnect()
 
     async def _write_packet(
         self, link: Link, packet: bytes, *, response: bool,
         cleanup: bool, cancel_event: asyncio.Event,
     ) -> None:
+        write_packet = super()._write_packet
+        change = self._alarm_change
+
+        async def write() -> None:
+            await write_packet(
+                link, packet, response=response, cleanup=cleanup, cancel_event=cancel_event,
+            )
+            if change is not None and packet is change.last_packet:
+                change.delivered = True
+                self._save_acknowledged_alarm(change)
+
         # A submitted write settles before cancellation releases the command lane.
-        await settled(super()._write_packet(
-            link, packet, response=response, cleanup=cleanup, cancel_event=cancel_event,
-        ), eager_start=True)
+        await settled(write(), eager_start=True)
 
     def _can_release_link(self, link: Link) -> bool:
         # The original client still owns any movement that reached it. Never
@@ -152,12 +195,46 @@ class MlilyController(MlilyRemoteController):
             minutes = alarm.minutes_until(dt_util.now())
             name = WAKE_ACTIONS[alarm.wake_action]
             code = next(self.action_catalog[i][1] for i in self.product[4] if self.action_catalog[i][0] == name)
-        self._pending_alarm = None
-        for packet in codec.countdown(minutes, code):
-            if not await self._write(packet, link):
+        low, high = codec.countdown(minutes, code)
+        if not await self._write(low, link):
+            return
+        repeat = (
+            codec.frame(codec.BED, 0x14, int(bool(alarm.weekdays)), 0xFE)
+            if alarm.enabled and self.product[10] else None
+        )
+        change = _AlarmChange(alarm, high if repeat is None else repeat)
+        reply = "alarm_added" if alarm.enabled else "alarm_cancelled"
+
+        def submitted() -> None:
+            # Multiple unanswered requests of this reply type make it ambiguous
+            # until reconnect. The other reply type can still be correlated.
+            self._alarm_replies[reply] = None if reply in self._alarm_replies else change
+            self._alarm_change = change
+
+        try:
+            if not await self._write(high, link, submitted=submitted):
                 return
-        if alarm.enabled and self.product[10] and await self._wait(0.1):
-            await self._write(codec.frame(codec.BED, 0x14, int(bool(alarm.weekdays)), 0xFE), link)
+            if repeat is not None and await self._wait(0.1):
+                await self._write(repeat, link)
+        finally:
+            if not change.delivered and self._alarm_change is change:
+                self._alarm_change = None
+
+    def _save_acknowledged_alarm(self, change: _AlarmChange) -> None:
+        if self._alarm_change is not change or not (change.delivered and change.acknowledged):
+            return
+        alarm = change.request
+        self._alarm_change = None
+        self._alarm = (
+            {
+                "hour": alarm.hour,
+                "minute": alarm.minute,
+                "wake_action": alarm.wake_action,
+                "daily": bool(alarm.weekdays),
+            }
+            if alarm.enabled else {}
+        )
+        self._coordinator.save_app_state(self)
 
     async def stop_all(self) -> None:
         await settled(super().stop_all())
@@ -186,6 +263,7 @@ class MlilyController(MlilyRemoteController):
         return {
             "product": self.model,
             "events": deepcopy(self.events),
+            "last_acknowledged_alarm": dict(self._alarm),
             "product_flags_3c_40_44": list(PROFILES[self.model].raw_flags),
             "notification_rejection": self._error,
         }
@@ -200,6 +278,10 @@ class MlilyController(MlilyRemoteController):
     def _event(self, name: str, value: object) -> None:
         # Parsed values never select a product, infer a motor axis or enable a command.
         self.events[name] = value
+        if (change := self._alarm_replies.get(name)) is not None:
+            del self._alarm_replies[name]
+            change.acknowledged = True
+            self._save_acknowledged_alarm(change)
 
 
 async def build_controller(ctx: BuildContext) -> MlilyController:
