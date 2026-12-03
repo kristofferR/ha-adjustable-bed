@@ -18,7 +18,8 @@ from ...const import CONF_RICHMAT_CLASSIC_THIRD_SERVICE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
-from ...profiles.mlily_classic import FACEPLATES, Action, Faceplate, Preset
+from ...profiles.mlily_classic import FACEPLATES, Y6RM_TIMERS, Action, Faceplate, Preset
+from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
@@ -149,6 +150,8 @@ class MlilyClassicController(BedController):
         self._subscribed = False
         self._replies = SettingsReplies()
         self._seen.clear()
+        if self.supports_massage_timer:
+            self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(None))
         super().on_disconnect()
 
     async def _write(
@@ -275,7 +278,7 @@ class MlilyClassicController(BedController):
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         # Only the back and legs positions have established actuator roles.
         axes = tuple(replace(axis, stop_scope="side") for axis in super().motor_control_specs[:2])
-        if self.profile.both is None:
+        if self.profile.both is None or None in self.profile.both:
             return axes
         return (*axes, MotorControlSpec(
             key="back_legs",
@@ -300,6 +303,14 @@ class MlilyClassicController(BedController):
         return self.profile.anti_snore is not None
 
     @property
+    def supports_preset_tv(self) -> bool:
+        return self.profile.tv is not None
+
+    @property
+    def supports_preset_lounge(self) -> bool:
+        return self.profile.lounge is not None
+
+    @property
     def memory_slot_count(self) -> int:
         return len(self.profile.memories)
 
@@ -311,6 +322,14 @@ class MlilyClassicController(BedController):
     def supports_memory_programming(self) -> bool:
         return self.supports_memory_presets
 
+    def is_memory_slot_recallable(self, memory_num: int) -> bool:
+        return (
+            super().is_memory_slot_recallable(memory_num)
+            and self.profile.memories[memory_num - 1] is not None
+        )
+
+    is_memory_slot_programmable = is_memory_slot_recallable
+
     async def preset_flat(self) -> None:
         await self._press(self.profile.flat)
 
@@ -320,13 +339,23 @@ class MlilyClassicController(BedController):
     async def preset_anti_snore(self) -> None:
         await self._press(self.profile.anti_snore.recall if self.profile.anti_snore else None)
 
-    async def preset_memory(self, memory_num: int) -> None:
+    async def preset_tv(self) -> None:
+        await self._press(self.profile.tv.recall if self.profile.tv else None)
+
+    async def preset_lounge(self) -> None:
+        await self._press(self.profile.lounge.recall if self.profile.lounge else None)
+
+    def _memory(self, memory_num: int) -> Preset:
         self.validate_memory_recall(memory_num)
-        await self._press(self.profile.memories[memory_num - 1].recall)
+        preset = self.profile.memories[memory_num - 1]
+        assert preset is not None
+        return preset
+
+    async def preset_memory(self, memory_num: int) -> None:
+        await self._press(self._memory(memory_num).recall)
 
     async def program_memory(self, memory_num: int) -> None:
-        self.validate_memory_recall(memory_num)
-        await self._press(self.profile.memories[memory_num - 1].save)
+        await self._press(self._memory(memory_num).save)
 
     @property
     def supports_light_toggle_control(self) -> bool:
@@ -341,7 +370,7 @@ class MlilyClassicController(BedController):
 
     @property
     def supports_massage(self) -> bool:
-        return self.profile.massage_up is not None
+        return self.profile.has_massage
 
     @property
     def auto_enable_massage(self) -> bool:
@@ -361,19 +390,45 @@ class MlilyClassicController(BedController):
 
     @property
     def supports_head_massage_intensity_step_control(self) -> bool:
-        return self.profile.massage_down is not None
+        return self.profile.massage_down is not None and self.profile.massage_down[0] is not None
 
     @property
     def supports_foot_massage_intensity_step_control(self) -> bool:
-        return self.profile.massage_down is not None
+        return self.profile.massage_down is not None and self.profile.massage_down[1] is not None
 
     @property
     def supports_head_massage_intensity_up_control(self) -> bool:
-        return self.supports_massage
+        return self.profile.massage_up is not None and self.profile.massage_up[0] is not None
 
     @property
     def supports_foot_massage_intensity_up_control(self) -> bool:
-        return self.supports_massage
+        return self.profile.massage_up is not None and self.profile.massage_up[1] is not None
+
+    @property
+    def supports_massage_timer(self) -> bool:
+        return self.profile.popup
+
+    @property
+    def massage_timer_options(self) -> list[int]:
+        return list(Y6RM_TIMERS) if self.supports_massage_timer else []
+
+    @property
+    def massage_timer_can_turn_off(self) -> bool:
+        return False
+
+    @property
+    def massage_timer_is_assumed(self) -> bool:
+        return self.supports_massage_timer
+
+    async def set_massage_timer(self, minutes: int) -> None:
+        if not self.supports_massage_timer or minutes not in Y6RM_TIMERS:
+            raise invalid("option_unavailable")
+        await self._write_popup(richmat.command(Y6RM_TIMERS[minutes]), minutes)
+
+    async def _write_popup(self, frame: bytes, minutes: int | None) -> None:
+        link = self._current()
+        with self.sent_state(MASSAGE_TIMER_MINUTES(minutes), is_current=partial(self._is_current, link)):
+            await self._write(link, frame, self._coordinator.cancel_command)
 
     async def massage_off(self) -> None:
         await self._press(self.profile.massage_off)
@@ -381,7 +436,7 @@ class MlilyClassicController(BedController):
     async def massage_toggle(self) -> None:
         if not self.profile.popup:
             raise self.not_supported("massage toggle")
-        await self.write_command(protocol.massage_popup("toggle"))
+        await self._write_popup(protocol.massage_popup("toggle"), None)
 
     async def massage_mode_step(self) -> None:
         await self._press(self.profile.massage_mode)
@@ -412,9 +467,21 @@ class MlilyClassicController(BedController):
         for key, label, preset in (
             ("zero_g", "Save zero gravity", self.profile.zero_g),
             ("anti_snore", "Save anti-snore", self.profile.anti_snore),
+            ("tv", "Save TV position", self.profile.tv),
+            ("lounge", "Save lounge position", self.profile.lounge),
         ):
             if preset is not None:
                 specs.append(save_button(f"mlily_classic_save_{key}", label, partial(save, preset=preset)))
+        if self.profile.both is not None and None in self.profile.both:
+            up = self.profile.both[0] is not None
+            direction = "up" if up else "down"
+            combined = catalog_button(
+                f"mlily_classic_back_legs_{direction}", f"Back and legs {direction}",
+                lambda controller: require_controller(controller, MlilyClassicController)._move_both(up),
+                cancel_movement=True,
+            )
+            assert combined is not None
+            specs.append(combined)
         refresh = catalog_button(
             "mlily_classic_refresh_settings", "Refresh available settings",
             lambda controller: controller.async_refresh_diagnostics(), diagnostic=True, enabled=False,

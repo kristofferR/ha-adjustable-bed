@@ -38,6 +38,7 @@ from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles.mlily_classic import FACEPLATES, Action
+from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
 from tests.error_helpers import raises_key
 from tests.form_helpers import marker_default
 from tests.hold_lease_wire import virtual_clock
@@ -111,6 +112,10 @@ def test_admitted_faceplate_replays_its_own_widget_bindings(faceplate):
         assert isinstance(action, Action)
         assert protocol.control(action.payload(raw=False), "FRAMED") == EXPECTED[p1], key
         assert protocol.control(action.payload(raw=True), "RAW") == EXPECTED[p2], key
+
+
+def test_every_faceplate_has_frozen_widget_bindings():
+    assert FACEPLATES.keys() == BINDINGS.keys()
 
 
 @pytest.mark.parametrize("id,inputs,expected", SETTINGS, ids=[r[0] for r in SETTINGS])
@@ -293,7 +298,7 @@ async def test_standard_actions_and_direct_popup_keep_their_own_framing(clock):
     await controller.start_notify()
     assert [axis.key for axis in controller.motor_control_specs] == ["back", "legs"]
     assert controller.memory_slot_count == 2
-    assert not controller.supports_massage_timer
+    assert controller.supports_massage_timer
     await controller.preset_memory(1)
     await controller.program_memory(2)
     await controller.lights_toggle()
@@ -332,7 +337,8 @@ def test_discovery_and_setup_cannot_infer_a_faceplate():
         make("QRRM")
 
 
-async def test_richmat_flow_requires_the_exact_faceplate(hass):
+@pytest.mark.parametrize("faceplate", ["Y6RM", "DGRM"])
+async def test_richmat_flow_requires_the_exact_faceplate(hass, faceplate):
     flow = setup_flow(hass)
     flow._discovery_info = None
     with patch.object(flow, "_verification_possible", return_value=False):
@@ -350,7 +356,7 @@ async def test_richmat_flow_requires_the_exact_faceplate(hass):
             client = make_client(route(2))
             bluetooth_patches(stack, client)
             result = await flow.async_step_profile_questions(
-                schema({const.CONF_PROTOCOL_VARIANT: "Y6RM"})
+                schema({const.CONF_PROTOCOL_VARIANT: faceplate})
             )
             assert result["type"] is FlowResultType.SHOW_PROGRESS
             await hass.async_block_till_done()
@@ -360,7 +366,7 @@ async def test_richmat_flow_requires_the_exact_faceplate(hass):
             result = await flow.async_step_verify_connection({})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][const.CONF_BED_TYPE] == const.BED_TYPE_MLILY_CLASSIC
-    assert result["data"][const.CONF_PROTOCOL_VARIANT] == "Y6RM"
+    assert result["data"][const.CONF_PROTOCOL_VARIANT] == faceplate
     client.start_notify.assert_not_awaited()
     client.write_gatt_char.assert_not_awaited()
 
@@ -459,30 +465,94 @@ async def test_alarm_countdown_uses_dispatch_time_for_both_words(
 async def test_selected_faceplate_exposes_only_its_standard_massage_keys(code, clock):
     controller, coordinator = make(code)
     await controller.start_notify()
+    # The P2 fixture identifies the gesture bound for each zone and direction.
     expected = {
-        "D1RM": {"massage_head_up", "massage_foot_up"},
-        "D9RM": {"massage_head_up", "massage_foot_up"},
-        "MLRM": {"massage_head_up", "massage_foot_up", "massage_head_down", "massage_foot_down"},
-        "Y6RM": {"massage_head_up", "massage_foot_up"},
-    }.get(code, set())
+        f"massage_{zone}_{direction}": EXPECTED[pair[1]].hex()
+        for direction in ("up", "down")
+        for index, zone in enumerate(("head", "foot"))
+        if (pair := BINDINGS[code].get(f"massage_{direction}.{index}")) is not None
+    }
     controls = {
         spec.key: spec for spec in BUTTON_DESCRIPTIONS
         if spec.key.startswith(("massage_head_", "massage_foot_"))
         and _should_add_button(spec, controller, controller.auto_enable_massage)
     }
-    assert set(controls) == expected
+    assert controls.keys() == expected.keys()
     assert not any("massage" in spec.key for spec in controller.controller_button_specs)
     for key in sorted(controls):
         press = controls[key].press_fn
         assert press is not None
         await press(controller)
     assert frames(coordinator.client) == [
-        packet for key in sorted(expected)
-        for packet in ({
-            "massage_head_up": "4c", "massage_foot_up": "4e",
-            "massage_head_down": "4d", "massage_foot_down": "4f",
-        }[key], "6e")
+        packet for key in sorted(expected) for packet in (expected[key], "6e")
     ]
+
+
+@pytest.mark.parametrize("route_index", [0, 2])
+async def test_y6rm_massage_timer_tracks_delivered_popup_choices(route_index, clock):
+    controller, c = make("Y6RM", route(route_index))
+    await controller.start_notify()
+    c.client.write_gatt_char.reset_mock()
+
+    assert controller.massage_timer_options == [10, 20, 30]
+    assert controller.massage_timer_is_assumed
+    assert not controller.massage_timer_can_turn_off
+    for minutes in controller.massage_timer_options:
+        await controller.set_massage_timer(minutes)
+        c.handle_controller_state_updates.assert_called_with(MASSAGE_TIMER_MINUTES(minutes))
+    await controller.massage_toggle()
+    c.handle_controller_state_updates.assert_called_with(MASSAGE_TIMER_MINUTES(None))
+    assert frames(c.client) == ["6e01005fce", "6e010063d2", "6e010061d0", "6e01005ecd"]
+
+    for minutes in (0, 15, 45):
+        with raises_key("option_unavailable"):
+            await controller.set_massage_timer(minutes)
+    assert c.client.write_gatt_char.await_count == 4
+
+
+async def test_y6rm_timer_state_clears_before_reconnect(clock):
+    controller, c = make("Y6RM", route(0))
+    await controller.start_notify()
+    startup = list(c.client.write_gatt_char.await_args_list)
+    await controller.set_massage_timer(20)
+    c.handle_controller_state_updates.assert_called_with(MASSAGE_TIMER_MINUTES(20))
+
+    controller.on_disconnect()
+    c.handle_controller_state_updates.assert_called_with(MASSAGE_TIMER_MINUTES(None))
+    c.client.write_gatt_char.reset_mock()
+    await controller.start_notify()
+    assert c.client.write_gatt_char.await_args_list == startup
+
+
+async def test_other_layouts_do_not_send_the_y6rm_timer(clock):
+    controller, c = make("D1RM")
+    await controller.start_notify()
+    assert not controller.supports_massage_timer
+    with raises_key("option_unavailable"):
+        await controller.set_massage_timer(10)
+    c.client.write_gatt_char.assert_not_awaited()
+
+
+async def test_sparse_memory_slot_is_not_renumbered(clock):
+    controller, c = make("DGRM")
+    await controller.start_notify()
+    assert [n for n in range(1, 4) if controller.is_memory_slot_recallable(n)] == [3]
+    assert [n for n in range(1, 4) if controller.is_memory_slot_programmable(n)] == [3]
+    with pytest.raises(ValueError, match="memory slot"):
+        await controller.program_memory(1)
+    await controller.preset_memory(3)
+    await controller.program_memory(3)
+    assert frames(c.client) == ["30", "6e", "2d", "6e"]
+
+
+async def test_one_way_combined_movement_keeps_its_frozen_release(clock):
+    controller, c = make("6CRM")
+    await controller.start_notify()
+    assert [spec.key for spec in controller.motor_control_specs] == ["back", "legs"]
+    controls = {spec.key: spec for spec in controller.controller_button_specs}
+    assert "mlily_classic_back_legs_down" not in controls
+    await controls["mlily_classic_back_legs_up"].press_fn(controller)
+    assert frames(c.client) == ["38", "38", "38", "6e"]
 
 
 def fallback_service(uuid="third"):

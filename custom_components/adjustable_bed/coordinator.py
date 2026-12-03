@@ -2764,6 +2764,16 @@ class AdjustableBedCoordinator(
             admit_if=admit_if,
         )
 
+    async def async_execute_controller_inspection(
+        self, inspect_fn: Callable[[BedController], Coroutine[Any, Any, None]],
+        *, resource: str | None = None,
+    ) -> None:
+        """Queue a read-only action on the device's scheduler."""
+        await self.async_execute_controller_command(
+            inspect_fn, cancel_running=False, resource=resource,
+            kind=CommandKind.INSPECTION, read_positions_after_operation=False,
+        )
+
     def stream_resources(self) -> frozenset[str] | None:
         """Scheduler resources the live controller may merge into one stream (#516)."""
         controller = self.capability_controller
