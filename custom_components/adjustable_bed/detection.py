@@ -38,6 +38,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -717,6 +718,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AMINACH: "AMINACH Platinum",
     BED_TYPE_AMINACH_BASIC: "AMINACH Basic",
     BED_TYPE_AMINACH_CONTROL: "Aminach Control (SJRN)",
+    BED_TYPE_AEROFLEX_BED: "Aeroflex Bed app",
     BED_TYPE_MOTECK_TBA5: "MOTECK TBA5",
     "ifit": "iFit app (manual selection)",
     "topcare": "TOP CARE app",
@@ -2545,6 +2547,14 @@ def _detect_bed_type_with_app_candidates(
                 *(result.ambiguous_types or ()), BED_TYPE_ESHINE_OKIN,
             ]))
             result.signals.append("name:eshine_okin_app_candidate")
+    if first.name(BED_TYPE_AEROFLEX_BED) and first.service(BED_TYPE_AEROFLEX_BED) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_AEROFLEX_BED, 0.3, result.signals)
+        elif result.bed_type != BED_TYPE_AEROFLEX_BED:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_AEROFLEX_BED]
+        result.signals.append("name:aeroflex_bed_app_candidate")
     # The five classic apps' scan names are package-local layout codes, wider
     # than any manifest matcher, so they only add an app candidate.
     name = service_info.name

@@ -267,6 +267,12 @@
       "local_name": "A3RN*"
     },
     {
+      "local_name": "A3R[mM]*"
+    },
+    {
+      "local_name": "A3r[mM]*"
+    },
+    {
       "local_name": "A4RN*"
     },
     {
@@ -3219,7 +3225,19 @@
       "local_name": "QRRM*"
     },
     {
+      "local_name": "QRR[mM]*"
+    },
+    {
+      "local_name": "QRr[mM]*"
+    },
+    {
       "local_name": "QVRN*"
+    },
+    {
+      "local_name": "QrR[mM]*"
+    },
+    {
+      "local_name": "Qrr[mM]*"
     },
     {
       "local_name": "R2RM*"
@@ -3438,6 +3456,12 @@
     },
     {
       "local_name": "U3RM*"
+    },
+    {
+      "local_name": "U3R[mM]*"
+    },
+    {
+      "local_name": "U3r[mM]*"
     },
     {
       "local_name": "U4RM*"
@@ -4161,6 +4185,12 @@
       "local_name": "ZZRM*"
     },
     {
+      "local_name": "a3R[mM]*"
+    },
+    {
+      "local_name": "a3r[mM]*"
+    },
+    {
       "local_name": "bAS[eE]*",
       "connectable": true
     },
@@ -4377,6 +4407,12 @@
       "local_name": "okin*"
     },
     {
+      "local_name": "qRR[mM]*"
+    },
+    {
+      "local_name": "qRr[mM]*"
+    },
+    {
       "local_name": "qms-i06*"
     },
     {
@@ -4405,6 +4441,12 @@
     },
     {
       "local_name": "qms4*"
+    },
+    {
+      "local_name": "qrR[mM]*"
+    },
+    {
+      "local_name": "qrr[mM]*"
     },
     {
       "local_name": "s4-y-*"
@@ -4449,6 +4491,12 @@
     },
     {
       "local_name": "twr[mM]*"
+    },
+    {
+      "local_name": "u3R[mM]*"
+    },
+    {
+      "local_name": "u3r[mM]*"
     },
     {
       "local_name": "y6R[mM]*"

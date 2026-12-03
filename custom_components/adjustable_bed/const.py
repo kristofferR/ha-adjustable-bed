@@ -861,6 +861,9 @@ BED_TYPE_SLEEP_NUMBER_MCR: Final = "sleep_number_mcr"  # Sleep Number BAM/MCR BL
 BED_TYPE_AMINACH: Final = "aminach"
 BED_TYPE_AMINACH_BASIC: Final = "aminach_basic"
 BED_TYPE_AMINACH_CONTROL: Final = "aminach_control"
+BED_TYPE_AEROFLEX_BED: Final = "aeroflex_bed"
+CONF_AEROFLEX_RECEIVER: Final = "aeroflex_receiver"
+CONF_AEROFLEX_TRANSPORT: Final = "aeroflex_transport"
 BED_TYPE_MOTECK_TBA5: Final = "moteck_tba5"
 BED_TYPE_IFIT: Final = "ifit"
 BED_TYPE_OKIN_CB35: Final = "okin_cb35"  # DewertOkin CB35 Star (Sealy Posturematic, NUS 7-byte)
@@ -991,6 +994,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AMINACH,
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_IFIT,
     BED_TYPE_POWERSBEDDING,
@@ -3424,6 +3428,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_OKIN_DOT: (10, 100),
     BED_TYPE_AMINACH: (10, 170),
     BED_TYPE_AMINACH_BASIC: (10, 170),
+    BED_TYPE_AEROFLEX_BED: (10, 100),
     BED_TYPE_MOTECK_TBA5: (10, 80),
     BED_TYPE_IFIT: (10, 220),
     BED_TYPE_SVEN: (1, 50),

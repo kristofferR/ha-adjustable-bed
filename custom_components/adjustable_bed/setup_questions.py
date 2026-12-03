@@ -51,6 +51,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -211,6 +212,8 @@ from .const import (
     CB24_BED_SELECTION_B,
     CB24_BED_SELECTION_DEFAULT,
     CONF_A136_RECEIVER,
+    CONF_AEROFLEX_RECEIVER,
+    CONF_AEROFLEX_TRANSPORT,
     CONF_AGINGPLACE_BED_MODE,
     CONF_AGINGPLACE_BED_SIDE,
     CONF_AGINGPLACE_SELECTED_SIDE,
@@ -355,10 +358,10 @@ from .const import (
     VMATBASIC_PROFILES,
 )
 from .import_executor import async_import_modules
+from .profiles import aeroflex_bed, emons, moteck_tba5, okin_gateway_apps
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons, moteck_tba5, okin_gateway_apps
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -3384,6 +3387,18 @@ def _comfortbase_a118_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return selection_errors(data, data.get(CONF_ADDRESS, ""))
 
 
+def _aeroflex_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    errors = {}
+    if data.get(CONF_PRODUCT_TYPE) not in aeroflex_bed.LAYOUTS:
+        errors[CONF_PRODUCT_TYPE] = "aeroflex_layout"
+    if data.get(CONF_AEROFLEX_TRANSPORT) not in aeroflex_bed.ROUTES:
+        errors[CONF_AEROFLEX_TRANSPORT] = "aeroflex_transport"
+    address, confirmed = data.get(CONF_ADDRESS), data.get(CONF_AEROFLEX_RECEIVER)
+    if not isinstance(address, str) or confirmed != address:
+        errors[CONF_AEROFLEX_RECEIVER] = "aeroflex_confirm_receiver"
+    return errors
+
+
 def _tsi_rfp_errors(data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.tsi_rfp import receiver_confirmed
 
@@ -4329,6 +4344,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_comfortbase_a118_errors,
         derive=_comfortbase_a118_settings,
         imports=("profiles.comfortbase_a118",),
+    ),
+    BED_TYPE_AEROFLEX_BED: _asking(
+        BED_TYPE_AEROFLEX_BED,
+        questions=(
+            Question(CONF_PRODUCT_TYPE, aeroflex_bed.LAYOUT_LABELS),
+            Question(CONF_AEROFLEX_TRANSPORT, aeroflex_bed.ROUTE_LABELS),
+            Question(
+                CONF_AEROFLEX_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: "Yes, Aeroflex Bed controls this receiver"},
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: aeroflex_bed.REFRESH_MS,
+        },
+        derive=lambda data: {CONF_HAS_MASSAGE: data.get(CONF_PRODUCT_TYPE) in ("A3RM", "U3RM")},
+        validate=_aeroflex_errors,
+        title=lambda _data: aeroflex_bed.NAME,
     ),
     BED_TYPE_MOTECK_TBA5: _asking(
         BED_TYPE_MOTECK_TBA5,

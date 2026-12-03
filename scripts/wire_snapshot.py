@@ -1760,10 +1760,25 @@ def _harlequin_scenario(sid: str, variant: str, name: str, payload: str) -> Scen
     )
 
 
+def aeroflex_scenario(sid: str, layout: str, route: str) -> Scenario:
+    return Scenario(
+        id=sid, bed_type="aeroflex_bed", layout_id=f"aeroflex_bed:{route}",
+        entry_data={
+            "address": FakeClient.address,
+            "aeroflex_receiver": FakeClient.address,
+            "aeroflex_transport": route,
+            "product_type": layout,
+            "has_massage": layout != "6BRM",
+        },
+    )
+
+
 def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_AEROFLEX_BED:
+        return aeroflex_scenario(bed_type, "6BRM", "w1")
     if bed_type == const.BED_TYPE_TSI_RFP:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3476,6 +3491,10 @@ def build_scenarios() -> list[Scenario]:
     scenarios.append(dataclasses.replace(
         default_scenario("aminach_control"), id="aminach_control:w4", layout_id="aminach_control:w4",
     ))
+    scenarios.extend(
+        aeroflex_scenario(f"aeroflex_bed:{layout}:{route}", layout, route)
+        for layout, route in (("6BRM", "w2"), ("6BRM", "n1"), ("A3RM", "n1"), ("U3RM", "w1"))
+    )
     tba5 = default_scenario("moteck_tba5")
     scenarios.append(replace(
         tba5, id="moteck_tba5:single_motor", layout_id="moteck_tba5",
@@ -4030,6 +4049,14 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
 
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
+        if controller._coordinator.bed_type == "aeroflex_bed":
+            from unittest.mock import patch
+
+            name = controller._coordinator.entry.data["product_type"].encode()
+            advertising = SimpleNamespace(raw=bytes((len(name) + 1, 0x09)) + name)
+            with patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertising):
+                await controller.start_notify()
+            return
         if controller._coordinator.bed_type == "moteck_tba5":
             await _connect_moteck_tba5(controller)
             return

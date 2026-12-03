@@ -59,6 +59,7 @@ from .const import (
     APP_PROFILE_DR_OZ,
     BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEYOSA,
@@ -776,6 +777,8 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("duroflex_address")
         if self._bed_type == BED_TYPE_TSI_RFP and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("tsi_rfp_receiver")
+        if self._bed_type == BED_TYPE_AEROFLEX_BED and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("aeroflex_peer")
         strict_iflex = self._bed_type in STRICT_IFLEX_RECEIVER_TYPES
         if strict_iflex and client.address.upper() != self.address.upper():
             raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[self._bed_type])
@@ -789,7 +792,8 @@ class CoordinatorConnectionMixin:
             )
         source = client_source(client)
         check_cache_features = self._is_dr_oz_profile() or self._bed_type in (
-            BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
+            BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA,
+            BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
             BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -1448,6 +1452,7 @@ class CoordinatorConnectionMixin:
                     dr_oz = self._is_dr_oz_profile()
                     disable_cache = receiver is not None or bed_requires_pairing or dr_oz or self._bed_type in (
                         "topcare",
+                        BED_TYPE_AEROFLEX_BED,
                         BED_TYPE_ADJUSTABLE_BED_A136,
                         BED_TYPE_AMINACH_CONTROL,
                         BED_TYPE_ATLAS_LIFT,
@@ -1615,7 +1620,8 @@ class CoordinatorConnectionMixin:
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif dr_oz or self._bed_type in (
-                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
+                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL,
+                            BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,

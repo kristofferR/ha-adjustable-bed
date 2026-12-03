@@ -1,0 +1,718 @@
+"""Aeroflex Bed layouts, mandatory read-only setup and connection-owned wire."""
+
+import asyncio
+from contextlib import ExitStack
+from functools import partial
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from homeassistant.components import bluetooth
+from homeassistant.config_entries import SOURCE_RECONFIGURE
+from homeassistant.const import CONF_ADDRESS
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.richmat import aeroflex
+from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.errors import BedNotConnectedError
+from tests.hold_lease_wire import _tool, intervals, leased_hold, virtual_clock
+from tests.test_vibradorm_family_flow import bluetooth_patches
+
+ADDRESS = "11:22:33:44:55:66"
+OTHER = "11:22:33:44:55:67"
+W = (
+    "0000fee9-0000-1000-8000-00805f9b34fb",
+    "d44bc439-abfd-45a2-b575-925416129600",
+    "d44bc439-abfd-45a2-b575-925416129601",
+)
+W2 = (
+    "0000fee9-0000-1000-8000-00805f9b34bb",
+    "d44bc439-abfd-45a2-b575-925416129622",
+    "d44bc439-abfd-45a2-b575-925416129611",
+)
+N = (
+    "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+    "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+    "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+)
+ROUTES = {"w1": W, "w2": W2, "n1": N}
+
+
+def settings(route="w1", model="6BRM", **overrides):
+    return {
+        CONF_ADDRESS: ADDRESS,
+        const.CONF_BED_TYPE: const.BED_TYPE_AEROFLEX_BED,
+        const.CONF_AEROFLEX_TRANSPORT: route,
+        const.CONF_AEROFLEX_RECEIVER: ADDRESS,
+        const.CONF_PRODUCT_TYPE: model,
+        const.CONF_MOTOR_PULSE_COUNT: 1,
+        **overrides,
+    }
+
+
+def advertisement(name="6BRM-bed", service=W[0]):
+    return SimpleNamespace(
+        name=name,
+        raw=bytes((len(name) + 1, 9)) + name.encode(),
+        address=ADDRESS,
+        connectable=True,
+        manufacturer_data={},
+        service_data={},
+        service_uuids=[service],
+        rssi=-65,
+        source="local-hci0",
+    )
+
+
+def client(*routes, modes=("write", "write-without-response"), incomplete=None):
+    gatt = {
+        "services": {
+            service: [writer] if service == incomplete else [writer, reader]
+            for service, writer, reader in routes
+        },
+        "properties": {
+            **{writer: list(modes) for _, writer, _ in routes},
+            **{reader: ["notify"] for _, _, reader in routes},
+        },
+    }
+    target = SimpleNamespace(
+        address=ADDRESS,
+        is_connected=True,
+        services=_tool().FakeServices(gatt),
+        start_notify=AsyncMock(),
+        stop_notify=AsyncMock(),
+        write_gatt_char=AsyncMock(),
+    )
+
+    async def disconnect():
+        target.is_connected = False
+
+    target.disconnect = AsyncMock(side_effect=disconnect)
+    return target
+
+
+def writes(target):
+    return [
+        (call.args[0].uuid, call.args[1].hex(), call.kwargs["response"])
+        for call in target.write_gatt_char.await_args_list
+    ]
+
+
+@pytest.mark.parametrize(
+    ("layout", "scenario", "moves"),
+    [
+        (
+            "6BRM",
+            "aeroflex_bed",
+            ("6e01002493", "6e01002594", "6e01002695", "6e01002796", "6e01002998", "6e01002a99"),
+        ),
+        (
+            "6BRM",
+            "aeroflex_bed:6BRM:w2",
+            ("6e01002493", "6e01002594", "6e01002695", "6e01002796", "6e01002998", "6e01002a99"),
+        ),
+        ("6BRM", "aeroflex_bed:6BRM:n1", ("34", "37", "36", "41", "38", "39")),
+        ("A3RM", "aeroflex_bed:A3RM:n1", ("35", "38", "37", "41", "36", "39")),
+        (
+            "U3RM",
+            "aeroflex_bed:U3RM:w1",
+            (
+                "6e01002493",
+                "6e01002594",
+                "6e01002695",
+                "6e01002796",
+                "6e01003fae",
+                "6e010040af",
+                "6e010041b0",
+                "6e010042b1",
+                "6e010071e0",
+                "6e010072e1",
+            ),
+        ),
+    ],
+)
+async def test_signed_movement_frames_and_poll_owned_release(layout, scenario, moves):
+    async def hold(controller, *, control):
+        await controller.hold_control(control, 1000)
+
+    names = {
+        "6BRM": ("back_up", "back_down", "legs_up", "legs_down", "both_up", "both_down"),
+        "A3RM": ("back_up", "back_down", "legs_up", "legs_down", "both_up", "both_down"),
+        "U3RM": (
+            "back_up",
+            "back_down",
+            "legs_up",
+            "legs_down",
+            "lumbar_up",
+            "lumbar_down",
+            "tilt_up",
+            "tilt_down",
+            "lounge_up",
+            "lounge_down",
+        ),
+    }
+    for control, literal in zip(names[layout], moves, strict=True):
+        wire = await leased_hold(
+            scenario, partial(hold, control=control), end_after_s=0.25, end="expire"
+        )
+        assert {item.data.hex() for item in wire.held} == {literal}
+        assert intervals(wire.held) == {107}
+        assert [item.data.hex() for item in wire.after] == [
+            "6e" if len(literal) == 2 else "6e01006edd"
+        ]
+        assert wire.after[0].at_ms == wire.held[-1].at_ms + 157
+
+
+@pytest.mark.parametrize(
+    ("route", "roles", "props", "response"),
+    [
+        ("w1", (N, W2, W), ("write", "write-without-response"), False),
+        ("w2", (N, W2), ("write",), True),
+        ("n1", (N,), ("write-without-response",), False),
+    ],
+)
+async def test_ordered_routes_and_android_write_default(route, roles, props, response):
+    target = client(*roles, modes=props)
+    link = aeroflex.select_receiver(target, settings(route), "qrrm")
+    assert (link.write.uuid, link.receive.uuid) == ROUTES[route][1:]
+    assert link.response is response
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "wrong_type",
+        "partial_first",
+        "no_writer",
+        "wrong_peer",
+        "wrong_model",
+        "no_name",
+        "missing_confirm",
+    ],
+)
+async def test_prewrite_gate_rejects_unqualified_connections(fault):
+    data = settings("w2")
+    target = client(W2)
+    name = "6BRM"
+    if fault == "wrong_type":
+        target = client(N)
+    elif fault == "partial_first":
+        target = client(W2, W, incomplete=W[0])
+        data[const.CONF_AEROFLEX_TRANSPORT] = "w1"
+    elif fault == "no_writer":
+        target = client(W2, modes=("read",))
+    elif fault == "wrong_peer":
+        target.address = OTHER
+    elif fault == "wrong_model":
+        name = "A3RM"
+    elif fault == "no_name":
+        name = None
+    else:
+        data.pop(const.CONF_AEROFLEX_RECEIVER)
+    with pytest.raises(BedNotConnectedError):
+        aeroflex.select_receiver(target, data, name)
+    assert not writes(target)
+
+
+def test_shared_name_and_service_only_offer_the_app():
+    detected = detect_bed_type_detailed(advertisement())
+    assert detected.bed_type != const.BED_TYPE_AEROFLEX_BED
+    assert const.BED_TYPE_AEROFLEX_BED in detected.ambiguous_types
+    generic = detect_bed_type_detailed(advertisement("Other bed"))
+    assert const.BED_TYPE_AEROFLEX_BED not in (generic.ambiguous_types or ())
+
+
+@pytest.mark.parametrize(
+    ("supported", "proxy", "wrong_cached_peer"),
+    [
+        (True, False, False),
+        (False, False, False),
+        (True, True, False),
+        (False, True, False),
+        (True, True, True),
+    ],
+)
+async def test_reconfigure_checks_physical_gatt_before_saving(
+    hass,
+    enable_custom_integrations,
+    supported,
+    proxy,
+    wrong_cached_peer,
+):
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        title="Bed",
+        unique_id=ADDRESS,
+        version=5,
+        data=settings("n1"),
+    )
+    entry.add_to_hass(hass)
+    probe = client(W if supported else W2)
+    if proxy:
+        as_proxy(probe, caching=wrong_cached_peer, clearing=wrong_cached_peer)
+    if wrong_cached_peer:
+        probe.address = OTHER
+    flow = hass.config_entries.flow
+    with ExitStack() as stack:
+        connect = bluetooth_patches(stack, probe)
+        if wrong_cached_peer:
+            connect.side_effect = [probe, as_proxy(client(W), caching=True, clearing=True)]
+        stack.enter_context(
+            patch.object(bluetooth, "async_last_service_info", return_value=advertisement())
+        )
+        result = await flow.async_init(
+            const.DOMAIN,
+            context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
+        )
+        flow_id = result["flow_id"]
+        assert result["step_id"] == "reconfigure_bed_type"
+        result = await flow.async_configure(
+            flow_id, {const.CONF_BED_TYPE: const.BED_TYPE_AEROFLEX_BED}
+        )
+        assert result["step_id"] == "profile_questions"
+        answers = {
+            k: settings()[k]
+            for k in (
+                const.CONF_PRODUCT_TYPE,
+                const.CONF_AEROFLEX_RECEIVER,
+                const.CONF_AEROFLEX_TRANSPORT,
+            )
+        }
+        result = await flow.async_configure(flow_id, answers)
+        assert result["step_id"] == "migration_check"
+        await hass.async_block_till_done()
+        result = await flow.async_configure(flow_id)
+        connect.assert_awaited_once()
+        assert connect.await_args.kwargs["use_services_cache"] is False
+        assert not writes(probe)
+        if proxy:
+            probe.clear_cache.assert_not_awaited()
+        assert entry.data[const.CONF_AEROFLEX_TRANSPORT] == "n1"
+        if supported and not wrong_cached_peer:
+            assert result["step_id"] == "migration_confirm"
+            result = await flow.async_configure(flow_id, {"action": "apply"})
+            assert result["reason"] == "migration_applied"
+            assert entry.data[const.CONF_AEROFLEX_TRANSPORT] == "w1"
+        else:
+            assert result["step_id"] == "migration_check_failed"
+
+
+async def test_registered_hold_memory_and_release_actions(
+    hass,
+    enable_custom_integrations,
+    mock_coordinator_connected,
+    mock_async_ble_device_from_address,
+    mock_establish_connection,
+    monkeypatch,
+):
+    from homeassistant.helpers import device_registry as dr
+
+    target = client(N)
+    mock_async_ble_device_from_address.return_value.address = ADDRESS
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = target
+    monkeypatch.setattr(
+        bluetooth, "async_last_service_info", lambda *_a, **_kw: advertisement("QRRM", N[0])
+    )
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        title="Aeroflex",
+        unique_id=ADDRESS,
+        version=5,
+        data=settings("n1", "A3RM", connection_mode="always"),
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert target.start_notify.await_args.args[0].uuid == N[2]
+    assert not writes(target)
+    with virtual_clock():
+        for action, payload in (
+            ("hold_control", {"control": "both_down", "duration": 0.2}),
+            ("goto_preset", {"preset": 1}),
+        ):
+            await hass.services.async_call(
+                const.DOMAIN,
+                action,
+                {"device_id": device.id, **payload},
+                blocking=True,
+            )
+    assert writes(target) == [(N[1], value, False) for value in ("39", "39", "6e", "42", "6e")]
+
+    target.write_gatt_char.reset_mock()
+    moved = asyncio.Event()
+
+    async def record_move(_char, frame, **_kwargs):
+        if frame == bytes.fromhex("35"):
+            moved.set()
+
+    target.write_gatt_char.side_effect = record_move
+    with virtual_clock():
+        moving = asyncio.create_task(
+            hass.services.async_call(
+                const.DOMAIN,
+                "hold_control",
+                {"device_id": device.id, "control": "back_up", "duration": 5},
+                blocking=True,
+            )
+        )
+        await moved.wait()
+        await hass.services.async_call(
+            const.DOMAIN,
+            "stop_all",
+            {"device_id": device.id},
+            blocking=True,
+        )
+        await moving
+    assert writes(target) == [(N[1], "35", False), (N[1], "6e", False)]
+
+
+@pytest.mark.parametrize("accepted", (True, False))
+async def test_new_app_setup_requires_read_only_receiver_probe(
+    hass,
+    enable_custom_integrations,
+    accepted,
+):
+    from homeassistant.config_entries import SOURCE_USER
+    from homeassistant.data_entry_flow import FlowResultType
+
+    probe = client(W, incomplete=None if accepted else W[0])
+    manager = hass.config_entries.flow
+    with ExitStack() as stack:
+        connect = bluetooth_patches(stack, probe)
+        stack.enter_context(
+            patch.object(bluetooth, "async_last_service_info", return_value=advertisement())
+        )
+        result = await manager.async_init(const.DOMAIN, context={"source": SOURCE_USER})
+        flow_id = result["flow_id"]
+        for step, answers in (
+            ("user", {CONF_ADDRESS: "select_by_app"}),
+            ("select_app", {const.CONF_BED_TYPE: const.BED_TYPE_AEROFLEX_BED}),
+            ("manual_entry", {CONF_ADDRESS: ADDRESS}),
+            (
+                "profile_questions",
+                {
+                    const.CONF_PRODUCT_TYPE: "6BRM",
+                    const.CONF_AEROFLEX_RECEIVER: ADDRESS,
+                    const.CONF_AEROFLEX_TRANSPORT: "w1",
+                },
+            ),
+        ):
+            assert result["step_id"] == step
+            result = await manager.async_configure(flow_id, answers)
+
+        assert result["step_id"] == "finish_settings"
+        result = await manager.async_configure(flow_id, result["data_schema"]({}))
+        assert result["type"] == FlowResultType.SHOW_PROGRESS
+        await hass.async_block_till_done()
+        result = await manager.async_configure(flow_id)
+        assert result["step_id"] == "verify_connection"
+        assert not writes(probe)
+        probe.start_notify.assert_not_awaited()
+        connect.assert_awaited_once()
+        if accepted:
+            result = await manager.async_configure(flow_id, result["data_schema"]({}))
+            assert result["type"] == FlowResultType.CREATE_ENTRY
+            from custom_components.adjustable_bed.profile_id import resolve_profile_id
+
+            assert resolve_profile_id(result["data"]) == const.BED_TYPE_AEROFLEX_BED
+            assert result["data"][const.CONF_AEROFLEX_RECEIVER] == ADDRESS
+        else:
+            options = result["data_schema"].schema["action"].config["options"]
+            assert "finish" not in options
+
+
+async def test_in_flight_write_settles_before_release_and_release_stays_on_origin(hass):
+    from unittest.mock import MagicMock
+
+    original, replacement = client(W), client(W)
+    coordinator = MagicMock()
+    coordinator.address = ADDRESS
+    coordinator.hass = hass
+    coordinator.entry.data = settings()
+    coordinator.entry.options = {}
+    coordinator.client = original
+    coordinator.cancel_command = asyncio.Event()
+    controller = aeroflex.AeroflexBedController(coordinator)
+    with patch.object(bluetooth, "async_last_service_info", return_value=advertisement()):
+        await controller.start_notify()
+        original.write_gatt_char.reset_mock()
+        submitted, completed = asyncio.Event(), asyncio.Event()
+
+        async def write(_char, _frame, **_kwargs):
+            submitted.set()
+            await completed.wait()
+
+        original.write_gatt_char.side_effect = write
+        with virtual_clock():
+            move = asyncio.create_task(controller.hold_control("back_up", 250))
+            await submitted.wait()
+            move.cancel()
+            await asyncio.sleep(0)
+            assert not move.done()
+            original.is_connected = False
+            controller.on_disconnect()
+            coordinator.client = replacement
+            startup = asyncio.create_task(controller.start_notify())
+            await asyncio.sleep(0)
+            completed.set()
+            with pytest.raises(asyncio.CancelledError):
+                await move
+            await startup
+
+    assert writes(original) == [(W[1], "6e01002493", False)]
+    assert writes(replacement) == [(W[1], "6e02010071", False)]
+
+
+def as_proxy(target, *, caching=False, clearing=False, source=ADDRESS):
+    from unittest.mock import Mock
+
+    from aioesphomeapi.model import BluetoothProxyFeature
+    from bleak_esphome.backend.client import ESPHomeClient
+
+    flags = BluetoothProxyFeature.ACTIVE_CONNECTIONS
+    if caching:
+        flags |= BluetoothProxyFeature.REMOTE_CACHING
+    if clearing:
+        flags |= BluetoothProxyFeature.CACHE_CLEARING
+    target._backend = Mock(spec=ESPHomeClient, _feature_flags=flags)
+    target._connected_scanner = SimpleNamespace(source=source)
+    target.clear_cache = AsyncMock(return_value=clearing)
+    return target
+
+
+@pytest.mark.parametrize("phase", ("setup", "runtime"))
+@pytest.mark.parametrize(
+    "case", ("uncached", "cannot_clear", "stale", "refreshed", "rerouted", "wrong_first_peer")
+)
+async def test_proxy_cache_features_and_fresh_receiver_qualification(
+    hass,
+    mock_coordinator_connected,
+    mock_async_ble_device_from_address,
+    mock_establish_connection,
+    monkeypatch,
+    phase,
+    case,
+):
+    from custom_components.adjustable_bed import config_flow
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+    from tests.test_config_flow import _fresh_gate
+
+    initial = as_proxy(
+        client(W), caching=case != "uncached", clearing=case not in ("uncached", "cannot_clear")
+    )
+    if case == "wrong_first_peer":
+        initial.address = OTHER
+    refreshed = as_proxy(
+        client(W if case != "stale" else W2),
+        caching=True,
+        clearing=True,
+        source=OTHER if case == "rerouted" else ADDRESS,
+    )
+    ready = case in ("uncached", "refreshed")
+    first = refreshed if case == "refreshed" else initial
+    reconnects = case in ("stale", "refreshed", "rerouted")
+    links = [initial, refreshed] if reconnects or case == "wrong_first_peer" else [initial]
+    monkeypatch.setattr(bluetooth, "async_last_service_info", lambda *_a, **_kw: advertisement())
+    mock_async_ble_device_from_address.return_value.address = ADDRESS
+    mock_establish_connection.side_effect = links
+
+    if phase == "setup":
+        flow = config_flow.AdjustableBedConfigFlow()
+        flow.hass = hass
+        flow._pending_entry = settings()
+        evidence, device = _fresh_gate(ADDRESS, -55)
+        monkeypatch.setattr(
+            config_flow, "async_gate_connection", lambda *_a, **_kw: (evidence, device)
+        )
+        monkeypatch.setattr("bleak_retry_connector.establish_connection", mock_establish_connection)
+        report = await flow._probe_capabilities(
+            ADDRESS,
+            "auto",
+            const.BED_TYPE_AEROFLEX_BED,
+            migration_check=flow._migration_probe_check(),
+            require_fresh_gatt=True,
+        )
+        assert report.connected is ready, report.error
+        assert not writes(initial) and not writes(refreshed)
+    else:
+        entry = MockConfigEntry(domain=const.DOMAIN, data=settings())
+        entry.add_to_hass(hass)
+        coordinator = AdjustableBedCoordinator(hass, entry)
+        coordinator._max_retries = 1
+        try:
+            assert await coordinator.async_connect() is ready
+            if ready:
+                assert writes(first) == [(W[1], "6e02010071", False)]
+            else:
+                assert not writes(initial) and not writes(refreshed)
+        finally:
+            await coordinator.async_shutdown()
+
+    assert mock_establish_connection.await_count == 1 + reconnects
+    assert all(
+        not call.kwargs["use_services_cache"] for call in mock_establish_connection.await_args_list
+    )
+    assert initial.clear_cache.await_count == int(reconnects)
+    refreshed.clear_cache.assert_not_awaited()
+
+
+async def test_stalled_write_retires_its_link_before_stop_can_reuse_it(hass):
+    from unittest.mock import MagicMock
+
+    original, replacement = client(W), client(W)
+    coordinator = MagicMock()
+    coordinator.address = ADDRESS
+    coordinator.hass = hass
+    coordinator.entry.data = settings()
+    coordinator.entry.options = {}
+    coordinator.client = original
+    coordinator.cancel_command = asyncio.Event()
+    controller = aeroflex.AeroflexBedController(coordinator)
+    sent, allow_reply, finished = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    async def stalled(_char, _frame, **_kwargs):
+        sent.set()
+        try:
+            await allow_reply.wait()
+        except asyncio.CancelledError:
+            # Returning from cancellation of the waiter may take arbitrarily long.
+            await allow_reply.wait()
+        finally:
+            finished.set()
+
+    with (
+        patch.object(bluetooth, "async_last_service_info", return_value=advertisement()),
+        virtual_clock(),
+    ):
+        await controller.start_notify()
+        original.write_gatt_char.reset_mock(side_effect=True)
+        original.write_gatt_char.side_effect = stalled
+        moving = asyncio.create_task(controller.hold_control("back_up", 50))
+        await sent.wait()
+        await asyncio.sleep(0.05)
+        moving.cancel()
+        try:
+            await asyncio.wait((moving,), timeout=0.20)
+            assert moving.done()
+            with pytest.raises(BedNotConnectedError) as failed:
+                await moving
+            assert failed.value.translation_key == "aeroflex_write_unconfirmed"
+            assert controller.requires_connection_reset
+            assert not finished.is_set()
+            with pytest.raises(BedNotConnectedError):
+                await controller.stop_all()
+            await controller.stop_notify()
+            with pytest.raises(BedNotConnectedError):
+                await controller.start_notify()
+
+            original.is_connected = False
+            controller.on_disconnect()
+            coordinator.client = replacement
+            await controller.start_notify()
+            assert not controller.requires_connection_reset
+            assert not finished.is_set()
+        finally:
+            allow_reply.set()
+            await asyncio.gather(moving, return_exceptions=True)
+        await finished.wait()
+        assert writes(original) == [(W[1], "6e01002493", False)]
+
+    assert writes(replacement) == [(W[1], "6e02010071", False)]
+
+
+@pytest.mark.parametrize(
+    ("route", "roles", "recall", "save", "release"),
+    (
+        ("w1", W, "6e010058c7", "6e010064d3", "6e01006edd"),
+        ("n1", N, "58", "64", "6e"),
+    ),
+)
+async def test_u3rm_tilt_buttons_follow_artwork_and_require_save_confirmation(
+    hass,
+    route,
+    roles,
+    recall,
+    save,
+    release,
+):
+    from unittest.mock import MagicMock
+
+    target = client(roles)
+    coordinator = MagicMock(
+        hass=hass,
+        address=ADDRESS,
+        client=target,
+        cancel_command=asyncio.Event(),
+        entry=SimpleNamespace(data=settings(route, "U3RM"), options={}),
+    )
+    controller = aeroflex.AeroflexBedController(coordinator)
+    tv = aeroflex.AeroflexBedController(
+        MagicMock(
+            entry=SimpleNamespace(data=settings(route, "A3RM"), options={}),
+        )
+    )
+    assert tv.supports_preset_tv
+    assert not controller.supports_preset_tv
+    specs = {spec.key: spec for spec in controller.controller_button_specs}
+    assert specs["aeroflex_tilt"].name == "Tilt"
+    saver = specs["aeroflex_save_tilt"]
+    assert saver.name == "Save Tilt"
+    assert saver.requires_confirmation and saver.enforce_confirmation and saver.hold is None
+
+    with (
+        patch.object(bluetooth, "async_last_service_info", return_value=advertisement("U3RM")),
+        virtual_clock(),
+    ):
+        await controller.start_notify()
+        target.write_gatt_char.reset_mock()
+        await specs["aeroflex_tilt"].press_fn(controller)
+        await saver.press_fn(controller)
+    assert [payload for _, payload, _ in writes(target)] == [recall, release, save, release]
+
+
+async def test_cancelled_movement_waits_for_a_late_reply_before_releasing(hass):
+    from unittest.mock import MagicMock
+
+    target = client(W2, modes=("write",))
+    coordinator = MagicMock(
+        hass=hass,
+        address=ADDRESS,
+        client=target,
+        cancel_command=asyncio.Event(),
+        entry=SimpleNamespace(data=settings("w2"), options={}),
+    )
+    controller = aeroflex.AeroflexBedController(coordinator)
+    submitted, reply = asyncio.Event(), asyncio.Event()
+    events = []
+
+    async def write(_char, frame, *, response):
+        assert response
+        loop = asyncio.get_running_loop()
+        events.append((frame.hex(), loop.time()))
+        if frame == bytes.fromhex("6e01002493"):
+            submitted.set()
+            await reply.wait()
+            events.append(("reply", loop.time()))
+
+    with (
+        patch.object(bluetooth, "async_last_service_info", return_value=advertisement()),
+        virtual_clock(),
+    ):
+        await controller.start_notify()
+        target.write_gatt_char.side_effect = write
+        moving = asyncio.create_task(controller.hold_control("back_up", 50))
+        await submitted.wait()
+        await asyncio.sleep(0.05)
+        moving.cancel()
+        await asyncio.sleep(0.07)
+        assert len(events) == 1 and not moving.done()
+        reply.set()
+        with pytest.raises(asyncio.CancelledError):
+            await moving
+
+    assert [event for event, _ in events] == ["6e01002493", "reply", "6e01006edd"]
+    assert events[2][1] - events[1][1] == pytest.approx(0.15)
+    assert not controller.requires_connection_reset
