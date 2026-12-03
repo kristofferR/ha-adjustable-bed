@@ -2348,6 +2348,7 @@ ORE_GATT_ROUTED_VARIANTS: Final = frozenset(ORE_GATT_ROUTE_SNAPSHOT_KEYS)
 KEESON_VARIANT_AMERICANSTAR: Final = "americanstar"
 KEESON_VARIANT_MAXCOIL_UNA: Final = "maxcoil_una"
 KEESON_VARIANT_DYNASTY_BASES: Final = "dynasty_bases"
+KEESON_VARIANT_SIALIY: Final = "sialiy"
 ORE_COMFORT_BED_VARIANTS: Final = frozenset(
     {
         KEESON_VARIANT_MAXCOIL_UNA,
@@ -2358,6 +2359,7 @@ ORE_COMFORT_BED_VARIANTS: Final = frozenset(
         KEESON_VARIANT_COMFORTFURNITURE,
         *ORE_GATT_ROUTED_VARIANTS,
         KEESON_VARIANT_AMERICANSTAR,
+        KEESON_VARIANT_SIALIY,
     }
 )
 # Keeson's share of ``pairing.OFFLINE_CAPABILITY_SAFE_VARIANTS``: variants whose
@@ -2391,6 +2393,7 @@ KEESON_VARIANTS: Final = {
     KEESON_VARIANT_INNOVA: "INNOVA app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_MAXCOIL_UNA: "MaxCoil Una app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_DYNASTY_BASES: "Dynasty Bases app (2M / 3M / 4M motor count)",
+    KEESON_VARIANT_SIALIY: "SIALIY app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_RESTONIC_A: "Restonic BT app, remote A (6 buttons)",
     KEESON_VARIANT_RESTONIC_B: "Restonic BT app, remote B (10 buttons)",
     KEESON_VARIANT_ERGOMOTION: "Ergomotion base (reports positions)",

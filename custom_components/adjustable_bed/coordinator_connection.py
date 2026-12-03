@@ -108,6 +108,7 @@ from .const import (
     CONNECTION_MODE_RELEASE,
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
+    KEESON_VARIANT_SIALIY,
     OKIMAT_SERVICE_UUID,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -784,7 +785,7 @@ class CoordinatorConnectionMixin:
                 source=self._preferred_adapter if self._preferred_adapter != ADAPTER_AUTO else None,
             )
         source = client_source(client)
-        check_cache_features = self._is_dr_oz_profile() or self._bed_type in (
+        check_cache_features = self._is_dr_oz_profile() or self._protocol_variant == KEESON_VARIANT_SIALIY or self._bed_type in (
             BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
             BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
         )
@@ -1417,7 +1418,8 @@ class CoordinatorConnectionMixin:
                     # Atlas, Comfort Bed and Harlequin validate roles on the live table.
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
                     dr_oz = self._is_dr_oz_profile()
-                    disable_cache = receiver is not None or bed_requires_pairing or dr_oz or self._bed_type in (
+                    app_checks_gatt = dr_oz or self._protocol_variant == KEESON_VARIANT_SIALIY
+                    disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
                         "topcare",
                         BED_TYPE_ADJUSTABLE_BED_A136,
                         BED_TYPE_ATLAS_LIFT,
@@ -1582,7 +1584,7 @@ class CoordinatorConnectionMixin:
                                 await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
-                        elif dr_oz or self._bed_type in (
+                        elif app_checks_gatt or self._bed_type in (
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
