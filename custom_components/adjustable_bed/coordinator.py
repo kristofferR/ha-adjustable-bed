@@ -28,6 +28,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 
+from .address_lock import async_get_connect_lock
 from .app_state_store import app_state_slot, app_state_store
 from .bed_traits import (
     bed_traits,
@@ -2207,6 +2208,8 @@ class AdjustableBedCoordinator(
                             raise preempted.hold_cleanup_error
             if self.okin_legacy_stop_unconfirmed:
                 raise BedNotConnectedError("okin_legacy_write_unconfirmed")
+            if async_get_connect_lock(self.hass, self.address).proxy_disconnect_pending:
+                raise BedNotConnectedError("bed_stop_unconfirmed")
             await stop()
 
     def _not_connected_error(self) -> BedNotConnectedError:
@@ -3001,14 +3004,15 @@ class AdjustableBedCoordinator(
             self.hold_windows.release(SIDE_BOTH, owner, generation)
         controller = self.controller
         on_release = None
-        if controller is not None and not traits.requires_stop_ack:
+        require_stop_ack = traits.requires_stop_ack or traits.requires_scoped_stop_ack
+        if controller is not None and not require_stop_ack:
             on_release = controller.on_gesture_cancel if cancelled else controller.on_gesture_release
         await self._command_scheduler.async_release_hold(
             owner,
             generation,
             resources=resources,
             on_release=on_release,
-            require_stop_ack=traits.requires_stop_ack,
+            require_stop_ack=require_stop_ack,
         )
 
     def _hold_resources(

@@ -171,6 +171,7 @@ from .const import (
     BED_TYPE_SMART_BASE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -246,6 +247,8 @@ class BedTraits:
     # STOP requires a completed release for the preempted hold or a reply on
     # the original link. An unconfirmed release survives loss of that link.
     requires_stop_ack: bool = False
+    # A scoped STOP checks its own hold's cleanup even after lease expiry.
+    requires_scoped_stop_ack: bool = False
     # A bounded card press has a generation-scoped release.
     scoped_hold_release: bool = False
     # Queue each command when a replacement could discard an unrelated action.
@@ -438,6 +441,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     "ergosportive": _NO_ANGLES_SCOPED,
     "softide": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, connection_timeout=10, cancellation_only_stop=True),
+    BED_TYPE_SOFTIDE_335: replace(
+        _NO_ANGLES, allow_position_estimates=False, cancellation_only_stop=True,
+        scoped_hold_release=True, owns_device_info_reads=True, single_address_native_both=False,
+        single_command_target=True, requires_scoped_stop_ack=True,
+    ),
     "kingkoil": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5,
         cancellation_only_stop=True,

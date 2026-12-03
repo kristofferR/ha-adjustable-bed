@@ -100,9 +100,11 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
+    CONF_BLE_DEVICE_NAME,
     CONF_MALOUF_APP_PROFILE,
     CONF_PAIRLINK_ROLE,
     CONF_VIBRADORM_APP_PROFILE,
@@ -154,6 +156,7 @@ if TYPE_CHECKING:
     from .beds.moteck_tba5_connection import MoteckTba5ConnectOptions
     from .beds.power_bob_ultra_connection import PowerBobConnectOptions, PowerBobRoute
     from .beds.reverie.pairlink_runtime import PairlinkRuntime
+    from .beds.sleep_assistant.softide_335_link import ScannerRoute
     from .coordinator import AdjustableBedCoordinator
 
 # Log under the coordinator's own logger, as before the split.
@@ -758,6 +761,7 @@ class CoordinatorConnectionMixin:
         planned_source: str | None = None,
         *,
         power_bob_route: PowerBobRoute | None = None,
+        softide_335_route: ScannerRoute | None = None,
     ) -> None:
         """Refresh services on the proxy before handing its link to a controller."""
         client = self._client
@@ -777,6 +781,12 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("duroflex_address")
         if self._bed_type == BED_TYPE_TSI_RFP and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("tsi_rfp_receiver")
+        softide_335_peer = None
+        if softide_335_route is not None:
+            from .beds.sleep_assistant import softide_335_link
+
+            softide_335_route.require_connected(client)
+            softide_335_peer = softide_335_link.require_peer(client, self.address)
         strict_iflex = self._bed_type in STRICT_IFLEX_RECEIVER_TYPES
         if strict_iflex and client.address.upper() != self.address.upper():
             raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[self._bed_type])
@@ -794,7 +804,7 @@ class CoordinatorConnectionMixin:
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
-                BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
+                BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SOFTIDE_335, BED_TYPE_TSI_RFP,
             )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -829,6 +839,9 @@ class CoordinatorConnectionMixin:
         reconnect_kwargs: dict[str, Any] = (
             {"power_bob_route": power_bob_route} if power_bob_route is not None else {}
         )
+        if softide_335_route is not None:
+            reconnect_client = softide_335_link.Softide335BleakClient
+            reconnect_kwargs = {"softide_335_route": softide_335_route}
         if m_firm_scanner is not None:
             from .beds.m_firm_900 import MFirm900BleakClient, require_m_firm_900_device
 
@@ -868,6 +881,9 @@ class CoordinatorConnectionMixin:
             raise ConnectionError("Bluetooth proxy changed during service verification")
         if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and refreshed.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("ortho_titan_10_address")
+        if softide_335_route is not None:
+            softide_335_route.require_connected(refreshed)
+            softide_335_link.require_proxy_peer(refreshed, self.address, softide_335_peer)
         if power_bob_route is not None:
             power_bob_route.require_connected(self.hass, refreshed)
 
@@ -1120,6 +1136,7 @@ class CoordinatorConnectionMixin:
                 # Select best adapter and get device, excluding any adapters
                 # that previously ran out of connection slots
                 power_bob_route = None
+                softide_335_route = None
                 tba5_routing = None
                 connection_class = BleakClient
                 if self._bed_type == BED_TYPE_POWER_BOB_ULTRA:
@@ -1139,6 +1156,25 @@ class CoordinatorConnectionMixin:
                     ) if power_bob_route is not None else AdapterSelectionResult(
                         None, None, None, None, [],
                     )
+                elif self._bed_type == BED_TYPE_SOFTIDE_335:
+                    await async_import_modules(self.hass, "beds.sleep_assistant.softide_335_link")
+                    from .beds.sleep_assistant import softide_335_link
+
+                    variant = self._protocol_variant or ""
+                    name = self.entry.data.get(CONF_BLE_DEVICE_NAME)
+                    evidence, device = softide_335_link.gate_receiver(
+                        self.hass, self._address, variant, name, self._preferred_adapter,
+                        exclude_sources=exhausted_adapters,
+                    )
+                    adapter_result = AdapterSelectionResult(
+                        device, evidence.source, evidence.rssi, True if device is not None else None,
+                        [evidence.source] if evidence.source is not None else [],
+                    )
+                    if device is not None:
+                        softide_335_route = softide_335_link.ScannerRoute.require(
+                            self.hass, self._address, variant, name, evidence.source,
+                        )
+                        connection_class = softide_335_link.Softide335BleakClient
                 elif self._bed_type == BED_TYPE_MOTECK_TBA5:
                     await async_import_modules(self.hass, "beds.moteck_tba5_connection")
                     from .beds.moteck_tba5_connection import (
@@ -1241,7 +1277,10 @@ class CoordinatorConnectionMixin:
                 if hasattr(device, "details") and isinstance(device.details, dict):
                     device_source = device.details.get("source")
                 # Local BlueZ devices carry no "source" in their details.
-                if self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None or tba5_routing is not None:
+                if (
+                    self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None
+                    or softide_335_route is not None or tba5_routing is not None
+                ):
                     device_source = adapter_result.source
                 else:
                     device_source = device_source or adapter_result.source
@@ -1367,7 +1406,8 @@ class CoordinatorConnectionMixin:
 
                 ble_device_callback: Callable[[], BLEDevice] | None = (
                     None
-                    if self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None or tba5_routing is not None
+                    if self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None
+                    or softide_335_route is not None or tba5_routing is not None
                     else _get_fresh_device_for_connection
                 )
                 connection_options: PowerBobConnectOptions = (
@@ -1454,6 +1494,7 @@ class CoordinatorConnectionMixin:
                     app_checks_gatt = dr_oz or self._protocol_variant == KEESON_VARIANT_SIALIY
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
                         "topcare",
+                        BED_TYPE_SOFTIDE_335,
                         BED_TYPE_ADJUSTABLE_BED_A136,
                         BED_TYPE_AMINACH_CONTROL,
                         BED_TYPE_ATLAS_LIFT,
@@ -1502,7 +1543,9 @@ class CoordinatorConnectionMixin:
                         await self._async_cancel_furnimove_bond_request()
                         async with asyncio.timeout_at(connection_deadline):
                             connection_client = connection_class
-                            connection_kwargs: dict[str, Any] = {}
+                            connection_kwargs: dict[str, Any] = (
+                                {"softide_335_route": softide_335_route} if softide_335_route is not None else {}
+                            )
                             if self._bed_type in STRICT_IFLEX_RECEIVER_TYPES:
                                 address = self._address.upper()
                                 confirmation_key = IFLEX_RECEIVER_KEYS[self._bed_type]
@@ -1625,15 +1668,23 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
-                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_TSI_RFP,
+                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_SOFTIDE_335, BED_TYPE_TSI_RFP,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,
                         ):
-                            await self._async_refresh_proxy_gatt_client(
-                                device, ble_device_callback, adapter_result.source,
-                                power_bob_route=power_bob_route,
-                            )
+                            try:
+                                await self._async_refresh_proxy_gatt_client(
+                                    device, ble_device_callback, adapter_result.source,
+                                    power_bob_route=power_bob_route,
+                                    softide_335_route=softide_335_route,
+                                )
+                            except BedNotConnectedError as err:
+                                if softide_335_route is not None:
+                                    # A refresh must still belong to the scanner
+                                    # that admitted this request.
+                                    self._last_bed_admission_error = err
+                                raise
                         if receiver is not None:
                             receiver.require_peer(self._client, self._address)
                         attempt_details["link_up"] = True
@@ -2415,7 +2466,9 @@ class CoordinatorConnectionMixin:
                 )
                 await self._async_cleanup_failed_connection()
                 self._connection_attempt_details.append(attempt_details)
-                if isinstance(err, BedGattAccessDeniedError):
+                if isinstance(err, BedGattAccessDeniedError) or (
+                    self._bed_type == BED_TYPE_SOFTIDE_335 and self._last_bed_admission_error is err
+                ):
                     break
                 # Delay is handled at the start of the next iteration with progressive backoff
             except Exception as err:

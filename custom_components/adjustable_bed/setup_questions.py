@@ -187,6 +187,7 @@ from .const import (
     BED_TYPE_SMART_BASE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
@@ -361,7 +362,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons, moteck_tba5, okin_gateway_apps, secret_motionbed
+from .profiles import emons, moteck_tba5, okin_gateway_apps, secret_motionbed, softide_335
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -5175,6 +5176,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_leva_errors, derive=_leva_settings,
         title=lambda _data: "Leva Bed Remote",
         imports=("profiles.leva",),
+    ),
+    BED_TYPE_SOFTIDE_335: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: softide_335.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, softide_335.CHOICES),
+            Question(CONF_BLE_DEVICE_NAME, text=True),
+        ),
+        validate=lambda data: (
+            {} if (route := softide_335.route_for_name(data.get(CONF_BLE_DEVICE_NAME)))
+            is not None and route == data.get(CONF_PROTOCOL_VARIANT)
+            else {CONF_BLE_DEVICE_NAME: "softide_335_name_route"}
+        ),
     ),
     BED_TYPE_SECRET_MOTIONBED: SetupProfile(
         owns={
