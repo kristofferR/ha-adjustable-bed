@@ -117,6 +117,10 @@ async def factory_controllers() -> list[BedController]:
     from custom_components.adjustable_bed.profiles.shus import Layout
 
     controllers.extend(ShusController(_FactoryCoordinator(), layout) for layout in Layout)
+    from custom_components.adjustable_bed.beds.cheers_smart_bed import CheersSmartBedController
+    from custom_components.adjustable_bed.profiles.cheers_smart_bed import MOVING_PARTS
+
+    controllers.extend(CheersSmartBedController(_FactoryCoordinator(), part) for part in MOVING_PARTS)
     for bed_type in SUPPORTED_BED_TYPES:
         if bed_type == BED_TYPE_HARLEQUIN:
             # Manual receiver selection has no default. The saved routes declare

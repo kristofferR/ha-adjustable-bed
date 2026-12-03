@@ -35,6 +35,7 @@ from .const import (
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CASPER_SLEEP_MM,
     BED_TYPE_CASPER_SLEEP_SXB,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -323,6 +324,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "nerum": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "relax_motion": _NO_ANGLES_SCOPED,
     "easyctrl": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
+    BED_TYPE_CHEERS_SMART_BED: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False, allow_position_estimates=False,
+    ),
     "cheerssleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "smart_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleep_assistant": _NO_ANGLES_SCOPED,

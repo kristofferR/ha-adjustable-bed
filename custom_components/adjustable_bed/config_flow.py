@@ -189,6 +189,7 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_BOBPOWERBASE,
     BED_TYPE_CALMA,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORTBASE_A118,
@@ -1584,6 +1585,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         "sinca_comfort",
         "berun",
         "nerum",
+        BED_TYPE_CHEERS_SMART_BED,
         "cheerssleep",
         "easyctrl",
         "ergo_wellness",
@@ -1649,7 +1651,7 @@ def _motor_count_options(
         return [2]
     if bed_type == "ultramatic_smart_bed":
         return [2]  # Compatibility field; the app controls are declared explicitly.
-    if bed_type == BED_TYPE_OKIN_RF_ECO_BT:
+    if bed_type in {BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_CHEERS_SMART_BED}:
         return [1]
     if bed_type == BED_TYPE_FURNIMOVE:
         return [1, 2, 3, 4]
@@ -2635,6 +2637,7 @@ class CapabilityReport:
     topcare_transport_valid: bool | None = None
     comfort_bed_transport_valid: bool | None = None
     flexx_transport_valid: bool | None = None
+    cheers_smart_bed_writer_valid: bool | None = None
     langjue_receiver_valid: bool | None = None
     movita_transport_valid: bool | None = None
     mlily_classic_transport_valid: bool = False
@@ -7685,6 +7688,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.starcode_transport_valid is False
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_transport_valid is False)
+            or report.cheers_smart_bed_writer_valid is False
             or report.langjue_receiver_valid is False
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOVITA
@@ -8662,6 +8666,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.service_count = len(list(client.services))
                         report.writable_count = 1
                         return report
+                    if bed_type == BED_TYPE_CHEERS_SMART_BED:
+                        await async_import_modules(self.hass, "beds.cheers_smart_bed")
+                        from .beds.cheers_smart_bed import resolve_writer as resolve_cheers_writer
+
+                        try:
+                            resolve_cheers_writer(client, address)
+                        except BedNotConnectedError:
+                            report.cheers_smart_bed_writer_valid = False
+                            raise
+                        report.cheers_smart_bed_writer_valid = True
+                        report.writable_count = 1
+                        return report
                     if bed_type == BED_TYPE_EMONS:
                         from .beds.emons import require_advertisement, resolve_writer
 
@@ -9159,7 +9175,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if is_mattress1st:
                 report.mattress1st_receiver_valid = False
             if is_a136 or is_lattoflex or iflex_receiver or is_mattress1st or migration_check is not None or bed_type in (
-                BED_TYPE_AMBIENT, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
+                BED_TYPE_AMBIENT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 *OKIN_GATEWAY_APP_TYPES,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_SHUS,
@@ -9184,7 +9200,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.iflex_receiver_error = err.translation_key
             report.error = str(report.smartrest_backend_error or err) or err.__class__.__name__
             if (
-                (is_lattoflex or bed_type in (BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SHERWOOD, *OKIN_LEGACY_REMOTE_BED_TYPES))
+                (is_lattoflex or bed_type in (
+                    BED_TYPE_CHEERS_SMART_BED, BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC,
+                    BED_TYPE_SHERWOOD, *OKIN_LEGACY_REMOTE_BED_TYPES,
+                ))
                 and isinstance(err, BedNotConnectedError)
                 and err.translation_key
             ):
@@ -9298,6 +9317,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             if report.error and (
                 report.dorsal_endpoint_error is not None
+                or report.cheers_smart_bed_writer_valid is False
                 or report.easyctrl_transport_valid is False
                 or report.roewa_profile_valid is False
                 or report.harlequin_receiver_valid is False
@@ -9694,6 +9714,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or harlequin_unverified
         ) or any(valid is False for valid in (
+            report.cheers_smart_bed_writer_valid,
             report.sven_transport_valid,
             report.easyctrl_transport_valid,
             report.roewa_profile_valid,

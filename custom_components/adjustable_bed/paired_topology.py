@@ -255,6 +255,15 @@ def ready_disconnected_transport(child: BedChild) -> bool:
     )
 
 
+def can_stop_without_reconnect(child: BedChild) -> bool:
+    """Include receivers whose retained release must be checked even offline."""
+    return (
+        child.is_connected
+        or getattr(child, "has_failed_hold_release", False) is True
+        or ready_disconnected_transport(child)
+    )
+
+
 def selects_disconnected_transport(child: BedChild) -> bool:
     """Return whether a side is served by a local transport rather than Bleak."""
     controller = child.controller or child.capability_controller
@@ -1515,7 +1524,7 @@ class SequentialTwoLinkTopology(PairTopology):
         return ok
 
     async def stop_children(self, targets: list[PairTarget]) -> dict[str, BaseException]:
-        """Cleanup STOP for connected receivers and ready local transports.
+        """Settle STOP on live links, ready local transports and failed releases.
 
         Reopening released sides is reserved for explicit STOP and its profile
         policy, under the one-link guard.
@@ -1524,7 +1533,7 @@ class SequentialTwoLinkTopology(PairTopology):
             [
                 (side, child)
                 for side, child in targets
-                if child.is_connected or ready_disconnected_transport(child)
+                if can_stop_without_reconnect(child)
             ]
         )
 
@@ -1551,7 +1560,7 @@ class SequentialTwoLinkTopology(PairTopology):
         if not isinstance(child, AdjustableBedCoordinator):
             return None
         # The sequential cycle still owns an admitted release after its movement settles.
-        original_release = active.stop_owns_original_release or child.has_active_dr_oz_release()
+        original_release = active.stop_owns_original_release or child.has_active_sequential_release()
         if not original_release and (stop_fn is None or resource != "motor:*"):
             return None
         if active.stop is not None:
@@ -1601,7 +1610,9 @@ class SequentialTwoLinkTopology(PairTopology):
                 child.request_command_cancel(resources=scope)
         idle = [
             (side, child) for side, child in targets
-            if child not in cycling or self._reconnects_for_stop(child)
+            if child not in cycling
+            or self._reconnects_for_stop(child)
+            or getattr(child, "has_failed_hold_release", False) is True
         ]
         if any(self._reconnects_for_stop(child) for _, child in idle):
             async def stop(items: list[PairTarget]) -> dict[str, BaseException]:
@@ -1612,9 +1623,8 @@ class SequentialTwoLinkTopology(PairTopology):
         return await stop_motor_targets(
             [
                 (side, child)
-                for side, child in targets
-                if child not in cycling
-                and (child.is_connected or ready_disconnected_transport(child))
+                for side, child in idle
+                if can_stop_without_reconnect(child)
             ],
             stop_fn,
             resource,
@@ -1637,7 +1647,7 @@ class SequentialTwoLinkTopology(PairTopology):
         errors: dict[str, BaseException] = {}
         for side, child in targets:
             reconnect = self._reconnects_for_stop(child)
-            if not (reconnect or child.is_connected or ready_disconnected_transport(child)):
+            if not (reconnect or can_stop_without_reconnect(child)):
                 continue
             if reconnect and not await self._release_other_sides(child):
                 errors[side] = failed("side_not_released", side="other")

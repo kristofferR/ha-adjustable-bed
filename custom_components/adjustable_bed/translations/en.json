@@ -3014,6 +3014,18 @@
       "pillow_lumbar_tilt_down": {
         "name": "Pillow and lumbar tilt down"
       },
+      "storage_platform_up": {
+        "name": "Storage platform up"
+      },
+      "storage_platform_down": {
+        "name": "Storage platform down"
+      },
+      "bed_movement_up": {
+        "name": "Bed movement up"
+      },
+      "bed_movement_down": {
+        "name": "Bed movement down"
+      },
       "storage_lift_up": {
         "name": "Storage lift up"
       },
@@ -5275,6 +5287,12 @@
       },
       "legs": {
         "name": "Legs"
+      },
+      "storage_platform": {
+        "name": "Storage platform"
+      },
+      "bed_movement": {
+        "name": "Bed movement"
       },
       "back_legs": {
         "name": "Back + legs"
@@ -14065,6 +14083,12 @@
     }
   },
   "exceptions": {
+    "cheers_smart_bed_writer": {
+      "message": "The selected receiver does not expose the Smart Bed control characteristic."
+    },
+    "cheers_smart_bed_hold_duration": {
+      "message": "Choose a hold duration between 1 and {limit} milliseconds."
+    },
     "shus_address": {
       "message": "Bluetooth connected to a different address than the SHUS receiver you selected."
     },

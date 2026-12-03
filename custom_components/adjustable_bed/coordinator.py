@@ -74,6 +74,7 @@ from .const import (
     BED_MOTOR_PULSE_DEFAULTS,
     BED_TYPE_AMBIENT,
     BED_TYPE_BEDTECH,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COSYWORLD,
     BED_TYPE_DIAGNOSTIC,
@@ -511,6 +512,7 @@ class AdjustableBedCoordinator(
         self._command_scheduler = DeviceCommandScheduler(self._address.replace(":", "_"))
         # Keep the release owner when disconnect clears the live controller.
         self._unconfirmed_stop_link: tuple[BleakClient, int] | None = None
+        self._failed_hold_release: Callable[[], Awaitable[None]] | None = None
         # Held-control presses live and die with this runtime: a reload starts clean.
         self.hold_windows = HoldWindows()
         self._connecting: bool = False  # Track if we're actively connecting
@@ -2004,6 +2006,18 @@ class AdjustableBedCoordinator(
             and active.context.paired_abort_stop is not None
         )
 
+    def has_active_sequential_release(self) -> bool:
+        """Keep a submitted release eligible for paired STOP after link loss."""
+        if self._bed_type != BED_TYPE_CHEERS_SMART_BED:
+            return self.has_active_dr_oz_release()
+        active = self.command_scheduler.active
+        return (
+            active is not None
+            and not active.future.done()
+            and active.context.hold_owns_release
+            and not active.context.cleanup_stop_sent
+        )
+
     def admit_stop_command(
         self,
         *,
@@ -2192,6 +2206,16 @@ class AdjustableBedCoordinator(
                 _LOGGER.exception("STOP failed after its caller was cancelled")
             raise
 
+    @property
+    def has_failed_hold_release(self) -> bool:
+        """Whether this receiver still owns a release on its original session."""
+        return self._failed_hold_release is not None
+
+    def retain_failed_hold_release(self, retry: Callable[[], Awaitable[None]]) -> None:
+        """Keep the first unresolved release. Its retry owns the original link check."""
+        if self._failed_hold_release is None:
+            self._failed_hold_release = retry
+
     async def _async_fence_refresh_stop(self, stop: Callable[[], Awaitable[None]]) -> None:
         """Settle admitted work and fence its controller without preparing any link.
 
@@ -2200,6 +2224,10 @@ class AdjustableBedCoordinator(
         The callback checks the admitted session before any packet cleanup.
         """
         async with self._command_lock:
+            if (retry := self._failed_hold_release) is not None:
+                await retry()
+                self._failed_hold_release = None
+                return
             if (context := current_command_context()) is not None:
                 for preempted in context.preempted_contexts:
                     if preempted.hold_cleanup_error is not None:

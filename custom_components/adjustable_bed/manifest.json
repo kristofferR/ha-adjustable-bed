@@ -1151,6 +1151,9 @@
       "local_name": "E0RM*"
     },
     {
+      "local_name": "E104-B*"
+    },
+    {
       "local_name": "E1RM*"
     },
     {
@@ -2810,6 +2813,9 @@
     },
     {
       "local_name": "MVRN*"
+    },
+    {
+      "local_name": "MW-ZNC*"
     },
     {
       "local_name": "MWRM*"
