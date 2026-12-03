@@ -1439,6 +1439,14 @@ class BedController(GattWriter):
         operation. False retains a separately bounded operation.
         """
 
+    def on_gesture_cancel(self) -> bool | None:
+        """Return True when a gesture cancellation also takes its normal release path."""
+
+    @property
+    def releases_hold_after_prepare(self) -> bool:
+        """Whether a hold released during initial link preparation can send its short action."""
+        return False
+
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         """Return controller-state diagnostic sensors exposed by this protocol."""

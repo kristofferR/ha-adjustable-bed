@@ -233,6 +233,7 @@ if TYPE_CHECKING:
     from .beds.base import BedController
     from .beds.reverie.pairlink_runtime import PairlinkRuntime
     from .beds.starcode.abm5_4_profiles import RetainedAppState
+    from .coordinator_connection import _HoldPreparationAttempt
 
 T = TypeVar("T")
 _LOGGER = logging.getLogger(__name__)
@@ -645,6 +646,7 @@ class AdjustableBedCoordinator(
         self._recovery_retry_delay = _AUTO_RECONNECT_DELAY_SECONDS
         # Set once a connect finished startup; a drop before then is part of an outage.
         self._link_ready = False
+        self._hold_preparation_attempt: _HoldPreparationAttempt | None = None
         self._retained_session_client: BleakClient | None = None
         self._last_connection_error_type: str | None = None
         self._last_disconnect_reason: str | None = (
@@ -2565,11 +2567,32 @@ class AdjustableBedCoordinator(
                     elif not self.is_connected:
                         raise ConnectionError("Diagnostic query requires a live receiver")
                 else:
+                    capability = self.capability_controller
+                    if (
+                        scheduler_managed
+                        and command_context is not None
+                        and command_context.lease is not None
+                        and not self._link_ready
+                        and capability is not None
+                        and capability.releases_hold_after_prepare is True
+                    ):
+                        command_context.hold_preparation_started_at = asyncio.get_running_loop().time()
+                        if (attempt := self._hold_preparation_attempt) is not None:
+                            attempt.bind(command_context)
                     controller = await self._async_prepare_controller_operation(operation_name)
                     # Capture the role chosen during preparation. It remains the
                     # owner of operation cleanup even if readiness changes later.
                     disconnected_transport = controller.requires_disconnected_transport is True
-                cancelled_during_preparation = cancel_event.is_set() or (
+                released_during_preparation = (
+                    scheduler_managed
+                    and command_context is not None
+                    and command_context.hold_preparation_started_at is not None
+                    and command_context.cancel_reason is CommandOutcome.RELEASED
+                    and controller.releases_hold_after_prepare is True
+                )
+                cancelled_during_preparation = (
+                    cancel_event.is_set() and not released_during_preparation
+                ) or (
                     (not scheduler_managed or legacy_exclusive)
                     and self._cancel_counter > entry_cancel_count
                 )
@@ -2990,13 +3013,19 @@ class AdjustableBedCoordinator(
             # Scoped presses can use a hold window or a scheduler lease.
             self.hold_windows.release(SIDE_BOTH, owner, generation)
         controller = self.controller
+        if (
+            controller is None
+            and (capability := self.capability_controller) is not None
+            and capability.releases_hold_after_prepare is True
+        ):
+            controller = capability
         await self._command_scheduler.async_release_hold(
             owner,
             generation,
             resources=resources,
-            on_release=controller.on_gesture_release
-            if controller is not None and not cancelled and not traits.requires_stop_ack
-            else None,
+            on_release=(
+                controller.on_gesture_cancel if cancelled else controller.on_gesture_release
+            ) if controller is not None and not traits.requires_stop_ack else None,
             require_stop_ack=traits.requires_stop_ack,
         )
 

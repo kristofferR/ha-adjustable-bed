@@ -1764,6 +1764,11 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type in const.BEYOND_SLEEP_BED_TYPES:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_BEYOND_SLEEP_RECEIVER: FakeClient.address},
+        )
     if bed_type == const.BED_TYPE_TSI_RFP:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3437,6 +3442,15 @@ def build_scenarios() -> list[Scenario]:
                  layout_id="ultramatic_smart_bed"),
         _harlequin_scenario("harlequin:xiaobao", "xiaobao", "sleepbt-example", "00000000000086"),
         _harlequin_scenario("harlequin:xiaobao_single", "xiaobao_single", "sleepbt-example", "00000000000088"),
+        replace(
+            default_scenario(const.BED_TYPE_BEYOND_SLEEP),
+            id="beyond_sleep:star", layout_id=const.BED_TYPE_BEYOND_SLEEP,
+            replies={f"read:{const.DEVICE_INFO_CHARS['manufacturer_name']}": "53746172"},
+        ),
+        replace(
+            default_scenario(const.BED_TYPE_BEYOND_SLEEP),
+            id="beyond_sleep:no_manufacturer", layout_id="beyond_sleep:no_manufacturer",
+        ),
         Scenario(id="progressive_sleep:elite", bed_type="progressive_sleep",
                  entry_data={"product_type": "elite", "motor_count": 3, "has_massage": True},
                  replies={"write:f1f100020100037e": "f2f201050a141e2840007e"}),
@@ -4137,7 +4151,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if controller._coordinator.bed_type in {"beyosa", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
-        if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit"}:
+        if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit", "beyond_sleep", "vibra_sonic"}:
             session = SimpleNamespace(async_start_notify=controller.start_notify, is_current=lambda: True)
             if controller._coordinator.bed_type == "betterliving2":
                 session.store_device_info = lambda *_: None

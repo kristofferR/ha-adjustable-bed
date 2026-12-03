@@ -202,6 +202,7 @@ bed has been tested on real hardware.
 | [Tempur Sleeptracker-AI](docs/beds/sleeptracker.md) | [Tempur Sleeptracker-AI processor (TEMPUR-Ergo ProSmart / ProSmart Air, ActiveBreeze)](docs/beds/sleeptracker.md) | Tempur |
 | [TiMOTION AHF](docs/beds/timotion-ahf.md) | [TiMOTION AHF](docs/beds/timotion-ahf.md) | TiMOTION |
 | [TSI RFP](docs/beds/tsi-rfp.md) | TSI RFP 1.0.3, receiver status and under-bed light toggle | TSI RFP |
+| [Beyond Sleep](docs/beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress (manual setup) | Beyond Sleep |
 | [Vibradorm](docs/beds/vibradorm.md) | [Vibradorm remotes](docs/beds/vibradorm.md), [VMAT](docs/beds/vibradorm.md#vmat), [Froli Control](docs/beds/vibradorm.md#froli-control), [Caresse Diamant and Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister), [V-MAT Basic (CBI / XT-Box)](docs/beds/vibradorm.md#v-mat-basic), [Lattoflex app](docs/beds/vibradorm.md#lattoflex) (hardware unverified) | Vibradorm, Caresse, Werkmeister, Lattoflex |
 
 When setup asks for an app, model or remote, choose the one supplied with your

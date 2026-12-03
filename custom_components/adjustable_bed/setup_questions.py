@@ -57,6 +57,7 @@ from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
     BED_TYPE_CALMA,
@@ -197,6 +198,7 @@ from .const import (
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
     BED_TYPE_TSI_RFP,
+    BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
@@ -213,6 +215,7 @@ from .const import (
     CONF_AGINGPLACE_SELECTED_SIDE,
     CONF_BASEREMOTE_SINGLE_BASE,
     CONF_BED_TYPE,
+    CONF_BEYOND_SLEEP_RECEIVER,
     CONF_BEYOSA_CONFIRMED_ADDRESS,
     CONF_BEYOSA_RECEIVER,
     CONF_BLE_DEVICE_NAME,
@@ -3382,6 +3385,33 @@ def _tsi_rfp_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {CONF_TSI_RFP_RECEIVER: "tsi_rfp_confirmation_required"}
 
 
+def _beyond_sleep_profile(bed_type: str) -> SetupProfile:
+    def validate(data: Mapping[str, Any]) -> dict[str, str]:
+        from .profiles.beyond_sleep import receiver_confirmed
+
+        address = data.get(CONF_ADDRESS)
+        if isinstance(address, str) and receiver_confirmed(data, address):
+            return {}
+        return {CONF_BEYOND_SLEEP_RECEIVER: "beyond_sleep_receiver"}
+
+    return _asking(
+        bed_type,
+        questions=(Question(
+            CONF_BEYOND_SLEEP_RECEIVER,
+            lambda data: {data[CONF_ADDRESS]: "Yes, this is the device I selected in Beyond Sleep"},
+        ),),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: bed_type == BED_TYPE_VIBRA_SONIC,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        validate=validate,
+        imports=("profiles.beyond_sleep",),
+    )
+
+
 def _comfortbase_a118_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     from .profiles.comfortbase_a118 import MODELS
 
@@ -4348,6 +4378,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_tsi_rfp_errors,
         imports=("profiles.tsi_rfp",),
     ),
+    BED_TYPE_BEYOND_SLEEP: _beyond_sleep_profile(BED_TYPE_BEYOND_SLEEP),
+    BED_TYPE_VIBRA_SONIC: _beyond_sleep_profile(BED_TYPE_VIBRA_SONIC),
     BED_TYPE_COMFORTBASE: _asking(
         BED_TYPE_COMFORTBASE,
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_COMFORTBASE)),),

@@ -484,6 +484,10 @@ BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
 CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
+BED_TYPE_BEYOND_SLEEP: Final = "beyond_sleep"
+BED_TYPE_VIBRA_SONIC: Final = "vibra_sonic"
+BEYOND_SLEEP_BED_TYPES: Final = frozenset({BED_TYPE_BEYOND_SLEEP, BED_TYPE_VIBRA_SONIC})
+CONF_BEYOND_SLEEP_RECEIVER: Final = "beyond_sleep_receiver"
 BED_TYPE_JALON_BED: Final = "jalon_bed"
 BED_TYPE_ORTHO_FALCON: Final = "ortho_falcon"
 BED_TYPE_ORTHO_FALCON_102: Final = "ortho_falcon_102"
@@ -1005,6 +1009,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
     BED_TYPE_TSI_RFP,
+    BED_TYPE_BEYOND_SLEEP,
+    BED_TYPE_VIBRA_SONIC,
     BED_TYPE_ASKONA,
     BED_TYPE_ENSO,
     BED_TYPE_TITAN_ENSO,
@@ -1299,6 +1305,7 @@ SUPPORTED_BED_TYPES: Final = [
 # every member, so adding a post-connect mutation later fails loudly.
 OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
     {
+        *BEYOND_SLEEP_BED_TYPES,
         BED_TYPE_RIZE_AVIADA,
         *IFLEX_RECEIVER_KEYS,
         *OKIN_GATEWAY_APP_TYPES,
