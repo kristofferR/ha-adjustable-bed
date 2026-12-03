@@ -358,6 +358,12 @@ class NeomotionController(QualifiedJiecangController, YogaPresetActions):
         return ("head", "foot")
 
     @property
+    def _massage_zone_groups(self) -> tuple[tuple[str, ...], ...]:
+        if self._configured_layout == "split_after_bilateral":
+            return (self._massage_zones, tuple(_SPLIT_BACK_ZONES))
+        return (self._massage_zones,)
+
+    @property
     def massage_intensity_zones(self) -> list[str]:
         return list(self._massage_zones) if self.supports_massage else []
 
@@ -391,10 +397,7 @@ class NeomotionController(QualifiedJiecangController, YogaPresetActions):
 
     def _update_massage(self, report: codec.Notification) -> None:
         wires = (report.massage_back, report.massage_legs)
-        groups = [self._massage_zones]
-        if self._configured_layout == "split_after_bilateral":
-            groups.append(tuple(_SPLIT_BACK_ZONES))
-        for group in groups:
+        for group in self._massage_zone_groups:
             for zone, wire in zip(group, wires, strict=True):
                 if wire is not None:
                     self.forward_controller_state_updates(
@@ -428,7 +431,9 @@ class NeomotionController(QualifiedJiecangController, YogaPresetActions):
     async def massage_off(self) -> None:
         if not self.supports_massage:
             raise invalid("not_supported_by_bed", feature="stopping massage")
-        with self.sent_state(*(massage_intensity(zone)(0) for zone in self._massage_zones)):
+        with self.sent_state(
+            *(massage_intensity(zone)(0) for group in self._massage_zone_groups for zone in group)
+        ):
             await self.write_command(codec.massage_stop(bilateral=self._divided))
 
     @property

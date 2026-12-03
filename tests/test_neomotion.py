@@ -601,6 +601,7 @@ async def test_dashboard_holds_and_both_legacy_massage_groups_use_public_entitie
         (150, vector("release-extended").hex()),
     ]
 
+    massage_sliders = []
     for entity_key, first, release in (
         ("controller_number_neomotion_split_left_massage_intensity", "massage-back-3", False),
         ("controller_number_neomotion_split_right_massage_intensity", "massage-split-right-3", False),
@@ -608,6 +609,7 @@ async def test_dashboard_holds_and_both_legacy_massage_groups_use_public_entitie
         ("massage_right_intensity", "massage-divided-right-3", True),
     ):
         entity = entity_id(hass, "number", entity_key)
+        massage_sliders.append(entity)
         assert hass.states.get(entity).state in ("1", "1.0", "3", "3.0")
         expected = [(0, vector(first).hex())]
         if release:
@@ -615,4 +617,12 @@ async def test_dashboard_holds_and_both_legacy_massage_groups_use_public_entitie
         assert await service_wire(
             hass, client, "number", "set_value", {"entity_id": entity, "value": 2},
         ) == expected
+
+    stop_massage = entity_id(hass, "button", "massage_all_off")
+    assert await service_wire(hass, client, "button", "press", {"entity_id": stop_massage}) == [
+        (0, vector("massage-stop-divided").hex()),
+    ]
+    assert {entity: float(hass.states.get(entity).state) for entity in massage_sliders} == dict.fromkeys(
+        massage_sliders, 0.0,
+    )
     assert await hass.config_entries.async_unload(entry.entry_id)

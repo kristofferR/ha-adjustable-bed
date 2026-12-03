@@ -149,7 +149,7 @@ def _light_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> list
     )
 
     if controller.supports_light_color_control or (
-        controller.has_dynamic_light_color_modes and controller.supports_lights
+        controller.has_dynamic_light_color_modes is True and controller.supports_lights
     ):
         return [AdjustableBedLight(coordinator, LIGHT_DESCRIPTION)]
 
@@ -417,7 +417,9 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         if octo is not None and octo.normal_controls_available != self._last_octo_controls_available:
             self._last_octo_controls_available = octo.normal_controls_available
             changed = True
-        dynamic_modes = controller is not None and (octo is not None or controller.has_dynamic_light_color_modes)
+        dynamic_modes = controller is not None and (
+            octo is not None or controller.has_dynamic_light_color_modes is True
+        )
         if dynamic_modes:
             active_controller = octo if octo is not None else controller
             assert active_controller is not None
@@ -603,7 +605,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
     async def _send_rgb(self, ctrl: BedController, kwargs: Mapping[str, Any]) -> Callable[[], None]:
         """Send an RGB turn-on; return how to show it once it was sent."""
         requested_rgb = _normalize_rgb_color(kwargs.get(ATTR_RGB_COLOR))
-        if ctrl.uses_native_rgb_power:
+        if ctrl.uses_native_rgb_power is True:
             brightness = kwargs.get(ATTR_BRIGHTNESS)
             level = (
                 _brightness_to_level(brightness, self._light_level_max, min_level=ctrl.light_level_min)
