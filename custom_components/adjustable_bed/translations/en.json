@@ -8612,6 +8612,15 @@
           "orange": "Orange"
         }
       },
+      "intellibed_hhc_light_color": {
+        "name": "Light color",
+        "state": {
+          "blue": "Blue",
+          "green": "Green",
+          "light_blue": "Light blue",
+          "purple": "Purple"
+        }
+      },
         "active_sleep_speed": {
           "name": "Movement speed",
           "state": {
