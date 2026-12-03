@@ -2762,6 +2762,16 @@ class AdjustableBedCoordinator(
             admit_if=admit_if,
         )
 
+    async def async_execute_controller_inspection(
+        self, inspect_fn: Callable[[BedController], Coroutine[Any, Any, None]],
+        *, resource: str | None = None,
+    ) -> None:
+        """Queue a read-only action on the device's scheduler."""
+        await self.async_execute_controller_command(
+            inspect_fn, cancel_running=False, resource=resource,
+            kind=CommandKind.INSPECTION, read_positions_after_operation=False,
+        )
+
     def stream_resources(self) -> frozenset[str] | None:
         """Scheduler resources the live controller may merge into one stream (#516)."""
         controller = self.capability_controller
@@ -2990,13 +3000,14 @@ class AdjustableBedCoordinator(
             # Scoped presses can use a hold window or a scheduler lease.
             self.hold_windows.release(SIDE_BOTH, owner, generation)
         controller = self.controller
+        on_release = None
+        if controller is not None and not traits.requires_stop_ack:
+            on_release = controller.on_gesture_cancel if cancelled else controller.on_gesture_release
         await self._command_scheduler.async_release_hold(
             owner,
             generation,
             resources=resources,
-            on_release=controller.on_gesture_release
-            if controller is not None and not cancelled and not traits.requires_stop_ack
-            else None,
+            on_release=on_release,
             require_stop_ack=traits.requires_stop_ack,
         )
 

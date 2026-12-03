@@ -17,7 +17,7 @@ from ...codec import richmat as codec
 from ...command_scheduler import note_frame_written
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.motionflex import LIGHT_DELAY_S, MENU_DELAY_S, PRODUCTS, REFRESH_MS
+from ...profiles.motionflex import LIGHT_DELAY_S, MENU_DELAY_S, PRODUCTS, REFRESH_MS, TRANSPORTS
 from ...profiles.richmat import Button
 from ...state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_RGB
 from ..base import BedController, require_controller
@@ -30,7 +30,7 @@ from ..entity_specs import (
     PositionNumberSpec,
 )
 from ..lifecycle import ControllerSession
-from ..richmat.controller import RichmatProfileController
+from ..richmat.controller import RICHMAT_LEGACY_RGB_LIGHT_DEFAULT_COLOR, RichmatProfileController
 from .receive import Stream, Value, parse
 
 if TYPE_CHECKING:
@@ -40,6 +40,9 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 ALARM = StateKey[dict[str, object] | None]("motionflex_alarm")
+_RGB_LIGHT = "under_bed_lights"
+_LIGHT_CLOSE = "motionflex_light_off"
+_REFRESH_ALARMS = "motionflex_refresh_alarms"
 
 
 @dataclass(frozen=True)
@@ -57,7 +60,7 @@ def select_link(client: BleakClient, generation: int) -> Link:
     compact = False
     transports = {
         codec.TRANSPORTS[k].service_uuid.lower(): codec.TRANSPORTS[k]
-        for k in PRODUCTS["sn300"].wire.transports
+        for k in TRANSPORTS
     }
     for service in client.services:
         transport = transports.get(service.uuid.lower())
@@ -87,7 +90,7 @@ class MotionFlexController(RichmatProfileController):
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, product: str) -> None:
         if product not in PRODUCTS:
-            raise ValueError("Choose MotionFlex SN300, SN500 or HC800")
+            raise ValueError("Choose a MotionFlex model")
         self.product = PRODUCTS[product]
         self.model = product
         super().__init__(
@@ -121,6 +124,28 @@ class MotionFlexController(RichmatProfileController):
     @property
     def has_dynamic_buttons(self) -> bool:
         return True
+
+    @property
+    def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
+        # These keys protect existing rows even on an offline reload. Entity
+        # construction still requires a fresh reply for the selected model.
+        keys = set()
+        if self._has_rgb_menu:
+            keys.update({("light", _RGB_LIGHT), ("select", "light_timer"), ("button", _LIGHT_CLOSE)})
+        if self.product.repeat_alarm:
+            keys.add(("button", _REFRESH_ALARMS))
+        return frozenset(keys)
+
+    @property
+    def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
+        return () if self.supports_light_color_control else (_RGB_LIGHT,)
+
+    def controller_button_available(self, key: str) -> bool:
+        if key == _LIGHT_CLOSE:
+            return self.supports_light_color_control
+        if key == _REFRESH_ALARMS:
+            return self._supports_alarm_list
+        return super().controller_button_available(key)
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -190,16 +215,26 @@ class MotionFlexController(RichmatProfileController):
             raise ValueError("MotionFlex's selected products do not expose split-side controls")
         return link
 
+    def _link_is_current(self, link: Link) -> bool:
+        return (
+            self._link is link
+            and self.client is link.client
+            and link.client.is_connected
+            and self._coordinator.connection_generation == link.generation
+            and self._owns_state()
+        )
+
+    def _has_live_reply(self, event: str) -> bool:
+        link = self._link
+        return (
+            self._notifying and link is not None and self._link_is_current(link)
+            and self._events.get(event) is True
+        )
+
     def _check(self, link: Link, *, cleanup: bool = False) -> None:
         if not link.client.is_connected:
             raise ConnectionError("MotionFlex client disconnected")
-        if not cleanup and (
-            self._link is not link
-            or self.client is not link.client
-            or self._coordinator.connection_generation != link.generation
-            or isinstance(self._coordinator.controller, BedController)
-            and self._coordinator.controller is not self
-        ):
+        if not cleanup and not self._link_is_current(link):
             raise ConnectionError("MotionFlex session changed")
 
     async def _write(
@@ -302,7 +337,10 @@ class MotionFlexController(RichmatProfileController):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(key for key in self.profile.codes or {} if key.endswith(("_up", "_down")))
+        return tuple(
+            key for key in self.profile.codes or {}
+            if key.endswith(("_up", "_down")) and not key.startswith("massage_")
+        )
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if (
@@ -341,14 +379,7 @@ class MotionFlexController(RichmatProfileController):
         self._notify_callback = callback
 
         def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
-            if (
-                self._link is not link
-                or self.client is not link.client
-                or not link.client.is_connected
-                or self._coordinator.connection_generation != link.generation
-                or isinstance(self._coordinator.controller, BedController)
-                and self._coordinator.controller is not self
-            ):
+            if not self._notifying or not self._link_is_current(link):
                 return
             self.forward_raw_notification(sender.uuid, bytes(data))
             for packet in self._stream.feed(bytes(data)):
@@ -365,7 +396,8 @@ class MotionFlexController(RichmatProfileController):
             await self._write(
                 link, codec.function(0, action="deviceFunctionItemExitLimit", single=link.compact)
             )
-            await self._sync(link)
+            if self.supports_clock_sync:
+                await self._sync(link)
             for action in ("deviceFunctionItemCheckClock", "deviceFunctionItemCheckLight"):
                 await asyncio.sleep(MENU_DELAY_S)
                 await self._write(link, codec.function(1, action=action, single=link.compact))
@@ -418,7 +450,8 @@ class MotionFlexController(RichmatProfileController):
             self._events.update(values)
             self._last_event = "selected_reply"
         color = values.get("rgb")
-        if isinstance(color, list) and len(color) == 3:
+        # Legacy entries already use unsolicited RGB reports for their displayed color.
+        if self.product.legacy and isinstance(color, list) and len(color) == 3:
             self.forward_controller_state_updates(
                 UNDER_BED_LIGHTS_RGB((color[0], color[1], color[2]))
             )
@@ -446,7 +479,7 @@ class MotionFlexController(RichmatProfileController):
             axes.append(("lumbar", "lumbar_up", "lumbar_down"))
         if self.has_pillow_support:
             axes.append(("pillow", "pillow_up", "pillow_down"))
-        if self.model == "sn300":
+        if "head_feet_up" in (self.profile.codes or {}):
             axes.append(("head_feet", "head_feet_up", "head_feet_down"))
 
         def move(key: str):
@@ -492,13 +525,14 @@ class MotionFlexController(RichmatProfileController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        # Keep the existing basic-toggle identity out of the RGB power path.
-        toggle = catalog_button("toggle_light", "Toggle under-bed light", lambda c: c.lights_toggle())
-        assert toggle is not None
-        specs = [replace(
-            toggle, translation_key="toggle_light", translation_placeholders=None,
-            card=CARD_LIGHT_TOGGLE, icon="mdi:lightbulb",
-        )]
+        specs = []
+        if super().supports_lights:
+            toggle = catalog_button("toggle_light", "Toggle under-bed light", lambda c: c.lights_toggle())
+            assert toggle is not None
+            specs.append(replace(
+                toggle, translation_key="toggle_light", translation_placeholders=None,
+                card=CARD_LIGHT_TOGGLE, icon="mdi:lightbulb",
+            ))
         for name, code in self.product.saves:
             spec = catalog_button(
                 "motionflex_save_" + name,
@@ -514,30 +548,72 @@ class MotionFlexController(RichmatProfileController):
 
             specs.append(
                 ControllerButtonSpec(
-                    "motionflex_light_off", "Turn light off", close, card=CARD_LIGHTING
+                    _LIGHT_CLOSE, "Turn light off", close, card=CARD_LIGHTING
+                )
+            )
+        if self._supports_alarm_list:
+            specs.append(
+                ControllerButtonSpec(
+                    _REFRESH_ALARMS,
+                    "Refresh alarms",
+                    lambda c: require_controller(c, MotionFlexController).refresh_alarms(),
+                    diagnostic=True,
+                    scheduler_resource="configuration",
+                    cancel_movement=False,
+                    requires_live_connection=True,
                 )
             )
         return tuple(specs)
 
     @property
     def supports_massage(self) -> bool:
-        return True
+        return self.product.has_massage
 
     @property
     def auto_enable_massage(self) -> bool:
-        return True
+        return self.supports_massage
 
     @property
     def supports_massage_toggle_control(self) -> bool:
         return False
 
     @property
+    def supports_massage_off_control(self) -> bool:
+        return self.supports_massage
+
+    @property
+    def supports_massage_mode_step_control(self) -> bool:
+        return self.supports_massage
+
+    @property
+    def supports_head_massage_toggle_control(self) -> bool:
+        return self.product.legacy
+
+    @property
+    def supports_foot_massage_toggle_control(self) -> bool:
+        return self.product.legacy
+
+    @property
+    def supports_head_massage_intensity_up_control(self) -> bool:
+        return "massage_head_up" in (self.profile.codes or {})
+
+    @property
+    def supports_foot_massage_intensity_up_control(self) -> bool:
+        return "massage_foot_up" in (self.profile.codes or {})
+
+    async def massage_head_up(self) -> None:
+        await self._send("massage_head_up")
+
+    async def massage_foot_up(self) -> None:
+        await self._send("massage_foot_up")
+
+    @property
     def supports_massage_timer(self) -> bool:
-        return True
+        return self.supports_massage
 
     @property
     def massage_timer_options(self) -> list[int]:
-        return [10, 20, 30]
+        return [10, 20, 30] if self.supports_massage else []
 
     async def massage_off(self) -> None:
         await self._send("massage_off")
@@ -558,9 +634,19 @@ class MotionFlexController(RichmatProfileController):
         ):
             await self._send(buttons[minutes])
 
+    @property
+    def _has_rgb_menu(self) -> bool:
+        return "light_off" in (self.profile.codes or {})
+
     def _light_ready(self) -> None:
-        if not self._events.get("light_capability"):
+        if not self._has_rgb_menu:
+            raise NotImplementedError
+        if not self.supports_light_color_control:
             raise invalid("motionflex_light_not_reported")
+
+    @property
+    def supports_lights(self) -> bool:
+        return super().supports_lights or self.supports_light_color_control
 
     @property
     def supports_discrete_light_control(self) -> bool:
@@ -578,11 +664,22 @@ class MotionFlexController(RichmatProfileController):
 
     @property
     def supports_light_color_control(self) -> bool:
-        return bool(self._events.get("light_capability"))
+        return self._has_rgb_menu and self._has_live_reply("light_capability")
+
+    @property
+    def default_light_rgb_color(self) -> tuple[int, int, int] | None:
+        # MotionFlex uses the same Richmat two-frame RGB write as legacy RGB.
+        return RICHMAT_LEGACY_RGB_LIGHT_DEFAULT_COLOR if self._has_rgb_menu else None
 
     @property
     def supports_light_timer(self) -> bool:
         return self.supports_light_color_control
+
+    @property
+    def light_timer_available_fn(self) -> Callable[[BedController], bool]:
+        return lambda controller: (
+            isinstance(controller, MotionFlexController) and controller.supports_light_color_control
+        )
 
     @property
     def light_timer_options(self) -> list[str]:
@@ -599,11 +696,7 @@ class MotionFlexController(RichmatProfileController):
         link = self._current()
         with self.sent_state(
             UNDER_BED_LIGHTS_RGB(rgb_color),
-            is_current=lambda: self._link is link
-            and self.client is link.client
-            and link.client.is_connected
-            and self._coordinator.connection_generation == link.generation
-            and self._owns_state(),
+            is_current=lambda: self._link_is_current(link),
         ):
             await self._write(link, codec.rgb(*rgb_color))
 
@@ -617,13 +710,13 @@ class MotionFlexController(RichmatProfileController):
         encoded = seconds or 65535
         with self.sent_state(
             LIGHT_TIMER_OPTION(timer_option),
-            is_current=lambda: self._link is link and self._owns_state(),
+            is_current=lambda: self._link_is_current(link),
         ):
             await self._write(link, codec.light_timer(encoded >> 8, encoded & 255))
 
     @property
     def supports_clock_sync(self) -> bool:
-        return True
+        return self.product.clock
 
     async def _sync(self, link: Link) -> None:
         packets = codec.time_sync(dt_util.now(), build=codec.record_20_len, first_hex=True)
@@ -631,10 +724,23 @@ class MotionFlexController(RichmatProfileController):
             await self._write(link, packet)
 
     async def sync_clock(self) -> None:
+        if not self.supports_clock_sync:
+            raise NotImplementedError
         await self._sync(self._current())
 
     @property
-    def alarm_capability(self) -> AlarmCapability:
+    def _supports_alarm_list(self) -> bool:
+        return self.product.repeat_alarm and self._has_live_reply("alarm_capability")
+
+    async def refresh_alarms(self) -> None:
+        if not self._supports_alarm_list:
+            raise invalid("alarm_not_supported", device_name=self._coordinator.name)
+        await self._write(self._current(), codec.fixed_length_repeat_alarm_list())
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        if not self.product.legacy:
+            return None
         return AlarmCapability(
             wake_actions=tuple(
                 k for k in ("zero_g", "anti_snore", "tv") if k in (self.profile.codes or {})
@@ -644,6 +750,9 @@ class MotionFlexController(RichmatProfileController):
         )
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
+        capability = self.alarm_capability
+        if capability is None:
+            raise invalid("alarm_not_supported", device_name=self._coordinator.name)
         unused: dict[str, object] = {
             "weekdays": (),
             "slot": 1,
@@ -675,10 +784,10 @@ class MotionFlexController(RichmatProfileController):
             or alarm.enabled
             and (
                 not alarm.time_provided
-                or alarm.wake_action not in self.alarm_capability.wake_actions
+                or alarm.wake_action not in capability.wake_actions
             )
             or not alarm.enabled
-            and alarm.wake_action not in ("none", *self.alarm_capability.wake_actions)
+            and alarm.wake_action not in ("none", *capability.wake_actions)
         ):
             raise ValueError(
                 "MotionFlex accepts one local alarm with a model-supported wake preset"

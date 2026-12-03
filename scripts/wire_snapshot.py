@@ -1264,6 +1264,7 @@ class FakeServices:
             for uuid in layout["pool"]
         }
         properties = layout.get("properties", {})
+        descriptors = layout.get("descriptors", {})
         default = properties.get("*", ALL_PROPERTIES)
         self._services: list[FakeService] = []
         self.characteristics: dict[int, FakeChar] = {}
@@ -1274,6 +1275,7 @@ class FakeServices:
             for char_uuid in chars:
                 props = properties.get(char_uuid, default)
                 char = FakeChar(char_uuid, handle, service, props)
+                char.descriptors = [SimpleNamespace(uuid=uuid) for uuid in descriptors.get(char_uuid, ())]
                 handle += 1
                 service.characteristics.append(char)
                 self.characteristics[char.handle] = char
@@ -1842,6 +1844,9 @@ def default_scenario(bed_type: str) -> Scenario:
 
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach",
                         entry_data={const.CONF_MOTOR_COUNT: BASIC.default_motor_count})
+    if bed_type == const.BED_TYPE_AMINACH_CONTROL:
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach_control",
+                        entry_data={const.CONF_MOTOR_COUNT: 1})
     if bed_type == const.BED_TYPE_MOTECK_TBA5:
         from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
 
@@ -2034,6 +2039,12 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == const.BED_TYPE_RESTONIC:
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="box15",
                         entry_data={const.CONF_PRODUCT_TYPE: "prime"})
+    if bed_type == const.BED_TYPE_SECRET_MOTIONBED:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_SECRET_MOTIONBED_RECEIVER: FakeClient.address},
+            replies={"write:2a00000581": "2a00000581", "write:aa0000010200": "aa0000010200"},
+        )
     if bed_type == const.BED_TYPE_LANGJUE:
         return Scenario(id=bed_type, bed_type=bed_type, replies={
             "write:558d000081": "55000000810102",
@@ -2220,6 +2231,7 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
             entry_data={const.CONF_BLE_DEVICE_NAME: "KSBT012345678",
                         "sleep_assist_pro_controls": ["head", "feet", "flat", "zero_g"]},
+            replies={"write:37313032303630363830": ",".join(["83000000000000000000"] * 6)},
         )
     if bed_type == "sleep_assistant":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="sleep_assistant")
@@ -3482,6 +3494,9 @@ def build_scenarios() -> list[Scenario]:
                  entry_data={"motor_count": count}, layout_id="aminach")
         for count in (1, 2)
     )
+    scenarios.append(dataclasses.replace(
+        default_scenario("aminach_control"), id="aminach_control:w4", layout_id="aminach_control:w4",
+    ))
     tba5 = default_scenario("moteck_tba5")
     scenarios.append(replace(
         tba5, id="moteck_tba5:single_motor", layout_id="moteck_tba5",
@@ -3520,6 +3535,16 @@ def build_scenarios() -> list[Scenario]:
     ))
     scenarios.append(Scenario(id="mpe_v2:202", bed_type="mpe_v2", protocol_variant="202",
                               layout_id="mpe_v2", entry_data={"ble_device_name": "MpeV2B-2"}))
+    for model, name, layout in (
+        ("305", "MpeV3B-5", "mpe_v2"),
+        ("limos", "limos", "mpe_v2"),
+        ("hj001", "MPE_HJ001", "ai_bed:hj001"),
+        ("qrrm", "QRRM", "ai_bed:qrrm"),
+    ):
+        scenarios.append(Scenario(
+            id=f"mpe_v2:{model}", bed_type="mpe_v2", protocol_variant=model,
+            layout_id=layout, entry_data={"ble_device_name": name},
+        ))
     scenarios.extend(dataclasses.replace(default_scenario("roewa"), id=f"roewa:{layout}",
         protocol_variant=layout, entry_data={"protocol_variant": layout})
         for layout in ("remote2Drive", "remote3Drive", "remote4Drive"))
@@ -3546,6 +3571,11 @@ def build_scenarios() -> list[Scenario]:
         Scenario(id="okimattmotion:20", bed_type="okimattmotion",
                  entry_data={"product_type": "20"}, layout_id="okimattmotion")
     )
+    secret_motionbed = default_scenario(const.BED_TYPE_SECRET_MOTIONBED)
+    scenarios.append(dataclasses.replace(
+        secret_motionbed, id=f"{secret_motionbed.id}:retry", layout_id=secret_motionbed.id,
+        replies={"write:2a00000581": "2a00000581", "write:2a000001030109": "2a400001030109"},
+    ))
     scenarios.append(dataclasses.replace(
         default_scenario("langjue"), id="langjue:head_foot", layout_id="langjue",
         entry_data={"product_type": "head_foot", "has_light": True, "has_massage": True},
@@ -4320,7 +4350,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                     ))
                 await controller.async_on_connect(session)
             return
-        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion"}:
+        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion", "aminach_control"}:
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=lambda: controller.start_notify(lambda *_: None),

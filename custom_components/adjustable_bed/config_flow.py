@@ -182,6 +182,7 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH,
     BED_TYPE_AMINACH_BASIC,
+    BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
@@ -287,6 +288,7 @@ from .const import (
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUS,
     BED_TYPE_SIMMONS,
@@ -360,6 +362,7 @@ from .const import (
     CONF_RICHMAT_CLASSIC_THIRD_SERVICE,
     CONF_RIZE_AVIADA_RECEIVER,
     CONF_RMCONTROL_PRODUCT,
+    CONF_SECRET_MOTIONBED_RECEIVER,
     CONF_STARCODE_LIFT_ENTRIES,
     CONF_STARCODE_M1X12_PROFILE,
     CONF_STARCODE_M5X5_PROFILE,
@@ -558,10 +561,12 @@ _EXPLICIT_APP_HINTS = frozenset(
     {
         "ar_connect",
         BED_TYPE_AMINACH_BASIC,
+        BED_TYPE_AMINACH_CONTROL,
         BED_TYPE_MOTECK_TBA5,
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
         BED_TYPE_EMONS,
+        BED_TYPE_SECRET_MOTIONBED,
         *VERIFIED_A8RM_APPS,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
@@ -1557,6 +1562,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_DANDY_HOME,
         *QUALIFIED_KEESON_RECEIVERS,
         BED_TYPE_LANGJUE,
+        BED_TYPE_SECRET_MOTIONBED,
         BED_TYPE_COMFORT_ENHANCEMENT3,
         BED_TYPE_MOTION_BED,
         "ultramatic_smart_bed",
@@ -1636,6 +1642,8 @@ def _motor_count_options(
         return [profile.motor_count] if profile is not None else [2]
     if bed_type == BED_TYPE_ALYA:
         return [int(protocol_variant.rsplit("_", 1)[-1])] if protocol_variant in ALYA_LAYOUTS else [2]
+    if bed_type == BED_TYPE_AMINACH_CONTROL:
+        return [1]
     if bed_type == BED_TYPE_MOTECK_TBA5:
         return [1, 2]
     if bed_type in {BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, "relax_motion"}:
@@ -2617,6 +2625,7 @@ class CapabilityReport:
     model: str | None = None
     position_feedback: bool = False
     error: str | None = None
+    aminach_control_route_valid: bool = False
     # The connect was aborted before a link came up, as a bed outside its
     # pairing window does to an adapter it has not paired with.
     connection_aborted: bool = False
@@ -2677,6 +2686,7 @@ class CapabilityReport:
     ergo_wellness_error: str | None = None
     dr_oz_error: str | None = None
     moteck_tba5_error: str | None = None
+    secret_motionbed_gatt_valid: bool | None = None
     tsi_rfp_receiver_error: str | None = None
     # Which path the probe expected to take, and which one it really took. They
     # can differ: Home Assistant re-ranks every scanner when it connects, so a
@@ -3793,6 +3803,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         confirmation_key = {
             BED_TYPE_ADJUSTABLE_BED_A136: CONF_A136_RECEIVER,
             BED_TYPE_EMONS: CONF_EMONS_CONFIRMED_ADDRESS,
+            BED_TYPE_SECRET_MOTIONBED: CONF_SECRET_MOTIONBED_RECEIVER,
             BED_TYPE_HILDING_ANDERS: CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
             BED_TYPE_LUFFABENZPRO3: CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS,
         }.get(data.get(CONF_BED_TYPE))
@@ -7108,6 +7119,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 or not report.a136_receiver_valid
             ):
                 return self.async_abort(reason="a136_receiver")
+        if data.get(CONF_BED_TYPE) == BED_TYPE_AMINACH_CONTROL:
+            operation = self._operation
+            result = operation.result if operation is not None else None
+            report = result.payload if result is not None else None
+            if (
+                data is not self._pending_entry
+                or operation is None
+                or operation.address != data.get(CONF_ADDRESS)
+                or result is None
+                or not result.succeeded
+                or not isinstance(report, CapabilityReport)
+                or not report.aminach_control_route_valid
+            ):
+                return self.async_abort(reason="aminach_control_verification_required")
         if data.get(CONF_BED_TYPE) == BED_TYPE_MOTECK_TBA5:
             operation = self._operation
             result = operation.result if operation is not None else None
@@ -7360,13 +7385,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
-                *VERIFIED_A8RM_APPS, BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_BEYOSA,
+                *VERIFIED_A8RM_APPS, BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA,
                 BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
                 BED_TYPE_FLEXX_LINK, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
-                BED_TYPE_MOTECK_TBA5,
+                BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
                 *QUALIFIED_KEESON_RECEIVERS,
             )
@@ -7677,6 +7702,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or report.leva_receiver_valid is False
             or report.alya_transport_valid is False
+            or report.secret_motionbed_gatt_valid is False
             or report.starcode_transport_valid is False
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_transport_valid is False)
@@ -8046,7 +8072,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or receiver is not None
             or is_moteck_tba5
             or is_okin_gateway
-            or bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS, BED_TYPE_MPE_V2)
+            or bed_type in (BED_TYPE_AMINACH_CONTROL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS, BED_TYPE_MPE_V2)
         )
         if is_a136:
             await async_import_modules(self.hass, "beds.adjustable_bed_a136")
@@ -8322,6 +8348,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 else _PROBE_TIMEOUT_SECONDS
                             ),
                             use_services_cache=not (require_fresh_gatt or is_moteck_tba5) and bed_type not in (
+                                BED_TYPE_AMINACH_CONTROL,
                                 "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                                 *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
                                 BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
@@ -8419,7 +8446,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     if is_tsi_rfp and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("tsi_rfp_receiver")
                     if (require_fresh_gatt or bed_type in (
-                        BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
+                        BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                         BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
                     )) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
@@ -8656,6 +8683,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.a8rm_receiver_verified = True
                         report.service_count = len(list(client.services))
                         report.writable_count = 1
+                        return report
+                    if bed_type == BED_TYPE_SECRET_MOTIONBED:
+                        await async_import_modules(self.hass, "beds.secret_motionbed")
+                        from .beds.secret_motionbed import require_roles
+
+                        try:
+                            if client.address.casefold() != address.casefold():
+                                raise BedNotConnectedError("secret_motionbed_gatt")
+                            require_roles(client)
+                        except (BedNotConnectedError, BleakError) as err:
+                            report.secret_motionbed_gatt_valid = False
+                            report.error = str(err)
+                        else:
+                            report.secret_motionbed_gatt_valid = True
+                            report.writable_count = 1
                         return report
                     if bed_type == BED_TYPE_EMONS:
                         from .beds.emons import require_advertisement, resolve_writer
@@ -9083,6 +9125,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         return report
                     if bed_type == BED_TYPE_BEYOSA:
                         return report
+                    if bed_type == BED_TYPE_AMINACH_CONTROL:
+                        await async_import_modules(self.hass, "beds.richmat.aminach_control")
+                        from .beds.richmat.aminach_control import (
+                            select_gatt as select_aminach_control_gatt,
+                        )
+
+                        select_aminach_control_gatt(client)
+                        report.aminach_control_route_valid = True
+                        return report
                     if bed_type == BED_TYPE_SHUS:
                         await async_import_modules(self.hass, "beds.shus.controller")
                         from .beds.shus.controller import select_gatt
@@ -9156,7 +9207,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_AMBIENT, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 *OKIN_GATEWAY_APP_TYPES,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
-                BED_TYPE_SHUS,
+                BED_TYPE_AMINACH_CONTROL, BED_TYPE_SHUS,
                 *QUALIFIED_KEESON_RECEIVERS, BED_TYPE_VINDO, "ergosportive", "kingkoil", "konfurt", "roewa",
             ):
                 report.connected = False
@@ -9499,6 +9550,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             assert profile is not None
             return self._show_profile_questions(profile, self._manual_data, {CONF_PROTOCOL_VARIANT: "alya_layout_invalid"})
 
+        if report.secret_motionbed_gatt_valid is False:
+            return self.async_abort(reason="secret_motionbed_gatt")
+
         if report.calma_uart_valid is False:
             return self.async_abort(reason="calma_receiver_mismatch")
 
@@ -9670,8 +9724,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and (not report.connected or not report.okin_gateway_receiver_valid)
         )
         dr_oz_unverified = _is_dr_oz(self._pending_entry) and (result is None or not result.succeeded)
+        aminach_control_unverified = bed_type == BED_TYPE_AMINACH_CONTROL and (
+            result is None or not result.succeeded or not report.aminach_control_route_valid
+        )
         transport_mismatch = (
-            a136_unverified or mattress1st_unverified or okin_gateway_unverified or iflex_unverified or emons_unverified
+            aminach_control_unverified or a136_unverified or mattress1st_unverified or okin_gateway_unverified or iflex_unverified or emons_unverified
             or dr_oz_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or comfortbase_a118_unverified or dandy_home_unverified or lattoflex_unverified
             or legacy_remote_unverified

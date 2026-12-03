@@ -1439,6 +1439,13 @@ class BedController(GattWriter):
         operation. False retains a separately bounded operation.
         """
 
+    def on_gesture_cancel(self) -> bool | None:
+        """Opt into normal gesture-release handling on pointer cancellation.
+
+        The return values follow ``on_gesture_release``. By default the
+        scheduler treats pointer cancellation as STOP.
+        """
+
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         """Return controller-state diagnostic sensors exposed by this protocol."""

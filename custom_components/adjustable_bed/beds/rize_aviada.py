@@ -341,6 +341,13 @@ class RizeAviadaController(Okin5ASessionController):
             )
             for action, preset in profile.SAVE_PRESETS.items()
         )
+        reset = catalog_button(
+            "rize_aviada_reset_lift_presets", "Reset lift presets", _press("reset_lift_presets"),
+            requires_confirmation=True, enforce_confirmation=True,
+            combine_sides=False, scheduler_resource="configuration",
+        )
+        assert reset is not None
+        specs.append(reset)
         specs.extend(
             massage_button(f"rize_aviada_{action}", f"Massage wave {index}", _press(action))
             for index, action in enumerate(profile.WAVES, start=1)

@@ -7,8 +7,7 @@ from typing import TYPE_CHECKING
 from bleak.backends.device import BLEDevice
 
 from ...errors import BedNotConnectedError
-from ...profiles.ai_bed import FFE0, FFE1
-from ...profiles.mpe_v2 import receiver_model
+from ...profiles.mpe_v2 import MODEL_PROFILES, receiver_model
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -17,8 +16,8 @@ if TYPE_CHECKING:
 
 def select_receiver(
     client: BleakClient, address: str, model: str | None,
-) -> BleakGATTCharacteristic:
-    """Validate the selected model and find its write and notify characteristic."""
+) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic]:
+    """Validate the selected model and resolve both GATT roles on this link."""
     if not client.is_connected or client.address.casefold() != address.casefold():
         raise BedNotConnectedError("mpe_v2_address")
     # HA can route the connection through a different scanner after lookup.
@@ -27,17 +26,25 @@ def select_receiver(
         not isinstance(peer, BLEDevice)
         or peer.address.casefold() != address.casefold()
         or model is None
+        or model not in MODEL_PROFILES
         or receiver_model(peer.name) != model
     ):
         raise BedNotConnectedError("mpe_v2_model")
-    service = client.services.get_service(FFE0)
-    controls = [char for char in service.characteristics if char.uuid.lower() == FFE1] if service else []
-    if len(controls) != 1:
+    profile = MODEL_PROFILES[model]
+    service = client.services.get_service(profile.service)
+    if service is None:
         raise BedNotConnectedError("mpe_v2_gatt")
-    (control,) = controls
+    writes = [char for char in service.characteristics if char.uuid.lower() == profile.write]
+    notifications = [
+        char for char in service.characteristics if char.uuid.lower() == profile.notify
+    ]
+    if len(writes) != 1 or len(notifications) != 1:
+        raise BedNotConnectedError("mpe_v2_gatt")
+    (write,) = writes
+    (notify,) = notifications
     if (
-        not {"write", "write-without-response"}.intersection(control.properties)
-        or not {"notify", "indicate"}.intersection(control.properties)
+        not {"write", "write-without-response"}.intersection(write.properties)
+        or not {"notify", "indicate"}.intersection(notify.properties)
     ):
         raise BedNotConnectedError("mpe_v2_gatt")
-    return control
+    return write, notify

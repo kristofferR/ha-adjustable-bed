@@ -34,6 +34,7 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH,
     BED_TYPE_AMINACH_BASIC,
+    BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
@@ -188,6 +189,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_RONDURE,
     BED_TYPE_SCOTT_LIVING,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
@@ -403,6 +405,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_COMFYDS: _ControllerSpec("kaidi.comfy", "ComfyController"),
     BED_TYPE_AMINACH: _ControllerSpec("aminach", "AminachController"),
     BED_TYPE_AMINACH_BASIC: _ControllerSpec("aminach", "AminachController", {"basic": True}),
+    BED_TYPE_AMINACH_CONTROL: _ControllerSpec("richmat.aminach_control", "AminachControlController"),
     BED_TYPE_MOTECK_TBA5: _ControllerSpec("moteck_tba5", "MoteckTba5Controller"),
     "sven": _ControllerSpec("richmat.sven", "SvenController"),
     "avek": _ControllerSpec("avek", "AvekController"),
@@ -481,6 +484,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
 # or the live GATT table. Each builder lives in its bed module.
 _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_LANGJUE: _BuilderSpec("langjue"),
+    BED_TYPE_SECRET_MOTIONBED: _BuilderSpec("secret_motionbed"),
     BED_TYPE_CALMA: _BuilderSpec("calma"),
     BED_TYPE_DANDY_HOME: _BuilderSpec("dandy_home"),
     "ar_connect": _BuilderSpec("ar_connect.controller"),

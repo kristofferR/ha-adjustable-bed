@@ -9,6 +9,7 @@ from ..codec.linak import build_simultaneous_command, control_frame
 
 type Axis = Literal["back", "legs"]
 type Positions = tuple[int, int]
+type SuggestedPosition = Literal["Read", "Rest", "Sleep", "TV", "Work"]
 
 AXES: Final = ("back", "legs")
 REFRESH_MS: Final = 300
@@ -18,6 +19,14 @@ IDENTIFY_ON_MS: Final = 1000
 IDENTIFY_OFF_MS: Final = 800
 TARGET_DEADBAND: Final = 15
 PATTERNS: Final = ("Hard wave", "Soft wave", "Hard pulse", "Soft pulse", "Constant")
+# The app's suggested positions are raw (back, legs) pairs.
+SUGGESTED_POSITIONS: Final[dict[SuggestedPosition, Positions]] = {
+    "Read": (400, 180),
+    "Rest": (150, 130),
+    "Sleep": (0, 0),
+    "TV": (340, 50),
+    "Work": (400, 250),
+}
 
 
 class Opcode(IntEnum):
