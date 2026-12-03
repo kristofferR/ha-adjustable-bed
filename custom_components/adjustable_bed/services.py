@@ -2674,6 +2674,7 @@ def _alarm_request(call: ServiceCall) -> AlarmRequest:
         minute=alarm_time.minute if alarm_time is not None else 0,
         reference_time=dt_util.now(),
         time_provided=alarm_time is not None,
+        slot_provided=ATTR_SLOT in data,
         **optional,
     )
 

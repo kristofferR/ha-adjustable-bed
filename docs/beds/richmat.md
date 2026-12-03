@@ -19509,6 +19509,8 @@ White timers retain half-minute precision; RGB timers use whole minutes.
 | List repeating alarms | `6E 08 20 05 01 00 00 9C` |
 | Delete alarm 1 | `6E 08 20 05 02 01 01 9F` |
 | Local calendar example | `6E 0D 20 08 03 01 38 0B 1B 08 1E 0F 3A` |
+| Set legacy alarm to zero gravity in 300 minutes, low then high | `6E 05 2C 00 9F`; `6E 06 01 45 BA` |
+| Set repeating alarm 1 to zero gravity at 07:30 on Monday and Sunday | `6E 0D 20 05 01 01 01 00 07 1E 45 83 90` |
 <!-- /generated -->
 
 #### Timing
@@ -19538,15 +19540,18 @@ created. Reports and permissions are cleared on disconnect.
 
 #### Services
 
-Use **Set alarm** with `enabled: false` to cancel a legacy countdown or delete
-one of the seven repeating slots on a product with repeating alarms. Both
-require a fresh alarm-availability report. **Refresh alarms** requests the
-repeating list; **Sync clock** writes local time on repeating-clock products.
-Light settings and alarms apply to the whole receiver; target the parent bed,
-not a one-address child side.
-Creating alarms is unavailable: the legacy stored-action map and the exact
-normal-versus-split wake-position selector still need verification. Set new
-alarms in the app until those routes can be enabled without guessing.
+Use **Set alarm** with a local time and a wake position from the selected
+product's alarm list. CORE, ENHANCED and PREMIER have empty alarm lists and
+offer cancellation only. Other products with an alarm list support a single
+countdown or, when the repeating clock is available, seven alarm slots. On
+repeating products, choose a slot from 1 to 7 to create or replace an alarm.
+Leave weekdays empty for a single occurrence.
+
+Use `enabled: false` to cancel the countdown or delete a repeating slot.
+Setting or cancelling an alarm requires a fresh alarm-availability report.
+**Refresh alarms** requests the repeating list. **Sync clock** writes local
+time on repeating-clock products. For light settings and alarms, target the
+whole receiver using the parent bed when it has child sides.
 
 Wi-Fi setup, network administration, cloud/accounts, updates, audio, unrelated
 mattress and sleep companions are outside this integration's bed controls.
