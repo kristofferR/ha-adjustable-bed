@@ -1558,6 +1558,7 @@ mode cycle, and three active massage intensities per zone.
 | Massage status | `F1 F1 00 02 08 00 0A 7E` |
 | Clock sync on Sunday | `F1 F1 50 07 38 0C 06 07 07 08 09 C0 7E` |
 | Alarm 1, Monday/Wednesday/Sunday at 07:30, zero gravity, massage and light | `F1 F1 51 0A 01 01 01 45 07 1E 02 03 02 01 D0 7E` |
+| Alarm 1, once at 07:30, zero gravity, massage and light | `F1 F1 51 0A 01 01 00 00 07 1E 02 02 02 01 89 7E` |
 | Clear alarm 5 | `F1 F1 51 0A 05 00 00 00 00 00 00 00 00 00 60 7E` |
 <!-- /generated -->
 
@@ -1580,27 +1581,29 @@ confirmation of their units and axis mapping.
 
 The shared [`sync_clock`](../SERVICES.md#sync_clock) action sends local time with
 weekdays numbered Monday 1 through Sunday 7. On Pro and Elite, use
-[`set_alarm`](../SERVICES.md#set_alarm) with an explicit slot from 1 to 5 and at
-least one weekday to set a repeating alarm. Select `flat`, `anti_snore`,
-`zero_g`, `memory_1` or `memory_2`, with optional head and foot massage levels
-from 0 to 3 and `light: true`. The controller sets the clock and waits one
-second before writing the alarm. To clear a slot, send `enabled: false` and
-its slot number. Include the time and settings to write a disabled record
-with those values.
+[`set_alarm`](../SERVICES.md#set_alarm) with an explicit slot from 1 to 5.
+Choose weekdays for a repeating alarm or leave them empty for a one-time alarm.
+Wake positions are `flat`, `anti_snore`, `zero_g`, `memory_1` and `memory_2`.
+Head and foot massage levels from 0 to 3 and `light: true` are optional.
+The controller sets the clock and waits one second before writing the alarm.
+To clear a slot, send `enabled: false` and its slot number. Include the time
+and settings to write a disabled record with those values.
 
 The alarm uses opcode `51` and a ten-byte payload containing the slot, enable
 flag, repeat flag, weekday mask (Monday bit 0 through Sunday bit 6), hour,
-minute, preset, back strength, leg strength and lamp flag. The app's first-alarm
-form can send a prior selection as an eleventh byte on reuse. The receiver's
-interpretation of that byte and whether one-time alarms fire remain unverified.
+minute, preset, back strength, leg strength and lamp flag. A one-time alarm uses
+zero for both the repeat flag and the weekday mask.
 
 #### Evidence
 
 Progressive Sleep 1.4.8 outbound examples match the shared Jiecang encoder.
 The Android bridge attempts notification registration and a CCCD write, and its
 JavaScript callback does not establish CCCD completion. The app's cached reconnect
-restores the route without reissuing subscriptions or queries. Bluetooth write
-acceptance, notification delivery and alarm persistence remain unverified on both routes.
+restores the route without reissuing subscriptions or queries. The Android
+first-alarm form can append its previous alarm type as an eleventh byte when
+reused. Receiver handling of that extra byte, one-time firing and automatic
+disarm, alarm persistence, Bluetooth write acceptance and notification delivery
+remain unverified on both routes.
 
 ### Beyosa
 
