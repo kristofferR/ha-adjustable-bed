@@ -112,6 +112,7 @@ bed has been tested on real hardware.
 | [EasyCtrl](docs/beds/cheerssleep.md#easyctrl) | EasyCtrl bed and sofa-bed models | EasyCtrl |
 | [CheersSleep](docs/beds/cheerssleep.md) | CheersSleep | CheersSleep |
 | [Customatic](docs/beds/okin-nframe.md#customatic-family) | [Clarity](docs/beds/okin-nframe.md#customatic-clarity), [Jerome's C](docs/beds/okin-nframe.md#customatic-jeromes), [Remedy](docs/beds/okin-nframe.md#customatic-remedy), [Z-Series Z-230 / Z-280](docs/beds/okin-nframe.md#customatic-z-series) | Customatic, Rize (Clarity, Remedy), Jerome's |
+| [DAUPHIN SMART CONTROL](docs/beds/dauphin.md) | DAUPHIN SMART CONTROL (manual setup) | FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO |
 | [DewertOkin ELEVATE](docs/beds/okin-5a.md#dewertokin-elevate) | [DewertOkin ELEVATE two-actuator lift](docs/beds/okin-5a.md#dewertokin-elevate), [Adjustable Comfort M1X12 ELEVATE](docs/beds/starcode-m1x12.md) | DewertOkin |
 | [Dorsal / Roomi](docs/beds/richmat.md#dorsal--roomi) | Dorsal app (CPRN, CORN, saved projects and Roomi controls), [ROOMI bed (S655 Plus)](docs/beds/richmat.md#roomi-bed-s655-plus) | Dorsal, Roomi |
 | [MUUEGM](docs/beds/richmat.md#muuegm) | MUUEGM app, ABF03, ABF07, NUPG400 | MUUEGM |

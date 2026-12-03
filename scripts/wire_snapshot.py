@@ -1851,6 +1851,11 @@ def default_scenario(bed_type: str) -> Scenario:
         return okin_legacy_remote_scenario(bed_type, variant, "r0", sid=bed_type)
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
+    if bed_type == const.BED_TYPE_DAUPHIN:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="p1", layout_id="harlequin",
+            entry_data={const.CONF_PRODUCT_TYPE: "confort", const.CONF_HAS_MASSAGE: True},
+        )
     if bed_type == const.BED_TYPE_HILDING_ANDERS:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3464,6 +3469,13 @@ def build_scenarios() -> list[Scenario]:
     )
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
     scenarios.append(replace(
+        default_scenario("dauphin"), id="dauphin:p2", protocol_variant="p2",
+        replies={
+            "write:2a0000048100": "2a000004810602013c5080c4",
+            "write:2a000002810103": "2a000002810103000000000000",
+        },
+    ))
+    scenarios.append(replace(
         default_scenario("mattress1st"),
         id="mattress1st:without-response", layout_id="mattress1st:without-response",
     ))
@@ -4276,7 +4288,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
             return
-        if controller._coordinator.bed_type in {"beyosa", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
+        if controller._coordinator.bed_type in {"beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit"}:
