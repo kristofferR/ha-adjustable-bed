@@ -7474,6 +7474,9 @@
       "linak_automatic_drive": {
         "name": "Automatic drive"
       },
+      "lp_comfort_control_lock": {
+        "name": "Control lock"
+      },
       "remote_control_lock": {
         "name": "Remote control lock"
       },
@@ -8682,6 +8685,21 @@
       }
     },
     "select": {
+      "lp_comfort_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "regular": "Regular",
+          "wave": "Wave"
+        }
+      },
+      "lp_comfort_wave_speed": {
+        "name": "Wave speed",
+        "state": {
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
+      },
       "luffabenzpro3_massage_type": {
         "name": "Massage type",
         "state": {"type_1": "Type 1", "type_2": "Type 2", "type_3": "Type 3"}
@@ -15276,6 +15294,36 @@
     "smartrest_management_backend": {
       "message": "Smartrest Motion Bed cannot use Home Assistant's HCI management backend. Use a BlueZ adapter or an ESPHome Bluetooth proxy that can refresh its GATT cache, then check again. Home Assistant must also receive a fresh raw Bluetooth advertisement for the bed."
     },
+    "lp_comfort_receiver": {
+      "message": "Choose the Prodigy HF Bluetooth receiver that you normally control in LP Comfort. Home Assistant could not verify its name and product."
+    },
+    "lp_comfort_gatt": {
+      "message": "The Prodigy HF receiver does not expose the Bluetooth controls required by LP Comfort."
+    },
+    "lp_comfort_massage_inactive": {
+      "message": "Turn on head or foot massage before changing the massage mode."
+    },
+    "lp_comfort_wave_inactive": {
+      "message": "Turn on an active massage zone and select Wave before changing the wave speed."
+    },
+    "lp_comfort_heartbeat": {
+      "message": "The Prodigy HF receiver did not answer the LP Comfort startup request."
+    },
+    "lp_comfort_control_locked": {
+      "message": "Turn off Control lock and wait for the bed to report it is off before using the bed controls."
+    },
+    "lp_comfort_lock_unknown": {
+      "message": "Wait for the bed to report its Control lock setting before using the bed controls."
+    },
+    "lp_comfort_lock_unconfirmed": {
+      "message": "The bed did not report the requested Control lock setting."
+    },
+    "lp_comfort_timed_move_minimum": {
+      "message": "Set the movement duration to at least {minimum} milliseconds."
+    },
+    "lp_comfort_timed_move_expired": {
+      "message": "No movement was sent before the deadline. Try a longer duration."
+    },
     "bed_gatt_access_denied": {
       "message": "The receiver denied access to its Bluetooth feedback channel."
     },
@@ -16607,6 +16655,7 @@
         "useries": "U Series app: back, feet and pillow",
         "lp_control_okin": "LP Control app with an LP BED receiver",
         "lp_control_gen2": "LP Control app with an LP Comfort Connect base",
+        "lp_comfort": "LP Comfort (Prodigy HF)",
         "lp_app_mlrm": "L&P Adjustable Base app, MlRM remote",
         "lp_app_qrrm": "L&P Adjustable Base app with a QRRM remote (Flat, Zero G, Custom 1, Custom 2)",
         "lp_legacy": "L&P Adjustable Base app (older version)",

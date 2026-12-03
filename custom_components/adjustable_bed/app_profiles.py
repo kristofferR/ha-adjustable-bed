@@ -90,6 +90,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINX,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
@@ -451,6 +452,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_MALOUF_APP: SideProfile("Malouf / Lucid app"),
     BED_TYPE_LEGGETT_LP_LEGACY: SideProfile("L&P legacy app"),
+    BED_TYPE_LP_COMFORT: SideProfile("LP Comfort"),
     BED_TYPE_LEGGETT_OKIN: SideProfile(
         "Leggett & Platt app", frozenset({CONF_LEGGETT_APP_PROFILE})
     ),
