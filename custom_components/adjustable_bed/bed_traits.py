@@ -324,6 +324,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "sleep_assistant": _NO_ANGLES_SCOPED,
     BED_TYPE_SLEEP_ASSIST_PRO: _NO_ANGLES_SCOPED,
     "onlysnore": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    "tsi_rfp": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        cancellation_only_stop=True, single_address_native_both=False,
+    ),
     # Head, reclining and lumbar travel as the apps' Position screen scales it.
     "smart_comfort_synargy": _PERCENT_FEEDBACK_SCOPED,
     "smart_comfort_synergy": _PERCENT_FEEDBACK_SCOPED,

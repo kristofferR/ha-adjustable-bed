@@ -194,6 +194,7 @@ from .const import (
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
+    BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
@@ -285,6 +286,7 @@ from .const import (
     CONF_STARCODE_UI_SELECTOR,
     CONF_SYMPHONY_SIDE,
     CONF_TITAN_ENSO_CONFIRMED_ADDRESS,
+    CONF_TSI_RFP_RECEIVER,
     CONF_VIBRADORM_APP_METADATA,
     CONF_VIBRADORM_APP_PROFILE,
     CONF_VIBRADORM_CONTROL_TYPE,
@@ -3358,6 +3360,14 @@ def _comfortbase_a118_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return selection_errors(data, data.get(CONF_ADDRESS, ""))
 
 
+def _tsi_rfp_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.tsi_rfp import receiver_confirmed
+
+    if receiver_confirmed(data.get(CONF_ADDRESS), data.get(CONF_TSI_RFP_RECEIVER)):
+        return {}
+    return {CONF_TSI_RFP_RECEIVER: "tsi_rfp_confirmation_required"}
+
+
 def _comfortbase_a118_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     from .profiles.comfortbase_a118 import MODELS
 
@@ -4255,6 +4265,24 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_comfortbase_a118_errors,
         derive=_comfortbase_a118_settings,
         imports=("profiles.comfortbase_a118",),
+    ),
+    BED_TYPE_TSI_RFP: _asking(
+        BED_TYPE_TSI_RFP,
+        questions=(
+            Question(
+                CONF_TSI_RFP_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: "Yes, TSI RFP 1.0.3 controls this receiver"},
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        validate=_tsi_rfp_errors,
+        imports=("profiles.tsi_rfp",),
     ),
     BED_TYPE_COMFORTBASE: _asking(
         BED_TYPE_COMFORTBASE,

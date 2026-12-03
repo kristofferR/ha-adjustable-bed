@@ -1764,6 +1764,16 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_TSI_RFP:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_TSI_RFP_RECEIVER: FakeClient.address},
+            replies={
+                "write:0801040000000000": (
+                    "200604000000000000000000000300000000000031000000ceff000000230000"
+                ),
+            },
+        )
     if bed_type == "dandy_home":
         return Scenario(
             id=bed_type, bed_type=bed_type,
