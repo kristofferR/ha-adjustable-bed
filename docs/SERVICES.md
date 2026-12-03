@@ -126,6 +126,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`richmat_app`](#richmat_app) | Richmat app: settings | Sets the light, alarm, heated blanket, sleep sensing and other options of a Richmat app bed. Only the options your product has can run. Read a setting first before changing it. |
 | [`richmat_mh_aroma`](#richmat_mh_aroma) | Richmat app: aroma timing | Sets the three aroma timing sliders of a Richmat app bed. |
 | [`richmat_mh_light_color`](#richmat_mh_light_color) | Richmat app: light color | Sets the color of the light, or of the button lights, on a Richmat app bed. |
+| [`askona_position`](#askona_position) | Manage Askona saved positions | Saves, recalls, lists or deletes local positions for Askona 633 and Element. |
 | [`dorsal_alarm`](#dorsal_alarm) | Manage Dorsal alarms | Reads, creates, replaces, toggles or deletes an alarm on a Dorsal receiver. |
 | [`majestichome`](#majestichome) | Majestic Home: settings | Read, create, edit, turn on or off, or delete the bed's alarms. Set the clock with Set bed clock. |
 | [`richmat_mh_control`](#richmat_mh_control) | Nisco and MLILY Supreme: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
@@ -2231,6 +2232,24 @@ Use [`hold_control`](#hold_control) for a held movement. Its control value is th
 alarm the bed reported on a saved project with alarm modes. Omit the wake action to keep a
 reported slot's mode when changing its time or weekdays. The [Dorsal guide](beds/richmat.md#dorsal--roomi)
 lists the project-specific choices.
+
+### `askona_position`
+
+Choose one Askona 633 or Element receiver. Home Assistant stores its named
+positions by receiver and model, so they survive a restart. Save and recall
+require position feedback from the current Bluetooth connection. Save stores
+the reported head and foot angles. Recall sends both saved angles together.
+List and delete work while the bed is offline.
+
+| Field | Meaning |
+|---|---|
+| `device_id` | The Askona bed or the device for one side. |
+| `side` | Choose `left` or `right` when targeting the parent device of a combined bed. |
+| `operation` | `save`, `recall`, `list` or `delete`. |
+| `name` | Required for save, recall and delete. Use 1 to 40 characters. Saving with the same name replaces the position. |
+
+The `list` response contains `positions`. Each entry contains `name`, `back`
+and `legs`, with both angles in degrees.
 
 ### `dorsal_alarm`
 

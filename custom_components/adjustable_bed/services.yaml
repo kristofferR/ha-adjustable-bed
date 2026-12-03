@@ -4315,6 +4315,36 @@ instant_comfort_firmness:
           max: 50
           step: 1
 
+askona_position:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options:
+            - left
+            - right
+    operation:
+      required: true
+      selector:
+        select:
+          options:
+            - label: Save current position
+              value: save
+            - label: Recall saved position
+              value: recall
+            - label: List saved positions
+              value: list
+            - label: Delete saved position
+              value: delete
+    name:
+      selector:
+        text:
+
 dorsal_alarm:
   fields:
     device_id:
