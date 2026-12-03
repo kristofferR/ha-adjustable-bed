@@ -669,6 +669,7 @@ BED_TYPE_COMFORTBASE_A118: Final = "comfortbase_a118"
 CONF_COMFORTBASE_A118_RECEIVER: Final = "comfortbase_a118_receiver"
 BED_TYPE_LEVA: Final = "leva"
 BED_TYPE_HASTENS: Final = "hastens"
+BED_TYPE_DAUPHIN: Final = "dauphin"
 BED_TYPE_HILDING_ANDERS: Final = "hilding_anders"
 CONF_HILDING_ANDERS_RECEIVER_ADDRESS: Final = "hilding_anders_receiver_address"
 BED_TYPE_SWISSFLEX: Final = "swissflex"
@@ -713,6 +714,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         "intellibed",
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_HASTENS,
+        BED_TYPE_DAUPHIN,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         BED_TYPE_EMONS,
@@ -1054,6 +1056,7 @@ SUPPORTED_BED_TYPES: Final = [
     *ORTHO_APP_BED_TYPES,
     BED_TYPE_LEVA,
     BED_TYPE_HASTENS,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_HILDING_ANDERS,
     *OKIN_GATEWAY_APP_TYPES,
     BED_TYPE_LANGJUE,
@@ -1300,6 +1303,7 @@ SUPPORTED_BED_TYPES: Final = [
 OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_RIZE_AVIADA,
+        BED_TYPE_DAUPHIN,
         *IFLEX_RECEIVER_KEYS,
         *OKIN_GATEWAY_APP_TYPES,
         BED_TYPE_DORSAL,
@@ -3376,6 +3380,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_ADJUSTABLE_BED: (10, 100),  # APK 100 ms hold refresh; ~1 s HA movement
     BED_TYPE_SUPERIOR_SLEEP: (10, 100),
     BED_TYPE_RIZE_AVIADA: (1, 200),
+    BED_TYPE_DAUPHIN: (1, 200),
     **dict.fromkeys(IFLEX_RECEIVER_KEYS, (3, 200)),
     # Four signed-cadence refreshes bound the default Home Assistant tap.
     **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, (4, 90)),

@@ -277,6 +277,9 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_HARLEQUIN:
         # An explicitly selected profile can declare capabilities offline.
         return await create_controller(coordinator, bed_type, variant or "okin24", client=None)
+    if bed_type == const.BED_TYPE_DAUPHIN:
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "confort"
+        return await create_controller(coordinator, bed_type, variant or "p1", client=None)
     if bed_type == const.BED_TYPE_HASTENS:
         coordinator.entry.data[const.CONF_HASTENS_RECEIVER_ADDRESS] = coordinator.address
         variant = variant or "HE150"

@@ -1107,6 +1107,7 @@
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
       "a136_receiver": "Home Assistant could not verify the selected Adjustable bed 8.0 receiver.",
       "hilding_anders_receiver": "Home Assistant could not verify the selected HILDING ANDERS receiver.",
+      "dauphin_receiver": "Home Assistant could not verify the selected DAUPHIN receiver.",
       "mattress1st_receiver": "Home Assistant could not verify the selected Mattress1st receiver.",
       "rize_aviada_receiver": "Home Assistant could not verify the selected Rize Aviada receiver.",
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
@@ -2229,6 +2230,7 @@
   },
   "entity": {
     "button": {
+      "dauphin_refresh": {"name": "Refresh bed state"},
       "combined_movement_up": {"name": "Raise sections together"},
       "combined_movement_down": {"name": "Lower sections together"},
       "shus_left_traction_start": {
@@ -5331,6 +5333,10 @@
       "head_right": {
         "name": "Right head"
       },
+      "both_heads": {"name": "Both heads"},
+      "left_tilt": {"name": "Left tilt"},
+      "right_tilt": {"name": "Right tilt"},
+      "both_tilts": {"name": "Both tilts"},
       "left_head": {
         "name": "Left head"
       },
@@ -5771,6 +5777,7 @@
       }
     },
     "sensor": {
+      "dauphin_alarm_time": {"name": "Bed alarm time"},
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -7661,6 +7668,8 @@
       }
     },
     "binary_sensor": {
+      "dauphin_alarm_enabled": {"name": "Bed alarm enabled"},
+      "dauphin_massage_active": {"name": "Massage active"},
       "movita_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
@@ -14156,6 +14165,10 @@
     "emons_management_backend": {"message": "The Home Assistant Bluetooth management backend cannot safely time Emons movement. Select a compatible ESPHome Bluetooth proxy in Bluetooth adapter settings and try again."},
     "emons_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "hilding_anders_receiver": {"message": "Home Assistant needs the selected HILDING ANDERS Bluetooth address and one matching control characteristic with a single supported write mode. Close the phone app and check the receiver again."},
+    "dauphin_receiver": {"message": "Check the DAUPHIN Bluetooth address and receiver route, then close the phone app and try again."},
+    "dauphin_route_mismatch": {"message": "The Bluetooth name disagrees with the selected DAUPHIN route. Select P2 for SmartBedd or P1 for the other SmartBed names."},
+    "dauphin_massage_state_unknown": {"message": "Home Assistant has not received the current massage mode. Try again after the bed reports its massage state."},
+    "dauphin_daily_alarm": {"message": "Select all seven weekdays for a daily alarm on this bed."},
     "hilding_anders_response_backend": {"message": "This HILDING ANDERS receiver requires a write mode that the selected Bluetooth route cannot use to verify release. Choose a direct Bluetooth adapter using BlueZ in Bluetooth settings."},
     "hilding_anders_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "rize_aviada_backend": {"message": "This Bluetooth connection cannot safely submit Rize Aviada controls. Select a compatible adapter or ESPHome Bluetooth proxy."},

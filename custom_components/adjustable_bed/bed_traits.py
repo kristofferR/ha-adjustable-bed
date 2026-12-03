@@ -48,6 +48,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_JEROMES,
     BED_TYPE_CUSTOMATIC_REMEDY,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
@@ -596,6 +597,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     )),
     BED_TYPE_HASTENS: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True,
+    ),
+    BED_TYPE_DAUPHIN: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,
     ),
     BED_TYPE_HILDING_ANDERS: replace(
