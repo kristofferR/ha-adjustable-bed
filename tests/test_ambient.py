@@ -23,6 +23,10 @@ from custom_components.adjustable_bed import (
 )
 from custom_components.adjustable_bed.codec import ambient as p1
 from custom_components.adjustable_bed.codec import ambient_climate as p2
+from custom_components.adjustable_bed.command_scheduler import (
+    Delivery,
+    delivered,
+)
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -470,6 +474,11 @@ async def test_native_light_and_raw_rgb_action_use_separate_color_scales(hass):
     assert runtime.coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
     assert runtime.coordinator.controller_state[UNDER_BED_LIGHTS_RGB] == (0, 176, 225)
 
+    runtime.receive(p1.LIGHT_OFF)
+    runtime.receive(bytes.fromhex("242380e8007810410d"))
+    assert runtime.coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+    assert runtime.coordinator.controller_state[UNDER_BED_LIGHTS_RGB] == (255, 176, 225)
+
     await runtime.action("set_rgb", red=255, green=128, blue=1)
     assert runtime.frames()[-4:] == [
         p1.rgb("red", 255),
@@ -477,6 +486,76 @@ async def test_native_light_and_raw_rgb_action_use_separate_color_scales(hass):
         p1.rgb("blue", 1),
         p1.BED_STATE_QUERY,
     ]
+
+
+async def test_individual_rgb_echoes_need_three_channels_on_the_current_link(hass):
+    runtime = await _runtime(hass)
+    controller = runtime.controller
+    state = runtime.coordinator.controller_state
+    await controller.start_notify()
+    runtime.receive(p1.rgb("red", 120))
+    runtime.receive(p1.rgb("green", 60))
+    assert state.get(UNDER_BED_LIGHTS_RGB) is None
+
+    _, old_callback = runtime.client.start_notify.await_args.args
+    await controller.stop_notify()
+    await controller.start_notify()
+    runtime.receive(p1.rgb("blue", 120))
+    old_callback(runtime.notifier, bytearray(p1.rgb("green", 120)))
+    runtime.receive(p1.rgb("red", 60))
+    assert state.get(UNDER_BED_LIGHTS_RGB) is None
+    runtime.receive(p1.rgb("green", 0))
+    assert state[UNDER_BED_LIGHTS_RGB] == (128, 0, 255)
+    assert state.get(UNDER_BED_LIGHTS_ON) is None
+    assert runtime.frames() == []
+
+
+@pytest.mark.parametrize("fail_first_write", [False, True])
+async def test_massage_off_button_sends_feet_off_after_shoulder_success(hass, fail_first_write):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    buttons = await _entities(runtime, button)
+    runtime.receive(_LEFT_STATE)
+    numbers = await _entities(runtime, number)
+    press = buttons["massage_all_off"].async_press
+    if fail_first_write:
+        runtime.client.write_gatt_char.side_effect = BleakError("write failed")
+        with pytest.raises(BleakError):
+            await press()
+        assert runtime.frames() == [bytes.fromhex("242382790000fb410d")]
+    else:
+        await press()
+        assert runtime.frames() == [
+            bytes.fromhex("242382790000fb410d"),
+            bytes.fromhex("2423827a0000f8410d"),
+        ]
+    assert numbers["ambient_shoulder_massage"].native_value == 1
+    assert numbers["ambient_feet_massage"].native_value == 1
+
+
+async def test_massage_off_reports_partial_if_pacing_wait_is_cancelled(hass, monkeypatch):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    monkeypatch.setattr(app, "WRITE_PACING", 1.0)
+    delivered_outcomes = []
+
+    from custom_components.adjustable_bed.beds.ambient import controller as ambient
+    cancellable = ambient.cancellable
+
+    async def cancel_at_pacing(awaitable, event):
+        assert runtime.frames() == [bytes.fromhex("242382790000fb410d")]
+        event.set()
+        await cancellable(awaitable, event)
+
+    monkeypatch.setattr(ambient, "cancellable", cancel_at_pacing)
+
+    async def operation(controller):
+        with delivered(delivered_outcomes.append):
+            await controller.massage_off()
+
+    await runtime.coordinator.async_execute_controller_command(operation)
+    assert runtime.frames() == [bytes.fromhex("242382790000fb410d")]
+    assert delivered_outcomes == [Delivery.PARTIAL]
 
 
 async def test_massage_and_fan_publish_only_reported_state(hass):

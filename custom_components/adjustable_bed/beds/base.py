@@ -1440,7 +1440,11 @@ class BedController(GattWriter):
         """
 
     def on_gesture_cancel(self) -> bool | None:
-        """Return True when a gesture cancellation also takes its normal release path."""
+        """Opt into normal gesture-release handling on pointer cancellation.
+
+        The return values follow ``on_gesture_release``. By default the
+        scheduler treats pointer cancellation as STOP.
+        """
 
     @property
     def releases_hold_after_prepare(self) -> bool:

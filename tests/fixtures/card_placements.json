@@ -20,6 +20,9 @@
  "binary_sensor:adjustamattress_demonstration": {
   "card_section": "utility"
  },
+ "binary_sensor:aminach_control_light_available": {
+  "card_section": "hidden"
+ },
  "binary_sensor:bed_presence": {
   "card_section": "utility"
  },
@@ -5636,6 +5639,9 @@
  },
  "select:innova_control_timer_progress": {
   "card_section": "utility"
+ },
+ "select:intellibed_hhc_light_color": {
+  "card_section": "lighting"
  },
  "select:jerome_adjustable_base_side": {
   "card_section": "motors"

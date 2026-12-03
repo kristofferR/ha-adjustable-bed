@@ -1597,12 +1597,12 @@ are shared hints, not model proof. Each receiver keeps its own remote selection.
 
 #### Controls
 
-Single-shot massage and lighting controls only. No motor controls, motion STOP, presets, memory,
+Massage and lighting controls only. No motor controls, motion STOP, presets, memory,
 position feedback or bed sensors. Controls operate one explicitly selected receiver.
 No synchronized or single-address side control is offered.
 
-HHC timer selectors, the raw four-byte voice timer and HHC color sequences are
-unavailable. Head and foot massage intensity numbers accept 0 (off), 1 (low),
+HHC provides blue, green, light blue and purple lighting presets. Head and foot
+massage intensity numbers accept 0 (off), 1 (low),
 2 (medium) and 3 (high). Relative increase/decrease and all-massage off remain
 buttons. HHC also offers a native white-light on/off entity; OLD offers a light
 toggle. The numbers show the last successfully delivered level commands, not
@@ -1635,13 +1635,24 @@ generated below.
 | Feet massage high | `24 23 82 7A 00 78 80 41 0D` | 100 ms, once |
 | White light on | `24 23 80 F1 00 00 71 41 0D` | 100 ms, once |
 | White light off | `24 23 80 F2 00 00 72 41 0D` | 100 ms, once |
+
+| Color | Power on at 300 ms | Component at 400 ms | Component at 500 ms | Component at 600 ms |
+|---|---|---|---|---|
+| Blue | `24 23 80 F1 00 00 71 41 0D` | `24 23 80 E8 00 02 6A 41 0D` | `24 23 80 E9 00 52 3B 41 0D` | `24 23 80 EA 00 77 1D 41 0D` |
+| Green | `24 23 80 F1 00 00 71 41 0D` | `24 23 80 E8 00 00 68 41 0D` | `24 23 80 E9 00 40 29 41 0D` | `24 23 80 EA 00 00 6A 41 0D` |
+| Light blue | `24 23 80 F1 00 00 71 41 0D` | `24 23 80 E8 00 02 6A 41 0D` | `24 23 80 E9 00 78 11 41 0D` | `24 23 80 EA 00 32 58 41 0D` |
+| Purple | `24 23 80 F1 00 00 71 41 0D` | `24 23 80 E8 00 50 38 41 0D` | `24 23 80 E9 00 02 6B 41 0D` | `24 23 80 EA 00 77 1D 41 0D` |
 <!-- /generated -->
 
 #### Timing
 
-Each action sends once with the caller delay in the table. No movement release
-frame is sent. Physical stopping after held refresh ends is unknown, so motion,
-presets and the one-shot Setup Identify head-up action are unavailable.
+Each listed action sends once at its indicated delay. The color sequence powers
+on the light at 300 ms and sends three components at 400, 500 and 600 ms from
+the start of the command. Home Assistant serializes the sequence and binds all
+four writes to the same subscription. Physical stopping after held refresh ends
+is unknown, so motion, bed presets and Setup Identify are unavailable. The app
+uses a local countdown to stop massage, and the receiver's timer behavior is
+unknown. HHC timer controls are unavailable.
 
 #### Notifications
 
@@ -1657,10 +1668,11 @@ Use `number.set_value` for HHC's head and foot massage levels. Use `button.press
 for relative massage steps and all-massage off. The numbers start unknown;
 a delivered relative step makes its zone's absolute level unknown, and a
 delivered all-massage off command sets both commanded levels to zero.
-HHC lighting uses native `light.turn_on` and `light.turn_off`; its displayed
-state also starts unknown and is assumed from delivered commands. Retiring the
-subscription clears the assumed massage levels and light state. These values
-are not measured reports, and commands never rewrite the diagnostic raw report.
+Use `light.turn_on` and `light.turn_off` for power and `select.select_option`
+for the four HHC colors. The light shows on after the power frame succeeds. The
+color select shows the last complete color sequence. A separate power command or
+an interrupted sequence that delivered its power frame clears that selection.
+Retiring the subscription clears the assumed massage levels and light settings.
 No app-specific action or combined control is registered.
 
 #### Evidence

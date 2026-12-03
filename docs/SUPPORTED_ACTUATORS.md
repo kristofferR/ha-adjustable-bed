@@ -15,7 +15,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 |-------|------------|
 | A H Beard | [Okin](beds/okin-nframe.md) |
 | ActiveBreeze | [Tempur Sleeptracker-AI](beds/sleeptracker.md) |
-| AMINACH | [AMINACH Basic and Platinum](beds/aminach.md) |
+| AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control (SJRN)](beds/richmat.md#aminach-control) |
 | Amada | [SmartBed app](beds/smartbed.md) |
 | Avocado | [Richmat](beds/richmat.md) |
 | Beautyrest | [Keeson](beds/keeson.md) |

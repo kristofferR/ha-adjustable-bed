@@ -56,8 +56,10 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
+    BEYOND_SLEEP_BED_TYPES,
     CONF_A136_RECEIVER,
     CONF_BED_TYPE,
+    CONF_BEYOND_SLEEP_RECEIVER,
     CONF_BLE_BOND_ESTABLISHED,
     CONF_BLE_DEVICE_NAME,
     CONF_CONNECTION_MODE,
@@ -1112,6 +1114,7 @@ class TestPairedSetup:
         hass: HomeAssistant,
         mock_coordinator_connected,
         enable_custom_integrations,
+        monkeypatch,
     ):
         """Diagnostics for a paired entry aggregate per side instead of crashing."""
         from custom_components.adjustable_bed.diagnostics import (
@@ -1142,6 +1145,20 @@ class TestPairedSetup:
             "left_dismissal"
         ]
         assert diag["sides"][SIDE_RIGHT]["profile_recommendations"]["legacy_dismissed_rules"] == []
+
+        children = hass.data[DOMAIN][entry.entry_id].children
+        monkeypatch.setattr(
+            type(child.controller),
+            "protocol_diagnostics",
+            property(
+                lambda controller: {"reported_motor_count": 2}
+                if controller is children[SIDE_LEFT].controller
+                else {"reported_motor_count": 3}
+            ),
+        )
+        diag = await async_get_config_entry_diagnostics(hass, entry)
+        assert diag["sides"][SIDE_LEFT]["protocol_state"] == {"reported_motor_count": 2}
+        assert diag["sides"][SIDE_RIGHT]["protocol_state"] == {"reported_motor_count": 3}
 
     async def test_stop_all_on_child_device_infers_that_side(
         self,
@@ -4639,6 +4656,8 @@ class TestOfflineSafeBedTypes:
                 )
             elif bed_type == BED_TYPE_RIZE_AVIADA:
                 child[CONF_RIZE_AVIADA_RECEIVER] = child[CONF_ADDRESS]
+            elif bed_type in BEYOND_SLEEP_BED_TYPES:
+                child[CONF_BEYOND_SLEEP_RECEIVER] = child[CONF_ADDRESS]
             elif bed_type in OKIN_GATEWAY_APP_TYPES:
                 from custom_components.adjustable_bed.profiles.okin_gateway_apps import (
                     PROFILES,
