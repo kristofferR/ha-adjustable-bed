@@ -77,6 +77,9 @@
  "binary_sensor:customatic_demo_problem": {
   "card_section": "hidden"
  },
+ "binary_sensor:dunlopillo_under_bed_light": {
+  "card_section": "hidden"
+ },
  "binary_sensor:enso2_light_on": {
   "card_section": "hidden"
  },

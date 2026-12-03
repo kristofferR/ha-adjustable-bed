@@ -7789,6 +7789,9 @@
       "furnimove_child_lock": {
         "name": "Child lock"
       },
+      "dunlopillo_under_bed_light": {
+        "name": "Under-bed light"
+      },
       "furnimove_massage_running": {
         "name": "Massage"
       },
@@ -15221,6 +15224,18 @@
     "bed_not_connected": {
       "message": "The bed is not connected. Check that it is powered on and in range, then try again."
     },
+    "dunlopillo_offline_gatt": {
+      "message": "This Bluetooth receiver is missing the command characteristic required by the Dunlopillo app."
+    },
+    "dunlopillo_offline_peer": {
+      "message": "Bluetooth connected to a different device. Select your Dunlopillo bed's Bluetooth address and try again."
+    },
+    "dunlopillo_child_lock_active": {
+      "message": "The bed reports that child lock is on. Turn it off with the bed remote before moving the bed."
+    },
+    "dunlopillo_invalid_name": {
+      "message": "Use up to 25 letters or digits, including at least one letter. The bed also accepts Æ, Ø and Å."
+    },
     "bed_stop_unconfirmed": {
       "message": "Home Assistant could not confirm that the bed received Stop on the original Bluetooth connection."
     },
@@ -16504,6 +16519,7 @@
     "okin_family_choice": {
       "options": {
         "furnimove": "FurniMove / OKIN Smart Remote app",
+        "dunlopillo_offline": "Dunlopillo app (offline controls)",
         "okin_uuid": "No app: Okimat or OKIN handset code (requires pairing)",
         "okin_dot": "No app: DOT remote (RF34 or RF6707)",
         "okin_rf_eco_bt": "No app: single-actuator staircase, RF ECO BT (requires pairing)",

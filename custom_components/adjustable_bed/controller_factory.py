@@ -65,6 +65,7 @@ from .const import (
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EASY_REST,
@@ -352,6 +353,9 @@ class _BuilderSpec:
 # Bed types whose construction is "import this class and pass the coordinator
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
+    BED_TYPE_DUNLOPILLO_OFFLINE: _ControllerSpec(
+        "furnimove.dunlopillo", "DunlopilloOfflineController"
+    ),
     BED_TYPE_HILDING_ANDERS: _ControllerSpec("hilding_anders", "HildingAndersController"),
     "ergoguest": _ControllerSpec("keeson.ergoguest", "ErgoGuestController"),
     BED_TYPE_EASY_REST: _ControllerSpec("easy_rest", "EasyRestController"),

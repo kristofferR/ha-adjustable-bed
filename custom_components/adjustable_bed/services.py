@@ -75,6 +75,7 @@ from .command_target import (
 from .const import (
     BED_TYPE_ASKONA,
     BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_HUGEL,
@@ -2268,11 +2269,15 @@ async def handle_rename(call: ServiceCall) -> None:
     targets = _call_targets(call)
     route = _profile_route(
         targets,
-        {BED_TYPE_FURNIMOVE: "furnimove", BED_TYPE_VMATBASIC: "vmatbasic"},
+        {
+            BED_TYPE_DUNLOPILLO_OFFLINE: "dunlopillo",
+            BED_TYPE_FURNIMOVE: "furnimove",
+            BED_TYPE_VMATBASIC: "vmatbasic",
+        },
         SERVICE_RENAME,
     )
-    if route == "furnimove":
-        await _rename_furnimove(call, targets, name)
+    if route in ("dunlopillo", "furnimove"):
+        await _rename_furnimove(call, targets, name, dunlopillo=route == "dunlopillo")
         return
     if route == "vmatbasic":
         await async_import_modules(call.hass, "beds.vmatbasic.controller")
