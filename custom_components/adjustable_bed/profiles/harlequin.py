@@ -10,11 +10,18 @@ from ..bluetooth_freshness import async_freshest_raw_advertisements
 from ..codec import okin_nframe, xiaobao
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from homeassistant.core import HomeAssistant
 
 MANUFACTURER_ID: Final = 0x59
 REFRESH_MS: Final = 300
 PRESET_HOLD_LIMIT_MS: Final = 5500
+OKIN_STATUS_QUERIES: Final = (okin_nframe.request(0xB0), okin_nframe.request(0xC0))
+XIAOBAO_STATUS_QUERIES: Final = (
+    b"\x2a\x00\x00\x02\x81\x01\x03",
+    b"\x2a\x00\x00\x03\x81\x01\x01",
+)
 
 DIRECTIONS: Final = {"head_up": 1, "head_down": 2, "foot_up": 4, "foot_down": 8}
 PRESETS: Final = {
@@ -46,6 +53,19 @@ class HarlequinProfile:
     def recall(self, key: str) -> bytes:
         word, slot = PRESETS[key]
         return xiaobao.recall(slot) if self.sleep else okin_nframe.frame40(word)
+
+    @property
+    def status_queries(self) -> tuple[bytes, bytes]:
+        return XIAOBAO_STATUS_QUERIES if self.sleep else OKIN_STATUS_QUERIES
+
+    def clock_frame(self, now: datetime) -> bytes:
+        year = (now.year - 2000) & 0xFF
+        fields = (now.day, now.isoweekday(), now.hour, now.minute, now.second)
+        if self.sleep:
+            offset = now.utcoffset()
+            zone = int(offset.total_seconds() / 3600) if offset is not None else 0
+            return xiaobao.clock((year, now.month, *fields, zone & 0xFF))
+        return okin_nframe.clock((year, now.month - 1, *fields))
 
 
 PROFILES: Final = {
