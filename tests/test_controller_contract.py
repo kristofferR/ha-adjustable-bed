@@ -175,6 +175,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "ABF03"
     if bed_type == "mattresspoint":
         return "BOX2422"
+    if bed_type == const.BED_TYPE_BANVILLE:
+        return "p1_2"
     if bed_type == const.BED_TYPE_MINAMOTO:
         return "p1"
     if bed_type == "dreamsense":
@@ -274,6 +276,8 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_OKIN_GATEWAY_RECEIVER] = receiver_confirmation(
             bed_type, variant, coordinator.address,
         )
+    if bed_type == const.BED_TYPE_BANVILLE:
+        return await create_controller(coordinator, bed_type, variant or "p1_2", client=None)
     if bed_type == const.BED_TYPE_HARLEQUIN:
         # An explicitly selected profile can declare capabilities offline.
         return await create_controller(coordinator, bed_type, variant or "okin24", client=None)

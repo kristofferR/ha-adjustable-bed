@@ -342,6 +342,9 @@ set_alarm:
     confirm_custom_position:
       selector:
         boolean:
+    gentle_wake:
+      selector:
+        boolean:
     side:
       selector:
         select:

@@ -183,6 +183,7 @@ from .const import (
     BED_TYPE_AMINACH,
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOSA,
@@ -2651,6 +2652,7 @@ class CapabilityReport:
     hilding_anders_receiver_error: str | None = None
     emons_receiver_valid: bool = False
     emons_receiver_problem: str | None = None
+    banville_receiver_valid: bool | None = None
     harlequin_receiver_valid: bool | None = None
     ambient_transport_valid: bool | None = None
     vindo_transport_valid: bool | None = None
@@ -2998,7 +3000,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_requires_check(self) -> bool:
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and staged.get(CONF_BED_TYPE) in (
-            BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
+            BED_TYPE_AMBIENT, BED_TYPE_BANVILLE, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME,
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_TSI_RFP, *OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -7334,7 +7336,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and entry_data.get(CONF_PROTOCOL_VARIANT) != OCTO_VARIANT_STAR2
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
-                *VERIFIED_A8RM_APPS, BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_BEYOSA,
+                *VERIFIED_A8RM_APPS, BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_BANVILLE, BED_TYPE_BEYOSA,
                 BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
@@ -7725,6 +7727,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and not report.easy_rest_receiver_valid
             )
             or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_BANVILLE
+                and report.banville_receiver_valid is not True
+            )
+            or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HARLEQUIN
                 and report.harlequin_receiver_valid is not True
             )
@@ -8018,6 +8024,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or receiver is not None
             or is_moteck_tba5
             or is_okin_gateway
+            or bed_type == BED_TYPE_BANVILLE
             or bed_type in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS, BED_TYPE_MPE_V2)
         )
         if is_a136:
@@ -8294,7 +8301,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 else _PROBE_TIMEOUT_SECONDS
                             ),
                             use_services_cache=not (require_fresh_gatt or is_moteck_tba5) and bed_type not in (
-                                "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
+                                "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_BANVILLE, BED_TYPE_CALMA,
                                 *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
                                 BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
                                 BED_TYPE_EMONS,
@@ -8672,6 +8679,28 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         ) is None:
                             raise BedNotConnectedError("harlequin_receiver_mismatch")
                         report.harlequin_receiver_valid = True
+                        return report
+                    if bed_type == BED_TYPE_BANVILLE:
+                        await async_import_modules(self.hass, "beds.banville")
+                        from .beds.banville import validate_receiver
+                        from .beds.uart_roles import gatt_roles
+
+                        report.banville_receiver_valid = False
+                        info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
+                        name = advertised_local_name(info) or device.name
+                        validate_receiver(protocol_variant, name)
+                        roles = gatt_roles(client.services)
+                        if client.address.casefold() != address.casefold() or roles is None:
+                            raise BedNotConnectedError("banville_receiver_mismatch")
+                        _, notify = roles
+                        async with asyncio.timeout(_PROBE_TIMEOUT_SECONDS):
+                            await client.start_notify(notify, lambda _sender, _data: None)
+                            await client.stop_notify(notify)
+                        if migration_check is not None:
+                            migration_check(client)
+                        report.connected = bool(client.is_connected)
+                        report.banville_receiver_valid = report.connected
+                        report.writable_count = 1
                         return report
                     if bed_type == BED_TYPE_DORSAL:
                         await async_import_modules(self.hass, "beds.dorsal.transport")
@@ -9131,7 +9160,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.iflex_receiver_error = err.translation_key
             report.error = str(report.smartrest_backend_error or err) or err.__class__.__name__
             if (
-                (is_lattoflex or bed_type in (BED_TYPE_MLILY_CLASSIC, BED_TYPE_SHERWOOD, *OKIN_LEGACY_REMOTE_BED_TYPES))
+                (is_lattoflex or bed_type in (BED_TYPE_BANVILLE, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SHERWOOD, *OKIN_LEGACY_REMOTE_BED_TYPES))
                 and isinstance(err, BedNotConnectedError)
                 and err.translation_key
             ):
@@ -9248,6 +9277,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 or report.easyctrl_transport_valid is False
                 or report.roewa_profile_valid is False
                 or report.harlequin_receiver_valid is False
+                or report.banville_receiver_valid is False
                 or report.hastens_receiver_valid is False
             ):
                 lines.append(report.error)
@@ -9263,6 +9293,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             lines.append(await line(key, source=report.source))
         else:
             lines.append(await line("check_connected"))
+
+        if report.banville_receiver_valid is False and report.error:
+            lines.append(report.error)
 
         if report.harlequin_receiver_valid is False and report.error:
             lines.append(report.error)
@@ -9632,6 +9665,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and not report.hilding_anders_receiver_valid
             )
             or harlequin_unverified
+            or (bed_type == BED_TYPE_BANVILLE and report.banville_receiver_valid is not True)
         ) or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,

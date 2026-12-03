@@ -549,7 +549,7 @@ below; the beds in its last row keep the alarm in their own action. Each bed
 accepts only the options its own app offers, and Home Assistant checks every
 selected bed before changing any of them. An option a bed does not have is
 refused with a message naming it. An empty `weekdays` list, `massage: false`
-and `light: false` ask nothing of the bed and are not refused as options it lacks.
+`light: false` and `gentle_wake: false` ask nothing of the bed and are not refused as options it lacks.
 
 | Field | Meaning |
 |-------|---------|
@@ -562,8 +562,9 @@ and `light: false` ask nothing of the bed and are not refused as options it lack
 | `sleep_timer` | Sleep-timer choice in minutes, on OkimattMotion. Leave it empty for off |
 | `duration` | Complete wake-routine duration in minutes. Required for AR Connect headboards: 1, 2, 5, 10, 20, 30, 60 or 120 |
 | `light`, `sound` | Turn on the light or play a sound at the alarm, where available |
+| `gentle_wake` | Use gentle wake where the receiver supports it |
 | `mattress_side` | Set the alarm of a vibrating mattress topper on that side instead of the bed's |
-| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on Minamoto Bed P2, Shuda, Jerome's power base and Dream Sense Bed |
+| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Jerome's power base and Dream Sense Bed |
 | `side` | Side of a combined bed |
 
 ```yaml
@@ -578,6 +579,7 @@ data:
 
 | Bed | Wake actions | Other options |
 |-----|--------------|---------------|
+| [BANVILLE SMART CONTROL](beds/banville.md) | `memory_1`, `memory_2`, `massage` | One app-default alarm schedule, optional `gentle_wake`. Saved positions need `confirm_custom_position: true`. |
 | Bed Tech | From the selected model's alarm choices | Countdown or three-slot alarms on supported models. Calendar models use a uniquely reported `slot`, with `weekdays` or once. `mattress_side` selects the separate vibrating mattress alarm, with intensity 1–3 |
 | Bedgear | None | Once; leave `slot` out. `massage_intensity` 1 or 2 |
 | [SHUS](beds/shus.md) | None | Automatic awakening. Supply a local time when enabling or turning off. Choose at least one weekday when enabling. |

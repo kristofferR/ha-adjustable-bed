@@ -86,7 +86,7 @@ async def factory_controllers() -> list[BedController]:
         FoundationFeatures,
     )
     from custom_components.adjustable_bed.config_flow import _motor_count_options
-    from custom_components.adjustable_bed.const import OKIN_GATEWAY_APP_TYPES
+    from custom_components.adjustable_bed.const import BED_TYPE_BANVILLE, OKIN_GATEWAY_APP_TYPES
     from custom_components.adjustable_bed.controller_factory import create_controller
     from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES
     from custom_components.adjustable_bed.validators import get_variants_for_bed_type
@@ -118,7 +118,7 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.extend(ShusController(_FactoryCoordinator(), layout) for layout in Layout)
     for bed_type in SUPPORTED_BED_TYPES:
-        if bed_type == BED_TYPE_HARLEQUIN:
+        if bed_type in (BED_TYPE_BANVILLE, BED_TYPE_HARLEQUIN):
             # Manual receiver selection has no default. The saved routes declare
             # their entities offline without needing to qualify a live receiver.
             for variant in get_variants_for_bed_type(bed_type) or ():

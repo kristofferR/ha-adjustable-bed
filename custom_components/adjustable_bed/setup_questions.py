@@ -55,6 +55,7 @@ from .const import (
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOSA,
@@ -354,6 +355,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
+from .profiles import banville as banville_app
 from .profiles import emons, moteck_tba5, okin_gateway_apps
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
@@ -1095,6 +1097,13 @@ def _routes(bed_type: str) -> Callable[[Mapping[str, Any]], Mapping[Any, str]]:
         return routes
 
     return choices
+
+
+def _banville_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    profile = banville_app.PROFILES.get(data.get(CONF_PROTOCOL_VARIANT))
+    if profile is None:
+        return {}
+    return {CONF_MOTOR_COUNT: profile.motors, CONF_HAS_MASSAGE: profile.has_accessories}
 
 
 def _motor_counts(bed_type: str) -> Callable[[Mapping[str, Any]], Mapping[Any, str]]:
@@ -5270,6 +5279,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
         title=lambda _data: "Easy Rest app (ER-800)",
+    ),
+    BED_TYPE_BANVILLE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: banville_app.REFRESH_MS,
+        },
+        questions=(Question(
+            CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_BANVILLE), REQUIRED,
+        ),),
+        derive=_banville_settings,
+        title=lambda _data: "BANVILLE SMART CONTROL",
     ),
     BED_TYPE_HARLEQUIN: SetupProfile(
         owns={

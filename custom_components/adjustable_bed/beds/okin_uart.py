@@ -72,6 +72,8 @@ class OkinUartController(OkinNFrameController):
     pace_from_submission = False
     refresh_ms = 300
     release_ms = 100
+    release_count = 1
+    release_interval_ms = 0
     notify_retry_ms = 1000
     stop_frame = codec.frame40(0)
     gatt_error_key = "sleeptime_gatt"
@@ -267,14 +269,39 @@ class OkinUartController(OkinNFrameController):
         self, link: Link, *, track: bool, on_submit: Callable[[], None] | None = None
     ) -> None:
         release = asyncio.Event()
-        while True:
-            await asyncio.sleep(self._stop_delay(asyncio.get_running_loop().time()))
-            self._live(link)
-            if await self._write(
-                link, self.stop_frame, release, track=track, on_submit=on_submit,
-                skip_if_busy=self.skip_busy_ticks,
-            ):
-                break
+        loop = asyncio.get_running_loop()
+        delay = self._stop_delay(loop.time())
+        next_stop = loop.time()
+        failure: BleakError | ConnectionError | TimeoutError | None = None
+        sent = False
+
+        def submitted() -> None:
+            nonlocal next_stop
+            next_stop = loop.time() + self.release_interval_ms / 1000
+            if on_submit is not None:
+                on_submit()
+
+        for _ in range(self.release_count):
+            while True:
+                await asyncio.sleep(delay)
+                self._live(link)
+                try:
+                    dispatched = await self._write(
+                        link, self.stop_frame, release, track=track, on_submit=submitted,
+                        skip_if_busy=self.skip_busy_ticks,
+                    )
+                except (BleakError, ConnectionError, TimeoutError) as error:
+                    if self.release_count == 1 or not self._is_current(link):
+                        raise
+                    failure = error
+                    break
+                if dispatched:
+                    sent = True
+                    break
+                delay = self._stop_delay(loop.time())
+            delay = max(0, next_stop - loop.time())
+        if failure is not None and not sent:
+            raise failure
         if self._pending_stop is link:
             self._pending_stop = None
 

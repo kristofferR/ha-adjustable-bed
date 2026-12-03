@@ -29,6 +29,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
+    BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_CASPER_BASE,
@@ -125,6 +126,7 @@ from .profiles.adjustable_bed_a136 import MODEL_CHOICES as A136_VARIANTS
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_VARIANTS
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.askona import MODEL_CHOICES as ASKONA_MODELS
+from .profiles.banville import CHOICES as BANVILLE_VARIANTS
 from .profiles.berun import PROFILES as BERUN_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.casper import CASPER_BASE_VARIANTS
@@ -264,6 +266,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "superior_sleep": {"ss350": "SS350", "ss650": "SS650"},
     "meisemobell": {"15_22_15a": "15_22_15A", "24_xx_xx": "24_XX_XX"},
     BED_TYPE_DOUBLESLEEP: DOUBLESLEEP_VARIANTS,
+    BED_TYPE_BANVILLE: BANVILLE_VARIANTS,
     BED_TYPE_HARLEQUIN: HARLEQUIN_VARIANTS,
     "symphony": {"auto": AUTOMATIC_LABEL, **SYMPHONY_SELECTORS},
     BED_TYPE_GLIDEAWAY_MOTION: GLIDEAWAY_MOTION_MODELS,
