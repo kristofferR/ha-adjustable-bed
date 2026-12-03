@@ -3000,15 +3000,16 @@ class AdjustableBedCoordinator(
             # Scoped presses can use a hold window or a scheduler lease.
             self.hold_windows.release(SIDE_BOTH, owner, generation)
         controller = self.controller
+        require_cleanup = traits.requires_stop_ack or traits.scoped_hold_requires_cleanup
         on_release = None
-        if controller is not None and not traits.requires_stop_ack:
+        if controller is not None and not require_cleanup:
             on_release = controller.on_gesture_cancel if cancelled else controller.on_gesture_release
         await self._command_scheduler.async_release_hold(
             owner,
             generation,
             resources=resources,
             on_release=on_release,
-            require_stop_ack=traits.requires_stop_ack,
+            require_stop_ack=require_cleanup,
         )
 
     def _hold_resources(

@@ -610,6 +610,7 @@
           "logicdata_app_layout": "Physical actuator layout",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_layout": "Malouf/Lucid motor layout",
@@ -702,6 +703,7 @@
           "logicdata_app_layout": "The layout set in the app. Sleep Smart beds use the two-motor standard or split-series layout.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
@@ -1104,6 +1106,7 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "cheers_smart_butler_gatt": "Home Assistant could not verify the Bluetooth command channels for the selected CHEERS Smart Butler receiver.",
       "secret_motionbed_gatt": "The selected receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed.",
       "already_configured": "This Bluetooth address already belongs to an Adjustable Bed entry. Check both active and ignored Adjustable Bed entries under Settings > Devices & services, then reload or reconfigure that entry instead of adding it again.",
       "configured_retrying_suffix": "(already added, still starting)",
@@ -1173,6 +1176,8 @@
       "okin_legacy_confirm_receiver": "Confirm that the selected app moves this receiver at the displayed Bluetooth address.",
       "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
       "comfortbase_a118_choose_model": "Choose the model shown in ComfortBase.",
+      "cheers_smart_butler_confirm_receiver": "Enter the address of the selected Bluetooth receiver.",
+      "cheers_smart_butler_model": "Choose the receiver model or adjustable mattress you use in CHEERS Smart Butler.",
       "secret_motionbed_confirm_receiver": "Enter the address of this exact receiver from the Secret Motion Bed app.",
       "dr_oz_confirm_receiver": "Confirm the selected Bluetooth address in the Dr Oz Base app.",
       "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
@@ -1364,6 +1369,7 @@
           "malouf_app_profile": "App",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_transport": "Bluetooth connection",
           "malouf_app_primary": "Primary bed in the app",
@@ -1483,6 +1489,7 @@
           "malouf_app_profile": "The app you use with this bed.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
@@ -1664,6 +1671,7 @@
           "logicdata_app_transport": "Bluetooth connection",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_app_transport": "Bluetooth connection",
@@ -1755,6 +1763,7 @@
           "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
@@ -1884,6 +1893,7 @@
           "logicdata_app_transport": "Bluetooth connection",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_app_transport": "Bluetooth connection",
@@ -1975,6 +1985,7 @@
           "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
@@ -8479,6 +8490,8 @@
       "jerome_massage_intensity": {
         "name": "Massage intensity"
       },
+      "cheers_smart_butler_head_massage": {"name": "Head massage mode"},
+      "cheers_smart_butler_foot_massage": {"name": "Foot massage mode"},
       "relax_motion_light_time": {
         "name": "Sensed-light automatic-off time"
       },
@@ -15141,6 +15154,9 @@
     "comfortbase_a118_gatt": {
       "message": "The ComfortBase receiver must expose one FFE9 characteristic with a single write mode."
     },
+    "cheers_smart_butler_receiver": {"message": "Confirm the Bluetooth receiver and model in CHEERS Smart Butler setup."},
+    "cheers_smart_butler_gatt": {"message": "This receiver does not provide an unambiguous Bluetooth command channel for CHEERS Smart Butler."},
+    "cheers_smart_butler_hold": {"message": "Choose an available movement direction and a hold duration within the receiver’s limit."},
     "secret_motionbed_selection": {"message": "Confirm this receiver’s Bluetooth address in the Secret Motion Bed app."},
     "secret_motionbed_gatt": {"message": "This receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed."},
     "secret_motionbed_init": {"message": "The receiver did not complete the Secret Motion Bed Bluetooth startup."},

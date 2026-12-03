@@ -61,6 +61,7 @@ from .const import (
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CASPER_SLEEP_MM,
     BED_TYPE_CASPER_SLEEP_SXB,
+    BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -731,6 +732,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "agingplace": "Aging in Place / Dawn House app",
     "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
+    BED_TYPE_CHEERS_SMART_BUTLER: "CHEERS Smart Butler (芝华仕智能管家) app",
     BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
@@ -2136,8 +2138,27 @@ def _detect_shared_app_candidates(
     platform_name: str | None,
 ) -> DetectionResult:
     """Append shared app hints while retaining earlier receiver priorities."""
+    from .profiles.cheers_smart_butler import mattress_name, sofa_name
     from .profiles.mpe_v2 import receiver_model as mpe_model
     from .profiles.symphony import scan_matches as symphony_scan_matches
+
+    names = (service_info.name or "", platform_name or "", advertised_local_name(service_info) or "")
+    if (
+        not any(sofa_name(name) for name in names)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+        and (
+            first.service(BED_TYPE_CHEERS_SMART_BUTLER)
+            or any(mattress_name(name) for name in names)
+        )
+    ):
+        # The motor service and mattress names also belong to other apps.
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_CHEERS_SMART_BUTLER, 0.3
+        else:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_CHEERS_SMART_BUTLER,
+            ]))
+        result.signals.append("advertisement:cheers_smart_butler_candidate")
 
     shared_uart = first.service(BED_TYPE_SECRET_MOTIONBED) and result.bed_type in (
         None, BED_TYPE_RICHMAT, BED_TYPE_KEESON, BED_TYPE_OKIN_NORDIC, BED_TYPE_OKIN_64BIT, "smartbed",

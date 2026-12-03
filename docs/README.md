@@ -101,6 +101,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [TiMOTION AHF](beds/timotion-ahf.md) | TiMOTION AHF | |
 | [TSI RFP](beds/tsi-rfp.md) | TSI RFP 1.0.3, receiver status and under-bed light toggle | |
 | [Relax Motion](beds/relax-motion.md) | Relax Motion numeric models and app-page routes |
+| [CHEERS Smart Butler](beds/cheers-smart-butler.md) | Adjustable mattress and numbered motor receivers |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards |
 | [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex | Shared |
 

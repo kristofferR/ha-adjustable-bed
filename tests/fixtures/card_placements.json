@@ -5004,6 +5004,12 @@
  "number:bf_cherish_wave": {
   "card_section": "massage"
  },
+ "number:cheers_smart_butler_foot_massage": {
+  "card_section": "massage"
+ },
+ "number:cheers_smart_butler_head_massage": {
+  "card_section": "massage"
+ },
  "number:cheerssleep_sonic_level": {
   "card_section": "massage"
  },
