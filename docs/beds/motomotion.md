@@ -47,8 +47,9 @@
 | Swing | ❌ | ✅ WRS20ms Swing and WR219 | ❌ | ❌ | ❌ |
 | Massage | ✅ Level controls, by model name | ✅ Head/foot toggles, intensity steps, stop, by model | ✅ Head/foot toggles, intensity steps, stop, by model | ❌ | ✅ Buttons, by layout |
 | Heat | ✅ Level or cycle controls, by model | ❌ | ❌ | ❌ | ❌ |
-| Lights | ✅ Light cycle or toggle; RGB and timer where the panel has them | ✅ Under-bed toggle or RGB, by model | ✅ RGB settings; toggle, by model | ❌ | ✅ Toggle, RGB and shutdown minutes where the layout has them |
+| Lights | ✅ Light cycle or toggle; RGB and timer where the panel has them | ✅ Under-bed toggle or RGB, by model | ✅ Toggle, by model; RGB by name; motion sensor timer | ❌ | ✅ Toggle, RGB and shutdown minutes where the layout has them |
 | Split-King Sync | ❌ | ✅ Panels F, G, H, WR1140 and the `New` variants | ❌ | ❌ | ✅ On layouts that have it |
+| Clock and alarm | ❌ | ❌ | ✅ By name | ❌ | ✅ Alarm only, by name |
 | Music / Audio | ✅ Equalizer controls; playback buttons on some panels | ❌ Not supported, see [Notes](#notes) | ❌ Not supported | ❌ | ❌ Not supported |
 | User postures | ✅ Measure positions, four saved postures, fine tuning | ❌ | ❌ | ❌ | ❌ |
 | Side selection | ✅ Left/right on sofas whose name has `S` as its 11th character; remembered across reconnects | ❌ | ❌ | ❌ | ❌ No side choice; two receivers can be paired in Home Assistant |
@@ -147,8 +148,9 @@ profile data: see the [MotoMotion](#motomotion) and
 ### Responses
 
 MotoMotion parses `$`…CR notifications into status, heat, massage and RGB
-state (see [MotoMotion](#motomotion)). MotoSleep and Power Bob read no
-notifications and report no positions.
+state (see [MotoMotion](#motomotion)). Power Bob reads status reports (see
+[Power Bob status, clock and alarm](#power-bob-status-clock-and-alarm)). MotoSleep
+reads no notifications, and neither app reports positions.
 
 ### STOP and release behavior
 
@@ -342,7 +344,8 @@ at index 8 and `5` at index 9, which selects the Power Bob A15 panel.
   WRS20ms, WRS16ms, WRC30Mms, WRS27ms, WRS20ms Swing, and WR219.
 - Advertised-name matching and model routing normalize letter case, including
   selector letters. Protocol command letters remain case-sensitive.
-- Unmatched Power Bob selectors and malformed MOTO names receive no speculative
+- Unmatched Power Bob selectors keep only the Settings light page (see
+  [Power Bob](#power-bob)), and malformed MOTO names receive no speculative
   controls. Legacy manual configurations without a usable advertised name keep
   a conservative two-axis fallback (see [Legacy route](#legacy-route)); current
   long HHC names retain the app's PanelOne default route.
@@ -406,8 +409,8 @@ the root cause of [issue #445](https://github.com/kristofferR/ha-adjustable-bed/
 > TV and Save Anti-Snore, `$z` as a sync toggle, `$J`/`$I` as head/foot massage
 > off, and `$P`/`$p` as neck/lumbar on every bed. The apps show `$W` is
 > only Panel E's unlabelled action and `$X`/`$Y` are not sent by any profile.
-> `$z` is an initialization-only query that the wrapped path drops and the
-> integration does not send; sync uses the numeric MainPanel frames below.
+> `$z` is not a sync toggle: MotoSleep's wrapped path drops it, Power Bob sends
+> it before its light settings, and sync uses the numeric MainPanel frames below.
 
 Where an app has a command pair but no single physical
 label across models, Home Assistant uses `Auxiliary`, `Auxiliary 1`, or
@@ -417,18 +420,22 @@ confirmation after release. Panel E's exact `$W` callsite is likewise
 preserved as an `Auxiliary action` button. The APK does not provide a
 trustworthy physical label, so the integration does not invent one.
 
-##### Numeric frames (RGB and sync)
+##### Numeric frames (RGB, timer and sync)
 
 - Both apps scale each RGB component from 0..255 to 0..120. Red, green, and
   blue use decimal selectors `00315`, `00316`, and `00317`, with 20 ms between
-  writes.
+  writes. Power Bob writes `$z` before each channel, also 20 ms apart.
 - Power Bob places selector before value, A(selector,value); MotoSleep places
   value before selector, A(value,selector). Values are five decimal digits.
 - Both XOR the decimal digits and append a five-digit decimal checksum plus
   `R\r`, after a `$#` prefix. Example (MotoSleep, red 255): `$#001200031500004R\r`.
 - RGB channels are absolute: a non-zero color turns the LEDs on and three zero
-  channels turn them off. On RGB profiles, Home Assistant treats them as the
-  light's on/off control and does not send the unrelated `$A` toggle.
+  channels turn them off. On RGB profiles, the light entity uses them for on and
+  off and never sends `$A`. Power Bob keeps `$A` as a separate **Toggle light**
+  button, because its app shows the remote light button beside the RGB page.
+- Power Bob's motion sensor timer sends `$z`, then register `00319` with the
+  seconds 50 ms later, A(319,seconds): 0 (Off) to 540. 30 s is
+  `$#003190003000008R\r`.
 - MotoSleep's MainPanel sync frame is `$#` + opcode + `00000` + checksum +
   `R\r`, A(opcode,0): enable sends `00012` (`$#000120000000003R\r`), disable
   sends `00015` (`$#000150000000004R\r`).
@@ -444,7 +451,7 @@ trustworthy physical label, so the integration does not invent one.
 - Power Bob sends that STOP schedule only on the profiles whose release paths
   contain `$b`. Other Power Bob profiles stop when periodic movement writes
   cease.
-- Presets, memory, light, and massage actions are single writes.
+- Presets, memory, light toggle, and massage actions are single writes.
 - The STOP schedule uses a fresh cancel event so cancellation cannot suppress it.
 
 > [!NOTE]
@@ -555,8 +562,8 @@ Behaves as the [MotoSleep and Power Bob family](#motosleep-and-power-bob-family)
 
 ##### Power Bob profiles (14-character names)
 
-First matching rule wins. Power Bob always sends raw actions. Every profile
-except Panel A15, Panel Seven and Panel Eight also routes to the RGB settings.
+First matching rule wins. Power Bob always sends raw actions. Light settings
+are separate from the profile; see [Light settings](#power-bob-light-settings).
 
 | Profile | Rule (chars 8, 9) | Motors (up/down) | Presets and memory | Light and massage | Release STOP |
 |---|---|---|---|---|---|
@@ -567,7 +574,7 @@ except Panel A15, Panel Seven and Panel Eight also routes to the RGB settings.
 | Zero | char 8 `0` | Back, legs, lumbar `$p`/`$q`, tilt `$P`/`$Q` | Flat, memory | `$A`; massage `$J`/`$I`, `$G`/`$H`, `$E`/`$F` | None |
 | One | char 8 `1` | Back | Flat | None | `$b` |
 | Two | char 8 `2` | Back, legs, auxiliary 1 `$p`/`$q`, auxiliary 2 `$P`/`$Q` | Flat, memory | `$A`; massage `$C`/`$B`/`$D` | `$b` |
-| Three | char 8 `3` | Back, legs | All four, memory | `$A` | `$b` |
+| Three | char 8 `3`, `65` or `75` | Back, legs | All four, memory | `$A` | `$b` |
 | Five | char 8 `5` | Back | None | None | None |
 | Six | char 8 `6` | Back, legs | None | None | None |
 | Seven | char 8 `7` | Back, legs | Flat, memory | `$A` only, no RGB; massage `$C`/`$B`/`$D` | None |
@@ -592,12 +599,51 @@ except Panel A15, Panel Seven and Panel Eight also routes to the RGB settings.
   single-colour light that ignores the RGB settings. The root `$A` toggle is
   user-confirmed to switch it, so Home Assistant exposes no RGB controls.
 
-The Power Bob app's RGB settings route is independent of the selected root
-motor panel. Advertised-name character 10 selects the Mood configuration when
-it is `D` and the Night configuration otherwise. Showing them in the generic
-settings UI does not by itself mean the connected hardware implements those
-numeric commands: the user-confirmed Panel Eight compatibility profile supports
-only its root `$A` light toggle.
+##### Power Bob light settings
+
+Whatever the profile, the app's Settings adds one light page once connected:
+
+| Character 10 | Page | Home Assistant |
+|---|---|---|
+| `D` (uppercase) | Night | **Motion sensor timer** |
+| Anything else | Mood | RGB light with brightness, **Light level** and **Motion sensor timer** |
+
+The timer is 0–540 seconds, and 0 is Off. Brightness scales the three colour
+channels, as the app's brightness slider does. Profiles with `$A` keep it as the
+**Toggle light** button on both pages, as the app's remote does. The Mood page
+shows that the app reaches the colour settings, not that the light has colour:
+the reported Panel A15, Panel Seven and Panel Eight beds have Mood names but
+single-colour lights, so they get the **Toggle light** button and the timer,
+without RGB.
+
+##### Power Bob status, clock and alarm
+
+Power Bob subscribes to FFE1. A notification that contains `$` starts a report,
+and a later notification ends it at its first CR, so one notification never
+both starts and ends a report. The report is split on spaces:
+
+| Tokens | Red, green, blue, timer | Alarm hour, minute, strength |
+|---|---|---|
+| 39 or 71 | 18, 19, 20, 30 | None |
+| 75 | 28, 29, 30, 54 | 8, 9, 11 |
+
+Colour channels are 0–120 and scale to 0–255 by ×2.125, capped at 255. The
+timer is capped at 540 seconds. The app reads these only when a settings page
+opens, so Home Assistant uses a report to fill in values it does not know yet,
+for example after a restart. Values Home Assistant sent itself stay, because a
+report can describe the bed before or during that write.
+
+Names with an uppercase `E` at index 11 add the clock and alarm:
+
+- 500 ms after connecting, Home Assistant sends `$z`, then the local time as
+  unpadded hour, minute and second followed by `1100`, in an `A` record:
+  07:05:09 is `$#759110000011A\r`. **Sync clock** sends the same frames.
+- The alarm takes a time and a strength of Off, 1 or 2, through the shared
+  `set_alarm` action. It sends `$z`, then 50 ms later the time as `HHMM00`
+  followed by `0017` (Off), `0118` (strength 1) or `0219` (strength 2):
+  06:30 at strength 2 is `$#063000021900015R\r`. Turning the alarm off without
+  a time keeps the last known alarm time, or 00:00 as the app does.
+- **Alarm time** and **Alarm strength** show the last alarm sent or reported.
 
 ### Legacy route
 

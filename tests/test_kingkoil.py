@@ -406,20 +406,39 @@ async def test_real_ha_lease_renewal_and_stop(
             blocking=True,
         )
 
+    # Start polling on the same clock as the lease. Setup may already have
+    # scheduled a poll whose first sleep uses wall time.
+    poll = target._diagnostic_poll_task
+    assert poll is not None
+    target._cancel_diagnostic_polling()
+    await asyncio.gather(poll, return_exceptions=True)
+
+    movement = "040200000001" if selector == "KSBT03CK" else "040200000004"
+    first_write = asyncio.Event()
+
+    async def record_write(_characteristic, data, **_kwargs):
+        if data.hex() == movement:
+            first_write.set()
+
     client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = record_write
     with virtual_clock():
         active = asyncio.create_task(renew())
+        async with asyncio.timeout(1):
+            await first_write.wait()
+        target._refresh_diagnostic_polling_schedule()
         for _ in range(6):
             await asyncio.sleep(0.1)
             await renew()
             assert not active.done()
+        held_frames = written(client)
+        assert len(held_frames) >= 2
+        assert set(held_frames) == {movement}
+
         await target.async_stop_command()
         await active
-        count = len(written(client))
         await asyncio.sleep(0.7)
-        assert len(written(client)) == count
-    assert count >= 2
-    assert set(written(client)) == {"040200000001" if selector == "KSBT03CK" else "040200000004"}
+        assert written(client)[len(held_frames):] == [codec.STATUS_QUERY.hex()]
     assert await hass.config_entries.async_unload(e.entry_id)
 
 

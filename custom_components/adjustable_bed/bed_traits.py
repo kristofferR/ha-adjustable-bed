@@ -28,6 +28,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
     BED_TYPE_BOBPOWERBASE,
@@ -190,6 +191,7 @@ from .const import (
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
     BED_TYPE_TRUEMOTION,
+    BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
@@ -362,6 +364,14 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_AMADA: _NO_ANGLES_SCOPED,
     BED_TYPE_N32_MOTION_BED: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_SHUDA: replace(_NO_ANGLES, owns_device_info_reads=True, connection_timeout=5),
+    BED_TYPE_BEYOND_SLEEP: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_address_native_both=False, connection_timeout=5,
+    ),
+    BED_TYPE_VIBRA_SONIC: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False, allow_position_estimates=False, connection_timeout=5,
+    ),
     BED_TYPE_SHUS: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         allow_position_estimates=False, single_command_target=True, queue_conflicting_commands=True,
@@ -781,6 +791,11 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         return _NONE
     resolved = resolve_explicit_bed_type(bed_type, protocol_variant)
     traits = _BED_TRAITS.get(resolved, _NONE)
+    if resolved == BED_TYPE_RICHMAT_APP:
+        from .profiles.richmat import GARVEE_VARIANT
+
+        if protocol_variant == GARVEE_VARIANT:
+            return _NO_ANGLES_SCOPED
     if resolved == "ar_connect" and protocol_variant == "headboard":
         return replace(traits, single_command_target=False)
     if resolved == BED_TYPE_LINAK and protocol_variant in {"carpe_diem", "tempur_relax"}:
