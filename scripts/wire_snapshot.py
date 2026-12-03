@@ -1851,6 +1851,9 @@ def default_scenario(bed_type: str) -> Scenario:
 
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach",
                         entry_data={const.CONF_MOTOR_COUNT: BASIC.default_motor_count})
+    if bed_type == const.BED_TYPE_AMINACH_CONTROL:
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach_control",
+                        entry_data={const.CONF_MOTOR_COUNT: 1})
     if bed_type == const.BED_TYPE_MOTECK_TBA5:
         from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
 
@@ -3488,6 +3491,9 @@ def build_scenarios() -> list[Scenario]:
                  entry_data={"motor_count": count}, layout_id="aminach")
         for count in (1, 2)
     )
+    scenarios.append(dataclasses.replace(
+        default_scenario("aminach_control"), id="aminach_control:w4", layout_id="aminach_control:w4",
+    ))
     tba5 = default_scenario("moteck_tba5")
     scenarios.append(replace(
         tba5, id="moteck_tba5:single_motor", layout_id="moteck_tba5",
@@ -4307,7 +4313,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                     ))
                 await controller.async_on_connect(session)
             return
-        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion"}:
+        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion", "aminach_control"}:
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=lambda: controller.start_notify(lambda *_: None),

@@ -126,6 +126,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`richmat_app`](#richmat_app) | Richmat app: settings | Sets the light, alarm, heated blanket, sleep sensing and other options of a Richmat app bed. Only the options your product has can run. Read a setting first before changing it. |
 | [`richmat_mh_aroma`](#richmat_mh_aroma) | Richmat app: aroma timing | Sets the three aroma timing sliders of a Richmat app bed. |
 | [`richmat_mh_light_color`](#richmat_mh_light_color) | Richmat app: light color | Sets the color of the light, or of the button lights, on a Richmat app bed. |
+| [`askona_position`](#askona_position) | Manage Askona saved positions | Saves, recalls, lists or deletes local positions for Askona 633 and Element. |
 | [`dorsal_alarm`](#dorsal_alarm) | Manage Dorsal alarms | Reads, creates, replaces, toggles or deletes an alarm on a Dorsal receiver. |
 | [`majestichome`](#majestichome) | Majestic Home: settings | Read, create, edit, turn on or off, or delete the bed's alarms. Set the clock with Set bed clock. |
 | [`richmat_mh_control`](#richmat_mh_control) | Nisco and MLILY Supreme: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
@@ -596,6 +597,7 @@ data:
 | [Alya Smart Furnishing](beds/alya.md#clock-and-alarms) | From the selected BLE layout, including its supported presets, massage or light | `weekdays` or the app route's no-weekday repeat flag. P1 and DACHENG two-motor have no alarm. Use `sync_clock` separately |
 | [AR Connect headboard](beds/linak.md#ar-connect) | Creates a wake light routine | `duration`, time and `weekdays`. Use the routine action and its returned id to disable, edit or remove an existing record; `set_alarm` rejects `enabled: false` |
 | eShine | `zero_g`, `flat`, `massage` (by model) | Once; the bed clock is set first |
+| [Silk & Snow](beds/richmat.md#silk--snow) | From the selected product's alarm list. CORE, ENHANCED and PREMIER offer cancellation only | Once on countdown products. Repeating products require an explicit `slot` 1–7 when enabling and accept `weekdays`. Alarm availability must be reported on the current connection |
 | Glideaway Motion | `none`, `memory_1`, `memory_2` | Once |
 | Jiecang apps | `flat`, `zero_g`, `anti_snore`, `memory_1`, `memory_2`, `yoga` where reported | `weekdays`, head and foot massage levels 0–3 |
 | [Progressive Sleep Drift Pro and Elite](beds/jiecang.md#progressive-sleep-a80) | `flat`, `anti_snore`, `zero_g`, `memory_1`, `memory_2` | Requires `slot` 1–5. Choose `weekdays` or leave them empty for once. Head and foot massage levels 0–3, `light`. The bed clock is set first |
@@ -2233,6 +2235,24 @@ Use [`hold_control`](#hold_control) for a held movement. Its control value is th
 alarm the bed reported on a saved project with alarm modes. Omit the wake action to keep a
 reported slot's mode when changing its time or weekdays. The [Dorsal guide](beds/richmat.md#dorsal--roomi)
 lists the project-specific choices.
+
+### `askona_position`
+
+Choose one Askona 633 or Element receiver. Home Assistant stores its named
+positions by receiver and model, so they survive a restart. Save and recall
+require position feedback from the current Bluetooth connection. Save stores
+the reported head and foot angles. Recall sends both saved angles together.
+List and delete work while the bed is offline.
+
+| Field | Meaning |
+|---|---|
+| `device_id` | The Askona bed or the device for one side. |
+| `side` | Choose `left` or `right` when targeting the parent device of a combined bed. |
+| `operation` | `save`, `recall`, `list` or `delete`. |
+| `name` | Required for save, recall and delete. Use 1 to 40 characters. Saving with the same name replaces the position. |
+
+The `list` response contains `positions`. Each entry contains `name`, `back`
+and `legs`, with both angles in degrees.
 
 ### `dorsal_alarm`
 

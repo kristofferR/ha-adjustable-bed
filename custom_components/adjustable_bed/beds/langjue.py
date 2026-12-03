@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Collection, Generator
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Final, cast
 
@@ -48,6 +48,10 @@ if TYPE_CHECKING:
     from .builder import BuildContext
 
 _REPLY_TIMEOUT: Final = 2.0
+_COMFORT_INFO_REPLIES: Final = {
+    Op.VERSION: "control_box_version_payload",
+    Op.RELEASE_DATE: "release_date_payload",
+}
 ALARM_ENABLED: Final = StateKey[bool | None]("langjue_alarm_enabled")
 _ALARM_RECEIVERS = DomainKey[set[str]]("langjue_alarm_receivers")
 
@@ -81,7 +85,7 @@ class _Link:
     cleanup_context: CommandContext | None = None
     alarm_payload: bytes | None = None
     checked_alarm: AlarmRequest | None = None
-    massage_status_code: int | None = None
+    diagnostics: dict[str, str | int] = field(default_factory=dict)
 
 
 def resolve_gatt(client: BleakClient) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic]:
@@ -138,11 +142,11 @@ class LangjueController(BedController):
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
-        """Report the raw massage status for the current connection."""
+        """Report received status and device information for the current connection."""
         link = self._link
-        if link is None or not self._is_current(link) or link.massage_status_code is None:
+        if link is None or not self._is_current(link):
             return {}
-        return {"massage_status_code": link.massage_status_code}
+        return dict(link.diagnostics)
 
     def _is_current(self, link: _Link) -> bool:
         return self._link is link and self.client is link.client and link.client.is_connected
@@ -193,6 +197,8 @@ class LangjueController(BedController):
                 link, Op.HANDSHAKE, codec.handshake(wire=wire), startup, setup=True
             )
             count = handshake.decimal_value
+            if self._profile is app.COMFORT and count is not None:
+                link.diagnostics["reported_motor_count"] = count
             if count and count + 6 <= link.writer.max_write_without_response_size:
                 link.motor_count = count
             elif self._profile is app.ALYA:
@@ -240,9 +246,19 @@ class LangjueController(BedController):
             and (msg.op is not Op.HANDSHAKE or msg.payload)
         ):
             reply[1].set_result(msg)
-        if msg.op in (Op.LIGHT, Op.READ_LIGHT) and self._has_light and msg.payload:
-            light = {1: True, 2: False}.get(msg.payload[0])
-            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(light))
+        if msg.op in (Op.LIGHT, Op.READ_LIGHT) and msg.payload:
+            code = msg.payload[0]
+            if self._profile is app.COMFORT:
+                link.diagnostics["light_state_code"] = code
+            if self._has_light:
+                light = {1: True, 2: False}.get(code)
+                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(light))
+        elif (
+            self._profile is app.COMFORT
+            and msg.payload
+            and (key := _COMFORT_INFO_REPLIES.get(msg.op)) is not None
+        ):
+            link.diagnostics[key] = msg.payload.hex()
         elif msg.op is Op.READ_ALARM:
             if len(msg.payload) == 8 and msg.payload[1] in (0, 1):
                 link.alarm_payload = msg.payload
@@ -262,7 +278,9 @@ class LangjueController(BedController):
                     )
                 self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(value))
             elif msg.op is Op.READ_MASSAGE_STATE and msg.payload:
-                link.massage_status_code = msg.payload[0]
+                link.diagnostics["massage_status_code"] = msg.payload[0]
+                if self._profile is app.COMFORT:
+                    link.diagnostics["massage_status_payload"] = msg.payload.hex()
 
     async def _query(
         self,
