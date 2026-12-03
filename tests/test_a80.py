@@ -512,13 +512,9 @@ async def test_shared_alarm_service_writes_clock_then_slotted_records(hass, monk
     async def set_alarm(**data):
         await hass.services.async_call(DOMAIN, "set_alarm", {"device_id": "bed", **data}, blocking=True)
 
-    for data, error in (
-        ({"enabled": True, "slot": 1, "time": "07:30"}, "alarm_weekdays_required"),
-        ({"enabled": False}, "alarm_slot_required"),
-    ):
-        with pytest.raises(ServiceValidationError) as raised:
-            await set_alarm(**data)
-        assert raised.value.translation_key == error
+    with pytest.raises(ServiceValidationError) as raised:
+        await set_alarm(enabled=False)
+    assert raised.value.translation_key == "alarm_slot_required"
     client.write_gatt_char.assert_not_awaited()
 
     await set_alarm(
@@ -536,6 +532,12 @@ async def test_shared_alarm_service_writes_clock_then_slotted_records(hass, monk
         enabled=False, slot=1, time="07:30", wake_action="zero_g",
         head_massage_level=2, foot_massage_level=2, light=True,
     )
+    # E09: Enabling the fresh alarm-44 record from the app list changes only
+    # enable (00 to 01) and the checksum. Repeat and weekday mask stay zero.
+    await set_alarm(
+        enabled=True, slot=1, time="07:30", wake_action="zero_g",
+        head_massage_level=2, foot_massage_level=2, light=True,
+    )
 
     clock = "F1F15007380C0607070809C07E"
     assert [call.args[1].hex().upper() for call in client.write_gatt_char.await_args_list] == [
@@ -544,8 +546,9 @@ async def test_shared_alarm_service_writes_clock_then_slotted_records(hass, monk
         clock, "F1F1510A05000000000000000000607E",
         clock, "F1F1510A010000000000000000005C7E",
         clock, "F1F1510A01000000071E02020201887E",
+        clock, "F1F1510A01010000071E02020201897E",
     ]
-    assert [call.args[0] for call in pause.await_args_list] == [1000] * 5
+    assert [call.args[0] for call in pause.await_args_list] == [1000] * 6
 
     replacement = _client()
 
@@ -557,7 +560,7 @@ async def test_shared_alarm_service_writes_clock_then_slotted_records(hass, monk
     pause.side_effect = replace_link
     client.write_gatt_char.reset_mock()
     with pytest.raises(BedNotConnectedError):
-        await set_alarm(enabled=False, slot=1)
+        await set_alarm(enabled=True, slot=1, time="07:30", weekdays=[])
     assert client.write_gatt_char.await_count == 1
     assert client.write_gatt_char.await_args.args[1].hex().upper() == clock
     replacement.write_gatt_char.assert_not_awaited()

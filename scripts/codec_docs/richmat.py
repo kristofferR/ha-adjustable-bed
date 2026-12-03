@@ -2372,3 +2372,7 @@ BLOCKS.append((GUIDE, "comfort-bed", _comfort_bed.render))
 from scripts.codec_docs import _flexx_motion  # noqa: E402
 
 BLOCKS.append((GUIDE, "flexx-motion", _flexx_motion.render))
+
+from scripts.codec_docs import _flexx_link  # noqa: E402
+
+BLOCKS.append((GUIDE, "flexx-link", _flexx_link.render))
