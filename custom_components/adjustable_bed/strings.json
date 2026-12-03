@@ -256,6 +256,14 @@
           "action": "What next"
         }
       },
+      "retry_luffabenzpro3_receiver": {
+        "title": "Check the LUFFABENZPRO3 receiver",
+        "description": "Wake **{name}** and close LUFFABENZPRO3 before trying again. Home Assistant checks the confirmed Bluetooth address and its write channel.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_smartrest_receiver": {
         "title": "Check the Smartrest Motion Bed receiver",
         "description": "Wake **{name}** and close Smartrest Motion Bed before trying again. Home Assistant needs a fresh Bluetooth advertisement with a name containing `FWH` and exactly one FFE9 characteristic with one usable write mode.\n\n{capabilities}",
@@ -642,6 +650,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -727,6 +736,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
@@ -1172,6 +1182,7 @@
       "mattress1st_address_confirmation": "Enter the selected Bluetooth address to confirm that Mattress1st Remote controls this bed.",
       "titan_enso_address_confirmation": "Enter the selected Bluetooth address to confirm that Titan by Enso controls this bed.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
+      "luffabenzpro3_address_confirmation": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0.",
       "hugel_address_confirmation": "Enter the selected Bluetooth address to confirm that the Hugel® Smart Bed Control app controls this Motion Plus bed.",
       "sherwood_address_confirmation": "Enter the selected Bluetooth address to confirm that Sherwood Bedding controls this bed.",
       "smartrest_address_confirmation": "Enter the selected Bluetooth address to confirm that Smartrest Motion Bed controls this bed.",
@@ -1300,6 +1311,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -1602,6 +1614,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -1820,6 +1833,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -5812,6 +5826,15 @@
       "konfurt_alarm_repeat": {"name": "Bed alarm weekday mask"},
       "konfurt_alarm_type": {"name": "Bed alarm action code"},
       "ergosportive_twitch": {"name": "Movement count"},
+      "ergoguest_anti_snore_sensitivity": {
+        "name": "Anti-snore sensitivity",
+        "state": {
+          "off": "Off",
+          "high": "High",
+          "medium": "Medium",
+          "low": "Low"
+        }
+      },
       "dunlopillo_massage_timer": {"name": "Current massage timer"},
       "dynasty_base_a_timer": {
         "name": "Massage timer"
@@ -7341,6 +7364,7 @@
       }
     },
     "switch": {
+      "luffabenzpro3_regular_sleep": {"name": "Regular sleep"},
       "stareep_back_massage": {"name": "Back massage"},
       "stareep_leg_massage": {"name": "Leg massage"},
       "stareep_sensor_light": {"name": "Motion-activated light"},
@@ -8020,6 +8044,7 @@
       }
     },
     "number": {
+      "luffabenzpro3_massage_level": {"name": "Massage intensity"},
       "stareep_left_target_temperature": {"name": "Left target temperature"},
       "stareep_right_target_temperature": {"name": "Right target temperature"},
       "stareep_back_massage_intensity": {"name": "Back massage intensity"},
@@ -8603,6 +8628,14 @@
       }
     },
     "select": {
+      "luffabenzpro3_massage_type": {
+        "name": "Massage type",
+        "state": {"type_1": "Type 1", "type_2": "Type 2", "type_3": "Type 3"}
+      },
+      "luffabenzpro3_sleep_duration": {
+        "name": "Regular sleep duration",
+        "state": {"30": "30 minutes", "60": "60 minutes", "90": "90 minutes"}
+      },
       "stareep_massage_zone": {
         "name": "Massage settings zone",
         "state": {"back": "Back", "legs": "Legs"}
@@ -15129,6 +15162,15 @@
     },
     "hugel_gatt_roles": {
       "message": "The selected Hugel receiver did not provide the expected Bluetooth write and notification channels."
+    },
+    "luffabenzpro3_gatt": {
+      "message": "The confirmed LUFFABENZPRO3 receiver needs a writable FFE9 characteristic in service FFE5."
+    },
+    "luffabenzpro3_management_backend": {
+      "message": "Use a Bluetooth adapter or proxy that submits LUFFABENZPRO3 writes without the Home Assistant HCI management queue."
+    },
+    "luffabenzpro3_proxy_write": {
+      "message": "This Bluetooth proxy needs a write-without-response channel for LUFFABENZPRO3. Try a local Bluetooth adapter."
     },
     "hugel_receiver_confirmation": {
       "message": "Open Reconfigure and confirm the exact Bluetooth address that the Hugel app controls."

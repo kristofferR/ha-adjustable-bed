@@ -55,6 +55,13 @@ def render() -> str:
                     wake="zero_g", back_level=3, leg_level=2, light=True,
                 ),
             ),
+            (
+                "Alarm 1, once at 07:30, zero gravity, massage and light",
+                codec.slotted_alarm(
+                    1, enabled=True, hour=7, minute=30, wake="zero_g",
+                    back_level=2, leg_level=2, light=True,
+                ),
+            ),
             ("Clear alarm 5", codec.slotted_alarm(5)),
         )
     )

@@ -581,8 +581,6 @@ class A80Controller(JiecangProfileController):
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         if self.alarm_capability is None:
             raise invalid("alarm_not_supported", device_name=self._coordinator.name)
-        if alarm.enabled and not alarm.weekdays:
-            raise invalid("alarm_weekdays_required")
         if (alarm.enabled or alarm.time_provided) and alarm.wake_action not in A80_ALARM_ACTIONS:
             raise invalid(
                 "alarm_wake_action_not_supported",
