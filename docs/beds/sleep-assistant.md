@@ -674,6 +674,10 @@ send the toggle key. If no state is known, it requests status before acting.
 **Toggle under-bed light** sends the same key without requiring state feedback.
 The profile exposes one physical receiver per control action.
 
+Enable the diagnostic **Anti-snore sensitivity** sensor and **Refresh
+anti-snore sensitivity** button. Press the button to read the bed's automatic intervention setting.
+This setting is separate from the Anti-snore position preset.
+
 #### Commands
 
 <!-- generated:ergoguest-commands -->
@@ -700,6 +704,7 @@ The profile exposes one physical receiver per control action.
 | Flat | `AA 03 00 0A 00 04 01 00 00 00 08 F2 F3 55` |
 | Inquiry | `AA 03 00 0A 00 04 01 00 00 00 00 FA F3 55` |
 | Release | `AA 03 00 0A 00 04 01 00 00 00 00 FA F3 55` |
+| Read anti-snore sensitivity | `37 39 30 33 31 36 30 32 30 31 36 41` |
 <!-- /generated -->
 
 #### Timing
@@ -723,6 +728,10 @@ mean Off, 10, 20 and 30 minutes. Other values leave the previous reading
 unchanged. When the first byte is `DD`, light bytes at offsets 14 and 15
 report on for `40` through `7F` inclusive and off otherwise. Feedback belongs
 to the active connection. The timer sensor displays Off as 0 minutes.
+
+For 18-byte `84` replies, byte 2 reports anti-snore sensitivity. Values 0
+through 3 mean Off, High, Medium and Low. The refresh writes once over an
+active subscription.
 
 #### Evidence
 

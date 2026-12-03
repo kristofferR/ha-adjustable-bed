@@ -2373,6 +2373,10 @@ from scripts.codec_docs import _flexx_motion  # noqa: E402
 
 BLOCKS.append((GUIDE, "flexx-motion", _flexx_motion.render))
 
+from scripts.codec_docs import _flexx_link  # noqa: E402
+
+BLOCKS.append((GUIDE, "flexx-link", _flexx_link.render))
+
 from scripts.codec_docs import _nordic_ergo  # noqa: E402
 
 BLOCKS.append((GUIDE, "nordic-ergo", _nordic_ergo.render))

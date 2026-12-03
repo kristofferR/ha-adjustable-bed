@@ -5164,6 +5164,9 @@
   "card_section": "lighting",
   "card_role": "level"
  },
+ "number:luffabenzpro3_massage_level": {
+  "card_section": "massage"
+ },
  "number:lumbar_position": {
   "card_section": "motors",
   "card_motor": "lumbar"
@@ -5642,6 +5645,12 @@
  },
  "select:light_timer": {
   "card_section": "lighting"
+ },
+ "select:luffabenzpro3_massage_type": {
+  "card_section": "massage"
+ },
+ "select:luffabenzpro3_sleep_duration": {
+  "card_section": "utility"
  },
  "select:massage_left_timer": {
   "card_section": "massage"
@@ -6315,6 +6324,9 @@
   "card_section": "hidden"
  },
  "sensor:ergobq_light_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:ergoguest_anti_snore_sensitivity": {
   "card_section": "hidden"
  },
  "sensor:ergosportive_twitch": {
@@ -7405,6 +7417,9 @@
   "card_section": "utility"
  },
  "switch:live_sleep_data": {
+  "card_section": "utility"
+ },
+ "switch:luffabenzpro3_regular_sleep": {
   "card_section": "utility"
  },
  "switch:massage": {

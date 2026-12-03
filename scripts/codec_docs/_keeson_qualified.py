@@ -2,6 +2,7 @@
 
 from datetime import datetime
 
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.codec import keeson as codec
 from custom_components.adjustable_bed.const import (
     KEESON_BASE_NOTIFY_CHAR_UUID,
@@ -11,6 +12,7 @@ from custom_components.adjustable_bed.profiles import (
     gardaflex,
     hugel,
     keeson_qualified,
+    luffabenzpro3,
     sherwood,
     smartrest,
     soflier,
@@ -59,6 +61,51 @@ def render_gardaflex() -> str:
         [(label, word) for word, label in gardaflex.PRESETS.values()]
         + [("All massage on", gardaflex.ALL_MASSAGE_ON)],
         datetime(2026, 12, 2, 13, 14, 15),
+    )
+
+
+def render_luffabenzpro3() -> str:
+    app = luffabenzpro3
+    memories = dict(enumerate("ABCD", start=1))
+    actions = [
+        *((key.replace("_", " ").capitalize(), word) for key, word in app.MOVES.items()),
+        ("Manual movement stop", codec.RELEASE),
+        ("Position stop", app.POSITION_STOP),
+        ("Flat", app.FLAT),
+        *((f"Memory {memories[slot]}", word) for slot, word in app.MEMORY.items()),
+        ("Save flat", app.SAVE_FLAT),
+        *((f"Save memory {memories[slot]}", word) for slot, word in app.SAVE_MEMORY.items()),
+        *((f"Massage intensity {level}", word) for level, word in app.MASSAGE_LEVEL.items()),
+        *((key.replace("_", " ").capitalize(), word) for key, word in app.MASSAGE_TYPE.items()),
+        *((f"Light {'on' if on else 'off'}", word) for on, word in app.LIGHT.items()),
+        *((f"Regular sleep {'on' if on else 'off'}", word) for on, word in app.REGULAR_SLEEP.items()),
+        *((f"Sleep duration, {minutes} minutes", word) for minutes, word in app.SLEEP_DURATION.items()),
+        ("Yoga", app.YOGA),
+    ]
+    now = datetime(2026, 12, 1, 13, 42, 59)
+    alarm = AlarmRequest(enabled=True, hour=6, minute=30, weekdays=tuple(range(7)), reference_time=now)
+    off = AlarmRequest(enabled=False, reference_time=now)
+    return _block(
+        _table(
+            ("Role", "Service", "Characteristic"),
+            [("Write", f"`{codec.JALON_WRITE_SERVICE}`", f"`{codec.JALON_WRITE}`")],
+        ),
+        _table(
+            ("Control", "Word", "Frame"),
+            [(label, f"`0x{word:08X}`", _hex(codec.frame(word, order="big"))) for label, word in actions],
+        ),
+        _table(
+            ("Timing and alarm examples", "Value"),
+            [
+                ("Direction refresh", f"{keeson_qualified.REFRESH_MS} ms"),
+                ("Home Assistant tap", f"{keeson_qualified.TAP_MS} ms"),
+                ("Manual movement STOP attempts", str(app.RELEASE_ATTEMPTS)),
+                ("Position save attempts", str(app.SAVE_ATTEMPTS)),
+                ("Alarm write attempts", str(app.ALARM_ATTEMPTS)),
+                ("Daily alarm at 06:30, Tuesday clock at 13:42:59", _hex(app.alarm_frame(alarm, app.alarm_mask(alarm), now))),
+                ("Clear alarm, same clock", _hex(app.alarm_frame(off, app.alarm_mask(off), now))),
+            ],
+        ),
     )
 
 
@@ -161,6 +208,7 @@ BLOCKS = [
     ("docs/beds/keeson.md", "keeson-soflier", render_soflier),
     ("docs/beds/keeson.md", "keeson-gardaflex", render_gardaflex),
     ("docs/beds/keeson.md", "keeson-hugel", render_hugel),
+    ("docs/beds/keeson.md", "keeson-luffabenzpro3", render_luffabenzpro3),
     ("docs/beds/keeson.md", "keeson-smartrest", render_smartrest),
     ("docs/beds/keeson.md", "keeson-sherwood", render_sherwood),
 ]

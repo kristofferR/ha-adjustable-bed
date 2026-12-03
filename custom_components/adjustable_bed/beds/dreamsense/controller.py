@@ -57,7 +57,7 @@ from ..entity_specs import (
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
 from . import protocol as p
-from .receive import Receive
+from .receive import Alarm, Receive
 from .transport import ROUTES, GattRoute, Session, select
 
 if TYPE_CHECKING:
@@ -107,6 +107,8 @@ class DreamSenseController(BedController):
     _menu_queries: ClassVar[tuple[str, ...]] = ("CheckClock", "CheckLight", "CheckMusic")
     _cleanup_after_attempt: ClassVar[bool] = False
     _pace_all_writes: ClassVar[bool] = True
+    _has_light_close: ClassVar[bool] = True
+    _held_release_button_key: ClassVar[str] = "dreamsense_release"
 
     @property
     def _io_timeout_s(self) -> float | None:
@@ -362,6 +364,9 @@ class DreamSenseController(BedController):
             client, generation, product, routes=cls._routes, requires_notify=cls._requires_notify
         )
 
+    def _select_session(self, client: BleakClient, generation: int) -> Session:
+        return self.select_link(client, generation, self.profile.product)
+
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         client = self.client
         if client is None or not client.is_connected:
@@ -377,7 +382,7 @@ class DreamSenseController(BedController):
         if (self.client is not client or self._coordinator.controller is not self
                 or self._coordinator.connection_generation != generation):
             raise invalid("dreamsense_session")
-        selected = self.select_link(client, generation, self.profile.product)
+        selected = self._select_session(client, generation)
         self._session = selected
         self._selection.single = selected.single
         self._last_write = None
@@ -653,7 +658,7 @@ class DreamSenseController(BedController):
             ):
                 continue
             hold = (
-                ControllerHoldSpec(action.action, release_button_key="dreamsense_release")
+                ControllerHoldSpec(action.action, release_button_key=self._held_release_button_key)
                 if action.held
                 else None
             )
@@ -670,7 +675,7 @@ class DreamSenseController(BedController):
                         partial(_press, action=action.action, save=True),
                     )
                 )
-        if self.profile.light and "light" in self._known | self._receive.capabilities:
+        if self._has_light_close and self.profile.light and "light" in self._known | self._receive.capabilities:
             result.append(
                 catalog_button("dreamsense_light_close", "Underbed light off", _close_light)
             )
@@ -704,7 +709,7 @@ class DreamSenseController(BedController):
 
     def controller_button_available(self, key: str) -> bool:
         if key == "dreamsense_light_close":
-            return self._gate("light") and self.command_side is None
+            return self._has_light_close and self._gate("light") and self.command_side is None
         if key == "dreamsense_vibration":
             return self._gate("music") and self.command_side is None
         return any(s.key == key for s in self.controller_button_specs)
@@ -881,16 +886,23 @@ class DreamSenseController(BedController):
             if seconds is not None:
                 wire, option = self._light_wire(seconds)
                 # On Blue a duration between the slider's stops is none of its options.
-                state = LIGHT_TIMER_OPTION(option) if self._blue_light else LIGHT_SECONDS(seconds)
+                state = (
+                    LIGHT_TIMER_OPTION(option)
+                    if self._blue_light or option is not None
+                    else LIGHT_SECONDS(seconds)
+                )
                 with self.sent_state(state):
                     await self._send(p.light_seconds(wire), self._coordinator.cancel_command)
             if color is not None:
-                with self.sent_state(UNDER_BED_LIGHTS_RGB(color)):
+                with self.sent_state(*self._light_color_updates(color)):
                     await self._send(codec.rgb(*color), self._coordinator.cancel_command)
+
+    def _light_color_updates(self, color: tuple[int, int, int]) -> tuple[StateUpdate, ...]:
+        return (UNDER_BED_LIGHTS_RGB(color),)
 
     async def close_light(self) -> None:
         self._physical()
-        if not self._gate("light"):
+        if not self._has_light_close or not self._gate("light"):
             raise invalid("dreamsense_capability")
         with self._transaction() as session:
             await self._send(
@@ -1015,6 +1027,15 @@ class DreamSenseController(BedController):
             else None
         )
 
+    def _repeat_alarm_update(self, alarm: AlarmRequest, previous: Alarm) -> bytes:
+        if alarm.enabled:
+            mask = 1 | sum(1 << (7 - day) for day in set(alarm.weekdays))
+            return p.alarm_add(alarm.slot, mask, self._alarm_code(alarm), alarm.hour, alarm.minute)
+        return p.alarm_add(
+            previous.number, previous.repeat & 0xFE, previous.mode,
+            previous.hour, previous.minute, previous.second,
+        )
+
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)
         if not self._gate("clock"):
@@ -1029,26 +1050,7 @@ class DreamSenseController(BedController):
                     and identity != alarm.record_identity
                 ):
                     raise invalid("dreamsense_alarm_record")
-                previous = self._receive.alarms[alarm.slot]
-                mask = 1 | sum(1 << (7 - day) for day in set(alarm.weekdays))
-                frames = (
-                    (
-                        p.alarm_add(
-                            alarm.slot, mask, self._alarm_code(alarm), alarm.hour, alarm.minute
-                        ),
-                    )
-                    if alarm.enabled
-                    else (
-                        p.alarm_add(
-                            previous.number,
-                            previous.repeat & 0xFE,
-                            previous.mode,
-                            previous.hour,
-                            previous.minute,
-                            previous.second,
-                        ),
-                    )
-                )
+                frames = (self._repeat_alarm_update(alarm, self._receive.alarms[alarm.slot]),)
             else:
                 frames = codec.countdown(
                     alarm.minutes_until(dt_util.now()) if alarm.enabled else 0,
