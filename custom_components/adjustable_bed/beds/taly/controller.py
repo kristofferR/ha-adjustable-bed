@@ -696,6 +696,10 @@ class TalyController(TalyTransport):
         return options
 
     @property
+    def held_control_options_require_live(self) -> bool:
+        return self.profile.family == Family.HUB and not self._inventory_ready
+
+    @property
     def execution(self) -> ExecutionCapabilities:
         return (
             ExecutionCapabilities(hold="latched")

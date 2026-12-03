@@ -2618,7 +2618,9 @@ async def _hold_targets(
     if admissions is None:
         admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
     live = _LiveCheck(check)
-    preflighted = await _preflight_each(targets, live.preflight)
+    preflighted = await _preflight_each(
+        targets, live.preflight, require_live=lambda c: c.held_control_options_require_live is True,
+    )
     completed_shared_receivers: set[int] = set()
 
     async def hold_checked(controller: BedController) -> None:

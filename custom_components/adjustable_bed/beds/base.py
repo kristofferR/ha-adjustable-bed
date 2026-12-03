@@ -1538,6 +1538,11 @@ class BedController(GattWriter):
         return ()
 
     @property
+    def held_control_options_require_live(self) -> bool:
+        """Whether preflight must read held controls from a connected controller."""
+        return False
+
+    @property
     def supports_held_control(self) -> bool:
         """Return True when held controls are available."""
         return bool(self.held_control_options)

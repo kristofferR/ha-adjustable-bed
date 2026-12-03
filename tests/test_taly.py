@@ -1065,6 +1065,67 @@ async def test_taly_hub_service_reconnects_and_resolves_slot(
     assert frames(client)[-1] == wire.airbag(bytes.fromhex("A1234569"), 1, 0x20, b"\x02")
 
 
+@pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
+async def test_taly_hub_hold_control_reconnects_after_idle_disconnect(
+    hass, taly_action_device, mock_establish_connection
+):
+    client, _, _ = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None
+    await coordinator.async_disconnect("idle_timeout")
+    mock_establish_connection.reset_mock()
+    client.write_gatt_char.reset_mock()
+
+    with virtual_clock():
+        await hass.services.async_call(
+            DOMAIN,
+            "hold_control",
+            {"device_id": device.id, "control": "right_back_up", "duration": 0.2},
+            blocking=True,
+        )
+
+    mock_establish_connection.assert_awaited_once()
+    right_scope = bytes.fromhex("A1234568")
+    assert frames(client)[-2:] == [wire.bed_move(right_scope, opcode) for opcode in (3, 0)]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
+async def test_taly_connected_hub_hold_replaces_active_motion(hass, taly_action_device):
+    client, _, _ = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None
+    right_scope = bytes.fromhex("A1234568")
+    started = asyncio.Event()
+
+    async def after_write(_uuid, data, **_kwargs):
+        if data == wire.bed_move(right_scope, 3):
+            started.set()
+
+    async def hold(control: str, duration: float) -> None:
+        await hass.services.async_call(
+            DOMAIN, "hold_control",
+            {"device_id": device.id, "control": control, "duration": duration},
+            blocking=True,
+        )
+
+    client.write_gatt_char.side_effect = after_write
+    with virtual_clock():
+        first = asyncio.create_task(hold("right_back_up", 30))
+        try:
+            async with asyncio.timeout(2):
+                await started.wait()
+                await hold("right_back_down", 0.2)
+                await first
+        finally:
+            if not first.done():
+                first.cancel()
+                await asyncio.gather(first, return_exceptions=True)
+    assert frames(client) == [wire.bed_move(right_scope, opcode) for opcode in (3, 0, 4, 0)]
+
+
 @pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
 @pytest.mark.parametrize(
     ("operation", "settings", "opcode"),
