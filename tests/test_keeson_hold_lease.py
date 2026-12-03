@@ -38,6 +38,7 @@ CASES: dict[str, tuple[int, tuple[str, ...]]] = {
     "keeson:bedsense_bases": (100, (ZERO,)),
     "keeson:dynasty_bases": (100, (ZERO,)),
     "keeson:maxcoil_una": (100, (ZERO,)),
+    "keeson:sialiy": (100, (ZERO,)),
     # Adjustable Lite releases by ending the refresh; there is no release frame.
     "keeson:adjustable_lite": (300, ()),
     # Direct P2 remotes end by refresh cessation, then poll status three times.

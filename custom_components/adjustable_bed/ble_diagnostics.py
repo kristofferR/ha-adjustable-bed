@@ -18,6 +18,7 @@ from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 from bleak_retry_connector import establish_connection
 from homeassistant.components import bluetooth
+from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import HomeAssistant
 
 from .adapter import (
@@ -30,15 +31,18 @@ from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisemen
 from .codec.keeson import parse_json_indication
 from .const import (
     ADAPTER_AUTO,
+    BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
+    CONF_BED_TYPE,
     CONF_PREFERRED_ADAPTER,
     CONF_PROTOCOL_VARIANT,
     DEVICE_INFO_CHARS,
     DEVICE_INFO_SERVICE_UUID,
     DOMAIN,
     KEESON_JSON_NOTIFY_CHAR_UUID,
+    KEESON_JSON_WRITE_CHAR_UUID,
     SUPPORTED_BED_TYPES,
 )
 from .detection import (
@@ -55,8 +59,10 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
+from .profiles import ergo_wellness
 from .redaction import (
     CREDENTIAL_PAYLOAD,
+    REDACTED,
     SLEEPTRACKER_SECRET_CHARACTERISTICS,
     configured_ergo_wellness_ids,
 )
@@ -246,6 +252,25 @@ class BLEDiagnosticRunner:
         self._background_tasks: set[asyncio.Task[None]] = set()
         self._reconnect_count: int = 0
         self._read_deadline: float | None = None
+
+    @functools.cached_property
+    def _ergo_wellness_capture(self) -> bool:
+        """Resolve a configured profile at this exact address in either capture mode."""
+        from .pairing import iter_children
+
+        if (
+            self.coordinator is not None
+            and self.coordinator.bed_type == BED_TYPE_ERGO_WELLNESS
+            and self.coordinator.address.upper() == self.address
+        ):
+            return True
+        return any(
+            config.get(CONF_BED_TYPE) == BED_TYPE_ERGO_WELLNESS
+            and isinstance(address := config.get(CONF_ADDRESS), str)
+            and address.upper() == self.address
+            for entry in self.hass.config_entries.async_entries(DOMAIN)
+            for config in (entry.data, *iter_children(entry.data))
+        )
 
     async def run_diagnostics(self) -> DiagnosticReport:
         """Run full diagnostic capture on the device."""
@@ -738,14 +763,18 @@ class BLEDiagnosticRunner:
 
         try:
             value = await self._read_gatt_char(target)
+            uuid = char_info.uuid.lower()
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
-            if char_info.uuid.lower() in SLEEPTRACKER_SECRET_CHARACTERISTICS:
+            if uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (
+                uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
+                and self._ergo_wellness_capture
+            ):
                 char_info.read_result = {
-                    "hex": "**REDACTED**",
+                    "hex": REDACTED,
                     "length": len(value),
                     "ascii_preview": None,
                 }
-            elif controller is not None and char_info.uuid.lower() == control_uuid:
+            elif controller is not None and uuid == control_uuid:
                 # A command characteristic can read back the last frame written,
                 # such as a PIN: redact it as the command trace does.
                 char_info.read_result = controller._format_command_trace_payload(bytes(value))
@@ -1051,6 +1080,18 @@ class BLEDiagnosticRunner:
                         err,
                     )
 
+    def _private_keeson_indication(self, payload: bytes) -> bool:
+        """Apply the shared JSON privacy policy and the scoped Wellness allowlist."""
+        try:
+            document = parse_json_indication(payload, require_unique_keys=True)
+        except RecursionError:
+            return True
+        return (
+            document is None
+            or (self._ergo_wellness_capture and not ergo_wellness.is_timer_capture_reply(document))
+            or _has_private_json_data(document, configured_ergo_wellness_ids(self.hass))
+        )
+
     async def _handle_notification(self, characteristic_uuid: str, data: bytes | bytearray) -> None:
         """Handle an incoming notification."""
         timestamp = datetime.now(UTC).isoformat()
@@ -1062,10 +1103,7 @@ class BLEDiagnosticRunner:
             # The JSON channel can carry private identifiers and provisioning fragments.
             or (
                 characteristic_uuid.lower() == KEESON_JSON_NOTIFY_CHAR_UUID
-                and (
-                    (document := parse_json_indication(payload, require_unique_keys=True)) is None
-                    or _has_private_json_data(document, configured_ergo_wellness_ids(self.hass))
-                )
+                and self._private_keeson_indication(payload)
             )
         )
         if sensitive:
@@ -1075,7 +1113,7 @@ class BLEDiagnosticRunner:
             notification = CapturedNotification(
                 characteristic=characteristic_uuid,
                 timestamp=timestamp,
-                data_hex="**REDACTED**" if sensitive else payload.hex(),
+                data_hex=REDACTED if sensitive else payload.hex(),
             )
             self._notifications.append(notification)
             if characteristic_uuid not in self._notification_payloads:
@@ -1085,7 +1123,7 @@ class BLEDiagnosticRunner:
         _LOGGER.debug(
             "Notification on %s: %s",
             characteristic_uuid,
-            "**REDACTED**" if sensitive else payload.hex(),
+            REDACTED if sensitive else payload.hex(),
         )
 
     def _build_gatt_summary(self, services: list[ServiceInfo]) -> dict[str, Any]:

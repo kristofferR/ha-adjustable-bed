@@ -1022,6 +1022,7 @@ def _combined_spec(
             and candidate.translation_key == common.translation_key
             and candidate.translation_placeholders == common.translation_placeholders
             and candidate.hold == common.hold
+            and candidate.inspection == common.inspection
         ),
         None,
     )
@@ -1558,6 +1559,11 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
             finally:
                 CONTROLLER_GESTURE_RELEASE.reset(token)
             return
+        if self._spec.inspection:
+            await self._coordinator.async_execute_controller_inspection(
+                press_fn, resource=self._spec.scheduler_resource
+            )
+            return
         if self._spec.invalidates_position or _moves_untimed(
             self._spec.key, held=self._current_hold_spec() is not None
         ):
@@ -1768,6 +1774,11 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                 with controller_side_scope(child):
                     controller.validate_memory_recall(description.memory_slot)
         press_fn = description.press_fn
+        if self._spec is not None and self._spec.inspection:
+            await self._coordinator.async_execute_controller_inspection(
+                press_fn, side=SIDE_BOTH, resource=self._spec.scheduler_resource
+            )
+            return
         if (
             self._spec is not None
             and (self._spec.invalidates_position or self._spec.hold is not None)

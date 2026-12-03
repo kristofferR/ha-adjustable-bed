@@ -81,6 +81,18 @@ def commands() -> str:
     )
 
 
+def positions() -> str:
+    return _block(
+        _table(
+            ("Preset", "Back (raw counts)", "Legs (raw counts)"),
+            (
+                ("Reading" if name == "Read" else name, str(back), str(legs))
+                for name, (back, legs) in vindo.SUGGESTED_POSITIONS.items()
+            ),
+        )
+    )
+
+
 def timing() -> str:
     return _block(
         _table(
@@ -105,5 +117,6 @@ def timing() -> str:
 BLOCKS: list[Block] = [
     ("docs/beds/vindo.md", "vindo-transport", transport),
     ("docs/beds/vindo.md", "vindo-commands", commands),
+    ("docs/beds/vindo.md", "vindo-positions", positions),
     ("docs/beds/vindo.md", "vindo-timing", timing),
 ]

@@ -128,6 +128,7 @@ class Profile:
     device_id: str
     controls: frozenset[str]
     light: bool
+    ergosportive: bool
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -153,6 +154,7 @@ def selected(data: Mapping[str, object]) -> Profile:
     controls: frozenset[str] = frozenset(values)
     light = data.get(CONF_HAS_LIGHT) is True
     name = str(data.get(CONF_PRODUCT_TYPE, "")).lower()
+    ergosportive = route == "p3" and "ergosportive" in name
     if (
         (not controls and not light)
         or {"tilt", "side_b"} <= controls
@@ -164,7 +166,7 @@ def selected(data: Mapping[str, object]) -> Profile:
         or "rgb" in controls
         and (not light or route in ("p4", "p5"))
         or "dimmer" in controls
-        and (not light or route != "p3" or "ergosportive" not in name)
+        and (not light or not ergosportive)
     ):
         raise ValueError(CONF_CONTROLS)
-    return Profile(route, device_id, controls, light)
+    return Profile(route, device_id, controls, light, ergosportive)

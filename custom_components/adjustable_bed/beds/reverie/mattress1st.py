@@ -25,6 +25,7 @@ from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...execution import LATCHED_HOLD_CEILING_MS, NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles import mattress1st as app
+from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, massage_intensity
 from ..base import BedController, require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
@@ -54,6 +55,7 @@ _RESPONSE_FENCED: Final = StateKey[bool]("mattress1st_response_fenced")
 _DIRECTION_ROUTE: Final = StateKey[bool]("mattress1st_direction_route")
 _PENDING_LIFT: Final = StateKey[int | None]("mattress1st_pending_lift_generation")
 _COVER_STOP: Final = StateKey[bool | None]("mattress1st_cover_stop")
+_LIGHT_TIMER_GENERATION: Final = StateKey[int | None]("mattress1st_light_timer_generation")
 _BOUNDED_BUTTONS: Final = frozenset({"preset_zero_g", *app.MASSAGE_STEPS})
 _COMPOUND_BUTTONS: Final = frozenset({"massage_full", "massage_wave_1", "massage_wave_2"})
 
@@ -190,7 +192,11 @@ class Mattress1stController(BedController):
             "write" in control.properties, supports_bounded_release(client, control),
             self._coordinator.connection_generation,
         )
-        self.forward_controller_state_updates(_DIRECTION_ROUTE(self._link.bounded_release))
+        self.forward_controller_state_updates(
+            _DIRECTION_ROUTE(self._link.bounded_release),
+            LIGHT_TIMER_OPTION(None),
+            _LIGHT_TIMER_GENERATION(None),
+        )
 
     async def async_validate_linked_readiness(self) -> None:
         self._live()
@@ -584,27 +590,103 @@ class Mattress1stController(BedController):
         await self.write_command(app.NIGHTLIGHT_TOGGLE)
 
     @property
+    def supports_light_level_control(self) -> bool:
+        return True
+
+    @property
+    def light_level_max(self) -> int:
+        return app.LIGHT_LEVEL_MAX
+
+    async def set_light_level(self, level: int) -> None:
+        if type(level) is not int or not 0 <= level <= app.LIGHT_LEVEL_MAX:
+            raise invalid("value_out_of_range", min=0, max=app.LIGHT_LEVEL_MAX, step=1)
+        link = self._live()
+        frame = app.nightlight_brightness(level)
+        state = self._coordinator.controller_state
+        timeout = state.get(LIGHT_TIMER_OPTION)
+        if timeout is None or state.get(_LIGHT_TIMER_GENERATION) != link.generation:
+            # Preserve the receiver's timer until the caller supplies a value.
+            with self.sent_state(LIGHT_LEVEL(level), is_current=link.session.is_current):
+                await self.write_command(frame)
+            return
+        timer_frame = app.nightlight_timeout(app.LIGHT_TIMER_OPTIONS.index(timeout) * 60)
+        with self.sent_state(
+            LIGHT_LEVEL(level), LIGHT_TIMER_OPTION(timeout), _LIGHT_TIMER_GENERATION(link.generation),
+            is_current=link.session.is_current,
+        ):
+            await self._sequence((frame, timer_frame), require_response=False)
+
+    @property
+    def supports_light_timer(self) -> bool:
+        return True
+
+    @property
+    def light_timer_options(self) -> list[str]:
+        return list(app.LIGHT_TIMER_OPTIONS)
+
+    async def set_light_timer(self, timer_option: str) -> None:
+        try:
+            minutes = app.LIGHT_TIMER_OPTIONS.index(timer_option)
+        except ValueError as err:
+            raise invalid("option_unavailable") from err
+        link = self._live()
+        with self.sent_state(
+            LIGHT_TIMER_OPTION(timer_option), _LIGHT_TIMER_GENERATION(link.generation),
+            is_current=link.session.is_current,
+        ):
+            await self.write_command(app.nightlight_timeout(minutes * 60))
+
+    @property
     def supports_massage(self) -> bool:
         return True
 
+    @property
+    def supports_massage_intensity_control(self) -> bool:
+        return True
+
+    @property
+    def massage_intensity_zones(self) -> list[str]:
+        return list(app.MASSAGE_LEVELS)
+
+    def massage_intensity_min(self, zone: str) -> int:
+        return app.MASSAGE_LEVEL_MIN
+
+    @property
+    def massage_intensity_max(self) -> int:
+        return app.MASSAGE_LEVEL_MAX
+
+    async def set_massage_intensity(self, zone: str, level: int) -> None:
+        if zone not in app.MASSAGE_LEVELS:
+            raise invalid("option_unavailable")
+        if type(level) is not int or not app.MASSAGE_LEVEL_MIN <= level <= app.MASSAGE_LEVEL_MAX:
+            raise invalid("value_out_of_range", min=app.MASSAGE_LEVEL_MIN, max=app.MASSAGE_LEVEL_MAX, step=1)
+        link = self._live()
+        with self.sent_state(massage_intensity(zone)(level), is_current=link.session.is_current):
+            await self.write_command(app.value_frame(app.MASSAGE_LEVELS[zone], level))
+
     async def massage_off(self) -> None:
-        await self.write_command(xor(app.MASSAGE_STOP))
+        with self.sent_state(*(massage_intensity(zone)(None) for zone in app.MASSAGE_LEVELS)):
+            await self.write_command(xor(app.MASSAGE_STOP))
+
+    async def _step_massage(self, zone: str, direction: str) -> None:
+        with self.sent_state(massage_intensity(zone)(None)):
+            await self._press(app.MASSAGE_STEPS[f"massage_{zone}_{direction}"], app.MASSAGE_RELEASE)
 
     async def massage_head_up(self) -> None:
-        await self._press(app.MASSAGE_STEPS["massage_head_up"], app.MASSAGE_RELEASE)
+        await self._step_massage("head", "up")
 
     async def massage_head_down(self) -> None:
-        await self._press(app.MASSAGE_STEPS["massage_head_down"], app.MASSAGE_RELEASE)
+        await self._step_massage("head", "down")
 
     async def massage_foot_up(self) -> None:
-        await self._press(app.MASSAGE_STEPS["massage_foot_up"], app.MASSAGE_RELEASE)
+        await self._step_massage("foot", "up")
 
     async def massage_foot_down(self) -> None:
-        await self._press(app.MASSAGE_STEPS["massage_foot_down"], app.MASSAGE_RELEASE)
+        await self._step_massage("foot", "down")
 
-    async def _sequence(self, frames: tuple[bytes, bytes]) -> None:
+    async def _sequence(self, frames: tuple[bytes, bytes], *, require_response: bool = True) -> None:
         link, cancel = self._live(), self._coordinator.cancel_command
-        if not link.response:
+        if require_response and not link.response:
             raise self.not_supported("ordered massage on this Bluetooth channel")
         try:
             for frame in frames:
@@ -641,7 +723,10 @@ class Mattress1stController(BedController):
 
         def sequence(key: str, label: str, frames: tuple[bytes, bytes]) -> ControllerButtonSpec:
             async def press(controller: BedController) -> None:
-                await require_controller(controller, Mattress1stController)._sequence(frames)
+                bed = require_controller(controller, Mattress1stController)
+                level = app.MASSAGE_LEVEL_MAX if key == "massage_full" else None
+                with bed.sent_state(*(massage_intensity(zone)(level) for zone in app.MASSAGE_LEVELS)):
+                    await bed._sequence(frames)
 
             return massage_button(key, label, press, requires_live_connection=True)
 

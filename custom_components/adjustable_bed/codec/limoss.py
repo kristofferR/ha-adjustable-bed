@@ -1,11 +1,12 @@
 """Limoss DD wire codec.
 
-Every frame is ten bytes: ``DD``, an eight-byte TEA block and a trailer, the low
-byte of the sum of the first nine bytes. The block encrypts ``AA body counter
+Every frame is ten bytes: ``DD``, an eight-byte TEA block and a trailer. The
+usual trailer sums the first nine bytes. MPE Smart Bedding Limos sums the
+eight plaintext bytes instead. The block encrypts ``AA body counter
 check``: a five-byte body (opcode and four parameters), the low byte of the
 sender's counter, and the low byte of the sum of the seven plaintext bytes
-before it. The key is static; there is no session key or nonce. Replies use the
-same frame on the same FFE0/FFE1 characteristic.
+before it. The key is static. The usual FFE0/FFE1 replies also use the
+ciphertext checksum.
 
 Which bodies an app sends, who owns its counter, its write mode and its timing
 belong to its profile (``profiles/limoss.py``), never to this module.
@@ -75,11 +76,21 @@ def _words(block: bytes) -> tuple[int, int]:
 
 def frame(body: bytes, counter: int) -> bytes:
     """Encode one five-byte body with the low byte of ``counter``."""
+    packet = b"\xdd" + encrypt(_plaintext(body, counter))
+    return packet + bytes((sum(packet) & 0xFF,))
+
+
+def plaintext_sum_frame(body: bytes, counter: int) -> bytes:
+    """Encode the MPE Smart Bedding Limos write envelope."""
+    plain = _plaintext(body, counter)
+    return b"\xdd" + encrypt(plain) + bytes((sum(plain) & 0xFF,))
+
+
+def _plaintext(body: bytes, counter: int) -> bytes:
     if len(body) != 5:
         raise ValueError("A Limoss body is five bytes")
     plain = b"\xaa" + body + bytes((counter & 0xFF,))
-    packet = b"\xdd" + encrypt(plain + bytes((sum(plain) & 0xFF,)))
-    return packet + bytes((sum(packet) & 0xFF,))
+    return plain + bytes((sum(plain) & 0xFF,))
 
 
 def decode(packet: bytes) -> bytes | None:

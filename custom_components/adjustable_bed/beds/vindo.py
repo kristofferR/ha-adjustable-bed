@@ -41,7 +41,7 @@ if TYPE_CHECKING:
 
     from ..coordinator import AdjustableBedCoordinator
 
-# A memory must use two recent samples from this live link, even on reconnect.
+# Position recall needs two recent samples from the same live link.
 _POSITION_FRESH_S: Final = 2.0
 _MEMORY_SLOTS: Final = 5
 _STOP: Final = control_frame(Opcode.STOP)
@@ -541,40 +541,73 @@ class VindoController(BedController):
 
     async def preset_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
+        await self._recall_position(self._memories[memory_num], memory_num=memory_num)
+
+    @property
+    def supports_preset_reading(self) -> bool:
+        return True
+
+    async def preset_reading(self) -> None:
+        await self._recall_position(app.SUGGESTED_POSITIONS["Read"])
+
+    @property
+    def supports_preset_tv(self) -> bool:
+        return True
+
+    async def preset_tv(self) -> None:
+        await self._recall_position(app.SUGGESTED_POSITIONS["TV"])
+
+    async def _recall_position(
+        self, target: app.Positions, *, memory_num: int | None = None
+    ) -> None:
         link = self._live()
-        target = self._memories[memory_num]
+
+        def recall_error(reason: str) -> HomeAssistantError:
+            if memory_num is None:
+                return failed(f"vindo_preset_{reason}", device_name=self._coordinator.name)
+            return failed(
+                f"memory_recall_{reason}", device_name=self._coordinator.name, preset=memory_num
+            )
+
         try:
             await self._wait_for_positions(link)
         except TimeoutError as err:
-            raise failed(
-                "memory_recall_position_unknown",
-                device_name=self._coordinator.name,
-                preset=memory_num,
-            ) from err
+            raise recall_error("position_unknown") from err
 
         def select() -> bytes:
             current = self._fresh_positions(link)
             if current is None:
-                raise failed(
-                    "memory_recall_position_lost",
-                    device_name=self._coordinator.name,
-                    preset=memory_num,
-                )
+                raise recall_error("position_lost")
             return app.seek(current, target)
 
         reached = await self._run_motion(
             link, select, math.ceil(app.HOLD_LIMIT_MS / app.REFRESH_MS)
         )
         if not reached and not self._coordinator.cancel_command.is_set() and select() != _STOP:
-            raise failed(
-                "memory_recall_not_reached",
-                device_name=self._coordinator.name,
-                preset=memory_num,
-            )
+            raise recall_error("not_reached")
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        additional_presets: tuple[tuple[app.SuggestedPosition, str], ...] = (
+            ("Rest", "mdi:sofa"),
+            ("Sleep", "mdi:sleep"),
+            ("Work", "mdi:laptop"),
+        )
         return (
+            *(
+                ControllerButtonSpec(
+                    f"vindo_preset_{name.lower()}",
+                    name,
+                    lambda ctrl, target=app.SUGGESTED_POSITIONS[name]: require_controller(
+                        ctrl, VindoController
+                    )._recall_position(target),
+                    icon,
+                    f"vindo_preset_{name.lower()}",
+                    invalidates_position=True,
+                    card=CARD_PRESETS,
+                )
+                for name, icon in additional_presets
+            ),
             *(
                 ControllerButtonSpec(
                     f"vindo_massage_pattern_{index + 1}",
