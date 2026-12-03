@@ -392,7 +392,6 @@ async def test_exact_gatt_admission_requires_a_fresh_connection(
 async def test_flow_accepts_the_exact_roles_only_after_the_probe_link_closes(
     hass,
     enable_custom_integrations,
-    monkeypatch,
     phase,
     released,
 ):
@@ -414,8 +413,8 @@ async def test_flow_accepts_the_exact_roles_only_after_the_probe_link_closes(
     device.name, device.address = "200IV2", ADDRESS
     with ExitStack() as stack:
         connect = bluetooth_patches(stack, client)
-        monkeypatch.setattr(
-            config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device))
+        stack.enter_context(
+            patch.object(config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)))
         )
         try:
             if phase == "setup":
@@ -673,8 +672,8 @@ async def test_change_app_requires_release_before_another_app_can_finish(
     flow.hass, flow.context = hass, {"source": "user"}
     with ExitStack() as stack:
         connect = bluetooth_patches(stack, client)
-        monkeypatch.setattr(
-            config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device))
+        stack.enter_context(
+            patch.object(config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)))
         )
         try:
             result = await start_new_bed(flow, "typed", "richmat_classic_apps:svenson", ADDRESS)

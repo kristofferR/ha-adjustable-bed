@@ -1,4 +1,4 @@
-"""JD Jingzao A87 stock receiver qualification and common app controls."""
+"""JD Jingzao A87 stock receiver qualification, controls and Plus feedback."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import pytest
 from bleak.exc import BleakDBusError, BleakError
 from homeassistant.config_entries import SOURCE_BLUETOOTH
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import _async_setup_paired_entry, config_flow, const
@@ -31,6 +32,7 @@ from custom_components.adjustable_bed.pairing import (
     supports_single_address_pairing,
 )
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
+from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from tests.form_helpers import answer_app, suggested
 from tests.hold_lease_wire import leased_hold, virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, _settings
@@ -58,6 +60,12 @@ PRESETS = {
     "preset_tv": "04020000400000",
     "preset_stretch": "04020004000000",
 }
+PLUS_MASSAGE = {
+    "jd_jingzao_massage_head_cycle": "04020000080000",
+    "jd_jingzao_massage_foot_cycle": "04020000040000",
+    "jd_jingzao_massage_timer_cycle": "04020000020000",
+}
+STATUS_QUERY = b"\x00\xb0"
 
 
 def selection(layout="103"):
@@ -141,11 +149,258 @@ async def test_common_controls_send_only_frozen_frames_on_the_subscribed_link(la
 
     assert client.start_notify.await_args.args[0] is rx
     assert [spec.key for spec in controller.motor_control_specs] == ["head", "feet"]
-    assert [spec.key for spec in controller.controller_button_specs] == ["jd_jingzao_stretch"]
-    assert not controller.supports_massage
+    plus = layout == "104"
+    assert {spec.key for spec in controller.controller_button_specs} == (
+        {"jd_jingzao_stretch", *PLUS_MASSAGE} if plus else {"jd_jingzao_stretch"}
+    )
+    assert controller.supports_massage is plus
     assert not controller.supports_memory_presets
     assert not controller.supports_lights
-    assert controller.diagnostic_poll_interval is None
+    assert controller.diagnostic_poll_interval == (1 if plus else None)
+
+
+@pytest.mark.parametrize("response", [False, True])
+async def test_plus_massage_presses_require_the_current_link_and_send_no_release(response):
+    client, tx, _ = receiver(write=("write",) if response else ("write-without-response",))
+    coordinator, controller = controller_for(client, "104")
+    buttons = {
+        spec.key: spec for spec in controller.controller_button_specs if spec.key in PLUS_MASSAGE
+    }
+    assert buttons.keys() == PLUS_MASSAGE.keys()
+
+    for spec in buttons.values():
+        assert spec.hold is None
+        with pytest.raises(BedNotConnectedError):
+            await spec.press_fn(controller)
+    client.write_gatt_char.assert_not_awaited()
+
+    await subscribe(coordinator, controller)
+    for key, frame in PLUS_MASSAGE.items():
+        client.write_gatt_char.reset_mock()
+        await buttons[key].press_fn(controller)
+        client.write_gatt_char.assert_awaited_once_with(tx, bytes.fromhex(frame), response=response)
+
+    coordinator.connection_generation += 1
+    for spec in buttons.values():
+        with pytest.raises(BedNotConnectedError):
+            await spec.press_fn(controller)
+    assert client.write_gatt_char.await_count == 1
+
+
+async def test_normal_rejects_plus_massage_and_ignores_plus_feedback():
+    client, _, rx = receiver()
+    coordinator, controller = controller_for(client)
+    _, plus_controller = controller_for(client, "104")
+    coordinator.handle_controller_state_updates = Mock()
+    await subscribe(coordinator, controller)
+    for button in plus_controller.controller_button_specs:
+        if button.key in PLUS_MASSAGE:
+            with pytest.raises(ServiceValidationError):
+                await button.press_fn(controller)
+    for frame in PLUS_MASSAGE.values():
+        with pytest.raises(ServiceValidationError):
+            await controller.write_command(bytes.fromhex(frame))
+    assert not controller.controller_state_sensor_specs
+    receive = client.start_notify.await_args.args[1]
+    receive(rx, bytearray.fromhex("a5 0b 00 02 5a 00 03 06"))
+    coordinator.handle_controller_state_updates.assert_not_called()
+    client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("payload", "expected"), [
+    ("a50b000000000103", (1, 2, 0)),
+    ("a50b00025a000306", (2, 3, 10)),
+    ("a50b00025b000600", (3, 0, 20)),
+    ("a50b0004b4000001", (0, 1, 20)),
+    ("a50b0005b5000306", (2, 3, 20)),
+    ("a50b0005b6000306", (2, 3, 30)),
+    ("a50b0000ff0002ff", (0, 0, 0)),
+    ("a50b000000", None),
+    ("a50c000000000101", None),
+    ("a50b00000000", None),
+    ("a50b0000000001", None),
+])
+async def test_plus_feedback_replays_the_frozen_fixtures_on_the_subscribed_channel(payload, expected):
+    client, tx, rx = receiver()
+    coordinator, controller = controller_for(client, "104")
+    coordinator.handle_controller_state_updates = Mock()
+    await subscribe(coordinator, controller)
+    receive = client.start_notify.await_args.args[1]
+    payload = bytearray.fromhex(payload)
+    receive(tx, payload)
+    coordinator.handle_controller_state_updates.assert_not_called()
+    receive(rx, payload)
+
+    keys = (massage_intensity("head"), massage_intensity("foot"), MASSAGE_TIMER_MINUTES)
+    assert tuple(spec.state_key for spec in controller.controller_state_sensor_specs) == keys
+    if expected is None:
+        coordinator.handle_controller_state_updates.assert_not_called()
+    else:
+        expected_updates = tuple(key(value) for key, value in zip(keys, expected, strict=True))
+        coordinator.handle_controller_state_updates.assert_called_once_with(*expected_updates)
+
+    await controller.stop_notify()
+    await controller.start_notify()
+    coordinator.handle_controller_state_updates.reset_mock()
+    receive(rx, payload)
+    coordinator.handle_controller_state_updates.assert_not_called()
+    controller.invalidate_diagnostics()
+    coordinator.handle_controller_state_updates.assert_called_once_with(
+        massage_intensity("head")(None), massage_intensity("foot")(None), MASSAGE_TIMER_MINUTES(None),
+    )
+
+
+@pytest.mark.parametrize("layout", ["103", "104"])
+async def test_status_poll_only_uses_an_idle_plus_subscription(layout):
+    client, tx, _ = receiver()
+    coordinator, controller = controller_for(client, layout)
+    with virtual_clock():
+        await controller.async_refresh_diagnostics()
+        await subscribe(coordinator, controller)
+        await asyncio.sleep(0.999)
+        await controller.async_refresh_diagnostics()
+        client.write_gatt_char.assert_not_awaited()
+
+        await asyncio.sleep(0.001)
+        async with controller._ble_lock:
+            await controller.async_refresh_diagnostics()
+        client.write_gatt_char.assert_not_awaited()
+        await asyncio.sleep(1)
+        await controller.async_refresh_diagnostics()
+        if layout == "104":
+            client.write_gatt_char.assert_awaited_once_with(tx, STATUS_QUERY, response=True)
+        else:
+            client.write_gatt_char.assert_not_awaited()
+
+        client.write_gatt_char.reset_mock()
+        await controller.stop_notify()
+        await asyncio.sleep(1)
+        await controller.async_refresh_diagnostics()
+        client.write_gatt_char.assert_not_awaited()
+
+
+async def test_slow_status_poll_can_be_preempted_before_stop():
+    client, tx, _ = receiver()
+    coordinator, controller = controller_for(client, "104")
+    query_submitted = asyncio.Event()
+
+    async def write(char, frame, *, response):
+        if frame == STATUS_QUERY:
+            query_submitted.set()
+            await asyncio.sleep(5)
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await subscribe(coordinator, controller)
+        await asyncio.sleep(1)
+        query = asyncio.create_task(controller.async_refresh_diagnostics())
+        await query_submitted.wait()
+        query.cancel()
+        async with asyncio.timeout(0.1):
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.shield(query)
+        await controller.stop_all()
+    assert [call.args for call in client.write_gatt_char.await_args_list] == [
+        (tx, STATUS_QUERY), (tx, bytes.fromhex(STOP)),
+    ]
+
+
+@pytest.mark.parametrize("action", [
+    "idle", "disconnect", "stop", "idle_with_stop", "idle_with_late_stop",
+    "disconnect_with_stop", "massage",
+])
+async def test_coordinator_does_not_wait_for_a_stalled_plus_poll(
+    hass, mock_coordinator_connected, mock_establish_connection, action,
+):
+    entry = MockConfigEntry(domain=const.DOMAIN, data={
+        **selection("104"),
+        const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_RELEASE,
+    })
+    entry.add_to_hass(hass)
+    client, tx, rx = receiver()
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = client
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    submitted = asyncio.Event()
+    poll_cancelled = asyncio.Event()
+    disconnected = asyncio.Event()
+
+    async def write(_char, frame, *, response):
+        if frame == STATUS_QUERY:
+            submitted.set()
+            try:
+                await asyncio.sleep(10)
+            except asyncio.CancelledError:
+                poll_cancelled.set()
+                raise
+
+    async def disconnect():
+        client.is_connected = False
+        disconnected.set()
+
+    client.write_gatt_char.side_effect = write
+    client.disconnect.side_effect = disconnect
+    with virtual_clock() as clock:
+        try:
+            assert await coordinator.async_connect()
+            async with asyncio.timeout(2):
+                await submitted.wait()
+            assert coordinator._command_lock.locked()
+
+            clock.begin_phase()
+            async with asyncio.timeout(0.1):
+                if action.startswith("idle"):
+                    # Fire the real idle callback at the handoff boundary.
+                    assert coordinator._idle_disconnect_delay() == 1
+                    assert coordinator._disconnect_timer is not None
+                    coordinator._disconnect_timer.cancel()
+                    if action == "idle_with_late_stop":
+                        async with coordinator._lock:
+                            coordinator._schedule_idle_disconnect()
+                            await poll_cancelled.wait()
+                            await asyncio.sleep(0.01)
+                            assert coordinator._command_lock.locked()
+                            stop = coordinator.admit_stop_command(current_link_only=True)
+                        await stop
+                    else:
+                        coordinator._schedule_idle_disconnect()
+                if action == "disconnect":
+                    assert await coordinator.async_disconnect(serialize_with_commands=True)
+                elif action == "disconnect_with_stop":
+                    stop = coordinator.admit_stop_command(current_link_only=True)
+                    assert await coordinator.async_disconnect(serialize_with_commands=True)
+                    await stop
+                elif action in ("stop", "idle_with_stop"):
+                    await coordinator.async_stop_command(current_link_only=True)
+                elif action == "idle":
+                    await disconnected.wait()
+                elif action == "massage":
+                    controller = coordinator.controller
+                    assert isinstance(controller, JingzaoController)
+                    button = next(
+                        spec for spec in controller.controller_button_specs
+                        if spec.key == "jd_jingzao_massage_head_cycle"
+                    )
+                    await coordinator.async_execute_controller_command(button.press_fn)
+
+            assert poll_cancelled.is_set()
+            frames = [(tx, STATUS_QUERY)]
+            if action in ("stop", "idle_with_stop", "idle_with_late_stop", "disconnect_with_stop"):
+                frames.append((tx, bytes.fromhex(STOP)))
+            elif action == "massage":
+                frames.append((tx, bytes.fromhex(PLUS_MASSAGE["jd_jingzao_massage_head_cycle"])))
+            if action in ("idle", "disconnect", "disconnect_with_stop"):
+                assert not coordinator.is_connected
+                client.stop_notify.assert_awaited_once_with(rx)
+                client.disconnect.assert_awaited_once()
+            else:
+                assert coordinator.is_connected
+                assert coordinator._diagnostic_poll_task is not None
+                assert coordinator._disconnect_timer is not None
+                client.disconnect.assert_not_awaited()
+            assert [call.args for call in client.write_gatt_char.await_args_list] == frames
+        finally:
+            await coordinator.async_shutdown()
 
 
 @pytest.mark.parametrize("fault", ["missing", "duplicate_service", "duplicate_tx", "aliased_handles", "rx_in_wrong_service"])

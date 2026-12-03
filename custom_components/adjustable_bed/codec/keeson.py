@@ -411,6 +411,34 @@ def parse_position_status(data: bytes) -> PositionStatus | None:
     )
 
 
+@dataclass(frozen=True, slots=True)
+class JingzaoMassageStatus:
+    """Massage values displayed by the JD Jingzao Plus remote."""
+
+    head_level: int
+    foot_level: int
+    timer_minutes: int
+
+
+_JINGZAO_MASSAGE_LEVELS: Final = {1: 1, 3: 2, 6: 3}
+
+
+def parse_jingzao_massage_status(data: bytes) -> JingzaoMassageStatus | None:
+    """Decode A5 0B feedback with the app's signed timer arithmetic."""
+    if len(data) < 8 or not data.startswith(b"\xa5\x0b"):
+        return None
+    # The app uses two signed Java bytes and a multiplier of 255.
+    high = int.from_bytes(data[3:4], signed=True)
+    low = int.from_bytes(data[4:5], signed=True)
+    timer = 255 * high + low
+    minutes = 30 if timer > 1200 else 20 if timer > 600 else 10 if timer > 0 else 0
+    return JingzaoMassageStatus(
+        _JINGZAO_MASSAGE_LEVELS.get(data[6], 0),
+        _JINGZAO_MASSAGE_LEVELS.get(data[7], 0),
+        minutes,
+    )
+
+
 class ComfortBaseAssembler:
     """ComfortBaseForBluetooth's prefixed notification pair, bounded and consumed once per reply.
 

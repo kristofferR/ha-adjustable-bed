@@ -2291,6 +2291,9 @@
  "button:meisemobell_reset_settings": {
   "card_section": "utility"
  },
+ "button:memory_save_key": {
+  "card_section": "utility"
+ },
  "button:mid_body_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2735,6 +2738,9 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "pillow"
+ },
+ "button:pocket_light": {
+  "card_section": "utility"
  },
  "button:powersbedding_query_alarm": {
   "card_section": "utility"
@@ -5417,6 +5423,9 @@
  "number:personal_comfort_right_firmness": {
   "card_section": "firmness"
  },
+ "number:power_bob_motion_sensor_timer": {
+  "card_section": "lighting"
+ },
  "number:relax_motion_light_time": {
   "card_section": "utility"
  },
@@ -6572,6 +6581,9 @@
  "sensor:galaxy_status": {
   "card_section": "hidden"
  },
+ "sensor:garvee_alarms": {
+  "card_section": "hidden"
+ },
  "sensor:ghostbed_alarms": {
   "card_section": "utility"
  },
@@ -6627,6 +6639,16 @@
  },
  "sensor:jalon_massage_timer_bucket": {
   "card_section": "hidden"
+ },
+ "sensor:jd_jingzao_foot_massage_level": {
+  "card_section": "massage"
+ },
+ "sensor:jd_jingzao_head_massage_level": {
+  "card_section": "massage"
+ },
+ "sensor:jd_jingzao_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
  },
  "sensor:jerome_adjustable_base_clock": {
   "card_section": "hidden"
@@ -6905,6 +6927,12 @@
  },
  "sensor:personal_comfort_adjustment": {
   "card_section": "firmness"
+ },
+ "sensor:power_bob_alarm": {
+  "card_section": "hidden"
+ },
+ "sensor:power_bob_alarm_strength": {
+  "card_section": "hidden"
  },
  "sensor:powersbedding_alarm": {
   "card_section": "utility"
