@@ -126,6 +126,15 @@ APP_LAYOUT_AXES: Final[dict[Layout, tuple[Axis, ...]]] = {
 BILATERAL_LAYOUTS: Final[frozenset[Layout]] = frozenset(
     {"standard_4_bilateral", "split_after_bilateral"}
 )
+
+
+def motor_count(layout: str) -> int:
+    """Count physical motors, excluding combined selectors."""
+    if layout.startswith("standard_4"):
+        return 4
+    return 2 if layout == "standard_2" else 3
+
+
 # Dream Motion HD has neither bilateral layout.
 _DREAMHD_LAYOUT_AXES: Final[dict[Layout, tuple[Axis, ...]]] = {
     layout: axes for layout, axes in APP_LAYOUT_AXES.items() if layout not in BILATERAL_LAYOUTS
@@ -272,6 +281,8 @@ _DREAM_BOOTSTRAP: Final = _repeat_pairs(
 _LONG_DIRECTION_HOLD: Final = Hold(
     repeat_ms=100, releases=((50, codec.LONG_RELEASE), (150, codec.LONG_RELEASE))
 )
+BEYOSA_LIGHT_TIMEOUTS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800)
+BEYOSA_WAKE_CODES: Final[dict[str, int]] = {**codec.WAKE_CODES, "tv": 5, "memory_3": 9}
 DREAMASK: Final = JiecangProfile(
     key="dreamask",
     execution=STREAM_HOLD,
@@ -291,26 +302,49 @@ DREAMASK: Final = JiecangProfile(
 
 @dataclass(frozen=True, slots=True)
 class BeyosaProfile:
-    """Local controls for the standard two-motor Beyosa app layout."""
+    """Local controls for the owner-selected Beyosa app layout."""
 
     execution: ExecutionCapabilities
     receivers: Mapping[str, codec.Transport]
-    directions: dict[str, bytes]
+    layouts: Mapping[Layout, tuple[Axis, ...]]
     hold: Hold
-    flat: Schedule
+    bootstrap: Schedule
+    preset_release_ms: int
+    memory_save: Tap
+    massage_levels: tuple[int, ...]
+    name_rule: NameRule
+
+    def directions(self, layout: Layout) -> dict[str, bytes]:
+        return {
+            f"{axis}_{'up' if up else 'down'}": codec.motion(
+                axis, up, BILATERAL if layout == "standard_4_bilateral" else STANDARD
+            )
+            for axis in self.layouts[layout]
+            for up in (True, False)
+        }
+
+    def preset(self, name: Preset | Literal["tv"], layout: Layout) -> bytes:
+        if name == "tv":
+            return codec.frame(0x18, BILATERAL)
+        payload = BILATERAL if layout == "standard_4_bilateral" or name == "yoga" else STANDARD
+        return codec.preset(name, payload)
+
+    def memory(self, slot: int, *, save: bool = False) -> bytes:
+        if slot == 3:
+            return codec.frame(0x34 if save else 0x35, BILATERAL)
+        return codec.memory(slot, save=save, payload=BILATERAL)
 
 
 BEYOSA: Final = BeyosaProfile(
     execution=STREAM_HOLD,
     receivers={"g1": codec.TRANSPORTS["g1"], "g3": codec.TRANSPORTS["g3"]},
-    directions={
-        "back_up": codec.motion("back", True),
-        "back_down": codec.motion("back", False),
-        "legs_up": codec.motion("legs", True),
-        "legs_down": codec.motion("legs", False),
-    },
+    layouts={layout: axes for layout, axes in APP_LAYOUT_AXES.items() if layout != "split_after_bilateral"},
     hold=_LONG_DIRECTION_HOLD,
-    flat=((0, codec.preset("flat")), (800, codec.LONG_RELEASE)),
+    bootstrap=_DREAM_BOOTSTRAP,
+    preset_release_ms=800,
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    massage_levels=(0, 2, 3, 4),
+    name_rule=_DREAM_NAME,
 )
 
 
