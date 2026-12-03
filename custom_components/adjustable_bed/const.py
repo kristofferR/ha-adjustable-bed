@@ -479,6 +479,7 @@ BED_TYPE_EMONS: Final = "emons"
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
+BED_TYPE_AXIS: Final = "axis"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
@@ -1007,6 +1008,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,
     BED_TYPE_SLEEP_ASSISTANT,
+    BED_TYPE_AXIS,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
     BED_TYPE_TSI_RFP,

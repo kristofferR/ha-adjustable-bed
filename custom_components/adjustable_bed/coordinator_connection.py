@@ -50,6 +50,7 @@ from .bluetooth_transport import (
     client_source,
     client_uses_esphome_proxy,
     is_esphome_proxy_path,
+    require_fresh_proxy_device,
     require_fresh_proxy_reconnect,
 )
 from .bond_verification import BondVerificationStatus
@@ -61,6 +62,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AXIS,
     BED_TYPE_BEYOSA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_A118,
@@ -103,6 +105,7 @@ from .const import (
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
+    CONF_BLE_DEVICE_NAME,
     CONF_MALOUF_APP_PROFILE,
     CONF_PAIRLINK_ROLE,
     CONF_VIBRADORM_APP_PROFILE,
@@ -774,6 +777,14 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("hilding_anders_receiver")
         if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("duroflex_address")
+        if self._bed_type == BED_TYPE_AXIS:
+            await async_import_modules(self.hass, "beds.keeson.axis")
+            from .beds.keeson.axis import require_transport
+
+            require_transport(
+                self.hass, client, self.address, self.entry.data.get(CONF_BLE_DEVICE_NAME),
+                allow_unknown_name=True,
+            )
         if self._bed_type == BED_TYPE_TSI_RFP and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("tsi_rfp_receiver")
         strict_iflex = self._bed_type in STRICT_IFLEX_RECEIVER_TYPES
@@ -789,7 +800,8 @@ class CoordinatorConnectionMixin:
             )
         source = client_source(client)
         check_cache_features = self._is_dr_oz_profile() or self._bed_type in (
-            BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
+            BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA,
+            BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
             BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -813,6 +825,9 @@ class CoordinatorConnectionMixin:
                 client, path, require_device_clear=True,
             ):
                 raise ConnectionError("Could not refresh the Bluetooth proxy's GATT services")
+        if self._bed_type == BED_TYPE_AXIS:
+            device = require_fresh_proxy_device(self.hass, self.address, source)
+            ble_device_callback = None
         # The first link never becomes ready. While connecting, its disconnect
         # callback cannot end command leases or start an automatic reconnect.
         await client.disconnect()
@@ -861,6 +876,8 @@ class CoordinatorConnectionMixin:
             or not client_uses_esphome_proxy(refreshed)
         ):
             raise ConnectionError("Bluetooth proxy changed during service verification")
+        if self._bed_type == BED_TYPE_AXIS and refreshed.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("axis_device_id_mismatch")
         if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and refreshed.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("ortho_titan_10_address")
         if power_bob_route is not None:
@@ -1451,6 +1468,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_ADJUSTABLE_BED_A136,
                         BED_TYPE_AMINACH_CONTROL,
                         BED_TYPE_ATLAS_LIFT,
+                        BED_TYPE_AXIS,
                         BED_TYPE_SHUS,
                         *VERIFIED_A8RM_APPS,
                         BED_TYPE_BEYOSA,
@@ -1615,7 +1633,8 @@ class CoordinatorConnectionMixin:
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif dr_oz or self._bed_type in (
-                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
+                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS,
+                            BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,

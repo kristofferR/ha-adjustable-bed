@@ -710,6 +710,13 @@
  "button:avek_release": {
   "card_section": "hidden"
  },
+ "button:axis_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
+ "button:axis_snore": {
+  "card_section": "utility"
+ },
  "button:back_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -6058,6 +6065,10 @@
  },
  "sensor:ar_headboard_status": {
   "card_section": "lighting"
+ },
+ "sensor:axis_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
  },
  "sensor:back_angle": {
   "card_section": "motors",

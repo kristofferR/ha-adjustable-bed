@@ -2206,6 +2206,11 @@ def default_scenario(bed_type: str) -> Scenario:
         )
     if bed_type == "sealy_posturematic":
         data.update({const.CONF_PRODUCT_TYPE: "0", const.CONF_BED_TYPE: "sealy_posturematic"})
+    if bed_type == const.BED_TYPE_AXIS:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
+            entry_data={const.CONF_BLE_DEVICE_NAME: "", const.CONF_PRODUCT_TYPE: "mancini"},
+        )
     if bed_type == const.BED_TYPE_SLEEP_ASSIST_PRO:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
@@ -3400,6 +3405,19 @@ def build_scenarios() -> list[Scenario]:
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
     scenarios.extend(
+        dataclasses.replace(
+            default_scenario(const.BED_TYPE_AXIS),
+            id=f"axis:{model}",
+            entry_data={const.CONF_BLE_DEVICE_NAME: "", CONF_PRODUCT_TYPE: model},
+        )
+        for model in ("rio_5", "rio_6")
+    )
+    scenarios.append(dataclasses.replace(
+        default_scenario(const.BED_TYPE_AXIS),
+        id="axis:ergo_dock", layout_id="axis:ergo_dock",
+        factory_kwargs={"device_name": "Ergo_dock"},
+    ))
+    scenarios.extend(
         Scenario(
             id=f"dr_oz:{route}", bed_type=BED_TYPE_MALOUF_APP,
             entry_data={
@@ -3857,6 +3875,17 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         {**_base_entry_data(), **scenario.entry_data},
     )
     coordinator.client = client
+    if scenario.bed_type == "axis":
+        from bleak.backends.device import BLEDevice
+
+        from custom_components.adjustable_bed.profiles.axis import selected
+
+        client._connected_device = BLEDevice(
+            client.address, scenario.factory_kwargs.get("device_name"), {}
+        )
+        model = selected(coordinator.entry.data)
+        coordinator.motor_pulse_delay_ms = model.repeat_ms
+        coordinator.motor_count = len(model.motors)
     if scenario.bed_type == "shus":
         coordinator.command_scheduler = SimpleNamespace(
             token=object(), stop_epoch=0, has_pending=False, active=None, has_pending_stop=False
@@ -3913,7 +3942,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             coordinator.controller_state.update((update.key, update.value) for update in updates)
 
         coordinator.handle_controller_state_updates = receive
-    if scenario.bed_type in {"askona", "ar_connect"}:
+    if scenario.bed_type in {"askona", "ar_connect", "axis"}:
         # Askona's native light uses typed feedback; leave parent captures alone.
         from custom_components.adjustable_bed.controller_state import ControllerState
 
@@ -4295,6 +4324,10 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                     ))
                 await controller.async_on_connect(session)
             return
+        if controller._coordinator.bed_type == "axis":
+            await controller.start_notify()
+            await controller.async_refresh_diagnostics()
+            return
         if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion", "aminach_control"}:
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
@@ -4440,6 +4473,10 @@ async def _capture(
                         for target, callback in controller.client._subscribers:
                             if target.uuid == TRANSPORTS["routine"][1]:
                                 callback(target, bytearray.fromhex(row["input_hex"]))
+            if scenario.bed_type == "axis" and command.name in {"lights_on", "lights_off"}:
+                packet = bytes(12) + bytes((int(command.name == "lights_off"),))
+                for target, callback in controller.client._subscribers:
+                    callback(target, bytearray(packet))
             if scenario.bed_type == "konfurt":
                 # Source-derived status16 admits the app's report-backed toggles.
                 # A new report is supplied for each independent action.
