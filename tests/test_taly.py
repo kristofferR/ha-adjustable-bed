@@ -668,6 +668,42 @@ async def test_massage_timer_updates_running_state(hass, taly_action_device, cho
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize("report", [None, "features", "timer"])
+async def test_massage_power_preserves_newer_receiver_state(hass, taly_action_device, report):
+    client, scope, call = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    features = bytearray(RX["features"])
+    features[12] = 0
+    emit(client, features)
+    assert coordinator.controller_state.get(MASSAGE_ACTIVE) is False
+    start = wire.bed_move(scope, 0x1C, 1)
+
+    async def reply(_uuid, data, **_kwargs):
+        if data == start:
+            if report == "features":
+                emit(client, features)
+            elif report == "timer":
+                emit(client, wire.bed_move(scope, 0x1C, 0))
+
+    client.write_gatt_char.side_effect = reply
+    await call("taly_bed_comfort", "massage_power", enabled=True)
+    assert frames(client) == [start]
+    running = report is None
+    assert coordinator.controller_state.get(MASSAGE_ACTIVE) is running
+    emit(client, scope + bytes.fromhex("01001C14020007020000000000000000"))
+    assert coordinator.controller_state.get(MASSAGE_ACTIVE) is running
+
+    toggle = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{ADDRESS}_massage_all_toggle")
+    assert toggle is not None
+    client.write_gatt_char.side_effect = None
+    with virtual_clock():
+        await hass.services.async_call("button", "press", {"entity_id": toggle}, blocking=True)
+    assert frames(client) == [start, wire.bed_move(scope, 0x1C, int(not running))]
+    assert coordinator.controller_state.get(MASSAGE_ACTIVE) is (not running)
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
 @pytest.mark.parametrize("report", [None, "power", "timer"])
 async def test_light_timer_off_clears_power_but_preserves_newer_reports(
     hass, taly_action_device, report

@@ -1036,10 +1036,25 @@ class TalyController(TalyTransport):
         async with self.transaction() as link:
             state = await self._require_live_massage(link, target)
             on = not state.massage_running if on is None else on
-            with self.sent_state(MASSAGE_ACTIVE(on)) if not side else self.sent_state():
-                await self.send_target(link, target, wire.bed_move(target.scope, 0x1C, int(on)))
-            if not self._coordinator.cancel_command.is_set():
-                state.massage_running = on
+            cancel = self._coordinator.cancel_command
+            reports = state.massage_power_reports
+            applied = False
+            updates = () if side else (MASSAGE_ACTIVE(on),)
+
+            def record_admission() -> None:
+                nonlocal reports
+                reports = state.massage_power_reports
+
+            with self.sent_state(*updates, is_current=lambda: applied):
+                await self.send_target(
+                    link, target, wire.bed_move(target.scope, 0x1C, int(on)),
+                    on_admit=record_admission,
+                )
+                self.live(link)
+                self.check_target(target)
+                if not cancel.is_set() and state.massage_power_reports == reports:
+                    state.massage_running = on
+                    applied = True
 
     async def massage_toggle(self) -> None:
         self._check_bed_frame()
