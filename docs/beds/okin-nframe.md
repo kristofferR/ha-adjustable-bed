@@ -7823,13 +7823,17 @@ and scope of the receiver's accessory effects still need hardware confirmation.
 |---|---|
 | CSS request | `01 02` |
 | Hold refresh | Immediate, then every 90 ms |
-| Release | Immediate neutral, then 10 neutral attempts at 90 ms intervals |
+| Held release | Immediate neutral followed by 10 scheduled repeats. The first follows as soon as the initial write completes. The repeats are nominally 90 ms apart. |
 <!-- /generated -->
 
 #### Timing
 
 Taps and timed moves are bounded. Home Assistant sends one request at a time,
 paces repeats from submission, and releases the bitmap on the original link.
+The Android app attempts neutral on final release and leaves its hold timer
+running. The time to its first neutral repeat depends on where release falls
+in the timer's cycle. Home Assistant uses the release schedule above for both
+frame formats.
 The all-down command is a held direction.
 
 #### Notifications

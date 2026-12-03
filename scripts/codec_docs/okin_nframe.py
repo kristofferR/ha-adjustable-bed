@@ -1212,8 +1212,9 @@ def render_vispring() -> str:
         _table(("Operation", "Timing or payload"), [
             ("CSS request", _hex(profile.CSS_REQUEST)),
             ("Hold refresh", f"Immediate, then every {profile.REFRESH_MS} ms"),
-            ("Release", f"Immediate neutral, then {profile.RELEASE_TICKS} neutral attempts at "
-                        f"{profile.REFRESH_MS} ms intervals"),
+            ("Held release", f"Immediate neutral followed by {profile.RELEASE_TICKS} scheduled repeats. "
+                             "The first follows as soon as the initial write completes. "
+                             f"The repeats are nominally {profile.REFRESH_MS} ms apart."),
         ]),
     )
 
