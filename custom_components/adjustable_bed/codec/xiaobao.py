@@ -1,5 +1,6 @@
-"""Ordinary XiaoBao position, recall and STOP frames."""
+"""Ordinary XiaoBao position, recall, STOP and clock frames."""
 
+from collections.abc import Sequence
 from typing import Final
 
 _PREFIX: Final = b"\xaa\x00\x00\x01"
@@ -14,3 +15,10 @@ def position(word: int) -> bytes:
 def recall(slot: int) -> bytes:
     """Encode a recall selector supplied by the app profile."""
     return _PREFIX + bytes((3, 1, slot))
+
+
+def clock(fields: Sequence[int]) -> bytes:
+    """Encode the local date, time and GMT offset supplied by the profile."""
+    if len(fields) != 8:
+        raise ValueError("The XiaoBao clock frame carries eight date and time bytes")
+    return b"\xaa\x00\x00\x03\x01\x08" + bytes(fields)

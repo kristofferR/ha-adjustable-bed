@@ -157,6 +157,8 @@ async def _run(
                 step = result["step_id"]
                 fields = _fields(result["data_schema"])
                 answers = _answers(result, attempt)
+                if const.CONF_BEYOSA_CONFIRMED_ADDRESS in answers:
+                    answers[const.CONF_BEYOSA_CONFIRMED_ADDRESS] = ADDRESS
                 errors = result.get("errors") or {}
                 if step == "finish_settings":
                     shown = {m.schema for m in fields}

@@ -6,6 +6,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from homeassistant.components import bluetooth
+from homeassistant.util import dt as dt_util
 
 from ..bluetooth_freshness import (
     MAX_ADVERTISEMENT_AGE_SECONDS,
@@ -16,14 +17,22 @@ from ..codec.okin_nframe import frame40
 from ..errors import BedNotConnectedError, invalid
 from ..execution import STREAM_HOLD, ExecutionCapabilities
 from ..profiles import easy_rest as app
-from .entity_specs import ControllerMotorHoldSpec, MotorCommandCallable, MotorControlSpec
+from .entity_specs import (
+    ControllerButtonSpec,
+    ControllerMotorHoldSpec,
+    MotorCommandCallable,
+    MotorControlSpec,
+)
 from .okin_uart import Link, PeriodicOkinUartController
 from .uart_roles import gatt_roles
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from bleak import BleakClient
     from homeassistant.core import HomeAssistant
 
+    from ..coordinator import AdjustableBedCoordinator
     from .base import BedController
     from .lifecycle import ControllerSession
 
@@ -80,6 +89,10 @@ class EasyRestController(PeriodicOkinUartController):
     respect_lease_deadline = True
     _link_generation: int | None = None
 
+    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+        super().__init__(coordinator)
+        self._status: dict[str, object] = {}
+
     async def async_discover_capabilities(self) -> None:
         self.on_disconnect()
         client = self.client
@@ -94,7 +107,44 @@ class EasyRestController(PeriodicOkinUartController):
 
     def on_disconnect(self) -> None:
         self._link_generation = None
+        self._status = {}
         super().on_disconnect()
+
+    def _new_notification_receiver(self) -> Callable[[bytes], None]:
+        status = self._status
+
+        def receive(data: bytes) -> None:
+            status.update(app.status_fields(data))
+
+        return receive
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        return dict(self._status)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return (ControllerButtonSpec(
+            "easy_rest_status_refresh", "Refresh bed status",
+            lambda ctrl: ctrl.async_refresh_diagnostics(), "mdi:refresh",
+            cancel_movement=False, combine_sides=False, diagnostic=True, inspection=True,
+        ),)
+
+    async def async_refresh_diagnostics(self) -> None:
+        link, cancel = self._live(), self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        for query in app.STATUS_QUERIES:
+            await asyncio.sleep(self._tick_delay(loop.time()))
+            await self._write(link, query, cancel)
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    async def sync_clock(self) -> None:
+        link, cancel = self._live(), self._coordinator.cancel_command
+        await asyncio.sleep(self._tick_delay(asyncio.get_running_loop().time()))
+        await self._write(link, app.clock_frame(dt_util.now()), cancel)
 
     def _is_current(self, link: Link) -> bool:
         return (
