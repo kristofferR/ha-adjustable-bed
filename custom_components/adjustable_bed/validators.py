@@ -61,6 +61,7 @@ from .const import (
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
+    BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_64BIT,
@@ -160,6 +161,7 @@ from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.movita import LAYOUTS as MOVITA_LAYOUTS
 from .profiles.mpe_v2 import MODEL_CHOICES as MPE_MODELS
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
+from .profiles.nordic_ergo import CHOICES as NORDIC_ERGO_CHOICES
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okin_gateway_apps import LAYOUT_CHOICES as OKIN_GATEWAY_LAYOUT_CHOICES
 from .profiles.okin_legacy_remotes import PROFILES as OKIN_LEGACY_REMOTE_PROFILES
@@ -243,6 +245,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "ormatek": {"okin15": "Bluetooth name starts with Okin", "okin24": "Bluetooth name starts with SmartBed"},
     "leva": dict(LEVA_RECEIVERS),
     BED_TYPE_LIKIMIO: LIKIMIO_CHOICES,
+    BED_TYPE_NORDIC_ERGO: NORDIC_ERGO_CHOICES,
     "linx": LINX_TRANSPORTS,
     "nerum": {"p1": "Receiver type P1 (one memory)", "p2": "Receiver type P2 (two memories, alarms)", "p3": "Receiver type P3 (two memories, alarms)"},
     **{app: legacy_choices(app) for app in LEGACY_APPS},
