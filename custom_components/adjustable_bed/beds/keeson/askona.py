@@ -83,7 +83,7 @@ class AskonaController(KeesonController):
 
     @property
     def supports_direct_position_control(self) -> bool:
-        return self.model != "180x200"
+        return self.profile.supports_custom_targets
 
     @property
     def supports_combined_position_control(self) -> bool:
@@ -277,14 +277,18 @@ class AskonaController(KeesonController):
     async def set_motor_position(self, motor: str, position: int) -> None:
         await self.set_motor_positions({motor: position})
 
-    async def set_motor_positions(self, positions: Mapping[str, int]) -> None:
+    def reported_target(self) -> tuple[int, int]:
+        """Return the last reported angles on the current connection."""
         if not self.supports_direct_position_control:
             raise invalid("askona_movement_unavailable")
         link = self._live()
         status = self._status
         if status is None or self._subscribed is not link:
             raise invalid("askona_feedback_required")
-        head, foot = status.head, status.foot
+        return status.head, status.foot
+
+    async def set_motor_positions(self, positions: Mapping[str, int]) -> None:
+        head, foot = self.reported_target()
         for motor, position in positions.items():
             if motor not in ("head", "back", "feet", "legs"):
                 raise invalid("askona_target_invalid")
