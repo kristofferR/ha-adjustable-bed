@@ -91,6 +91,7 @@ from .const import (
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
+    BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
@@ -403,7 +404,7 @@ from .profiles.saatva import LAYOUTS as SAATVA_LAYOUTS
 from .profiles.smart_base import BEDTECH as BEDTECH_A8RM
 from .profiles.smart_base import EASY_REST as EASY_REST_A8RM
 from .profiles.smart_base import TICK_MS as A8RM_TICK_MS
-from .validators import MLINE_PROTOCOL_LABELS, SMART_SLEEP_CONTROLS
+from .validators import MLINE_PROTOCOL_LABELS, SMART_SLEEP_CONTROLS, get_variants_for_bed_type
 
 if TYPE_CHECKING:
     from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
@@ -5205,6 +5206,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
         title=lambda _data: "Easy Rest app (ER-800)",
+    ),
+    BED_TYPE_HARLEQUIN: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 300,
+        },
+        questions=(Question(
+            CONF_PROTOCOL_VARIANT,
+            lambda _data: get_variants_for_bed_type(BED_TYPE_HARLEQUIN) or {},
+            REQUIRED,
+        ),),
     ),
     BED_TYPE_SLEEPTIME: SetupProfile(
         owns={

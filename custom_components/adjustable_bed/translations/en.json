@@ -15654,6 +15654,9 @@
     "easy_rest_hold_duration": {
       "message": "Choose a hold duration from 1 to 60000 milliseconds."
     },
+    "harlequin_receiver_mismatch": {
+      "message": "The Bluetooth device does not match the selected Harlequin receiver. Check the device and receiver model."
+    },
     "sleeptime_gatt": {
       "message": "The Bluetooth device lacks the write and status channels Sleeptime needs."
     },
