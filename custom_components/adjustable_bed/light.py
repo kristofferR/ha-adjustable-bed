@@ -599,6 +599,10 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             if self._light_level_max is not None and isinstance(brightness, int) and brightness > 0
             else None
         )
+        if ctrl.supports_rgb_turn_on is True:
+            await ctrl.lights_on_rgb(requested_rgb, level if requested_brightness is not None else None)
+            return self._shown_on
+
         # A brightness-only change on a lit light needs no colour write.
         brightness_only = (
             level is not None
