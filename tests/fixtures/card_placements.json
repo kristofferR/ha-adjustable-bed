@@ -5652,6 +5652,12 @@
  "select:light_timer": {
   "card_section": "lighting"
  },
+ "select:lp_comfort_massage_mode": {
+  "card_section": "massage"
+ },
+ "select:lp_comfort_wave_speed": {
+  "card_section": "massage"
+ },
  "select:luffabenzpro3_massage_type": {
   "card_section": "massage"
  },
@@ -7423,6 +7429,9 @@
   "card_section": "utility"
  },
  "switch:live_sleep_data": {
+  "card_section": "utility"
+ },
+ "switch:lp_comfort_control_lock": {
   "card_section": "utility"
  },
  "switch:luffabenzpro3_regular_sleep": {

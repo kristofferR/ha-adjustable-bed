@@ -508,6 +508,7 @@ CONF_FURNIMOVE_REMOTE: Final = "furnimove_remote"
 CONF_STAIRCASE_LAYOUT_CONFIRMED: Final = "rf_eco_staircase_confirmed"
 BED_TYPE_LEGGETT_LP_LEGACY: Final = "leggett_lp_legacy"
 BED_TYPE_LEGGETT_GEN2: Final = "leggett_gen2"  # Leggett Gen2 ASCII protocol
+BED_TYPE_LP_COMFORT: Final = "lp_comfort"
 BED_TYPE_LEGGETT_OKIN: Final = "leggett_okin"  # Leggett Okin binary protocol
 BED_TYPE_LEGGETT_WILINKE: Final = "leggett_wilinke"  # Leggett WiLinke 5-byte
 
@@ -1103,6 +1104,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_GEN2,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_WILINKE,
     # Brand-specific types
@@ -1339,6 +1341,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_OKIN_HANDLE,
         BED_TYPE_OKIN_ORE,
         BED_TYPE_LEGGETT_GEN2,
+        BED_TYPE_LP_COMFORT,
         BED_TYPE_LEGGETT_LP_LEGACY,
         BED_TYPE_LEGGETT_WILINKE,
         BED_TYPE_SOLACE,
@@ -3438,6 +3441,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # Leggett WiLinke: 110ms delay → 10 repeats = 1.1s total
     # Source: RICHMAT_MASTER_ANALYSIS.md - MLRM devices use 110ms timing
     BED_TYPE_LEGGETT_WILINKE: (10, 110),
+    BED_TYPE_LP_COMFORT: (4, 250),
     # Leggett Okin: the Prodigy CE app's single output thread writes the held
     # keycode every 100ms (OutputThread.runNormal, Thread.sleep(100L)), and
     # every one-shot burst in that app is 10 frames. Source: clean-room analysis

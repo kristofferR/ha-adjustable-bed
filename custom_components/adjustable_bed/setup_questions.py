@@ -122,6 +122,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
@@ -3841,6 +3842,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     f"{BED_TYPE_KEESON}:{KEESON_VARIANT_ERGOMOTION}": _asking(
         f"{BED_TYPE_KEESON}:{KEESON_VARIANT_ERGOMOTION}",
         questions=_angle_sensing(BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION),
+    ),
+    BED_TYPE_LP_COMFORT: _asking(
+        BED_TYPE_LP_COMFORT,
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 4,
+            CONF_MOTOR_PULSE_DELAY_MS: 250,
+        },
     ),
     # The legacy app's model code, protocol mode and confirmed characteristics.
     BED_TYPE_LEGGETT_LP_LEGACY: _asking(

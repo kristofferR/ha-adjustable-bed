@@ -1838,6 +1838,21 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == const.BED_TYPE_AMINACH_CONTROL:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach_control",
                         entry_data={const.CONF_MOTOR_COUNT: 1})
+    if bed_type == const.BED_TYPE_LP_COMFORT:
+        return Scenario(
+            id=bed_type,
+            bed_type=bed_type,
+            factory_kwargs={
+                "device_name": "Prodigy Smart Bed",
+                "manufacturer_data": {0x092D: bytes.fromhex("43501027")},
+            },
+            replies={
+                "write:4842454154": "48424541542041434b",
+                "write:474554205354415445": "000000000000a411223340000000",
+                "write:4d20": "4d2041434b",
+                "write:4c4f434b20": "4c4f434b2041434b",
+            },
+        )
     if bed_type == const.BED_TYPE_MOTECK_TBA5:
         from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
 
@@ -3913,8 +3928,8 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             coordinator.controller_state.update((update.key, update.value) for update in updates)
 
         coordinator.handle_controller_state_updates = receive
-    if scenario.bed_type in {"askona", "ar_connect"}:
-        # Askona's native light uses typed feedback; leave parent captures alone.
+    if scenario.bed_type in {"askona", "ar_connect", "lp_comfort"}:
+        # These profiles use typed feedback to admit independent actions.
         from custom_components.adjustable_bed.controller_state import ControllerState
 
         state = ControllerState()
@@ -4295,7 +4310,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                     ))
                 await controller.async_on_connect(session)
             return
-        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion", "aminach_control"}:
+        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "lp_comfort", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion", "aminach_control"}:
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=lambda: controller.start_notify(lambda *_: None),
@@ -4424,6 +4439,21 @@ async def _capture(
         for command in plan:
             if shus_feedback is not None:
                 shus_feedback.publish(controller.client)
+            if scenario.bed_type == "lp_comfort":
+                from custom_components.adjustable_bed.profiles.lp_comfort import STATE
+
+                # Replay a fresh .103 report for each independent action. Wave
+                # speed changes start in Wave with an active head and foot.
+                mode = "00" if command.name.startswith("select:massage_wave_speed=") else "22"
+                for target, callback in controller.client._subscribers:
+                    if target.uuid == STATE:
+                        callback(target, bytearray.fromhex(f"{mode}0080820000a411223340000000"))
+                if command.name.startswith("switch:control_lock="):
+                    locked = "80" if command.name.endswith("=on") else "00"
+                    controller.client._replies = {
+                        **scenario.replies,
+                        "write:474554205354415445": f"220080820000a41122334000{locked}00",
+                    }
             if scenario.bed_type == "sven":
                 # Independent cases start after an explicit user reconciliation.
                 # Off/pattern cases represent prior locally commanded active zones.
