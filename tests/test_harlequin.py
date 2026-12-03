@@ -1,6 +1,7 @@
 """Frozen Harlequin frames and original-link control boundaries."""
 
 import asyncio
+from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -14,6 +15,7 @@ from custom_components.adjustable_bed.adapter import AdapterSelectionResult
 from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
 from custom_components.adjustable_bed.beds.harlequin import HarlequinController, build_controller
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
+from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.command_scheduler import (
     _CURRENT_COMMAND_CONTEXT,
     CommandContext,
@@ -24,6 +26,7 @@ from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinato
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import harlequin
+from custom_components.adjustable_bed.services import async_register_services
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, answer_app
 from tests.test_controller_contract import _FactoryCoordinator
@@ -48,6 +51,120 @@ def _client(**kwargs):
 
     client.disconnect.side_effect = disconnect
     return client
+
+
+@pytest.mark.parametrize(
+    ("variant", "queries", "clock"),
+    [
+        ("okin24", ["00b0", "00c0"], "07041a0b0102062d09"),
+        ("xiaobao", ["2a000002810103", "2a000003810101"], "aa00000301081a0c0102062d09fb"),
+        ("xiaobao_single", ["2a000002810103", "2a000003810101"], "aa00000301081a0c0102062d09fb"),
+    ],
+)
+async def test_status_and_clock_use_frozen_frames_on_the_subscribed_link(variant, queries, clock):
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, harlequin.PROFILES[variant])
+    now = datetime(2026, 12, 1, 6, 45, 9, tzinfo=timezone(timedelta(hours=-5, minutes=-30)))
+
+    with patch("custom_components.adjustable_bed.beds.harlequin.dt_util.now", return_value=now):
+        await controller.async_discover_capabilities()
+        with pytest.raises(BedNotConnectedError):
+            await controller.sync_clock()
+        await controller.start_notify()
+        client.write_gatt_char.assert_not_awaited()
+        (refresh,) = controller.controller_button_specs
+        assert refresh.diagnostic
+        await refresh.press_fn(controller)
+        await controller.sync_clock()
+
+    writes = client.write_gatt_char.await_args_list
+    assert [call.args[1].hex() for call in writes] == [*queries, clock]
+    assert all(call.kwargs == {"response": False} for call in writes)
+
+
+def test_clock_keeps_sunday_as_day_seven_on_both_routes():
+    sunday = datetime(2026, 12, 6, 5, 4, 3, tzinfo=UTC)
+    assert OKIN.clock_frame(sunday).hex() == "07041a0b0607050403"
+    assert XIAOBAO.clock_frame(sunday).hex() == "aa00000301081a0c060705040300"
+
+
+@pytest.mark.parametrize("action", ["button", "clock"])
+@pytest.mark.parametrize("stop", [False, True])
+async def test_public_maintenance_queues_behind_the_hold_and_obeys_stop(hass, action, stop):
+    entry = MockConfigEntry(domain=const.DOMAIN, data={
+        CONF_ADDRESS: ADDRESS, CONF_NAME: "Harlequin", const.CONF_BED_TYPE: const.BED_TYPE_HARLEQUIN,
+        const.CONF_PROTOCOL_VARIANT: "okin24",
+    })
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    client = coordinator._client = _client()
+    controller = coordinator._controller = HarlequinController(coordinator, OKIN)
+    first = asyncio.Event()
+    allow_first = asyncio.Event()
+    frames = []
+
+    async def write(_, data, *, response):
+        frames.append(data.hex())
+        if not first.is_set():
+            first.set()
+            await allow_first.wait()
+
+    client.write_gatt_char.side_effect = write
+    targets = [(coordinator, const.SIDE_BOTH)]
+
+    async def maintenance():
+        if action == "clock":
+            await hass.services.async_call(
+                const.DOMAIN, "sync_clock", {"device_id": "selected"}, blocking=True,
+            )
+        else:
+            (spec,) = controller.controller_button_specs
+            entity = ControllerActionButton(coordinator, spec)
+            entity.hass = hass
+            await entity.async_press()
+
+    await async_register_services(hass)
+    try:
+        with (
+            virtual_clock(),
+            patch(
+                "custom_components.adjustable_bed.services._resolve_sided_targets",
+                return_value=(targets, []),
+            ),
+            patch(
+                "custom_components.adjustable_bed.beds.harlequin.dt_util.now",
+                return_value=datetime(2026, 12, 1, 6, 45, 9, tzinfo=UTC),
+            ),
+        ):
+            await controller.async_discover_capabilities()
+            await controller.start_notify()
+            coordinator._link_ready = True
+            hold = asyncio.create_task(hass.services.async_call(
+                const.DOMAIN, "hold_control",
+                {"device_id": "selected", "control": "head_up", "duration": 0.85},
+                blocking=True,
+            ))
+            await first.wait()
+            pending = asyncio.create_task(maintenance())
+            for _ in range(100):
+                if coordinator.command_scheduler.has_pending:
+                    break
+                await asyncio.sleep(0)
+            assert coordinator.command_scheduler.has_pending
+            stopping = coordinator.admit_stop_command() if stop else None
+            allow_first.set()
+            if stopping is not None:
+                await stopping
+            await asyncio.gather(hold, pending)
+    finally:
+        allow_first.set()
+        await close(coordinator)
+
+    movement = [OKIN.position(1).hex()] * (1 if stop else 3) + [OKIN.position(0).hex()]
+    after = ["00b0", "00c0"] if action == "button" else ["07041a0b0102062d09"]
+    assert frames == movement + ([OKIN.stop.hex()] if stop else after)
 
 
 def _raw_sighting(source, seen_at, selector, *, local_name="SmartBed"):
