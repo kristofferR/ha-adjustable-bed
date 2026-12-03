@@ -556,9 +556,7 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_KEESON, KEESON_VARIANT_ORE_ULTRAMATIC): SideProfile("ORE Ultramatic"),
     (BED_TYPE_KEESON, KEESON_VARIANT_LEVA_SLEEP): SideProfile("Leva Sleep"),
     (BED_TYPE_KEESON, KEESON_VARIANT_OKIN_COMFORT_BED): SideProfile("OKIN Comfort Bed"),
-    (BED_TYPE_KEESON, KEESON_VARIANT_SIALIY): SideProfile(
-        "SIALIY", frozenset({CONF_MOTOR_COUNT})
-    ),
+    (BED_TYPE_KEESON, KEESON_VARIANT_SIALIY): SideProfile("SIALIY"),
     (BED_TYPE_KEESON, KEESON_VARIANT_COMFORTFURNITURE): SideProfile("ComfortFurniture bedding"),
     (BED_TYPE_KEESON, KEESON_VARIANT_AMERICANSTAR): SideProfile("AMERICANSTAR"),
     (BED_TYPE_KEESON, KEESON_VARIANT_BEDSENSE_BASES): SideProfile("Bedsense Bases"),
