@@ -1,12 +1,14 @@
-"""The two owner-selected DewertOkin gateway app profiles."""
+"""Owner-selected DewertOkin gateway app profiles."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
-from ..const import BED_TYPE_RUMMEL_REMOTE, BED_TYPE_SWISSFLEX
+from ..const import BED_TYPE_BICOFLEX, BED_TYPE_RUMMEL_REMOTE, BED_TYPE_SWISSFLEX
 
 WRITE_UUID: Final = "62741525-52f9-8864-b1ab-3b3a8d65950b"
 FEEDBACK_UUID: Final = "62741625-52f9-8864-b1ab-3b3a8d65950b"
+INFO_SERVICE: Final = "0000180a-0000-1000-8000-00805f9b34fb"
+CCCD: Final = "00002902-0000-1000-8000-00805f9b34fb"
 REFRESH_MS: Final = 90
 RELEASE_TICKS: Final = 11
 ARM_MASK: Final = 0x00010000
@@ -94,7 +96,38 @@ RUMMEL_REMOTE: Final = GatewayApp(
     },
 )
 
-PROFILES: Final = {BED_TYPE_SWISSFLEX: SWISSFLEX, BED_TYPE_RUMMEL_REMOTE: RUMMEL_REMOTE}
+# BicoFlex 2.0 (202), de.dewertokin.BicoFlexRemote. Item numbers only
+# change row visibility. The live control service selects the wire format.
+BICOFLEX_SAVE: Final = 0x00010000
+BICOFLEX_POCKET_LIGHT: Final = 0x00020000
+_BICOFLEX_EXTENDED = Layout("Layout 1 (4M)", ("back", "legs", "head", "feet"), (0x55, 0xAA), 4)
+_BICOFLEX_BASIC = Layout("Layout 2 (2M)", ("back", "legs"), (0x55, 0xAA), 4)
+BICOFLEX: Final = GatewayApp(
+    name="BicoFlex (OKIN smart remote)",
+    layouts={
+        "layout1": _BICOFLEX_EXTENDED,
+        "layout2": _BICOFLEX_BASIC,
+        **{
+            item: replace(layout, label=f"{layout.label} {item}")
+            for item, layout in (
+                ("88773", _BICOFLEX_BASIC), ("65433", _BICOFLEX_BASIC),
+                ("88807", _BICOFLEX_EXTENDED), ("62211", _BICOFLEX_EXTENDED),
+                ("88810", _BICOFLEX_EXTENDED), ("63360", _BICOFLEX_EXTENDED),
+            )
+        },
+    },
+    motion_keys={"back": (0x01, 0x02), "legs": (0x04, 0x08), "head": (0x10, 0x20), "feet": (0x40, 0x80)},
+    memory_keys=(0x1000, 0x2000, 0x4000, 0x8000),
+    icon_keys={},
+    shortcut_no_release=None,
+    feedback={},
+)
+
+PROFILES: Final = {
+    BED_TYPE_SWISSFLEX: SWISSFLEX,
+    BED_TYPE_RUMMEL_REMOTE: RUMMEL_REMOTE,
+    BED_TYPE_BICOFLEX: BICOFLEX,
+}
 LAYOUT_CHOICES: Final = {
     bed_type: {key: layout.label for key, layout in app.layouts.items()}
     for bed_type, app in PROFILES.items()
