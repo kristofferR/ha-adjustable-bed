@@ -590,7 +590,9 @@ class AdjustableBedControllerNumber(AdjustableBedEntity, NumberEntity):
                 raise invalid("option_unavailable")
             await live.set_fn(ctrl, value)
 
-        await self._coordinator.async_execute_controller_command(set_value)
+        await self._coordinator.async_execute_controller_command(
+            set_value, cancel_running=self._spec.cancel_running
+        )
 
 
 def _position_number_specs(

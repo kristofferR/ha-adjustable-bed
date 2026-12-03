@@ -1,0 +1,840 @@
+[
+  {
+    "id": "V001",
+    "protocol": "P1",
+    "action": "Head up",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 36
+    },
+    "expected_bytes": "24"
+  },
+  {
+    "id": "V002",
+    "protocol": "P2",
+    "action": "Head up",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 36
+    },
+    "expected_bytes": "6e 01 00 24 93"
+  },
+  {
+    "id": "V003",
+    "protocol": "P1",
+    "action": "Head down",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 37
+    },
+    "expected_bytes": "25"
+  },
+  {
+    "id": "V004",
+    "protocol": "P2",
+    "action": "Head down",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 37
+    },
+    "expected_bytes": "6e 01 00 25 94"
+  },
+  {
+    "id": "V005",
+    "protocol": "P1",
+    "action": "Foot up",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 38
+    },
+    "expected_bytes": "26"
+  },
+  {
+    "id": "V006",
+    "protocol": "P2",
+    "action": "Foot up",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 38
+    },
+    "expected_bytes": "6e 01 00 26 95"
+  },
+  {
+    "id": "V007",
+    "protocol": "P1",
+    "action": "Foot down",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 39
+    },
+    "expected_bytes": "27"
+  },
+  {
+    "id": "V008",
+    "protocol": "P2",
+    "action": "Foot down",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 39
+    },
+    "expected_bytes": "6e 01 00 27 96"
+  },
+  {
+    "id": "V009",
+    "protocol": "P1",
+    "action": "Head and foot up",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 41
+    },
+    "expected_bytes": "29"
+  },
+  {
+    "id": "V010",
+    "protocol": "P2",
+    "action": "Head and foot up",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 41
+    },
+    "expected_bytes": "6e 01 00 29 98"
+  },
+  {
+    "id": "V011",
+    "protocol": "P1",
+    "action": "Head and foot down",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 42
+    },
+    "expected_bytes": "2a"
+  },
+  {
+    "id": "V012",
+    "protocol": "P2",
+    "action": "Head and foot down",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 42
+    },
+    "expected_bytes": "6e 01 00 2a 99"
+  },
+  {
+    "id": "V013",
+    "protocol": "P1",
+    "action": "STOP",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 110
+    },
+    "expected_bytes": "6e"
+  },
+  {
+    "id": "V014",
+    "protocol": "P2",
+    "action": "STOP",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 110
+    },
+    "expected_bytes": "6e 01 00 6e dd"
+  },
+  {
+    "id": "V015",
+    "protocol": "P1",
+    "action": "Flat",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 49
+    },
+    "expected_bytes": "31"
+  },
+  {
+    "id": "V016",
+    "protocol": "P2",
+    "action": "Flat",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 49
+    },
+    "expected_bytes": "6e 01 00 31 a0"
+  },
+  {
+    "id": "V017",
+    "protocol": "P1",
+    "action": "Underbed light toggle",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 60
+    },
+    "expected_bytes": "3c"
+  },
+  {
+    "id": "V018",
+    "protocol": "P2",
+    "action": "Underbed light toggle",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 60
+    },
+    "expected_bytes": "6e 01 00 3c ab"
+  },
+  {
+    "id": "V019",
+    "protocol": "P1",
+    "action": "Head massage intensity increment",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 76
+    },
+    "expected_bytes": "4c"
+  },
+  {
+    "id": "V020",
+    "protocol": "P2",
+    "action": "Head massage intensity increment",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 76
+    },
+    "expected_bytes": "6e 01 00 4c bb"
+  },
+  {
+    "id": "V021",
+    "protocol": "P1",
+    "action": "Foot massage intensity increment",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 78
+    },
+    "expected_bytes": "4e"
+  },
+  {
+    "id": "V022",
+    "protocol": "P2",
+    "action": "Foot massage intensity increment",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 78
+    },
+    "expected_bytes": "6e 01 00 4e bd"
+  },
+  {
+    "id": "V023",
+    "protocol": "P1",
+    "action": "Massage mode cycle",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 72
+    },
+    "expected_bytes": "48"
+  },
+  {
+    "id": "V024",
+    "protocol": "P2",
+    "action": "Massage mode cycle",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 72
+    },
+    "expected_bytes": "6e 01 00 48 b7"
+  },
+  {
+    "id": "V025",
+    "protocol": "P1",
+    "action": "Massage all off",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 94
+    },
+    "expected_bytes": "5e"
+  },
+  {
+    "id": "V026",
+    "protocol": "P2",
+    "action": "Massage all off",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 94
+    },
+    "expected_bytes": "6e 01 00 5e cd"
+  },
+  {
+    "id": "V027",
+    "protocol": "P1",
+    "action": "Massage 10-minute timer",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 95
+    },
+    "expected_bytes": "5f"
+  },
+  {
+    "id": "V028",
+    "protocol": "P2",
+    "action": "Massage 10-minute timer",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 95
+    },
+    "expected_bytes": "6e 01 00 5f ce"
+  },
+  {
+    "id": "V029",
+    "protocol": "P1",
+    "action": "Massage 20-minute timer",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 99
+    },
+    "expected_bytes": "63"
+  },
+  {
+    "id": "V030",
+    "protocol": "P2",
+    "action": "Massage 20-minute timer",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 99
+    },
+    "expected_bytes": "6e 01 00 63 d2"
+  },
+  {
+    "id": "V031",
+    "protocol": "P1",
+    "action": "Massage 30-minute timer",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 97
+    },
+    "expected_bytes": "61"
+  },
+  {
+    "id": "V032",
+    "protocol": "P2",
+    "action": "Massage 30-minute timer",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 97
+    },
+    "expected_bytes": "6e 01 00 61 d0"
+  },
+  {
+    "id": "V033",
+    "protocol": "P1",
+    "action": "Recall Anti Snore",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 70
+    },
+    "expected_bytes": "46"
+  },
+  {
+    "id": "V034",
+    "protocol": "P2",
+    "action": "Recall Anti Snore",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 70
+    },
+    "expected_bytes": "6e 01 00 46 b5"
+  },
+  {
+    "id": "V035",
+    "protocol": "P1",
+    "action": "Save Anti Snore",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 105
+    },
+    "expected_bytes": "69"
+  },
+  {
+    "id": "V036",
+    "protocol": "P2",
+    "action": "Save Anti Snore",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 105
+    },
+    "expected_bytes": "6e 01 00 69 d8"
+  },
+  {
+    "id": "V037",
+    "protocol": "P1",
+    "action": "Recall Zero Gravity",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 69
+    },
+    "expected_bytes": "45"
+  },
+  {
+    "id": "V038",
+    "protocol": "P2",
+    "action": "Recall Zero Gravity",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 69
+    },
+    "expected_bytes": "6e 01 00 45 b4"
+  },
+  {
+    "id": "V039",
+    "protocol": "P1",
+    "action": "Save Zero Gravity",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 102
+    },
+    "expected_bytes": "66"
+  },
+  {
+    "id": "V040",
+    "protocol": "P2",
+    "action": "Save Zero Gravity",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 102
+    },
+    "expected_bytes": "6e 01 00 66 d5"
+  },
+  {
+    "id": "V041",
+    "protocol": "P1",
+    "action": "Recall Lounge",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 89
+    },
+    "expected_bytes": "59"
+  },
+  {
+    "id": "V042",
+    "protocol": "P2",
+    "action": "Recall Lounge",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 89
+    },
+    "expected_bytes": "6e 01 00 59 c8"
+  },
+  {
+    "id": "V043",
+    "protocol": "P1",
+    "action": "Save Lounge",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 101
+    },
+    "expected_bytes": "65"
+  },
+  {
+    "id": "V044",
+    "protocol": "P2",
+    "action": "Save Lounge",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 101
+    },
+    "expected_bytes": "6e 01 00 65 d4"
+  },
+  {
+    "id": "V045",
+    "protocol": "P1",
+    "action": "Recall TV",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 88
+    },
+    "expected_bytes": "58"
+  },
+  {
+    "id": "V046",
+    "protocol": "P2",
+    "action": "Recall TV",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 88
+    },
+    "expected_bytes": "6e 01 00 58 c7"
+  },
+  {
+    "id": "V047",
+    "protocol": "P1",
+    "action": "Save TV",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 100
+    },
+    "expected_bytes": "64"
+  },
+  {
+    "id": "V048",
+    "protocol": "P2",
+    "action": "Save TV",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 100
+    },
+    "expected_bytes": "6e 01 00 64 d3"
+  },
+  {
+    "id": "V049",
+    "protocol": "P1",
+    "action": "Recall M",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 46
+    },
+    "expected_bytes": "2e"
+  },
+  {
+    "id": "V050",
+    "protocol": "P2",
+    "action": "Recall M",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 46
+    },
+    "expected_bytes": "6e 01 00 2e 9d"
+  },
+  {
+    "id": "V051",
+    "protocol": "P1",
+    "action": "Save M",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 43
+    },
+    "expected_bytes": "2b"
+  },
+  {
+    "id": "V052",
+    "protocol": "P2",
+    "action": "Save M",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P2",
+      "opcode": 43
+    },
+    "expected_bytes": "6e 01 00 2b 9a"
+  },
+  {
+    "id": "V053",
+    "protocol": "P1",
+    "action": "Discovery-completion initializer",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 0
+    },
+    "expected_bytes": "00"
+  },
+  {
+    "id": "V054",
+    "protocol": "P2",
+    "action": "Discovery-completion initializer",
+    "inputs": {
+      "kind": "direct",
+      "body": [
+        2,
+        1
+      ]
+    },
+    "expected_bytes": "6e 02 01 71"
+  },
+  {
+    "id": "V055",
+    "protocol": "P1",
+    "action": "Saved-bed clock capability probe",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 1
+    },
+    "expected_bytes": "01"
+  },
+  {
+    "id": "V056",
+    "protocol": "P2",
+    "action": "Saved-bed clock capability probe",
+    "inputs": {
+      "kind": "direct",
+      "body": [
+        8,
+        1
+      ]
+    },
+    "expected_bytes": "6e 08 01 77"
+  },
+  {
+    "id": "V057",
+    "protocol": "P1",
+    "action": "Saved-bed light capability probe",
+    "inputs": {
+      "kind": "opcode",
+      "route": "P1",
+      "opcode": 1
+    },
+    "expected_bytes": "01"
+  },
+  {
+    "id": "V058",
+    "protocol": "P2",
+    "action": "Saved-bed light capability probe",
+    "inputs": {
+      "kind": "direct",
+      "body": [
+        10,
+        0
+      ]
+    },
+    "expected_bytes": "6e 0a 00 78"
+  },
+  {
+    "id": "V059",
+    "protocol": "P1",
+    "action": "Clock sync, epoch and zone",
+    "inputs": {
+      "kind": "clock_epoch",
+      "epoch_seconds": 1737075661,
+      "tz_hours": -2
+    },
+    "expected_bytes": "6e 20 0c 08 02 01 67 89 ab cd fe 0b"
+  },
+  {
+    "id": "V060",
+    "protocol": "P2",
+    "action": "Clock sync, epoch and zone",
+    "inputs": {
+      "kind": "clock_epoch",
+      "epoch_seconds": 1737075661,
+      "tz_hours": -2
+    },
+    "expected_bytes": "6e 20 0c 08 02 01 67 89 ab cd fe 0b"
+  },
+  {
+    "id": "V061",
+    "protocol": "P1",
+    "action": "Clock sync, local calendar",
+    "inputs": {
+      "kind": "clock_calendar",
+      "parts": [
+        2026,
+        12,
+        2,
+        6,
+        7,
+        8
+      ]
+    },
+    "expected_bytes": "6e 20 0d 08 03 01 38 0c 02 06 07 08 02"
+  },
+  {
+    "id": "V062",
+    "protocol": "P2",
+    "action": "Clock sync, local calendar",
+    "inputs": {
+      "kind": "clock_calendar",
+      "parts": [
+        2026,
+        12,
+        2,
+        6,
+        7,
+        8
+      ]
+    },
+    "expected_bytes": "6e 20 0d 08 03 01 38 0c 02 06 07 08 02"
+  },
+  {
+    "id": "V063",
+    "protocol": "P1",
+    "action": "Alarm save low",
+    "inputs": {
+      "kind": "alarm_low",
+      "minutes": 300
+    },
+    "expected_bytes": "6e 05 2c 00 9f"
+  },
+  {
+    "id": "V064",
+    "protocol": "P2",
+    "action": "Alarm save low",
+    "inputs": {
+      "kind": "alarm_low",
+      "minutes": 300
+    },
+    "expected_bytes": "6e 05 2c 00 9f"
+  },
+  {
+    "id": "V065",
+    "protocol": "P1",
+    "action": "Alarm save high",
+    "inputs": {
+      "kind": "alarm_high",
+      "minutes": 300,
+      "mode": 46
+    },
+    "expected_bytes": "6e 06 01 2e a3"
+  },
+  {
+    "id": "V066",
+    "protocol": "P2",
+    "action": "Alarm save high",
+    "inputs": {
+      "kind": "alarm_high",
+      "minutes": 300,
+      "mode": 46
+    },
+    "expected_bytes": "6e 06 01 2e a3"
+  },
+  {
+    "id": "V067",
+    "protocol": "P1",
+    "action": "Alarm cancel low",
+    "inputs": {
+      "kind": "alarm_low",
+      "minutes": 0
+    },
+    "expected_bytes": "6e 05 00 00 73"
+  },
+  {
+    "id": "V068",
+    "protocol": "P2",
+    "action": "Alarm cancel low",
+    "inputs": {
+      "kind": "alarm_low",
+      "minutes": 0
+    },
+    "expected_bytes": "6e 05 00 00 73"
+  },
+  {
+    "id": "V069",
+    "protocol": "P1",
+    "action": "Alarm cancel high",
+    "inputs": {
+      "kind": "alarm_high",
+      "minutes": 0,
+      "mode": 0
+    },
+    "expected_bytes": "6e 06 00 00 74"
+  },
+  {
+    "id": "V070",
+    "protocol": "P2",
+    "action": "Alarm cancel high",
+    "inputs": {
+      "kind": "alarm_high",
+      "minutes": 0,
+      "mode": 0
+    },
+    "expected_bytes": "6e 06 00 00 74"
+  },
+  {
+    "id": "V071",
+    "protocol": "P1",
+    "action": "Receive clock capability",
+    "inputs": {
+      "kind": "receipt",
+      "event": "clock capability"
+    },
+    "expected_bytes": "6e 09 01 00 78"
+  },
+  {
+    "id": "V072",
+    "protocol": "P1",
+    "action": "Receive light capability",
+    "inputs": {
+      "kind": "receipt",
+      "event": "light capability"
+    },
+    "expected_bytes": "6e 0e 00 03 7f"
+  },
+  {
+    "id": "V073",
+    "protocol": "P1",
+    "action": "Receive alarm save ACK",
+    "inputs": {
+      "kind": "receipt",
+      "event": "alarm save ACK"
+    },
+    "expected_bytes": "6e 07 01 01 77"
+  },
+  {
+    "id": "V074",
+    "protocol": "P1",
+    "action": "Receive alarm cancel ACK",
+    "inputs": {
+      "kind": "receipt",
+      "event": "alarm cancel ACK"
+    },
+    "expected_bytes": "6e 07 01 02 78"
+  },
+  {
+    "id": "V075",
+    "protocol": "P1",
+    "action": "Join a fragmented 0x20 extended frame",
+    "inputs": {
+      "kind": "fragmented",
+      "chunks": [
+        "a5 7f 6e 20 0c",
+        "08 02 01 67",
+        "89 ab cd fe 0b"
+      ]
+    },
+    "expected_bytes": "6e 20 0c 08 02 01 67 89 ab cd fe 0b"
+  }
+]

@@ -2416,3 +2416,7 @@ def render_axisdrive_motion() -> str:
 
 
 BLOCKS.append((GUIDE, "axisdrive-motion", render_axisdrive_motion))
+
+from scripts.codec_docs import _nordic_ergo  # noqa: E402
+
+BLOCKS.append((GUIDE, "nordic-ergo", _nordic_ergo.render))
