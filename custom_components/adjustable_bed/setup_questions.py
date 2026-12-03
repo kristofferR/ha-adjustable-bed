@@ -72,6 +72,7 @@ from .const import (
     BED_TYPE_COSYWORLD,
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
@@ -123,6 +124,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
@@ -363,7 +365,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons, moteck_tba5, okin_gateway_apps, secret_motionbed
+from .profiles import dauphin, emons, moteck_tba5, okin_gateway_apps, secret_motionbed
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -933,6 +935,8 @@ def _beyosa_errors(data: Mapping[str, Any]) -> dict[str, str]:
         errors[CONF_BEYOSA_CONFIRMED_ADDRESS] = "beyosa_address_confirmation"
     if data.get(CONF_BEYOSA_RECEIVER) not in jiecang_profiles.BEYOSA.receivers:
         errors[CONF_BEYOSA_RECEIVER] = "beyosa_receiver_required"
+    if data.get(CONF_JIECANG_APP_LAYOUT, "standard_2") not in jiecang_profiles.BEYOSA.layouts:
+        errors[CONF_JIECANG_APP_LAYOUT] = "invalid_variant_for_bed_type"
     return errors
 
 
@@ -1054,8 +1058,7 @@ _DECLARED: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_BEYOSA: SetupProfile(
         owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: False,
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: jiecang_profiles.BEYOSA.hold.repeat_ms,
@@ -1064,8 +1067,20 @@ _DECLARED: Final[dict[str, SetupProfile]] = {
         questions=(
             Question(CONF_BEYOSA_CONFIRMED_ADDRESS, text=True),
             Question(CONF_BEYOSA_RECEIVER, {"g1": "FF12", "g3": "FE60"}),
+            Question(
+                CONF_JIECANG_APP_LAYOUT,
+                {layout: JIECANG_APP_LAYOUTS[layout] for layout in jiecang_profiles.BEYOSA.layouts},
+                "standard_2",
+            ),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question(CONF_HAS_LIGHT, default=False),
         ),
         validate=_beyosa_errors,
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: jiecang_profiles.motor_count(
+                data.get(CONF_JIECANG_APP_LAYOUT, "standard_2")
+            ),
+        },
         title=lambda _data: "Beyosa",
     ),
     # The family step asks the app. An entry switched in from another bed type
@@ -3856,6 +3871,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         f"{BED_TYPE_KEESON}:{KEESON_VARIANT_ERGOMOTION}",
         questions=_angle_sensing(BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION),
     ),
+    BED_TYPE_LP_COMFORT: _asking(
+        BED_TYPE_LP_COMFORT,
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 4,
+            CONF_MOTOR_PULSE_DELAY_MS: 250,
+        },
+    ),
     # The legacy app's model code, protocol mode and confirmed characteristics.
     BED_TYPE_LEGGETT_LP_LEGACY: _asking(
         BED_TYPE_LEGGETT_LP_LEGACY,
@@ -5096,7 +5121,6 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={
             CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: False,
-            CONF_HAS_LIGHT: False,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
             CONF_MOTOR_PULSE_DELAY_MS: 90,
@@ -5253,6 +5277,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=lambda data: (
             {} if data.get(CONF_PROTOCOL_VARIANT) in HASTENS_LAYOUTS
             else {CONF_PROTOCOL_VARIANT: "hastens_model_required"}
+        ),
+    ),
+    BED_TYPE_DAUPHIN: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: dauphin.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_PRODUCT_TYPE, dauphin.MODELS),
+            Question(CONF_PROTOCOL_VARIANT, dauphin.ROUTES, lambda _data: None),
+        ),
+        derive=lambda data: (
+            {CONF_MOTOR_COUNT: motors, CONF_HAS_MASSAGE: data.get(CONF_PRODUCT_TYPE) in dauphin.ACCESSORY_MODELS}
+            if (motors := dauphin.MOTOR_COUNTS.get(data.get(CONF_PRODUCT_TYPE))) is not None else {}
         ),
     ),
     BED_TYPE_HILDING_ANDERS: SetupProfile(
