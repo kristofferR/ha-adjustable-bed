@@ -34917,7 +34917,8 @@
 "stop:legs_open": {"status":"ok","writes":[[300,"0000ffe9",true,"e6fe16040000000001",1,0],[450,"0000ffe9",true,"e6fe16000000000005",1,0]]},
 "stop:legs_close": {"status":"ok","writes":[[300,"0000ffe9",true,"e6fe160800000000fd",1,0],[450,"0000ffe9",true,"e6fe16000000000005",1,0]]},
 "stop:neck_open": {"status":"ok","writes":[[300,"0000ffe9",true,"e6fe161000000000f5",1,0],[450,"0000ffe9",true,"e6fe16000000000005",1,0]]},
-"stop:neck_close": {"status":"ok","writes":[[300,"0000ffe9",true,"e6fe162000000000e5",1,0],[450,"0000ffe9",true,"e6fe16000000000005",1,0]]}
+"stop:neck_close": {"status":"ok","writes":[[300,"0000ffe9",true,"e6fe162000000000e5",1,0],[450,"0000ffe9",true,"e6fe16000000000005",1,0]]},
+"button:hugel_under_bed_light": {"status":"ok","writes":[[300,"0000ffe9",true,"e6fe16000002000003",1,0],[550,"0000ffe9",true,"e6fe16000000000005",1,0]]}
 }},
 "hush_base": {
 "info": {"bed_type": "hush_base", "controller": "HushBaseController", "module": "hush_base.controller", "pulse": [10, 100]},
