@@ -497,6 +497,13 @@ P2's EE normal/setting/query frames require a new encoder, since no existing
 codec reproduces them. Neither UI labels nor shared service identity establish
 byte equivalence. `tests/test_cheerssleep_vectors.py` covers both formats.
 
+CHEERS Smart Bed 1.3.0 writes four bare ASCII commands to FFF3.
+`AT+IO2=0` and `AT+IO3=0` press the up and down outputs, respectively.
+The corresponding `=1` commands release them. The CheersSleep builders emit
+binary P1 or P2 frames, and the SUTA text builder appends CRLF. Neither
+reproduces these four unterminated writes. `codec/cheers_smart_bed.py` encodes
+the touch edges, and `tests/test_cheers_smart_bed.py` checks the frozen literals.
+
 ORE Ultramatic 1.0.5 selects the existing Keeson codec only after
 all 81 frozen transmit literals reproduce through its production encoders.
 Both the big-endian P1 and reserved-byte little-endian P2 builders are proven;
