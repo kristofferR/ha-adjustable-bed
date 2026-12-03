@@ -397,6 +397,8 @@ from .profiles.mlily_classic import FACEPLATES as MLILY_CLASSIC_PROFILES
 from .profiles.mlily_classic import VARIANTS as MLILY_CLASSIC_FACEPLATES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
+from .profiles.motionflex import PRODUCTS as MOTIONFLEX_PRODUCTS
+from .profiles.motionflex import SERIES_CHOICES as MOTIONFLEX_SERIES_CHOICES
 from .profiles.muuegm import CHOICES as MUUEGM_CHOICES
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.myside import PROFILES as MYSIDE_PROFILES
@@ -4455,10 +4457,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                    Question(CONF_PRODUCT_TYPE, BOB_LAYOUTS, "standard")),
     ),
     "motionflex": SetupProfile(
-        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
+        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
-        questions=(Question(CONF_PROTOCOL_VARIANT, MOTIONFLEX_CHOICES),),
-        derive=lambda data: {CONF_MOTOR_COUNT: {"sn300": 2, "sn500": 4, "hc800": 3}[str(data[CONF_PROTOCOL_VARIANT])]},
+        questions=(Question(
+            CONF_PROTOCOL_VARIANT,
+            lambda data: MOTIONFLEX_CHOICES
+            if data.get(CONF_PROTOCOL_VARIANT) in ("sn300", "sn500", "hc800")
+            else MOTIONFLEX_SERIES_CHOICES,
+        ),),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: MOTIONFLEX_PRODUCTS[str(data[CONF_PROTOCOL_VARIANT])].motor_count,
+            CONF_HAS_MASSAGE: MOTIONFLEX_PRODUCTS[str(data[CONF_PROTOCOL_VARIANT])].has_massage,
+        },
         title=lambda _data: "MotionFlex",
     ),
     BED_TYPE_MLILY_CLASSIC: _asking(

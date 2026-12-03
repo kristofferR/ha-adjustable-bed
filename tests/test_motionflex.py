@@ -21,6 +21,7 @@ from custom_components.adjustable_bed.beds.motionflex.controller import (
 from custom_components.adjustable_bed.beds.motionflex.receive import Stream, parse
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
+from custom_components.adjustable_bed.profiles.motionflex import CHOICES, SERIES_CHOICES
 from custom_components.adjustable_bed.validators import (
     get_variants_for_bed_type,
     is_valid_variant_for_bed_type,
@@ -162,6 +163,106 @@ async def test_actual_model_native_controls_and_separate_saves(model, axes, slot
     ]
     assert not controller.position_number_specs
     assert not controller.supports_single_address_pairing
+
+
+@pytest.mark.parametrize(
+    ("model", "axes", "slots", "massage"),
+    [
+        ("series_1", {"back", "legs", "head_feet"}, 1, False),
+        ("series_2", {"back", "legs", "head_feet"}, 2, True),
+        ("series_3", {"back", "legs", "lumbar", "pillow"}, 1, True),
+    ],
+)
+async def test_series_model_and_session_gates(model, axes, slots, massage):
+    controller, c = await ready(model)
+    assert {spec.key for spec in controller.motor_control_specs} == axes
+    assert controller.memory_slot_count == slots
+    assert controller.supports_massage is massage
+    assert controller.supports_head_massage_intensity_up_control is massage
+    assert controller.supports_foot_massage_intensity_up_control is massage
+    assert "massage_head_up" not in controller.held_control_options
+    assert not controller.supports_head_massage_toggle_control
+    assert not controller.supports_foot_massage_toggle_control
+    assert controller.supports_clock_sync is (model == "series_3")
+    assert controller.supports_preset_tv is (model == "series_1")
+    assert controller.supports_preset_lounge is (model == "series_1")
+    assert not controller.supports_single_address_pairing
+    assert controller.alarm_capability is None
+    assert not controller.supports_light_color_control
+    assert not any(s.key == "motionflex_refresh_alarms" for s in controller.controller_button_specs)
+    notify(c, "6e090100786e0e00037f6e")
+    buttons = {spec.key: spec for spec in controller.controller_button_specs}
+    assert ("toggle_light" in buttons) is (model == "series_2")
+    assert ("motionflex_refresh_alarms" in buttons) is (model == "series_3")
+    assert controller.supports_light_color_control is (model == "series_3")
+
+    await controller.preset_anti_snore()
+    await buttons["motionflex_save_anti_snore"].press_fn(controller)
+    assert frames(c) == ["6e010046b5", "6e010069d8"]
+    if massage:
+        await controller.massage_head_up()
+        await controller.massage_foot_up()
+        assert frames(c)[-4:] == ["6e01004cbb", "6e01006edd", "6e01004ebd", "6e01006edd"]
+    if model == "series_1":
+        await controller.preset_lounge()
+        await buttons["motionflex_save_lounge"].press_fn(controller)
+        assert frames(c)[-2:] == ["6e010059c8", "6e010065d4"]
+        with pytest.raises(NotImplementedError):
+            await controller.massage_mode_step()
+    if model == "series_2":
+        await controller.preset_memory(2)
+        await controller.program_memory(2)
+        assert frames(c)[-2:] == ["6e01002f9e", "6e01002c9b"]
+        await buttons["toggle_light"].press_fn(controller)
+        assert frames(c)[-2:] == ["6e01003cab", "6e01006edd"]
+    if model == "series_3":
+        await buttons["motionflex_light_off"].press_fn(controller)
+        await controller.set_light_color((18, 52, 86))
+        await controller.set_light_timer("5 min")
+        await buttons["motionflex_refresh_alarms"].press_fn(controller)
+        assert frames(c)[-4:] == [
+            "6e010075e4", "6e0cff128b6e0d345605", "6e0b012ca6", "6e200501000094",
+        ]
+        await controller.stop_notify()
+        with pytest.raises(ServiceValidationError):
+            await buttons["motionflex_refresh_alarms"].press_fn(controller)
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        ("series_1", ["6e02010071", "6e08010178", "6e0a000179"]),
+        ("series_2", ["6e02010071", "6e08010178", "6e0a000179"]),
+        (
+            "series_3",
+            [
+                "6e02010071", "6e200c0802016b10f3e005f8", "6e200d080301380c030a0f141b",
+                "6e08010178", "6e0a000179",
+            ],
+        ),
+    ],
+)
+async def test_series_startup_clock_depends_on_model(model, expected):
+    controller, c = make(model)
+    await controller.async_discover_capabilities()
+    now = datetime.fromisoformat("2026-12-03T10:15:20+05:30")
+    with patch("custom_components.adjustable_bed.beds.motionflex.controller.dt_util.now", return_value=now):
+        await controller.start_notify()
+    assert frames(c) == expected
+
+
+async def test_series_3_requires_exact_live_replies_for_rgb_and_alarm_query():
+    controller, c = await ready("series_3", route="n1")
+    notify(c, "6e090100796e0e00037f00")
+    with pytest.raises(ServiceValidationError):
+        await controller.refresh_alarms()
+    with pytest.raises(ServiceValidationError):
+        await controller.lights_off()
+    assert not frames(c)
+    notify(c, "6e090100786e0e00037f")
+    await controller.refresh_alarms()
+    await controller.lights_off()
+    assert frames(c) == ["6e200501000094", "75"]
 
 
 async def test_light_capability_native_color_duration_and_close():
@@ -406,23 +507,29 @@ async def test_partial_alarm_failure_discards_pending_and_stale_callbacks():
     assert not controller.supports_light_color_control
 
 
-@pytest.mark.parametrize("model", ("sn300", "sn500", "hc800"))
-async def test_actual_setup_flow_owns_model_and_profile(hass, model):
+@pytest.mark.parametrize(
+    ("model", "motors", "massage"),
+    [("series_1", 2, False), ("series_2", 2, True), ("series_3", 4, True)],
+)
+async def test_actual_setup_flow_owns_model_and_profile(hass, model, motors, massage):
     flow = setup_flow(hass)
     flow._manual_data.update({const.CONF_MOTOR_COUNT: 4, const.CONF_HAS_MASSAGE: False})
     with patch.object(flow, "_verification_possible", return_value=False):
         first = await flow.async_step_richmat_family({"choice": "motionflex"})
         assert first["step_id"] == "profile_questions"
+        from custom_components.adjustable_bed.setup_questions import setup_profile
+
+        profile = setup_profile("motionflex")
+        assert profile.questions[0].options({}) == SERIES_CHOICES
+        assert profile.questions[0].options({const.CONF_PROTOCOL_VARIANT: "sn300"}) == CHOICES
         result = await flow.async_step_profile_questions({const.CONF_PROTOCOL_VARIANT: model})
     assert result["type"] == "create_entry"
     data = result["data"]
-    assert data[const.CONF_HAS_MASSAGE] is True
-    assert data[const.CONF_MOTOR_COUNT] == {"sn300": 2, "sn500": 4, "hc800": 3}[model]
+    assert data[const.CONF_HAS_MASSAGE] is massage
+    assert data[const.CONF_MOTOR_COUNT] == motors
     assert resolve_profile_id(data) == "motionflex:" + model
     assert per_side_profile("motionflex", model).variant_owned
-    assert get_variants_for_bed_type("motionflex") == {
-        m: m.upper() for m in ("sn300", "sn500", "hc800")
-    }
+    assert get_variants_for_bed_type("motionflex") == CHOICES
     assert not is_valid_variant_for_bed_type("motionflex", "auto")
 
 
@@ -606,6 +713,8 @@ async def test_native_rgb_color_on_and_idempotent_close_with_basic_toggle_retain
     assert isinstance(entity, AdjustableBedLight)
     entity.async_write_ha_state = MagicMock()
     unsubscribe = coordinator.register_controller_state_callback(entity._handle_light_state)
+    await entity.async_turn_on()
+    assert frames(coordinator) == ["6e0cff00796e0dff007a"]
     await entity.async_turn_on(rgb_color=(18, 52, 86))
     await entity.async_turn_on(rgb_color=(5, 6, 7))
     await coordinator.async_execute_controller_command(lambda c: c.set_massage_timer(10))
