@@ -1100,6 +1100,7 @@
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "dandy_home_receiver_mismatch": "The selected Bluetooth receiver does not have the required DANDY HOME write channel. Check the receiver and selected app.",
       "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
+      "aminach_control_verification_required": "Connect to the bed to verify the Aminach Control Bluetooth service.",
       "dr_oz_verification_required": "Home Assistant must verify this Dr Oz Base receiver before saving it.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
@@ -7654,6 +7655,7 @@
       }
     },
     "binary_sensor": {
+      "aminach_control_light_available": {"name": "Bed light available"},
       "movita_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
@@ -15319,6 +15321,18 @@
     },
     "motionflex_light_timer": {
       "message": "Choose Always On or a duration from 1 to 15 minutes."
+    },
+    "aminach_control_gatt_route": {
+      "message": "Aminach Control needs one supported Bluetooth service with both a writer and notifications."
+    },
+    "aminach_control_hold": {
+      "message": "Choose a head movement and a duration up to 60 seconds."
+    },
+    "aminach_control_head_only": {
+      "message": "Aminach Control can only move the head of this bed."
+    },
+    "aminach_control_no_memory": {
+      "message": "Aminach Control does not offer memory presets for SJRN."
     },
     "jerome_gatt_route": {
       "message": "The bed must provide one supported writable Jerome Bluetooth service."

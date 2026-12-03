@@ -1835,6 +1835,9 @@ def default_scenario(bed_type: str) -> Scenario:
 
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach",
                         entry_data={const.CONF_MOTOR_COUNT: BASIC.default_motor_count})
+    if bed_type == const.BED_TYPE_AMINACH_CONTROL:
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach_control",
+                        entry_data={const.CONF_MOTOR_COUNT: 1})
     if bed_type in const.ORTHO_APP_BED_TYPES:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_JALON_BED)
     if bed_type == "harlequin":
@@ -3452,6 +3455,9 @@ def build_scenarios() -> list[Scenario]:
                  entry_data={"motor_count": count}, layout_id="aminach")
         for count in (1, 2)
     )
+    scenarios.append(dataclasses.replace(
+        default_scenario("aminach_control"), id="aminach_control:w4", layout_id="aminach_control:w4",
+    ))
     scenarios.extend(
         Scenario(id=f"dunlopillo:{layout}", bed_type="dunlopillo", protocol_variant=layout,
                  layout_id="dunlopillo")
@@ -4190,7 +4196,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                     ))
                 await controller.async_on_connect(session)
             return
-        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion"}:
+        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion", "aminach_control"}:
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=lambda: controller.start_notify(lambda *_: None),

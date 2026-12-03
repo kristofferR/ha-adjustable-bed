@@ -65,6 +65,7 @@ from custom_components.adjustable_bed.profiles import sonicsleep as sonic
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI
 from custom_components.adjustable_bed.profiles.richmat_legacy import profiles as legacy_profiles
 from scripts.codec_docs import (
+    _aminach_control,
     _bedtech_classic,
     _dorsal,
     _dreamlab,
@@ -2336,6 +2337,7 @@ BLOCKS.append((GUIDE, "innova-control", render_innova_control))
 
 
 BLOCKS.extend(MYSIDE_BLOCKS)
+BLOCKS.extend(_aminach_control.BLOCKS)
 
 
 def render_topcare() -> str:
