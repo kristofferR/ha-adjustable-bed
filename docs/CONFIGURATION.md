@@ -74,11 +74,14 @@ Glideaway Motion app. Each bed guide's setup section says what to pick.
 **Older ORE remote**, under **Okin (other receivers)** in the brand list, keeps
 older ORE setups working. Beds you control
 with the Dynasty Bases, MaxCoil Una, Bedsense Bases, Avanti Bases,
-AMERICANSTAR or INNOVA app use [that app's row](beds/keeson.md#ore-comfort-bed-profiles)
+AMERICANSTAR, SIALIY or INNOVA app use [that app's row](beds/keeson.md#ore-comfort-bed-profiles)
 instead. Home Assistant does not discover ORE beds automatically, because their
 Bluetooth service is shared with unrelated devices such as Apple TVs
 ([#577](https://github.com/kristofferR/ha-adjustable-bed/issues/577)); add them
 with **Pick any Bluetooth device**.
+
+For [SIALIY](beds/keeson.md#sialiy), pick the bed's Bluetooth device and select
+the same motor layout as in the app.
 
 ### Options (After Setup)
 
@@ -402,6 +405,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Customatic Jerome's C app | `customatic_jeromes` | 8 | 120 ms |
 | Customatic Remedy app (Rize Remedy) | `customatic_remedy` | 8 | 120 ms |
 | DANDY HOME app | `dandy_home` | 1 | 300 ms |
+| DAUPHIN SMART CONTROL app (FJORA) | `dauphin` | 1 | 200 ms |
 | Dreamotion Smart (DreamMotion Pro app) | `dreamotion_smart` | 4 | 300 ms |
 | Duroflex Wave app | `duroflex_wave` | 1 | 100 ms |
 | Easy Rest app (ER-800) | `easy_rest` | 2 | 100 ms |
@@ -428,6 +432,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Linak (Bed Control, Bed Connect and Performance Series apps): Performance Series app (older bases) | `linak` `performance_legacy` | 4 | 300 ms |
 | Linx app | `linx` | 334 | 3 ms |
 | Logicdata SimplicityFrame (SILVERmotion) | `logicdata` | 10 | 30 ms |
+| LP Comfort (Prodigy HF) | `lp_comfort` | 4 | 250 ms |
 | LUFFABENZPRO3 app | `luffabenzpro3` | 1 | 100 ms |
 | M-Firm 900 app (iFlex) | `m_firm_900` | 3 | 200 ms |
 | Malouf Base / Lucid Base apps | `malouf_app` | 7 | 150 ms |
@@ -547,6 +552,7 @@ type.
 
 | Model | Chosen by the L&P answer |
 |-------|--------------------------|
+| [Prodigy HF](beds/leggett-platt.md#lp-comfort-prodigy-hf) | LP Comfort (Prodigy HF), with explicit Bluetooth receiver selection |
 | [Gen2](beds/leggett-platt.md#gen2-variant), needs Bluetooth pairing | LP Control app with an LP Comfort Connect base |
 | [Leggett Okin](beds/okin-nframe.md#leggett-okin-family), needs Bluetooth pairing | Prodigy CE, Prodigy 2, Prodigy 2L or U Series app, or LP Control with an LP BED receiver |
 | [MlRM](beds/leggett-platt.md#mlrm-variant) | L&P Adjustable Base app with an MlRM base |
@@ -674,9 +680,9 @@ beds, Reconfigure that bed, then combine them again.
 | Jensen / Svane | Answer the [Jensen / Svane question](beds/jensen.md#home-assistant-setup) with your app and bed: the Jensen Adjustable Sleep app with a [JMC400](beds/jensen.md) bed (then its PIN) or a [LinOn](beds/jensen.md#linon) bed, or the [Svane Remote](beds/svane.md) app with a Svane Bed or a JMC400 bed. Change an existing bed's app or bed with **Reconfigure**. |
 | [Jerome's C3](beds/okin-5a.md#jerome-c3) | Choose the iFlex app manually and confirm the Bluetooth address you control with it. Setup checks the live receiver. |
 | Jiecang | [App profiles](beds/jiecang.md#choosing-a-profile): choose the app ([ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask), [Dream Motion](beds/jiecang.md#dream-motion-dreamotion), [Dream Motion HD](beds/jiecang.md#dream-motion-hd) or [Comfort Motion](beds/jiecang.md#comfort-motion-app)), then layout and local light/massage presence, with the transport under **Advanced**. Comfort Motion supports three layouts. The [profile tables](beds/jiecang.md#choosing-a-profile) list each app's layouts and connections. |
-| Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one standard two-motor, non-split bed. Enter the confirmed stock-app address and select its receiver service. |
+| Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one receiver. Enter the address from the stock app and choose its receiver service and motor layout. |
 | Kaidi | [ISleep](beds/kaidi.md#isleep): product, room number and actuator number. [Floyd Home](beds/kaidi.md#floyd-home): product 139. |
-| Keeson | Answer the [Keeson question](beds/keeson.md#home-assistant-setup) with your app: [Adjustable Lite](beds/keeson.md#adjustable-lite-profile), [Simon Li / Heal Every Night / OKIN-Seating](beds/keeson.md#simon-li-heal-every-night-and-okin-seating-profiles), [INNOVA](beds/keeson.md#innova-profile), [MaxCoil Una / Dynasty Bases / Bedsense Bases / Avanti Bases / AMERICANSTAR](beds/keeson.md#ore-comfort-bed-profiles), or [Restonic BT](beds/keeson.md#restonic-bt-profiles). It then asks the app's 2M, 3M or 4M screen, or the Restonic remote style, where the app has one. |
+| Keeson | Answer the [Keeson question](beds/keeson.md#home-assistant-setup) with your app: [Adjustable Lite](beds/keeson.md#adjustable-lite-profile), [Simon Li / Heal Every Night / OKIN-Seating](beds/keeson.md#simon-li-heal-every-night-and-okin-seating-profiles), [INNOVA](beds/keeson.md#innova-profile), [MaxCoil Una / Dynasty Bases / Bedsense Bases / Avanti Bases / AMERICANSTAR](beds/keeson.md#ore-comfort-bed-profiles), [SIALIY](beds/keeson.md#sialiy), or [Restonic BT](beds/keeson.md#restonic-bt-profiles). It then asks the app's 2M, 3M or 4M screen, or the Restonic remote style, where the app has one. |
 | [ComfortBase](beds/keeson.md#comfortbase-elevation-ascend-triton-regal-kd400-ss500) | Confirm the Bluetooth receiver and select the model shown in ComfortBase. The model sets the third movement control and whether the light is available. Change the selection in **Reconfigure**. |
 | [JD Jingzao](beds/keeson.md#jd-jingzao) | Confirm the selected stock app Bluetooth receiver and choose the Normal or Plus layout shown in the app. Change the selection in **Reconfigure**. |
 | Keeson app family | [Tempur Curve, Q-Plus Adjustable Remote, Serta MP Remote, Omazz Adjusto III, Ergomotion, ROW Control, Ergo Slim and TEMPUR AU](beds/keeson.md#keeson-layout-app-family): the exact app and the layout it shows; Q-Plus also has a Both/Side A/Side B selector. |

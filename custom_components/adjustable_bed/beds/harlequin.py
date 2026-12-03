@@ -5,12 +5,19 @@ from __future__ import annotations
 import asyncio
 from typing import TYPE_CHECKING
 
+from homeassistant.util import dt as dt_util
+
 from ..command_scheduler import command_frames_counted
 from ..errors import BedNotConnectedError
 from ..execution import HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
 from ..profiles import harlequin
 from .base import CONTROLLER_GESTURE_RELEASE
-from .entity_specs import ControllerHoldSpec, ControllerMotorHoldSpec, MotorControlSpec
+from .entity_specs import (
+    ControllerButtonSpec,
+    ControllerHoldSpec,
+    ControllerMotorHoldSpec,
+    MotorControlSpec,
+)
 from .okin_uart import OkinUartController
 
 if TYPE_CHECKING:
@@ -114,6 +121,26 @@ class HarlequinController(OkinUartController):
         if not self.profile.sleep and preset in harlequin.PRESETS:
             return ControllerHoldSpec(preset)
         return None
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return (ControllerButtonSpec(
+            "harlequin_status_refresh", "Refresh bed status",
+            lambda ctrl: ctrl.async_refresh_diagnostics(), "mdi:refresh",
+            cancel_movement=False, combine_sides=False, diagnostic=True, inspection=True,
+        ),)
+
+    async def async_refresh_diagnostics(self) -> None:
+        link, cancel = self._live(), self._coordinator.cancel_command
+        for query in self.profile.status_queries:
+            await self._write(link, query, cancel)
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    async def sync_clock(self) -> None:
+        await self.write_command(self.profile.clock_frame(dt_util.now()))
 
     async def _recall(self, key: str) -> None:
         if self.profile.sleep:

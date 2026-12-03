@@ -48,6 +48,7 @@ from .const import (
     BED_TYPE_COSYWORLD,
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUROFLEX_WAVE,
@@ -89,6 +90,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINX,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
@@ -103,6 +105,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_CST,
@@ -204,6 +207,7 @@ from .const import (
     KEESON_VARIANT_OKIN_COMFORT_BED,
     KEESON_VARIANT_OKIN_SEATING,
     KEESON_VARIANT_ORE_ULTRAMATIC,
+    KEESON_VARIANT_SIALIY,
     KEESON_VARIANT_SIMON_LI,
     LEGGETT_VARIANT_OKIN,
     OKIN_CST_VARIANT_NECTAR_MOVE,
@@ -296,6 +300,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_HASTENS: SideProfile(
         "Hästens remote", frozenset({CONF_HASTENS_RECEIVER_ADDRESS}), variant_owned=True
     ),
+    BED_TYPE_DAUPHIN: SideProfile("DAUPHIN SMART CONTROL", variant_owned=True),
     BED_TYPE_HILDING_ANDERS: SideProfile("HILDING ANDERS app"),
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "roewa": SideProfile("RÖWA Fernbedienung", variant_owned=True),
@@ -374,11 +379,12 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "majestichome": SideProfile("Majestic Home", variant_owned=True),
     BED_TYPE_OKIMIKI: SideProfile("Okimiki product", variant_owned=True),
     BED_TYPE_LIKIMIO: SideProfile("Likimio", variant_owned=True),
+    BED_TYPE_NORDIC_ERGO: SideProfile("Nordic-Ergo", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "progressive_sleep": SideProfile(
         "Progressive Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
     ),
     BED_TYPE_DUROFLEX_WAVE: SideProfile(
-        "Duroflex Wave", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True
+        "Duroflex Wave", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
     ),
     "dreamotion_smart": SideProfile("Dreamotion Smart", frozenset()),
     BED_TYPE_FLEXX_LINK: SideProfile("FLEXX LINK", variant_owned=True),
@@ -446,6 +452,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_MALOUF_APP: SideProfile("Malouf / Lucid app"),
     BED_TYPE_LEGGETT_LP_LEGACY: SideProfile("L&P legacy app"),
+    BED_TYPE_LP_COMFORT: SideProfile("LP Comfort"),
     BED_TYPE_LEGGETT_OKIN: SideProfile(
         "Leggett & Platt app", frozenset({CONF_LEGGETT_APP_PROFILE})
     ),
@@ -563,6 +570,7 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_KEESON, KEESON_VARIANT_ORE_ULTRAMATIC): SideProfile("ORE Ultramatic"),
     (BED_TYPE_KEESON, KEESON_VARIANT_LEVA_SLEEP): SideProfile("Leva Sleep"),
     (BED_TYPE_KEESON, KEESON_VARIANT_OKIN_COMFORT_BED): SideProfile("OKIN Comfort Bed"),
+    (BED_TYPE_KEESON, KEESON_VARIANT_SIALIY): SideProfile("SIALIY"),
     (BED_TYPE_KEESON, KEESON_VARIANT_COMFORTFURNITURE): SideProfile("ComfortFurniture bedding"),
     (BED_TYPE_KEESON, KEESON_VARIANT_AMERICANSTAR): SideProfile("AMERICANSTAR"),
     (BED_TYPE_KEESON, KEESON_VARIANT_BEDSENSE_BASES): SideProfile("Bedsense Bases"),
