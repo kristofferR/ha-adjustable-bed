@@ -94,6 +94,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
+    BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
@@ -245,6 +246,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "smartbed": SideProfile("SmartBed", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "aminach": SideProfile("AMINACH Platinum"),
     BED_TYPE_AMINACH_BASIC: SideProfile("AMINACH Basic"),
+    BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5"),
     "ifit": SideProfile("iFit"),
     BED_TYPE_RIZE_AVIADA: SideProfile(
         "Rize Aviada", frozenset({CONF_RIZE_AVIADA_RECEIVER}),

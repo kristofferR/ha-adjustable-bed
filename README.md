@@ -174,6 +174,7 @@ bed has been tested on real hardware.
 | [OKIN Smart Sleep](docs/beds/smart-sleep.md) | OKIN Smart Sleep (P1 and P2 beds) | OKIN |
 | [AMINACH Basic and Platinum](docs/beds/aminach.md) | AMINACH Basic and AMINACH Platinum apps | AMINACH Basic and Platinum |
 | [AVEK Ergo System](docs/beds/avek.md) | Shoulder and Hip firmness, A–D, Save and Initial | AVEK (untested) |
+| [MOTECK TBA5](docs/beds/avek.md#moteck-tba5) | One motor or separate back and foot controls over a direct Bluetooth adapter | MOTECK TBA5 (untested) |
 | [Active Sleep](docs/beds/active-sleep.md) | [Active Sleep](docs/beds/active-sleep.md#active-sleep-profile) | Paramount (existing authentication ID required, untested) |
 | [Paramount](docs/beds/paramount.md) | [Bed Operation (ベッド操作)](docs/beds/paramount.md#bed-operation) | Paramount |
 | [Instant Comfort](docs/beds/personal-comfort.md#instant-comfort) | Instant Comfort (ANM / RA air firmness, Malouf / Reverie base) | Instant Comfort |
