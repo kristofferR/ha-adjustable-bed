@@ -181,6 +181,7 @@ from .profiles.somos import CHOICES as SOMOS_CHOICES
 from .profiles.super_colchones import VARIANTS as SUPER_COLCHONES_VARIANTS
 from .profiles.sven import CHOICES as SVEN_CHOICES
 from .profiles.symphony import SELECTORS as SYMPHONY_SELECTORS
+from .profiles.taly import PROFILES as TALY_PROFILES
 from .profiles.thrivesleep import VARIANTS as THRIVESLEEP_VARIANTS
 
 _LOGGER = logging.getLogger(__name__)
@@ -222,6 +223,7 @@ MLINE_PROTOCOL_LABELS: Final = {
 
 # Single source of truth for bed types with variants
 VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
+    "taly": {key: profile.name for key, profile in TALY_PROFILES.items()},
     BED_TYPE_HASTENS: dict(HASTENS_LAYOUTS),
     **OKIN_GATEWAY_LAYOUT_CHOICES,
     **{

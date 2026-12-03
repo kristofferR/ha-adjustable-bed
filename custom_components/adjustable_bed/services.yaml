@@ -5473,3 +5473,168 @@ shus_cancel_firmness_gauge:
       selector:
         device:
           integration: adjustable_bed
+
+taly_bed_comfort:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    operation:
+      required: true
+      selector:
+        text: {}
+    slot:
+      selector:
+        text: {}
+    enabled:
+      selector:
+        boolean: {}
+    light_level:
+      selector:
+        object: {}
+    timer:
+      selector:
+        object: {}
+    hour:
+      selector:
+        object: {}
+    minute:
+      selector:
+        object: {}
+    weekdays:
+      selector:
+        object: {}
+    mode:
+      selector:
+        text: {}
+    massage:
+      selector:
+        boolean: {}
+    ring:
+      selector:
+        boolean: {}
+
+taly_airbag:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    operation:
+      required: true
+      selector:
+        text: {}
+    slot:
+      selector:
+        text: {}
+    chamber:
+      selector:
+        object: {}
+    pressure:
+      selector:
+        object: {}
+    pressures:
+      selector:
+        object: {}
+    mode:
+      selector:
+        object: {}
+    strength:
+      selector:
+        object: {}
+    duration:
+      selector:
+        object: {}
+    pumps:
+      selector:
+        object: {}
+    interval:
+      selector:
+        object: {}
+    upper:
+      selector:
+        object: {}
+    lower:
+      selector:
+        object: {}
+    enabled:
+      selector:
+        boolean: {}
+    hour:
+      selector:
+        object: {}
+    minute:
+      selector:
+        object: {}
+    end_hour:
+      selector:
+        object: {}
+    end_minute:
+      selector:
+        object: {}
+    weekdays:
+      selector:
+        object: {}
+    steps:
+      selector:
+        object: {}
+
+taly_temperature:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    operation:
+      required: true
+      selector:
+        text: {}
+    slot:
+      selector:
+        text: {}
+    mode:
+      selector:
+        text: {}
+    gear:
+      selector:
+        object: {}
+    duration:
+      selector:
+        object: {}
+    enabled:
+      selector:
+        boolean: {}
+    subordinate:
+      selector:
+        boolean: {}
+    hour:
+      selector:
+        object: {}
+    minute:
+      selector:
+        object: {}
+    cold_gear:
+      selector:
+        object: {}
+    hot_gear:
+      selector:
+        object: {}
+    cold_slave:
+      selector:
+        object: {}
+    hot_slave:
+      selector:
+        object: {}
+    cold_duration:
+      selector:
+        object: {}
+    hot_duration:
+      selector:
+        object: {}

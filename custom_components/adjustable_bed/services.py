@@ -3505,6 +3505,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.suta_king_koil.services import register_services as register_suta_king_koil_services
     from .beds.svane.services import async_register_svane_services
     from .beds.symphony.services import register_services as register_symphony_sense_services
+    from .beds.taly.services import register_services as register_taly_services
     from .beds.thrivesleep.services import register_services as register_thrivesleep_services
 
     # Ultramatic registers no action of its own; set_alarm uses this module.
@@ -3583,6 +3584,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_agingplace_services,
         register_askona_services,
         register_onlysnore_services,
+        register_taly_services,
         register_shus_services,
         register_customatic_demo_services,
         async_register_logicdata_app_services,

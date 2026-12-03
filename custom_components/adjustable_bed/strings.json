@@ -664,6 +664,7 @@
           "sleep_assistant_lighting": "Lighting model",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)"
         },
         "data_description": {
@@ -755,6 +756,7 @@
           "advanced": {
             "name": "Advanced",
             "data": {
+              "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
               "softide_prepare_massage": "Initialize massage frequency before first use",
               "jiecang_app_transport": "Bluetooth connection",
               "richmat_classic_third_service": "Bed without the app's usual connection",
@@ -1161,6 +1163,8 @@
       "langjue_receiver_mismatch": "Choose the Bluetooth device you control with the selected bed app. This device is missing the required Bluetooth channels.",
       "invalid_mac_address": "Invalid Bluetooth address format. Use XX:XX:XX:XX:XX:XX.",
       "invalid_number": "Enter a valid number.",
+      "taly_invalid_pin": "Enter up to six hexadecimal digits.",
+      "taly_invalid_name": "Enter the full Bluetooth name shown in Taly Sleep.",
       "invalid_pin": "PIN must be empty or exactly 4 digits.",
       "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
@@ -1318,6 +1322,7 @@
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "motor_count": "Number of motors",
           "malouf_layout": "Malouf/Lucid motor layout",
@@ -1619,6 +1624,7 @@
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "preferred_adapter": "Bluetooth adapter",
           "motor_pulse_count": "Movement per tap",
@@ -1837,6 +1843,7 @@
           "ergosportive_controls": "Controls available on your bed",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
           "active_sleep_auth_id": "Existing Active Sleep authentication ID (optional)",
+          "taly_pin": "Taly Sleep Bluetooth PIN (optional)",
           "ergobq_stamp": "ErgoBQ channel stamp (leave blank if unused)",
           "preferred_adapter": "Bluetooth adapter",
           "motor_pulse_count": "Movement per tap",
@@ -2144,6 +2151,8 @@
       "invalid_pairlink_home_id": "Enter the home ID as a whole number, or leave it empty.",
       "invalid_pairlink_password": "Enter a password of exactly four characters. For characters you cannot type, keep 1122 and enter the password as eight hex digits below.",
       "invalid_number": "Enter a valid number.",
+      "taly_invalid_pin": "Enter up to six hexadecimal digits.",
+      "taly_invalid_name": "Enter the full Bluetooth name shown in Taly Sleep.",
       "invalid_pin": "PIN must be empty or exactly 4 digits.",
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
       "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
@@ -5786,6 +5795,51 @@
       }
     },
     "sensor": {
+      "taly_water_temperature": {
+        "name": "Water temperature"
+      },
+      "taly_left_water_temperature": {
+        "name": "Left water temperature"
+      },
+      "taly_right_water_temperature": {
+        "name": "Right water temperature"
+      },
+      "taly_pressure_1": {
+        "name": "Chamber 1 pressure"
+      },
+      "taly_pressure_2": {
+        "name": "Chamber 2 pressure"
+      },
+      "taly_pressure_3": {
+        "name": "Chamber 3 pressure"
+      },
+      "taly_pressure_4": {
+        "name": "Chamber 4 pressure"
+      },
+      "taly_pressure_5": {
+        "name": "Chamber 5 pressure"
+      },
+      "taly_pressure_6": {
+        "name": "Chamber 6 pressure"
+      },
+      "taly_pressure_7": {
+        "name": "Chamber 7 pressure"
+      },
+      "taly_pressure_8": {
+        "name": "Chamber 8 pressure"
+      },
+      "taly_pressure_9": {
+        "name": "Chamber 9 pressure"
+      },
+      "taly_pressure_10": {
+        "name": "Chamber 10 pressure"
+      },
+      "taly_pressure_11": {
+        "name": "Chamber 11 pressure"
+      },
+      "taly_pressure_12": {
+        "name": "Chamber 12 pressure"
+      },
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -7690,6 +7744,12 @@
     },
     "binary_sensor": {
       "aminach_control_light_available": {"name": "Bed light available"},
+      "taly_child_lock": {
+        "name": "Child lock"
+      },
+      "taly_alarm_enabled": {
+        "name": "Bed alarm enabled"
+      },
       "movita_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
@@ -9778,6 +9838,159 @@
     }
   },
   "services": {
+    "taly_airbag": {
+      "name": "Control Taly air chambers",
+      "description": "Configure massage, autofit, or a Sealy Trial sequence.",
+      "fields": {
+        "operation": {
+          "name": "Operation"
+        },
+        "slot": {
+          "name": "Hub slot"
+        },
+        "chamber": {
+          "name": "Chamber"
+        },
+        "pressure": {
+          "name": "Pressure (kPa)"
+        },
+        "pressures": {
+          "name": "Autofit pressures (kPa)"
+        },
+        "mode": {
+          "name": "Massage program"
+        },
+        "strength": {
+          "name": "Massage pressure (kPa)"
+        },
+        "duration": {
+          "name": "Massage duration index"
+        },
+        "pumps": {
+          "name": "Pump count"
+        },
+        "interval": {
+          "name": "Autofit interval (seconds)"
+        },
+        "upper": {
+          "name": "Upper tolerance (kPa)"
+        },
+        "lower": {
+          "name": "Lower tolerance (kPa)"
+        },
+        "enabled": {
+          "name": "Enabled"
+        },
+        "hour": {
+          "name": "Start hour"
+        },
+        "minute": {
+          "name": "Start minute"
+        },
+        "end_hour": {
+          "name": "End hour"
+        },
+        "end_minute": {
+          "name": "End minute"
+        },
+        "weekdays": {
+          "name": "Weekdays"
+        },
+        "steps": {
+          "name": "Sequence steps"
+        }
+      }
+    },
+    "taly_temperature": {
+      "name": "Control Taly temperature",
+      "description": "Run or schedule heating or cooling.",
+      "fields": {
+        "operation": {
+          "name": "Operation"
+        },
+        "slot": {
+          "name": "Hub slot"
+        },
+        "mode": {
+          "name": "Mode"
+        },
+        "gear": {
+          "name": "Target temperature"
+        },
+        "duration": {
+          "name": "Duration index"
+        },
+        "enabled": {
+          "name": "Enabled"
+        },
+        "subordinate": {
+          "name": "Subordinate enabled"
+        },
+        "hour": {
+          "name": "Alarm hour"
+        },
+        "minute": {
+          "name": "Alarm minute"
+        },
+        "cold_gear": {
+          "name": "Cooling temperature"
+        },
+        "hot_gear": {
+          "name": "Heating temperature"
+        },
+        "cold_slave": {
+          "name": "Cooling subordinate gear"
+        },
+        "hot_slave": {
+          "name": "Heating subordinate gear"
+        },
+        "cold_duration": {
+          "name": "Cooling duration index"
+        },
+        "hot_duration": {
+          "name": "Heating duration index"
+        }
+      }
+    },
+    "taly_bed_comfort": {
+      "name": "Configure Taly bed comfort",
+      "description": "Control lighting and massage or save comfort settings.",
+      "fields": {
+        "operation": {
+          "name": "Operation"
+        },
+        "slot": {
+          "name": "Hub slot"
+        },
+        "enabled": {
+          "name": "Enabled"
+        },
+        "light_level": {
+          "name": "Light level"
+        },
+        "timer": {
+          "name": "Timer choice"
+        },
+        "hour": {
+          "name": "Alarm hour"
+        },
+        "minute": {
+          "name": "Alarm minute"
+        },
+        "weekdays": {
+          "name": "Weekdays"
+        },
+        "mode": {
+          "name": "Wake action"
+        },
+        "massage": {
+          "name": "Massage"
+        },
+        "ring": {
+          "name": "Alarm sound"
+        }
+      }
+    },
     "shus_set_inflation": {
       "name": "Set automatic inflation (SHUS)",
       "description": "Set or turn off the receiver's repeating inflation schedule.",
@@ -14077,6 +14290,15 @@
     }
   },
   "exceptions": {
+    "taly_receiver_mismatch": {
+      "message": "The Bluetooth name or characteristics do not match this Taly Sleep receiver."
+    },
+    "taly_target_unavailable": {
+      "message": "This Taly Sleep control needs a connected receiver or unambiguous hub slot."
+    },
+    "taly_invalid_setting": {
+      "message": "This setting is outside the options for the selected Taly Sleep receiver."
+    },
     "shus_address": {
       "message": "Bluetooth connected to a different address than the SHUS receiver you selected."
     },

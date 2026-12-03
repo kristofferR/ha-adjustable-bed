@@ -314,6 +314,12 @@
  "binary_sensor:symphony_privacy": {
   "card_section": "hidden"
  },
+ "binary_sensor:taly_alarm_enabled": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:taly_child_lock": {
+  "card_section": "hidden"
+ },
  "button:active_sleep_height_ack": {
   "card_section": "utility"
  },
@@ -7183,6 +7189,45 @@
   "card_role": "timer"
  },
  "sensor:symphony_protocol": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_1": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_10": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_11": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_12": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_2": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_3": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_4": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_5": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_6": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_7": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_8": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_9": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_water_temperature": {
   "card_section": "hidden"
  },
  "sensor:thrivesleep": {

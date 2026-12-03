@@ -1,0 +1,852 @@
+"""A75 fixtures and Home Assistant's public Taly command paths."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from bleak.exc import BleakError
+from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.adjustable_bed.beds.taly.controller import TalyController
+from custom_components.adjustable_bed.beds.taly.temperature import TemperatureAction
+from custom_components.adjustable_bed.codec import taly as wire
+from custom_components.adjustable_bed.const import (
+    BED_TYPE_TALY,
+    CONF_BED_TYPE,
+    CONF_BLE_DEVICE_NAME,
+    CONF_PROTOCOL_VARIANT,
+    DOMAIN,
+)
+from custom_components.adjustable_bed.errors import BedGattAccessDeniedError, BedNotConnectedError
+from custom_components.adjustable_bed.profiles import taly
+from custom_components.adjustable_bed.runtime_data import entry_runtime
+from custom_components.adjustable_bed.setup_questions import setup_profile_for
+from tests.hold_lease_wire import virtual_clock
+
+ADDRESS = "AA:BB:CC:DD:EE:FF"
+SCOPE = bytes.fromhex("A1 23 45 67")
+F = wire.Family
+FIXTURE = json.loads((Path(__file__).parent / "fixtures/taly_vectors.json").read_text())
+TX = {row["id"]: bytes.fromhex(row["expected"]) for row in FIXTURE["frames"]}
+RX = {row["id"]: bytes.fromhex(row["payload"]) for row in FIXTURE["parser"]}
+
+
+def test_frozen_writes() -> None:
+    def air(operation, opcode, data=b""):
+        return wire.airbag(SCOPE, operation, opcode, data)
+
+    def move(opcode, argument=0, scope=SCOPE):
+        return wire.bed_move(scope, opcode, argument)
+
+    assert {
+        "back-raise": move(3),
+        "back-lower": move(4),
+        "stop": move(0),
+        "flat": move(8, scope=wire.BROADCAST),
+        "tv-recall": move(5, 0x51, wire.BROADCAST),
+        "tv-save": move(5, 0x5F, wire.BROADCAST),
+        "memory1-save": move(0x0A, 0xA0),
+        "features": wire.bed_query(SCOPE, 0x2A),
+        "light-memory": wire.bed_query(SCOPE, 0x1C, b"\x02"),
+        "observer-presence": wire.bed_query(wire.BROADCAST, 0x0C, b"\x0f", length=11),
+        "pair-inventory": wire.bed_query(wire.BROADCAST, 0x26, b"\x01"),
+        "airbag-a3": air(1, 0x10, b"\0"),
+        "airbag-features": air(2, 9, bytes(10)),
+        "sealy-inflate": wire.airbag_jog(SCOPE, 10, 0x10),
+        "sealy-deflate": wire.airbag_jog(SCOPE, 10, 1),
+        "sealy-stop": wire.airbag_jog(SCOPE, 10, 0),
+        "sealy-pressure": wire.airbag_pressure(SCOPE, 10, 50),
+        "sealy-sequence-read": air(2, 1, b"\0"),
+        "sealy-sequence-save": wire.airbag_sequence(SCOPE, ((10, 32, 45),)),
+        "sealy-sequence-run": air(1, 2),
+        "temp-v2-save-schedule": wire.TemperatureSchedule(2, 0x10, 10, 2, 45, 3, 1, 2).encode(),
+        "temp-v2-save-alarm-time": wire.temperature_alarm(21, 45, 2, 10, 2),
+        "temp-v2-slave-on": wire.temperature(0x13, b"\0\0\x11", length=20),
+        "temp-v2-super-cold": wire.temperature_execution(2, 10, 1, boost=True),
+        "temp-info": wire.temperature(0),
+        "autofit-a3-save": wire.airbag_pressures(SCOPE, (1, 2, 3)),
+        "autofit-a6-save": wire.airbag_pressures(SCOPE, (1, 2, 3, 4, 5, 6)),
+        "trimix-pump-count": air(1, 0x20, b"\x04"),
+    } == TX
+
+
+def test_frozen_decoder_shapes() -> None:
+    parsed = {name: wire.notification(data) for name, data in RX.items()}
+    assert parsed.pop("truncated-drop") is None
+    assert all(parsed.values())
+    for name in ("sequence-query-reply", "sequence-save-reply"):
+        assert (reply := parsed[name]) is not None
+        assert wire.airbag_sequence_reply(reply) == ((10, 32, 45),)
+    assert (slot := parsed["left-slot"]) is not None
+    assert wire.slot_report(slot) == wire.SlotReport(2, 1, 0, SCOPE, 8)
+    assert (schedule := parsed["temp-schedule-reply"]) is not None
+    assert wire.temperature_schedule(schedule) == wire.TemperatureSchedule(
+        2,
+        0x11,
+        10,
+        2,
+        45,
+        3,
+        1,
+        2,
+    )
+
+
+def gatt(*, chunk_limit=20):
+    write = SimpleNamespace(
+        uuid=wire.WRITE,
+        handle=1,
+        descriptors=[],
+        properties=["write-without-response"],
+        max_write_without_response_size=chunk_limit,
+    )
+    notify = SimpleNamespace(uuid=wire.NOTIFY, handle=2, descriptors=[], properties=["notify"])
+    chars = {c.uuid: c for c in (write, notify)}
+    return [
+        SimpleNamespace(
+            uuid=wire.SERVICE, characteristics=(write, notify), get_characteristic=chars.get
+        )
+    ]
+
+
+def frames(client):
+    return [bytes(call.args[1]) for call in client.write_gatt_char.call_args_list]
+
+
+async def transport(key: str, scope=SCOPE, *, chunk_limit=20):
+    c = MagicMock(is_connected=True, address=ADDRESS, services=gatt(chunk_limit=chunk_limit))
+    c.start_notify = AsyncMock()
+    c.write_gatt_char = AsyncMock()
+    co = MagicMock(client=c, address=ADDRESS, cancel_command=asyncio.Event())
+    co.entry.data = {}
+    controller = TalyController(co, taly.PROFILES[key], scope)
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    return controller, co, c
+
+
+def emit(client, frame, sender=None):
+    char, callback = client.start_notify.call_args.args
+    callback(char if sender is None else sender, bytearray(frame))
+
+
+@pytest.mark.parametrize(
+    "alternate", ["temp-schedule-reply", "temp-schedule-toggle-reply", "saved"]
+)
+async def test_schedule_transaction_only_accepts_current_target(alternate):
+    controller, _co, client = await transport(taly.STEREO)
+    reply = RX["temp-schedule-reply"] if alternate == "saved" else RX[alternate]
+    if alternate == "saved":
+        reply = reply[:7] + b"\x12" + reply[8:]
+
+    async def write(_uuid, data, **_kwargs):
+        if data == TX["temp-v2-save-schedule"]:
+            emit(client, b"\x01\x02\x03\x04" + reply[4:])
+            emit(client, reply, sender=object())
+            assert frames(client) == [TX["temp-v2-save-schedule"]]
+            asyncio.get_running_loop().call_later(0.01, emit, client, reply)
+
+    client.write_gatt_char.side_effect = write
+    action = TemperatureAction(
+        "save_schedule",
+        subordinate=True,
+        enabled=False,
+        hour=21,
+        minute=45,
+        cold_slave=2,
+        hot_slave=3,
+        hot_gear=45,
+        hot_duration=2,
+    )
+    with virtual_clock():
+        await action.execute(controller)
+    assert frames(client) == [
+        TX["temp-v2-save-schedule"],
+        TX["temp-v2-save-alarm-time"],
+        TX["temp-info"],
+    ]
+
+
+async def test_schedule_rejects_wrong_scope_on_every_retry():
+    controller, _co, client = await transport(taly.STEREO)
+    unrelated = b"\x01\x02\x03\x04" + RX["temp-schedule-toggle-reply"][4:]
+    client.write_gatt_char.side_effect = lambda *_a, **_kw: emit(client, unrelated)
+    with virtual_clock(), pytest.raises(TimeoutError):
+        await TemperatureAction("save_schedule").execute(controller)
+    assert len(frames(client)) == 6
+    assert all(frame[7] == 0x12 for frame in frames(client))
+
+
+async def test_sealy_release_and_chunk_boundaries():
+    controller, co, client = await transport(taly.SEALY)
+    with virtual_clock():
+        await controller.hold_control("inflate_chamber_11", 300)
+    assert frames(client) == [TX["sealy-inflate"], TX["sealy-stop"]]
+
+    client.write_gatt_char.reset_mock()
+
+    async def replace_link(*_args, **_kw):
+        asyncio.get_running_loop().call_later(0.35, controller.on_disconnect)
+
+    client.write_gatt_char.side_effect = replace_link
+    with virtual_clock():
+        await controller.hold_control("inflate_chamber_11", 300)
+    assert frames(client) == [TX["sealy-inflate"]]
+    assert co.client is client
+
+
+@pytest.mark.parametrize("chunk_limit, lengths", [(20, [20, 20, 20, 12]), (18, [18] * 4)])
+async def test_sealy_sequence_chunks(chunk_limit, lengths):
+    from custom_components.adjustable_bed.beds.taly.airbag import AirbagAction
+
+    controller, _co, client = await transport(taly.SEALY, chunk_limit=chunk_limit)
+
+    async def reply(*_args, **_kw):
+        if sum(map(len, frames(client))) == 72:
+            emit(client, RX["sequence-save-reply"])
+
+    client.write_gatt_char.side_effect = reply
+    with virtual_clock():
+        await AirbagAction("save_sequence", steps=((10, 32, 45),)).execute(controller)
+    assert list(map(len, frames(client))) == lengths
+    assert b"".join(frames(client)) == TX["sealy-sequence-save"]
+
+
+async def test_explicit_password_rejection_stops_startup():
+    controller, _co, client = await transport(taly.BEDSTEAD)
+    rejection = SCOPE + bytes.fromhex("01 00 2B 14 AF 00 00 00 00 00 00 BB 00 00 00 00")
+    client.write_gatt_char.side_effect = lambda *_a, **_kw: emit(client, rejection)
+    with pytest.raises(BedGattAccessDeniedError), virtual_clock():
+        await controller._admit(controller.live())
+    assert len(frames(client)) == 1
+    assert controller._format_command_trace_payload(frames(client)[0]) is None
+
+
+def _gatt_reply(client, name):
+    route = taly.identify(name)
+    assert route is not None
+    profile, scope = route
+    auth_header = {
+        F.BED: b"\x01\0\x2b\x14\xaf",
+        F.AIRBAG: b"\xff\x14\x02\x11\0",
+        F.TEMPERATURE: b"\xfe\x14\0\x0b\0",
+        F.HUB: b"\xfd\x14\x02\x06\0",
+    }[profile.family]
+
+    async def send(_characteristic, data, **_kwargs):
+        data = bytes(data)
+        if data[4:9] == auth_header or data[4:8] == auth_header[:4]:
+            emit(client, scope + auth_header + bytes(6) + b"\xaa" + bytes(4))
+        elif data[4:7] == b"\x01\0\x2a":
+            emit(client, data[:4] + RX["features"][4:])
+        elif data[4:9] == b"\x01\0\x26\x14\x01":
+            emit(client, bytes.fromhex("FFFFFFFF01002714110400000000000000000000"))
+        elif data[4:9] == b"\x01\0\x26\x14\x02":
+            slots = (
+                "FFFFFFFF010027141200010304674523A1080000",
+                "FFFFFFFF010027141201110304684523A1080000",
+                "FFFFFFFF010027141202020304694523A1080000",
+                "FFFFFFFF010027141203130304704523A1080000",
+            )
+            emit(client, bytes.fromhex(slots[data[9]]))
+        elif data[4:8] == b"\xfe\x10\0\x05":
+            emit(client, scope + bytes.fromhex("FE10000500000A0000000000"))
+        elif len(data) == 11 and data[4:7] == b"\x05\0\0" and data[7] in (0xA0, 0xAF):
+            emit(client, data)
+        elif data[4:8] == b"\xfe\x14\0\x12":
+            emit(client, scope + RX["temp-schedule-toggle-reply"][4:])
+        elif data[4:8] == b"\xfe\x10\0\0":
+            emit(client, scope + RX["temp-info-reply"][4:])
+
+    return send
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "TL-B-A1234567",
+        "TL-A-A0123456",
+        "C1-2-B0212345",
+        "TL-W-B0112345",
+        "TL-Q-3-F1312345",
+    ],
+)
+async def test_home_assistant_entrypoints(
+    hass,
+    name,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+    mock_async_ble_device_from_address,
+):
+    client = mock_bleak_client
+    mock_async_ble_device_from_address.return_value.name = name
+    client.address = ADDRESS
+    client.services = gatt()
+    client.start_notify = AsyncMock()
+    client.stop_notify = AsyncMock()
+    client.write_gatt_char = AsyncMock(side_effect=_gatt_reply(client, name))
+    data = {
+        CONF_ADDRESS: ADDRESS,
+        CONF_NAME: "Taly",
+        CONF_BED_TYPE: BED_TYPE_TALY,
+        CONF_BLE_DEVICE_NAME: name,
+    }
+    profile = setup_profile_for(data)
+    assert profile is not None
+    data.update(profile.settled(data))
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=ADDRESS, data=data, title="Taly")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime.controller, TalyController)
+    reg = er.async_get(hass)
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        if data[CONF_PROTOCOL_VARIANT] == taly.BEDSTEAD:
+            cover = reg.async_get_entity_id("cover", DOMAIN, f"{ADDRESS}_back")
+            assert cover
+            await hass.services.async_call(
+                "cover", "open_cover", {"entity_id": cover}, blocking=True
+            )
+            assert frames(client) == [TX["back-raise"], TX["stop"]]
+            await hass.services.async_call(
+                DOMAIN,
+                "goto_preset",
+                {"device_id": device.id, "preset": 1},
+                blocking=True,
+            )
+            assert frames(client)[-1] == wire.bed_move(SCOPE, 0x0A, 0xA1)
+            await hass.services.async_call(
+                DOMAIN,
+                "save_preset",
+                {"device_id": device.id, "preset": 1},
+                blocking=True,
+            )
+            assert frames(client)[-2:] == [wire.bed_move(SCOPE, 0x0A, 0xAF), TX["memory1-save"]]
+
+        elif data[CONF_PROTOCOL_VARIANT] == taly.SEALY:
+            await hass.services.async_call(
+                DOMAIN,
+                "taly_airbag",
+                {
+                    "device_id": device.id,
+                    "operation": "target_pressure",
+                    "chamber": 11,
+                    "pressure": 50,
+                },
+                blocking=True,
+            )
+            assert frames(client) == [wire.airbag_pressure(bytes.fromhex("A0123456"), 10, 50)]
+        elif data[CONF_PROTOCOL_VARIANT] == taly.MONO_V1:
+            await hass.services.async_call(
+                DOMAIN,
+                "taly_temperature",
+                {
+                    "device_id": device.id,
+                    "operation": "run",
+                    "mode": "cool",
+                    "gear": 10,
+                },
+                blocking=True,
+            )
+            assert frames(client) == [wire.temperature_execution(2, 10, 1)]
+        elif data[CONF_PROTOCOL_VARIANT] == "hub-a3":
+            await hass.services.async_call(
+                DOMAIN,
+                "hold_control",
+                {
+                    "device_id": device.id,
+                    "control": "right_back_up",
+                    "duration": 0.2,
+                },
+                blocking=True,
+            )
+            assert frames(client) == [
+                wire.bed_move(bytes.fromhex("A1234568"), opcode) for opcode in (3, 0)
+            ]
+            client.write_gatt_char.reset_mock()
+            await hass.services.async_call(
+                DOMAIN,
+                "taly_airbag",
+                {
+                    "device_id": device.id,
+                    "operation": "pumps",
+                    "slot": "left",
+                    "pumps": 2,
+                },
+                blocking=True,
+            )
+            assert frames(client) == [wire.airbag(bytes.fromhex("A1234569"), 1, 0x20, b"\x02")]
+            client.write_gatt_char.reset_mock()
+            with pytest.raises(ServiceValidationError):
+                await hass.services.async_call(
+                    DOMAIN,
+                    "taly_airbag",
+                    {
+                        "device_id": device.id,
+                        "operation": "pumps",
+                        "slot": "right",
+                        "pumps": 2,
+                    },
+                    blocking=True,
+                )
+            assert not frames(client)
+        else:
+            await hass.services.async_call(
+                DOMAIN,
+                "taly_temperature",
+                {
+                    "device_id": device.id,
+                    "operation": "save_schedule",
+                    "mode": "cool",
+                    "hour": 21,
+                    "minute": 45,
+                    "enabled": False,
+                    "subordinate": True,
+                    "cold_slave": 2,
+                    "hot_gear": 45,
+                    "hot_slave": 3,
+                    "hot_duration": 2,
+                },
+                blocking=True,
+            )
+            assert frames(client) == [
+                TX["temp-v2-save-schedule"],
+                TX["temp-v2-save-alarm-time"],
+                TX["temp-info"],
+            ]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+def test_clock_layouts_use_monday_to_sunday_numbering() -> None:
+    from datetime import datetime
+
+    sunday = datetime(2026, 12, 6, 7, 8, 9)
+    assert wire.clock_fields(sunday, date_first=False) == bytes.fromhex("07 08 09 07 26 12 06")
+    assert wire.clock_fields(sunday, date_first=True) == bytes.fromhex("26 12 06 07 08 09 07")
+
+
+async def test_v1_can_disable_an_idle_alarm_without_saved_execution():
+    controller, _co, client = await transport(taly.MONO_V1)
+    idle = RX["temp-info-reply"][:9] + b"\x00" + RX["temp-info-reply"][10:]
+    disabled = SCOPE + bytes.fromhex("FE 10 00 03 00 00 00 00 00 00 00 00")
+    alarm_off = wire.temperature(3)
+
+    async def reply(_uuid, data, **_kw):
+        if data == TX["temp-info"]:
+            emit(client, idle)
+        elif data == alarm_off:
+            emit(client, disabled)
+
+    client.write_gatt_char.side_effect = reply
+    with virtual_clock():
+        await TemperatureAction("save_alarm", enabled=False).execute(controller)
+    assert frames(client) == [TX["temp-info"], alarm_off]
+
+
+async def test_sealy_release_uses_original_scope_after_selection_changes():
+    controller, _co, client = await transport(taly.SEALY)
+
+    async def change_scope(_uuid, data, **_kwargs):
+        if data == TX["sealy-inflate"]:
+            asyncio.get_running_loop().call_later(
+                0.35,
+                setattr,
+                controller,
+                "scope",
+                bytes.fromhex("A0123456"),
+            )
+
+    client.write_gatt_char.side_effect = change_scope
+    with virtual_clock():
+        await controller.hold_control("inflate_chamber_11", 300)
+    assert frames(client) == [TX["sealy-inflate"], TX["sealy-stop"]]
+
+
+def test_discovery_requires_an_ordinary_taly_name():
+    from custom_components.adjustable_bed.detection import (
+        detect_bed_type_detailed,
+        get_bed_type_options,
+    )
+
+    service_info = SimpleNamespace(
+        address=ADDRESS,
+        name="TL-Q-3-?1312345",
+        service_uuids=[wire.SERVICE],
+        manufacturer_data={},
+        service_data={},
+        advertisement=None,
+        rssi=-45,
+    )
+    result = detect_bed_type_detailed(service_info)
+    assert result.bed_type == BED_TYPE_TALY
+    assert any(row["value"] == BED_TYPE_TALY for row in get_bed_type_options())
+    service_info.name = "TL-A-11-A0112345"
+    assert detect_bed_type_detailed(service_info).bed_type != BED_TYPE_TALY
+
+
+async def test_frozen_airbag_and_temperature_notifications_publish_feedback():
+    trial, _co, client = await transport(taly.SEALY)
+    emit(client, RX["airbag-pressure"])
+    emit(client, RX["sequence-query-reply"])
+    state = trial.feedback(trial.target(F.AIRBAG))
+    assert state["pressures"] == [5.1, 36.7]
+    assert state["sequence"] == [{"chamber": 11, "inflate": 3.2, "deflate": 4.5}]
+
+    temperature, _co, client = await transport(taly.STEREO)
+    target = temperature.target(F.TEMPERATURE)
+    for name in ("temp-info-reply", "temp-schedule-reply", "temp-slave-0d-reply"):
+        emit(client, RX[name])
+    state = temperature.feedback(target)
+    assert state["water_temperature"] == 23.5
+    assert state["state"] == 2
+    assert state["subordinate_gear"] == 3
+    assert state["enabled"] is True
+    assert state["subordinate_enabled"] is True
+
+    emit(client, RX["temp-state-reply"])
+    emit(client, RX["temp-slave-10-reply"])
+    emit(client, RX["truncated-drop"])
+    state = temperature.feedback(target)
+    assert state["state"] == 0x32
+    assert state["subordinate_gear"] == 2
+
+
+@pytest.fixture
+async def taly_action_device(
+    request,
+    hass,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    enable_custom_integrations,
+    mock_async_ble_device_from_address,
+):
+    name = request.param
+    mock_async_ble_device_from_address.return_value.name = name
+    client = mock_bleak_client
+    client.address = ADDRESS
+    client.services = gatt()
+    client.start_notify = AsyncMock()
+    client.stop_notify = AsyncMock()
+    client.write_gatt_char = AsyncMock(side_effect=_gatt_reply(client, name))
+    data = {
+        CONF_ADDRESS: ADDRESS,
+        CONF_NAME: "Taly",
+        CONF_BED_TYPE: BED_TYPE_TALY,
+        CONF_BLE_DEVICE_NAME: name,
+    }
+    profile = setup_profile_for(data)
+    assert profile is not None
+    data.update(profile.settled(data))
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=ADDRESS, data=data, title="Taly")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None
+    identified = taly.identify(name)
+    assert identified is not None
+    client.write_gatt_char.reset_mock()
+
+    async def call(service, operation, **settings):
+        with virtual_clock():
+            results = await hass.services.async_call(
+                DOMAIN,
+                service,
+                {"device_id": device.id, "operation": operation, **settings},
+                blocking=True,
+                return_response=True,
+            )
+        assert results is not None
+        return results[entry.entry_id]
+
+    yield client, identified[1], call
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize("operation", ["save_all", "save_light", "save_massage"])
+async def test_comfort_save_uses_memory_values_and_stock_ack(taly_action_device, operation):
+    client, scope, call = taly_action_device
+    light_reply = bytes.fromhex("01001C14020007020000000000000000")
+
+    async def reply(_uuid, data, **_kwargs):
+        match bytes(data[4:9]):
+            case b"\x01\x00\x1c\x14\x02":
+                emit(client, scope + light_reply)
+            case b"\x01\x00\x1c\x14\x03":
+                emit(client, scope + bytes.fromhex("01001C14030007020000000000000000"))
+            case b"\x01\x00\x1c\x14\x01":
+                emit(client, scope + bytes.fromhex("01001C1401"))
+        if data[4:8] == b"\x01\x00\x40\x13":
+            emit(client, scope + bytes.fromhex("010004130F0715008200010000000000"))
+
+    client.write_gatt_char.side_effect = reply
+    settings = {"hour": 7, "minute": 15, "weekdays": [0, 0, 6]} if operation == "save_all" else {}
+    result = await call("taly_bed_comfort", operation, **settings)
+    writes = frames(client)
+    if operation == "save_massage":
+        assert [data[4:9] for data in writes] == [bytes.fromhex("01001C1401")]
+        return
+    assert result["light_memory"] == [7, 2]
+    expected = [bytes.fromhex("01001C1402")]
+    if operation == "save_all":
+        expected.append(bytes.fromhex("0100401301"))
+        assert writes[1][12] == 0x82
+    expected.append(bytes.fromhex("01001C1403"))
+    assert [data[4:9] for data in writes] == expected
+    assert writes[-1][10:12] == bytes((7, 2))
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-A-3-A1312345"], indirect=True)
+@pytest.mark.parametrize("operation", ["timer", "save_pressures"])
+async def test_airbag_action_accepts_json_lists(taly_action_device, operation):
+    client, scope, call = taly_action_device
+
+    async def reply(_uuid, data, **_kwargs):
+        if data[7] == 0x10:
+            emit(client, scope + bytes.fromhex("FF140310000123450600820100000000"))
+        elif data[7] == 5:
+            emit(client, scope + bytes.fromhex("FF14030500010A00011400011E000000"))
+
+    client.write_gatt_char.side_effect = reply
+    if operation == "timer":
+        await call(
+            "taly_airbag",
+            operation,
+            hour=23,
+            minute=45,
+            end_hour=6,
+            end_minute=0,
+            weekdays=[0, 0, 6],
+        )
+        assert frames(client)[0][4:16] == bytes.fromhex("FF1403100001234506008201")
+    else:
+        await call("taly_airbag", operation, pressures=[1, 2, 3])
+        assert frames(client) == [wire.airbag_pressures(scope, (1, 2, 3))]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-W-B0112345"], indirect=True)
+async def test_fault_state_does_not_resume_temperature_on_alarm_disable(taly_action_device):
+    client, scope, call = taly_action_device
+
+    async def reply(_uuid, data, **_kwargs):
+        if data[7] == 0:
+            emit(client, scope + bytes.fromhex("FE14000100120A152D01251705000000"))
+        elif data[7] == 3:
+            emit(client, scope + bytes.fromhex("FE1000030000000000000000"))
+
+    client.write_gatt_char.side_effect = reply
+    result = await call("taly_temperature", "save_alarm", enabled=False)
+    assert [data[7] for data in frames(client)] == [0, 3]
+    assert result["state"] == 0x12
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-W-B0112345"], indirect=True)
+@pytest.mark.parametrize(
+    "fault_at", ["info", "history", "history_timeout", "disable", "resume_wait", None]
+)
+async def test_temperature_alarm_disable_uses_latest_state(taly_action_device, fault_at):
+    client, scope, call = taly_action_device
+    fault = scope + bytes.fromhex("FE14000100100A152D01251705000000")
+
+    async def reply(_uuid, data, **_kwargs):
+        match data[7]:
+            case 0:
+                emit(client, scope + RX["temp-info-reply"][4:])
+                if fault_at == "info":
+                    emit(client, fault)
+            case 0x0A:
+                if fault_at != "history_timeout":
+                    emit(client, scope + bytes.fromhex("FE10000A00020A011C020000"))
+                if fault_at in ("history", "history_timeout"):
+                    emit(client, fault)
+            case 3:
+                emit(client, scope + bytes.fromhex("FE1000030000000000000000"))
+                if fault_at == "disable":
+                    emit(client, fault)
+            case 5:
+                if fault_at == "resume_wait":
+                    emit(client, fault)
+                else:
+                    emit(client, scope + bytes.fromhex("FE10000500000A0000000000"))
+
+    client.write_gatt_char.side_effect = reply
+    result = await call("taly_temperature", "save_alarm", enabled=False)
+    expected = [0, 3] if fault_at == "info" else [0, 0x0A, 3]
+    if fault_at in ("resume_wait", None):
+        expected.append(5)
+    assert [data[7] for data in frames(client)] == expected
+    assert result["state"] == (2 if fault_at is None else 0x10)
+    assert result["alarm_enabled"] is False
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-W-B0112345", "C1-2-B0212345"], indirect=True)
+async def test_temperature_refresh_returns_settings_without_writes_to_settings(taly_action_device):
+    client, scope, call = taly_action_device
+    stereo = scope.startswith(b"\xb0\x21")
+
+    async def reply(_uuid, data, **_kwargs):
+        match data[7]:
+            case 0:
+                emit(client, scope + bytes.fromhex("FE14000000120A152D01251705000000"))
+            case 0x0A:
+                emit(client, scope + bytes.fromhex("FE10000A00020A011C020000"))
+            case 0x10:
+                emit(client, scope + RX["temp-slave-10-reply"][4:])
+            case 0x11:
+                emit(client, scope + RX["temp-schedule-reply"][4:])
+
+    client.write_gatt_char.side_effect = reply
+    result = await call("taly_temperature", "refresh")
+    assert result["alarm_enabled"] is True
+    assert result["subordinate_alarm_enabled"] is False
+    assert (result["alarm_hour"], result["alarm_minute"]) == (21, 45)
+    assert (result["alarm_mode"], result["alarm_gear"]) == (1, 37)
+    if stereo:
+        assert [data[7] for data in frames(client)] == [0, 0x10, 0x11]
+        assert result["subordinate_gear"] == 2
+        assert result["schedule"]["cold"] == 10
+    else:
+        assert [data[7] for data in frames(client)] == [0, 0x0A]
+        assert result["last_execution"]["cold_duration"] == 1
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-W-B0112345", "C1-2-B0212345"], indirect=True)
+@pytest.mark.parametrize("has_info", [True, False])
+async def test_temperature_refresh_requires_current_alarm_info(taly_action_device, has_info):
+    client, scope, call = taly_action_device
+    stereo = scope.startswith(b"\xb0\x21")
+    queries = 0
+
+    async def reply(_uuid, data, **_kwargs):
+        nonlocal queries
+        match data[7]:
+            case 0:
+                queries += 1
+                emit(client, scope + RX["temp-state-reply"][4:])
+                if has_info and queries == 2:
+                    emit(client, scope + bytes.fromhex("FE14000000220A071401251705000000"))
+                    emit(client, scope + RX["temp-state-reply"][4:])
+            case 0x0A:
+                emit(client, scope + bytes.fromhex("FE10000A00020A011C020000"))
+            case 0x10:
+                emit(client, scope + RX["temp-slave-10-reply"][4:])
+            case 0x11:
+                emit(client, scope + RX["temp-schedule-reply"][4:])
+
+    client.write_gatt_char.side_effect = reply
+    if not has_info:
+        with pytest.raises(TimeoutError):
+            await call("taly_temperature", "refresh")
+        assert [data[7] for data in frames(client)] == [0] * 6
+        return
+    result = await call("taly_temperature", "refresh")
+    assert (result["alarm_hour"], result["alarm_minute"]) == (7, 20)
+    assert result["alarm_enabled"] is False
+    assert result["subordinate_alarm_enabled"] is True
+    assert result["state"] == 0x32
+    assert [data[7] for data in frames(client)] == ([0, 0, 0x10, 0x11] if stereo else [0, 0, 0x0A])
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+async def test_light_readback_rejects_other_scope_before_combined_save(taly_action_device):
+    client, scope, call = taly_action_device
+
+    async def reply(_uuid, data, **_kwargs):
+        if data[4:9] == bytes.fromhex("01001C1402"):
+            emit(client, bytes.fromhex("A123456801001C14020007020000000000000000"))
+
+    client.write_gatt_char.side_effect = reply
+    with pytest.raises(TimeoutError):
+        await call("taly_bed_comfort", "save_all", hour=7, minute=15, weekdays=[])
+    assert frames(client) == [wire.bed_query(scope, 0x1C, b"\x02")] * 3
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+async def test_light_save_preserves_reported_zero_and_reads_missing_timer(taly_action_device):
+    client, scope, call = taly_action_device
+    emit(client, scope + bytes.fromhex("05000000230000"))
+
+    async def reply(_uuid, data, **_kwargs):
+        if data[8] == 2:
+            emit(client, scope + bytes.fromhex("01001C14020007020000000000000000"))
+        elif data[8] == 3:
+            emit(client, scope + bytes.fromhex("01001C14030000020000000000000000"))
+
+    client.write_gatt_char.side_effect = reply
+    result = await call("taly_bed_comfort", "save_light")
+    assert frames(client)[1][10:12] == bytes((0, 2))
+    assert result["light_memory"] == [0, 2]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize(("level", "report"), [(9, None), (10, None), (10, 4)])
+async def test_light_save_uses_accepted_level_and_prefers_current_report(
+    taly_action_device, level, report
+):
+    client, scope, call = taly_action_device
+
+    async def reply(_uuid, data, **_kwargs):
+        if data[4:7] == b"\x05\0\0":
+            emit(client, bytes.fromhex("A123456805000003230000"))
+            if report is not None:
+                emit(client, scope + bytes((5, 0, 0, report, 0x23, 0, 0)))
+        elif data[8] == 2:
+            emit(client, scope + bytes.fromhex("01001C14020007020000000000000000"))
+        elif data[8] == 3:
+            emit(client, scope + b"\x01\x00\x1c\x14\x03\x00" + data[10:12] + bytes(8))
+
+    client.write_gatt_char.side_effect = reply
+    await call("taly_bed_comfort", "light_level", light_level=level)
+    result = await call("taly_bed_comfort", "save_light")
+    applied = level if report is None else report
+    assert frames(client) == [
+        wire.bed_move(scope, 0x23, wire.bcd(level)),
+        wire.bed_query(scope, 0x1C, b"\x02"),
+        wire.bed_query(scope, 0x1C, bytes((3, 0, applied, 2))),
+    ]
+    assert result["light_memory"] == [applied, 2]
+
+
+@pytest.mark.parametrize("interruption", ["failed", "cancelled", "replaced"])
+async def test_light_level_cache_requires_completed_write_on_current_link(interruption):
+    controller, coordinator, client = await transport(taly.BEDSTEAD)
+    target = controller.target(F.BED)
+    await controller.set_light_level(7)
+
+    async def write(*_args, **_kwargs):
+        match interruption:
+            case "failed":
+                raise BleakError("Rejected write")
+            case "cancelled":
+                coordinator.cancel_command.set()
+            case "replaced":
+                await controller.async_discover_capabilities()
+                await controller.start_notify()
+
+    client.write_gatt_char.side_effect = write
+    if interruption == "failed":
+        with pytest.raises(BleakError):
+            await controller.set_light_level(10)
+    elif interruption == "replaced":
+        with pytest.raises(BedNotConnectedError):
+            await controller.set_light_level(10)
+    else:
+        await controller.set_light_level(10)
+    assert controller.feedback(target).get("light_level") == (
+        None if interruption == "replaced" else 7
+    )
