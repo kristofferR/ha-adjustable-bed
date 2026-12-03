@@ -17,7 +17,7 @@ from ...command_scheduler import current_command_context, note_frame_skipped
 from ...errors import BedGattAccessDeniedError, BedNotConnectedError, invalid
 from ...execution import STREAM_HOLD, ExecutionCapabilities
 from ...profiles import ergoguest as app
-from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
+from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, StateKey
 from ..base import LIGHT_REPORT_WAIT_SECONDS, BedController
 from ..cancellation import cancellable, settled
 from ..catalog_buttons import Kind, catalog_button, massage_button, unique_buttons
@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 _IO_TIMEOUT: Final = 1.0
+ANTI_SNORE_SENSITIVITY: Final = StateKey[str | None]("ergoguest_anti_snore_sensitivity")
 
 
 class _ExpiredRefresh(Exception):
@@ -154,6 +155,8 @@ class ErgoGuestController(BedController):
                 self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(timer))
             if light is not None:
                 self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(light))
+            if (sensitivity := codec.ergoguest_anti_snore_sensitivity(packet)) is not None:
+                self.forward_controller_state_updates(ANTI_SNORE_SENSITIVITY(sensitivity))
 
         def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
             if not current() or sender.handle != notify.handle:
@@ -184,7 +187,11 @@ class ErgoGuestController(BedController):
 
     def _clear_feedback(self) -> None:
         self._subscription = self._pending_subscription = None
-        self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(None), UNDER_BED_LIGHTS_ON(None))
+        self.forward_controller_state_updates(
+            MASSAGE_TIMER_MINUTES(None),
+            UNDER_BED_LIGHTS_ON(None),
+            ANTI_SNORE_SENSITIVITY(None),
+        )
 
     async def stop_notify(self) -> None:
         link = self._link
@@ -325,6 +332,12 @@ class ErgoGuestController(BedController):
         if action == "inquiry":
             await self._release(
                 link, generation, token, app.INQUIRY_MS, cleanup=False, cancellable_inquiry=True
+            )
+            return
+        if action == "anti_snore_query":
+            await self._send(
+                link, generation, codec.ANTI_SNORE_QUERY, self._coordinator.cancel_command,
+                token=token,
             )
             return
 
@@ -565,6 +578,14 @@ class ErgoGuestController(BedController):
                     cancel_movement=False,
                     scheduler_resource="*",
                 ),
+                ControllerButtonSpec(
+                    "ergoguest_anti_snore_query",
+                    "Refresh anti-snore sensitivity",
+                    _action("anti_snore_query"),
+                    diagnostic=True,
+                    cancel_movement=False,
+                    scheduler_resource="*",
+                ),
             )
         )
 
@@ -574,6 +595,7 @@ class ErgoGuestController(BedController):
             "app": "ErgoGuest 2.1.1",
             "massage_timer_minutes": self._coordinator.controller_state.get(MASSAGE_TIMER_MINUTES),
             "under_bed_light": self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON),
+            "anti_snore_sensitivity": self._coordinator.controller_state.get(ANTI_SNORE_SENSITIVITY),
         }
 
     @property
@@ -581,5 +603,11 @@ class ErgoGuestController(BedController):
         return (
             massage_timer_sensor_spec(
                 "massage_timer", "massage_timer", MASSAGE_TIMER_MINUTES, card=CARD_MASSAGE_TIMER
+            ),
+            ControllerStateSensorSpec(
+                str(ANTI_SNORE_SENSITIVITY),
+                str(ANTI_SNORE_SENSITIVITY),
+                ANTI_SNORE_SENSITIVITY,
+                "mdi:sleep",
             ),
         )

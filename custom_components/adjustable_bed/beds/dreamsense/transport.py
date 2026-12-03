@@ -50,9 +50,11 @@ def select(
     *,
     routes: tuple[GattRoute, ...] = ROUTES,
     requires_notify: bool = True,
+    require_coherent_write: bool = False,
 ) -> Session:
     write = notify = None
     single = False
+    write_single = False
     for service in client.services:
         route = next((r for r in routes if r[0] == service.uuid.lower()), None)
         if route is None:
@@ -61,8 +63,10 @@ def select(
         for char in service.characteristics:
             if write is None and char.uuid.lower() == route[1] and "write" in char.properties:
                 write = char
+                write_single = single
             if notify is None and "notify" in char.properties:
                 notify = char
-    if write is None or (requires_notify and notify is None):
+    if (write is None or (requires_notify and notify is None)
+            or (require_coherent_write and write_single != single)):
         raise invalid("dreamsense_transport")
     return Session(client, write, notify, single, generation, product)
