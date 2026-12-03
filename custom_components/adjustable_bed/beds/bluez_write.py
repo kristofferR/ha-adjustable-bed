@@ -40,6 +40,7 @@ async def write_bluez_with_admission(
     on_rejected: Callable[[], None] | None = None,
     disconnected_key: str = "bed_not_connected",
     track_command_write: bool = True,
+    retry_in_progress: bool = True,
     call_write: Callable[[Message], Awaitable[Message]] | None = None,
 ) -> None:
     """Settle each WriteValue before retrying a rejected attempt under admission.
@@ -69,7 +70,7 @@ async def write_bluez_with_admission(
         if on_submit is not None:
             on_submit()
         reply = await (bus.call(message) if call_write is None else call_write(message))
-        if reply.error_name != defs.BLUEZ_ERROR_IN_PROGRESS:
+        if not retry_in_progress or reply.error_name != defs.BLUEZ_ERROR_IN_PROGRESS:
             assert_gatt_reply(reply)
             return
         # BlueZ rejected this call. Check admission again before the next poll.

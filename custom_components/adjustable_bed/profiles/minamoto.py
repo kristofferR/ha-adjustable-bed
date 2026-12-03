@@ -2,9 +2,12 @@
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from ..codec import keeson, okin_nframe
+
+if TYPE_CHECKING:
+    from ..alarm import AlarmRequest
 
 CONTROL_WORDS: Final = {
     "stop": 0,
@@ -25,6 +28,8 @@ HOLD_CONTROLS: Final = (*MOTOR_HOLDS["back"], *MOTOR_HOLDS["legs"], *PRESET_HOLD
 REFRESH_INTERVAL: Final = 0.3
 RELEASE_OFFSETS: Final = (0.1, 0.4)
 QUERY_GAP: Final = 0.3
+ALARM_REQUERY_DELAY: Final = 0.3
+P2_ALARM_MODES: Final = {"memory_1": 0x05, "memory_2": 0x06}
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +67,26 @@ def query_frames(route: str) -> tuple[bytes, ...]:
     if route == "p1":
         return (keeson.checked(bytes.fromhex("e18003")),)
     return (okin_nframe.request(0xC0), okin_nframe.request(0xD0))
+
+
+def p2_alarm_target(alarm: AlarmRequest) -> AlarmReport:
+    """Map an explicit recurring request to the fields expected in P2 readback."""
+    if not alarm.enabled:
+        return AlarmReport(alarm.slot, 0, 0, 0, 0, False)
+    # The wire mask starts on Sunday. Requests start on Monday.
+    weekdays = 0x80 | sum({1 << ((day + 1) % 7) for day in alarm.weekdays})
+    return AlarmReport(
+        alarm.slot, alarm.hour, alarm.minute, weekdays, P2_ALARM_MODES[alarm.wake_action], True
+    )
+
+
+def p2_alarm_frame(target: AlarmReport) -> bytes:
+    """Encode Minamoto's independent slot write (opcodes 05 and 07)."""
+    fields = (
+        (target.weekdays, target.mode, target.hour, target.minute, 0, 1, 1)
+        if target.enabled else (0,) * 7
+    )
+    return okin_nframe.record({1: 0x05, 2: 0x07}[target.slot], fields)
 
 
 def alarm_reports(route: str, data: bytes) -> tuple[AlarmReport, ...]:
