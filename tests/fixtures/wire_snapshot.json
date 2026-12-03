@@ -87630,7 +87630,8 @@
 "stop:back_open": {"status":"ok","writes":[[0,"6e400002",true,"aa03000a00040101000000f9f355",2,200],[1100,"6e400002",true,"aa03000a00040100000000faf355",2,7]]},
 "stop:back_close": {"status":"ok","writes":[[0,"6e400002",true,"aa03000a00040102000000f8f355",2,200],[1100,"6e400002",true,"aa03000a00040100000000faf355",2,7]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"6e400002",true,"aa03000a00040104000000f6f355",2,200],[1100,"6e400002",true,"aa03000a00040100000000faf355",2,7]]},
-"stop:legs_close": {"status":"ok","writes":[[0,"6e400002",true,"aa03000a00040108000000f2f355",2,200],[1100,"6e400002",true,"aa03000a00040100000000faf355",2,7]]}
+"stop:legs_close": {"status":"ok","writes":[[0,"6e400002",true,"aa03000a00040108000000f2f355",2,200],[1100,"6e400002",true,"aa03000a00040100000000faf355",2,7]]},
+"button:sleep_assist_pro_refresh_info": {"status":"ok","writes":[[0,"6e400002",true,"37313032303630363830",1,0]]}
 }},
 "sleep_assistant": {
 "info": {"bed_type": "sleep_assistant", "controller": "SleepAssistantController", "module": "sleep_assistant.controller", "pulse": [10, 100]},

@@ -2208,6 +2208,7 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
             entry_data={const.CONF_BLE_DEVICE_NAME: "KSBT012345678",
                         "sleep_assist_pro_controls": ["head", "feet", "flat", "zero_g"]},
+            replies={"write:37313032303630363830": ",".join(["83000000000000000000"] * 6)},
         )
     if bed_type == "sleep_assistant":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="sleep_assistant")

@@ -2417,6 +2417,9 @@
       "sleep_assist_pro_light_toggle": {
         "name": "Toggle under-bed light"
       },
+      "sleep_assist_pro_refresh_info": {
+        "name": "Refresh bed information"
+      },
       "customatic_demo_auto_sit": {
         "name": "Automatic sitting up"
       },
@@ -14596,6 +14599,9 @@
     },
     "minamoto_alarm_no_reply": {
       "message": "The bed did not report the alarm slots needed for this change."
+    },
+    "sleep_assist_pro_alarm_reconnect": {
+      "message": "Reconnect the bed before refreshing its information because the previous alarm reply did not finish."
     },
     "minamoto_alarm_reconnect": {
       "message": "A previous alarm query may still have a reply in flight. Reconnect to the bed before changing this alarm."

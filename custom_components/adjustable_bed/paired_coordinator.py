@@ -417,6 +417,15 @@ class PairedBedCoordinator:
 
         await self._run("seek", side, op, resource=f"motor:{position_key}")
 
+    async def async_execute_controller_inspection(
+        self, inspect_fn: CommandFn, *, side: str = SIDE_BOTH, resource: str | None = None
+    ) -> None:
+        """Run an inspection through the topology that owns the targeted receiver."""
+        async def op(child: BedChild) -> None:
+            await child.async_execute_controller_inspection(inspect_fn, resource=resource)
+
+        await self.async_inspect_child_operation(op, side=side, resource=resource)
+
     async def async_run_child_operation(
         self,
         action: str,
@@ -1230,6 +1239,14 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         )
         self._sync_position_state()
 
+    async def async_execute_controller_inspection(
+        self, inspect_fn: CommandFn, *, resource: str | None = None
+    ) -> None:
+        await self.async_execute_controller_command(
+            inspect_fn, cancel_running=False, resource=resource,
+            kind=CommandKind.INSPECTION, read_positions_after_operation=False,
+        )
+
     def claim_hold_lease(
         self,
         lease: HoldLease,
@@ -1691,6 +1708,13 @@ class PairedSideProxy(EntityRuntimeView):
         await self._pair_parent.async_execute_controller_command(
             command_fn, side=self._pair_side, cancel_running=cancel_running,
             skip_disconnect=skip_disconnect, resource=resource, resources=resources,
+        )
+
+    async def async_execute_controller_inspection(
+        self, inspect_fn: ControllerCommand, *, resource: str | None = None
+    ) -> None:
+        await self._pair_parent.async_execute_controller_inspection(
+            inspect_fn, side=self._pair_side, resource=resource
         )
 
     async def async_seek_position(
