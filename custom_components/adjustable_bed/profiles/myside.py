@@ -5,7 +5,7 @@ The transport does not identify the app or product.
 """
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from ..execution import ExecutionCapabilities
 
@@ -90,3 +90,14 @@ def presets(profile: MySideProfile) -> tuple[str, ...]:
 
 def scan_matches(name: str | None) -> bool:
     return name is not None and any(word in name for word in SCAN_WORDS)
+
+
+def sleep_sensor_family(name: str | None) -> Literal["RM", "HJ"] | None:
+    """Classify the linked sensor name using My Side's case-sensitive prefixes."""
+    match (name or "")[:3]:
+        case "RM-":
+            return "RM"
+        case "HJ-":
+            return "HJ"
+        case _:
+            return None

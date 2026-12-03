@@ -131,7 +131,9 @@ async def test_late_followup_cannot_admit_another_toggle_through_ha(
         assert coordinator.controller.protocol_diagnostics == {"app_reported_light_bit": None}
         _notify(replacement, LIGHT_OFF)
         await check
-        assert coordinator.controller.protocol_diagnostics == {"app_reported_light_bit": False}
+        diagnostics = coordinator.controller.protocol_diagnostics
+        assert diagnostics["app_reported_light_bit"] is False
+        assert diagnostics["raw_counter_magnitudes"] == (49, 0, 50)
         await press("tsi_rfp_light_toggle")
     assert _writes(replacement) == [
         "0808040000000000",

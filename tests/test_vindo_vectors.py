@@ -62,6 +62,16 @@ def test_raw_target(current, target, expected):
     assert vindo.seek(current, target) == bytes.fromhex(expected)
 
 
+def test_app_suggested_position_counts():
+    assert vindo.SUGGESTED_POSITIONS == {
+        "Read": (400, 180),
+        "Rest": (150, 130),
+        "Sleep": (0, 0),
+        "TV": (340, 50),
+        "Work": (400, 250),
+    }
+
+
 @pytest.mark.parametrize(
     ("index", "expected"),
     [
