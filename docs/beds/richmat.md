@@ -4242,6 +4242,9 @@ motor type values do not select an axis or a product.
 Use **Set alarm** with one of the selected product's wake actions and a local
 time. Products with repeat support accept once or all seven weekdays; arbitrary
 weekday subsets are unavailable. Cancelling writes the zero countdown pair.
+Protocol diagnostics retain the last alarm Home Assistant sent for which the
+bed acknowledged the countdown. This history survives a restart without
+resending the alarm. A confirmed cancellation clears it.
 Use **Set bed clock** to synchronize hours, minutes and seconds. Alarm and
 clock writes stay framed on Nordic too. **Exit Limit** is an explicit operation,
 not an unconditional connect-time unlock.
