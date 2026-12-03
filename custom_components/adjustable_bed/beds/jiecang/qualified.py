@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
-    from bleak.backends.service import BleakGATTService
+    from bleak.backends.service import BleakGATTService, BleakGATTServiceCollection
 
     from ...command_scheduler import CommandContext
     from ...coordinator import AdjustableBedCoordinator
@@ -129,6 +129,7 @@ def receiver_roles(
 @dataclass(slots=True)
 class _Session:
     client: BleakClient
+    services: BleakGATTServiceCollection
     generation: int
     receiver: Receiver
     layout_seen: asyncio.Event = field(default_factory=asyncio.Event)
@@ -138,7 +139,7 @@ class _Session:
     admitted: bool = False
 
 
-class QualifiedJiecangController(JiecangProfileController):
+class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
     """Admit commands only after this connection's data channel reports layout."""
 
     address_error: str
@@ -150,10 +151,12 @@ class QualifiedJiecangController(JiecangProfileController):
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, profile: JiecangProfile, layout: Layout,
+        session_type: type[SessionT],
     ) -> None:
         super().__init__(coordinator, profile, layout)
         self._configured_layout = layout
-        self._session: _Session | None = None
+        self._session_type = session_type
+        self._session: SessionT | None = None
         self._layout_verified = False
 
     @property
@@ -169,10 +172,11 @@ class QualifiedJiecangController(JiecangProfileController):
             self._session is session
             and self.client is session.client
             and session.client.is_connected
+            and session.client.services is session.services
             and self._coordinator.connection_generation == session.generation
         )
 
-    def _live(self) -> _Session:
+    def _live(self) -> SessionT:
         session = self._session
         if session is None or not session.admitted or not self._current(session):
             note_frame_skipped()
@@ -193,7 +197,9 @@ class QualifiedJiecangController(JiecangProfileController):
             if client is None:
                 raise BedNotConnectedError()
             receiver = self._select_receiver(client)
-            session = self._session = _Session(client, self._coordinator.connection_generation, receiver)
+            session = self._session = self._session_type(
+                client, client.services, self._coordinator.connection_generation, receiver,
+            )
             self._write_uuid = receiver.write.uuid
 
             def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
@@ -211,8 +217,11 @@ class QualifiedJiecangController(JiecangProfileController):
                 raise BedNotConnectedError()
             session.subscribed = True
 
-    def _on_report(self, session: _Session, report: codec.Notification) -> None:
+    def _on_report(self, session: SessionT, report: codec.Notification) -> None:
         """Handle an app-specific report from the selected data channel."""
+
+    async def _finish_startup(self, session: SessionT, cancel: asyncio.Event) -> None:
+        """Finish app-specific startup before the session admits commands."""
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         await session.async_start_notify()
@@ -248,6 +257,7 @@ class QualifiedJiecangController(JiecangProfileController):
                     await self._subscribe_name(session, name, cancel)
                 if not session.layout_seen.is_set():
                     await self._wait_for_layout(session, cancel)
+                await self._finish_startup(session, cancel)
         except TimeoutError as error:
             raise BedNotConnectedError(self.readiness_error) from error
         if cancel.is_set() or not self._current(session) or not session.layout_seen.is_set():
@@ -307,6 +317,7 @@ class QualifiedJiecangController(JiecangProfileController):
                     if (
                         session.client is not self.client
                         or not session.client.is_connected
+                        or session.client.services is not session.services
                         or self._coordinator.connection_generation != session.generation
                     ):
                         return

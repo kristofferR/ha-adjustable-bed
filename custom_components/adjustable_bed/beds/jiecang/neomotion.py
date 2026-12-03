@@ -82,7 +82,7 @@ def select_receiver(client: BleakClient, address: str, transport: str = "auto") 
     return candidates[0]
 
 
-class NeomotionController(QualifiedJiecangController, YogaPresetActions):
+class NeomotionController(QualifiedJiecangController[_Session], YogaPresetActions):
     address_error = "neomotion_address"
     gatt_error = "neomotion_gatt"
     layout_error = "neomotion_layout"
@@ -93,7 +93,7 @@ class NeomotionController(QualifiedJiecangController, YogaPresetActions):
         self, coordinator: AdjustableBedCoordinator, layout: Layout, *, light: bool, massage: bool,
         transport: str = "auto",
     ) -> None:
-        super().__init__(coordinator, NEOMOTION, layout)
+        super().__init__(coordinator, NEOMOTION, layout, _Session)
         self._transport = transport
         self._has_light = light
         self._has_massage = massage

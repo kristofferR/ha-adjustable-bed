@@ -401,6 +401,9 @@ def test_profile_sends_only_frozen_frames(key: str) -> None:
         from custom_components.adjustable_bed.profiles.jalon import COMMANDS
         assert {profiles.encode(profile, word).hex() for word in COMMANDS.values()} == FROZEN_FRAMES[key]
         return
+    if key == profiles.SIALIY.key:
+        assert _app_census(profile) == frozen
+        return
     if key in APP_REPORTED:
         app_controller = key in ("innova", "simon_li", "okin_seating", "heal_every_night")
         app_controller |= key in E6_CONTROLLERS

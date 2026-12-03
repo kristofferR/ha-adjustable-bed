@@ -15,6 +15,7 @@ from typing import Final, Literal
 
 from ..codec import jiecang as codec
 from ..codec.jiecang import BILATERAL, STANDARD, Axis, MassageZone, Preset, TransportKey, Wake
+from ..const import JIECANG_APP_LAYOUTS
 from ..execution import NO_EXECUTION_CAPABILITIES, STREAM_HOLD, ExecutionCapabilities
 
 Layout = Literal[
@@ -176,20 +177,38 @@ NEOMOTION_MOTOR_COUNTS: Final[dict[Layout, int]] = {
 }
 
 DUROFLEX_STANDARD: Final = "standard_2"
-DUROFLEX_LAYOUT_CHOICES: Final = {
-    DUROFLEX_STANDARD: "Standard bed with two motors (no split)",
+DUROFLEX_LAYOUT_COUNTS: Final[dict[Layout, int]] = {
+    "standard_2": 2,
+    "standard_3_neck": 3,
+    "standard_3_lumbar": 3,
+    "standard_3_hi_low": 3,
+    "standard_3_split_upper": 3,
+    "standard_4_legacy": 4,
+    "split_series": 3,
+}
+DUROFLEX_LAYOUT_CHOICES: Final[dict[str, str]] = {
+    **{layout: JIECANG_APP_LAYOUTS[layout] for layout in DUROFLEX_LAYOUT_COUNTS},
+    "standard_4_legacy": "Back, legs, neck and lumbar (4 motors)",
+    "split_series": "Split series (shared legs)",
 }
 DUROFLEX_WAVE: Final = JiecangProfile(
     key="duroflex_wave",
     execution=STREAM_HOLD,
-    layouts={DUROFLEX_STANDARD: ("back", "legs")},
+    layouts={
+        **{
+            layout: tuple(axis for axis in axes if axis != "both_backs")
+            for layout, axes in APP_LAYOUT_AXES.items()
+            if layout in DUROFLEX_LAYOUT_COUNTS
+        },
+        DUROFLEX_STANDARD: ("back", "legs"),
+    },
     transports=("g1", "g3"),
     hold=Hold(repeat_ms=100, final_frame=True, releases=((100, codec.SHORT_RELEASE),)),
     recall=Tap(release_after_ms=100, release=codec.SHORT_RELEASE),
     memory_save=Tap(repeats=3, repeat_ms=30),
     memory_slots=2,
     memory_payload=STANDARD,
-    massage_levels=(),
+    massage_levels=(0, 2, 3, 4),
     bootstrap=_repeat_pairs(
         (1000, codec.query(b"\x50")),
         (1200, QUERY_HARDWARE),

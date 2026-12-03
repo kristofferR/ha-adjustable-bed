@@ -6079,6 +6079,22 @@ to cancel a recall that is still running. A failure, cancellation or missed
 ordering deadline ends the recall with STOP on its original link if still
 available. A successful recall ends after the last recall write.
 
+#### Notifications
+
+Enable the diagnostic **Refresh alarm status** button to query an owner-confirmed
+receiver that advertises the OK6 manufacturer selector. This requires a live
+connection, a recent raw advertisement, an acknowledged write channel and a
+working notification or indication channel. A scanner that reports raw packets,
+such as an ESPHome proxy, can supply the advertisement separately from the bed's
+connection. A sighting whose order cannot be verified blocks the query.
+Bluetooth diagnostics show the first alarm's reported time and whether the rest
+of the table contains data. The query leaves the alarm and clock settings intact.
+
+If movement ends without a confirmed STOP, alarm queries stay blocked across
+reconnects. To clear the block, send STOP on a qualified local BlueZ connection
+while the raw OK6 evidence is current. Bluetooth proxies continue to use the
+ordinary STOP sequence.
+
 #### Evidence
 
 Based on DANDY HOME for Android 1.0.50 (55).

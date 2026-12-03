@@ -16,13 +16,16 @@ from habluetooth import wrappers
 from homeassistant.components import bluetooth
 from homeassistant.components.button import DATA_COMPONENT as BUTTON_DATA_COMPONENT
 from homeassistant.components.cover import DATA_COMPONENT, CoverEntityFeature
-from homeassistant.config_entries import SOURCE_RECONFIGURE
+from homeassistant.components.number import DATA_COMPONENT as NUMBER_DATA_COMPONENT
+from homeassistant.components.select import DATA_COMPONENT as SELECT_DATA_COMPONENT
+from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, STATE_UNAVAILABLE
 from homeassistant.exceptions import ServiceNotSupported, ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed import config_flow, const
+from custom_components.adjustable_bed import config_flow, const, services
 from custom_components.adjustable_bed.adapter import AdapterSelectionResult
 from custom_components.adjustable_bed.beds.reverie import mattress1st as bed
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
@@ -33,9 +36,16 @@ from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinato
 from custom_components.adjustable_bed.cover import _cover_entities_for
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNotConnectedError
+from custom_components.adjustable_bed.number import _number_entities_for
 from custom_components.adjustable_bed.pairing import build_pair_entry_data
 from custom_components.adjustable_bed.profiles import mattress1st as app
+from custom_components.adjustable_bed.select import _select_entities_for
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
+from custom_components.adjustable_bed.state_keys import (
+    LIGHT_LEVEL,
+    LIGHT_TIMER_OPTION,
+    massage_intensity,
+)
 from tests.form_helpers import finish_new_bed
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate
@@ -50,7 +60,7 @@ RELEASE = bytes.fromhex("55ffaa")
 
 
 def test_frozen_outbound_bytes():
-    """The 52 vectors of Mattress1st Remote 1.3 (3), including deferred encoders."""
+    """The 52 vectors of Mattress1st Remote 1.3 (3)."""
     short = [
         *(xor(opcode) for opcode in app.DIRECTIONS.values()),
         *(xor(opcode) for opcode in app.PRESETS.values()),
@@ -124,7 +134,10 @@ def runtime(
         "custom_components.adjustable_bed.coordinator_connection.select_adapter",
         AsyncMock(return_value=AdapterSelectionResult(device, SOURCE, -55, True, [SOURCE])),
     )
-    data = {CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: BED_TYPE, CONFIRMED: ADDRESS}
+    data = {
+        CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: BED_TYPE, CONFIRMED: ADDRESS,
+        const.CONF_HAS_MASSAGE: True,
+    }
     entry = MockConfigEntry(domain=const.DOMAIN, title="Mattress1st", unique_id=ADDRESS, data=data)
     entry.add_to_hass(hass)
     coordinator = AdjustableBedCoordinator(hass, entry)
@@ -360,6 +373,134 @@ async def test_live_writes_use_exact_characteristic_and_send_no_startup_frames(r
         for control in ("massage_full", "massage_wave_1", "massage_wave_2"):
             await coordinator.async_execute_controller_command(buttons[control].press_fn)
         assert [frame.hex() for frame in written(client)] == ["55540a0b", "55530a0c", "553560", "554114", "553560", "554217"]
+
+
+@pytest.mark.parametrize("response", [True, False])
+async def test_write_only_entities_replay_frozen_levels_and_light_settings(runtime, response):
+    coordinator, client = runtime
+    props = ("write", "write-without-response") if response else ("write-without-response",)
+    _configure_client(client, props=props)
+    assert await coordinator.async_connect()
+    controller = coordinator.controller
+    assert isinstance(controller, bed.Mattress1stController)
+    numbers = {entity.entity_description.key: entity for entity in _number_entities_for(
+        coordinator.hass, coordinator,
+    )}
+    timeout = next(
+        entity for entity in _select_entities_for(coordinator.hass, coordinator)
+        if entity.entity_description.key == "light_timer"
+    )
+    light = numbers["light_level"]
+    assert timeout.current_option is None
+    await numbers["massage_head_intensity"].async_set_native_value(5)
+    await numbers["massage_foot_intensity"].async_set_native_value(10)
+    await light.async_set_native_value(0)
+    await timeout.async_select_option("5 min")
+    await light.async_set_native_value(5)
+    await timeout.async_select_option("1093 min")
+    await timeout.async_select_option("Off")
+    assert [frame.hex() for frame in written(client)] == [
+        "55530503", "55540a0b", "555a00f4", "555f012c", "555a0aeb", "555f012c",
+        "555fffff", "555f0000",
+    ]
+    assert [call.kwargs["response"] for call in client.write_gatt_char.await_args_list] == [response] * 8
+    assert light.native_value == 5
+    assert timeout.current_option == "Off"
+    assert coordinator.controller_state.get(LIGHT_LEVEL) == 5
+    assert coordinator.controller_state.get(massage_intensity("head")) == 5
+    assert coordinator.controller_state.get(massage_intensity("foot")) == 10
+    with virtual_clock():
+        await coordinator.async_execute_controller_command(lambda c: c.massage_foot_down())
+    assert coordinator.controller_state.get(massage_intensity("head")) == 5
+    assert coordinator.controller_state.get(massage_intensity("foot")) is None
+
+
+async def test_position_actions_send_no_absolute_targets_on_a_bounded_route(runtime):
+    coordinator, client = runtime
+    hass = coordinator.hass
+    _configure_client(client)
+    assert await coordinator.async_connect()
+    entry = coordinator.entry
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(const.DOMAIN, ADDRESS)},
+    )
+    await services.async_register_services(hass)
+    assert await async_setup_component(hass, "cover", {})
+    covers = _cover_entities_for(hass, coordinator)
+    await hass.data[DATA_COMPONENT].async_add_entities(covers)
+    assert {number.entity_description.key for number in _number_entities_for(hass, coordinator)} == {
+        "light_level", "massage_head_intensity", "massage_foot_intensity",
+    }
+    with pytest.raises(ServiceNotSupported):
+        await hass.services.async_call(
+            "cover", "set_cover_position", {"entity_id": covers[0].entity_id, "position": 25},
+            blocking=True,
+        )
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            const.DOMAIN, "set_position",
+            {"device_id": device.id, "motor": "back", "position": 25}, blocking=True,
+        )
+    assert err.value.translation_key == "position_feedback_not_supported"
+    assert not written(client)
+
+
+async def test_light_services_reapply_timeout_only_on_the_qualified_session(runtime):
+    coordinator, client = runtime
+    hass = coordinator.hass
+    _configure_client(client)
+    assert await coordinator.async_connect()
+    generation = coordinator.connection_generation
+    assert await async_setup_component(hass, "number", {})
+    assert await async_setup_component(hass, "select", {})
+    light = next(
+        entity for entity in _number_entities_for(hass, coordinator)
+        if entity.entity_description.key == "light_level"
+    )
+    timer = next(
+        entity for entity in _select_entities_for(hass, coordinator)
+        if entity.entity_description.key == "light_timer"
+    )
+    await hass.data[NUMBER_DATA_COMPONENT].async_add_entities([light])
+    await hass.data[SELECT_DATA_COMPONENT].async_add_entities([timer])
+
+    async def select_timer(option: str) -> None:
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": timer.entity_id, "option": option}, blocking=True,
+        )
+
+    async def set_brightness(value: int) -> None:
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": light.entity_id, "value": value}, blocking=True,
+        )
+
+    await select_timer("5 min")
+    await set_brightness(5)
+    assert [frame.hex() for frame in written(client)] == ["555f012c", "555a0aeb", "555f012c"]
+
+    async def disconnect() -> None:
+        client.is_connected = False
+
+    client.disconnect.side_effect = disconnect
+    await coordinator.async_disconnect(reason="idle_timeout")
+    client.write_gatt_char.reset_mock()
+    replacement = _configure_client(client)
+    await set_brightness(6)
+    assert coordinator.connection_generation != generation
+    assert timer.current_option is None
+    assert [frame.hex() for frame in written(client)] == ["555a11c7"]
+    assert client.write_gatt_char.await_args.args[0] is replacement
+
+    # Even a retained presentation value cannot authorize replay on this link.
+    coordinator.handle_controller_state_update(LIGHT_TIMER_OPTION, "5 min")
+    await set_brightness(7)
+    await select_timer("Off")
+    await set_brightness(8)
+    assert [frame.hex() for frame in written(client)] == [
+        "555a11c7", "555a1cf3", "555f0000", "555a2f24", "555f0000",
+    ]
 
 
 @pytest.mark.parametrize("end", ["stop", "cancel", "replace"])
