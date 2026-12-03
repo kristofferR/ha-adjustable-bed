@@ -5854,6 +5854,15 @@
       "konfurt_alarm_repeat": {"name": "Bed alarm weekday mask"},
       "konfurt_alarm_type": {"name": "Bed alarm action code"},
       "ergosportive_twitch": {"name": "Movement count"},
+      "ergoguest_anti_snore_sensitivity": {
+        "name": "Anti-snore sensitivity",
+        "state": {
+          "off": "Off",
+          "high": "High",
+          "medium": "Medium",
+          "low": "Low"
+        }
+      },
       "dunlopillo_massage_timer": {"name": "Current massage timer"},
       "dynasty_base_a_timer": {
         "name": "Massage timer"
