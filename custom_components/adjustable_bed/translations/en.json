@@ -672,7 +672,7 @@
         "data_description": {
           "dandy_home_confirmed_address": "Confirm only if the DANDY HOME Android app already moves the head and foot of this exact single-address receiver. The Bluetooth connection check verifies the write channel.",
           "jiecang_app_layout": "The layout set in the app.",
-          "beyosa_confirmed_address": "Enter the address only if the Beyosa app already controls this bed and it has a standard two-motor layout with back and leg controls for one non-split bed.",
+          "beyosa_confirmed_address": "Enter the address of the receiver that the Beyosa app already controls. Choose the same motor layout as in the app.",
           "beyosa_receiver": "Choose the service shown for this address in a Bluetooth scanner. Close the scanner and the Beyosa app before continuing.",
           "has_light": "Show the light controls when this bed has under-bed lighting.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
@@ -1124,6 +1124,7 @@
       "a136_receiver": "Home Assistant could not verify the selected Adjustable bed 8.0 receiver.",
       "softide_335_receiver_mismatch": "Home Assistant could not verify the connected Softide receiver's Bluetooth name and control channels.",
       "hilding_anders_receiver": "Home Assistant could not verify the selected HILDING ANDERS receiver.",
+      "dauphin_receiver": "Home Assistant could not verify the selected DAUPHIN receiver.",
       "mattress1st_receiver": "Home Assistant could not verify the selected Mattress1st receiver.",
       "rize_aviada_receiver": "Home Assistant could not verify the selected Rize Aviada receiver.",
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
@@ -1478,7 +1479,7 @@
           "jiecang_app_profile": "The app you use with this bed.",
           "jiecang_app_layout": "The layout set in the app.",
           "jiecang_app_transport": "Automatic finds the bed's connection. Change it only if setup can't reach the bed.",
-          "beyosa_confirmed_address": "Enter the address only if the Beyosa app already controls this bed and it has a standard two-motor layout with back and leg controls for one non-split bed.",
+          "beyosa_confirmed_address": "Enter the address of the receiver that the Beyosa app already controls. Choose the same motor layout as in the app.",
           "beyosa_receiver": "Choose the service shown for this address in a Bluetooth scanner. Close the scanner and the Beyosa app before continuing.",
           "lp_legacy_model": "The four-character model code the L&P Adjustable Base app shows.",
           "lp_legacy_mode": "The app does not show this, and the remote code does not tell. It comes from a capture of the app working with this bed; without one, ask in a support request before you guess.",
@@ -2258,6 +2259,7 @@
   },
   "entity": {
     "button": {
+      "dauphin_refresh": {"name": "Refresh bed state"},
       "combined_movement_up": {"name": "Raise sections together"},
       "combined_movement_down": {"name": "Lower sections together"},
       "shus_left_traction_start": {
@@ -3955,6 +3957,30 @@
       "right_head_down": {
         "name": "Right head down"
       },
+      "both_heads_up": {
+        "name": "Both heads up"
+      },
+      "both_heads_down": {
+        "name": "Both heads down"
+      },
+      "left_tilt_up": {
+        "name": "Left tilt up"
+      },
+      "left_tilt_down": {
+        "name": "Left tilt down"
+      },
+      "right_tilt_up": {
+        "name": "Right tilt up"
+      },
+      "right_tilt_down": {
+        "name": "Right tilt down"
+      },
+      "both_tilts_up": {
+        "name": "Both tilts up"
+      },
+      "both_tilts_down": {
+        "name": "Both tilts down"
+      },
       "right_feet_up": {
         "name": "Right feet up"
       },
@@ -5373,6 +5399,10 @@
       "head_right": {
         "name": "Right head"
       },
+      "both_heads": {"name": "Both heads"},
+      "left_tilt": {"name": "Left tilt"},
+      "right_tilt": {"name": "Right tilt"},
+      "both_tilts": {"name": "Both tilts"},
       "left_head": {
         "name": "Left head"
       },
@@ -5813,6 +5843,7 @@
       }
     },
     "sensor": {
+      "dauphin_alarm_time": {"name": "Bed alarm time"},
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -7445,6 +7476,9 @@
       "linak_automatic_drive": {
         "name": "Automatic drive"
       },
+      "lp_comfort_control_lock": {
+        "name": "Control lock"
+      },
       "remote_control_lock": {
         "name": "Remote control lock"
       },
@@ -7724,6 +7758,8 @@
     },
     "binary_sensor": {
       "aminach_control_light_available": {"name": "Bed light available"},
+      "dauphin_alarm_enabled": {"name": "Bed alarm enabled"},
+      "dauphin_massage_active": {"name": "Massage active"},
       "movita_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
@@ -8651,6 +8687,21 @@
       }
     },
     "select": {
+      "lp_comfort_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "regular": "Regular",
+          "wave": "Wave"
+        }
+      },
+      "lp_comfort_wave_speed": {
+        "name": "Wave speed",
+        "state": {
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
+      },
       "luffabenzpro3_massage_type": {
         "name": "Massage type",
         "state": {"type_1": "Type 1", "type_2": "Type 2", "type_3": "Type 3"}
@@ -14253,6 +14304,10 @@
     "emons_management_backend": {"message": "The Home Assistant Bluetooth management backend cannot safely time Emons movement. Select a compatible ESPHome Bluetooth proxy in Bluetooth adapter settings and try again."},
     "emons_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "hilding_anders_receiver": {"message": "Home Assistant needs the selected HILDING ANDERS Bluetooth address and one matching control characteristic with a single supported write mode. Close the phone app and check the receiver again."},
+    "dauphin_receiver": {"message": "Check the DAUPHIN Bluetooth address and receiver route, then close the phone app and try again."},
+    "dauphin_route_mismatch": {"message": "The Bluetooth name disagrees with the selected DAUPHIN route. Select P2 for SmartBedd or P1 for the other SmartBed names."},
+    "dauphin_massage_state_unknown": {"message": "Home Assistant has not received the current massage mode. Try again after the bed reports its massage state."},
+    "dauphin_daily_alarm": {"message": "Select all seven weekdays for a daily alarm on this bed."},
     "hilding_anders_response_backend": {"message": "This HILDING ANDERS receiver requires a write mode that the selected Bluetooth route cannot use to verify release. Choose a direct Bluetooth adapter using BlueZ in Bluetooth settings."},
     "hilding_anders_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "rize_aviada_backend": {"message": "This Bluetooth connection cannot safely submit Rize Aviada controls. Select a compatible adapter or ESPHome Bluetooth proxy."},
@@ -15247,6 +15302,36 @@
     "smartrest_management_backend": {
       "message": "Smartrest Motion Bed cannot use Home Assistant's HCI management backend. Use a BlueZ adapter or an ESPHome Bluetooth proxy that can refresh its GATT cache, then check again. Home Assistant must also receive a fresh raw Bluetooth advertisement for the bed."
     },
+    "lp_comfort_receiver": {
+      "message": "Choose the Prodigy HF Bluetooth receiver that you normally control in LP Comfort. Home Assistant could not verify its name and product."
+    },
+    "lp_comfort_gatt": {
+      "message": "The Prodigy HF receiver does not expose the Bluetooth controls required by LP Comfort."
+    },
+    "lp_comfort_massage_inactive": {
+      "message": "Turn on head or foot massage before changing the massage mode."
+    },
+    "lp_comfort_wave_inactive": {
+      "message": "Turn on an active massage zone and select Wave before changing the wave speed."
+    },
+    "lp_comfort_heartbeat": {
+      "message": "The Prodigy HF receiver did not answer the LP Comfort startup request."
+    },
+    "lp_comfort_control_locked": {
+      "message": "Turn off Control lock and wait for the bed to report it is off before using the bed controls."
+    },
+    "lp_comfort_lock_unknown": {
+      "message": "Wait for the bed to report its Control lock setting before using the bed controls."
+    },
+    "lp_comfort_lock_unconfirmed": {
+      "message": "The bed did not report the requested Control lock setting."
+    },
+    "lp_comfort_timed_move_minimum": {
+      "message": "Set the movement duration to at least {minimum} milliseconds."
+    },
+    "lp_comfort_timed_move_expired": {
+      "message": "No movement was sent before the deadline. Try a longer duration."
+    },
     "bed_gatt_access_denied": {
       "message": "The receiver denied access to its Bluetooth feedback channel."
     },
@@ -15261,6 +15346,9 @@
     },
     "beyosa_receiver": {
       "message": "This connection does not expose the single Beyosa receiver service and roles selected for the confirmed address."
+    },
+    "beyosa_name_invalid": {
+      "message": "Use 1 to 20 letters or digits without spaces or accents."
     },
     "fresh_gatt_proxy_cache": {
       "message": "Home Assistant could not refresh this Bluetooth proxy’s service table. Try an up-to-date ESPHome proxy or a direct Bluetooth adapter."
@@ -16520,7 +16608,7 @@
     },
     "jiecang_family_choice": {
       "options": {
-        "beyosa": "Beyosa app (two motors, non-split)",
+        "beyosa": "Beyosa app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamotion": "Dream Motion app",
         "dreamhd": "Dream Motion HD app",
@@ -16578,6 +16666,7 @@
         "useries": "U Series app: back, feet and pillow",
         "lp_control_okin": "LP Control app with an LP BED receiver",
         "lp_control_gen2": "LP Control app with an LP Comfort Connect base",
+        "lp_comfort": "LP Comfort (Prodigy HF)",
         "lp_app_mlrm": "L&P Adjustable Base app, MlRM remote",
         "lp_app_qrrm": "L&P Adjustable Base app with a QRRM remote (Flat, Zero G, Custom 1, Custom 2)",
         "lp_legacy": "L&P Adjustable Base app (older version)",

@@ -121,9 +121,6 @@ class Softide335Controller(BedController):
     async def stop_notify(self) -> None:
         """No subscription is needed for the exposed controls."""
 
-    async def read_positions(self, motor_count: int = 2) -> None:
-        """The ordinary callback has no qualified motor position fields."""
-
     def _require_current(self, link: transport.Link) -> None:
         if link.fenced:
             raise BedNotConnectedError(transport.UNCONFIRMED)
