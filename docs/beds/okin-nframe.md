@@ -2595,7 +2595,18 @@ A Bluetooth disconnect ends the hold. Stop uses the link that was active when it
 
 #### Notifications
 
-The control session subscribes to the Nordic UART notification characteristic. Measured position, split sides, massage, lights, stretching, alarms and sensor controls are unavailable in this profile.
+The control session subscribes to the Nordic UART notification characteristic.
+Enable the diagnostic **Refresh bed status** button to request massage and
+alarm status for a support capture. Replies are available as raw Bluetooth
+notifications. Measured position, split sides, massage controls, lights,
+stretching, alarm programming and sensor controls are unavailable in this profile.
+
+#### Services
+
+The standard `adjustable_bed.sync_clock` action writes Home Assistant's local
+date and time using the selected receiver's clock format. XiaoBao uses a
+whole-hour UTC offset, truncated toward zero. Clock sync and status refresh
+wait for the current hold and its release.
 
 #### Evidence
 
@@ -6212,13 +6223,17 @@ busy, then follows its single frame with STOP on the next eligible tick.
 
 #### Notifications
 
-Incoming values are available in Bluetooth diagnostics. The profile publishes
-no state from them and sends no status requests.
+Enable the diagnostic **Refresh bed status** button to request under-bed light,
+massage and alarm status. The Bluetooth diagnostics include the decoded fields
+from the current connection. The massage timer index is the app's status bucket.
 
 #### Services
 
 The standard held-control action accepts `head_up`, `head_down`, `foot_up`,
 `foot_down`, `head_foot_up`, and `head_foot_down`.
+The standard `adjustable_bed.sync_clock` action writes Home Assistant's local
+date and time to the receiver. Clock sync and status refresh wait for the
+current hold and its release.
 
 #### Evidence
 
