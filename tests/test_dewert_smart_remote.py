@@ -31,7 +31,7 @@ from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import dewert_smart_remote as app
-from custom_components.adjustable_bed.services import async_register_services
+from custom_components.adjustable_bed.services import MIN_CAPTURE_DURATION, async_register_services
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _fresh_gate
@@ -312,6 +312,62 @@ async def public_motion(hass, monkeypatch):
             yield coordinator, controller, client, move, clock
         finally:
             await coordinator.async_shutdown()
+
+
+async def test_support_bundle_preserves_live_feedback_and_polling(
+    hass, enable_custom_integrations, public_motion, monkeypatch, tmp_path,
+):
+    coordinator, controller, client, _, _ = public_motion
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (const.DOMAIN, ADDRESS), coordinator.entry.entry_id,
+    )
+    assert device is not None
+    assert coordinator.is_connected and coordinator.disable_angle_sensing
+    subscriptions = {
+        call.args[0].uuid: call.args for call in client.start_notify.call_args_list
+    }
+    assert set(subscriptions) == {codec.STATUS_UUID, codec.SETTINGS_NOTIFY_UUID}
+    saved = MagicMock(return_value=tmp_path / "bundle.json")
+    monkeypatch.setattr("custom_components.adjustable_bed.support_bundle.save_support_bundle", saved)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.services.register_download",
+        lambda *_: "/api/adjustable_bed/bundle.json",
+    )
+
+    def receive(uuid, payload):
+        characteristic, receive_notification = subscriptions[uuid]
+        receive_notification(characteristic, bytearray.fromhex(payload))
+
+    attach = coordinator.set_raw_notify_callback
+
+    def attach_and_receive(callback):
+        attach(callback)
+        if callback is not None:
+            receive(codec.STATUS_UUID, "02060001")
+            receive(codec.SETTINGS_NOTIFY_UUID, "0103f8")
+
+    monkeypatch.setattr(coordinator, "set_raw_notify_callback", attach_and_receive)
+    await hass.services.async_call(const.DOMAIN, "generate_support_bundle", {
+        "device_id": device.id, "capture_duration": MIN_CAPTURE_DURATION, "include_logs": False,
+    }, blocking=True)
+
+    saved.assert_called_once()
+    report = saved.call_args.args[1]
+    assert {(frame["characteristic"], frame["data_hex"]) for frame in report["notifications"]} == {
+        (codec.STATUS_UUID, "02060001"), (codec.SETTINGS_NOTIFY_UUID, "0103f8"),
+    }
+    assert client.start_notify.await_count == 2
+    assert coordinator.client is client and coordinator.is_connected
+
+    receive(codec.STATUS_UUID, "02060080")
+    receive(codec.SETTINGS_NOTIFY_UUID, "010307")
+    assert controller.protocol_diagnostics["indicator_mask"] == 0x81
+    assert controller.protocol_diagnostics["range_display"] == 7
+    client.stop_notify.assert_not_awaited()
+    assert written(client) and set(written(client)) == {(codec.WRITE_UUID, "0004", True)}
+    client.write_gatt_char.reset_mock()
+    await asyncio.sleep(app.POLL_SECONDS + 0.01)
+    assert written(client) == [(codec.WRITE_UUID, "0004", True)]
 
 
 async def test_final_admission_rejects_expired_lease_before_any_frame(public_motion, monkeypatch):

@@ -146,6 +146,11 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         return codec.WRITE_UUID
 
     @property
+    def requires_notification_channel(self) -> bool:
+        """Keep control feedback and Range subscriptions for the live link."""
+        return True
+
+    @property
     def commands_share_timer(self) -> bool:
         return True
 
