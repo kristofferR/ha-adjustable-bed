@@ -21,6 +21,7 @@ from bleak_retry_connector import (
     establish_connection,
 )
 from homeassistant.components import bluetooth
+from homeassistant.helpers import device_registry as dr
 
 from .adapter import (
     AdapterSelectionResult,
@@ -65,6 +66,7 @@ from .const import (
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
     BED_TYPE_EMONS,
@@ -109,6 +111,7 @@ from .const import (
     CONNECTION_MODE_ALWAYS,
     CONNECTION_MODE_IDLE,
     CONNECTION_MODE_RELEASE,
+    DOMAIN,
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
     KEESON_VARIANT_SIALIY,
@@ -290,8 +293,20 @@ class _ConnectSession:
     def persist_capability_snapshot(self) -> None:
         self._coordinator._persist_capability_snapshot()
 
-    def store_device_info(self, manufacturer: str | None, model: str | None) -> None:
+    def store_device_info(
+        self, manufacturer: str | None, model: str | None, *, update_registry: bool = False,
+    ) -> None:
         self._coordinator._store_ble_device_info(manufacturer, model)
+        if not update_registry:
+            return
+        registry = dr.async_get(self.hass)
+        device = registry.async_get_device_by_identifier((DOMAIN, self.address), self.entry_id)
+        if device is not None:
+            registry.async_update_device(
+                device.id,
+                manufacturer=manufacturer if self._coordinator._is_useful_ble_value(manufacturer) else device.manufacturer,
+                model=model if self._coordinator._is_useful_ble_value(model) else device.model,
+            )
 
 
 class CoordinatorConnectionMixin:
@@ -777,6 +792,8 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("duroflex_address")
         if self._bed_type == BED_TYPE_TSI_RFP and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("tsi_rfp_receiver")
+        if self._bed_type == BED_TYPE_DEWERT_SMART_REMOTE and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("dewert_smart_remote_receiver_mismatch")
         strict_iflex = self._bed_type in STRICT_IFLEX_RECEIVER_TYPES
         if strict_iflex and client.address.upper() != self.address.upper():
             raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[self._bed_type])
@@ -793,7 +810,8 @@ class CoordinatorConnectionMixin:
             self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
-                BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
+                BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
+                BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
             )
         )
@@ -1463,6 +1481,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_COMFORTBASE_A118,
                         BED_TYPE_DANDY_HOME,
+                        BED_TYPE_DEWERT_SMART_REMOTE,
                         BED_TYPE_LATTOFLEX,
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
                         BED_TYPE_EASY_REST,
@@ -1623,6 +1642,7 @@ class CoordinatorConnectionMixin:
                         elif app_checks_gatt or self._bed_type in (
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
+                            BED_TYPE_DEWERT_SMART_REMOTE,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_TSI_RFP,

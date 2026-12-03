@@ -198,6 +198,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_JEROMES,
     BED_TYPE_CUSTOMATIC_REMEDY,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
@@ -320,6 +321,7 @@ from .const import (
     CONF_COMFORTBASE_A118_RECEIVER,
     CONF_CONNECTION_MODE,
     CONF_DANDY_HOME_CONFIRMED_ADDRESS,
+    CONF_DEWERT_SMART_REMOTE_RECEIVER,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_DISABLE_DISCOVERY,
     CONF_EMONS_CONFIRMED_ADDRESS,
@@ -1641,6 +1643,10 @@ def _motor_count_options(
         return [int(protocol_variant.rsplit("_", 1)[-1])] if protocol_variant in ALYA_LAYOUTS else [2]
     if bed_type == BED_TYPE_AMINACH_CONTROL:
         return [1]
+    if bed_type == BED_TYPE_DEWERT_SMART_REMOTE:
+        from .profiles.dewert_smart_remote import MOTOR_COUNTS
+
+        return [MOTOR_COUNTS.get(protocol_variant, DEFAULT_MOTOR_COUNT)]
     if bed_type == BED_TYPE_MOTECK_TBA5:
         return [1, 2]
     if bed_type in {BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, "relax_motion"}:
@@ -2322,6 +2328,7 @@ _PULSE_FIELDS: Final = (CONF_MOTOR_PULSE_COUNT,)
 # press from their app's own tables.
 TAP_COUNT_UNUSED: Final = frozenset(
     {
+        BED_TYPE_DEWERT_SMART_REMOTE,
         BED_TYPE_HASTENS,
         BED_TYPE_HILDING_ANDERS,
         BED_TYPE_EMONS,
@@ -2690,6 +2697,7 @@ class CapabilityReport:
     dr_oz_error: str | None = None
     moteck_tba5_error: str | None = None
     secret_motionbed_gatt_valid: bool | None = None
+    dewert_smart_remote_receiver_valid: bool = False
     tsi_rfp_receiver_error: str | None = None
     # Which path the probe expected to take, and which one it really took. They
     # can differ: Home Assistant re-ranks every scanner when it connects, so a
@@ -3026,6 +3034,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME,
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_TSI_RFP, *OKIN_LEGACY_REMOTE_BED_TYPES,
+            BED_TYPE_DEWERT_SMART_REMOTE,
             BED_TYPE_MOTECK_TBA5,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
@@ -3810,6 +3819,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_ADJUSTABLE_BED_A136: CONF_A136_RECEIVER,
             BED_TYPE_EMONS: CONF_EMONS_CONFIRMED_ADDRESS,
             BED_TYPE_SECRET_MOTIONBED: CONF_SECRET_MOTIONBED_RECEIVER,
+            BED_TYPE_DEWERT_SMART_REMOTE: CONF_DEWERT_SMART_REMOTE_RECEIVER,
             BED_TYPE_HILDING_ANDERS: CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
             BED_TYPE_LUFFABENZPRO3: CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS,
         }.get(data.get(CONF_BED_TYPE))
@@ -7106,6 +7116,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, *, title: str, data: dict[str, Any]
     ) -> ConfigFlowResult:
         """Retain first-selection intent only in this running Home Assistant session."""
+        if data.get(CONF_BED_TYPE) == BED_TYPE_DEWERT_SMART_REMOTE:
+            operation = self._operation
+            result = operation.result if operation is not None else None
+            if (
+                data is not self._pending_entry
+                or operation is None
+                or operation.address != data.get(CONF_ADDRESS)
+                or result is None
+                or not result.succeeded
+                or not isinstance(result.payload, CapabilityReport)
+                or not result.payload.dewert_smart_remote_receiver_valid
+            ):
+                return self.async_abort(reason="dewert_smart_remote_receiver_mismatch")
         if data.get(CONF_BED_TYPE) == BED_TYPE_ORTHO_TITAN_10 and not (
             data is self._pending_entry and self._ortho_titan_10_verified()
         ):
@@ -7395,6 +7418,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
                 *VERIFIED_A8RM_APPS, BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA,
+                BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
@@ -7712,6 +7736,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.leva_receiver_valid is False
             or report.alya_transport_valid is False
             or report.secret_motionbed_gatt_valid is False
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DEWERT_SMART_REMOTE
+                and not report.dewert_smart_remote_receiver_valid
+            )
             or report.starcode_transport_valid is False
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_transport_valid is False)
@@ -8078,7 +8106,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_mattress1st
             or is_titan_10
             or is_tsi_rfp
-            or bed_type == BED_TYPE_FLEXX_LINK
+            or bed_type in (BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_FLEXX_LINK)
             or receiver is not None
             or is_moteck_tba5
             or is_okin_gateway
@@ -8361,6 +8389,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 BED_TYPE_AMINACH_CONTROL,
                                 "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                                 *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
+                                BED_TYPE_DEWERT_SMART_REMOTE,
                                 BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
                                 BED_TYPE_EMONS, BED_TYPE_FLEXX_LINK,
                                 BED_TYPE_FURNIMOVE, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
@@ -8455,8 +8484,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError("ortho_titan_10_address")
                     if is_tsi_rfp and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("tsi_rfp_receiver")
+                    if bed_type == BED_TYPE_DEWERT_SMART_REMOTE and client.address.casefold() != address.casefold():
+                        raise BedNotConnectedError("dewert_smart_remote_receiver_mismatch")
                     if (require_fresh_gatt or bed_type in (
-                        BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
+                        BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
+                        BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                         BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
                     )) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
@@ -8654,6 +8686,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         select_link(client, address, jd_jingzao_selection or {})
                         report.jd_jingzao_receiver_valid = True
+                        report.writable_count = 1
+                        return report
+                    if bed_type == BED_TYPE_DEWERT_SMART_REMOTE:
+                        await async_import_modules(self.hass, "beds.dewert_smart_remote")
+                        from .beds.dewert_smart_remote import qualify_receiver
+
+                        qualify_receiver(client, address, is_current=lambda: True)
+                        report.dewert_smart_remote_receiver_valid = True
                         report.writable_count = 1
                         return report
                     services_discovered = await discover_services(client, address)
@@ -9209,6 +9249,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if is_mattress1st:
                 report.mattress1st_receiver_valid = False
             if is_a136 or is_lattoflex or iflex_receiver or is_mattress1st or migration_check is not None or bed_type in (
+                BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_AMBIENT, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
                 *OKIN_GATEWAY_APP_TYPES,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
@@ -9361,6 +9402,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 or report.roewa_profile_valid is False
                 or report.harlequin_receiver_valid is False
                 or report.hastens_receiver_valid is False
+                or (
+                    self._pending_entry is not None
+                    and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DEWERT_SMART_REMOTE
+                )
             ):
                 lines.append(report.error)
             return "\n".join(lines)
@@ -9757,6 +9802,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 and not report.hilding_anders_receiver_valid
             )
             or harlequin_unverified
+            or (bed_type == BED_TYPE_DEWERT_SMART_REMOTE and not report.dewert_smart_remote_receiver_valid)
         ) or any(valid is False for valid in (
             report.sven_transport_valid,
             report.easyctrl_transport_valid,

@@ -610,6 +610,7 @@
           "logicdata_app_layout": "Physical actuator layout",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "dewert_smart_remote_receiver": "Bluetooth receiver address",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_layout": "Malouf/Lucid motor layout",
@@ -702,6 +703,7 @@
           "logicdata_app_layout": "The layout set in the app. Sleep Smart beds use the two-motor standard or split-series layout.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
@@ -1104,6 +1106,7 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "dewert_smart_remote_receiver_mismatch": "The selected receiver does not offer the expected DEWERT write and notification channels.",
       "secret_motionbed_gatt": "The selected receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed.",
       "already_configured": "This Bluetooth address already belongs to an Adjustable Bed entry. Check both active and ignored Adjustable Bed entries under Settings > Devices & services, then reload or reconfigure that entry instead of adding it again.",
       "configured_retrying_suffix": "(already added, still starting)",
@@ -1173,6 +1176,7 @@
       "okin_legacy_confirm_receiver": "Confirm that the selected app moves this receiver at the displayed Bluetooth address.",
       "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
       "comfortbase_a118_choose_model": "Choose the model shown in ComfortBase.",
+      "dewert_smart_remote_confirmation_required": "Enter the address of the same receiver you selected from DEWERT smart remote.",
       "secret_motionbed_confirm_receiver": "Enter the address of this exact receiver from the Secret Motion Bed app.",
       "dr_oz_confirm_receiver": "Confirm the selected Bluetooth address in the Dr Oz Base app.",
       "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
@@ -1364,6 +1368,7 @@
           "malouf_app_profile": "App",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "dewert_smart_remote_receiver": "Bluetooth receiver address",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_transport": "Bluetooth connection",
           "malouf_app_primary": "Primary bed in the app",
@@ -1483,6 +1488,7 @@
           "malouf_app_profile": "The app you use with this bed.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
@@ -1664,6 +1670,7 @@
           "logicdata_app_transport": "Bluetooth connection",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "dewert_smart_remote_receiver": "Bluetooth receiver address",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_app_transport": "Bluetooth connection",
@@ -1755,6 +1762,7 @@
           "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
@@ -1884,6 +1892,7 @@
           "logicdata_app_transport": "Bluetooth connection",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "dewert_smart_remote_receiver": "Bluetooth receiver address",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_app_transport": "Bluetooth connection",
@@ -1975,6 +1984,7 @@
           "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
@@ -2255,6 +2265,8 @@
   "entity": {
     "button": {
       "combined_movement_up": {"name": "Raise sections together"},
+      "chair_position_up": {"name": "Raise chair position"},
+      "chair_position_down": {"name": "Lower chair position"},
       "combined_movement_down": {"name": "Lower sections together"},
       "shus_left_traction_start": {
         "name": "Start left traction"
@@ -5218,6 +5230,7 @@
     "cover": {
       "moteck_single_motor": {"name": "Motor"},
       "moteck_foot": {"name": "Foot"},
+      "chair_position": {"name": "Chair position"},
       "combined_movement": {"name": "Combined movement"},
       "softide_section_a": {"name": "A section"},
       "softide_section_b": {"name": "B section"},
@@ -14289,6 +14302,7 @@
     "power_bob_ultra_hold_control": {"message": "Choose a head or foot movement or massage intensity hold."},
     "power_bob_ultra_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
     "hastens_receiver_mismatch": {"message": "Home Assistant could not verify this receiver's address, exact Hästens model and Bluetooth control channels."},
+    "dewert_smart_remote_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "hastens_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
     "hastens_motor_only": {"message": "Choose a head, foot or combined movement control."},
     "hastens_mixed_direction": {"message": "Release the active controls before moving the two sections in opposite directions."},
@@ -15142,6 +15156,7 @@
       "message": "The ComfortBase receiver must expose one FFE9 characteristic with a single write mode."
     },
     "secret_motionbed_selection": {"message": "Confirm this receiver’s Bluetooth address in the Secret Motion Bed app."},
+    "dewert_smart_remote_receiver_mismatch": {"message": "This receiver does not offer the expected DEWERT write and notification channels."},
     "secret_motionbed_gatt": {"message": "This receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed."},
     "secret_motionbed_init": {"message": "The receiver did not complete the Secret Motion Bed Bluetooth startup."},
     "secret_motionbed_hold": {"message": "Choose a back or leg direction and hold it for up to 30 seconds."},

@@ -1844,6 +1844,8 @@ def default_scenario(bed_type: str) -> Scenario:
         return okin_legacy_remote_scenario(bed_type, variant, "r0", sid=bed_type)
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
+    if bed_type == const.BED_TYPE_DEWERT_SMART_REMOTE:
+        return dewert_smart_remote_scenario(bed_type, "p1a")
     if bed_type == const.BED_TYPE_HILDING_ANDERS:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3388,6 +3390,19 @@ def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
     )
 
 
+def dewert_smart_remote_scenario(sid: str, route: str) -> Scenario:
+    from custom_components.adjustable_bed.const import (
+        BED_TYPE_DEWERT_SMART_REMOTE,
+        CONF_DEWERT_SMART_REMOTE_RECEIVER,
+    )
+
+    return Scenario(
+        id=sid, bed_type=BED_TYPE_DEWERT_SMART_REMOTE,
+        protocol_variant="bed 4mot 10 buttons", layout_id=f"dewert_smart_remote:{route}",
+        entry_data={CONF_DEWERT_SMART_REMOTE_RECEIVER: FakeClient.address},
+    )
+
+
 def okin_legacy_remote_scenario(
     bed_type: str, variant: str, route: str, *, sid: str | None = None,
 ) -> Scenario:
@@ -3451,6 +3466,7 @@ def build_scenarios() -> list[Scenario]:
         for route in ("p1", "p2")
     )
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
+    scenarios.append(dewert_smart_remote_scenario("dewert_smart_remote:p1b", "p1b"))
     scenarios.append(replace(
         default_scenario("mattress1st"),
         id="mattress1st:without-response", layout_id="mattress1st:without-response",
@@ -4234,11 +4250,11 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         )
 
         if controller._coordinator.bed_type in {
-            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders",
+            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote",
             *OKIN_GATEWAY_APP_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
         }:
             session = SimpleNamespace(
-                async_start_notify=controller.start_notify, store_device_info=lambda *_: None,
+                async_start_notify=controller.start_notify, store_device_info=lambda *_, **__: None,
                 is_current=lambda: True, client=controller.client,
                 address=controller._coordinator.address,
             )

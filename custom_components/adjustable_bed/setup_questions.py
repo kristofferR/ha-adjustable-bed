@@ -72,6 +72,7 @@ from .const import (
     BED_TYPE_COSYWORLD,
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
@@ -223,6 +224,7 @@ from .const import (
     CONF_CB24_BED_SELECTION,
     CONF_COMFORTBASE_A118_RECEIVER,
     CONF_DANDY_HOME_CONFIRMED_ADDRESS,
+    CONF_DEWERT_SMART_REMOTE_RECEIVER,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_DR_OZ_RECEIVER,
     CONF_EMONS_CONFIRMED_ADDRESS,
@@ -361,7 +363,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons, moteck_tba5, okin_gateway_apps, secret_motionbed
+from .profiles import dewert_smart_remote, emons, moteck_tba5, okin_gateway_apps, secret_motionbed
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -5228,6 +5230,30 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             {} if data.get(CONF_PROTOCOL_VARIANT) in HASTENS_LAYOUTS
             else {CONF_PROTOCOL_VARIANT: "hastens_model_required"}
         ),
+    ),
+    BED_TYPE_DEWERT_SMART_REMOTE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: dewert_smart_remote.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, dewert_smart_remote.LAYOUT_CHOICES),
+            Question(CONF_DEWERT_SMART_REMOTE_RECEIVER, text=True),
+        ),
+        validate=lambda data: (
+            {CONF_PROTOCOL_VARIANT: "invalid_variant_for_bed_type"}
+            if data.get(CONF_PROTOCOL_VARIANT) not in dewert_smart_remote.LAYOUTS
+            else {} if dewert_smart_remote.confirmed_receiver(
+                data.get(CONF_ADDRESS), data.get(CONF_DEWERT_SMART_REMOTE_RECEIVER),
+            )
+            else {CONF_DEWERT_SMART_REMOTE_RECEIVER: "dewert_smart_remote_confirmation_required"}
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: dewert_smart_remote.MOTOR_COUNTS[data[CONF_PROTOCOL_VARIANT]],
+        } if data.get(CONF_PROTOCOL_VARIANT) in dewert_smart_remote.MOTOR_COUNTS else {},
     ),
     BED_TYPE_HILDING_ANDERS: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},

@@ -48,6 +48,7 @@ from .const import (
     BED_TYPE_COSYWORLD,
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUROFLEX_WAVE,
@@ -161,6 +162,7 @@ from .const import (
     BED_TYPE_YAMADA,
     BED_TYPE_ZSERIES,
     CONF_BLE_DEVICE_NAME,
+    CONF_DEWERT_SMART_REMOTE_RECEIVER,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
@@ -296,6 +298,10 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     )),
     BED_TYPE_HASTENS: SideProfile(
         "Hästens remote", frozenset({CONF_HASTENS_RECEIVER_ADDRESS}), variant_owned=True
+    ),
+    BED_TYPE_DEWERT_SMART_REMOTE: SideProfile(
+        "DEWERT smart remote", frozenset({CONF_DEWERT_SMART_REMOTE_RECEIVER, CONF_MOTOR_COUNT}),
+        variant_owned=True,
     ),
     BED_TYPE_HILDING_ANDERS: SideProfile("HILDING ANDERS app"),
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),

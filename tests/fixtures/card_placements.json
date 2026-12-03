@@ -926,6 +926,16 @@
   "card_section": "presets",
   "card_role": "save"
  },
+ "button:chair_position_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "chair_position"
+ },
+ "button:chair_position_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "chair_position"
+ },
  "button:cheerssleep_all_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -4222,6 +4232,10 @@
  "cover:both": {
   "card_section": "motors",
   "card_motor": "both"
+ },
+ "cover:chair_position": {
+  "card_section": "motors",
+  "card_motor": "chair_position"
  },
  "cover:cheerssleep_all": {
   "card_section": "motors",
