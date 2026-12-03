@@ -51,6 +51,8 @@ class _Link:
     indicate: BleakGATTCharacteristic
     response: bool
     ready: bool = False
+    timer_frames: int = 0
+    telemetry_frames: int = 0
 
     def fits(self, size: int) -> bool:
         backend = getattr(self.client, "_backend", None)
@@ -111,7 +113,7 @@ async def _prepare_gatt(
         raise BedNotConnectedError
     if not link.fits(required_size):
         raise failed("ergo_wellness_att_size")
-    # Keep B004 enabled for the session without projecting its unclassified data.
+    # Keep B004 enabled for the session and support captures.
     await client.start_notify(link.indicate, receive)
     await asyncio.sleep(app.INDICATION_WAIT)
     if not is_current():
@@ -148,6 +150,7 @@ class ErgoWellnessController(BedController):
         self, coordinator: AdjustableBedCoordinator, device_id: str, *, timed_modes: bool
     ) -> None:
         super().__init__(coordinator)
+        self._address = coordinator.address.casefold()
         self._device_id = device_id
         self._timed_modes = timed_modes
         self._link: _Link | None = None
@@ -165,6 +168,16 @@ class ErgoWellnessController(BedController):
     def startup_verifies_control_access(self) -> bool:
         # Subscribing to B004 does not establish authorization to write B002.
         return False
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, int]:
+        link = self._link
+        if link is None or not link.ready or not self._is_current(link):
+            return {}
+        return {
+            "timer_shape_frames": link.timer_frames,
+            "telemetry_shape_frames": link.telemetry_frames,
+        }
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -191,6 +204,7 @@ class ErgoWellnessController(BedController):
             and self.client is link.client
             and link.client.is_connected
             and self._coordinator.connection_generation == link.generation
+            and self._coordinator.address.casefold() == self._address
         )
 
     def _check_current(self, link: _Link) -> None:
@@ -225,8 +239,16 @@ class ErgoWellnessController(BedController):
             self._link = link
 
             def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
-                if self._is_current(link) and sender.handle == link.indicate.handle:
-                    self.forward_raw_notification(link.indicate.uuid, bytes(data), log_payload=False)
+                if not self._is_current(link) or sender is not link.indicate:
+                    return
+                payload = bytes(data)
+                if link.ready:
+                    match app.reply_shape(payload):
+                        case "timer":
+                            link.timer_frames += 1
+                        case "telemetry":
+                            link.telemetry_frames += 1
+                self.forward_raw_notification(link.indicate.uuid, payload, log_payload=False)
 
             try:
                 await _prepare_gatt(link, self._device_id, lambda: self._is_current(link), receive)
