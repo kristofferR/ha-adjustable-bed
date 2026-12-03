@@ -123,6 +123,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
@@ -469,6 +470,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_SOFLIER: _ControllerSpec("keeson.soflier", "SoflierController"),
     BED_TYPE_GARDAFLEX: _ControllerSpec("keeson.gardaflex", "GardaflexController"),
     BED_TYPE_HUGEL: _ControllerSpec("keeson.hugel", "HugelController"),
+    BED_TYPE_LUFFABENZPRO3: _ControllerSpec("keeson.luffabenzpro3", "Luffabenzpro3Controller"),
     BED_TYPE_SHERWOOD: _ControllerSpec("keeson.sherwood", "SherwoodController"),
     BED_TYPE_SMARTREST: _ControllerSpec("keeson.smartrest", "SmartrestController"),
 }
