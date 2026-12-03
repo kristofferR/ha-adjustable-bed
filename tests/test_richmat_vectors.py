@@ -21,6 +21,7 @@ from custom_components.adjustable_bed.beds.okimiki import protocol as okimiki
 from custom_components.adjustable_bed.beds.richmat_classic import protocol as classic
 from custom_components.adjustable_bed.beds.richmat_mh import controller as mh_bed
 from custom_components.adjustable_bed.beds.richmat_mh import protocol as mh
+from custom_components.adjustable_bed.beds.richmat_mh import thomas as thomas_bed
 from custom_components.adjustable_bed.beds.ruf_richmat import controller as ruf_richmat
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles import majestichome
@@ -104,6 +105,10 @@ def _nisco_query_addendum() -> dict[str, dict]:
     return {row["source_id"]: row for row in rows}
 
 
+def _is_rgb_pair(data: bytes) -> bool:
+    return len(data) == 10 and data[:3] == b"\x6e\x0c\xff" and data[5:7] == b"\x6e\x0d"
+
+
 def _decode(data: bytes) -> bytes:
     """Rebuild a literal through the codec encoder its layout names."""
     if len(data) == 1:
@@ -112,6 +117,8 @@ def _decode(data: bytes) -> bytes:
         return codec.strip(data[2], data[5:-3])
     if len(data) == 5 and data[1] == 0x01 and data[0] in (0x6E, 0x55, 0xAA):
         return codec.command(data[3], data[2], header=data[0])
+    if _is_rgb_pair(data):
+        return codec.rgb(data[3], data[7], data[8])
     if data[0] == codec.BED and data[1] == len(data) and data[2] == 0x20:
         return codec.record(data[3], data[4], data[5], data[6:-1])
     if len(data) >= 7 and data[0] == codec.BED and data[1] == 0x20 and data[2] == len(data):
@@ -147,6 +154,31 @@ _RUF_RICHMAT_QUERIES: dict[str, set[bytes]] = {
 
 
 def _mh_census(app: str) -> set[str]:
+    if app == "thomas":
+        return {
+            mh.TX_VERSION.hex(),
+            mh.stop_frame().hex(),
+            *(frame.hex() for frames in thomas_bed.INIT.values() for frame in frames),
+            *(frame.hex() for frame in mh.TX_ALARM_CANCEL),
+            mh.control_frame(0x75).hex(),
+            mh.snore_frame(0).hex(),
+            mh.snore_frame(0x46).hex(),
+            mh.light_timer_frame(0).hex(),
+            mh.light_timer_frame(900).hex(),
+            mh.rgb_frame(0x12, 0x34, 0x56).hex(),
+            *(frame.hex() for frame in mh.alarm_frames(350, 0x2E)),
+            *(frame.hex() for frame in mh.clock_frames(7, 21, 30)),
+            codec.record_20_len(1, 3, 1, (1, 0, 25)).hex(),
+            codec.record_20_len(2, 1, 1, (2, 5)).hex(),
+            *(mh.control_frame(layout.child_lock).hex() for layout in thomas_bed.app.LAYOUTS.values()
+              if layout.child_lock is not None),
+            *(
+                mh.control_frame(control.code).hex()
+                for key in mh_bed.selectable_models(app)
+                if (model := thomas_bed.load_model(key)) is not None
+                for control in model.controls
+            ),
+        }
     queries = {*mh.INIT_VER0, *mh.INIT_VER1, mh.TX_VERSION, mh.TX_SPEECH, *mh.TX_ALARM_CANCEL}
     if app in {"nisco", "mlily_supreme"}:
         # These apps retain the schedule slots without excluded accessory writes.
@@ -478,8 +510,8 @@ def _census(key: str) -> set[str]:
 def test_frozen_frame_round_trips_through_codec(key: str, literal: str) -> None:
     data = bytes.fromhex(literal)
     assert _decode(data) == data
-    if len(data) > 1:
-        assert codec.is_valid(data)
+    frames = (data[:5], data[5:]) if _is_rgb_pair(data) else (data,)
+    assert all(len(frame) == 1 or codec.is_valid(frame) for frame in frames)
 
 
 def test_every_profile_has_vectors() -> None:

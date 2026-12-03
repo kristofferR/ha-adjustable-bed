@@ -2937,6 +2937,15 @@
  "button:richmat_mh_toggle_smart_set_lock": {
   "card_section": "utility"
  },
+ "button:richmat_thomas_child_lock": {
+  "card_section": "utility"
+ },
+ "button:richmat_thomas_combined_up": {
+  "card_section": "utility"
+ },
+ "button:richmat_thomas_light_off": {
+  "card_section": "utility"
+ },
  "button:right_back_down": {
   "card_section": "motors",
   "card_role": "down",

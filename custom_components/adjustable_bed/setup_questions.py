@@ -159,6 +159,7 @@ from .const import (
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
+    BED_TYPE_RICHMAT_THOMAS,
     BED_TYPE_RIZE,
     BED_TYPE_RIZE_AVIADA,
     BED_TYPE_RIZE_CLARITY_II,
@@ -4141,7 +4142,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     **{
         bed_type: _asking(
             bed_type,
-            questions=(Question(CONF_PROTOCOL_VARIANT, _routes(bed_type), "auto"),),
+            questions=(Question(
+                CONF_PROTOCOL_VARIANT,
+                _routes(bed_type),
+                (lambda _data: REQUIRED) if bed_type == BED_TYPE_RICHMAT_THOMAS else "auto",
+            ),),
             validate=_richmat_mh_errors,
             imports=("beds.richmat_mh.controller",),
         )
