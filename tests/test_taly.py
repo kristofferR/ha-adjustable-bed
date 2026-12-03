@@ -31,6 +31,7 @@ from custom_components.adjustable_bed.profiles import taly
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.setup_questions import setup_profile_for
 from custom_components.adjustable_bed.state_keys import (
+    LIGHT_TIMER_OPTION,
     MASSAGE_ACTIVE,
     MASSAGE_TIMER_MINUTES,
     UNDER_BED_LIGHTS_ON,
@@ -664,6 +665,40 @@ async def test_massage_timer_updates_running_state(hass, taly_action_device, cho
     with virtual_clock():
         await hass.services.async_call("button", "press", {"entity_id": toggle}, blocking=True)
     assert frames(client) == [timer_frame, wire.bed_move(scope, 0x1C, int(not running))]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize("report", [None, "power", "timer"])
+async def test_light_timer_off_clears_power_but_preserves_newer_reports(
+    hass, taly_action_device, report
+):
+    client, scope, call = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    features = bytearray(RX["features"])
+    features[11] = 1
+    emit(client, features)
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True
+    off_frame = wire.bed_move(scope, 0x4B)
+
+    async def reply(_uuid, data, **_kwargs):
+        if data != off_frame:
+            return
+        if report == "power":
+            emit(client, features)
+        elif report == "timer":
+            emit(client, wire.bed_move(scope, 0x1A))
+
+    client.write_gatt_char.side_effect = reply
+    await call("taly_bed_comfort", "light_timer", timer=0)
+    assert frames(client) == [off_frame]
+    expected_timer = "8 hours" if report == "timer" else "Off"
+    expected_power = report == "power"
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is expected_power
+    assert coordinator.controller_state.get(LIGHT_TIMER_OPTION) == expected_timer
+    emit(client, scope + bytes.fromhex("01001C14020007020000000000000000"))
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is expected_power
+    assert coordinator.controller_state.get(LIGHT_TIMER_OPTION) == expected_timer
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-W-B0112345"], indirect=True)

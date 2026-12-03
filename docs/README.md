@@ -103,6 +103,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [TiMOTION AHF](beds/timotion-ahf.md) | TiMOTION AHF | |
 | [Taly Sleep A75](beds/taly.md) | Taly frames, Trimix hubs and air chambers, Sealy Trial A12, and Taly temperature units | Shared |
 | [TSI RFP](beds/tsi-rfp.md) | TSI RFP 1.0.3, receiver status and under-bed light toggle | |
+| [Beyond Sleep](beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress | |
 | [Relax Motion](beds/relax-motion.md) | Relax Motion numeric models and app-page routes |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards |
 | [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex | Shared |

@@ -171,7 +171,7 @@ from .profiles.personal_comfort import ROUTES as PERSONAL_COMFORT_ROUTES
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
 from .profiles.relax_motion import ROUTES as RELAX_MOTION_ROUTES
 from .profiles.restonic import BRANCH_CHOICES as RESTONIC_BRANCHES
-from .profiles.richmat import BEDTECH_VARIANTS
+from .profiles.richmat import BEDTECH_VARIANTS, GARVEE_LABEL, GARVEE_VARIANT
 from .profiles.richmat_legacy import APP_NAMES as LEGACY_APPS
 from .profiles.richmat_legacy import choices as legacy_choices
 from .profiles.roewa import LAYOUTS as ROEWA_LAYOUTS
@@ -267,7 +267,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_HJBED: HJBED_PROFILES,
     BED_TYPE_ENSO2: ENSO2_LAYOUT_CHOICES,
     BED_TYPE_MYSIDE: MYSIDE_PRODUCTS,
-    BED_TYPE_RICHMAT_APP: RICHMAT_APP_PRODUCTS,
+    BED_TYPE_RICHMAT_APP: {GARVEE_VARIANT: GARVEE_LABEL, **RICHMAT_APP_PRODUCTS},
     BED_TYPE_RICHMAT_APP_SLEEP: RICHMAT_SLEEP_CHOICES,
     BED_TYPE_ALYA: ALYA_LAYOUTS,
     BED_TYPE_ESHINE_OKIN: ESHINE_OKIN_PROFILES,

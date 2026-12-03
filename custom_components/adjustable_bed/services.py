@@ -2876,7 +2876,9 @@ async def handle_set_alarm(call: ServiceCall) -> None:
     plans: dict[int, AlarmCapability] = {}
     live_capabilities: set[int] = set()
 
-    def check(target: BedChild, controller: BedController) -> None:
+    async def check(target: BedChild, controller: BedController) -> None:
+        if controller.alarm_capability_requires_live is True:
+            await controller.async_prepare_alarm_capability()
         capability = controller.alarm_capability
         if capability is None:
             raise invalid("alarm_not_supported", device_name=target.name)
@@ -2913,7 +2915,10 @@ async def handle_set_alarm(call: ServiceCall) -> None:
 
             transaction.enter_context(reserve_alarm_receivers(call.hass, langjue_addresses))
 
-        preflighted = await _preflight_each(targets, check)
+        preflighted = await _preflight_each(
+            targets, check,
+            require_live=lambda controller: controller.alarm_capability_requires_live is True,
+        )
         try:
             finished = await _write_checked_alarms(
                 call, selection, plans, live_capabilities, alarm, given

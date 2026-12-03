@@ -98,6 +98,7 @@ class BedState:
     light_level: int | None = None
     light_level_reports: int = 0
     light_timer: int | None = None
+    light_timer_reports: int = 0
     massage_timer: int | None = None
     massage_timer_reports: int = 0
 
@@ -511,12 +512,13 @@ class TalyController(TalyTransport):
                     state.light_on = bool(argument)
                     state.light_power_reports += 1
                     state.light_level_reports += 1
-                if (argument, opcode) == (0, 0x4B):
-                    state.light_on, state.light_level, state.light_timer = False, 0, 0
-                    state.light_power_reports += 1
-                    state.light_level_reports += 1
-                if argument == 0 and opcode in range(0x19, 0x1C):
-                    state.light_timer = opcode - 0x18
+                if argument == 0 and opcode in (0x19, 0x1A, 0x1B, 0x4B):
+                    state.light_timer = 0 if opcode == 0x4B else opcode - 0x18
+                    state.light_timer_reports += 1
+                    if opcode == 0x4B:
+                        state.light_on, state.light_level = False, 0
+                        state.light_power_reports += 1
+                        state.light_level_reports += 1
                 if argument == 0 and opcode in (0x16, 0x17, 0x18, 0x1C):
                     state.massage_timer = 0 if opcode == 0x1C else opcode - 0x15
                     state.massage_running = state.massage_timer != 0
@@ -913,12 +915,34 @@ class TalyController(TalyTransport):
                 await self._write_massage_timer(link, target, choice)
                 return
             state = self._bed.setdefault(target.scope, BedState())
-            opcode = 0x4B if choice == 0 else 0x18 + choice
-            updates = (LIGHT_TIMER_OPTION(LIGHT_TIMERS[choice]),)
-            with self.sent_state(*updates) if not side else self.sent_state():
-                await self.send_target(link, target, wire.bed_move(target.scope, opcode))
-            if not self._coordinator.cancel_command.is_set():
-                state.light_timer = choice
+            off = choice == 0
+            opcode = 0x4B if off else 0x18 + choice
+            cancel = self._coordinator.cancel_command
+            power_reports, timer_reports = state.light_power_reports, state.light_timer_reports
+            power_applied = timer_applied = False
+            power_updates = (UNDER_BED_LIGHTS_ON(False),) if off and not side else ()
+            timer_updates = () if side else (LIGHT_TIMER_OPTION(LIGHT_TIMERS[choice]),)
+
+            def record_admission() -> None:
+                nonlocal power_reports, timer_reports
+                power_reports, timer_reports = state.light_power_reports, state.light_timer_reports
+
+            with (
+                self.sent_state(*power_updates, is_current=lambda: power_applied),
+                self.sent_state(*timer_updates, is_current=lambda: timer_applied),
+            ):
+                await self.send_target(
+                    link, target, wire.bed_move(target.scope, opcode), on_admit=record_admission
+                )
+                self.live(link)
+                self.check_target(target)
+                if not cancel.is_set():
+                    if off and state.light_power_reports == power_reports:
+                        state.light_on = False
+                        power_applied = True
+                    if state.light_timer_reports == timer_reports:
+                        state.light_timer = choice
+                        timer_applied = True
 
     async def _write_massage_timer(self, link: Link, target: Target, choice: int) -> None:
         state = await self._require_live_massage(link, target)

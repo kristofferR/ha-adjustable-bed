@@ -1467,6 +1467,11 @@ class BedController(GattWriter):
         """
 
     @property
+    def releases_hold_after_prepare(self) -> bool:
+        """Whether a hold released during initial link preparation can send its short action."""
+        return False
+
+    @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         """Return controller-state diagnostic sensors exposed by this protocol."""
         return ()
@@ -1566,6 +1571,14 @@ class BedController(GattWriter):
     def alarm_options_requiring_live(self, alarm: AlarmRequest) -> frozenset[str]:
         """Return requested alarm options that need validation on a live link."""
         return frozenset()
+
+    @property
+    def alarm_capability_requires_live(self) -> bool:
+        """Whether alarm capability validation needs a reply from the current link."""
+        return False
+
+    async def async_prepare_alarm_capability(self) -> None:
+        """Wait for the current link's alarm capability before checking a request."""
 
     @property
     def supports_clock_sync(self) -> bool:
