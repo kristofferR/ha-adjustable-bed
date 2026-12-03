@@ -1,6 +1,7 @@
-"""Symphony Sleep Sense's app-owned tables, built through the proven codecs."""
+"""App command tables built through the Okin SoundWave codec."""
 
 from custom_components.adjustable_bed.codec import okin_nframe, okin_soundwave
+from custom_components.adjustable_bed.profiles import secret_motionbed as secret
 from custom_components.adjustable_bed.profiles import symphony as app
 
 from ._common import Block, _block, _hex, _table
@@ -93,9 +94,40 @@ def modes() -> str:
     )
 
 
+def secret_commands() -> str:
+    return _block(
+        _table(
+            ("Role", "UUID"),
+            (("Service", secret.SERVICE), ("Write without response", secret.WRITE),
+             ("Notify", secret.NOTIFY), ("Notify descriptor", secret.CCCD)),
+        ),
+        _table(
+            ("Action", "Frame"),
+            ((name, _hex(frame)) for name, frame in (
+                ("Initialize", secret.INIT), *secret.MOVES.items(), *secret.PRESETS.items(),
+                ("Stop", secret.STOP),
+            )),
+        ),
+    )
+
+
+def secret_timing() -> str:
+    return _block(_table(("Operation", "Timing"), (
+        ("First initialization write after subscribing", f"{secret.INIT_DELAY_S * 1000:g} ms"),
+        ("Initialization attempts", f"Up to {secret.INIT_ATTEMPTS}, {secret.INIT_WAIT_S:g} seconds apart"),
+        ("Held movement refresh", f"{secret.REFRESH_MS} ms"),
+        ("Maximum hold", f"{secret.MAX_HOLD_MS / 1000:g} seconds"),
+        ("TV position", f"Raise back for {secret.TV_HOLD_MS / 1000:g} seconds"),
+        ("Stop resend without an eligible echo", f"{secret.STOP_WAIT_S * 1000:g} ms"),
+        ("Preset busy resend after notification", f"{secret.BUSY_RETRY_S * 1000:g} ms"),
+    )))
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "symphony-products", products),
     (GUIDE, "symphony-selectors", selectors),
     (GUIDE, "symphony-commands", commands),
     (GUIDE, "symphony-alarm-modes", modes),
+    (GUIDE, "secret-motionbed-commands", secret_commands),
+    (GUIDE, "secret-motionbed-timing", secret_timing),
 ]

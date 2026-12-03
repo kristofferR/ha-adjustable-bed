@@ -381,7 +381,7 @@ async def test_discrete_controls_and_graceful_close(runtime):
                 lambda c, a=action: getattr(c, f"preset_{a}")()
             )
             assert written(client)[before:] == [FRAMES[action]]
-        for action in ("save_zero_g", "save_incline", "save_lounge"):
+        for action in ("save_zero_g", "save_incline", "save_lounge", "reset_lift_presets"):
             before = len(written(client))
             button = ControllerActionButton(coordinator, specs[action])
             assert specs[action].requires_confirmation and specs[action].hold is None
@@ -389,6 +389,14 @@ async def test_discrete_controls_and_graceful_close(runtime):
                 await button.async_press()
             await button.async_press_confirmed(True)
             assert written(client)[before:] == [FRAMES[action]]
+        legs = next(spec for spec in controller.motor_control_specs if spec.key == "legs")
+        before = len(written(client))
+        with virtual_clock():
+            await coordinator.async_execute_controller_command(legs.open_fn)
+            await coordinator.async_execute_controller_command(legs.close_fn)
+        assert written(client)[before:] == [
+            FRAMES["legs_up"], FRAMES["stop"], FRAMES["legs_down"], FRAMES["stop"],
+        ]
         for action in ("light_off", *profile.WAVES):
             before = len(written(client))
             await ControllerActionButton(coordinator, specs[action]).async_press()
@@ -427,6 +435,7 @@ async def test_discrete_controls_and_graceful_close(runtime):
     [
         ("head_up", [0], "stop"),
         ("feet_down", [0], "stop"),
+        ("legs_up", [0], "stop"),
         ("massage_up_held", [0, 200, 400], "intensity_release"),
         ("massage_down_held", [0, 200, 400], "intensity_release"),
     ],

@@ -213,6 +213,7 @@ from .const import (
     BED_TYPE_RONDURE,
     BED_TYPE_RUMMEL_REMOTE,
     BED_TYPE_SCOTT_LIVING,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
     BED_TYPE_SHERWOOD,
@@ -731,6 +732,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "agingplace": "Aging in Place / Dawn House app",
     "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
+    BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     "onlysnore": "Snore Monitor app",
@@ -1014,9 +1016,9 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SLEEPYS_ELITE_APP: "MFRM Sleepy's Elite app",
     BED_TYPE_STAR_ELEVATE: "DewertOkin Elevate lift (two motors)",
     BED_TYPE_SOLACE: "Solace (HomeKobo, Sealy MotionFlex and Sweet Night apps)",
-    "ai_bed": "AI Bed app (Limos, QRRM, HJ001, primary 305 subset)",
+    "ai_bed": "AI Bed app (Limos, QRRM, HJ001, 305, 307 and 309)",
     BED_TYPE_JD_JINGZAO: "JD Jingzao app (Bluetooth)",
-    BED_TYPE_MPE_V2: "MPE Smart Bedding app (V2 beds)",
+    BED_TYPE_MPE_V2: "MPE Smart Bedding app",
     BED_TYPE_SUTA: "SUTA Smart Home app",
     BED_TYPE_TRUEMOTION: "trueMotion app",
     BED_TYPE_SUTA_KING_KOIL: "King Koil (SUTA) app",
@@ -1062,7 +1064,7 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     ("ai_bed", "limos"): "AI Bed: Limos",
     ("ai_bed", "qrrm"): "AI Bed: QRRM",
     ("ai_bed", "hj001"): "AI Bed: HJ001/HJ010/HJ011",
-    ("ai_bed", "305"): "AI Bed: primary 305 subset",
+    ("ai_bed", "305"): "AI Bed: 305, 307 and 309 (shared controls)",
     (BED_TYPE_LINAK, LINAK_VARIANT_AA_CONTROL_MY_BED): "AA Control My Bed app",
     (BED_TYPE_LINAK, LINAK_VARIANT_CARPE_DIEM): "Carpe Diem Beds app",
     (BED_TYPE_LINAK, LINAK_VARIANT_TEMPUR_RELAX): "Tempur Relax Control app",
@@ -2134,12 +2136,25 @@ def _detect_shared_app_candidates(
     platform_name: str | None,
 ) -> DetectionResult:
     """Append shared app hints while retaining earlier receiver priorities."""
-    from .profiles.mpe_v2 import receiver_model as mpe_v2_model
+    from .profiles.mpe_v2 import receiver_model as mpe_model
     from .profiles.symphony import scan_matches as symphony_scan_matches
+
+    shared_uart = first.service(BED_TYPE_SECRET_MOTIONBED) and result.bed_type in (
+        None, BED_TYPE_RICHMAT, BED_TYPE_KEESON, BED_TYPE_OKIN_NORDIC, BED_TYPE_OKIN_64BIT, "smartbed",
+    )
+    if (
+        result.confidence < 0.8
+        and (first.name(BED_TYPE_SECRET_MOTIONBED) or shared_uart)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        result.ambiguous_types = list(dict.fromkeys([
+            *(result.ambiguous_types or ()), BED_TYPE_SECRET_MOTIONBED,
+        ]))
+        result.signals.append("hint:secret_motionbed_app_candidate")
 
     if (
         first.name(BED_TYPE_MPE_V2)
-        and mpe_v2_model(platform_name or service_info.name) is not None
+        and mpe_model(platform_name or service_info.name) is not None
         and not any(signal.startswith("excluded:") for signal in result.signals)
     ):
         if result.bed_type is None:
