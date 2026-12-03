@@ -17,7 +17,7 @@ from ...card import CARD_CLIMATE, CARD_CONTROLLED_SIDE, CARD_HIDDEN
 from ...codec import richmat as codec
 from ...command_scheduler import note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
-from ...profiles.richmat import RICHMAT_APP, RichmatProfile
+from ...profiles.richmat import GARVEE_VARIANT, RICHMAT_APP, RichmatProfile
 from ...state_keys import HEAT_LEVEL, MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
@@ -58,7 +58,7 @@ from .catalog import (
     Product,
     descriptors,
 )
-from .receive import Receiver, Value
+from .receive import GarveeReceiver, Receiver, Value
 from .requests import CLOCK_SYNC, DemoStep, Request
 
 if TYPE_CHECKING:
@@ -149,7 +149,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         self._last_write: float | None = None
         self._expiry: asyncio.TimerHandle | None = None
         self._version_task: asyncio.Task[None] | None = None
-        self._receiver = Receiver(self._accept)
+        self._receiver: Receiver | GarveeReceiver = Receiver(self._accept)
         self.version = 0
         self.features: set[str] = set()
         self.events: dict[str, Value] = {}
@@ -252,6 +252,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         cancel: asyncio.Event | None = None,
         *,
         deadline: float | None = None,
+        admit: Callable[[], bool] | None = None,
     ) -> bool:
         async with self._ble_lock:
             if self._last_write is not None:
@@ -263,6 +264,9 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                 return False
             if self._current_link() is not link:
                 raise ConnectionError("Richmat app BLE session changed")
+            if admit is not None and not admit():
+                note_frame_skipped()
+                return False
             self._last_write = monotonic()
             response = "write-without-response" not in link.tx.properties
             self._coordinator.record_command_trace(
@@ -275,8 +279,15 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
                 command_origin="richmat_app",
                 controller_class=type(self).__name__,
             )
-            await link.client.write_gatt_char(link.tx, data, response=response)
-            note_frame_written(cancel)
+            async def write() -> None:
+                await link.client.write_gatt_char(link.tx, data, response=response)
+                note_frame_written(cancel)
+
+            if admit is None:
+                await write()
+            else:
+                # A submitted movement must settle before the same link can send STOP.
+                await settled(write(), eager_start=True)
         return True
 
     async def write_command(
@@ -309,20 +320,30 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
             self._current_link().single,
         )
 
+    def _select_link(self, client: BleakClient) -> Link:
+        return select_link(client)
+
+    def _clock_frames(self) -> tuple[bytes, bytes]:
+        return p.sync_time(dt_util.now(), dt_util.now())
+
+    @property
+    def _sync_clock_on_connect(self) -> bool:
+        return bool(self.alarm_actions)
+
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         client = self.client
         if client is None or not client.is_connected:
             raise ConnectionError("Richmat app disconnected")
         self.on_disconnect()
-        link = select_link(client)
+        link = self._select_link(client)
         self._link = link
         self.features.clear()
         self.version = 0
         try:
             await client.start_notify(link.rx, partial(self._notification, link))
             await self._send(self._generic("deviceFunctionItemExitLimit", side=0), link)
-            if self.alarm_actions:
-                for frame in p.sync_time(dt_util.now(), dt_util.now()):
+            if self._sync_clock_on_connect:
+                for frame in self._clock_frames():
                     await self._send(frame, link)
             if self.product["selectors"]["0x10d37"] == "DeviceSleepMonitoringType@cdc971":
                 await self._send(p.QUERY["sleep_name"], link)
@@ -421,11 +442,7 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         if event == "detection_available":
             self.features.add("detection")
         if event == "group_5_1" and isinstance(fields := values.get("fields"), dict):
-            old = next((i for i, a in enumerate(self.alarms) if a["7"] == fields["7"]), None)
-            if old is not None:
-                self.alarms[old] = deepcopy(fields)
-            elif values.get("direction") == 2:
-                self.alarms.append(deepcopy(fields))
+            self._store_alarm(fields, values.get("direction"))
         if event == "alarm_saved" and self._pending_alarm:
             self.local["saved_alarm"] = self._pending_alarm
             self._pending_alarm = None
@@ -464,6 +481,13 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         # The extended producer's position key is retained as diagnostics. It does
         # not satisfy the app's required no key and never mutates motor angles.
         self._publish()
+
+    def _store_alarm(self, fields: dict[str, Value], direction: Value) -> None:
+        old = next((i for i, alarm in enumerate(self.alarms) if alarm["7"] == fields["7"]), None)
+        if old is not None:
+            self.alarms[old] = deepcopy(fields)
+        elif direction == 2:
+            self.alarms.append(deepcopy(fields))
 
     def _clamp_blanket(self) -> None:
         low, high = (16, 25) if self.blanket.get("b") == "cool" else (25, 55)
@@ -607,10 +631,13 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
         if not held:
             await self._send(frame, link, self._coordinator.cancel_command)
             return
+        await self._press_motor(frame, link, side, self.leased_hold_ms(duration_ms))
+
+    async def _press_motor(self, frame: bytes, link: Link, side: int, duration_ms: int) -> None:
         cancel = self._coordinator.cancel_command
         fired = False
         start = monotonic()
-        until = start + self.leased_hold_ms(duration_ms) / 1000
+        until = start + duration_ms / 1000
         tick = 1
         try:
             while start + tick * TICK <= until + 1e-6:
@@ -1111,4 +1138,9 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
 
 
 async def build_controller(ctx: BuildContext) -> RichmatAppController:
+    if ctx.variant == GARVEE_VARIANT:
+        await ctx.preload("richmat_app.garvee")
+        from .garvee import GarveeController
+
+        return GarveeController(ctx.coordinator)
     return RichmatAppController(ctx.coordinator, product=ctx.variant or "")
