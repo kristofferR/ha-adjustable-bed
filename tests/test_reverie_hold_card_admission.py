@@ -119,8 +119,9 @@ async def test_old_both_event_cannot_cancel_new_work_after_side_lane_wait(hass, 
             cancelled.set()
             raise
 
-    def resolve(_hass, ids, side=None, *, problems=None):
+    def resolve(_hass, ids, side=None, *, problems=None, exact_side=False):
         # Both targets resolve, so a STOP has no problem to record.
+        assert not exact_side
         if ids == ["physical"]:
             return [(left, SIDE_BOTH)], []
         return [(parent, side or SIDE_BOTH)], []

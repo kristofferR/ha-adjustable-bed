@@ -516,6 +516,8 @@ class AdjustableBedCoordinator(
             False  # Track intentional disconnects to skip auto-reconnect
         )
         self._cancel_command = asyncio.Event()  # Signal to cancel current command
+        # Retain an unconfirmed legacy movement's Stop outcome across link teardown.
+        self.okin_legacy_stop_unconfirmed: bool = False
         self._cancel_counter: int = 0  # Track cancellation requests to handle queued commands
         self._stop_keepalive_task: asyncio.Task[None] | None = None  # Track keepalive stop task
         self._background_read_task: asyncio.Task[None] | None = None  # Deduped position read
@@ -2178,6 +2180,8 @@ class AdjustableBedCoordinator(
                     if preempted.hold_cleanup_error is not None:
                         with bluetooth_errors_translated():
                             raise preempted.hold_cleanup_error
+            if self.okin_legacy_stop_unconfirmed:
+                raise BedNotConnectedError("okin_legacy_write_unconfirmed")
             await stop()
 
     def _not_connected_error(self) -> BedNotConnectedError:

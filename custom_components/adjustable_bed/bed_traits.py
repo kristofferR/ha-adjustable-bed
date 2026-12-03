@@ -200,6 +200,7 @@ from .const import (
     KEESON_VARIANT_ERGOMOTION,
     KEESON_VARIANT_SINO,
     OKIN_GATEWAY_APP_TYPES,
+    OKIN_LEGACY_REMOTE_BED_TYPES,
     ORE_COMFORT_BED_VARIANTS,
     ORE_GATT_ROUTED_VARIANTS,
     ORTHO_APP_BED_TYPES,
@@ -690,6 +691,13 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_TRANQUIL: _NO_ANGLES,
     BED_TYPE_RESTFUL: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_RIZE_REMEDY_II: _NO_ANGLES,
+    **dict.fromkeys(
+        OKIN_LEGACY_REMOTE_BED_TYPES,
+        replace(
+            _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
+            single_address_native_both=False, allow_position_estimates=False,
+        ),
+    ),
     BED_TYPE_LATTOFLEX: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, allow_position_estimates=False,
