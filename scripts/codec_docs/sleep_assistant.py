@@ -78,12 +78,13 @@ BLOCKS.extend(_softide.BLOCKS)
 
 
 def ergoguest_commands() -> str:
+    rows = [
+        (name.replace("_", " ").capitalize(), _hex(ergoguest.frame(name)))
+        for name in ergoguest.WORDS
+    ]
+    rows.append(("Read anti-snore sensitivity", _hex(codec.ANTI_SNORE_QUERY)))
     return _block(
-        _table(
-            ("Action", "Frame"),
-            ((name.replace("_", " ").capitalize(), _hex(ergoguest.frame(name)))
-             for name in ergoguest.WORDS),
-        )
+        _table(("Action", "Frame"), rows)
     )
 
 
