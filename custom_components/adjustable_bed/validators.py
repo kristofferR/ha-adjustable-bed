@@ -34,6 +34,7 @@ from .const import (
     BED_TYPE_CASPER_BASE,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORTBASE,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUROFLEX_WAVE,
@@ -133,6 +134,7 @@ from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.casper import CASPER_BASE_VARIANTS
 from .profiles.comfort_enhancement3 import CHOICES as APEX_CHOICES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
+from .profiles.dauphin import ROUTES as DAUPHIN_ROUTES
 from .profiles.dunlopillo import CHOICES as DUNLOPILLO_CHOICES
 from .profiles.dynasty_base_a import CHOICES as DYNASTY_BASE_A_CHOICES
 from .profiles.emons import MODELS as EMONS_MODELS
@@ -227,6 +229,7 @@ MLINE_PROTOCOL_LABELS: Final = {
 # Single source of truth for bed types with variants
 VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_HASTENS: dict(HASTENS_LAYOUTS),
+    BED_TYPE_DAUPHIN: dict(DAUPHIN_ROUTES),
     **OKIN_GATEWAY_LAYOUT_CHOICES,
     **{
         bed_type: {key: layout.label for key, layout in profile.layouts.items()}
