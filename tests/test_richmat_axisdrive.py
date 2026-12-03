@@ -9,6 +9,8 @@ import pytest
 from aioesphomeapi import BluetoothProxyFeature
 from bleak.exc import BleakError
 from bleak_esphome.backend.client import ESPHomeClient
+from homeassistant.components.light import DATA_COMPONENT as LIGHTS
+from homeassistant.components.light import ColorMode
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
@@ -49,6 +51,10 @@ from tests.test_richmat_classic_transport import Service, Services, channel
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 HEAD_UP = "6e01002493"
 END = "6e01006edd"
+LED_QUERY = "6e0a000179"
+LED_OFF_REPORT = "6e0e00017d"
+LED_ON_REPORT = "6e0e00037f"
+LED_RGB = "6e0cff017a6e0dddff57"
 
 
 @pytest.mark.parametrize("row", VECTORS, ids=[row["id"] for row in VECTORS])
@@ -496,6 +502,129 @@ async def linked_entry(
         return runtime, client, entry
 
     return setup
+
+
+async def _query_light(hass, client, device_id, report):
+    async def write(_endpoint, packet, **_kwargs):
+        if packet.hex() == LED_QUERY:
+            _notify(client, report)
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await hass.services.async_call(
+            DOMAIN,
+            "richmat_classic",
+            {"device_id": device_id, "operation": "query"},
+            blocking=True,
+        )
+    await hass.async_block_till_done()
+
+
+@pytest.mark.parametrize("discover_rgb", [False, True])
+async def test_ygrm_native_light_toggle_works_with_unknown_power(hass, linked_entry, discover_rgb):
+    _, client, entry = await linked_entry("YGRM")
+    row = _entity(hass, entry, "under_bed_lights")
+    target = {"entity_id": row.entity_id}
+    if discover_rgb:
+        await _query_light(hass, client, row.device_id, LED_ON_REPORT)
+        with virtual_clock():
+            await hass.services.async_call("light", "toggle", target, blocking=True)
+        assert hass.states.get(row.entity_id).attributes["supported_color_modes"] == [ColorMode.RGB]
+
+    assert hass.states.get(row.entity_id).state == "unknown"
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call("light", "toggle", target, blocking=True)
+    assert _writes(client) == ["6e01003cab", END]
+    assert hass.states.get(row.entity_id).state == "unknown"
+
+
+@pytest.mark.parametrize("service", ["turn_on", "toggle"])
+async def test_ygrm_query_promotes_loaded_light_for_explicit_rgb(hass, linked_entry, service):
+    _, client, entry = await linked_entry("YGRM")
+    row = _entity(hass, entry, "under_bed_lights")
+    light = hass.data[LIGHTS].get_entity(row.entity_id)
+    assert light is not None
+    assert hass.states.get(row.entity_id).attributes["supported_color_modes"] == [ColorMode.ONOFF]
+
+    await _query_light(hass, client, row.device_id, LED_OFF_REPORT)
+    assert _writes(client) == ["6e08010178", LED_QUERY]
+    assert hass.data[LIGHTS].get_entity(row.entity_id) is light
+    assert hass.states.get(row.entity_id).attributes["supported_color_modes"] == [ColorMode.RGB]
+
+    target = {"entity_id": row.entity_id}
+    client.write_gatt_char.reset_mock()
+    await hass.services.async_call(
+        "light",
+        service,
+        {**target, "rgb_color": (1, 221, 255)},
+        blocking=True,
+    )
+    assert _writes(client) == [LED_RGB]
+    assert light.rgb_color == (1, 221, 255)
+    assert hass.states.get(row.entity_id).state == "off"
+
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call("light", "turn_on", target, blocking=True)
+        await hass.services.async_call("light", "turn_on", target, blocking=True)
+    assert _writes(client) == ["6e01003cab", END]
+    assert hass.states.get(row.entity_id).state == "on"
+
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call("light", "turn_off", target, blocking=True)
+        await hass.services.async_call("light", "turn_off", target, blocking=True)
+    assert _writes(client) == ["6e01003cab", END]
+    assert hass.states.get(row.entity_id).state == "off"
+
+
+async def test_ygrm_light_requires_fresh_color_report_after_reconnect(
+    hass, linked_entry, mock_establish_connection
+):
+    _, client, entry = await linked_entry("YGRM")
+    row = _entity(hass, entry, "under_bed_lights")
+    light = hass.data[LIGHTS].get_entity(row.entity_id)
+    assert light is not None
+    target = {"entity_id": row.entity_id, "rgb_color": (1, 221, 255)}
+    await _query_light(hass, client, row.device_id, LED_ON_REPORT)
+    await hass.services.async_call("light", "turn_on", target, blocking=True)
+    assert hass.states.get(row.entity_id).attributes["rgb_color"] == (1, 221, 255)
+    client.write_gatt_char.reset_mock()
+
+    disconnect = _entity(hass, entry, "disconnect")
+    await hass.services.async_call(
+        "button", "press", {"entity_id": disconnect.entity_id}, blocking=True
+    )
+    fresh = _client(_route(2))
+    mock_establish_connection.return_value = fresh
+    connect = _entity(hass, entry, "connect")
+    await hass.services.async_call(
+        "button", "press", {"entity_id": connect.entity_id}, blocking=True
+    )
+    _notify(client, LED_ON_REPORT)
+    await hass.async_block_till_done()
+    assert hass.data[LIGHTS].get_entity(row.entity_id) is light
+    state = hass.states.get(row.entity_id)
+    assert state.state == "unknown"
+    assert state.attributes["supported_color_modes"] == [ColorMode.ONOFF]
+    assert light.rgb_color is None
+    assert _writes(fresh) == []
+
+    with virtual_clock():
+        await hass.services.async_call(
+            "light", "toggle", {"entity_id": row.entity_id}, blocking=True
+        )
+    assert _writes(fresh) == ["3c", "6e"]
+    fresh.write_gatt_char.reset_mock()
+
+    await _query_light(hass, fresh, row.device_id, LED_ON_REPORT)
+    assert hass.states.get(row.entity_id).attributes["supported_color_modes"] == [ColorMode.RGB]
+    await hass.services.async_call("light", "turn_on", target, blocking=True)
+    client.write_gatt_char.assert_not_awaited()
+    assert _writes(fresh) == ["6e08010178", LED_QUERY, LED_RGB]
+    assert hass.data[LIGHTS].get_entity(row.entity_id) is light
+    assert hass.states.get(row.entity_id).attributes["rgb_color"] == (1, 221, 255)
 
 
 async def test_hold_action_does_not_write_motion_after_gatt_lock_wait(

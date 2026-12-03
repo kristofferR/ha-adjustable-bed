@@ -318,8 +318,34 @@ class AxisDriveController(SessionController):
         return self.supports_lights and self._receive.light_capable
 
     @property
+    def has_dynamic_light_color_modes(self) -> bool:
+        return True
+
+    @property
+    def uses_native_rgb_power(self) -> bool:
+        return True
+
+    @property
+    def publishes_rgb_light_state(self) -> bool:
+        return True
+
+    @property
+    def preserves_unknown_rgb_power(self) -> bool:
+        return True
+
+    @property
     def supported_color_mode(self) -> str | None:
-        return "rgb" if self.supports_light_color_control else None
+        if not self.supports_lights:
+            return None
+        return "rgb" if self.supports_light_color_control else "onoff"
+
+    @property
+    def supported_color_modes(self) -> frozenset[str]:
+        return frozenset((mode,)) if (mode := self.supported_color_mode) is not None else frozenset()
+
+    @property
+    def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
+        return () if self.supports_lights else ("under_bed_lights",)
 
     async def lights_toggle(self) -> None:
         if (button := self._light_button()) is None:
