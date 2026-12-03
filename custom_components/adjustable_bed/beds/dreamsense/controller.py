@@ -61,6 +61,8 @@ from .receive import Receive
 from .transport import ROUTES, GattRoute, Session, select
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
+
     from ...coordinator import AdjustableBedCoordinator
 
 _SCOPE: ContextVar[tuple[BedController, Session] | None] = ContextVar(
@@ -352,6 +354,13 @@ class DreamSenseController(BedController):
         await self.start_notify()
         session.persist_capability_snapshot()
 
+    @classmethod
+    def select_link(cls, client: BleakClient, generation: int, product: str) -> Session:
+        """Select the runtime endpoints without subscribing or writing."""
+        return select(
+            client, generation, product, routes=cls._routes, requires_notify=cls._requires_notify
+        )
+
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         client = self.client
         if client is None or not client.is_connected:
@@ -367,13 +376,7 @@ class DreamSenseController(BedController):
         if (self.client is not client or self._coordinator.controller is not self
                 or self._coordinator.connection_generation != generation):
             raise invalid("dreamsense_session")
-        selected = select(
-            client,
-            generation,
-            self.profile.product,
-            routes=self._routes,
-            requires_notify=self._requires_notify,
-        )
+        selected = self.select_link(client, generation, self.profile.product)
         self._session = selected
         self._selection.single = selected.single
         self._last_write = None
@@ -393,28 +396,7 @@ class DreamSenseController(BedController):
                     subscribed = await settled(subscribe())
                     if subscribed is False:
                         raise invalid("dreamsense_transport")
-                await self._send(
-                    self.profile.frame(
-                        0, single=selected.single, action="deviceFunctionItemExitLimit"
-                    ),
-                    own=False,
-                )
-                menu_started = monotonic()
-                # Clock sync is independent of capability replies and the menu timer.
-                if self.supports_clock_sync:
-                    await self._clock(own=False)
-                # Product menu probes are unconditional and ordered. Their replies gate UI only.
-                for index, action in enumerate(self._menu_queries, 1):
-                    deadline = menu_started + index * self._probe_ms / 1000
-                    await self._wait(max(0, round((deadline - monotonic()) * 1000)))
-                    await self._send(
-                        self.profile.frame(
-                            1, single=selected.single, action="deviceFunctionItem" + action
-                        ),
-                        own=False,
-                    )
-                if self.profile.split:
-                    await self._send(p.split_query(), own=False)
+                await self._start_session(selected)
                 self._ready = self._live()
         except BaseException:
             try:
@@ -424,6 +406,30 @@ class DreamSenseController(BedController):
                 if self._session is selected and self._owns(selected):
                     self.on_disconnect()
             raise
+
+    async def _start_session(self, selected: Session) -> None:
+        await self._send(
+            self.profile.frame(
+                0, single=selected.single, action="deviceFunctionItemExitLimit"
+            ),
+            own=False,
+        )
+        menu_started = monotonic()
+        # Clock sync is independent of capability replies and the menu timer.
+        if self.supports_clock_sync:
+            await self._clock(own=False)
+        # Product menu probes are unconditional and ordered. Their replies gate UI only.
+        for index, action in enumerate(self._menu_queries, 1):
+            deadline = menu_started + index * self._probe_ms / 1000
+            await self._wait(max(0, round((deadline - monotonic()) * 1000)))
+            await self._send(
+                self.profile.frame(
+                    1, single=selected.single, action="deviceFunctionItem" + action
+                ),
+                own=False,
+            )
+        if self.profile.split:
+            await self._send(p.split_query(), own=False)
 
     def _notification(
         self, session: Session, _sender: BleakGATTCharacteristic, data: bytearray, /
@@ -490,7 +496,7 @@ class DreamSenseController(BedController):
             await self._stop_notifications(session)
 
     @property
-    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:
         return CapabilitySnapshotPolicy(deferred_reload=True, after_operations=True)
 
     def capability_snapshot(self) -> dict[str, object]:

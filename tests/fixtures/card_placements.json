@@ -6692,6 +6692,9 @@
  "sensor:nerum_wave": {
   "card_section": "hidden"
  },
+ "sensor:nordic_ergo_alarm_confirmation": {
+  "card_section": "hidden"
+ },
  "sensor:okimiki_alarms": {
   "card_section": "hidden"
  },

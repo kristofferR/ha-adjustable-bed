@@ -117,6 +117,7 @@ bed has been tested on real hardware.
 | [MUUEGM](docs/beds/richmat.md#muuegm) | MUUEGM app, ABF03, ABF07, NUPG400 | MUUEGM |
 | [My Side](docs/beds/richmat.md#my-side) | Deep Relax Smart, with Sleep, Coaxing, or Coaxing and Sleep | My Side |
 | [Likimio](docs/beds/richmat.md#likimio) | Likimio app, ABM10 | Likimio |
+| [Nordic-Ergo](docs/beds/richmat.md#nordic-ergo) | AFEG200 and AFEG300 (hardware unverified) | Nordic-Ergo |
 | [AW MOTION](docs/beds/richmat.md#aw-motion) | AW MOTION app, SilentNight SN300/SN500 and HighClare HC800 | SilentNight, HighClare |
 | [Dream Sense Bed](docs/beds/richmat.md#dream-sense-bed) | Dream Sense Bed app, four colors and saved products | Dream Sense |
 | [Alya Smart Furnishing](docs/beds/alya.md) | BLUETOOTH / CB / CB1221 / CB24 / DACHENG app layouts | Alya |

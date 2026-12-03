@@ -179,6 +179,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return "p1"
     if bed_type == "dreamsense":
         return "blue"
+    if bed_type == const.BED_TYPE_NORDIC_ERGO:
+        return "AFEG200"
     if bed_type == "saatva":
         return "bt2000_standard"
     if bed_type == "silksnow":
