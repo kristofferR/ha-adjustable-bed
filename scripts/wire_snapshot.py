@@ -461,16 +461,17 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
     for spec in specs:
         # These STOP paths consume the interrupted command's release receipt.
         # Keep older synthetic STOP rows stable.
-        scheduled = controller._coordinator.bed_type in {
+        bed_type = controller._coordinator.bed_type
+        scheduled = bed_type in {
             "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
             "ergoguest", "gardaflex", "hugel", "mattress1st", "mlily_classic", "purely_sleep", "richmat_easy_rest", "shuda",
             "sherwood", "smart_base", "smartrest", "titan_enso", "topcare",
-        }
+        } or (bed_type == "stareep" and spec.hold is not None and spec.hold.stop_scope == "motor")
         # Stop between refresh ticks, during each profile's bounded tap.
         after_s = {
             "easy_rest": 0.15, "gardaflex": 0.05, "hugel": 0.35, "mattress1st": 0.05,
             "mlily_classic": 0.1, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05,
-        }.get(controller._coordinator.bed_type, STOP_AFTER_S)
+        }.get(bed_type, STOP_AFTER_S)
         if stop_during_timed_move and spec.timed_move_fn is not None:
             for direction, up in (("open", True), ("close", False)):
                 call = functools.partial(spec.timed_move_fn, up=up, duration_ms=1000)

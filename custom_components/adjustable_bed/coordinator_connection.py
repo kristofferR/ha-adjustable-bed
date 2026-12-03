@@ -2848,6 +2848,8 @@ class CoordinatorConnectionMixin:
             # GATT write, so the command fails (issue #368).
             disconnect_epoch = self._command_scheduler.request_stop(ALL_COMMAND_RESOURCES)
             try:
+                self._interrupt_diagnostic_poll()
+                await self._command_scheduler.async_drain_admitted_stops()
                 async with self._command_lock, self._lock:
                     return await self._async_disconnect_locked(reason)
             finally:
@@ -3294,6 +3296,8 @@ class CoordinatorConnectionMixin:
             self._idle_disconnect_delay(),
             self._address,
         )
+        if self._disconnect_timer is None:
+            self._interrupt_diagnostic_poll()
         async with self._command_lock:
             if self._command_connection_holds:
                 return
@@ -3313,8 +3317,12 @@ class CoordinatorConnectionMixin:
                     self._address,
                 )
                 return
-            self._recovered_link_window = False
             async with self._lock:
+                if self._command_scheduler.has_pending_stop:
+                    # STOP may be admitted while teardown waits for either lock.
+                    self._reset_disconnect_timer()
+                    return
+                self._recovered_link_window = False
                 await self._async_disconnect_locked("idle_timeout")
 
     async def async_ensure_connected(self: AdjustableBedCoordinator, reset_timer: bool = True) -> bool:

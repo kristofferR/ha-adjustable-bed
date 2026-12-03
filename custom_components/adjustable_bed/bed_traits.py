@@ -258,8 +258,8 @@ class BedTraits:
     queue_conflicting_commands: bool = False
     # A separate public STOP must stay on the admitted link, even after release.
     session_bound_stop: bool = False
-    # Attempt a separately requested motor STOP even if the preempted release failed.
-    motor_stop_after_cleanup_error: bool = False
+    # Attempt explicit STOP even if the preempted release failed.
+    stop_after_cleanup_error: bool = False
     # Controls keep state in the connection-scoped controller, so a new entry
     # keeps the link between commands by default.
     connection_scoped_state: bool = False
@@ -787,7 +787,7 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         return replace(
             traits,
             cancellation_only_stop=True,
-            motor_stop_after_cleanup_error=protocol_variant in MI_MOTOR_MODELS,
+            stop_after_cleanup_error=protocol_variant in MI_MOTOR_MODELS,
         )
     if resolved == "ar_connect" and protocol_variant == "headboard":
         return replace(traits, single_command_target=False)

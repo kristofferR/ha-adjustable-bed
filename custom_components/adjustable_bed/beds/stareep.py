@@ -24,7 +24,7 @@ from ..command_scheduler import (
 )
 from ..const import CONF_STAREEP_RECEIVER
 from ..controller_state import StateKey
-from ..errors import BedNotConnectedError, invalid
+from ..errors import BedNotConnectedError, bluetooth_errors_translated, invalid
 from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import stareep as app
 from ..state_keys import (
@@ -712,16 +712,40 @@ class StareepController(BedController):
     move_feet_stop = move_legs_stop
 
     async def stop_all(self) -> None:
-        """FI has a link-wide STOP. MI movement releases its own slot."""
-        if self._mi:
+        """Stop the supported motor slots on the current link."""
+        if self._thermal:
             return
         context = current_command_context()
-        if context is None or not any(
-            owner.cleanup_stop_sent
-            and (owner.cleanup_covers_motor is None or owner.cleanup_covers_motor("motor:back"))
-            for owner in context.preempted_contexts
-        ):
-            await self._stop_motor("back")
+        preempted = context.preempted_contexts if context is not None else ()
+        if not self._mi:
+            if not any(
+                owner.cleanup_stop_sent
+                and (owner.cleanup_covers_motor is None or owner.cleanup_covers_motor("motor:back"))
+                for owner in preempted
+            ):
+                await self._stop_motor("back")
+            return
+
+        link = self._live()
+        cancel = asyncio.Event()
+        first_error: Exception | None = None
+        with bluetooth_errors_translated():
+            for motor in _MOTORS:
+                if any(
+                    owner.cleanup_stop_sent
+                    and owner.cleanup_covers_motor is not None
+                    and owner.cleanup_covers_motor(f"motor:{motor}")
+                    for owner in preempted
+                ):
+                    continue
+                try:
+                    await self._write(link, self._stop_frame(motor), cancel)
+                except (BleakError, ConnectionError, TimeoutError) as err:
+                    if not self._is_current(link):
+                        raise
+                    first_error = first_error or err
+            if first_error is not None:
+                raise first_error
 
     async def start_stretch(self) -> None:
         """Run the app's finite stretch program in the normal command lane."""

@@ -548,6 +548,7 @@ class AdjustableBedCoordinator(
         self._controller_state_refresh_retry_count = 0
         self._controller_state_refresh_completed = False
         self._diagnostic_poll_task: asyncio.Task[None] | None = None
+        self._diagnostic_poll_query: asyncio.Task[None] | None = None
         self._diagnostic_advertisement_task: asyncio.Task[None] | None = None
         self._passive_position_reconciliation_interval_s: float | None = None
         self._passive_position_reconciliation_task: asyncio.Task[None] | None = None
@@ -2155,7 +2156,10 @@ class AdjustableBedCoordinator(
                         with bluetooth_errors_translated():
                             await stop_current_session(context)
                 elif cancellation_only and not self.reconnect_for_explicit_stop:
-                    await self._async_fence_refresh_stop(lambda: stop_current_session(context))
+                    await self._async_fence_refresh_stop(
+                        lambda: stop_current_session(context),
+                        attempt_stop_after_cleanup_error=traits.stop_after_cleanup_error,
+                    )
                 elif self._bed_type in (BED_TYPE_AMBIENT, BED_TYPE_SHUS):
                     # Settle an admitted write without opening a link for STOP.
                     async with self._command_lock:
@@ -2479,6 +2483,9 @@ class AdjustableBedCoordinator(
                     task.cancel()
             for task in (operation_task, cancel_wait_task):
                 if task.done():
+                    # A child can fail in the same turn the caller is cancelled.
+                    if not task.cancelled():
+                        task.exception()
                     continue
                 try:
                     await task
@@ -2884,7 +2891,7 @@ class AdjustableBedCoordinator(
                 if cancellation_only and (require_current_link or not self.reconnect_for_explicit_stop):
                     await self._async_fence_refresh_stop(
                         lambda: stop_current_link(context),
-                        attempt_stop_after_cleanup_error=traits.motor_stop_after_cleanup_error,
+                        attempt_stop_after_cleanup_error=traits.stop_after_cleanup_error,
                     )
                     return
                 if require_current_link:
@@ -3369,6 +3376,11 @@ class AdjustableBedCoordinator(
             preserve_idle_deadline=True,
         )
 
+    def _interrupt_diagnostic_poll(self) -> None:
+        """Release a background query's command lane without ending its schedule."""
+        if (query := self._diagnostic_poll_query) is not None and not query.cancelling():
+            query.cancel()
+
     def _cancel_diagnostic_polling(self) -> None:
         """End live-link queries and invalidate this connection's observed values."""
         task = self._diagnostic_poll_task
@@ -3439,6 +3451,7 @@ class AdjustableBedCoordinator(
                 and self._client.is_connected
                 and not self._connecting
                 and not self._shutting_down
+                and not self._command_scheduler.has_pending_stop
             )
 
         try:
@@ -3456,8 +3469,8 @@ class AdjustableBedCoordinator(
                     and not self._command_scheduler.has_pending
                 ):
                     next_attempt = asyncio.get_running_loop().time() + interval
-                    try:
-                        await self.async_execute_controller_query(
+                    query = self._diagnostic_poll_query = asyncio.create_task(
+                        self.async_execute_controller_query(
                             lambda current: current.async_refresh_diagnostics(),
                             cancel_running=False,
                             skip_disconnect=True,
@@ -3465,12 +3478,18 @@ class AdjustableBedCoordinator(
                             run_if=available,
                             preserve_idle_deadline=True,
                         )
+                    )
+                    try:
+                        await query
                     except asyncio.CancelledError:
                         current_task = asyncio.current_task()
                         if current_task is not None and current_task.cancelling():
                             raise
                     except Exception as error:
                         _LOGGER.debug("Background diagnostic refresh failed: %s", error)
+                    finally:
+                        if self._diagnostic_poll_query is query:
+                            self._diagnostic_poll_query = None
                     await asyncio.sleep(max(0, next_attempt - asyncio.get_running_loop().time()))
                 else:
                     await asyncio.sleep(interval)

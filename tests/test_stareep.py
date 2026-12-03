@@ -8,9 +8,11 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from bleak.exc import BleakError
-from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import CONF_ADDRESS, CONF_DEVICE_ID, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const
@@ -20,7 +22,11 @@ from custom_components.adjustable_bed.bluetooth_freshness import (
     AdvertisementEvidence,
     FreshnessStatus,
 )
-from custom_components.adjustable_bed.button import ControllerActionButton
+from custom_components.adjustable_bed.button import (
+    BUTTON_DESCRIPTIONS,
+    AdjustableBedButton,
+    ControllerActionButton,
+)
 from custom_components.adjustable_bed.codec import ff_frame
 from custom_components.adjustable_bed.codec import stareep_mi as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
@@ -29,6 +35,7 @@ from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNo
 from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedOnOffLight
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import stareep as app
+from custom_components.adjustable_bed.services import SERVICE_STOP_ALL, async_register_services
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
 from custom_components.adjustable_bed.state_keys import (
@@ -181,6 +188,181 @@ async def _controller(hass, variant, client):
     controller = await create_controller(coordinator, const.BED_TYPE_STAREEP, variant, client)
     coordinator._controller = controller
     return coordinator, controller
+
+
+@pytest.fixture
+async def mi_stop_target(hass):
+    client = _client()
+    coordinator, controller = await _controller(hass, "mi20", client)
+    entry = coordinator.entry
+    entry.add_to_hass(hass)
+    entry.mock_state(hass, ConfigEntryState.LOADED)
+    hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(const.DOMAIN, ADDRESS)}
+    )
+    await async_register_services(hass)
+
+    async def stop():
+        await hass.services.async_call(
+            const.DOMAIN, SERVICE_STOP_ALL, {CONF_DEVICE_ID: device.id}, blocking=True
+        )
+
+    try:
+        yield client, coordinator, controller, stop
+    finally:
+        coordinator._cancel_disconnect_timer()
+
+
+@pytest.mark.parametrize(
+    ("key", "preset"),
+    [("preset_flat", 6), ("preset_zero_g", 3), ("stareep_cradle_sleep", 5)],
+)
+async def test_registered_mi_stop_after_preset(hass, mi_stop_target, key, preset):
+    client, coordinator, controller, stop = mi_stop_target
+    if key == "stareep_cradle_sleep":
+        spec = next(spec for spec in controller.controller_button_specs if spec.key == key)
+        button = ControllerActionButton(coordinator, spec)
+    else:
+        description = next(desc for desc in BUTTON_DESCRIPTIONS if desc.key == key)
+        button = AdjustableBedButton(coordinator, description)
+    button.hass = hass
+
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        await button.async_press()
+        assert _writes(client) == [vectors.MI_PRESETS[preset]]
+        assert coordinator.command_scheduler.active is None
+        await stop()
+
+    assert _writes(client) == [
+        vectors.MI_PRESETS[preset],
+        vectors.MI_MOTION[0][0],
+        vectors.MI_MOTION[1][0],
+    ]
+
+
+@pytest.mark.parametrize("replace_link", [False, True])
+async def test_registered_mi_stop_reuses_only_current_hold_cleanup(mi_stop_target, replace_link):
+    client, coordinator, controller, stop = mi_stop_target
+    replacement = _client()
+    started = asyncio.Event()
+    back_stop, back_raise, _ = vectors.MI_MOTION[0]
+    leg_stop = vectors.MI_MOTION[1][0]
+
+    async def write(_char, data, *, response):
+        if data.hex() == back_raise:
+            started.set()
+        elif data.hex() == back_stop and replace_link:
+            coordinator._client = replacement
+
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        client.write_gatt_char.side_effect = write
+        hold = asyncio.create_task(
+            coordinator.async_execute_controller_command(
+                lambda ctrl: ctrl.hold_control("back_up", 1000), resource="motor:back"
+            )
+        )
+        await started.wait()
+        if replace_link:
+            with pytest.raises(BedNotConnectedError):
+                await stop()
+            await hold
+            assert _writes(client) == [back_raise, back_stop]
+            replacement.write_gatt_char.assert_not_awaited()
+        else:
+            await stop()
+            await hold
+            assert _writes(client) == [back_raise, back_stop, leg_stop]
+            # The earlier release receipt belongs only to that STOP.
+            await stop()
+            assert _writes(client) == [back_raise, back_stop, leg_stop, back_stop, leg_stop]
+
+
+@pytest.mark.parametrize("replace_link", [False, True])
+async def test_registered_mi_stop_attempts_both_slots_after_failed_hold_release(
+    mi_stop_target, replace_link
+):
+    client, coordinator, controller, stop = mi_stop_target
+    replacement = _client()
+    started = asyncio.Event()
+    back_stop, back_raise, _ = vectors.MI_MOTION[0]
+    leg_stop = vectors.MI_MOTION[1][0]
+    rejected = BleakError("Back release rejected")
+
+    async def write(_char, data, *, response):
+        if data.hex() == back_raise:
+            started.set()
+        elif data.hex() == back_stop:
+            if replace_link:
+                coordinator._client = replacement
+            raise rejected
+
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        client.write_gatt_char.side_effect = write
+        await coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_zero_g())
+        hold = asyncio.create_task(
+            coordinator.async_execute_controller_command(
+                lambda ctrl: ctrl.hold_control("back_up", 1000), resource="motor:back"
+            )
+        )
+        await started.wait()
+        try:
+            with pytest.raises(BedCommandFailedError, match="Back release rejected") as error:
+                await stop()
+            assert error.value.__cause__ is rejected
+        finally:
+            await asyncio.gather(hold, return_exceptions=True)
+
+    expected = [vectors.MI_PRESETS[3], back_raise, back_stop]
+    if not replace_link:
+        expected.extend((back_stop, leg_stop))
+    assert _writes(client) == expected
+    replacement.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize("failure", ["disconnected", "replaced_between_writes", "back_rejected"])
+async def test_registered_mi_stop_keeps_idle_delivery_on_admitted_link(
+    mi_stop_target, monkeypatch, failure
+):
+    client, coordinator, controller, stop = mi_stop_target
+    replacement = _client()
+    reconnect = AsyncMock(side_effect=AssertionError("STOP tried to connect"))
+    monkeypatch.setattr(coordinator, "async_ensure_connected", reconnect)
+    back_stop, leg_stop = (motion[0] for motion in vectors.MI_MOTION)
+    rejected = BleakError("Back STOP rejected")
+
+    async def write(_char, data, *, response):
+        if data.hex() == back_stop:
+            if failure == "replaced_between_writes":
+                coordinator._client = replacement
+            else:
+                raise rejected
+
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        client.write_gatt_char.side_effect = write
+        if failure == "disconnected":
+            client.is_connected = False
+
+        if failure == "back_rejected":
+            with pytest.raises(BedCommandFailedError) as raised:
+                await stop()
+            assert raised.value.__cause__ is rejected
+            assert _writes(client) == [back_stop, leg_stop]
+        else:
+            with pytest.raises(BedNotConnectedError):
+                await stop()
+            assert _writes(client) == ([] if failure == "disconnected" else [back_stop])
+
+    reconnect.assert_not_awaited()
+    replacement.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
