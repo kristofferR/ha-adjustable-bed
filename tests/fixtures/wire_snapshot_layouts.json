@@ -5249,6 +5249,27 @@
       ]
     }
   },
+  "secret_motionbed": {
+    "services": {
+      "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+      ]
+    },
+    "properties": {
+      "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
+        "write-without-response"
+      ],
+      "6e400003-b5a3-f393-e0a9-e50e24dcca9e": [
+        "notify"
+      ]
+    },
+    "descriptors": {
+      "6e400003-b5a3-f393-e0a9-e50e24dcca9e": [
+        "00002902-0000-1000-8000-00805f9b34fb"
+      ]
+    }
+  },
   "serenity": {
     "services": {
       "62741523-52f9-8864-b1ab-3b3a8d65950b": [

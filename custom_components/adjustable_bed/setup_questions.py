@@ -165,6 +165,7 @@ from .const import (
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
@@ -275,6 +276,7 @@ from .const import (
     CONF_RICHMAT_REMOTE,
     CONF_RMCONTROL_PRODUCT,
     CONF_RMCONTROL_SIDE,
+    CONF_SECRET_MOTIONBED_RECEIVER,
     CONF_SHERWOOD_CONFIRMED_ADDRESS,
     CONF_SLEEPTRACKER_PROCESSOR_TYPE,
     CONF_SLEEPTRACKER_RESTRICTED,
@@ -356,7 +358,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons, moteck_tba5, okin_gateway_apps
+from .profiles import emons, moteck_tba5, okin_gateway_apps, secret_motionbed
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -5126,6 +5128,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_leva_errors, derive=_leva_settings,
         title=lambda _data: "Leva Bed Remote",
         imports=("profiles.leva",),
+    ),
+    BED_TYPE_SECRET_MOTIONBED: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: secret_motionbed.REFRESH_MS,
+        },
+        questions=(Question(CONF_SECRET_MOTIONBED_RECEIVER, text=True),),
+        validate=lambda data: (
+            {} if secret_motionbed.address_matches(
+                data.get(CONF_ADDRESS), data.get(CONF_SECRET_MOTIONBED_RECEIVER),
+            )
+            else {CONF_SECRET_MOTIONBED_RECEIVER: "secret_motionbed_confirm_receiver"}
+        ),
     ),
     BED_TYPE_EMONS: SetupProfile(
         owns={
