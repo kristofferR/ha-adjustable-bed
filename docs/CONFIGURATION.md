@@ -435,6 +435,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Malouf Base / Lucid Base apps | `malouf_app` | 7 | 150 ms |
 | Malouf remote, older receiver | `malouf_legacy_okin` | 7 | 150 ms |
 | Mattress1st Remote app | `mattress1st` | 1 | 100 ms |
+| MOTECK TBA5 | `moteck_tba5` | 10 | 80 ms |
 | N32 Motion Bed app | `n32_motion_bed` | 5 | 200 ms |
 | OCTO Smart Control | `octo` | 3 | 350 ms |
 | OCTO Smart Control: Octo Remote Star2 | `octo` `star2` | 3 | 50 ms |

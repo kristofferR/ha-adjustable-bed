@@ -84,6 +84,7 @@ from .const import (
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MPE_V2,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
@@ -148,6 +149,7 @@ from .unsupported import delete_pairing_required_issue
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
+    from .beds.moteck_tba5_connection import MoteckTba5ConnectOptions
     from .beds.power_bob_ultra_connection import PowerBobConnectOptions, PowerBobRoute
     from .beds.reverie.pairlink_runtime import PairlinkRuntime
     from .coordinator import AdjustableBedCoordinator
@@ -1112,6 +1114,7 @@ class CoordinatorConnectionMixin:
                 # Select best adapter and get device, excluding any adapters
                 # that previously ran out of connection slots
                 power_bob_route = None
+                tba5_routing = None
                 connection_class = BleakClient
                 if self._bed_type == BED_TYPE_POWER_BOB_ULTRA:
                     await async_import_modules(self.hass, "beds.power_bob_ultra_connection")
@@ -1130,6 +1133,26 @@ class CoordinatorConnectionMixin:
                     ) if power_bob_route is not None else AdapterSelectionResult(
                         None, None, None, None, [],
                     )
+                elif self._bed_type == BED_TYPE_MOTECK_TBA5:
+                    await async_import_modules(self.hass, "beds.moteck_tba5_connection")
+                    from .beds.moteck_tba5_connection import (
+                        MoteckTba5BleakClient,
+                        MoteckTba5Routing,
+                    )
+
+                    connection_class = MoteckTba5BleakClient
+                    tba5_routing = MoteckTba5Routing(
+                        self.hass, self._address, self._preferred_adapter, frozenset(exhausted_adapters),
+                    )
+                    candidates = tba5_routing.candidates()
+                    if candidates:
+                        candidate = candidates[0]
+                        adapter_result = AdapterSelectionResult(
+                            candidate.device, candidate.scanner.source, candidate.evidence.rssi,
+                            True, [route.scanner.source for route in candidates],
+                        )
+                    else:
+                        adapter_result = AdapterSelectionResult(None, None, None, None, [])
                 elif self._bed_type == BED_TYPE_M_FIRM_900:
                     await async_import_modules(self.hass, "beds.rize_contempo_iii")
                     from .beds.rize_contempo_iii import matches_iflex_name
@@ -1212,7 +1235,7 @@ class CoordinatorConnectionMixin:
                 if hasattr(device, "details") and isinstance(device.details, dict):
                     device_source = device.details.get("source")
                 # Local BlueZ devices carry no "source" in their details.
-                if self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None:
+                if self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None or tba5_routing is not None:
                     device_source = adapter_result.source
                 else:
                     device_source = device_source or adapter_result.source
@@ -1337,11 +1360,15 @@ class CoordinatorConnectionMixin:
                     return fallback
 
                 ble_device_callback: Callable[[], BLEDevice] | None = (
-                    None if self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None
+                    None
+                    if self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None or tba5_routing is not None
                     else _get_fresh_device_for_connection
                 )
                 connection_options: PowerBobConnectOptions = (
                     {"power_bob_route": power_bob_route} if power_bob_route is not None else {}
+                )
+                tba5_options: MoteckTba5ConnectOptions = (
+                    {"tba5_routing": tba5_routing} if tba5_routing is not None else {}
                 )
 
                 # Determine if this bed type needs pairing and if pairing is supported.
@@ -1440,6 +1467,7 @@ class CoordinatorConnectionMixin:
                         *OKIN_GATEWAY_APP_TYPES,
                         BED_TYPE_JD_JINGZAO,
                         BED_TYPE_MATTRESS1ST,
+                        BED_TYPE_MOTECK_TBA5,
                         BED_TYPE_RIZE_AVIADA,
                         *IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
@@ -1542,6 +1570,7 @@ class CoordinatorConnectionMixin:
                                 pair=use_pairing and not pair_after_service_discovery,
                                 use_services_cache=not disable_cache,
                                 **connection_options,
+                                **tba5_options,
                                 **connection_kwargs,
                             )
                         if self._bed_type == BED_TYPE_ADJUSTABLE_BED_A136 and (

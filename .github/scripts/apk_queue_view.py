@@ -96,7 +96,7 @@ def _counts(rows: list[list[str]]) -> str:
 
 STYLE = """
 :root{color-scheme:dark;--bg:#111214;--panel:#1b1c1f;--line:#2c2e33;--text:#ecebe6;--muted:#a3a29c;
---merged:#7fc8a0;--partial:#e3c07a;--review:#8fb8ef;--progress:#b9a3ef;--queued:#9a9a95;--blocked:#e58f86}
+--merged:#7fc8a0;--follow-up:#f0a16a;--partial:#e3c07a;--review:#8fb8ef;--progress:#b9a3ef;--queued:#9a9a95;--blocked:#e58f86}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);
 font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:1180px;margin:0 auto;padding:28px 18px 60px}h1{font-size:24px;margin:0 0 6px}
@@ -113,12 +113,12 @@ table.queue{table-layout:fixed}.queue col.order{width:52px}.queue col.status{wid
 .app code,.version span{line-height:20px}
 .chip{font-size:12px;font-weight:600;border:1px solid currentColor;border-radius:999px;padding:1px 8px;
 white-space:nowrap}
-.merged{color:var(--merged)}.partial{color:var(--partial)}.in-review{color:var(--review)}
+.merged{color:var(--merged)}.follow-up{color:var(--follow-up)}.partial{color:var(--partial)}.in-review{color:var(--review)}
 .in-progress{color:var(--progress)}.queued,.out-of-scope{color:var(--queued)}.blocked{color:var(--blocked)}
 .tiles{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font:inherit;
 font-size:13px;cursor:pointer;text-align:left;color:var(--muted)}.tile b{display:block;font-size:22px;color:var(--text)}
-.tile.merged b{color:var(--merged)}.tile.partial b{color:var(--partial)}.tile.in-review b{color:var(--review)}
+.tile.merged b{color:var(--merged)}.tile.follow-up b{color:var(--follow-up)}.tile.partial b{color:var(--partial)}.tile.in-review b{color:var(--review)}
 .tile.in-progress b{color:var(--progress)}.tile.blocked b{color:var(--blocked)}
 .tile[aria-pressed="true"]{border-color:var(--text);color:var(--text)}
 input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
@@ -179,8 +179,10 @@ catch(err){note.textContent='Showing the published snapshot; reading #436 live f
 STATUS_JS = """
 (async()=>{const note=document.querySelector('#freshness');try{const rows=await read436();
 const active=rows.filter(([o,s])=>s==='IN PROGRESS'||s==='IN REVIEW');
+const followup=rows.filter(([o,s])=>s==='FOLLOW-UP');
 const held=rows.filter(([o,s])=>s==='BLOCKED');
 document.querySelector('#active').innerHTML=active.map(r=>rowHtml(r,false)).join('')||'<tr><td colspan="4">No unit is in progress.</td></tr>';
+document.querySelector('#followup').innerHTML=followup.map(r=>rowHtml(r,false)).join('')||'<tr><td colspan="4">No unit needs follow-up.</td></tr>';
 document.querySelector('#held').innerHTML=held.map(r=>rowHtml(r,false)).join('');
 const byPr=new Map();rows.forEach(row=>[...row[4].matchAll(/\\[PR #(\\d+)\\]/g)].forEach(m=>byPr.set(+m[1],row)));
 const day=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
@@ -244,6 +246,7 @@ def render_status(body: str, current: str) -> str:
     if not note:
         raise SystemExit("the current status page has no run note to carry over")
     active = [r for r in rows if r[1] in ("IN PROGRESS", "IN REVIEW")]
+    followup = [r for r in rows if r[1] == "FOLLOW-UP"]
     held = [r for r in rows if r[1] == "BLOCKED"]
     head = "<tr><th>#</th><th>Status</th><th>App</th><th>Details</th></tr>"
 
@@ -260,6 +263,8 @@ def render_status(body: str, current: str) -> str:
 <h2>Pull requests in the last 7 days</h2>
 <div class="panel"><table><thead><tr><th>#</th><th>App</th><th>PR</th><th>State</th></tr></thead>
 <tbody id="prs"><tr><td colspan="4">Loads from GitHub when the page opens.</td></tr></tbody></table></div>
+<h2>Follow-up</h2>
+{table("followup", followup)}
 <h2>Blocked</h2>
 {table("held", held)}"""
     return _page(STATUS_TITLE, "APK queue live status", content, STATUS_JS)

@@ -1,7 +1,15 @@
 """AVEK reference tables from its codec and fixed app profile."""
 
 from custom_components.adjustable_bed.codec import avek as codec
+from custom_components.adjustable_bed.codec.aminach import ADDRESS_REQUEST, adapter_response
 from custom_components.adjustable_bed.profiles.avek import AVEK
+from custom_components.adjustable_bed.profiles.moteck_tba5 import (
+    CCCD,
+    LAYOUT_CHOICES,
+    SCAN_PREFIXES,
+    TBA5,
+    WORDS,
+)
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/avek.md"
@@ -66,8 +74,43 @@ def commands() -> str:
     )
 
 
+def tba5() -> str:
+    return _block(
+        _table(
+            ("Name prefixes (case-sensitive)", "Layouts", "Default", "Refresh", "TX descriptor"),
+            ((
+                ", ".join(f"`{prefix}*`" for prefix in SCAN_PREFIXES),
+                ", ".join(LAYOUT_CHOICES.values()),
+                LAYOUT_CHOICES[TBA5.default_motor_count],
+                f"{TBA5.refresh_ms} ms",
+                f"`{CCCD}`",
+            ),),
+        ),
+        _table(
+            ("Single-motor control", "Two-motor control", "Word", "Bytes"),
+            (
+                (single, dual, f"`{WORDS[action]:04X}`", _hex(TBA5.frame(action)))
+                for action, single, dual in (
+                    ("back_up", "Motor up", "Back up"),
+                    ("back_down", "Motor down", "Back down"),
+                    ("legs_up", "", "Foot up"),
+                    ("legs_down", "", "Foot down"),
+                )
+            ),
+        ),
+        _table(
+            ("Address exchange", "Bytes"),
+            (
+                ("Exact request", _hex(ADDRESS_REQUEST)),
+                ("Example reply, adapter 01:23:45:67:89:AB", _hex(adapter_response("01:23:45:67:89:AB"))),
+            ),
+        ),
+    )
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "avek-transports", transports),
     (GUIDE, "avek-profiles", profiles),
     (GUIDE, "avek-commands", commands),
+    (GUIDE, "moteck-tba5", tba5),
 ]

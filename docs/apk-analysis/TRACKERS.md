@@ -17,9 +17,11 @@ implementation PR opens, and again when it merges, record the PR in the same
 task:
 
 1. Set the #436 queue row's Status to `IN REVIEW` when the PR opens and to
-   `MERGED` when it merges, with `[PR #N](link)` in Details. A PR that merges
-   only the part the analysis verified lands as `PARTIAL`, and Details names
-   what is deferred.
+   `MERGED` when it merges, with `[PR #N](link)` in Details. A PR that leaves
+   useful APK-backed controls, layouts or routes unimplemented lands as
+   `FOLLOW-UP`, and Details names what is missing. A PR that merges all
+   practical BLE controls while static audit residue or server-only catalogs
+   remain open lands as `PARTIAL`.
 2. Put the same PR link in the unit's evidence row, in the Implementation column
    of #443 (scheduled rows) or #447 (early and post-cutoff work).
 3. Regenerate and publish the [queue view](https://plans.kristofferr.com/d/ch8geif5zzyg)
@@ -27,8 +29,8 @@ task:
 
 A unit is not finished, and its task is not complete, until #436, its evidence
 row and the queue view all show the PR link. The guard rejects a `MERGED`,
-`PARTIAL` or `IN REVIEW` row without one, and any `PR #N` written without its
-link.
+`FOLLOW-UP`, `PARTIAL` or `IN REVIEW` row without one, and any `PR #N` written
+without its link.
 
 ```sh
 gh issue view 436 --json body --jq .body > 436.md
@@ -50,8 +52,9 @@ Each #436 row is `| Order | Status | App | Version | Details |`:
 
 - **Order** is the row's stable ID. Its position in the table is its place in
   the queue.
-- **Status** is one of `MERGED`, `PARTIAL`, `IN REVIEW`, `IN PROGRESS`,
-  `QUEUED`, `BLOCKED` or `OUT OF SCOPE`, as the #436 Status section defines them.
+- **Status** is one of `MERGED`, `FOLLOW-UP`, `PARTIAL`, `IN REVIEW`,
+  `IN PROGRESS`, `QUEUED`, `BLOCKED` or `OUT OF SCOPE`, as the #436 Status
+  section defines them.
 - **App** is the app name and its package, for example
   ``MotoSleep · `com.HHC.MotoSleep` ``. A formal cluster lists its member
   packages instead, for example
