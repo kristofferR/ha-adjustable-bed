@@ -10,6 +10,7 @@ import pytest
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
@@ -367,6 +368,59 @@ async def test_registered_hold_memory_and_release_actions(
         )
         await moving
     assert writes(target) == [(N[1], "35", False), (N[1], "6e", False)]
+
+
+@pytest.mark.parametrize(
+    ("layout", "slot", "operand"),
+    [("6BRM", 1, None), ("A3RM", 1, "2b"), ("A3RM", 2, "2c"), ("U3RM", 1, "2b")],
+)
+async def test_registered_save_preset_uses_the_layouts_writable_slots(
+    hass,
+    enable_custom_integrations,
+    mock_coordinator_connected,
+    mock_async_ble_device_from_address,
+    mock_establish_connection,
+    monkeypatch,
+    layout,
+    slot,
+    operand,
+):
+    from homeassistant.helpers import device_registry as dr
+
+    target = client(N)
+    mock_async_ble_device_from_address.return_value.address = ADDRESS
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = target
+    monkeypatch.setattr(
+        bluetooth, "async_last_service_info", lambda *_a, **_kw: advertisement("QRRM", N[0])
+    )
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        title="Aeroflex",
+        unique_id=ADDRESS,
+        version=5,
+        data=settings("n1", layout, connection_mode="always"),
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+
+    async def save() -> None:
+        await hass.services.async_call(
+            const.DOMAIN, "save_preset", {"device_id": device.id, "preset": slot}, blocking=True
+        )
+
+    with virtual_clock():
+        if operand is None:
+            with pytest.raises(ServiceValidationError) as error:
+                await save()
+            assert error.value.translation_key == "memory_programming_not_supported"
+        else:
+            await save()
+
+    expected = [(N[1], operand, False), (N[1], "6e", False)] if operand is not None else []
+    assert writes(target) == expected
 
 
 @pytest.mark.parametrize("accepted", (True, False))

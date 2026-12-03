@@ -500,6 +500,10 @@ class AeroflexBedController(BedController):
         return bool(self.layout.memory)
 
     @property
+    def supports_memory_programming(self) -> bool:
+        return any(preset.save is not None for preset in self.layout.memory)
+
+    @property
     def memory_slot_count(self) -> int:
         return len(self.layout.memory)
 
