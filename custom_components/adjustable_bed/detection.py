@@ -150,6 +150,7 @@ from .const import (
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MLINE,
     BED_TYPE_MOODBASE,
+    BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOTOSLEEP,
@@ -413,6 +414,7 @@ from .profiles.easy_rest import advertises_p1 as advertises_easy_rest_p1
 from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
+from .profiles.langjue import ALYA_LABEL, ALYA_VARIANT
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily0 import VARIANTS as MLILY0_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
@@ -694,7 +696,7 @@ def _rests_on_shared_service(
         and not any(
             isinstance(hint, ManufacturerHint)
             or isinstance(hint, NameHint) and not hint.bed_types.issubset(
-                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, "softide"}
+                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_MOTECK_TBA5, "softide"}
             )
             for hint in first.hints
         )
@@ -712,6 +714,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "intellibed": "Intellibed Sleep Genius app",
     BED_TYPE_AMINACH: "AMINACH Platinum",
     BED_TYPE_AMINACH_BASIC: "AMINACH Basic",
+    BED_TYPE_MOTECK_TBA5: "MOTECK TBA5",
     "ifit": "iFit app (manual selection)",
     "topcare": "TOP CARE app",
     "dorsal": "Dorsal app / Roomi",
@@ -1045,6 +1048,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,
     (BED_TYPE_MINAMOTO, "p1"): "Minamoto Bed (P1 / OKIN)",
     (BED_TYPE_MINAMOTO, "p2"): "Minamoto Bed (P2 / SmartBed)",
     ("ar_connect", "headboard"): "AR Connect headboard",
@@ -2195,7 +2199,7 @@ def _detect_shared_app_candidates(
         elif result.bed_type != "nerum":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "nerum"]))
     if not any(signal.startswith("excluded:") for signal in result.signals):
-        for bed_type in (BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC):
+        for bed_type in (BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_MOTECK_TBA5):
             if not first.name(bed_type):
                 continue
             signal = f"name:{bed_type}_app_candidate"

@@ -35,13 +35,14 @@ from custom_components.adjustable_bed.const import (
     CONF_MOTOR_COUNT,
     CONF_PAIR_ID,
     CONF_PRODUCT_TYPE,
+    CONF_PROTOCOL_VARIANT,
     DOMAIN,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
-from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.detection import bed_type_choice, detect_bed_type_detailed
 from custom_components.adjustable_bed.paired_coordinator import (
     PairedBedCoordinator,
     PairedSideError,
@@ -63,6 +64,8 @@ from tests.test_detection import _make_service_info
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures/langjue_vectors.json").read_text())
 WIRE = {row["id"]: bytes.fromhex(row["bytes"]) for row in VECTORS["writes"]}
+ALYA_VECTORS = json.loads((Path(__file__).parent / "fixtures/langjue_alya_vectors.json").read_text())
+ALYA_WIRE = {row["id"]: bytes.fromhex(row["expected_bytes"]) for row in ALYA_VECTORS}
 ADDRESS = "AA:BB:CC:DD:EE:76"
 ALARM = bytes.fromhex("5500000032080001010300080000")
 
@@ -95,7 +98,33 @@ def test_frozen_writes():
     assert codec.preset(app.PRESETS["anti_snore"]) == bytes.fromhex("55040000020104")
 
 
-def make_client(count=2, *, alarm=ALARM, writer_props=("write", "write-without-response")):
+def test_alya_frozen_p1_writes():
+    wire = codec.WireFormat.ALYA
+    quick = [
+        *(codec.motion(2, axis, up=up, wire=wire) for axis, up in app.DIRECTIONS.values()),
+        codec.motion(2, wire=wire),
+        *(codec.preset(mode) for mode in app.PRESETS.values()),
+        *(codec.preset(mode, save=save) for mode in app.ALYA.memory_modes for save in (False, True)),
+        codec.light(True),
+        codec.light(False),
+    ]
+    assert quick == [ALYA_WIRE[f"tx-{i:02}"] for i in range(1, 21)]
+    for vector in ALYA_VECTORS[20:]:
+        args = vector["inputs"]
+        assert codec.bed_frame(
+            Op(args["opcode"]), args["count"], bytes(args["payload"]), wire=wire
+        ) == ALYA_WIRE[vector["id"]]
+    assert codec.motion(3, 1, up=True, wire=wire) == bytes.fromhex("558b01000103838583")
+    assert codec.motion(3, wire=wire) == bytes.fromhex("558901000103838383")
+    assert codec.clock(datetime(2026, 1, 2, 7, 8, 9), wire=wire) == bytes.fromhex(
+        "551c000000300404070809"
+    )
+    assert codec.alarm(4, (0, 6), 6, 30, wire=wire) == bytes.fromhex(
+        "556c00000031080001020441061e00"
+    )
+
+
+def make_client(count=2, *, alarm=ALARM, writer_props=("write", "write-without-response"), alya=False):
     # Synthetic IDs deliberately differ from the service and from each other.
     writer = SimpleNamespace(
         uuid="00000001-0000-0000-0000-000000000000",
@@ -119,6 +148,10 @@ def make_client(count=2, *, alarm=ALARM, writer_props=("write", "write-without-r
         WIRE["P1-W03"]: bytes.fromhex(VECTORS["notifications"][2]["bytes"]),
         WIRE["P1-W16"]: alarm,
     }
+    if alya:
+        replies = dict(zip((ALYA_WIRE[f"tx-{i:02}"] for i in (21, 22, 23, 24, 35)),
+                           replies.values(), strict=True))
+    client.replies = replies
 
     async def write(char, frame, *, response):
         assert char is writer
@@ -148,7 +181,9 @@ async def make_controller(hass, client, *, address=ADDRESS, **config):
     entry.add_to_hass(hass)
     coordinator = AdjustableBedCoordinator(hass, entry)
     coordinator._client = client
-    controller = await create_controller(coordinator, BED_TYPE_LANGJUE, "auto", client)
+    controller = await create_controller(
+        coordinator, BED_TYPE_LANGJUE, config.get(CONF_PROTOCOL_VARIANT, "auto"), client
+    )
     assert isinstance(controller, runtime.LangjueController)
     coordinator._controller = controller
     return coordinator, controller
@@ -294,11 +329,15 @@ async def test_direction_and_stop_require_the_right_live_count(hass, count, conf
         assert writes(client) == [(bytes.fromhex("55040000020104"), False), (expected_stop, False)]
 
 
+@pytest.mark.parametrize("alya", [False, True])
 @pytest.mark.parametrize("replace_link", [False, True])
 @pytest.mark.parametrize("operation", ["hold", "flat"])
-async def test_cancelled_write_settles_before_stop(hass, replace_link, operation):
-    client = make_client()
-    coord, ctrl = await make_controller(hass, client, product_type=app.HEAD_FOOT)
+async def test_cancelled_write_settles_before_stop(hass, alya, replace_link, operation):
+    client = make_client(alya=alya)
+    coord, ctrl = await make_controller(
+        hass, client, product_type=app.HEAD_FOOT,
+        protocol_variant=app.ALYA_VARIANT if alya else "auto",
+    )
     replacement = make_client()
     with virtual_clock():
         await ctrl.start_notify()
@@ -306,6 +345,8 @@ async def test_cancelled_write_settles_before_stop(hass, replace_link, operation
     entered = asyncio.Event()
     settled = asyncio.Event()
     first_frame = WIRE["P1-W04"] if operation == "hold" else WIRE["P1-W09"]
+    if alya and operation == "hold":
+        first_frame = ALYA_WIRE["tx-01"]
 
     async def write(char, frame, *, response):
         if frame == first_frame:
@@ -329,9 +370,93 @@ async def test_cancelled_write_settles_before_stop(hass, replace_link, operation
         await task
     expected = [(first_frame, False)]
     if not replace_link:
-        expected.append((WIRE["P1-W08"], False))
+        expected.append((ALYA_WIRE["tx-05"] if alya else WIRE["P1-W08"], False))
     assert writes(client) == expected
     replacement.write_gatt_char.assert_not_awaited()
+
+
+async def test_alya_startup_hold_memory_and_light(hass):
+    client = make_client(alya=True)
+    coord, ctrl = await make_controller(
+        hass, client, protocol_variant=app.ALYA_VARIANT, product_type=app.HEAD_FOOT,
+        has_light=True,
+    )
+    with virtual_clock() as clock:
+        await ctrl.start_notify()
+        assert clock.now == 1
+        await ctrl.hold_control("back_up", 1100)
+        await ctrl.preset_memory(3)
+        await ctrl.program_memory(3)
+        await ctrl.lights_on()
+    assert writes(client) == [
+        *((ALYA_WIRE[f"tx-{i:02}"], True) for i in (21, 22, 23, 24)),
+        *((ALYA_WIRE[f"tx-{i:02}"], False) for i in (1, 1, 1, 5, 17, 18, 19)),
+    ]
+    assert coord.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+
+@pytest.mark.parametrize(
+    ("count", "missing", "written"), [(0, None, 1), (2, 21, 1), (2, 22, 2), (2, 23, 3)]
+)
+async def test_alya_requires_usable_count_and_completed_startup(hass, count, missing, written):
+    client = make_client(count, alya=True)
+    if missing is not None:
+        client.replies.pop(ALYA_WIRE[f"tx-{missing:02}"])
+    _, ctrl = await make_controller(
+        hass, client, protocol_variant=app.ALYA_VARIANT, product_type=app.PRESETS_ONLY,
+        has_light=True,
+    )
+    with virtual_clock(), pytest.raises(ConnectionError):
+        await ctrl.start_notify()
+    client.stop_notify.assert_awaited_once()
+    for action in (ctrl.preset_flat, ctrl.stop_all, ctrl.lights_on):
+        with pytest.raises(ConnectionError):
+            await action()
+    assert writes(client) == [(ALYA_WIRE[f"tx-{i:02}"], True) for i in range(21, 21 + written)]
+
+
+async def test_alya_massage_and_alarm_use_app_sequences(hass):
+    client = make_client(alya=True)
+    coord, ctrl = await make_controller(
+        hass, client, protocol_variant=app.ALYA_VARIANT, product_type=app.PRESETS_ONLY,
+        has_massage=True,
+    )
+    with virtual_clock():
+        await ctrl.start_notify()
+        client.write_gatt_char.reset_mock()
+        await ctrl._start_massage()
+        await ctrl.massage_off()
+        await ctrl._read_massage()
+        await ctrl._set_alarm_enabled(False)
+    assert writes(client) == [
+        *((ALYA_WIRE[f"tx-{i:02}"], True) for i in (31, 32, 33, 34, 29, 30, 28, 27, 26, 25, 35)),
+        (bytes.fromhex("550c00000031080000010300080000"), True),
+        (ALYA_WIRE["tx-35"], True),
+    ]
+    sender, emit = client.start_notify.await_args.args
+    emit(sender, bytearray.fromhex("55000000290102"))
+    assert coord.controller_state[MASSAGE_TIMER_MINUTES] == 20
+    emit(sender, bytearray.fromhex("55000000290115"))
+    assert coord.controller_state[MASSAGE_TIMER_MINUTES] is None
+
+
+async def test_alya_programming_corrects_clock_before_writing_alarm(hass):
+    client = make_client(alya=True)
+    _, ctrl = await make_controller(
+        hass, client, protocol_variant=app.ALYA_VARIANT, product_type=app.PRESETS_ONLY,
+    )
+    now = datetime(2026, 12, 3, 12, 0)
+    alarm = AlarmRequest(enabled=True, hour=8, wake_action="flat", reference_time=now)
+    with virtual_clock(), patch.object(runtime.dt_util, "now", return_value=now):
+        await ctrl.start_notify()
+        client.write_gatt_char.reset_mock()
+        await ctrl.check_alarm(alarm)
+        await ctrl.configure_alarm(alarm)
+    assert writes(client) == [
+        (codec.clock(now, wire=app.ALYA.wire), True),
+        (codec.alarm(app.ALARM_ACTIONS["flat"], (), 8, 0, wire=app.ALYA.wire), True),
+        (ALYA_WIRE["tx-35"], True),
+    ]
 
 
 async def test_home_assistant_stop_preempts_move_and_reuses_cleanup(hass):
@@ -508,6 +633,61 @@ async def test_new_entry_checks_exact_langjue_receiver_and_preserves_offline_set
                 assert result["errors"] == {"base": "langjue_receiver_mismatch"}
     client.start_notify.assert_not_awaited()
     client.write_gatt_char.assert_not_awaited()
+
+
+async def test_alya_is_explicit_and_saves_its_own_profile(hass):
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {"source": SOURCE_USER}
+    flow._async_transport_note = AsyncMock(return_value="")
+    choice = bed_type_choice(BED_TYPE_LANGJUE, app.ALYA_VARIANT)
+    form = await start_new_bed(flow, "typed", choice, address=ADDRESS)
+    assert form["step_id"] == "profile_questions"
+    assert suggested(form, CONF_PRODUCT_TYPE) is None
+    assert options_of(form_fields(form["data_schema"])[CONF_PRODUCT_TYPE]) == [
+        app.PRESETS_ONLY, app.HEAD_FOOT,
+    ]
+    await flow.async_step_profile_questions({CONF_PRODUCT_TYPE: app.HEAD_FOOT})
+    assert flow._manual_data[CONF_PROTOCOL_VARIANT] == app.ALYA_VARIANT
+    client = make_client(alya=True)
+    with patch.object(flow, "_verification_possible", return_value=True), setup_probe(client):
+        progress = await flow.async_step_finish_settings({})
+        result = await finish_probe(flow, progress)
+        assert result["step_id"] == "verify_connection"
+        result = await flow.async_step_verify_connection({})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_PROTOCOL_VARIANT] == app.ALYA_VARIANT
+    detection = detect_bed_type_detailed(_make_service_info(name="Smart", service_uuids=[app.SERVICE]))
+    assert detection.bed_type != BED_TYPE_LANGJUE
+    client.write_gatt_char.assert_not_awaited()
+
+
+async def test_reconfigure_to_alya_requires_its_own_app_confirmation(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_ADDRESS: ADDRESS,
+            CONF_BED_TYPE: BED_TYPE_LANGJUE,
+            CONF_PRODUCT_TYPE: app.HEAD_FOOT,
+            CONF_HAS_LIGHT: True,
+            CONF_HAS_MASSAGE: True,
+        },
+    )
+    entry.add_to_hass(hass)
+    flow = AdjustableBedConfigFlow()
+    flow.hass = hass
+    flow.context = {"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    await flow.async_step_reconfigure()
+    choice = bed_type_choice(BED_TYPE_LANGJUE, app.ALYA_VARIANT)
+    form = await flow.async_step_reconfigure_bed_type({CONF_BED_TYPE: choice})
+    assert form["step_id"] == "profile_questions"
+    assert suggested(form, CONF_PRODUCT_TYPE) is None
+    assert suggested(form, CONF_HAS_LIGHT) is False
+    assert suggested(form, CONF_HAS_MASSAGE) is False
+
+    form = await flow.async_step_reconfigure_bed_type({CONF_BED_TYPE: BED_TYPE_LANGJUE})
+    assert suggested(form, CONF_PRODUCT_TYPE) == app.HEAD_FOOT
+    assert suggested(form, CONF_HAS_LIGHT) is True
+    assert suggested(form, CONF_HAS_MASSAGE) is True
 
 
 @pytest.mark.parametrize("correct", [True, False])

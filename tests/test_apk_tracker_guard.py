@@ -67,6 +67,18 @@ COMPACTED = "Reverie041 PR720 MERGED00:26:37Z;041+1completion.UserPR720-only clo
         (436, lambda b: b.replace("1.0.1 (2), 1.0.4 (5)", "v1.0.1, 1.0.4"), "name (code)"),
         (
             436,
+            lambda b: b.replace("| MERGED |", "| FOLLOW-UP |"),
+            "what is deferred",
+        ),
+        (
+            436,
+            lambda b: b.replace("| MERGED |", "| FOLLOW-UP |").replace(
+                f"[PR #825]({guard.PR_URL}825)", "Missing presets"
+            ),
+            "links its PR",
+        ),
+        (
+            436,
             lambda b: b.replace("| MERGED |", "| BLOCKED |").replace(
                 QUEUE_ROW.split(" | ")[-1], "|"
             ),
@@ -183,14 +195,23 @@ def test_guard_recomputes_436_counts_after_a_clean_edit(api: FakeApi) -> None:
 def test_status_page_bakes_active_and_held_units_and_keeps_its_run_note() -> None:
     body = clean_body(436).replace(
         QUEUE_ROW,
-        QUEUE_ROW + "\n| 061 | BLOCKED | `com.richmat.tx` | | Package unknown |"
-        "\n| 113 | IN PROGRESS | `com.HHC.MotoMotion` | 1.0 (1) | Implementing |",
+        QUEUE_ROW
+        + "\n| 061 | BLOCKED | `com.richmat.tx` | | Package unknown |"
+        + "\n| 113 | IN PROGRESS | `com.HHC.MotoMotion` | 1.0 (1) | Implementing |"
+        + f"\n| A194 | FOLLOW-UP | TSI RFP · `com.keeson.tsi` | 1.0.3 (16) | [PR #1311]({guard.PR_URL}1311) · Missing motors and presets |",
     )
+    assert guard.lint(436, body) == []
     old = '<section id="run" class="panel"><p>Run window note.</p></section>'
     page = view.render_status(body, old)
     assert old in page
     active = page.split('id="active">')[1].split("</tbody>")[0]
+    followup = page.split('id="followup">')[1].split("</tbody>")[0]
     held = page.split('id="held">')[1].split("</tbody>")[0]
     assert "com.HHC.MotoMotion" in active and "fortywinks" not in active
+    assert "com.keeson.tsi" in followup and "com.HHC.MotoMotion" not in followup
     assert "com.richmat.tx" in held and "com.HHC.MotoMotion" not in held
     assert "Run window note." in view.render_status(body, page)
+
+    queue_page = view.render(body)
+    assert "<b>1</b>Follow-up" in queue_page
+    assert 'class="chip follow-up">FOLLOW-UP</span>' in queue_page

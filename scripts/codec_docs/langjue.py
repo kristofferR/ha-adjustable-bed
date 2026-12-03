@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from custom_components.adjustable_bed.codec import langjue as codec
-from custom_components.adjustable_bed.codec.langjue import Op
+from custom_components.adjustable_bed.codec.langjue import Op, WireFormat
 from custom_components.adjustable_bed.profiles import langjue as app
 
 from ._common import Block, _block, _table
@@ -33,19 +33,19 @@ def render_transport() -> str:
     )
 
 
-def render_motion() -> str:
+def render_motion(wire: WireFormat = WireFormat.COMFORT) -> str:
     return _commands(
         [
-            ("Back up", codec.motion(2, 0, up=True), "Without response"),
-            ("Back down", codec.motion(2, 0), "Without response"),
-            ("Legs up", codec.motion(2, 1, up=True), "Without response"),
-            ("Legs down", codec.motion(2, 1), "Without response"),
-            ("STOP (two motors)", codec.motion(2), "Without response"),
+            ("Back up", codec.motion(2, 0, up=True, wire=wire), "Without response"),
+            ("Back down", codec.motion(2, 0, wire=wire), "Without response"),
+            ("Legs up", codec.motion(2, 1, up=True, wire=wire), "Without response"),
+            ("Legs down", codec.motion(2, 1, wire=wire), "Without response"),
+            ("STOP (two motors)", codec.motion(2, wire=wire), "Without response"),
         ]
     )
 
 
-def render_presets() -> str:
+def render_presets(profile: app.Profile = app.COMFORT) -> str:
     labels = {
         "flat": "Flat",
         "zero_g": "Zero G",
@@ -61,29 +61,29 @@ def render_presets() -> str:
             ),
             *(
                 (f"Recall memory {slot}", codec.preset(mode), "Without response")
-                for slot, mode in enumerate(app.MEMORY_MODES, 1)
+                for slot, mode in enumerate(profile.memory_modes, 1)
             ),
             *(
                 (f"Save memory {slot}", codec.preset(mode, save=True), "Without response")
-                for slot, mode in enumerate(app.MEMORY_MODES, 1)
+                for slot, mode in enumerate(profile.memory_modes, 1)
             ),
         ]
     )
 
 
-def render_accessories() -> str:
+def render_accessories(wire: WireFormat = WireFormat.COMFORT) -> str:
     return _commands(
         [
             ("Light on", codec.light(True), "Without response"),
             ("Light off", codec.light(False), "Without response"),
-            ("Head massage (level 1)", codec.massage_level(1, 1), "With response"),
-            ("Foot massage (level 1)", codec.massage_level(2, 1), "With response"),
-            ("Head massage off", codec.massage_level(1, 0), "With response"),
-            ("Foot massage off", codec.massage_level(2, 0), "With response"),
+            ("Head massage (level 1)", codec.massage_level(1, 1, wire=wire), "With response"),
+            ("Foot massage (level 1)", codec.massage_level(2, 1, wire=wire), "With response"),
+            ("Head massage off", codec.massage_level(1, 0, wire=wire), "With response"),
+            ("Foot massage off", codec.massage_level(2, 0, wire=wire), "With response"),
             *(
                 (
                     f"Massage Type {pattern}",
-                    codec.frame(Op.MASSAGE_PATTERN, 2, bytes((0, pattern))),
+                    codec.bed_frame(Op.MASSAGE_PATTERN, 2, bytes((0, pattern)), wire=wire),
                     "With response",
                 )
                 for pattern in app.MASSAGE_PATTERNS
@@ -91,59 +91,59 @@ def render_accessories() -> str:
             *(
                 (
                     f"Massage timer ({minutes} min)",
-                    codec.frame(Op.MASSAGE_TIMER, 2, bytes((0, code))),
+                    codec.bed_frame(Op.MASSAGE_TIMER, 2, bytes((0, code)), wire=wire),
                     "With response",
                 )
                 for minutes, code in app.MASSAGE_TIMERS.items()
             ),
             (
                 "Read head massage level",
-                codec.frame(Op.READ_MASSAGE_LEVEL, 1, b"\x01"),
+                codec.bed_frame(Op.READ_MASSAGE_LEVEL, 1, b"\x01", wire=wire),
                 "With response",
             ),
             (
                 "Read foot massage level",
-                codec.frame(Op.READ_MASSAGE_LEVEL, 1, b"\x02"),
+                codec.bed_frame(Op.READ_MASSAGE_LEVEL, 1, b"\x02", wire=wire),
                 "With response",
             ),
-            ("Read massage time", codec.frame(Op.READ_MASSAGE_TIME), "With response"),
-            ("Read massage status", codec.frame(Op.READ_MASSAGE_STATE), "With response"),
+            ("Read massage time", codec.bed_frame(Op.READ_MASSAGE_TIME, wire=wire), "With response"),
+            ("Read massage status", codec.bed_frame(Op.READ_MASSAGE_STATE, wire=wire), "With response"),
         ]
     )
 
 
-def render_alarm() -> str:
+def render_alarm(wire: WireFormat = WireFormat.COMFORT) -> str:
     return _commands(
         [
-            ("Read alarm", codec.frame(Op.READ_ALARM, 1, b"\x00"), "With response"),
+            ("Read alarm", codec.bed_frame(Op.READ_ALARM, 1, b"\x00", wire=wire), "With response"),
             (
                 "Clock sync (Friday at 07:08:09)",
-                codec.clock(datetime(2026, 1, 2, 7, 8, 9)),
+                codec.clock(datetime(2026, 1, 2, 7, 8, 9), wire=wire),
                 "With response",
             ),
             *(
                 (
                     f"Alarm at 08:00, {key.replace('_', ' ')}",
-                    codec.alarm(action, (), 8, 0),
+                    codec.alarm(action, (), 8, 0, wire=wire),
                     "With response",
                 )
                 for key, action in app.ALARM_ACTIONS.items()
             ),
             (
                 "Zero G on Monday and Sunday at 06:30",
-                codec.alarm(4, (0, 6), 6, 30),
+                codec.alarm(4, (0, 6), 6, 30, wire=wire),
                 "With response",
             ),
             (
                 "Disable the stored Flat alarm at 08:00",
-                codec.alarm_enabled(codec.alarm(3, (), 8, 0)[6:], False),
+                codec.alarm_enabled(codec.alarm(3, (), 8, 0)[-8:], False, wire=wire),
                 "With response",
             ),
         ]
     )
 
 
-def render_timing() -> str:
+def render_timing(profile: app.Profile = app.COMFORT) -> str:
     timing = _block(
         _table(
             ("Event", "Timing"),
@@ -156,7 +156,7 @@ def render_timing() -> str:
                 (
                     "Massage start",
                     ", ".join(
-                        f"{setting} at {offset} ms" for offset, setting, _ in app.MASSAGE_START
+                        f"{setting} at {offset} ms" for offset, setting, _ in profile.massage_start
                     ),
                 ),
                 (
@@ -173,10 +173,10 @@ def render_timing() -> str:
         + "\n\n"
         + _commands(
             [
-                ("Handshake", codec.handshake(), "With response"),
-                ("Read control-box version", codec.frame(Op.VERSION), "With response"),
-                ("Read release date", codec.frame(Op.RELEASE_DATE), "With response"),
-                ("Read light state", codec.frame(Op.READ_LIGHT, 8), "With response"),
+                ("Handshake", codec.handshake(wire=profile.wire), "With response"),
+                ("Read control-box version", codec.bed_frame(Op.VERSION, wire=profile.wire), "With response"),
+                ("Read release date", codec.bed_frame(Op.RELEASE_DATE, wire=profile.wire), "With response"),
+                ("Read light state", codec.bed_frame(Op.READ_LIGHT, 8, wire=profile.wire), "With response"),
             ]
         )
     )
@@ -193,3 +193,10 @@ BLOCKS: list[Block] = [
         ("timing", render_timing),
     )
 ]
+BLOCKS.extend([
+    (GUIDE, "langjue-alya-motion", lambda: render_motion(WireFormat.ALYA)),
+    (GUIDE, "langjue-alya-presets", lambda: render_presets(app.ALYA)),
+    (GUIDE, "langjue-alya-accessories", lambda: render_accessories(WireFormat.ALYA)),
+    (GUIDE, "langjue-alya-alarm", lambda: render_alarm(WireFormat.ALYA)),
+    (GUIDE, "langjue-alya-timing", lambda: render_timing(app.ALYA)),
+])

@@ -1101,6 +1101,7 @@
       "dandy_home_receiver_mismatch": "The selected Bluetooth receiver does not have the required DANDY HOME write channel. Check the receiver and selected app.",
       "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
       "dr_oz_verification_required": "Home Assistant must verify this Dr Oz Base receiver before saving it.",
+      "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
@@ -1146,7 +1147,7 @@
       "vivasleep_profile": "Enter the exact 14-character Bluetooth name shown in VivaSleep, including uppercase HHC.",
       "ergosportive_selection": "Choose a release mode, sensor stream and controls matching your ErgoSportive bed.",
       "scan_failed": "Bluetooth scanning is unavailable. Check your adapters and try again, or choose a device from the list.",
-      "langjue_receiver_mismatch": "Choose the Bluetooth device used to control the bed in Comfort Smart Bed. The selected device is missing the required channels.",
+      "langjue_receiver_mismatch": "Choose the Bluetooth device you control with the selected bed app. This device is missing the required Bluetooth channels.",
       "invalid_mac_address": "Invalid Bluetooth address format. Use XX:XX:XX:XX:XX:XX.",
       "invalid_number": "Enter a valid number.",
       "invalid_pin": "PIN must be empty or exactly 4 digits.",
@@ -2898,6 +2899,10 @@
       "lower_section_down": {
         "name": "Lower section down"
       },
+      "moteck_single_motor_up": {"name": "Motor up"},
+      "moteck_single_motor_down": {"name": "Motor down"},
+      "moteck_foot_up": {"name": "Foot up"},
+      "moteck_foot_down": {"name": "Foot down"},
       "lumbar_pillow_up": {
         "name": "Lumbar and pillow up"
       },
@@ -5173,6 +5178,8 @@
       }
     },
     "cover": {
+      "moteck_single_motor": {"name": "Motor"},
+      "moteck_foot": {"name": "Foot"},
       "combined_movement": {"name": "Combined movement"},
       "softide_section_a": {"name": "A section"},
       "softide_section_b": {"name": "B section"},
@@ -15038,6 +15045,9 @@
       "message": "The ComfortBase receiver must expose one FFE9 characteristic with a single write mode."
     },
     "dr_oz_selection": {"message": "Choose the Dr Oz Base app and its exact model, and confirm this Bluetooth address in the app."},
+    "moteck_tba5_endpoint": {"message": "This receiver does not expose the MOTECK TBA5 Bluetooth write and notification channels."},
+    "moteck_tba5_adapter": {"message": "Choose a direct Home Assistant Bluetooth adapter with a verifiable address for MOTECK TBA5."},
+    "moteck_tba5_identity": {"message": "The MOTECK TBA5 address exchange did not complete. Close the phone app, wake the bed and try again."},
     "dr_oz_advertisement": {"message": "Home Assistant needs a recent raw Bluetooth advertisement with the Dr Oz Base name and service from the adapter that connects to this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."},
     "dr_oz_backend": {"message": "The Home Assistant management Bluetooth adapter cannot safely control this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."},
     "dr_oz_gatt": {"message": "Home Assistant could not verify a unique writable Dr Oz Base Bluetooth control channel."},
