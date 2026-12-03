@@ -631,6 +631,17 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 time_provided=enabled, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
+    from custom_components.adjustable_bed.beds.richmat_app.garvee import GarveeController
+
+    if isinstance(controller, GarveeController) and controller.alarm_capability:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, slot=2, hour=7, minute=45, weekdays=(0, 6),
+                wake_action="anti_snore", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if (
         controller._coordinator.bed_type == "linak"
         and _value(controller, "protocol_diagnostics", {}).get("profile") == "aa_control_my_bed"
@@ -3477,6 +3488,7 @@ def build_scenarios() -> list[Scenario]:
     from custom_components.adjustable_bed.profiles.comfortbase_a118 import MODELS as A118_MODELS
     from custom_components.adjustable_bed.profiles.langjue import ALYA_VARIANT
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
+    from custom_components.adjustable_bed.profiles.richmat import GARVEE_VARIANT
     from custom_components.adjustable_bed.profiles.shus import Layout as ShusLayout
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
 
@@ -3485,6 +3497,13 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.extend(
+        Scenario(
+            f"garvee:{route}", const.BED_TYPE_RICHMAT_APP, GARVEE_VARIANT,
+            replies={"*": "6e09010078"},
+        )
+        for route in ("p1", "p2")
+    )
     scenarios.extend(
         Scenario(
             id=f"dr_oz:{route}", bed_type=BED_TYPE_MALOUF_APP,

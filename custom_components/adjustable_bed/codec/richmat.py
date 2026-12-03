@@ -88,6 +88,7 @@ class NextHeaderBuffer:
     they have no general checksum check and are NOT fixed-length reassembled.
     ``20`` records use byte 2 as total length and require sum8. Desk (``21``)
     and firmware (``40``) records are consumed without exposing their payloads.
+    Garvee disables this extra framing and passes those prefixes as common records.
 
     Unlike the app's unclosed malformed-length branches, impossible lengths
     discard pending input. A truncated ``40`` header waits safely for byte 3.
@@ -95,8 +96,9 @@ class NextHeaderBuffer:
     No existing Richmat route uses this parser implicitly.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, length_prefixed_non_bed: bool = True) -> None:
         self.pending = bytearray()
+        self._length_prefixed_non_bed = length_prefixed_non_bed
 
     def feed(self, data: bytes) -> list[bytes]:
         """Return only common and checksum-valid bed records, without state decoding."""
@@ -112,12 +114,13 @@ class NextHeaderBuffer:
             if len(self.pending) < 3:
                 break
             kind = self.pending[1]
-            if kind == 0x40:
+            non_bed = self._length_prefixed_non_bed and kind in (0x21, 0x40)
+            if non_bed and kind == 0x40:
                 if len(self.pending) < 4:
                     break
                 size = int.from_bytes(self.pending[2:4], "big")
                 minimum = 6  # Header, type, two length bytes, two CRC bytes.
-            elif kind in (0x20, 0x21):
+            elif kind == 0x20 or non_bed:
                 size = self.pending[2]
                 minimum = 4  # Header, type, length, checksum.
             else:
@@ -133,7 +136,7 @@ class NextHeaderBuffer:
                 break
             record = bytes(self.pending[:size])
             del self.pending[:size]
-            if kind not in (0x21, 0x40) and (kind != 0x20 or is_valid(record)):
+            if not non_bed and (kind != 0x20 or is_valid(record)):
                 records.append(record)
         return records
 
