@@ -405,6 +405,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Customatic Jerome's C app | `customatic_jeromes` | 8 | 120 ms |
 | Customatic Remedy app (Rize Remedy) | `customatic_remedy` | 8 | 120 ms |
 | DANDY HOME app | `dandy_home` | 1 | 300 ms |
+| DAUPHIN SMART CONTROL app (FJORA) | `dauphin` | 1 | 200 ms |
 | Dreamotion Smart (DreamMotion Pro app) | `dreamotion_smart` | 4 | 300 ms |
 | Duroflex Wave app | `duroflex_wave` | 1 | 100 ms |
 | Easy Rest app (ER-800) | `easy_rest` | 2 | 100 ms |
@@ -431,6 +432,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Linak (Bed Control, Bed Connect and Performance Series apps): Performance Series app (older bases) | `linak` `performance_legacy` | 4 | 300 ms |
 | Linx app | `linx` | 334 | 3 ms |
 | Logicdata SimplicityFrame (SILVERmotion) | `logicdata` | 10 | 30 ms |
+| LP Comfort (Prodigy HF) | `lp_comfort` | 4 | 250 ms |
 | LUFFABENZPRO3 app | `luffabenzpro3` | 1 | 100 ms |
 | M-Firm 900 app (iFlex) | `m_firm_900` | 3 | 200 ms |
 | Malouf Base / Lucid Base apps | `malouf_app` | 7 | 150 ms |
@@ -550,6 +552,7 @@ type.
 
 | Model | Chosen by the L&P answer |
 |-------|--------------------------|
+| [Prodigy HF](beds/leggett-platt.md#lp-comfort-prodigy-hf) | LP Comfort (Prodigy HF), with explicit Bluetooth receiver selection |
 | [Gen2](beds/leggett-platt.md#gen2-variant), needs Bluetooth pairing | LP Control app with an LP Comfort Connect base |
 | [Leggett Okin](beds/okin-nframe.md#leggett-okin-family), needs Bluetooth pairing | Prodigy CE, Prodigy 2, Prodigy 2L or U Series app, or LP Control with an LP BED receiver |
 | [MlRM](beds/leggett-platt.md#mlrm-variant) | L&P Adjustable Base app with an MlRM base |

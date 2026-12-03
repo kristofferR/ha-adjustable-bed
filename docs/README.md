@@ -54,7 +54,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Keeson](beds/keeson.md) | KONFURT, Keeson remotes, Ergomotion, Serta, Tempur, Purple, Sino, the ORE apps including SIALIY, Ortho Falcon, Ortho Titan, Ergomotion 4.0, Sherwood Bedding, OrmatekTechnoSmart, Somos, Yamada and other Keeson-based apps | Shared |
 | [Flexispot](beds/flexispot.md) | Flexispot app and EB632, EB703, EB704 and EB803 models | |
 | [Langjue](beds/langjue.md) | Comfort Smart Bed and Alya Smart Bed (Affairs) | |
-| [Leggett & Platt](beds/leggett-platt.md) | LP Control, LP Comfort Connect and the L&P remotes | |
+| [Leggett & Platt](beds/leggett-platt.md) | LP Comfort (Prodigy HF), LP Control, LP Comfort Connect and the L&P remotes | |
 | [Vindö](beds/vindo.md) | Carpe Diem Beds Vindö (Linak two-byte controls) |
 | [Limoss](beds/limoss.md) | Limoss Remote, FSM Relax, Stawett and older Limoss controls | Shared |
 | [Linak](beds/linak.md) | Linak Bed Control, Bed Connect, Tempur Relax Control, Performance Series and AR Connect native beds and headboards | |
@@ -67,6 +67,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [M3 Ambient](beds/ambient.md) | The M3 Ambient app, one-piece and split beds | |
 | [MotoMotion, MotoSleep and others](beds/motomotion.md) | MotoMotion, MotoSleep, Power Bob, Bedgear, L2 Motion, MoodBase, ErgoBed Control and VivaSleep | Shared |
 | [BERUN](beds/berun.md) | BERUN versions 6–9 | Shared |
+| [DAUPHIN SMART CONTROL](beds/dauphin.md) | FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO | |
 | [Nerum](beds/nerum.md) | The Nerum app | |
 | [OCTO Smart Control](beds/octo.md) | OCTO receivers, the RTV TV lift, Octo Remote Star2 and Cosyworld Smart Control | |
 | [Nectar, Mattress Firm 900 and Sealy (Okin)](beds/okin-5a.md) | Nectar, Mattress Firm 900 / iFlex, Sealy Posturematic (the CB35 receiver and the Sealy Posturematic app), DewertOkin ELEVATE, Rize Contempo III, Rize Clarity II, Jerome's C3, Power Bob Ultra and Rize Aviada | Shared |
@@ -82,6 +83,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Reverie Pairlink](beds/reverie-pairlink-sdk.md) | Reverie Pairlink (R510L / Harmoniq) | |
 | [Likimio](beds/richmat.md#likimio) | The Likimio app and ABM10 beds | Shared |
 | [FLEXX LINK](beds/richmat.md#flexx-link) | RFRN, S5RN and QSRN Standard and Split Head | Shared |
+| [Nordic-Ergo](beds/richmat.md#nordic-ergo) | The Nordic-Ergo app, AFEG200 and AFEG300 | Shared |
 | [Dorsal / Roomi](beds/richmat.md#dorsal--roomi) | The Dorsal app, saved Dorsal projects and Roomi controls | Shared |
 | [Richmat](beds/richmat.md) | Sven & Son (Classic, Harmony, Bliss, Platinum), Richmat remotes, RMControl, Smart Base and Bedtech Bed Control (200IV2 / A8RM), Richmat Easy Rest (A8RM), Maxprime, BedTech and Bed Tech, BedSmart / X-Series, L&P MlRM and both L&P Adjustable Base apps, the Richmat MH apps, ENSO Sleep Control, HJBed, eShine E6000, Good Vibe Sleep, Lunio, Luuna, Majestic Home, MLILY, Saatva, Dream Sense Bed, Dreamlab Control, TSS Remote, Super Colchones, SleepEvolution, S&S Base (Silk & Snow) and other Richmat-based apps | Shared |
 | [RUF and related apps](beds/ruf-richmat-apps.md) | RUF Betten, W.Silver Products, AMERICANSTAR, Bailey's Bed Control and TX | |

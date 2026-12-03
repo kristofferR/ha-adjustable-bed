@@ -19,7 +19,15 @@ from ...codec import active_sleep as codec
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid, keyed
 from ...execution import HOLD_CEILING_MS
-from ...profiles.active_sleep import ACTIVE_SLEEP, AUTH_ID, BED_TEMPLATES, MATTRESS_TEMPLATES
+from ...profiles.active_sleep import (
+    ACTIVE_SLEEP,
+    AUTH_ID,
+    BED_TEMPLATES,
+    FIRMNESS_MAX,
+    FIRMNESS_MIN,
+    FIRMNESS_ZONES,
+    MATTRESS_TEMPLATES,
+)
 from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
 from ..cancellation import cancellable, settled
@@ -28,6 +36,7 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
+    ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
@@ -114,9 +123,10 @@ class ActiveSleepController(ProfileExecution, BedController):
             if isinstance(spec, str) and isinstance(limits, str):
                 try:
                     raw_spec, raw_limits = bytes.fromhex(spec), bytes.fromhex(limits)
-                    if len(raw_spec) == 9 and len(raw_limits) == 9:
+                    if len(raw_spec) == 9:
                         self._spec = codec.Spec.parse(raw_spec)
-                        self._bed_spec = codec.BedSpec.parse(raw_limits)
+                        if self._spec.bed and len(raw_limits) == 9:
+                            self._bed_spec = codec.BedSpec.parse(raw_limits)
                 except ValueError:
                     pass
         self._spec_bytes = b""
@@ -348,6 +358,30 @@ class ActiveSleepController(ProfileExecution, BedController):
             for i, axis in enumerate(codec.AXES[:2])
             if axis in self._axes()
         )
+
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        if self._spec is None or not self._spec.mattress:
+            return ()
+        specs = []
+        for label, zone in FIRMNESS_ZONES.items():
+            key = f"active_sleep_firmness_{label}"
+            specs.append(
+                ControllerNumberSpec(
+                    key,
+                    key,
+                    ZONE_KEYS[zone],
+                    FIRMNESS_MIN,
+                    FIRMNESS_MAX,
+                    1,
+                    partial(self._set_firmness, zone=zone),
+                    cancel_running=False,
+                )
+            )
+        return tuple(specs)
+
+    async def _set_firmness(self, _controller: BedController, value: float, *, zone: str) -> None:
+        await self.change_mattress(zone=zone, value=value)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -1059,12 +1093,18 @@ class ActiveSleepController(ProfileExecution, BedController):
         self,
         *,
         zone: str | None = None,
-        value: int = 0,
+        value: float = 0,
         zones: tuple[int, ...] | None = None,
         mode: int | None = None,
         ventilation: bool | None = None,
         fukatto: bool | None = None,
     ) -> None:
+        if zone is not None and (
+            isinstance(value, bool)
+            or not FIRMNESS_MIN <= value <= FIRMNESS_MAX
+            or value != int(value)
+        ):
+            raise invalid("value_out_of_range", min=FIRMNESS_MIN, max=FIRMNESS_MAX, step=1)
         link = self._live(auth=True)
         if not self._spec or not self._spec.mattress:
             raise invalid("active_sleep_mattress_unavailable")
@@ -1074,10 +1114,8 @@ class ActiveSleepController(ProfileExecution, BedController):
             raise invalid("active_sleep_mattress_busy")
         values = list(zones if zones is not None else current.zones)
         if zone is not None:
-            if not 0 <= value <= 15:
-                raise invalid("value_out_of_range", min=0, max=15, step=1)
-            values[codec.ZONES.index(zone)] = value
-            mode = 15
+            values[codec.ZONES.index(zone)] = int(value)
+            mode = codec.MANUAL_MATTRESS_MODE
             ventilation = False
         desired = replace(
             current,
@@ -1088,7 +1126,11 @@ class ActiveSleepController(ProfileExecution, BedController):
         )
         await self._exchange(link, desired.encode())
         await self._exchange(link, codec.frame(0xC1))
-        if self._mattress is None or self._mattress.encode() != desired.encode():
+        if (
+            self._mattress is None
+            or self._mattress.fail
+            or self._mattress.encode() != desired.encode()
+        ):
             raise invalid("active_sleep_mattress_unconfirmed")
 
     async def async_refresh_diagnostics(self) -> None:
