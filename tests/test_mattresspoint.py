@@ -18,6 +18,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import config_flow
 from custom_components.adjustable_bed.beds.mattresspoint.controller import (
     ALARM_ENABLED,
+    ALARM_TIME,
     MASSAGE_ACTIVE,
     MattressPointController,
 )
@@ -116,7 +117,7 @@ def test_all_frozen_vectors_use_existing_codec(v):
         assert isinstance(report, codec.MassageReport)
         assert {
             "remaining_raw": report.seconds,
-            "timer_bucket": (report.seconds - 1) // 600 + 1 if 1 <= report.seconds <= 1800 else 0,
+            "timer_bucket": app.massage_timer_bucket(report.seconds),
             "head": report.head,
             "foot": report.foot,
             "mode": report.mode,
@@ -187,6 +188,43 @@ async def connected(box="BOX2442"):
     await ctrl.async_discover_capabilities()
     await ctrl.start_notify()
     return ctrl, coordinator, client
+
+
+@pytest.mark.parametrize(
+    ("header", "fields", "enabled", "time"),
+    [
+        ("a50c0e", "00ff05071e0001", True, "07:30"),
+        ("ed8003", "00ff0500000001", True, "00:00"),
+        ("a50c0e", "00ff05173b0000", False, None),
+        ("a50c0e", "00ff0518000001", True, None),
+        ("a50c0e", "00ff05173c0001", True, None),
+        ("a50c0e", "00ff05173b0002", True, "23:59"),
+    ],
+)
+async def test_alarm_time_from_report_and_reset_on_disconnect(header, fields, enabled, time):
+    """Synthetic E13 examples through the subscribed GATT callback."""
+    ctrl, coord, client = await connected()
+    char, receive = client.start_notify.await_args.args
+    receive(char, bytearray.fromhex(header + fields))
+    assert coord.controller_state[ALARM_ENABLED] is enabled
+    (spec,) = ctrl.controller_state_sensor_specs
+    assert spec.state_key == ALARM_TIME
+    assert coord.controller_state[ALARM_TIME] == time
+    ctrl.on_disconnect()
+    assert coord.controller_state[ALARM_TIME] is None
+
+
+async def test_massage_diagnostics_include_frozen_timer_bucket():
+    ctrl, _, client = await connected()
+    char, receive = client.start_notify.await_args.args
+    receive(char, bytearray.fromhex("a50b0e0004b1010001"))
+    assert ctrl.protocol_diagnostics["last_report"] == {
+        "seconds": 1201,
+        "mode": 1,
+        "head": 0,
+        "foot": 1,
+        "timer_bucket": 3,
+    }
 
 
 @pytest.mark.parametrize("endpoint", ["response_only", "wrong_service", "indicate", "offline"])
@@ -298,6 +336,7 @@ async def test_sent_alarm_state_obeys_delivery_and_report_priority(point):
     deliveries = []
     attempts = 0
     char, receive = client.start_notify.await_args.args
+    receive(char, bytearray.fromhex("a50c0e00ff05063b0001"))
 
     async def write(_char, frame, **kwargs):
         nonlocal attempts
@@ -342,8 +381,14 @@ async def test_sent_alarm_state_obeys_delivery_and_report_priority(point):
         assert coord.controller_state[ALARM_ENABLED] is True
     elif point in {"partial", "failure"}:
         assert coord.controller_state[ALARM_ENABLED] is None
+    elif point == "before":
+        assert coord.controller_state[ALARM_ENABLED] is True
     else:
         assert coord.controller_state.get(ALARM_ENABLED) is None
+    assert coord.controller_state[ALARM_TIME] == {
+        "before": "06:59",
+        "report": "07:30",
+    }.get(point)
 
 
 @pytest.mark.parametrize("point", ["on", "off", "failure", "report", "disconnect"])
