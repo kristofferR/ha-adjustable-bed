@@ -7283,6 +7283,9 @@
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
+      "mattresspoint_alarm_time": {
+        "name": "Bed alarm time"
+      },
       "amada_alarm_enabled": {
         "name": "Bed alarm enabled"
       },

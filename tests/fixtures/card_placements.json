@@ -6575,6 +6575,9 @@
  "sensor:massage_timer_mode": {
   "card_section": "hidden"
  },
+ "sensor:mattresspoint_alarm_time": {
+  "card_section": "utility"
+ },
  "sensor:meisemobell_alarm_1": {
   "card_section": "hidden"
  },
