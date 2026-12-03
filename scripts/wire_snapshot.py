@@ -59,6 +59,7 @@ import dataclasses
 import datetime
 import difflib
 import faulthandler
+import functools
 import inspect
 import json
 import logging
@@ -351,7 +352,7 @@ def _base_actions() -> list[str]:
     return sorted({*names, *FAMILY_ACTIONS})
 
 
-def plan_commands(controller: Any) -> list[Command]:
+def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> list[Command]:
     """The command plan for one controller.
 
     The first block keeps the order of the original plan so earlier captures stay
@@ -395,7 +396,14 @@ def plan_commands(controller: Any) -> list[Command]:
         )
     )
     for name in ("lights_toggle", "lights_on", "lights_off", "massage_toggle", "massage_off"):
-        plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
+        # These relative light commands can honor an explicit power request
+        # after the receiver reports its current state.
+        feedback_power = (
+            name in {"lights_on", "lights_off"}
+            and controller._coordinator.bed_type in {"beyosa", "duroflex_wave"}
+            and controller.supports_light_state_feedback
+        )
+        plan.append(Command(name, _method(name), feedback_power or _flag(controller, ACTION_FLAGS.get(name))))
 
     # Added coverage: further memory slots, other actions and controller specs.
     for slot in range(2, slots + 1):
@@ -459,6 +467,14 @@ def plan_commands(controller: Any) -> list[Command]:
             "easy_rest": 0.15, "gardaflex": 0.05, "hugel": 0.35, "mattress1st": 0.05,
             "mlily_classic": 0.1, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05,
         }.get(controller._coordinator.bed_type, STOP_AFTER_S)
+        if stop_during_timed_move and spec.timed_move_fn is not None:
+            for direction, up in (("open", True), ("close", False)):
+                call = functools.partial(spec.timed_move_fn, up=up, duration_ms=1000)
+                plan.append(Command(
+                    f"stop:{spec.key}_{direction}", _stopped(call, scheduled=True, after_s=0.125),
+                    True, movement=True,
+                ))
+            continue
         plan.append(Command(
             f"stop:{spec.key}_open", _stopped(spec.open_fn, scheduled=scheduled, after_s=after_s), True, movement=True
         ))
@@ -1588,7 +1604,9 @@ class Scenario:
     # Extra keyword arguments for ``create_controller``.
     factory_kwargs: dict[str, Any] = field(default_factory=dict)
     # Scripted notifications, see ``FakeClient``.
+    # ``before:<action>`` delivers a fresh report for an independent action.
     replies: dict[str, str] = field(default_factory=dict)
+    stop_during_timed_move: bool = False
     # The stored GATT layout to use, when it is another scenario's.
     layout_id: str | None = None
     # Properties every characteristic advertises, overriding the stored layout.
@@ -3449,6 +3467,25 @@ def build_scenarios() -> list[Scenario]:
         replace(beyosa, id="beyosa:g3", entry_data={
             **beyosa.entry_data, CONF_BEYOSA_RECEIVER: "g3",
         }),
+        replace(
+            beyosa, id="beyosa:four_motor_split", layout_id="beyosa", stop_during_timed_move=True,
+            entry_data={
+                **beyosa.entry_data,
+                const.CONF_JIECANG_APP_LAYOUT: "standard_4_bilateral",
+                const.CONF_HAS_LIGHT: True,
+                const.CONF_HAS_MASSAGE: True,
+            },
+            replies={
+                # Frozen RGB-first receive order, then software and accessory state.
+                "write:f1f100024000427e": "f2f2520733221137025801007e,f2f20e02ff24007e",
+                "write:f1f1000108097e": "f2f206050200040000007e",
+            },
+        ),
+        replace(
+            beyosa, id="beyosa:rgb", layout_id="beyosa",
+            entry_data={**beyosa.entry_data, const.CONF_HAS_LIGHT: True},
+            replies={"write:f1f100024000427e": "f2f2520733221137025801007e,f2f20e02ff24007e"},
+        ),
         Scenario(id="minamoto:p2", bed_type="minamoto", protocol_variant="p2",
                  layout_id="ultramatic_smart_bed"),
         _harlequin_scenario("harlequin:xiaobao", "xiaobao", "sleepbt-example", "00000000000086"),
@@ -4413,7 +4450,7 @@ async def _capture(
     with deterministic_process_state(), virtual_time(clock):
         controller = await _build(scenario, FakeClient(recorder, layout, scenario.replies))
         commands = {"connect": await _connect(controller, recorder, clock)}
-        plan = plan_commands(controller)
+        plan = plan_commands(controller, stop_during_timed_move=scenario.stop_during_timed_move)
         shus_feedback = None
         if scenario.bed_type == "shus":
             shus_feedback = ShusFeedback()
@@ -4422,6 +4459,10 @@ async def _capture(
             # virtual clock reaches their movement deadlines at the same times.
             plan.sort(key=lambda command: command.name in {"lights_on", "lights_off"})
         for command in plan:
+            if replies := scenario.replies.get(f"before:{command.name}"):
+                for frame in replies.split(","):
+                    for target, callback in controller.client._subscribers:
+                        callback(target, bytearray.fromhex(frame))
             if shus_feedback is not None:
                 shus_feedback.publish(controller.client)
             if scenario.bed_type == "sven":
