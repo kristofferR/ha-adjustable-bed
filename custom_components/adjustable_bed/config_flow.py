@@ -188,6 +188,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOSA,
+    BED_TYPE_BICOFLEX,
     BED_TYPE_BOBPOWERBASE,
     BED_TYPE_CALMA,
     BED_TYPE_COMFORT_BED,
@@ -306,6 +307,7 @@ from .const import (
     BED_TYPE_STARCODE_M5X5,
     BED_TYPE_SUTA,
     BED_TYPE_SVANE,
+    BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TRUEMOTION,
     BED_TYPE_TSI_RFP,
@@ -373,6 +375,7 @@ from .const import (
     CONF_STARCODE_M1X12_PROFILE,
     CONF_STARCODE_M5X5_PROFILE,
     CONF_STARCODE_TRANSPORT_SELECTOR,
+    CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     CONF_TSI_RFP_RECEIVER,
     CONF_VIBRADORM_APP_METADATA,
     CONF_VIBRADORM_APP_PROFILE,
@@ -2133,7 +2136,7 @@ def _configure_questions(
 
     if _is_dr_oz(data) or data.get(CONF_BED_TYPE) in (
         BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_A118, BED_TYPE_LATTOFLEX,
-        BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC,
+        BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC, BED_TYPE_TEMPUR_CHINA,
     ):
         return None
     profile = setup_profile_for(data)
@@ -3844,6 +3847,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_DEWERT_SMART_REMOTE: CONF_DEWERT_SMART_REMOTE_RECEIVER,
             BED_TYPE_HILDING_ANDERS: CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
             BED_TYPE_LUFFABENZPRO3: CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS,
+            BED_TYPE_TEMPUR_CHINA: CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
         }.get(data.get(CONF_BED_TYPE))
         if confirmation_key is not None and (user_input is None or confirmation_key not in user_input):
             candidate.pop(confirmation_key, None)
@@ -7999,7 +8003,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             report.ergoguest_transport_valid is False
             or self._pending_entry.get(CONF_BED_TYPE) in (
                 BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, BED_TYPE_LATTOFLEX,
-                BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SHERWOOD, *VERIFIED_A8RM_APPS,
+                BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SHERWOOD, BED_TYPE_TEMPUR_CHINA,
+                *VERIFIED_A8RM_APPS,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
             )
             and report.freshness is FreshnessStatus.FRESH
@@ -8998,7 +9003,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await async_import_modules(self.hass, "beds.okin_gateway_apps")
                         from .beds.okin_gateway_apps import select_roles as select_gateway_roles
 
-                        select_gateway_roles(client, address)
+                        select_gateway_roles(client, address, bicoflex=bed_type == BED_TYPE_BICOFLEX)
                         report.okin_gateway_receiver_valid = True
                         report.writable_count = 1
                         return report
@@ -10069,7 +10074,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 capabilities = report.error or ""
         elif (
             qualified_keeson_unverified
-            and self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_LUFFABENZPRO3, BED_TYPE_SHERWOOD)
+            and self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_LUFFABENZPRO3, BED_TYPE_SHERWOOD, BED_TYPE_TEMPUR_CHINA)
             and report.freshness is FreshnessStatus.FRESH
             and report.error
         ):
@@ -10152,6 +10157,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None,
     ) -> ConfigFlowResult:
         """Retry the Sherwood Bedding receiver check or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_tempur_china_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry the required receiver check or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_smartrest_receiver(
