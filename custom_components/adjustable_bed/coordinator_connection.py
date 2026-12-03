@@ -140,6 +140,7 @@ from .errors import (
 )
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
+from .profiles import svenson
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
@@ -788,7 +789,10 @@ class CoordinatorConnectionMixin:
                 source=self._preferred_adapter if self._preferred_adapter != ADAPTER_AUTO else None,
             )
         source = client_source(client)
-        check_cache_features = self._is_dr_oz_profile() or self._bed_type in (
+        is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
+        if is_svenson and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("svenson_receiver")
+        check_cache_features = is_svenson or self._is_dr_oz_profile() or self._bed_type in (
             BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
             BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
         )
@@ -1446,7 +1450,8 @@ class CoordinatorConnectionMixin:
                     # Atlas, Comfort Bed and Harlequin validate roles on the live table.
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
                     dr_oz = self._is_dr_oz_profile()
-                    disable_cache = receiver is not None or bed_requires_pairing or dr_oz or self._bed_type in (
+                    is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
+                    disable_cache = receiver is not None or bed_requires_pairing or dr_oz or is_svenson or self._bed_type in (
                         "topcare",
                         BED_TYPE_ADJUSTABLE_BED_A136,
                         BED_TYPE_AMINACH_CONTROL,
@@ -1614,7 +1619,7 @@ class CoordinatorConnectionMixin:
                                 await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
-                        elif dr_oz or self._bed_type in (
+                        elif dr_oz or is_svenson or self._bed_type in (
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,

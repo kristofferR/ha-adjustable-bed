@@ -172,7 +172,7 @@ def test_factory_test_layouts_are_never_offered(app):
 def test_name_admission_is_only_an_app_hint_and_excludes_diagnostic_names():
     from custom_components.adjustable_bed.beds.richmat_classic.discovery import matching_apps
     from custom_components.adjustable_bed.detection import detect_bed_type_detailed
-    assert set(matching_apps('6BRM-123')) == set(APP_NAMES) - {'dreamlab2', 'tss_remote'}
+    assert set(matching_apps('6BRM-123')) == set(APP_NAMES) - {'dreamlab2', 'svenson', 'tss_remote'}
     assert matching_apps(' B6RU') == ()
     assert matching_apps(None) == ()
     raw = SimpleNamespace(name='6BRM-123',service_uuids=[],manufacturer_data={},address='AA:BB:CC:DD:EE:FF')

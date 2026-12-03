@@ -1144,6 +1144,7 @@
       "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device."
     },
     "error": {
+      "svenson_probe_release": "The last Bluetooth check still owns the connection to this bed. Select an app again to retry the release.",
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
       "richmat_easy_rest_product": "Choose the A8RM receiver.",
       "rize_aviada_confirm": "Confirm that Rize Aviada 2.5 controls the receiver at this address.",
@@ -15908,6 +15909,15 @@
     "sven_massage_concurrent": {
       "message": "Sven & Son massage needs concurrent Bluetooth connections for a paired bed. Use concurrent connections or control movement only."
     },
+    "svenson_receiver": {
+      "message": "The Bluetooth name does not match the layout selected for SVEN & SON 2.0.1."
+    },
+    "svenson_probe_release": {
+      "message": "Home Assistant could not release the Bluetooth connection used to check this bed. Try again after the connection closes."
+    },
+    "svenson_gatt": {
+      "message": "The receiver is missing the matching command and notification characteristics for SVEN & SON 2.0.1."
+    },
     "sven_gatt": {
       "message": "No writable bed characteristic was found. Check that this is the correct Bluetooth device."
     },
@@ -16724,6 +16734,7 @@
         "jerome_adjustable_base": "Jerome's Adjustable Base app",
         "baseremote": "Base Remote app",
         "maxprime": "Maxprime app",
+        "svenson": "SVEN & SON 2.0.1 app",
         "dreamlab2": "Dreamlab Control app",
         "tss_remote": "TSS Remote app",
         "sleepfunction": "SleepFunction Bed Control app",

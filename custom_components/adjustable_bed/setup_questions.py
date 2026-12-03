@@ -360,7 +360,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons, moteck_tba5, okin_gateway_apps, secret_motionbed
+from .profiles import emons, moteck_tba5, okin_gateway_apps, secret_motionbed, svenson
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -3989,6 +3989,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_classic_errors,
         title=_classic_title,
         seed=_classic_seed,
+    ),
+    f"{BED_TYPE_RICHMAT_CLASSIC_APPS}:{svenson.APP}": SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: svenson.DEFAULT_TICK_MS,
+        },
+        questions=(Question(CONF_PRODUCT_TYPE, {key: key for key in svenson.LAYOUTS}, searchable=True),),
+        validate=lambda data: (
+            {} if data.get(CONF_PRODUCT_TYPE) in svenson.LAYOUTS
+            else {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
+        ),
+        title=_classic_title,
     ),
     # The Jensen / Svane family step picks the app and bed, and the form before
     # it was drawn for Svane, which sets these itself. The JMC400 box asks for

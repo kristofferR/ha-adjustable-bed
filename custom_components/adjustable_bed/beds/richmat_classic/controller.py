@@ -1033,9 +1033,18 @@ class RichmatClassicController(BedController):
         raise NotImplementedError("Use the selected app's labelled programming controls")
 
 
-async def build_controller(ctx: BuildContext) -> RichmatClassicController:
+async def build_controller(ctx: BuildContext) -> BedController:
     """Build the controller after loading the app's gzip catalog off the event loop."""
+    from ...profiles.svenson import APP as SVENSON
     from .profiles import load_catalog
+
+    if ctx.variant == SVENSON:
+        await ctx.preload("richmat.svenson")
+        from ..richmat.svenson import SvenSonController
+
+        return SvenSonController(
+            ctx.coordinator, device_name=ctx.advertisement_local_name or ctx.live_device_name,
+        )
 
     await ctx.coordinator.hass.async_add_executor_job(load_catalog, ctx.variant)
     if ctx.variant == "innova2":

@@ -772,6 +772,8 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
             traits, single_address_native_both=False, owns_device_info_reads=True,
             connection_scoped_state=True, connection_timeout=CONNECTION_TIMEOUT_S,
         )
+    if resolved == BED_TYPE_RICHMAT_CLASSIC_APPS and protocol_variant == "svenson":
+        return replace(traits, session_bound_stop=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "dreamlab2":
         return replace(traits, single_address_native_both=False, owns_device_info_reads=True)
     if resolved == "solace" and protocol_variant in ("sophie", "flexirest"):
