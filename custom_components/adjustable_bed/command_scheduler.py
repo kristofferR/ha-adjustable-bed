@@ -733,6 +733,9 @@ class CommandContext:
     lease: HoldLease | None = None
     hold_deadline: float | None = None
     """Event-loop time at which a held command's lease expires, if any."""
+    hold_preparation_started_at: float | None = None
+    """When an opt-in hold started preparing its first link."""
+    hold_connection_attempt_started: bool = False
     bounded_after_lease: bool = False
     """A controller-owned finite operation may outlast an ordinary hold lease."""
     # Wire admission can see a pending task cancellation before the scheduler
@@ -769,6 +772,15 @@ class CommandContext:
         self.cancel_event.set()
         self._cancel_changed.set()
         self._cancel_changed = asyncio.Event()
+
+    def invalidate_hold_preparation(self) -> None:
+        """Retire this gesture if its initial transport attempt is lost."""
+        if (
+            self.active
+            and self.hold_preparation_started_at is not None
+            and self.cancel_reason in (None, CommandOutcome.RELEASED)
+        ):
+            self.request_cancel(CommandOutcome.DISCONNECTED)
 
     def cancel_event_after(self, generation: int) -> asyncio.Event:
         """Signal the next cancellation after an observed generation.
