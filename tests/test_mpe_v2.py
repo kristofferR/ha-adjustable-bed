@@ -1,4 +1,4 @@
-"""Stock MPE Smart Bedding V2 selection and wire contract."""
+"""Stock MPE Smart Bedding receiver selection and wire contract."""
 
 from __future__ import annotations
 
@@ -21,15 +21,15 @@ from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinato
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
-from custom_components.adjustable_bed.profiles.ai_bed import FFE0, FFE1, MPE_V2_MODEL_PROFILES
-from custom_components.adjustable_bed.profiles.mpe_v2 import receiver_model
+from custom_components.adjustable_bed.profiles.ai_bed import FFE0, PROFILES
+from custom_components.adjustable_bed.profiles.mpe_v2 import MODEL_PROFILES, receiver_model
 from tests.form_helpers import suggested
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, _settings
 from tests.test_controller_contract import _FactoryCoordinator
 from tests.test_setup_routes import ADDRESS, _typed
 
-# Literal payloads from A89 P1-01–09, P1-11, P1-13, P1-15, P1-17 and P1-36.
+# Literal payloads from A89 P1-01–19 and P1-36.
 MOTION = {
     "head_up": "aa080801000000ab",
     "head_down": "aa080802000000a8",
@@ -45,6 +45,13 @@ RECALLS = {
     "relax_recall": "aa06140800b0",
     "sleep_aid_recall": "aa06140f00b7",
     "decomp_recall": "aa06141100a9",
+}
+SAVES = {
+    "leisure_program": "aa06140300bb",
+    "deep_program": "aa06140500bd",
+    "relax_program": "aa06140700bf",
+    "sleep_aid_program": "aa06140e00b6",
+    "decomp_program": "aa06141000a8",
 }
 RELEASE = bytes.fromhex("aa080800000000aa")
 HEARTBEAT = bytes.fromhex("aa07c900000064")
@@ -64,9 +71,9 @@ def test_stock_models_and_vectors(model, selectors, interval):
     for selector in selectors:
         assert receiver_model(f"prefix-{selector}-M2") == model
         assert receiver_model(selector.lower()) is None
-    profile = MPE_V2_MODEL_PROFILES[model]
+    profile = MODEL_PROFILES[model]
     assert profile.refresh_ms == interval
-    expected = MOTION | RECALLS if interval == 500 else MOTION
+    expected = MOTION | RECALLS | SAVES if interval == 500 else MOTION
     assert {k: profile.encode(a).hex() for k, a in profile.actions.items()} == expected
     assert profile.execution.hold_controls == MOTION.keys()
 
@@ -74,15 +81,17 @@ def test_stock_models_and_vectors(model, selectors, interval):
 def test_factory_priority_and_other_routes():
     assert receiver_model("MpeV2L-3-MpeV2B-3") == "201"
     assert receiver_model("MpeV2B-7-MpeV2L-9") == "209"
-    for name in (
-        "MpeV3L-5-MpeV2L-1", "H122-MpeV2L-1", "MpeV2C-5", "MpeV3C-5",
-        "limos", "MPE_HJ008", "M800",
-    ):
+    assert receiver_model("MpeV3L-5-MpeV2L-1") == "305"
+    assert receiver_model("MpeV2B-2-limos-HJ") == "202"
+    assert receiver_model("limos-MPE_HJ001") == "limos"
+    assert receiver_model("MPE_HJ001-QRRM") == "hj001"
+    for name in ("H122-MpeV2L-1", "MpeV2C-5", "MpeV3C-5", "MPE_HJ008-limos", "M800"):
         assert receiver_model(name) is None
 
 
 @pytest.mark.parametrize(("name", "candidate"), [
     ("MpeV2B-3", True), ("mpev2b-3", False), ("Receiver", False),
+    ("MpeV3L-9", True), ("MPE_HJ010", True), ("MPE_HJ008", False), ("limos", True),
 ])
 def test_shared_service_cannot_select_the_app(mock_bluetooth_service_info, name, candidate):
     info = mock_bluetooth_service_info
@@ -94,12 +103,17 @@ def test_shared_service_cannot_select_the_app(mock_bluetooth_service_info, name,
 
 
 def receiver(
-    address=ADDRESS, *, name="MpeV2B-3", properties=("write-without-response", "notify"), service=True,
+    address=ADDRESS, *, name="MpeV2B-3", properties=("write-without-response", "notify"),
+    service=True, model="201", include_notify=True,
 ):
-    control = SimpleNamespace(uuid=FFE1, handle=7, properties=properties)
+    profile = MODEL_PROFILES[model]
+    control = SimpleNamespace(uuid=profile.write, handle=7, properties=properties)
+    chars = [control]
+    if profile.notify != profile.write and include_notify:
+        chars.append(SimpleNamespace(uuid=profile.notify, handle=8, properties=("notify",)))
     services = MagicMock()
     services.get_service.side_effect = lambda uuid: (
-        SimpleNamespace(characteristics=[control]) if uuid == FFE0 and service else None
+        SimpleNamespace(characteristics=chars) if uuid == profile.service and service else None
     )
     client = MagicMock(
         address=address,
@@ -116,6 +130,101 @@ def receiver(
 
     client.disconnect = AsyncMock(side_effect=disconnect)
     return client, control
+
+
+@pytest.mark.parametrize(("model", "suffix"), [("305", "5"), ("307", "7"), ("309", "9")])
+async def test_v3_uses_its_own_proven_actions_and_no_ai_bed_only_controls(model, suffix):
+    name = f"MpeV3L-{suffix}-M2"
+    client, control = receiver(name=name, model=model)
+    _, controller = await live_controller(client, model, name)
+    expected = (MOTION | RECALLS | SAVES | {"wake_up_recall": "aa06140c00b4"}).copy()
+    del expected["decomp_program"], expected["decomp_recall"]
+    assert {key: controller.profile.encode(action).hex()
+            for key, action in controller.profile.actions.items()} == expected
+    assert not controller.supports_lights
+    assert not controller.supports_clock_sync
+    assert not controller.controller_switch_specs
+    assert controller.alarm_capability is None
+    try:
+        await controller.start_notify()
+        await controller.action("wake_up_recall")
+        client.write_gatt_char.assert_awaited_once_with(
+            control, bytes.fromhex(expected["wake_up_recall"]), response=False,
+        )
+    finally:
+        await controller.stop_keepalive()
+
+
+async def test_v2_saves_are_confirmed_single_writes():
+    client, control = receiver(name="MpeV2B-2", model="202")
+    _, controller = await live_controller(client, "202", "MpeV2B-2")
+    try:
+        await controller.start_notify()
+        for key, frame in SAVES.items():
+            spec = next(spec for spec in controller.controller_button_specs if spec.key == f"ai_bed_{key}")
+            assert spec.requires_confirmation and spec.hold is None
+            await controller.action(key)
+            client.write_gatt_char.assert_awaited_once_with(
+                control, bytes.fromhex(frame), response=False,
+            )
+            client.write_gatt_char.reset_mock()
+    finally:
+        await controller.stop_keepalive()
+
+
+@pytest.mark.parametrize(("model", "name"), [("hj001", "MPE_HJ010"), ("qrrm", "QRRM")])
+async def test_hj_screen_requires_distinct_notification_role(model, name):
+    client, _ = receiver(name=name, model=model, include_notify=False)
+    _, controller = await live_controller(client, model, name)
+    with pytest.raises(BedNotConnectedError) as failure:
+        await controller.start_notify()
+    assert failure.value.translation_key == "mpe_v2_gatt"
+    client.start_notify.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
+
+    client, control = receiver(name=name, model=model, properties=("write",))
+    _, controller = await live_controller(client, model, name)
+    try:
+        await controller.start_notify()
+        assert client.start_notify.await_args.args[0].uuid == controller.profile.notify
+        await controller.action("recall_sleep")
+        client.write_gatt_char.assert_awaited_once_with(
+            control, bytes.fromhex("6e010031a0"), response=True,
+        )
+    finally:
+        await controller.stop_keepalive()
+
+
+async def test_limos_stock_app_has_its_own_trailer_and_save_gesture(monkeypatch):
+    expected = {
+        "head_up": "dd86655c88f60bb7347a",
+        "foot_up": "dd78a1aa601f8258189a",
+        "head_down": "dda4c8643981475fab7c",
+        "foot_down": "dde7738f1bacf3b3a09c",
+        "both_up": "dd1f05263a25cab1ecf6",
+        "both_down": "dd286dd2e942a64daaf8",
+        "sleep_recall": "dddba60a8fb9dd02b158",
+        "deep_program": "dd568df00f9cf143085a",
+        "deep_recall": "dd49f740ef79427f975c",
+        "leisure_recall": "dd4ac24a6b81229fec5e",
+    }
+    client, _ = receiver(name="limos", model="limos")
+    _, controller = await live_controller(client, "limos", "limos")
+    assert {key: controller.profile.encode(action).hex()
+            for key, action in controller.profile.actions.items()} == expected
+    for key in expected:
+        ai_bed_profile = PROFILES["limos"]
+        assert ai_bed_profile.encode(ai_bed_profile.actions[key]).hex() != expected[key]
+    try:
+        with virtual_clock() as clock:
+            monkeypatch.setattr(bed, "monotonic", clock.time)
+            await controller.start_notify()
+            await controller.action("deep_program")
+            payloads = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+            assert payloads[0] == expected["deep_program"]
+            assert payloads[1:] == [expected["deep_recall"]] * 10
+    finally:
+        await controller.stop_keepalive()
 
 
 async def live_controller(client, model, name):
@@ -262,18 +371,26 @@ async def test_cancel_after_motion_drops_release_when_the_link_changes(monkeypat
 
 
 @pytest.mark.parametrize("reconfigure", [False, True])
-@pytest.mark.parametrize("receiver_status", ["qualified", "wrong_model", "wrong_gatt", "stale"])
+@pytest.mark.parametrize(("model", "name", "receiver_status"), [
+    ("201", "MpeV2B-3", "qualified"),
+    ("201", "MpeV2B-3", "wrong_model"),
+    ("201", "MpeV2B-3", "wrong_gatt"),
+    ("201", "MpeV2B-3", "stale"),
+    ("305", "MpeV3B-5", "qualified"),
+    ("hj001", "MPE_HJ011", "qualified"),
+    ("limos", "limos", "qualified"),
+])
 async def test_setup_and_reconfigure_require_read_only_receiver_qualification(
-    hass, enable_custom_integrations, monkeypatch, reconfigure, receiver_status,
+    hass, enable_custom_integrations, monkeypatch, reconfigure, model, name, receiver_status,
 ):
     manager = hass.config_entries.flow
     client, _ = receiver(
-        name="MpeV2L-3" if receiver_status == "wrong_model" else "MpeV2B-3",
-        service=receiver_status != "wrong_gatt",
+        name="MpeV2L-3" if receiver_status == "wrong_model" else name,
+        service=receiver_status != "wrong_gatt", model=model,
     )
     evidence, device = _fresh_gate("hci0", -55)
     device.address = ADDRESS
-    device.name = "MpeV2B-3"
+    device.name = name
     if receiver_status == "stale":
         evidence = replace(evidence, status=FreshnessStatus.MISSING)
     monkeypatch.setattr(config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)))
@@ -299,7 +416,7 @@ async def test_setup_and_reconfigure_require_read_only_receiver_qualification(
     assert result["step_id"] == "profile_questions"
     assert suggested(result, "protocol_variant") is None
     flow_id = result["flow_id"]
-    result = await manager.async_configure(flow_id, {"protocol_variant": "201"})
+    result = await manager.async_configure(flow_id, {"protocol_variant": model})
     if entry is None:
         result = await _settings(hass, result, {"name": "Bed"})
     result = await _advance_progress(hass, result)
@@ -315,7 +432,7 @@ async def test_setup_and_reconfigure_require_read_only_receiver_qualification(
         if receiver_status == "qualified":
             result = await manager.async_configure(flow_id, {})
             assert result["type"] is FlowResultType.CREATE_ENTRY
-            assert result["data"]["protocol_variant"] == "201"
+            assert result["data"]["protocol_variant"] == model
         else:
             with pytest.raises(InvalidData):
                 await manager.async_configure(flow_id, {"action": "finish"})

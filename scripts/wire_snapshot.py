@@ -3515,6 +3515,16 @@ def build_scenarios() -> list[Scenario]:
     ))
     scenarios.append(Scenario(id="mpe_v2:202", bed_type="mpe_v2", protocol_variant="202",
                               layout_id="mpe_v2", entry_data={"ble_device_name": "MpeV2B-2"}))
+    for model, name, layout in (
+        ("305", "MpeV3B-5", "mpe_v2"),
+        ("limos", "limos", "mpe_v2"),
+        ("hj001", "MPE_HJ001", "ai_bed:hj001"),
+        ("qrrm", "QRRM", "ai_bed:qrrm"),
+    ):
+        scenarios.append(Scenario(
+            id=f"mpe_v2:{model}", bed_type="mpe_v2", protocol_variant=model,
+            layout_id=layout, entry_data={"ble_device_name": name},
+        ))
     scenarios.extend(dataclasses.replace(default_scenario("roewa"), id=f"roewa:{layout}",
         protocol_variant=layout, entry_data={"protocol_variant": layout})
         for layout in ("remote2Drive", "remote3Drive", "remote4Drive"))
