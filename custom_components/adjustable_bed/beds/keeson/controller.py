@@ -45,6 +45,7 @@ from ...const import (
     KEESON_VARIANT_PURPLE,
     KEESON_VARIANT_RESTONIC_A,
     KEESON_VARIANT_RESTONIC_B,
+    KEESON_VARIANT_SIALIY,
     KEESON_VARIANT_SIMON_LI,
     KEESON_VARIANT_SINO,
     KEESON_VARIANT_SLEEP_HARMONY,
@@ -1268,6 +1269,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
         if ctx.client is None and controller.capability_snapshot() is None:
             raise ConnectionError(f"Connect {controller._app.name} once to discover its bed route")
         return controller
+    if variant == KEESON_VARIANT_SIALIY:
+        await ctx.preload("keeson.sialiy")
+        from .sialiy import SialiyController
+
+        return SialiyController(coordinator)
     if variant in ORE_COMFORT_BED_VARIANTS:
         # Explicit app profile with its own controller; Auto never selects it.
         await ctx.preload("ore_comfort_bed")
