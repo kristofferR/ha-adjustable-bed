@@ -49,6 +49,7 @@
 | Heat | ✅ Level or cycle controls, by model | ❌ | ❌ | ❌ | ❌ |
 | Lights | ✅ Light cycle or toggle; RGB and timer where the panel has them | ✅ Under-bed toggle or RGB, by model | ✅ Toggle, by model; RGB by name; motion sensor timer | ❌ | ✅ Toggle, RGB and shutdown minutes where the layout has them |
 | Split-King Sync | ❌ | ✅ Panels F, G, H, WR1140 and the `New` variants | ❌ | ❌ | ✅ On layouts that have it |
+| Clock and alarm | ❌ | ❌ | ✅ By name | ❌ | ✅ Alarm only, by name |
 | Music / Audio | ✅ Equalizer controls; playback buttons on some panels | ❌ Not supported, see [Notes](#notes) | ❌ Not supported | ❌ | ❌ Not supported |
 | User postures | ✅ Measure positions, four saved postures, fine tuning | ❌ | ❌ | ❌ | ❌ |
 | Side selection | ✅ Left/right on sofas whose name has `S` as its 11th character; remembered across reconnects | ❌ | ❌ | ❌ | ❌ No side choice; two receivers can be paired in Home Assistant |
@@ -147,8 +148,9 @@ profile data: see the [MotoMotion](#motomotion) and
 ### Responses
 
 MotoMotion parses `$`…CR notifications into status, heat, massage and RGB
-state (see [MotoMotion](#motomotion)). MotoSleep and Power Bob read no
-notifications and report no positions.
+state (see [MotoMotion](#motomotion)). Power Bob reads status reports (see
+[Power Bob status, clock and alarm](#power-bob-status-clock-and-alarm)). MotoSleep
+reads no notifications, and neither app reports positions.
 
 ### STOP and release behavior
 
@@ -609,6 +611,35 @@ channels, as the app's brightness slider does. Profiles with `$A` keep it as the
 shows that the app reaches the colour settings, not that the light has colour:
 the reported Panel Seven and Panel Eight beds have Mood names but single-colour
 lights, so they get the **Toggle light** button and the timer, without RGB.
+
+##### Power Bob status, clock and alarm
+
+Power Bob subscribes to FFE1. A notification that contains `$` starts a report,
+and a later notification ends it at its first CR, so one notification never
+both starts and ends a report. The report is split on spaces:
+
+| Tokens | Red, green, blue, timer | Alarm hour, minute, strength |
+|---|---|---|
+| 39 or 71 | 18, 19, 20, 30 | None |
+| 75 | 28, 29, 30, 54 | 8, 9, 11 |
+
+Colour channels are 0–120 and scale to 0–255 by ×2.125, capped at 255. The
+timer is capped at 540 seconds. The app reads these only when a settings page
+opens, so Home Assistant uses a report to fill in values it does not know yet,
+for example after a restart. Values Home Assistant sent itself stay, because a
+report can describe the bed before or during that write.
+
+Names with an uppercase `E` at index 11 add the clock and alarm:
+
+- 500 ms after connecting, Home Assistant sends `$z`, then the local time as
+  unpadded hour, minute and second followed by `1100`, in an `A` record:
+  07:05:09 is `$#759110000011A\r`. **Sync clock** sends the same frames.
+- The alarm takes a time and a strength of Off, 1 or 2, through the shared
+  `set_alarm` action. It sends `$z`, then 50 ms later the time as `HHMM00`
+  followed by `0017` (Off), `0118` (strength 1) or `0219` (strength 2):
+  06:30 at strength 2 is `$#063000021900015R\r`. Turning the alarm off without
+  a time keeps the last known alarm time, or 00:00 as the app does.
+- **Alarm time** and **Alarm strength** show the last alarm sent or reported.
 
 ### Legacy route
 

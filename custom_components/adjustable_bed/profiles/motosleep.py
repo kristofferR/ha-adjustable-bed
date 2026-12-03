@@ -12,10 +12,12 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
 from typing import ClassVar, Final, Literal
 
+from ..codec.motomotion import decimal_fields
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
 Command = str | int
@@ -25,12 +27,40 @@ ProfileKey = Literal["power_bob", "motosleep", "legacy"]
 
 # Power Bob's Settings light page. RGB channels are scaled to 0..120; the motion
 # sensor timer takes 0..540 seconds, 0 being Off. The app writes $z before a
-# setting: 20 ms before each colour channel, 50 ms before the timer.
+# setting: 20 ms before each colour channel, 50 ms before the timer or alarm.
 RGB_REGISTERS: Final = (315, 316, 317)
 MOTION_TIMER_REGISTER: Final = 319
 MOTION_TIMER_MAX_SECONDS: Final = 540
 RGB_STEP_MS: Final = 20
-MOTION_TIMER_DELAY_MS: Final = 50
+SETTING_DELAY_MS: Final = 50
+# Names with an uppercase E at index 11 add the alarm and set the clock 500 ms
+# after the receiver is found. Alarm strength 0 (Off), 1 or 2 selects its code.
+CLOCK_DELAY_MS: Final = 500
+ALARM_CODES: Final = ("0017", "0118", "0219")
+# Status reports by token count: the R, G, B and timer tokens. 75-token reports
+# also carry the alarm hour, minute and strength.
+STATUS_LIGHT_TOKENS: Final[Mapping[int, tuple[int, int, int, int]]] = MappingProxyType(
+    {39: (18, 19, 20, 30), 71: (18, 19, 20, 30), 75: (28, 29, 30, 54)}
+)
+STATUS_ALARM_TOKENS: Final = (8, 9, 11)
+# A status report runs from `$` to CR.
+REPORT_START: Final = b"$"
+REPORT_END: Final = b"\r"
+
+
+def clock_frame(now: datetime) -> bytes:
+    """The local time as unpadded hour, minute and second, then 1100."""
+    return decimal_fields(f"{now.hour}{now.minute}{now.second}", "1100", record_type="A")
+
+
+def alarm_frame(hour: int, minute: int, strength: int) -> bytes:
+    """The alarm time as HHMM00, then the strength code."""
+    return decimal_fields(f"{hour:02d}{minute:02d}00", ALARM_CODES[strength])
+
+
+def reported_rgb(red: int, green: int, blue: int) -> tuple[int, int, int]:
+    """A reported 0..120 channel as the app's 0..255 colour."""
+    return (min(255, int(red * 2.125)), min(255, int(green * 2.125)), min(255, int(blue * 2.125)))
 
 
 class MotoSleepTransport(StrEnum):
@@ -58,6 +88,7 @@ class MotoSleepProfile:
     light_toggle: Command | None = None
     rgb_light: bool = False
     motion_timer: bool = False
+    alarm: bool = False
     massage: Mapping[str, Command] = MappingProxyType({})
     stop: tuple[StopAction, int, int] | None = None
     write_with_response: bool = True
@@ -237,6 +268,8 @@ def _resolve_power_bob(name: str) -> MotoSleepProfile:
     # timer only) for an uppercase D at index 10, otherwise Mood (colour and timer).
     if name[10] == "D":
         profile = replace(profile, rgb_light=False)
+    if name[11] == "E":
+        profile = replace(profile, alarm=True)
     return profile
 
 

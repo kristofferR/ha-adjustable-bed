@@ -6749,6 +6749,12 @@
  "sensor:personal_comfort_adjustment": {
   "card_section": "firmness"
  },
+ "sensor:power_bob_alarm": {
+  "card_section": "hidden"
+ },
+ "sensor:power_bob_alarm_strength": {
+  "card_section": "hidden"
+ },
  "sensor:powersbedding_alarm": {
   "card_section": "utility"
  },

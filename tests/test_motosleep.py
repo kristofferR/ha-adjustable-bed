@@ -746,3 +746,156 @@ async def test_power_bob_light_power_follows_what_reached_the_channels(runtime) 
 
     assert bedgear.writes(co) == [b"$z", ascii_command(315, 0)]
     assert light.is_on is None
+
+
+def _report(count: int, values: dict[int, str]) -> bytes:
+    tokens = ["00000"] * count
+    for index, value in values.items():
+        tokens[index] = value
+    return " ".join(tokens).encode()
+
+
+def test_power_bob_status_framing_follows_the_app() -> None:
+    """A `$` latches; a later notification ends the report at its CR, never the same one."""
+    from custom_components.adjustable_bed.beds.motosleep import _StatusReceiver
+
+    receiver = _StatusReceiver()
+    assert receiver.feed(b"noise $12 34") is None
+    assert receiver.feed(b" 56\r$78") == "12 34 56"
+    assert receiver.feed(b" 90\r") == "78 90"
+    assert _StatusReceiver().feed(b"$12 34\r") is None
+
+
+async def test_power_bob_report_fills_in_only_unknown_state(runtime) -> None:
+    """A report sets what Home Assistant does not know; later reports leave it."""
+    from types import SimpleNamespace
+
+    from custom_components.adjustable_bed.beds.motosleep import (
+        ALARM_STRENGTH,
+        ALARM_TIME,
+        MOTION_TIMER,
+    )
+    from custom_components.adjustable_bed.state_keys import (
+        LIGHT_LEVEL,
+        UNDER_BED_LIGHTS_ON,
+        UNDER_BED_LIGHTS_RGB,
+    )
+
+    _hass, co = runtime
+    bed = MotoSleepController(co, device_name="HHC0000000CEEF")
+    co._controller = bed
+    char = SimpleNamespace(uuid=MOTOSLEEP_CHAR_UUID)
+    values = {8: "06", 9: "30", 11: "00002", 28: "00060", 29: "00030", 54: "00600"}
+    bed._on_notification(char, bytearray(b"$" + _report(75, values)))
+    bed._on_notification(char, bytearray(b"\r"))
+
+    assert co.controller_state[UNDER_BED_LIGHTS_ON] is True
+    assert co.controller_state[UNDER_BED_LIGHTS_RGB] == (255, 126, 0)
+    assert co.controller_state[LIGHT_LEVEL] == 127
+    assert co.controller_state[MOTION_TIMER] == 540
+    assert co.controller_state[ALARM_TIME] == "06:30"
+    assert co.controller_state[ALARM_STRENGTH] == 2
+
+    bed._on_notification(char, bytearray(b"$" + _report(39, {18: "00120", 30: "00010"})))
+    bed._on_notification(char, bytearray(b"\r"))
+    assert co.controller_state[UNDER_BED_LIGHTS_RGB] == (255, 126, 0)
+    assert co.controller_state[MOTION_TIMER] == 540
+
+
+async def test_power_bob_black_report_fills_each_unknown_value(runtime) -> None:
+    """A dark report fills each unknown value on its own; an invalid alarm time stays unknown."""
+    from types import SimpleNamespace
+
+    from custom_components.adjustable_bed.beds.motosleep import ALARM_TIME
+    from custom_components.adjustable_bed.state_keys import (
+        LIGHT_LEVEL,
+        UNDER_BED_LIGHTS_ON,
+        UNDER_BED_LIGHTS_RGB,
+    )
+
+    _hass, co = runtime
+    bed = MotoSleepController(co, device_name="HHC0000000CEEF")
+    co._controller = bed
+    bed.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(True))
+    char = SimpleNamespace(uuid=MOTOSLEEP_CHAR_UUID)
+    bed._on_notification(char, bytearray(b"$" + _report(75, {8: "", 9: "30"})))
+    bed._on_notification(char, bytearray(b"\r"))
+
+    assert co.controller_state[UNDER_BED_LIGHTS_ON] is True
+    assert co.controller_state[LIGHT_LEVEL] == 0
+    assert co.controller_state.get(UNDER_BED_LIGHTS_RGB) is None
+    assert co.controller_state.get(ALARM_TIME) is None
+
+
+async def test_power_bob_sets_the_clock_after_connecting(runtime) -> None:
+    """Names with E at index 11 write `$z` and the local time 500 ms after connecting."""
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    hass, co = runtime
+    bed = MotoSleepController(co, device_name="HHC0000000CEEF")
+    co._controller = bed
+    co.client.write_gatt_char.reset_mock()
+    session = SimpleNamespace(hass=hass, is_current=lambda: True)
+
+    with (
+        patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep") as sleep,
+        patch(
+            "custom_components.adjustable_bed.beds.motosleep.dt_util.now",
+            return_value=datetime(2026, 1, 1, 7, 5, 9),
+        ),
+    ):
+        await bed._startup(session)
+
+    assert bedgear.writes(co) == [b"$z", b"$#759110000011A\r"]
+    assert sleep.await_args_list == [call(0.5)]
+    assert MotoSleepController(co, device_name="HHC0000000CDEF").supports_clock_sync is False
+
+    # The app subscribes to FFE1 under FFE0 and sets the clock only once it finds it.
+    co.client.start_notify.reset_mock()
+    await bed.start_notify()
+    report = co.client.services[0].characteristics[0]
+    co.client.start_notify.assert_awaited_once_with(report, bed._on_notification)
+    co.client.services = []
+    co.client.write_gatt_char.reset_mock()
+    with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep"):
+        await bed._startup(session)
+    assert bedgear.writes(co) == []
+
+
+async def test_power_bob_alarm_matches_app_vectors(runtime) -> None:
+    """The alarm writes `$z`, then HHMM00 and the strength code 50 ms later."""
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+    from custom_components.adjustable_bed.beds.motosleep import ALARM_STRENGTH, ALARM_TIME
+
+    _hass, co = runtime
+    bed = MotoSleepController(co, device_name="HHC0000000CEEF")
+    co._controller = bed
+    co.client.write_gatt_char.reset_mock()
+    now = dt_util.now()
+    on = AlarmRequest(enabled=True, hour=6, minute=30, massage_intensity=2, reference_time=now)
+    off = AlarmRequest(enabled=False, reference_time=now, time_provided=False)
+
+    with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep") as sleep:
+        await co.async_execute_controller_command(lambda ctrl: ctrl.configure_alarm(on))
+        await co.async_execute_controller_command(lambda ctrl: ctrl.configure_alarm(off))
+        bed.forward_controller_state_updates(ALARM_TIME(None))
+        await co.async_execute_controller_command(lambda ctrl: ctrl.configure_alarm(off))
+
+    assert bedgear.writes(co) == [
+        b"$z",
+        b"$#063000021900015R\r",
+        b"$z",
+        b"$#063000001700003R\r",
+        b"$z",
+        b"$#000000001700006R\r",
+    ]
+    assert sleep.await_args_list == [call(0.05)] * 3
+    assert co.controller_state[ALARM_STRENGTH] == 0
+    assert [spec.key for spec in bed.controller_state_sensor_specs] == [
+        "power_bob_alarm",
+        "power_bob_alarm_strength",
+    ]
+    assert MotoSleepController(co, device_name="HHC0000000CDEF").alarm_capability is None

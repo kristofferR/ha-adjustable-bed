@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import re
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,7 @@ from tests.test_controller_contract import _FactoryCoordinator, _make_connected_
 
 _ASCII = re.compile(rb"\$#(\d{5})(\d{5})\d{5}R\r")
 _MUSIC = re.compile(rb"\$#([MTBV])(\d{2})\r")
+_DECIMAL = re.compile(rb"\$#(\d+)\d{5}([RA])\r")
 _LETTER = re.compile(rb"\$(.)|\$#\$(.)R\r", re.DOTALL)
 
 
@@ -30,6 +32,8 @@ def _rebuild(frame: bytes) -> bytes:
         return codec.ascii_command(int(match[1]), int(match[2]))
     if (match := _MUSIC.fullmatch(frame)) is not None:
         return codec.music_command(match[1].decode(), int(match[2]))
+    if (match := _DECIMAL.fullmatch(frame)) is not None:
+        return codec.decimal_fields(match[1].decode(), "", record_type="A" if match[2] == b"A" else "R")
     if frame.startswith(b"$#") and frame.endswith(b"A\r") and len(frame) == 9:
         return codec.binary_command(
             int.from_bytes(frame[2:4], "big"), int.from_bytes(frame[4:6], "big")
@@ -68,6 +72,8 @@ MOTOSLEEP_PROFILES: tuple[MotoSleepProfile, ...] = (
     motosleep.POWER_BOB_UNKNOWN,
     motosleep.MOTO_UNKNOWN,
     *motosleep.POWER_BOB_PANELS.values(),
+    # An uppercase E at index 11 adds the clock and alarm.
+    motosleep.resolve_motosleep_profile("HHC0000000CEEF"),
     *motosleep.MOTO_PAGES.values(),
     *map(motosleep.resolve_motosleep_profile, _hhc_names()),
 )
@@ -108,6 +114,9 @@ def _census(profile: MotoSleepProfile) -> set[str]:
     if profile.motion_timer:
         frames.add(codec.TIMER_PREFIX)
         frames |= {codec.ascii_command(319, seconds) for seconds in (0, 30, 540)}
+    if profile.alarm:
+        frames.add(motosleep.clock_frame(datetime(2026, 1, 1, 7, 5, 9)))
+        frames |= {motosleep.alarm_frame(6, 30, strength) for strength in (0, 1, 2)}
     return {frame.hex() for frame in frames}
 
 
