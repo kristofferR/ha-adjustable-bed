@@ -563,7 +563,7 @@ and `light: false` ask nothing of the bed and are not refused as options it lack
 | `duration` | Complete wake-routine duration in minutes. Required for AR Connect headboards: 1, 2, 5, 10, 20, 30, 60 or 120 |
 | `light`, `sound` | Turn on the light or play a sound at the alarm, where available |
 | `mattress_side` | Set the alarm of a vibrating mattress topper on that side instead of the bed's |
-| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on Shuda, Jerome's power base and Dream Sense Bed |
+| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on Minamoto Bed P2, Shuda, Jerome's power base and Dream Sense Bed |
 | `side` | Side of a combined bed |
 
 ```yaml
@@ -620,6 +620,7 @@ data:
 | [Movita AI-1000](beds/keeson.md#movita-ai-1000) | `none`, `zero_g`, `anti_snore`, `massage` | `weekdays` or once at the next occurrence. Supply `time` when enabling or disabling. The action queries the bed after writing |
 | [Simmons Blue](beds/okin-nframe.md#simmons-blue) | `flat`, `lounge` (Relax), `tv`, `anti_snore`, `memory_1`, `memory_2` | `slot` 1–3, `weekdays`. Turning off keeps the time reported by the bed. |
 | N32 Motion Bed | `none`, `memory_1` … `memory_3`, `flat` | `slot` 1–3, `weekdays`; turning off keeps the slot's time |
+| [Minamoto Bed P2](beds/okin-nframe.md#minamoto-bed) | `memory_1` or `memory_2`, with `confirm_custom_position: true` | Target one receiver and choose `slot` 1 or 2. Setting an alarm requires a time and at least one weekday. Turn off the selected slot with `enabled: false` |
 | Nerum (P2, P3) | `none`, `memory_1`, `memory_2`, `light` | `slot` 1–3, `weekdays` or once. The other two alarms are read from the bed first |
 | OKIN Smart Sleep | `memory_1`, `memory_2`, `zero_g`, `flat`, `massage`, plus `lounge`, `tv`, `anti_snore`, `light` on newer models | `weekdays` on newer models |
 | [OkimattMotion](beds/keeson.md#okimattmotion) | `none`, `wake_mode_1` | One clock setting with optional `sleep_timer` of 10, 20 or 30 minutes |

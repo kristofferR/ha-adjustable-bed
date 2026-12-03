@@ -26,21 +26,30 @@ def uart_roles(
     services: Iterable[BleakGATTService],
 ) -> tuple[BleakGATTCharacteristic | None, BleakGATTCharacteristic | None]:
     """Select the last matching write and notify destinations independently."""
-    write = notify = None
     # The app keeps iterating, so the last matching role of each kind wins.
+    writes, notifications = uart_candidates(services)
+    return (writes[-1] if writes else None, notifications[-1] if notifications else None)
+
+
+def uart_candidates(
+    services: Iterable[BleakGATTService],
+) -> tuple[list[BleakGATTCharacteristic], list[BleakGATTCharacteristic]]:
+    """Find every characteristic under its app-defined UART service."""
+    writes = []
+    notifications = []
     for service in services:
         service_uuid = service.uuid.lower()
         for char in service.characteristics:
             char_uuid = char.uuid.lower()
             if service_uuid == NUS_SERVICE and char_uuid == NUS_WRITE:
-                write = char
+                writes.append(char)
             elif service_uuid == NUS_SERVICE and char_uuid == NUS_NOTIFY:
-                notify = char
+                notifications.append(char)
             elif service_uuid == FFE5_SERVICE and char_uuid == FFE9_WRITE:
-                write = char
+                writes.append(char)
             elif service_uuid == FFE0_SERVICE and char_uuid == FFE4_NOTIFY:
-                notify = char
-    return write, notify
+                notifications.append(char)
+    return writes, notifications
 
 
 async def timed_release(
