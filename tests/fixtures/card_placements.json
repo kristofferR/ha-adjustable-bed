@@ -4021,6 +4021,15 @@
  "button:vindo_move_both_up": {
   "card_section": "presets"
  },
+ "button:vindo_preset_rest": {
+  "card_section": "presets"
+ },
+ "button:vindo_preset_sleep": {
+  "card_section": "presets"
+ },
+ "button:vindo_preset_work": {
+  "card_section": "presets"
+ },
  "button:vmatbasic_floor_hold": {
   "card_section": "lighting",
   "card_role": "toggle"
