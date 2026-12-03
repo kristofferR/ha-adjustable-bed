@@ -12,6 +12,7 @@ import json
 from collections.abc import Iterable
 from pathlib import Path
 
+from homeassistant.const import CONF_ADDRESS
 from homeassistant.helpers.entity import EntityDescription
 
 from custom_components.adjustable_bed.beds.base import BedController
@@ -28,10 +29,13 @@ from custom_components.adjustable_bed.climate import (
 )
 from custom_components.adjustable_bed.const import (
     BED_TYPE_HARLEQUIN,
+    BED_TYPE_JD_JINGZAO,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_SLEEP_NUMBER_MCR,
     CONF_BED_TYPE,
     CONF_BLE_DEVICE_NAME,
+    CONF_JD_JINGZAO_RECEIVER,
+    CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
     SUPPORTED_BED_TYPES,
     VARIANT_AUTO,
@@ -89,12 +93,12 @@ async def factory_controllers() -> list[BedController]:
     from custom_components.adjustable_bed.const import (
         BED_TYPE_BANVILLE,
         BED_TYPE_DAUPHIN,
-        CONF_PRODUCT_TYPE,
         OKIN_GATEWAY_APP_TYPES,
     )
     from custom_components.adjustable_bed.controller_factory import create_controller
     from custom_components.adjustable_bed.profiles import dauphin
     from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES
+    from custom_components.adjustable_bed.profiles.keeson import JD_JINGZAO_LAYOUTS
     from custom_components.adjustable_bed.validators import get_variants_for_bed_type
     from tests.test_controller_contract import (
         _create_controller_for_bed_type,
@@ -130,6 +134,17 @@ async def factory_controllers() -> list[BedController]:
                     coordinator = _FactoryCoordinator()
                     coordinator.entry.data[CONF_PRODUCT_TYPE] = model
                     controllers.append(await create_controller(coordinator, bed_type, route, client=None))
+            continue
+        if bed_type == BED_TYPE_JD_JINGZAO:
+            for layout in JD_JINGZAO_LAYOUTS:
+                coordinator = _FactoryCoordinator()
+                coordinator.entry.data = {
+                    CONF_ADDRESS: coordinator.address,
+                    CONF_BED_TYPE: bed_type,
+                    CONF_JD_JINGZAO_RECEIVER: coordinator.address,
+                    CONF_PRODUCT_TYPE: layout,
+                }
+                controllers.append(await create_controller(coordinator, bed_type, None, client=None))
             continue
         if bed_type in (BED_TYPE_BANVILLE, BED_TYPE_HARLEQUIN):
             # Manual receiver selection has no default. The saved routes declare
@@ -197,7 +212,7 @@ async def factory_controllers() -> list[BedController]:
         controllers.append(ComfyController(controller._coordinator))
     # Rize's extended product adds motion actions and mode4 to the basic panel.
     from custom_components.adjustable_bed.beds.kaidi.rize import RizeController
-    from custom_components.adjustable_bed.const import BED_TYPE_RIZE, CONF_PRODUCT_TYPE
+    from custom_components.adjustable_bed.const import BED_TYPE_RIZE
 
     controller = await _create_controller_for_bed_type(BED_TYPE_RIZE)
     controller._coordinator.entry.data = {**controller._coordinator.entry.data, CONF_PRODUCT_TYPE: 140}

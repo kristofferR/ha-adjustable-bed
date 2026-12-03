@@ -5865,6 +5865,9 @@
     },
     "sensor": {
       "dauphin_alarm_time": {"name": "Bed alarm time"},
+      "jd_jingzao_head_massage_level": {"name": "Head massage level"},
+      "jd_jingzao_foot_massage_level": {"name": "Foot massage level"},
+      "jd_jingzao_massage_timer": {"name": "Current massage timer"},
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -6967,6 +6970,12 @@
         "name": "Alarm time"
       },
       "bedgear_alarm_strength": {
+        "name": "Alarm strength"
+      },
+      "power_bob_alarm": {
+        "name": "Alarm time"
+      },
+      "power_bob_alarm_strength": {
         "name": "Alarm strength"
       },
       "bedgear_sync_type": {
@@ -8505,6 +8514,9 @@
       },
       "ergobed_light_timer": {
         "name": "Light timer"
+      },
+      "power_bob_motion_sensor_timer": {
+        "name": "Motion sensor timer"
       },
       "moodbase_light_timer": {
         "name": "Light timer duration"

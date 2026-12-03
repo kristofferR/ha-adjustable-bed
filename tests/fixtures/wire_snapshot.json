@@ -37481,7 +37481,7 @@
 "cover:feet_open": {"as":"feet_up","ok":"ok","status":"same"},
 "cover:feet_close": {"as":"feet_down","ok":"ok","status":"same"},
 "cover:feet_stop": {"as":"feet_stop","ok":"ok","status":"same"},
-"async_refresh_diagnostics": {"status":"no_writes"},
+"async_refresh_diagnostics": {"status":"ok","writes":[[0,"6e400002",true,"00b0",1,0]]},
 "massage_foot_down": {"error":"ServiceValidationError","status":"error","writes":[]},
 "massage_foot_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
 "massage_foot_up": {"error":"ServiceValidationError","status":"error","writes":[]},
@@ -37501,6 +37501,9 @@
 "stop:feet_open": {"status":"ok","writes":[[0,"6e400002",true,"04020000000400",1,0],[100,"6e400002",true,"04020000000000",2,200]]},
 "stop:feet_close": {"status":"ok","writes":[[0,"6e400002",true,"04020000000800",1,0],[100,"6e400002",true,"04020000000000",2,200]]},
 "button:jd_jingzao_stretch": {"status":"ok","writes":[[0,"6e400002",true,"04020004000000",1,0]]},
+"button:jd_jingzao_massage_head_cycle": {"status":"ok","writes":[[0,"6e400002",true,"04020000080000",1,0]]},
+"button:jd_jingzao_massage_foot_cycle": {"status":"ok","writes":[[0,"6e400002",true,"04020000040000",1,0]]},
+"button:jd_jingzao_massage_timer_cycle": {"status":"ok","writes":[[0,"6e400002",true,"04020000020000",1,0]]},
 "preset_lounge": {"error":"ServiceValidationError","status":"error","writes":[]}
 }},
 "jensen": {
