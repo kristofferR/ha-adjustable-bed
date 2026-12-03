@@ -128484,5 +128484,4 @@
 "button:yamada_query_alarms": {"status":"ok","writes":[[0,"0000ffe9",true,"00c0",2,300],[307,"0000ffe9",true,"00d0",1,0],[600,"0000ffe9",true,"00c0",1,0],[607,"0000ffe9",true,"00d0",2,293]]},
 "preset_lounge": {"error":"KeyError","status":"error","writes":[]}
 }}
-}
-}
+}}
