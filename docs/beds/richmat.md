@@ -21288,9 +21288,11 @@ Alarm list replies refresh reported IDs; update replies replace only existing ID
 The product sensor shows the selected product. Returned alarm records and observed
 protocol, motor and massage fields are available in integration diagnostics.
 Those fields do not establish position feedback or physical angle-to-axis mapping.
-Refreshing alarms retains prior records until the query reaches the bed; newer
-replies take priority over that refresh. Incomplete receive buffers expire;
-invalid lengths and checksums are rejected at the notification boundary.
+Refreshing alarms retains prior records until the query reaches the bed. Newer
+replies take priority over that refresh. Extended notifications use a declared
+length and can span callbacks. Legacy replies end at the next frame marker or
+the end of the available data. Incomplete buffers expire after 500 ms of
+inactivity or when the Bluetooth subscription ends.
 
 #### Services
 
