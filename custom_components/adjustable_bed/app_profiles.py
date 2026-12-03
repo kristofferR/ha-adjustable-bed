@@ -301,7 +301,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     "avek": SideProfile("AVEK Ergo System"),
     "active_sleep": SideProfile("Active Sleep"),
-    BED_TYPE_LANGJUE: SideProfile("Comfort Smart Bed (Langjue)"),
+    BED_TYPE_LANGJUE: SideProfile("Langjue bed app", variant_owned=True),
     BED_TYPE_GHOSTBED: SideProfile("GhostBed", frozenset({CONF_HAS_LIGHT})),
     BED_TYPE_FLEXISPOT: SideProfile("Flexispot", frozenset({CONF_HAS_LIGHT})),
     BED_TYPE_LINX: SideProfile("Linx", variant_owned=True),

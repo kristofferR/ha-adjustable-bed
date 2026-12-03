@@ -3626,6 +3626,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         title=lambda _data: "Comfort Smart Bed (Langjue)",
     ),
+    f"{BED_TYPE_LANGJUE}:{langjue_app.ALYA_VARIANT}": SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: langjue_app.MOTOR_REFRESH_MS,
+        },
+        questions=(
+            Question(
+                CONF_PRODUCT_TYPE,
+                {
+                    langjue_app.PRESETS_ONLY: "Bed confirmed in Alya Smart Bed, presets and STOP",
+                    langjue_app.HEAD_FOOT: "Bed confirmed in Alya Smart Bed, two motors in Head then Foot order",
+                },
+                REQUIRED,
+            ),
+            Question(CONF_HAS_LIGHT, default=False),
+            Question(CONF_HAS_MASSAGE, default=False),
+        ),
+        title=lambda _data: langjue_app.ALYA_LABEL,
+    ),
     BED_TYPE_JALON_BED: SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100,

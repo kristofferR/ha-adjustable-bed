@@ -491,6 +491,7 @@ from .profile_migration import (
 )
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
+from .profiles.langjue import ALYA_VARIANT as LANGJUE_ALYA_VARIANT
 from .profiles.okin_nframe import hilding_anders_confirms_address
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
 from .runtime_data import loaded_runtime
@@ -3422,16 +3423,25 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # A fallback enabled for another app cannot qualify this route.
             data.pop(CONF_RICHMAT_CLASSIC_THIRD_SERVICE, None)
         langjue_settings = (CONF_PRODUCT_TYPE, CONF_HAS_LIGHT, CONF_HAS_MASSAGE)
-        entering_langjue = bed_type == BED_TYPE_LANGJUE and data[CONF_BED_TYPE] != bed_type
+        if bed_type == BED_TYPE_LANGJUE and variant is None:
+            variant = VARIANT_AUTO
+        from_alya = data.get(CONF_PROTOCOL_VARIANT) == LANGJUE_ALYA_VARIANT
+        entering_langjue = bed_type == BED_TYPE_LANGJUE and (
+            data[CONF_BED_TYPE] != bed_type
+            or (variant == LANGJUE_ALYA_VARIANT) != from_alya
+        )
         if entering_langjue:
             for key in langjue_settings:
                 data.pop(key, None)
         if self._migration is not None:
             # Options win over data, as for the running entry.
             saved = {**self._migration.data, **self._migration.options}
+            saved_variant = saved.get(CONF_PROTOCOL_VARIANT)
+            if bed_type == BED_TYPE_LANGJUE and saved_variant is None:
+                saved_variant = VARIANT_AUTO
             if bed_type == saved.get(CONF_BED_TYPE) and variant in (
                 None,
-                saved.get(CONF_PROTOCOL_VARIANT),
+                saved_variant,
             ):
                 # Back on the saved route: the generic settings another route's
                 # defaults replaced come back, such as Movement per tap. App
@@ -9464,7 +9474,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if report.langjue_receiver_valid is False:
             self._verify_form_shown = False
             self._selected_bed_type = BED_TYPE_LANGJUE
-            self._selected_protocol_variant = None
+            self._selected_protocol_variant = self._pending_entry.get(CONF_PROTOCOL_VARIANT)
             self._operation = None
             self._pending_entry = None
             self._pending_title = None

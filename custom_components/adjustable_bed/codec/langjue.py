@@ -1,8 +1,8 @@
-"""P1 framing for the Langjue Comfort Smart Bed."""
+"""P1 framing for Langjue bed apps."""
 
 from dataclasses import dataclass
 from datetime import datetime
-from enum import IntEnum
+from enum import Enum, IntEnum
 from typing import Final
 
 
@@ -26,6 +26,11 @@ class Op(IntEnum):
     RELEASE_DATE = 0x83
 
 
+class WireFormat(Enum):
+    COMFORT = "comfort"
+    ALYA = "alya"
+
+
 NEUTRAL: Final = 0x83
 
 
@@ -34,16 +39,27 @@ def frame(op: Op, argument: int = 0, payload: bytes = b"", *, vector_size: int =
     return bytes((0x55, sum(payload) & 0xFF, vector_size, 0, op, argument)) + payload
 
 
-def handshake() -> bytes:
-    return frame(Op.HANDSHAKE, 8, bytes.fromhex("000200007efa1cf7"))
+def bed_frame(op: Op, argument: int = 0, payload: bytes = b"", *, wire: WireFormat) -> bytes:
+    """Encode a with-response command, including Alya's extra reserved byte."""
+    if wire is WireFormat.ALYA:
+        return bytes((0x55, sum(payload) & 0xFF, 0, 0, 0, op, argument)) + payload
+    return frame(op, argument, payload)
 
 
-def motion(count: int, axis: int | None = None, *, up: bool = False) -> bytes:
+def handshake(*, wire: WireFormat = WireFormat.COMFORT) -> bytes:
+    return bed_frame(Op.HANDSHAKE, 8, bytes.fromhex("000200007efa1cf7"), wire=wire)
+
+
+def motion(
+    count: int, axis: int | None = None, *, up: bool = False, wire: WireFormat = WireFormat.COMFORT
+) -> bytes:
     if not 1 <= count <= 99 or axis is not None and not 0 <= axis < count:
         raise ValueError("Invalid Langjue motion vector")
     payload = bytearray([NEUTRAL] * count)
     if axis is not None:
         payload[axis] = 0x85 if up else 0x68
+    if wire is WireFormat.ALYA:
+        return frame(Op.MOTION, count, bytes(payload), vector_size=1)
     return frame(Op.MOTION, 1, bytes(payload), vector_size=count)
 
 
@@ -55,17 +71,22 @@ def light(enabled: bool) -> bytes:
     return frame(Op.LIGHT, 1, bytes((1 if enabled else 2,)))
 
 
-def massage_level(zone: int, level: int) -> bytes:
+def massage_level(zone: int, level: int, *, wire: WireFormat = WireFormat.COMFORT) -> bytes:
     if zone not in (1, 2) or level not in range(4):
         raise ValueError("Choose head or foot and a level from 0 to 3")
-    return frame(Op.MASSAGE_LEVEL, 2, bytes((zone, level)))
+    return bed_frame(Op.MASSAGE_LEVEL, 2, bytes((zone, level)), wire=wire)
 
 
-def clock(now: datetime) -> bytes:
-    return frame(Op.CLOCK, 4, bytes((now.weekday(), now.hour, now.minute, now.second)))
+def clock(now: datetime, *, wire: WireFormat = WireFormat.COMFORT) -> bytes:
+    return bed_frame(
+        Op.CLOCK, 4, bytes((now.weekday(), now.hour, now.minute, now.second)), wire=wire
+    )
 
 
-def alarm(action: int, weekdays: tuple[int, ...], hour: int, minute: int) -> bytes:
+def alarm(
+    action: int, weekdays: tuple[int, ...], hour: int, minute: int,
+    *, wire: WireFormat = WireFormat.COMFORT,
+) -> bytes:
     if (
         action not in range(3, 13)
         or any(day not in range(7) for day in weekdays)
@@ -74,20 +95,25 @@ def alarm(action: int, weekdays: tuple[int, ...], hour: int, minute: int) -> byt
         or minute not in range(60)
     ):
         raise ValueError("Invalid Langjue alarm")
-    return frame(
+    return bed_frame(
         Op.WRITE_ALARM,
         8,
         bytes(
             (0, 1, 2 if weekdays else 1, action, sum(1 << day for day in weekdays), hour, minute, 0)
         ),
+        wire=wire,
     )
 
 
-def alarm_enabled(payload: bytes, enabled: bool) -> bytes:
+def alarm_enabled(
+    payload: bytes, enabled: bool, *, wire: WireFormat = WireFormat.COMFORT
+) -> bytes:
     """Edit the live reply without reconstructing its other fields."""
     if len(payload) != 8 or payload[1] not in (0, 1):
         raise ValueError("The bed did not report a recognized alarm record")
-    return frame(Op.WRITE_ALARM, 8, payload[:1] + bytes((int(enabled),)) + payload[2:])
+    return bed_frame(
+        Op.WRITE_ALARM, 8, payload[:1] + bytes((int(enabled),)) + payload[2:], wire=wire
+    )
 
 
 @dataclass(frozen=True, slots=True)
