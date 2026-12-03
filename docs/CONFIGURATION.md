@@ -396,6 +396,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | AMINACH Basic | `aminach_basic` | 10 | 170 ms |
 | AMINACH Platinum | `aminach` | 10 | 170 ms |
 | AVEK Ergo System | `avek` | 10 | 90 ms |
+| BicoFlex (OKIN smart remote) | `bicoflex` | 4 | 90 ms |
 | Calma / 까르마 app | `calma` | 4 | 100 ms |
 | Comfort Enhancements app | `comfort_enhancements` | 5 | 200 ms |
 | Comfort Smart Bed app (Langjue) | `langjue` | 2 | 500 ms |
@@ -473,6 +474,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Sven & Son (Classic, Harmony, Bliss, Platinum) | `sven` | 1 | 50 ms |
 | swissflex | `swissflex` | 4 | 90 ms |
 | Symphony Sleep app | `symphony_sleep` | 4 | 300 ms |
+| Tempur China app | `tempur_china` | 1 | 100 ms |
 | Titan by Enso | `titan_enso` | 1 | 100 ms |
 | Ultramatic Smart Bed app | `ultramatic_smart_bed` | 4 | 300 ms |
 | V-MAT Basic app | `vmatbasic` | 34 | 30 ms |
@@ -681,7 +683,7 @@ beds, Reconfigure that bed, then combine them again.
 | Jensen / Svane | Answer the [Jensen / Svane question](beds/jensen.md#home-assistant-setup) with your app and bed: the Jensen Adjustable Sleep app with a [JMC400](beds/jensen.md) bed (then its PIN) or a [LinOn](beds/jensen.md#linon) bed, or the [Svane Remote](beds/svane.md) app with a Svane Bed or a JMC400 bed. Change an existing bed's app or bed with **Reconfigure**. |
 | [Jerome's C3](beds/okin-5a.md#jerome-c3) | Choose the iFlex app manually and confirm the Bluetooth address you control with it. Setup checks the live receiver. |
 | Jiecang | [App profiles](beds/jiecang.md#choosing-a-profile): choose the app ([ERGOBALANCE](beds/jiecang.md#ergobalance-dreamask), [Dream Motion](beds/jiecang.md#dream-motion-dreamotion), [Dream Motion HD](beds/jiecang.md#dream-motion-hd) or [Comfort Motion](beds/jiecang.md#comfort-motion-app)), then layout and local light/massage presence, with the transport under **Advanced**. Comfort Motion supports three layouts. The [profile tables](beds/jiecang.md#choosing-a-profile) list each app's layouts and connections. |
-| Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one standard two-motor, non-split bed. Enter the confirmed stock-app address and select its receiver service. |
+| Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one receiver. Enter the address from the stock app and choose its receiver service and motor layout. |
 | Kaidi | [ISleep](beds/kaidi.md#isleep): product, room number and actuator number. [Floyd Home](beds/kaidi.md#floyd-home): product 139. |
 | Keeson | Answer the [Keeson question](beds/keeson.md#home-assistant-setup) with your app: [Adjustable Lite](beds/keeson.md#adjustable-lite-profile), [Simon Li / Heal Every Night / OKIN-Seating](beds/keeson.md#simon-li-heal-every-night-and-okin-seating-profiles), [INNOVA](beds/keeson.md#innova-profile), [MaxCoil Una / Dynasty Bases / Bedsense Bases / Avanti Bases / AMERICANSTAR](beds/keeson.md#ore-comfort-bed-profiles), [SIALIY](beds/keeson.md#sialiy), or [Restonic BT](beds/keeson.md#restonic-bt-profiles). It then asks the app's 2M, 3M or 4M screen, or the Restonic remote style, where the app has one. |
 | [ComfortBase](beds/keeson.md#comfortbase-elevation-ascend-triton-regal-kd400-ss500) | Confirm the Bluetooth receiver and select the model shown in ComfortBase. The model sets the third movement control and whether the light is available. Change the selection in **Reconfigure**. |
