@@ -5,8 +5,16 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
-from aioesphomeapi import BluetoothProxyFeature
-from bleak_esphome.backend.client import ESPHomeClient
+from aioesphomeapi import APIVersion, BluetoothProxyFeature, DeviceInfo
+from aioesphomeapi.api_pb2 import (
+    BluetoothGATTNotifyDataResponse,  # ty: ignore[missing-module-member]
+    BluetoothGATTNotifyResponse,  # ty: ignore[missing-module-member]
+    BluetoothGATTReadResponse,  # ty: ignore[missing-module-member]
+    BluetoothGATTWriteResponse,  # ty: ignore[missing-module-member]
+)
+from bleak.backends.device import BLEDevice
+from bleak_esphome.backend.client import ESPHomeClient, ESPHomeClientData
+from bleak_esphome.backend.device import ESPHomeBluetoothDevice
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
@@ -17,6 +25,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import config_flow as flows
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.bed_traits import reads_positions
+from custom_components.adjustable_bed.beds.furnimove import dunlopillo
 from custom_components.adjustable_bed.beds.furnimove.controller import DOT_WRITE, RF_NAME
 from custom_components.adjustable_bed.beds.furnimove.dunlopillo import (
     DunlopilloOfflineController,
@@ -37,6 +46,7 @@ from tests.error_helpers import raises_key
 from tests.form_helpers import answer_app, form_fields, options_of
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress
+from tests.test_dynasty_base_a_esphome import _Proxy
 from tests.test_furnimove import char, make_controller
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -346,28 +356,317 @@ async def test_combined_deadline_includes_time_spent_in_first_write_after_submis
     ]
 
 
-async def test_optional_status_timeouts_leave_reconnected_writer_ready(hass, bed):
+@pytest.mark.parametrize("hang", [False, True])
+async def test_optional_status_timeouts_leave_reconnected_writer_ready(hass, bed, hang):
+    finish_gatt = asyncio.Event()
+
+    async def silent_gatt(*_args):
+        await finish_gatt.wait()
+        raise TimeoutError
+
     writer = char(app.WRITE)
     feedback = char(app.FEEDBACK, ("read", "notify"))
     model = char(app.MODEL, ("read",))
     fresh = _replacement(writer, feedback, model)
-    fresh.start_notify.side_effect = TimeoutError
-    fresh.read_gatt_char.side_effect = TimeoutError
+    fresh.start_notify.side_effect = silent_gatt if hang else TimeoutError
+    fresh.read_gatt_char.side_effect = silent_gatt if hang else TimeoutError
     await hass.services.async_call(
         "button", "press", {"entity_id": bed.entities["disconnect"]}, blocking=True,
     )
     bed.connect.side_effect = None
     bed.connect.return_value = fresh
 
-    await hass.services.async_call(
+    move = asyncio.create_task(hass.services.async_call(
         "cover", "open_cover", {"entity_id": bed.entities["back"]}, blocking=True,
-    )
+    ))
+    try:
+        with virtual_clock():
+            completed, _ = await asyncio.wait({move}, timeout=10)
+            assert move in completed
+    finally:
+        finish_gatt.set()
+        await move
     fresh.write_gatt_char.assert_awaited_once_with(writer, bytes.fromhex("040200000001"), response=True)
+    fresh.stop_notify.assert_awaited_once_with(feedback)
     assert [read.args[0] for read in fresh.read_gatt_char.await_args_list] == [model, feedback]
     fresh.start_notify.await_args.args[1](feedback, bytearray.fromhex("09001602000016020000"))
     await hass.async_block_till_done()
     assert hass.states.get(bed.entities["furnimove_child_lock"]).state == "unknown"
     assert hass.states.get(bed.entities["dunlopillo_under_bed_light"]).state == "unknown"
+
+
+@pytest.mark.parametrize("during_subscribe", [True, False])
+async def test_early_cu170_notification_gates_motion_after_model_read(hass, bed, during_subscribe):
+    writer = char(app.WRITE)
+    feedback = char(app.FEEDBACK, ("read", "notify"))
+    model = char(app.MODEL, ("read",))
+    fresh = _replacement(writer, feedback, model)
+    locked = bytearray.fromhex("09000000021600000216")
+    before_model = []
+
+    def notify_locked():
+        fresh.start_notify.await_args.args[1](feedback, locked)
+
+    async def subscribe(_characteristic, _callback):
+        if during_subscribe:
+            notify_locked()
+
+    async def read(characteristic):
+        if characteristic is model:
+            if not during_subscribe:
+                notify_locked()
+            diagnostics = loaded_runtime(hass, bed.entry.entry_id).controller.protocol_diagnostics
+            before_model.append(diagnostics["furnimove_child_lock"])
+            return b"CU170"
+        assert characteristic is feedback
+        raise TimeoutError
+
+    fresh.start_notify.side_effect = subscribe
+    fresh.read_gatt_char.side_effect = read
+    await hass.services.async_call(
+        "button", "press", {"entity_id": bed.entities["disconnect"]}, blocking=True,
+    )
+    bed.connect.side_effect = None
+    bed.connect.return_value = fresh
+
+    with raises_key("dunlopillo_child_lock_active", ServiceValidationError):
+        await hass.services.async_call(
+            "cover", "open_cover", {"entity_id": bed.entities["back"]}, blocking=True,
+        )
+    await hass.async_block_till_done()
+    assert before_model == [None]
+    assert hass.states.get(bed.entities["furnimove_child_lock"]).state == "on"
+    assert hass.states.get(bed.entities["dunlopillo_under_bed_light"]).state == "on"
+    fresh.write_gatt_char.assert_not_awaited()
+
+
+async def test_notify_restart_fences_retired_callback_on_same_link(hass, bed):
+    controller = loaded_runtime(hass, bed.entry.entry_id).controller
+    retired = bed.client.start_notify.await_args.args[1]
+    locked = bytearray.fromhex("09000000021600000216")
+    unlocked = bytearray.fromhex("09000000000000000000")
+    child_lock = "furnimove_child_lock"
+
+    async def stop(characteristic):
+        assert characteristic is bed.feedback
+        retired(characteristic, locked)
+        assert controller.protocol_diagnostics[child_lock] is False
+
+    async def read(characteristic):
+        if characteristic is bed.model:
+            retired(bed.feedback, locked)
+            current = bed.client.start_notify.await_args.args[1]
+            current(bed.feedback, locked)
+            assert controller.protocol_diagnostics[child_lock] is None
+            return b"CU170"
+        raise TimeoutError
+
+    bed.client.stop_notify.side_effect = stop
+    bed.client.read_gatt_char.side_effect = read
+    await controller.start_notify()
+    retired(bed.feedback, unlocked)
+    assert controller.protocol_diagnostics[child_lock] is True
+    with raises_key("dunlopillo_child_lock_active", ServiceValidationError):
+        await hass.services.async_call(
+            "cover", "open_cover", {"entity_id": bed.entities["back"]}, blocking=True,
+        )
+    bed.client.write_gatt_char.assert_not_awaited()
+
+
+def _proxy_feedback_bed(*, read_model=False):
+    proxy = _Proxy()
+    handle, cccd_handle = proxy.handle, proxy.handle + 1
+    backend = ESPHomeClient(
+        BLEDevice(ADDRESS, "Dunlopillo", {"source": "test-proxy", "address_type": 0}),
+        client_data=ESPHomeClientData(
+            bluetooth_device=ESPHomeBluetoothDevice("test-proxy", "00:00:00:00:00:01"),
+            client=proxy.api,
+            device_info=DeviceInfo.from_dict({
+                "bluetooth_proxy_feature_flags": BluetoothProxyFeature.REMOTE_CACHING.value,
+            }),
+            api_version=APIVersion(1, 10),
+            title="test proxy",
+            scanner=None,
+        ),
+    )
+    backend._is_connected = True
+    proxy.address = backend._address_as_int
+    writer = char(app.WRITE, ("write-without-response",))
+    feedback = char(app.FEEDBACK, ("notify",))
+    feedback.handle = handle
+    feedback.get_descriptor.return_value = SimpleNamespace(handle=cccd_handle)
+    model = char(app.MODEL, ("read",))
+    model.handle = cccd_handle + 1
+    client = _replacement(writer, feedback, model) if read_model else _replacement(writer, feedback)
+    client._backend = backend
+    client.stop_notify.side_effect = backend.stop_notify
+    client.read_gatt_char.side_effect = backend.read_gatt_char
+    coordinator = make_controller()._coordinator
+    coordinator.client = client
+    coordinator.motor_pulse_count = 1
+    controller = DunlopilloOfflineController(coordinator)
+    sent = asyncio.Event()
+    proxy.transport.on_request = sent.set
+    handlers = proxy.connection._message_handlers
+
+    def acknowledge_notify():
+        message = BluetoothGATTNotifyResponse(address=proxy.address, handle=handle)
+        proxy.connection.process_packet(84, message.SerializeToString())
+
+    async def acknowledge_cccd():
+        await sent.wait()
+        sent.clear()
+        assert handlers[BluetoothGATTWriteResponse]
+        message = BluetoothGATTWriteResponse(address=proxy.address, handle=cccd_handle)
+        proxy.connection.process_packet(83, message.SerializeToString())
+
+    return SimpleNamespace(
+        proxy=proxy, backend=backend, handle=handle, client=client, writer=writer, model=model,
+        controller=controller, coordinator=coordinator, sent=sent, handlers=handlers,
+        acknowledge_notify=acknowledge_notify, acknowledge_cccd=acknowledge_cccd,
+    )
+
+
+@pytest.mark.parametrize("outcome", ["timeout", "cancel_timeout", "cancel_ack", "replace_ack", "ok"])
+async def test_proxy_subscription_settles_installed_matcher_before_leaving_link(outcome, monkeypatch):
+    if outcome.endswith("timeout"):
+        monkeypatch.setattr(dunlopillo, "_OPTIONAL_GATT_TIMEOUT", 0.05)
+    bed = _proxy_feedback_bed()
+    proxy, backend, handle = bed.proxy, bed.backend, bed.handle
+    controller, client, writer, handlers = bed.controller, bed.client, bed.writer, bed.handlers
+    replacement = _replacement(writer)
+    async with asyncio.timeout(5):
+        start = asyncio.create_task(controller.start_notify())
+        await bed.sent.wait()
+        assert proxy.transport.requests == 1
+        assert len(handlers[BluetoothGATTNotifyDataResponse]) == 1
+        if outcome.startswith("cancel"):
+            start.cancel()
+            await asyncio.sleep(0)
+            assert not start.done()
+        if outcome == "replace_ack":
+            bed.coordinator.client = replacement
+        if outcome.endswith("ack") or outcome == "ok":
+            bed.sent.clear()
+            bed.acknowledge_notify()
+        if outcome == "ok":
+            await bed.acknowledge_cccd()
+            assert proxy.transport.requests == 2
+            await start
+            assert handle in backend._notify_cancels
+            assert len(handlers[BluetoothGATTNotifyDataResponse]) == 1
+            await controller.stop_notify()
+            assert proxy.transport.requests == 3
+        elif outcome.startswith("cancel"):
+            with pytest.raises(asyncio.CancelledError):
+                await start
+        elif outcome == "replace_ack":
+            with pytest.raises(BedNotConnectedError):
+                await start
+            replacement.write_gatt_char.assert_not_awaited()
+        else:
+            await start
+            await controller.move_back_up()
+            client.write_gatt_char.assert_awaited_once_with(
+                writer, bytes.fromhex("040200000001"), response=False,
+            )
+
+    assert not handlers[BluetoothGATTNotifyDataResponse]
+    assert not proxy.api._notify_callbacks
+    assert not backend._notify_cancels
+    if outcome != "timeout":
+        client.write_gatt_char.assert_not_awaited()
+    if outcome != "ok":
+        assert proxy.transport.requests == (1 if outcome == "replace_ack" else 2)
+        bed.acknowledge_notify()
+        await asyncio.sleep(0)
+        assert proxy.transport.requests == (1 if outcome == "replace_ack" else 2)
+
+
+async def _acknowledge_proxy_subscription(bed):
+    await bed.sent.wait()
+    bed.sent.clear()
+    bed.acknowledge_notify()
+    await bed.acknowledge_cccd()
+
+
+async def test_proxy_cancelled_stop_waits_for_ble_lock_and_allows_restart():
+    bed = _proxy_feedback_bed()
+    controller, proxy = bed.controller, bed.proxy
+    child_lock = "furnimove_child_lock"
+    locked = BluetoothGATTNotifyDataResponse(
+        address=proxy.address, handle=bed.handle, data=bytes.fromhex("09001602000016020000"),
+    )
+
+    async with asyncio.timeout(5):
+        start = asyncio.create_task(controller.start_notify())
+        await _acknowledge_proxy_subscription(bed)
+        await start
+        handlers = bed.handlers[BluetoothGATTNotifyDataResponse]
+        retired, = handlers
+
+        async with controller._ble_lock:
+            stop = asyncio.create_task(controller.stop_notify())
+            await asyncio.sleep(0)
+            proxy.connection.process_packet(79, locked.SerializeToString())
+            assert controller.protocol_diagnostics[child_lock] is None
+            stop.cancel()
+            await asyncio.sleep(0)
+            assert not stop.done()
+            assert handlers == {retired}
+            assert proxy.transport.requests == 2
+
+        with pytest.raises(asyncio.CancelledError):
+            await stop
+        assert not handlers
+        assert not proxy.api._notify_callbacks
+        assert not bed.backend._notify_cancels
+        assert proxy.transport.requests == 3
+
+        bed.sent.clear()
+        restart = asyncio.create_task(controller.start_notify())
+        await _acknowledge_proxy_subscription(bed)
+        await restart
+        assert bed.handle in bed.backend._notify_cancels
+        assert len(handlers) == len(proxy.api._notify_callbacks) == 1
+        assert retired not in handlers
+        proxy.connection.process_packet(79, locked.SerializeToString())
+        assert controller.protocol_diagnostics[child_lock] is True
+        await controller.stop_notify()
+
+
+async def test_proxy_client_replaced_during_model_read_detaches_old_registration(monkeypatch):
+    monkeypatch.setattr(app, "MODEL_READ_SECONDS", 0)
+    bed = _proxy_feedback_bed(read_model=True)
+    proxy = bed.proxy
+    replacement = _replacement(char(app.WRITE), char(app.FEEDBACK, ("notify",)))
+
+    async with asyncio.timeout(5):
+        start = asyncio.create_task(bed.controller.start_notify())
+        await _acknowledge_proxy_subscription(bed)
+        await bed.sent.wait()
+        assert proxy.transport.requests == 3
+        assert bed.handlers[BluetoothGATTReadResponse]
+        assert len(bed.handlers[BluetoothGATTNotifyDataResponse]) == 1
+        assert bed.handle in bed.backend._notify_cancels
+
+        bed.coordinator.client = replacement
+        message = BluetoothGATTReadResponse(
+            address=proxy.address, handle=bed.model.handle, data=b"CU170",
+        )
+        proxy.connection.process_packet(74, message.SerializeToString())
+        with pytest.raises(BedNotConnectedError):
+            await start
+
+    assert not bed.handlers[BluetoothGATTNotifyDataResponse]
+    assert not proxy.api._notify_callbacks
+    assert not bed.backend._notify_cancels
+    assert proxy.transport.requests == 3
+    assert bed.controller.protocol_diagnostics["furnimove_model"] is None
+    replacement.start_notify.assert_not_awaited()
+    replacement.stop_notify.assert_not_awaited()
+    replacement.read_gatt_char.assert_not_awaited()
+    replacement.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.parametrize("cache", ["direct", "none", "cleared", "rerouted", "writer_missing"])

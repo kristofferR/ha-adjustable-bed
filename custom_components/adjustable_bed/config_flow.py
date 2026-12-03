@@ -258,6 +258,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_7BYTE,
@@ -573,7 +574,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         *VERIFIED_A8RM_APPS,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
-        BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
+        BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
      BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
      BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_VINDO, BED_TYPE_AMBIENT, "silksnow", BED_TYPE_MOTIONFLEX}
 )
@@ -712,6 +713,10 @@ _CHECK_FALLBACKS: Final[dict[str, str]] = {
     "check_atlas_lift_transport_missing": (
         "❌ Atlas Lift needs exactly one supported Bluetooth service with its writable "
         "command characteristic."
+    ),
+    "check_nordic_ergo_transport_missing": (
+        "❌ This Bluetooth receiver lacks the command characteristic Nordic-Ergo needs. "
+        "Check the selected receiver or choose another app."
     ),
     "check_transport_missing": (
         "❌ The connection type chosen for this app isn't available on this bed. Choose "
@@ -2650,6 +2655,7 @@ class CapabilityReport:
     topcare_transport_valid: bool | None = None
     comfort_bed_transport_valid: bool | None = None
     flexx_transport_valid: bool | None = None
+    nordic_ergo_transport_valid: bool | None = None
     langjue_receiver_valid: bool | None = None
     movita_transport_valid: bool | None = None
     mlily_classic_transport_valid: bool = False
@@ -3090,6 +3096,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             select_link(client, data.get(CONF_PROTOCOL_VARIANT))
             return
 
+        if data.get(CONF_BED_TYPE) == BED_TYPE_NORDIC_ERGO:
+            from .beds.dreamsense.nordic_ergo import NordicErgoController
+
+            NordicErgoController.select_link(client, 0, data[CONF_PROTOCOL_VARIANT])
+            return
+
         if data.get(CONF_BED_TYPE) == "flexx_motion":
             from .beds.dreamsense.flexx_motion import select_link as select_flexx_link
 
@@ -3156,6 +3168,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             await async_import_modules(self.hass, "beds.electrobed")
         if data.get(CONF_BED_TYPE) == BED_TYPE_FLEXX_LINK:
             await async_import_modules(self.hass, "beds.dreamsense.flexx_link")
+        if data.get(CONF_BED_TYPE) == BED_TYPE_NORDIC_ERGO:
+            await async_import_modules(self.hass, "beds.dreamsense.nordic_ergo")
         if data.get(CONF_BED_TYPE) == "flexx_motion":
             await async_import_modules(self.hass, "beds.dreamsense.flexx_motion")
         if data.get(CONF_BED_TYPE) == "easyctrl":
@@ -7728,6 +7742,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.starcode_transport_valid is False
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_transport_valid is False)
+            or report.nordic_ergo_transport_valid is False
             or report.langjue_receiver_valid is False
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOVITA
@@ -8940,6 +8955,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         select_link_route(client, protocol_variant)
                         report.flexx_transport_valid = True
                         return report
+                    if bed_type == BED_TYPE_NORDIC_ERGO:
+                        await async_import_modules(self.hass, "beds.dreamsense.nordic_ergo")
+                        from .beds.dreamsense.nordic_ergo import NordicErgoController
+
+                        report.nordic_ergo_transport_valid = False
+                        NordicErgoController.select_link(client, 0, protocol_variant or VARIANT_AUTO)
+                        report.nordic_ergo_transport_valid = True
+                        return report
                     if bed_type == "flexx_motion":
                         await async_import_modules(self.hass, "beds.dreamsense.flexx_motion")
                         from .beds.dreamsense.flexx_motion import select_link as select_flexx_link
@@ -9448,6 +9471,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and report.error
         ):
             lines.append(f"❌ {report.error}")
+        if report.nordic_ergo_transport_valid is False:
+            lines.append(await line("check_nordic_ergo_transport_missing"))
         if report.flexx_transport_valid is False:
             lines.append(await line("check_transport_missing"))
         if report.alya_transport_valid is False:
@@ -9472,6 +9497,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.topcare_transport_valid is True
             or report.comfort_bed_transport_valid is True
             or report.flexx_transport_valid is True
+            or report.nordic_ergo_transport_valid is True
             or report.qualified_keeson_receiver_valid is True
         ):
             lines.append(await line("check_transport_ok"))
@@ -9795,6 +9821,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             report.topcare_transport_valid,
             report.comfort_bed_transport_valid,
             report.flexx_transport_valid,
+            report.nordic_ergo_transport_valid,
             report.kingkoil_transport_valid,
             report.scott_living_transport_valid,
             report.ortho_falcon_transport_valid,

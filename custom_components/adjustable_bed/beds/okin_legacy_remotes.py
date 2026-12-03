@@ -1,11 +1,12 @@
-"""Guarded native BLE movement for the two opt-in legacy Okin apps."""
+"""Guarded native BLE handset controls for the two opt-in legacy Okin apps."""
 
 from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Literal
 
+from ..card import memory_card
 from ..codec import okin_nframe as codec
 from ..command_scheduler import (
     capture_caller_cancellation,
@@ -19,7 +20,12 @@ from ..profiles import okin_legacy_remotes as app
 from .base import BedController, ProfileExecution, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .builder import BuildContext
-from .entity_specs import ControllerMotorHoldSpec, MotorControlSpec
+from .entity_specs import (
+    ControllerButtonSpec,
+    ControllerHoldSpec,
+    ControllerMotorHoldSpec,
+    MotorControlSpec,
+)
 from .gatt_write import GattWriteDeadlineExpired
 
 if TYPE_CHECKING:
@@ -38,6 +44,7 @@ if TYPE_CHECKING:
 _REFRESH: Final = app.REFRESH_MS / 1000
 # Host transport watchdog for an outstanding WriteValue, independent of the handset cadence.
 _WRITE_SETTLEMENT_S: Final = 1.0
+_RECALL_MS: Final = 1000
 
 
 class _MotionEnded(Exception):
@@ -64,6 +71,9 @@ class _Link:
     is_current: Callable[[], bool]
     subscribed: list[BleakGATTCharacteristic] = field(default_factory=list)
     reports: dict[str, str] = field(default_factory=dict)
+    led_flags: int | None = None
+    status: int | None = None
+    auxiliary_range: int | None = None
     ready: bool = False
     unconfirmed: BedNotConnectedError | None = None
 
@@ -149,7 +159,7 @@ def verify_receiver(client: BleakClient, address: str, data: Mapping[str, object
 
 
 class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedController):
-    """Serialize single-axis movement and its one original-link release."""
+    """Serialize handset commands and their original-link release."""
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, profile: app.LegacyRemoteProfile, layout: app.Layout,
@@ -163,6 +173,8 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
             for axis in layout.axes
             for direction, mask in zip(("up", "down"), profile.directions[axis], strict=True)
         }
+        self._masks["all_down"] = app.ALL_DOWN
+        self._masks.update((f"memory_{slot}", mask) for slot, mask in enumerate(profile.memory_keys, 1))
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -171,6 +183,13 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
     @property
     def supports_preset_flat(self) -> bool:
         return False
+
+    @property
+    def supports_lights(self) -> bool:
+        return True
+
+    async def lights_toggle(self) -> None:
+        await self._hold_mask(app.LIGHT, app.REFRESH_MS)
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -206,7 +225,14 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
             link = self._live()
         except BedNotConnectedError:
             return {}
-        return {"revision": "R1" if link.revision_one else "R0", **link.reports}
+        details: dict[str, object] = {"revision": "R1" if link.revision_one else "R0", **link.reports}
+        if link.led_flags is not None:
+            details["led_flags"] = f"{link.led_flags:08x}"
+        if link.status is not None:
+            details["status"] = link.status
+        if link.auxiliary_range is not None:
+            details["auxiliary_range"] = link.auxiliary_range
+        return details
 
     def _check(self, link: _Link) -> None:
         if self._link is not link or self.client is not link.client:
@@ -254,7 +280,7 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
         return True
 
     async def _subscribe(
-        self, link: _Link, char: BleakGATTCharacteristic, channel: str,
+        self, link: _Link, char: BleakGATTCharacteristic, channel: Literal["led", "aux"],
     ) -> None:
         def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
             if sender is not char or char not in link.subscribed:
@@ -263,7 +289,20 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
                 self._check(link)
             except BedNotConnectedError:
                 return
-            link.reports[channel] = bytes(data).hex()
+            payload = bytes(data)
+            link.reports[channel] = payload.hex()
+            if channel == "aux":
+                if (value := codec.legacy_handset_range(payload)) is not None:
+                    link.auxiliary_range = value
+                return
+            feedback = codec.legacy_handset_feedback(
+                payload, link.led_flags or 0,
+                froli=self.profile.froli_feedback, revision_one=link.revision_one,
+            )
+            if feedback is not None:
+                link.led_flags, status = feedback
+                if status is not None:
+                    link.status = status
 
         async with self._ble_lock:
             self._check(link)
@@ -396,10 +435,15 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
             raise invalid("okin_legacy_duration", limit=HOLD_CEILING_MS)
 
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
+        if motor not in self._layout.axes:
+            raise invalid("okin_legacy_direction")
         self.validate_hold_control(f"{motor}_{direction}", duration_ms)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
+        await self._hold_mask(self._masks[control], duration_ms)
+
+    async def _hold_mask(self, mask: int, duration_ms: int) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
         context = current_command_context()
@@ -410,7 +454,7 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
         end = due + self.leased_hold_ms(duration_ms) / 1000
         submissions = 0
         last_submit = due
-        frame = link.encode(self._masks[control])
+        frame = link.encode(mask)
 
         def motion_admit() -> None:
             if context is not None and (
@@ -429,14 +473,7 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
             submissions -= 1
 
         async def release() -> None:
-            if not submissions:
-                return
-            # Only a completed neutral burst resolves admitted motion. The
-            # receiver's controller can disappear while this intent settles.
-            self._coordinator.okin_legacy_stop_unconfirmed = True
-            if link.unconfirmed is None:
-                await self._release(link, refreshed=submissions > 1)
-                self._coordinator.okin_legacy_stop_unconfirmed = False
+            await self._release_submitted(link, submissions)
 
         async with self.releasing(release):
             while due < end:
@@ -466,6 +503,16 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
                 except TimeoutError:
                     continue
                 return
+
+    async def _release_submitted(self, link: _Link, submissions: int) -> None:
+        if not submissions:
+            return
+        # Only a completed neutral burst resolves the admitted key. The
+        # receiver's controller can disappear while this intent settles.
+        self._coordinator.okin_legacy_stop_unconfirmed = True
+        if link.unconfirmed is None:
+            await self._release(link, refreshed=submissions > 1)
+            self._coordinator.okin_legacy_stop_unconfirmed = False
 
     async def _release(self, link: _Link, *, refreshed: bool) -> None:
         count = app.RELEASE_AFTER_REFRESH if refreshed else app.RELEASE_BEFORE_REFRESH
@@ -529,10 +576,149 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
     async def preset_flat(self) -> None:
         raise self.not_supported("Flat")
 
-    async def preset_memory(self, memory_num: int) -> None:
-        raise self.not_supported("Memory")
+    @property
+    def supports_memory_presets(self) -> bool:
+        return True
 
-    program_memory = preset_memory
+    @property
+    def memory_slot_count(self) -> int:
+        return len(self.profile.memory_keys)
+
+    @property
+    def supports_memory_programming(self) -> bool:
+        return self.profile.confirmed_save
+
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return self.profile.confirmed_save
+
+    def _memory_key(self, slot: int) -> int:
+        if type(slot) is not int or not 1 <= slot <= self.memory_slot_count:
+            raise self.not_supported(f"Memory {slot}")
+        return self.profile.memory_keys[slot - 1]
+
+    async def preset_memory(self, memory_num: int) -> None:
+        await self.recall_memory(memory_num, hold_ms=_RECALL_MS)
+
+    async def recall_memory(self, slot: int, *, hold_ms: int) -> None:
+        self._memory_key(slot)
+        await self.hold_control(f"memory_{slot}", hold_ms)
+
+    async def program_memory(self, memory_num: int) -> None:
+        if not self.supports_memory_programming:
+            raise self.not_supported("Save memory")
+        raise invalid("button_confirmation_required")
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
+        if not self.supports_memory_programming:
+            raise self.not_supported("Save memory")
+        mask = self._memory_key(memory_num)
+        link = self._live()
+        if link.led_flags is not None and link.led_flags & app.CHILD_LOCK_LED:
+            raise invalid("okin_gateway_save_locked")
+        cancel = self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        sequence = (link.encode(app.SAVE_ARM),) * app.SAVE_ARM_TICKS + (link.encode(mask),) * app.SAVE_SLOT_TICKS
+        context = current_command_context()
+        submissions = 0
+        last_submit = 0.0
+        complete = False
+
+        def submitted() -> None:
+            nonlocal last_submit, submissions
+            last_submit = loop.time()
+            submissions += 1
+
+        def rejected() -> None:
+            nonlocal submissions
+            submissions -= 1
+
+        async def release() -> None:
+            if not complete:
+                await self._release_submitted(link, submissions)
+
+        async with self.releasing(release):
+            for index, frame in enumerate(sequence):
+                if cancel.is_set():
+                    note_frame_skipped()
+                    return
+                deadline = loop.time() + _REFRESH
+                try:
+                    await self._write(
+                        link, link.main, frame, cancel, deadline, track=True,
+                        on_submit=submitted, on_rejected=rejected,
+                    )
+                except (_MotionEnded, GattWriteDeadlineExpired):
+                    note_frame_skipped()
+                    return
+                except asyncio.CancelledError:
+                    if submissions < len(sequence):
+                        note_frame_skipped()
+                    raise
+                if submissions != index + 1:
+                    return
+                if index + 1 == len(sequence):
+                    caller_is_cancelling = context.caller_is_cancelling if context is not None else None
+                    complete = not (
+                        cancel.is_set() or (caller_is_cancelling is not None and caller_is_cancelling())
+                    )
+                    return
+                if loop.time() >= deadline:
+                    note_frame_skipped()
+                    return
+                try:
+                    async with asyncio.timeout_at(last_submit + _REFRESH):
+                        await cancel.wait()
+                except TimeoutError:
+                    continue
+                except asyncio.CancelledError:
+                    note_frame_skipped()
+                    raise
+                note_frame_skipped()
+                return
+
+    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
+        control = key.removeprefix("preset_")
+        if key != control and control.startswith("memory_") and control in self._masks:
+            return ControllerHoldSpec(control)
+        return None
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        if not self.supports_memory_programming:
+            return frozenset()
+        return frozenset(range(1, self.memory_slot_count + 1))
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return (
+            ControllerButtonSpec(
+                "all_down", "Lower all sections",
+                lambda c: c.hold_control("all_down", app.REFRESH_MS),
+                hold=ControllerHoldSpec("all_down"),
+                invalidates_position=True, combine_sides=False,
+            ),
+            *(
+                ControllerButtonSpec(
+                    key=f"program_memory_{slot}", name=f"Save memory {slot}",
+                    press_fn=lambda c, n=slot: c.program_memory_confirmed(n),
+                    translation_key=f"program_memory_{slot}",
+                    requires_confirmation=True, enforce_confirmation=True,
+                    scheduler_resource="configuration", combine_sides=False,
+                    card=memory_card(slot, save=True),
+                )
+                for slot in sorted(self.memory_slots_programmed_by_presets)
+            ),
+            *(
+                ControllerButtonSpec(
+                    key, name, lambda c, word=word: require_controller(c, LegacyRemoteController)._hold_mask(
+                        word, app.REFRESH_MS,
+                    ),
+                    cancel_movement=False, combine_sides=False, entity_registry_enabled_default=False,
+                )
+                for key, (name, word) in self.profile.accessory_keys.items()
+            ),
+        )
 
 
 def _motor_spec(axis: str) -> MotorControlSpec:
