@@ -46,6 +46,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_LINAK,
     BED_TYPE_LOGICDATA_APP,
     BED_TYPE_MOTION_BED,
+    BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RICHMAT,
@@ -4608,6 +4609,10 @@ class TestOfflineSafeBedTypes:
                 child[CONF_PROTOCOL_VARIANT] = "PB450"
             elif bed_type == "flexx_link":
                 child[CONF_PROTOCOL_VARIANT] = "RFRN"
+            elif bed_type == BED_TYPE_NORDIC_ERGO:
+                from custom_components.adjustable_bed.profiles.nordic_ergo import AFEG200
+
+                child[CONF_PROTOCOL_VARIANT] = AFEG200
             elif bed_type == "thrivesleep":
                 child[CONF_PROTOCOL_VARIANT] = "level5"
             elif bed_type == "awmotion":

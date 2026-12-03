@@ -248,6 +248,7 @@ async def discover_cama_lift(hass):
         const.BED_TYPE_FLEXX_MOTION,
         const.BED_TYPE_LIKIMIO,
         const.BED_TYPE_MYSIDE,
+        const.BED_TYPE_NORDIC_ERGO,
         "muuegm",
         "thrivesleep",
         "show_all",
