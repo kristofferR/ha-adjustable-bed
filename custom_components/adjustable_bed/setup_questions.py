@@ -72,6 +72,7 @@ from .const import (
     BED_TYPE_COSYWORLD,
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
@@ -122,6 +123,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
@@ -141,6 +143,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
@@ -362,7 +365,14 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons, moteck_tba5, okin_gateway_apps, sealy_smart_life, secret_motionbed
+from .profiles import (
+    dauphin,
+    emons,
+    moteck_tba5,
+    okin_gateway_apps,
+    sealy_smart_life,
+    secret_motionbed,
+)
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -406,6 +416,8 @@ from .profiles.motionflex import SERIES_CHOICES as MOTIONFLEX_SERIES_CHOICES
 from .profiles.muuegm import CHOICES as MUUEGM_CHOICES
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.myside import PROFILES as MYSIDE_PROFILES
+from .profiles.nordic_ergo import AFEG300 as NORDIC_ERGO_AFEG300
+from .profiles.nordic_ergo import CHOICES as NORDIC_ERGO_CHOICES
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okin_nframe import HASTENS_LAYOUTS, hilding_anders_confirms_address
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
@@ -523,6 +535,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "majestichome": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_OKIMIKI: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_LIKIMIO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    BED_TYPE_NORDIC_ERGO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "progressive_sleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_DUROFLEX_WAVE: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
@@ -3867,6 +3880,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         f"{BED_TYPE_KEESON}:{KEESON_VARIANT_ERGOMOTION}",
         questions=_angle_sensing(BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION),
     ),
+    BED_TYPE_LP_COMFORT: _asking(
+        BED_TYPE_LP_COMFORT,
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 4,
+            CONF_MOTOR_PULSE_DELAY_MS: 250,
+        },
+    ),
     # The legacy app's model code, protocol mode and confirmed characteristics.
     BED_TYPE_LEGGETT_LP_LEGACY: _asking(
         BED_TYPE_LEGGETT_LP_LEGACY,
@@ -4423,6 +4446,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, LIKIMIO_CHOICES, LIKIMIO_ABM10),),
         derive=lambda data: {CONF_HAS_MASSAGE: data[CONF_PROTOCOL_VARIANT] == LIKIMIO_ABM10},
         title=lambda _data: "Likimio",
+    ),
+    BED_TYPE_NORDIC_ERGO: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, NORDIC_ERGO_CHOICES, REQUIRED),),
+        derive=lambda data: {CONF_HAS_MASSAGE: data[CONF_PROTOCOL_VARIANT] == NORDIC_ERGO_AFEG300},
+        title=lambda _data: "Nordic-Ergo",
     ),
     "muuegm": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,
@@ -5154,13 +5188,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_DUROFLEX_WAVE: SetupProfile(
         owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: False,
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
-        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_DUROFLEX_WAVE), lambda _data: REQUIRED),),
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_DUROFLEX_WAVE), lambda _data: REQUIRED),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question(CONF_HAS_LIGHT, default=False),
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: jiecang_profiles.DUROFLEX_LAYOUT_COUNTS.get(
+                data.get(CONF_PROTOCOL_VARIANT), 2
+            ),
+        },
     ),
     BED_TYPE_DREAMOTION_SMART: SetupProfile(
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: False,
@@ -5235,6 +5277,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=lambda data: (
             {} if data.get(CONF_PROTOCOL_VARIANT) in HASTENS_LAYOUTS
             else {CONF_PROTOCOL_VARIANT: "hastens_model_required"}
+        ),
+    ),
+    BED_TYPE_DAUPHIN: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: dauphin.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_PRODUCT_TYPE, dauphin.MODELS),
+            Question(CONF_PROTOCOL_VARIANT, dauphin.ROUTES, lambda _data: None),
+        ),
+        derive=lambda data: (
+            {CONF_MOTOR_COUNT: motors, CONF_HAS_MASSAGE: data.get(CONF_PRODUCT_TYPE) in dauphin.ACCESSORY_MODELS}
+            if (motors := dauphin.MOTOR_COUNTS.get(data.get(CONF_PRODUCT_TYPE))) is not None else {}
         ),
     ),
     BED_TYPE_HILDING_ANDERS: SetupProfile(

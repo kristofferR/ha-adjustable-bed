@@ -1,4 +1,4 @@
-"""Frozen Active Sleep 1.3.5 literal frames, including excluded audit vectors."""
+"""Active Sleep 1.3.5 frozen audit frames and derived manual control vectors."""
 
 VECTORS = [
     {
@@ -276,3 +276,14 @@ VECTORS = [
         "provenance": "Artifact-derived constant/formula, synthetic input where parameterized; no hardware capture",
     },
 ]
+
+# E-mattress's C2 formula and FREE path, with synthetic C1 values 1–6.
+# Sound and Fukatto are on, ventilation is off after the operation.
+MANUAL_FIRMNESS_VECTORS = (
+    ("head", 10, "c2042a43659f55"),
+    ("shoulder", 1, "c2041143659f6e"),
+    ("lower_back", 10, "c204214a659f57"),
+    ("hip", 1, "c2042113659f0e"),
+    ("knee", 10, "c20421436a9f51"),
+    ("heel", 1, "c2042143159f2e"),
+)
