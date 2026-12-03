@@ -358,6 +358,7 @@ def plan_commands(controller: Any) -> list[Command]:
     comparable; everything after it only adds coverage.
     """
     slots = max(int(_value(controller, "memory_slot_count", 0) or 0), 1)
+    mlily_classic = controller._coordinator.bed_type == "mlily_classic"
     save = (
         "program_memory_confirmed" if controller.memory_programming_requires_confirmation
         else "program_memory"
@@ -391,7 +392,8 @@ def plan_commands(controller: Any) -> list[Command]:
         Command(
             "memory_program_1",
             _method(save, 1),
-            _flag(controller, "supports_memory_programming"),
+            controller.is_memory_slot_programmable(1) if mlily_classic
+            else _flag(controller, "supports_memory_programming"),
         )
     )
     for name in ("lights_toggle", "lights_on", "lights_off", "massage_toggle", "massage_off"):
@@ -404,7 +406,8 @@ def plan_commands(controller: Any) -> list[Command]:
                 f"memory_program_{slot}",
                 _method(save, slot),
                 _flag(controller, "supports_memory_programming") and (
-                    controller._coordinator.bed_type != "ar_connect" or controller.is_memory_slot_programmable(slot)
+                    controller._coordinator.bed_type not in {"ar_connect", "mlily_classic"}
+                    or controller.is_memory_slot_programmable(slot)
                 ),
             )
         )
@@ -412,7 +415,8 @@ def plan_commands(controller: Any) -> list[Command]:
             Command(
                 f"memory_recall_{slot}",
                 _method("preset_memory", slot),
-                _flag(controller, "supports_memory_presets"),
+                controller.is_memory_slot_recallable(slot) if mlily_classic
+                else _flag(controller, "supports_memory_presets"),
             )
         )
     if _flag(controller, "supports_held_memory_recall"):
