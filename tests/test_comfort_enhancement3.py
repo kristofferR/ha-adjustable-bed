@@ -731,7 +731,7 @@ async def test_two_address_card_release_stays_on_original_side(hass):
         patches.enter_context(
             patch(
                 "custom_components.adjustable_bed.services._resolve_sided_targets",
-                side_effect=lambda _hass, _ids, side=None, *, problems=None: (
+                side_effect=lambda _hass, _ids, side=None, *, problems=None, exact_side=False: (
                     [(paired, side or "both")], []
                 ),
             )

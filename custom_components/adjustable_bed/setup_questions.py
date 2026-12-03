@@ -94,6 +94,7 @@ from .const import (
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HUGEL,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
@@ -226,6 +227,7 @@ from .const import (
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
+    CONF_HUGEL_CONFIRMED_ADDRESS,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_JENSEN_PIN,
     CONF_JIECANG_APP_LAYOUT,
@@ -350,6 +352,7 @@ from .profiles import emons, okin_gateway_apps
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
+from .profiles import hugel as hugel_app
 from .profiles import jiecang as jiecang_profiles
 from .profiles import langjue as langjue_app
 from .profiles import logicdata as logicdata_profiles
@@ -471,6 +474,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "ergo_wellness": GENERIC_FIELDS,
     BED_TYPE_SOFLIER: GENERIC_FIELDS,
     BED_TYPE_GARDAFLEX: GENERIC_FIELDS,
+    BED_TYPE_HUGEL: GENERIC_FIELDS,
     BED_TYPE_SHERWOOD: GENERIC_FIELDS,
     BED_TYPE_TITAN_ENSO: GENERIC_FIELDS,
     BED_TYPE_SMARTREST: GENERIC_FIELDS,
@@ -868,7 +872,12 @@ def _hilding_anders_errors(data: Mapping[str, Any]) -> dict[str, str]:
 
 
 def _address_qualified_keeson(
-    bed_type: str, confirmation_key: str, *, motors: int = 2, massage: bool = False,
+    bed_type: str,
+    confirmation_key: str,
+    *,
+    motor_count: int = 2,
+    has_massage: bool = False,
+    pulse_delay_ms: int = 100,
 ) -> SetupProfile:
     def validate(data: Mapping[str, Any]) -> dict[str, str]:
         from .profiles.keeson_qualified import RECEIVERS
@@ -882,11 +891,11 @@ def _address_qualified_keeson(
         bed_type,
         questions=(Question(confirmation_key, text=True),),
         owns={
-            CONF_MOTOR_COUNT: motors,
-            CONF_HAS_MASSAGE: massage,
+            CONF_MOTOR_COUNT: motor_count,
+            CONF_HAS_MASSAGE: has_massage,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
-            CONF_MOTOR_PULSE_DELAY_MS: 100,
+            CONF_MOTOR_PULSE_DELAY_MS: pulse_delay_ms,
         },
         validate=validate,
     )
@@ -4169,10 +4178,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         imports=("profiles.mattress1st",),
     ),
     BED_TYPE_TITAN_ENSO: _address_qualified_keeson(
-        BED_TYPE_TITAN_ENSO, CONF_TITAN_ENSO_CONFIRMED_ADDRESS, motors=3, massage=True,
+        BED_TYPE_TITAN_ENSO, CONF_TITAN_ENSO_CONFIRMED_ADDRESS, motor_count=3, has_massage=True,
     ),
     BED_TYPE_GARDAFLEX: _address_qualified_keeson(
         BED_TYPE_GARDAFLEX, CONF_GARDAFLEX_CONFIRMED_ADDRESS,
+    ),
+    BED_TYPE_HUGEL: _address_qualified_keeson(
+        BED_TYPE_HUGEL, CONF_HUGEL_CONFIRMED_ADDRESS,
+        motor_count=3, has_massage=True, pulse_delay_ms=hugel_app.REFRESH_MS,
     ),
     BED_TYPE_SHERWOOD: _address_qualified_keeson(
         BED_TYPE_SHERWOOD, CONF_SHERWOOD_CONFIRMED_ADDRESS,

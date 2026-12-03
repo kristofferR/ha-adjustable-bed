@@ -451,12 +451,12 @@ def plan_commands(controller: Any) -> list[Command]:
         # Keep older synthetic STOP rows stable.
         scheduled = controller._coordinator.bed_type in {
             "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
-            "ergoguest", "gardaflex", "mattress1st", "mlily_classic", "purely_sleep", "richmat_easy_rest", "shuda",
+            "ergoguest", "gardaflex", "hugel", "mattress1st", "mlily_classic", "purely_sleep", "richmat_easy_rest", "shuda",
             "sherwood", "smart_base", "smartrest", "titan_enso", "topcare",
         }
         # Stop between refresh ticks, during each profile's bounded tap.
         after_s = {
-            "easy_rest": 0.15, "gardaflex": 0.05, "mattress1st": 0.05,
+            "easy_rest": 0.15, "gardaflex": 0.05, "hugel": 0.35, "mattress1st": 0.05,
             "mlily_classic": 0.1, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05,
         }.get(controller._coordinator.bed_type, STOP_AFTER_S)
         plan.append(Command(
@@ -1925,6 +1925,15 @@ def default_scenario(bed_type: str) -> Scenario:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="soflier",
             entry_data={const.CONF_GARDAFLEX_CONFIRMED_ADDRESS: "AA:BB:CC:DD:EE:FF"},
+        )
+    if bed_type == const.BED_TYPE_HUGEL:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="konfurt",
+            entry_data={
+                const.CONF_HUGEL_CONFIRMED_ADDRESS: FakeClient.address,
+                const.CONF_MOTOR_COUNT: 3,
+                const.CONF_HAS_MASSAGE: True,
+            },
         )
     if bed_type == "smartrest":
         return Scenario(
@@ -3757,20 +3766,23 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.command_scheduler = SimpleNamespace(
             token=object(), stop_epoch=0, has_pending=False, active=None, has_pending_stop=False
         )
-    if scenario.bed_type == "lattoflex":
+    if scenario.bed_type in {"hugel", "lattoflex"}:
         from unittest.mock import Mock
 
         from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
         from dbus_fast import MessageType
 
+        from custom_components.adjustable_bed.codec.keeson import JALON_WRITE
         from custom_components.adjustable_bed.codec.vibradorm import CBI_CHAR_UUID
 
-        tx = client.services.get_characteristic(CBI_CHAR_UUID)
+        response = scenario.bed_type == "hugel"
+        tx = client.services.get_characteristic(JALON_WRITE if response else CBI_CHAR_UUID)
         tx.obj = ("/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF/service0001/char0002",)
 
         async def call(message: Any) -> Any:
-            assert message.path == tx.obj[0] and message.body[1]["type"].value == "command"
-            await client.write_gatt_char(tx, message.body[0], response=False)
+            assert message.path == tx.obj[0]
+            assert message.body[1]["type"].value == ("request" if response else "command")
+            await client.write_gatt_char(tx, message.body[0], response=response)
             return SimpleNamespace(error_name=None, message_type=MessageType.METHOD_RETURN, body=[])
 
         client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=call))
@@ -3942,10 +3954,11 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             ))
             return
         if controller._coordinator.bed_type in (
-            "softide", "soflier", "gardaflex", "sherwood", "smartrest", *ORTHO_APP_BED_TYPES,
+            "softide", "soflier", "gardaflex", "hugel", "sherwood", "smartrest", *ORTHO_APP_BED_TYPES,
         ):
             controller._coordinator.connection_generation += 1
             session = SimpleNamespace(client=controller.client, is_current=lambda: True,
+                                      address=controller._coordinator.address,
                                       async_start_notify=controller.start_notify)
             await controller.async_on_connect(session)
             return

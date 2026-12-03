@@ -37,6 +37,8 @@ class ExecutionCapabilities:
     other held control and every motor route keeps its finite behavior, for a
     controller whose held buttons also carry gestures a lease would change.
     """
+    max_hold_ms: int | None = None
+    """A protocol-specific cap below its mode's default renewable hold ceiling."""
 
     def __post_init__(self) -> None:
         if self.hold is not None and self.hold not in HOLD_MODES:
@@ -55,6 +57,11 @@ class ExecutionCapabilities:
                 raise ValueError("sustain_ms describes a hold; declare hold first")
             if isinstance(self.sustain_ms, bool) or self.sustain_ms <= 0:
                 raise ValueError("sustain_ms must be a positive number of milliseconds")
+        if self.max_hold_ms is not None:
+            if self.hold is None:
+                raise ValueError("max_hold_ms describes a hold; declare hold first")
+            if type(self.max_hold_ms) is not int or self.max_hold_ms <= 0:
+                raise ValueError("max_hold_ms must be a positive number of milliseconds")
         if not isinstance(self.concurrent, frozenset):
             raise TypeError("concurrent must be a frozenset of motor resources")
         if any(not isinstance(item, str) or not item for item in self.concurrent):
@@ -67,7 +74,8 @@ class ExecutionCapabilities:
         """Longest one renewable hold may run; None when no hold is declared."""
         if self.hold is None:
             return None
-        return LATCHED_HOLD_CEILING_MS if self.hold == "latched" else HOLD_CEILING_MS
+        default = LATCHED_HOLD_CEILING_MS if self.hold == "latched" else HOLD_CEILING_MS
+        return min(default, self.max_hold_ms) if self.max_hold_ms is not None else default
 
     def hold_for(self, control: str | None = None) -> HoldMode | None:
         """The hold mode a lease may use on held ``control``, or on a motor route when None."""
@@ -85,6 +93,7 @@ class ExecutionCapabilities:
                 ("sustain_ms", self.sustain_ms),
                 ("concurrent", self.concurrent),
                 ("hold_controls", self.hold_controls),
+                ("max_hold_ms", self.max_hold_ms),
             )
             if value
         )

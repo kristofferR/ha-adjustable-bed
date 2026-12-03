@@ -1551,6 +1551,39 @@ class TestServices:
 
         stop.assert_awaited_once_with()
 
+    async def test_scoped_stop_releases_a_valid_bed_when_another_device_is_stale(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry,
+        mock_coordinator_connected,
+        enable_custom_integrations,
+    ):
+        from homeassistant.exceptions import ServiceValidationError
+
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+        device_id = dr.async_entries_for_config_entry(
+            dr.async_get(hass), mock_config_entry.entry_id
+        )[0].id
+        coordinator = hass.data[DOMAIN][mock_config_entry.entry_id]
+
+        with (
+            patch.object(coordinator, "async_release_hold", new=AsyncMock()) as release,
+            pytest.raises(ServiceValidationError, match="stale-device-id"),
+        ):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_STOP_ALL,
+                {
+                    "device_id": ["stale-device-id", device_id],
+                    "hold_owner": "card",
+                    "hold_generation": 1,
+                },
+                blocking=True,
+            )
+
+        release.assert_awaited_once_with("card", 1, cancelled=False)
+
     async def test_stop_all_rejects_an_empty_device_list(
         self, hass: HomeAssistant, mock_config_entry, enable_custom_integrations
     ):

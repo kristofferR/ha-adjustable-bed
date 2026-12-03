@@ -248,6 +248,14 @@
           "action": "What next"
         }
       },
+      "retry_hugel_receiver": {
+        "title": "Check the Hugel Motion Plus receiver",
+        "description": "Wake **{name}**, close Hugel® Smart Bed Control and use a local BlueZ Bluetooth adapter. Home Assistant needs a recent advertisement from the selected address and the receiver’s write and notification channels.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_smartrest_receiver": {
         "title": "Check the Smartrest Motion Bed receiver",
         "description": "Wake **{name}** and close Smartrest Motion Bed before trying again. Home Assistant needs a fresh Bluetooth advertisement with a name containing `FWH` and exactly one FFE9 characteristic with one usable write mode.\n\n{capabilities}",
@@ -627,6 +635,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "ergo_wellness_bed_id": "Bed ID",
@@ -708,6 +717,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
@@ -1146,6 +1156,7 @@
       "mattress1st_address_confirmation": "Enter the selected Bluetooth address to confirm that Mattress1st Remote controls this bed.",
       "titan_enso_address_confirmation": "Enter the selected Bluetooth address to confirm that Titan by Enso controls this bed.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
+      "hugel_address_confirmation": "Enter the selected Bluetooth address to confirm that the Hugel® Smart Bed Control app controls this Motion Plus bed.",
       "sherwood_address_confirmation": "Enter the selected Bluetooth address to confirm that Sherwood Bedding controls this bed.",
       "smartrest_address_confirmation": "Enter the selected Bluetooth address to confirm that Smartrest Motion Bed controls this bed.",
       "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
@@ -1273,6 +1284,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "softide_sensors": "Sleep sensor selection",
@@ -1566,6 +1578,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
@@ -1779,6 +1792,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "beyosa_confirmed_address": "Bluetooth address shown in the Beyosa app",
@@ -5730,6 +5744,7 @@
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },
+      "hugel_massage_timer": {"name": "Massage timer"},
       "falcon_massage_timer": {"name": "Massage timer"},
       "falcon_massage_wave": {"name": "Massage wave"},
       "falcon_massage_head_level": {"name": "Head massage intensity"},
@@ -14981,6 +14996,18 @@
     "ergoguest_gatt": {
       "message": "The selected ErgoGuest receiver did not provide its Bluetooth command channel."
     },
+    "hugel_native_bluez": {
+      "message": "Hugel Motion Plus requires a local Bluetooth adapter using BlueZ."
+    },
+    "hugel_gatt_roles": {
+      "message": "The selected Hugel receiver did not provide the expected Bluetooth write and notification channels."
+    },
+    "hugel_receiver_confirmation": {
+      "message": "Open Reconfigure and confirm the exact Bluetooth address that the Hugel app controls."
+    },
+    "hugel_hold_duration": {
+      "message": "Choose a Hugel movement hold from 1 to {limit} milliseconds."
+    },
     "sherwood_proxy_response": {
       "message": "This Sherwood Bedding receiver requires write responses that the ESPHome proxy cannot safely match. Select a native BlueZ adapter in the Bluetooth adapter setting."
     },
@@ -15007,6 +15034,9 @@
     },
     "bed_not_connected": {
       "message": "The bed is not connected. Check that it is powered on and in range, then try again."
+    },
+    "bed_stop_unconfirmed": {
+      "message": "Home Assistant could not confirm that the bed received Stop on the original Bluetooth connection."
     },
     "electrobed_write_characteristic": {
       "message": "The ELECTROBED S3-4 profile requires a single writable FFE1 Bluetooth characteristic. Check that you selected the correct bed and app."
