@@ -154,6 +154,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
@@ -274,6 +275,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "cheerssleep": SideProfile("CheersSleep"),
     "askona": SideProfile("Askona model", variant_owned=True),
     "enso": SideProfile("Enso Remote", frozenset({CONF_MOTOR_COUNT})),
+    BED_TYPE_TEMPUR_CHINA: SideProfile("Tempur China"),
     BED_TYPE_TITAN_ENSO: SideProfile("Titan by Enso"),
     BED_TYPE_ENSO2: SideProfile(
         "ENSO Sleep Control", frozenset({CONF_BLE_DEVICE_NAME}),

@@ -184,6 +184,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
@@ -463,6 +464,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_LUFFABENZPRO3: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         session_bound_stop=True, single_address_native_both=False, single_command_target=True,
+    ),
+    BED_TYPE_TEMPUR_CHINA: replace(
+        _NO_ANGLES, owns_device_info_reads=True, allow_position_estimates=False,
+        cancellation_only_stop=True, session_bound_stop=True, scoped_hold_release=True,
+        single_address_native_both=False, single_command_target=True,
     ),
     BED_TYPE_HUGEL: replace(
         _NO_ANGLES_SCOPED,

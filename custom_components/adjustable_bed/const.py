@@ -663,12 +663,14 @@ BED_TYPE_SOFLIER: Final = "soflier"
 BED_TYPE_GARDAFLEX: Final = "gardaflex"
 BED_TYPE_HUGEL: Final = "hugel"
 BED_TYPE_LUFFABENZPRO3: Final = "luffabenzpro3"
+BED_TYPE_TEMPUR_CHINA: Final = "tempur_china"
 BED_TYPE_SMARTREST: Final = "smartrest"
 BED_TYPE_SHERWOOD: Final = "sherwood"
 CONF_SOFLIER_RECEIVER_CONFIRMED: Final = "soflier_receiver_confirmed"
 CONF_GARDAFLEX_CONFIRMED_ADDRESS: Final = "gardaflex_confirmed_address"
 CONF_HUGEL_CONFIRMED_ADDRESS: Final = "hugel_confirmed_address"
 CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS: Final = "luffabenzpro3_confirmed_address"
+CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS: Final = "tempur_china_confirmed_address"
 CONF_SMARTREST_CONFIRMED_ADDRESS: Final = "smartrest_confirmed_address"
 CONF_SHERWOOD_CONFIRMED_ADDRESS: Final = "sherwood_confirmed_address"
 BED_TYPE_DYNASTY_BASE_A: Final = "dynasty_base_a"
@@ -683,7 +685,8 @@ BED_TYPE_HILDING_ANDERS: Final = "hilding_anders"
 CONF_HILDING_ANDERS_RECEIVER_ADDRESS: Final = "hilding_anders_receiver_address"
 BED_TYPE_SWISSFLEX: Final = "swissflex"
 BED_TYPE_RUMMEL_REMOTE: Final = "rummel_remote"
-OKIN_GATEWAY_APP_TYPES: Final = (BED_TYPE_SWISSFLEX, BED_TYPE_RUMMEL_REMOTE)
+BED_TYPE_BICOFLEX: Final = "bicoflex"
+OKIN_GATEWAY_APP_TYPES: Final = (BED_TYPE_SWISSFLEX, BED_TYPE_RUMMEL_REMOTE, BED_TYPE_BICOFLEX)
 CONF_OKIN_GATEWAY_RECEIVER: Final = "okin_gateway_receiver"
 CONF_M_FIRM_900_RECEIVER: Final = "m_firm_900_receiver"
 CONF_RIZE_AVIADA_RECEIVER: Final = "rize_aviada_receiver"
@@ -1185,6 +1188,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_GARDAFLEX,
     BED_TYPE_HUGEL,
     BED_TYPE_LUFFABENZPRO3,
+    BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
@@ -3389,6 +3393,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_GARDAFLEX: (1, 100),
     BED_TYPE_HUGEL: (1, 300),
     BED_TYPE_LUFFABENZPRO3: (1, 100),
+    BED_TYPE_TEMPUR_CHINA: (1, 100),
     BED_TYPE_SHERWOOD: (1, 100),
     BED_TYPE_SMARTREST: (1, 100),
     BED_TYPE_MATTRESS1ST: (1, 100),

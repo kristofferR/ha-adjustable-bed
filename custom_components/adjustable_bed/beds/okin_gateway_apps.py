@@ -1,4 +1,4 @@
-"""The swissflex and rummel remote sessions on Okin's E5 gateway carrier."""
+"""Sessions for the owner-selected Okin gateway apps."""
 
 from __future__ import annotations
 
@@ -11,13 +11,18 @@ from typing import TYPE_CHECKING
 from bleak.exc import BleakError
 
 from ..card import memory_card
-from ..codec.okin_nframe import gateway_frame
+from ..codec import okin_nframe as codec
 from ..command_scheduler import (
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
+    note_write_not_counted,
 )
-from ..const import CONF_OKIN_GATEWAY_RECEIVER, DEVICE_INFO_READ_TIMEOUT
+from ..const import (
+    CONF_OKIN_GATEWAY_RECEIVER,
+    DEVICE_INFO_READ_TIMEOUT,
+    OKIN_SMART_REMOTE_CSS_SERVICE_UUID,
+)
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
 from ..profiles import okin_gateway_apps as profile
@@ -33,6 +38,7 @@ from .entity_specs import (
 if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
+    from bleak.backends.service import BleakGATTService, BleakGATTServiceCollection
 
     from ..coordinator import AdjustableBedCoordinator
     from .builder import BuildContext
@@ -46,29 +52,96 @@ _RECALL_MS = 1000
 
 
 @dataclass(frozen=True, slots=True)
-class Roles:
+class Channels:
     write: BleakGATTCharacteristic
     feedback: BleakGATTCharacteristic
     response: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Roles(Channels):
     information: tuple[BleakGATTCharacteristic, ...]
+    plain: bool = False
+    auxiliary: Channels | None = None
+    table: BleakGATTServiceCollection | None = None
+
+    def encode(self, mask: int) -> bytes:
+        return codec.frame(mask) if self.plain else codec.gateway_frame(mask)
 
 
-def select_roles(client: BleakClient, address: str) -> Roles:
+def _write_mode(tx: BleakGATTCharacteristic, rx: BleakGATTCharacteristic) -> bool:
+    modes = {"write", "write-without-response"}.intersection(tx.properties)
+    if (
+        tx.handle == rx.handle or len(modes) != 1
+        or {"notify", "indicate"}.intersection(rx.properties) != {"notify"}
+    ):
+        raise BedNotConnectedError(RECEIVER_ERROR)
+    return "write" in modes
+
+
+def _bicoflex_roles(table: BleakGATTServiceCollection) -> Roles:
+    """Select the documented roles within their exact services."""
+    def find_service(uuid: str) -> BleakGATTService | None:
+        services = [service for service in table if service.uuid.lower() == uuid]
+        if len(services) > 1:
+            raise BedNotConnectedError(RECEIVER_ERROR)
+        return services[0] if services else None
+
+    def role(
+        service: BleakGATTService, uuid: str, *, optional: bool = False,
+    ) -> BleakGATTCharacteristic | None:
+        matches = [char for char in service.characteristics if char.uuid.lower() == uuid]
+        if not matches and optional:
+            return None
+        if len(matches) != 1:
+            raise BedNotConnectedError(RECEIVER_ERROR)
+        char = matches[0]
+        if (
+            char.service_handle != service.handle or char.service_uuid.lower() != service.uuid.lower()
+            or table.get_characteristic(char.handle) is not char
+        ):
+            raise BedNotConnectedError(RECEIVER_ERROR)
+        return char
+
+    def channels(service: BleakGATTService, write_uuid: str, notify_uuid: str) -> Channels:
+        tx, rx = role(service, write_uuid), role(service, notify_uuid)
+        assert tx is not None and rx is not None
+        if sum(desc.uuid.lower() == profile.CCCD for desc in rx.descriptors) != 1:
+            raise BedNotConnectedError(RECEIVER_ERROR)
+        return Channels(tx, rx, _write_mode(tx, rx))
+
+    control = find_service(codec.SERVICE_UUID)
+    if control is None:
+        raise BedNotConnectedError(RECEIVER_ERROR)
+    main = channels(control, profile.WRITE_UUID, profile.FEEDBACK_UUID)
+    plain = role(control, codec.REVISION_SELECTOR_UUID, optional=True) is not None
+    auxiliary = None
+    if (service := find_service(OKIN_SMART_REMOTE_CSS_SERVICE_UUID)) is not None:
+        auxiliary = channels(service, codec.SETTINGS_WRITE_UUID, codec.SETTINGS_NOTIFY_UUID)
+    information = ()
+    if (service := find_service(profile.INFO_SERVICE)) is not None:
+        information = tuple(
+            char for uuid in profile.INFO_ROLES
+            if (char := role(service, uuid, optional=True)) is not None and "read" in char.properties
+        )
+    return Roles(main.write, main.feedback, main.response, information, plain, auxiliary, table)
+
+
+def select_roles(client: BleakClient, address: str, *, bicoflex: bool = False) -> Roles:
     """Find unique exact roles across the peer's discovered services."""
     if not client.is_connected or client.address.upper() != address.upper():
         raise BedNotConnectedError(RECEIVER_ERROR)
+    if bicoflex:
+        return _bicoflex_roles(client.services)
     chars = [char for service in client.services for char in service.characteristics]
     tx = [char for char in chars if char.uuid.lower() == profile.WRITE_UUID]
     rx = [char for char in chars if char.uuid.lower() == profile.FEEDBACK_UUID]
-    if len(tx) != 1 or len(rx) != 1 or tx[0].handle == rx[0].handle:
-        raise BedNotConnectedError(RECEIVER_ERROR)
-    modes = {"write", "write-without-response"}.intersection(tx[0].properties)
-    if len(modes) != 1 or {"notify", "indicate"}.intersection(rx[0].properties) != {"notify"}:
+    if len(tx) != 1 or len(rx) != 1:
         raise BedNotConnectedError(RECEIVER_ERROR)
     info = [char for char in chars if char.uuid.lower() in profile.INFO_ROLES]
     counts = Counter(char.uuid.lower() for char in info)
     return Roles(
-        tx[0], rx[0], "write" in modes,
+        tx[0], rx[0], _write_mode(tx[0], rx[0]),
         tuple(char for char in info if counts[char.uuid.lower()] == 1 and "read" in char.properties),
     )
 
@@ -83,6 +156,9 @@ class _Link:
     notification_token: object | None = None
     subscribed: bool = False
     pending_release: bool = False
+    memory_mask: int | None = None
+    feedback_status: int | None = None
+    auxiliary_range: int | None = None
 
 
 class _CommandEnded(Exception):
@@ -98,6 +174,7 @@ class OkinGatewayAppController(BedController):
     ) -> None:
         super().__init__(coordinator)
         self._app = app
+        self._bicoflex = app is profile.BICOFLEX
         self._layout = layout
         self._address = address
         self._link: _Link | None = None
@@ -123,6 +200,10 @@ class OkinGatewayAppController(BedController):
         return True
 
     @property
+    def startup_verifies_control_access(self) -> bool:
+        return not self._bicoflex
+
+    @property
     def supports_single_address_pairing(self) -> bool:
         return False
 
@@ -132,13 +213,22 @@ class OkinGatewayAppController(BedController):
 
     @property
     def supports_lights(self) -> bool:
-        return True
+        return not self._bicoflex
+
+    @property
+    def supports_light_toggle_control(self) -> bool:
+        return not self._bicoflex
 
     async def lights_toggle(self) -> None:
+        if self._bicoflex:
+            raise self.not_supported("Light toggle")
         await self._press_icon(20)
 
     async def _press_icon(self, key: int) -> None:
-        await self._hold(self._app.icon_keys[key], profile.REFRESH_MS, self._coordinator.cancel_command)
+        await self._press_key(self._app.icon_keys[key])
+
+    async def _press_key(self, mask: int) -> None:
+        await self._hold(mask, profile.REFRESH_MS, self._coordinator.cancel_command)
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -148,6 +238,9 @@ class OkinGatewayAppController(BedController):
         if (
             self._link is not link or self.client is not link.client
             or not link.client.is_connected or not link.is_current()
+            or (link.roles.table is not None and (
+                link.client.services is not link.roles.table or link.client.address.upper() != self._address
+            ))
         ):
             raise BedNotConnectedError()
 
@@ -163,8 +256,16 @@ class OkinGatewayAppController(BedController):
         client = session.client
         if client is None or session.address.upper() != self._address:
             raise BedNotConnectedError(RECEIVER_ERROR)
-        link = _Link(client, select_roles(client, self._address), session.is_current)
+        link = _Link(client, select_roles(client, self._address, bicoflex=self._bicoflex), session.is_current)
         self._link = link
+        if self._bicoflex:
+            await self.start_notify()
+        await self._read_information(link)
+        if not self._bicoflex:
+            await self.start_notify()
+        session.store_device_info(link.information.get("manufacturer"), link.information.get("model"))
+
+    async def _read_information(self, link: _Link) -> None:
         # The signed read queue starts with an initial read of its first item.
         info = link.roles.information
         async with self._ble_lock:
@@ -172,14 +273,12 @@ class OkinGatewayAppController(BedController):
                 self._check_link(link)
                 try:
                     async with asyncio.timeout(DEVICE_INFO_READ_TIMEOUT):
-                        payload = await client.read_gatt_char(char)
+                        payload = await link.client.read_gatt_char(char)
                 except (BleakError, TimeoutError):
                     continue
                 self._check_link(link)
                 role = profile.INFO_ROLES[char.uuid.lower()]
                 link.information[role] = bytes(payload).decode(errors="replace").strip("\x00")
-        await self.start_notify()
-        session.store_device_info(link.information.get("manufacturer"), link.information.get("model"))
 
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True
@@ -191,20 +290,31 @@ class OkinGatewayAppController(BedController):
 
         token = object()
 
-        def receive(sender: BleakGATTCharacteristic, payload: bytearray) -> None:
-            if link.notification_token is not token:
-                return
-            try:
-                self._check_link(link)
-            except BedNotConnectedError:
-                return
-            target = link.roles.feedback
-            if sender.handle != target.handle or sender.uuid.lower() != profile.FEEDBACK_UUID:
-                return
-            self.forward_raw_notification(target.uuid, bytes(payload))
-            if state := self._app.feedback.get(bytes(payload[2:7])):
-                role, appearance = state
-                link.icons[role] = appearance
+        def receiver(target: BleakGATTCharacteristic) -> Callable[[BleakGATTCharacteristic, bytearray], None]:
+            def receive(sender: BleakGATTCharacteristic, payload: bytearray) -> None:
+                if link.notification_token is not token:
+                    return
+                try:
+                    self._check_link(link)
+                except BedNotConnectedError:
+                    return
+                if sender.handle != target.handle or sender.uuid.lower() != target.uuid.lower():
+                    return
+                data = bytes(payload)
+                self.forward_raw_notification(target.uuid, data)
+                if target is not link.roles.feedback:
+                    if (value := codec.parse_bicoflex_range(data)) is not None:
+                        link.auxiliary_range = value
+                elif self._bicoflex:
+                    parsed = codec.parse_bicoflex_feedback(data, link.memory_mask or 0, plain=link.roles.plain)
+                    if parsed is not None:
+                        link.memory_mask, status = parsed
+                        if status is not None:
+                            link.feedback_status = status
+                elif state := self._app.feedback.get(data[2:7]):
+                    role, appearance = state
+                    link.icons[role] = appearance
+            return receive
 
         async with self._ble_lock:
             self._check_link(link)
@@ -212,14 +322,38 @@ class OkinGatewayAppController(BedController):
                 return
             link.notification_token = token
             try:
+                if (aux := link.roles.auxiliary) is not None:
+                    async with asyncio.timeout(_NOTIFY_TIMEOUT):
+                        await link.client.start_notify(aux.feedback, receiver(aux.feedback))
+                    self._check_link(link)
+                    await self._query_auxiliary(link, aux)
+                    self._check_link(link)
                 async with asyncio.timeout(_NOTIFY_TIMEOUT):
-                    await link.client.start_notify(link.roles.feedback, receive)
+                    await link.client.start_notify(link.roles.feedback, receiver(link.roles.feedback))
                 self._check_link(link)
             except BaseException:
-                link.notification_token = None
-                link.icons.clear()
+                self._clear_notifications(link)
                 raise
             link.subscribed = True
+
+    async def _query_auxiliary(self, link: _Link, aux: Channels) -> None:
+        """Send the ordinary Range query after subscribing on the same link."""
+        backend = native_bluez_backend(link.client)
+        async with asyncio.timeout(_WRITE_TIMEOUT):
+            if backend is None:
+                await link.client.write_gatt_char(aux.write, codec.SETTINGS_INIT, response=aux.response)
+            else:
+                await write_bluez_with_admission(
+                    link.client, backend, aux.write, codec.SETTINGS_INIT, response=aux.response,
+                    admit=lambda: self._check_link(link), on_submit=None, track_command_write=False,
+                )
+            note_write_not_counted()
+
+    @staticmethod
+    def _clear_notifications(link: _Link) -> None:
+        link.notification_token = None
+        link.icons.clear()
+        link.memory_mask = link.feedback_status = link.auxiliary_range = None
 
     async def stop_notify(self) -> None:
         link = self._link
@@ -229,11 +363,13 @@ class OkinGatewayAppController(BedController):
             self._check_link(link)
             if not link.subscribed:
                 return
-            link.notification_token = None
+            self._clear_notifications(link)
             link.subscribed = False
-            link.icons.clear()
             async with asyncio.timeout(_NOTIFY_TIMEOUT):
                 await link.client.stop_notify(link.roles.feedback)
+                if (aux := link.roles.auxiliary) is not None:
+                    self._check_link(link)
+                    await link.client.stop_notify(aux.feedback)
 
     def on_disconnect(self) -> None:
         self._link = None
@@ -245,10 +381,22 @@ class OkinGatewayAppController(BedController):
         except BedNotConnectedError:
             return {}
         # Serial is read in the app's metadata sequence and omitted from exports.
-        return {
+        result: dict[str, object] = {
             "app_indicators": dict(link.icons),
             "device_information": {key: value for key, value in link.information.items() if key != "serial"},
         }
+        if self._bicoflex:
+            result["wire_mode"] = "P2" if link.roles.plain else "P1"
+            if link.memory_mask is not None:
+                result["app_indicators"] = {
+                    f"memory_{slot}": bool(link.memory_mask & mask)
+                    for slot, mask in enumerate(self._app.memory_keys, 1)
+                }
+            if link.feedback_status is not None:
+                result["feedback_status"] = link.feedback_status
+            if link.auxiliary_range is not None:
+                result["receiver_range_raw"] = link.auxiliary_range
+        return result
 
     async def _write(
         self, link: _Link, mask: int, cancel: asyncio.Event, *,
@@ -297,7 +445,7 @@ class OkinGatewayAppController(BedController):
             )
 
         await self._write_gatt_with_retry(
-            profile.WRITE_UUID, gateway_frame(mask), cancel_event=cancel,
+            profile.WRITE_UUID, link.roles.encode(mask), cancel_event=cancel,
             characteristic=link.roles.write, expected_client=link.client, response=link.roles.response,
             on_submit=submit if backend is None else None,
             write_operation=guarded_write if backend is not None else None,
@@ -404,11 +552,12 @@ class OkinGatewayAppController(BedController):
         repeat_delay_ms: int = profile.REFRESH_MS, cancel_event: asyncio.Event | None = None,
     ) -> None:
         """Allow only the active layout's movement and recall words."""
-        if command == gateway_frame(0):
+        encode = self._live().roles.encode
+        if command == encode(0):
             await self.stop_all()
             return
         for control, mask in self._controls.items():
-            if command == gateway_frame(mask):
+            if command == encode(mask):
                 duration_ms = repeat_count * profile.REFRESH_MS
                 self.validate_hold_control(control, duration_ms)
                 await self._hold(mask, duration_ms, cancel_event or self._coordinator.cancel_command)
@@ -456,7 +605,7 @@ class OkinGatewayAppController(BedController):
 
     @property
     def supports_memory_programming(self) -> bool:
-        return True
+        return not self._bicoflex
 
     @property
     def memory_programming_requires_confirmation(self) -> bool:
@@ -478,6 +627,8 @@ class OkinGatewayAppController(BedController):
         raise invalid("button_confirmation_required")
 
     async def program_memory_confirmed(self, memory_num: int) -> None:
+        if self._bicoflex:
+            raise self.not_supported("Program memory slot")
         mask = self._memory_number(memory_num)
         link = self._live()
         if link.pending_release:
@@ -511,6 +662,20 @@ class OkinGatewayAppController(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        if self._bicoflex:
+            return (
+                ControllerButtonSpec(
+                    key="memory_save_key", name="Memory save key",
+                    press_fn=lambda c: require_controller(c, OkinGatewayAppController)._press_key(profile.BICOFLEX_SAVE),
+                    translation_key="memory_save_key", requires_confirmation=True, enforce_confirmation=True,
+                    cancel_movement=False, scheduler_resource="configuration", combine_sides=False,
+                ),
+                ControllerButtonSpec(
+                    key="pocket_light", name="Pocket light",
+                    press_fn=lambda c: require_controller(c, OkinGatewayAppController)._press_key(profile.BICOFLEX_POCKET_LIGHT),
+                    translation_key="pocket_light", cancel_movement=False, combine_sides=False,
+                ),
+            )
         memory_saves = tuple(
             ControllerButtonSpec(
                 key=f"program_memory_{slot}", name=f"Save memory {slot}",
@@ -537,7 +702,7 @@ class OkinGatewayAppController(BedController):
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
-        return frozenset(range(1, self.memory_slot_count + 1))
+        return frozenset(range(1, self.memory_slot_count + 1)) if self.supports_memory_programming else frozenset()
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -549,7 +714,10 @@ class OkinGatewayAppController(BedController):
                 close_fn=lambda c: require_controller(c, OkinGatewayAppController)._tap(down),
                 stop_fn=lambda c: c.stop_all(),
                 timed_move_fn=lambda c, raising, ms: c.hold_control(up if raising else down, ms),
-                scheduler_resource="*", hold=ControllerMotorHoldSpec(up, down, stop_scope="side"),
+                scheduler_resource="*",
+                hold=ControllerMotorHoldSpec(
+                    up, down, stop_scope="side", press_hold_ms=None if self._bicoflex else _RECALL_MS,
+                ),
             )
         return tuple(spec(motor) for motor in (*self._layout.motors, "combined"))
 
