@@ -48,6 +48,7 @@ from .const import (
     BED_TYPE_COSYWORLD,
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -90,6 +91,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINX,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
@@ -299,6 +301,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_HASTENS: SideProfile(
         "Hästens remote", frozenset({CONF_HASTENS_RECEIVER_ADDRESS}), variant_owned=True
     ),
+    BED_TYPE_DAUPHIN: SideProfile("DAUPHIN SMART CONTROL", variant_owned=True),
     BED_TYPE_HILDING_ANDERS: SideProfile("HILDING ANDERS app"),
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "roewa": SideProfile("RÖWA Fernbedienung", variant_owned=True),
@@ -453,6 +456,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_MALOUF_APP: SideProfile("Malouf / Lucid app"),
     BED_TYPE_LEGGETT_LP_LEGACY: SideProfile("L&P legacy app"),
+    BED_TYPE_LP_COMFORT: SideProfile("LP Comfort"),
     BED_TYPE_LEGGETT_OKIN: SideProfile(
         "Leggett & Platt app", frozenset({CONF_LEGGETT_APP_PROFILE})
     ),

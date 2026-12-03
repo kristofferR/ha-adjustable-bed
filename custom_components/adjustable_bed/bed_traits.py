@@ -49,6 +49,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_JEROMES,
     BED_TYPE_CUSTOMATIC_REMEDY,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
@@ -111,6 +112,7 @@ from .const import (
     BED_TYPE_LINX,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
@@ -603,6 +605,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     # LP Comfort Connect needs its bond on every reconnect (#385, #709), so it
     # stays connected between commands and holds the link once a reconnect stalls.
     BED_TYPE_LEGGETT_GEN2: BedTraits(costly_reconnect=True),
+    BED_TYPE_LP_COMFORT: BedTraits(no_angle_feedback=True, connection_scoped_state=True),
     BED_TYPE_LEGGETT_LP_LEGACY: _NO_ANGLES,
     # The automatic route usually resolves to Gen2, so assume it until connected.
     BED_TYPE_LEGGETT_PLATT: BedTraits(costly_reconnect=True),
@@ -623,6 +626,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     )),
     BED_TYPE_HASTENS: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True,
+    ),
+    BED_TYPE_DAUPHIN: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,
     ),
     BED_TYPE_HILDING_ANDERS: replace(
