@@ -25,9 +25,8 @@ Unknown models remain unavailable for movement.
 | Presets | Ten app templates, with model and range checks |
 | Memory | Local app template save/reset; no on-bed memory programming |
 | Bed Settings | Supported motor locks and normal/fast movement |
-| Mattress | Five six-zone templates, ventilation and Fukatto |
+| Mattress | Five firmness templates, six manual firmness sliders, ventilation and Fukatto |
 | Sensors | Reported heart and respiration rates when an analyzer is present |
-| Manual mattress pressure | Not exposed, the user control bounds are unavailable |
 | Massage / Lights | No |
 
 ## Choosing a profile
@@ -107,7 +106,7 @@ prefixed `8F`; it is not needed by the supported controls.
 | 9 | 20 / 5 / 30 / 255 | `B4 05 16 14 05 1E FF 57` |
 | 10 | 0 / 0 / 255 / 3 | `B4 05 16 00 00 FF 03 5B` |
 
-| Mattress template | Head / shoulder / hip / thigh / calf / feet | Mode | Bytes, flags off |
+| Mattress template | Head / shoulder / lower back / hip / knee / heel | Mode | Bytes, flags off |
 |---|---|---|---|
 | 1 | 5 / 5 / 5 / 1 / 1 / 1 | 3 | `C2 04 55 15 11 03 94` |
 | 2 | 2 / 4 / 3 / 2 / 1 / 6 | 5 | `C2 04 42 23 61 05 C3` |
@@ -132,7 +131,7 @@ and failure code. `33` and `42` acknowledge settings, followed by readback.
 `22` carries a sequence, eight graph samples, patient-status byte, respiration
 and heart bytes. Respiration uses truncation of `raw * 0.2`; heart is unscaled.
 Both report unknown for 0 and 252–255, and repeated sequences do not republish.
-Uninterpreted bytes and pressure codes are diagnostic values, not controls.
+Uninterpreted bytes and firmness readings outside levels 1–10 stay in diagnostics.
 These are bed-reported values, not clinical measurements.
 
 ### Execution
@@ -180,11 +179,14 @@ whole template. Template 10 is offered only for FMC. Template save/reset changes
 Home Assistant's local copy and never writes bed memory.
 
 Mattress controls query current state first and preserve unrelated sound and
-Fukatto flags. Recalling a template disables ventilation, as in the app. Sound
-has no user setter. Manual/recommended hardness entry remains unavailable until
-its user range and recommendation inputs are known. Enable **Realtime sensor monitor** to query at the app's 100 ms interval while
-the connection is idle. Other state refreshes once per second. The raw graph
-samples are diagnostic; Home Assistant provides its own sensor history view.
+Fukatto flags. Each manual slider sets one zone from 1 (soft) to 10 (firm),
+preserving the other five zones. A manual change or template recall turns off
+ventilation, as in the app. The new value is confirmed by a fresh mattress
+reply. Personalized recommendations require records from the app and remain
+unavailable. Enable **Realtime sensor monitor** to query at the app's 100 ms
+interval while the connection is idle. Other state refreshes once per second.
+The raw graph samples stay in diagnostics. Home Assistant provides its own
+sensor history view.
 
 ### Notes
 
@@ -196,7 +198,8 @@ calibration command is defined here.
 
 ### Analysis provenance
 
-Based on Active Sleep 1.3.5 (11136), `com.paramount.bed`. Static coverage remains
-partial and physical behavior is unverified. Users can supply redacted logs
-after a beta/release to validate response ordering, signed units, capabilities,
-STOP and mattress flags.
+Based on Active Sleep 1.3.5 (11136), `com.paramount.bed`. The shipped manual
+mattress slider establishes the range and the app's manual command establishes
+the single-zone update. Static coverage remains partial and physical behavior
+is unverified. Users can supply redacted logs after a beta/release to validate
+response ordering, signed units, capabilities, STOP and mattress flags.
