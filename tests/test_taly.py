@@ -30,7 +30,11 @@ from custom_components.adjustable_bed.errors import BedGattAccessDeniedError, Be
 from custom_components.adjustable_bed.profiles import taly
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.setup_questions import setup_profile_for
-from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
+from custom_components.adjustable_bed.state_keys import (
+    MASSAGE_ACTIVE,
+    MASSAGE_TIMER_MINUTES,
+    UNDER_BED_LIGHTS_ON,
+)
 from tests.hold_lease_wire import virtual_clock
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -626,6 +630,40 @@ async def test_repeated_timer_selection_remains_on(
     assert frames(client) == [wire.bed_move(scope, opcode, argument)] * 2 + [
         wire.bed_move(scope, off_opcode, 0)
     ]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize(
+    ("choice", "newer_report", "running"),
+    [(0, False, False), (1, False, True), (0, True, True)],
+)
+async def test_massage_timer_updates_running_state(hass, taly_action_device, choice, newer_report, running):
+    client, scope, call = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    features = bytearray(RX["features"])
+    features[12] = int(choice == 0)
+    emit(client, features)
+    assert coordinator.controller_state.get(MASSAGE_ACTIVE) is (choice == 0)
+
+    timer_frame = wire.bed_move(scope, 0x1C, 0) if choice == 0 else wire.bed_move(scope, 0x16, 1)
+
+    async def reply(_uuid, data, **_kwargs):
+        if newer_report and data == timer_frame:
+            emit(client, features)
+
+    client.write_gatt_char.side_effect = reply
+    await call("taly_bed_comfort", "massage_timer", timer=choice)
+    assert coordinator.controller_state.get(MASSAGE_ACTIVE) is running
+    assert coordinator.controller_state.get(MASSAGE_TIMER_MINUTES) == choice * 10
+    emit(client, scope + bytes.fromhex("01001C14020007020000000000000000"))
+    assert coordinator.controller_state.get(MASSAGE_ACTIVE) is running
+
+    toggle = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{ADDRESS}_massage_all_toggle")
+    assert toggle is not None
+    with virtual_clock():
+        await hass.services.async_call("button", "press", {"entity_id": toggle}, blocking=True)
+    assert frames(client) == [timer_frame, wire.bed_move(scope, 0x1C, int(not running))]
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-W-B0112345"], indirect=True)

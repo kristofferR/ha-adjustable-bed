@@ -89,6 +89,7 @@ class BedState:
     features_received: bool = False
     massage: bool = False
     massage_running: bool = False
+    massage_power_reports: int = 0
     light_memory: tuple[int, int] | None = None
     massage_memory: tuple[int, ...] | None = None
     observer: bool = False
@@ -98,6 +99,7 @@ class BedState:
     light_level_reports: int = 0
     light_timer: int | None = None
     massage_timer: int | None = None
+    massage_timer_reports: int = 0
 
 
 TEMPERATURE = StateKey[float | None]("taly_water_temperature")
@@ -489,6 +491,7 @@ class TalyController(TalyTransport):
             state.light_on = data[11] == 1
             state.light_power_reports += 1
             state.massage_running = data[12] == 1
+            state.massage_power_reports += 1
             self.forward_controller_state_updates(
                 sided(BED_LOCK, target.side or None)({0x0A: False, 0x0C: True}.get(data[13]))
             )
@@ -514,12 +517,11 @@ class TalyController(TalyTransport):
                     state.light_level_reports += 1
                 if argument == 0 and opcode in range(0x19, 0x1C):
                     state.light_timer = opcode - 0x18
-                if argument == 0 and opcode in range(0x16, 0x19):
-                    state.massage_timer = opcode - 0x15
-                    state.massage_running = True
-                if (argument, opcode) == (0, 0x1C):
-                    state.massage_timer = 0
-                    state.massage_running = False
+                if argument == 0 and opcode in (0x16, 0x17, 0x18, 0x1C):
+                    state.massage_timer = 0 if opcode == 0x1C else opcode - 0x15
+                    state.massage_running = state.massage_timer != 0
+                    state.massage_power_reports += 1
+                    state.massage_timer_reports += 1
                 if opcode == 0x0C and argument in (0x0A, 0x0C) and not target.side:
                     self.forward_controller_state_updates(BED_LOCK(argument == 0x0C))
 
@@ -907,22 +909,48 @@ class TalyController(TalyTransport):
     async def bed_timer(self, choice: int, *, massage: bool = False, side: str = "") -> None:
         target = self.target(Family.BED, side)
         async with self.transaction() as link:
-            off = choice == 0
             if massage:
-                state = await self._require_live_massage(link, target)
-                opcode, argument = (0x1C, 0) if off else (0x15 + choice, 1)
-                updates = (MASSAGE_TIMER_MINUTES(0 if off else MASSAGE_TIMERS[choice]),)
-            else:
-                state = self._bed.setdefault(target.scope, BedState())
-                opcode, argument = (0x4B, 0) if off else (0x18 + choice, 0)
-                updates = (LIGHT_TIMER_OPTION("Off" if off else LIGHT_TIMERS[choice]),)
+                await self._write_massage_timer(link, target, choice)
+                return
+            state = self._bed.setdefault(target.scope, BedState())
+            opcode = 0x4B if choice == 0 else 0x18 + choice
+            updates = (LIGHT_TIMER_OPTION(LIGHT_TIMERS[choice]),)
             with self.sent_state(*updates) if not side else self.sent_state():
-                await self.send_target(link, target, wire.bed_move(target.scope, opcode, argument))
+                await self.send_target(link, target, wire.bed_move(target.scope, opcode))
             if not self._coordinator.cancel_command.is_set():
-                if massage:
-                    state.massage_timer = 0 if off else choice
-                else:
-                    state.light_timer = 0 if off else choice
+                state.light_timer = choice
+
+    async def _write_massage_timer(self, link: Link, target: Target, choice: int) -> None:
+        state = await self._require_live_massage(link, target)
+        running = choice != 0
+        opcode = 0x15 + choice if running else 0x1C
+        cancel = self._coordinator.cancel_command
+        power_reports, timer_reports = state.massage_power_reports, state.massage_timer_reports
+        power_applied = timer_applied = False
+        power_updates = () if target.side else (MASSAGE_ACTIVE(running),)
+        timer_updates = () if target.side else (MASSAGE_TIMER_MINUTES(MASSAGE_TIMERS[choice]),)
+
+        def record_admission() -> None:
+            nonlocal power_reports, timer_reports
+            power_reports, timer_reports = state.massage_power_reports, state.massage_timer_reports
+
+        with (
+            self.sent_state(*power_updates, is_current=lambda: power_applied),
+            self.sent_state(*timer_updates, is_current=lambda: timer_applied),
+        ):
+            await self.send_target(
+                link, target, wire.bed_move(target.scope, opcode, int(running)),
+                on_admit=record_admission,
+            )
+            self.live(link)
+            self.check_target(target)
+            if not cancel.is_set():
+                if state.massage_power_reports == power_reports:
+                    state.massage_running = running
+                    power_applied = True
+                if state.massage_timer_reports == timer_reports:
+                    state.massage_timer = choice
+                    timer_applied = True
 
     @property
     def supports_massage(self) -> bool:
