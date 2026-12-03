@@ -140,6 +140,7 @@ from .errors import (
 )
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
+from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
@@ -762,6 +763,9 @@ class CoordinatorConnectionMixin:
         client = self._client
         if client is None or not client.is_connected:
             raise ConnectionError("Bluetooth disconnected before service verification")
+        axisdrive = is_axisdrive(self.entry.data)
+        if axisdrive and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("axisdrive_gatt")
         connection_class = BleakClient
         if power_bob_route is not None:
             power_bob_route.require_connected(self.hass, client)
@@ -788,7 +792,7 @@ class CoordinatorConnectionMixin:
                 source=self._preferred_adapter if self._preferred_adapter != ADAPTER_AUTO else None,
             )
         source = client_source(client)
-        check_cache_features = self._is_dr_oz_profile() or self._bed_type in (
+        check_cache_features = axisdrive or self._is_dr_oz_profile() or self._bed_type in (
             BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
             BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
         )
@@ -863,6 +867,8 @@ class CoordinatorConnectionMixin:
             raise ConnectionError("Bluetooth proxy changed during service verification")
         if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and refreshed.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("ortho_titan_10_address")
+        if axisdrive and refreshed.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("axisdrive_gatt")
         if power_bob_route is not None:
             power_bob_route.require_connected(self.hass, refreshed)
 
@@ -1446,7 +1452,8 @@ class CoordinatorConnectionMixin:
                     # Atlas, Comfort Bed and Harlequin validate roles on the live table.
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
                     dr_oz = self._is_dr_oz_profile()
-                    disable_cache = receiver is not None or bed_requires_pairing or dr_oz or self._bed_type in (
+                    axisdrive = is_axisdrive(self.entry.data)
+                    disable_cache = receiver is not None or bed_requires_pairing or dr_oz or axisdrive or self._bed_type in (
                         "topcare",
                         BED_TYPE_ADJUSTABLE_BED_A136,
                         BED_TYPE_AMINACH_CONTROL,
@@ -1614,7 +1621,7 @@ class CoordinatorConnectionMixin:
                                 await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
-                        elif dr_oz or self._bed_type in (
+                        elif dr_oz or axisdrive or self._bed_type in (
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,

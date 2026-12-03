@@ -760,6 +760,8 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         return replace(traits, owns_device_info_reads=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "jerome2":
         return replace(traits, single_address_native_both=False)
+    if resolved == BED_TYPE_RICHMAT_CLASSIC_APPS and protocol_variant == "axisdrive":
+        return replace(traits, session_bound_stop=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "tss_remote":
         from .profiles.tss_remote import CONNECTION_TIMEOUT_S
 

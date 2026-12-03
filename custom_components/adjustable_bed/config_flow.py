@@ -494,6 +494,7 @@ from .profile_migration import (
     async_control_changes,
     reconfigure_family,
 )
+from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.langjue import ALYA_VARIANT as LANGJUE_ALYA_VARIANT
@@ -3024,6 +3025,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     def _migration_endpoint_check(self, client: BleakClient, data: dict[str, Any]) -> None:
         """Run the staged route's family check on the candidate link."""
         self._migration_preview = {}
+        if is_axisdrive(data):
+            from .beds.richmat_classic.axisdrive import select_axisdrive
+
+            select_axisdrive(
+                client, address=data[CONF_ADDRESS],
+                third_service=data.get(CONF_RICHMAT_CLASSIC_THIRD_SERVICE) is True,
+            )
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_MLILY_CLASSIC:
             from .beds.mlily_classic.transport import select_link
 
@@ -3105,6 +3114,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
     async def _async_import_endpoint_check(self, data: Mapping[str, Any]) -> None:
         """Import what the staged route's family check reads, off the event loop."""
+        if is_axisdrive(data):
+            await async_import_modules(self.hass, "beds.richmat_classic.axisdrive")
+            return
         if data.get(CONF_BED_TYPE) == BED_TYPE_MLILY_CLASSIC:
             await async_import_modules(self.hass, "beds.mlily_classic.transport")
             return
@@ -3149,6 +3161,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_BEYOSA, BED_TYPE_MLILY_CLASSIC, *OKIN_LEGACY_REMOTE_BED_TYPES,
             )
             and not _is_dr_oz(self._pending_entry)
+            and not is_axisdrive(self._pending_entry)
         ):
             return None
         data = self._pending_entry
@@ -7611,7 +7624,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_LATTOFLEX else {}
             ),
             migration_check=self._migration_probe_check(),
-            require_fresh_gatt=_is_dr_oz(self._pending_entry),
+            require_fresh_gatt=_is_dr_oz(self._pending_entry) or is_axisdrive(self._pending_entry),
             **(
                 {"a136_selection": self._pending_entry}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136 else {}
