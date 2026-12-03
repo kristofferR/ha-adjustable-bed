@@ -33,6 +33,8 @@ class Tracker:
     allow_hashes: bool = True
 
 
+# Record tables grow with every accepted unit. A body limit stays under GitHub's
+# 262,144-character cap on an issue body.
 TRACKERS: dict[int, Tracker] = {
     436: Tracker(
         sections=(
@@ -52,24 +54,24 @@ TRACKERS: dict[int, Tracker] = {
             ("Operational audit method", 34000),
             ("Mandatory implementation convergence", 4500),
             ("Early analyses and tracker updates", 2000),
-            ("Accepted evidence records", 110000),
-            ("Accepted batch ledger", 30000),
+            ("Accepted evidence records", 180000),
+            ("Accepted batch ledger", 60000),
             ("History", 800),
         ),
-        max_bytes=180000,
+        max_bytes=250000,
     ),
     447: Tracker(
         sections=(
             ("Purpose", 1000),
             ("Acceptance and exclusion rules", 4000),
-            ("Early-analysis intake", 12000),
-            ("Accepted exclusions", 17000),
-            ("Accepted evidence records", 60000),
+            ("Early-analysis intake", 40000),
+            ("Accepted exclusions", 60000),
+            ("Accepted evidence records", 150000),
             ("Routing", 2000),
             ("Exit gate", 800),
             ("History", 800),
         ),
-        max_bytes=98000,
+        max_bytes=250000,
     ),
 }
 
