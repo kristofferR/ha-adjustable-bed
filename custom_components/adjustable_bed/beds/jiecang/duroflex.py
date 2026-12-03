@@ -1,14 +1,17 @@
-"""Duroflex Wave Standard on an isolated Jiecang G1 or G3 receiver."""
+"""Duroflex Wave controls on an isolated Jiecang G1 or G3 receiver."""
 
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field, replace
+from contextlib import ExitStack
+from dataclasses import asdict, dataclass, field, replace
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
+from homeassistant.util import dt as dt_util
 
+from ...alarm import AlarmCapability, AlarmRequest
 from ...card import memory_card
 from ...codec import jiecang as codec
 from ...command_scheduler import (
@@ -20,15 +23,18 @@ from ...command_scheduler import (
     note_frame_written,
     note_write_not_counted,
 )
+from ...const import CONF_HAS_LIGHT, CONF_HAS_MASSAGE
 from ...errors import BedNotConnectedError, invalid
 from ...profiles.jiecang import (
     DUROFLEX_NAME_NOTIFY_MS,
     DUROFLEX_STANDARD,
     DUROFLEX_WAVE,
+    Layout,
     Tap,
     memory_command,
     motion_command,
 )
+from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from ..cancellation import cancellable, settled
 from ..entity_specs import ControllerButtonSpec
 from .controller import JiecangProfileController
@@ -38,6 +44,7 @@ if TYPE_CHECKING:
 
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
+    from bleak.backends.service import BleakGATTServiceCollection
 
     from ...command_scheduler import CommandContext
     from ...coordinator import AdjustableBedCoordinator
@@ -50,6 +57,8 @@ _GATT_TIMEOUT = 2.0
 _STARTUP_TIMEOUT = 4.0
 _WRITE_PROPERTIES = {"write", "write-without-response"}
 _NOTIFY_PROPERTIES = {"notify", "indicate"}
+_WAKE_ACTIONS: Final[tuple[codec.Wake, ...]] = ("flat", "zero_g", "anti_snore", "memory_1", "memory_2")
+_MASSAGE_ZONES: Final[dict[str, codec.MassageZone]] = {"head": "back", "foot": "legs", "right": "right"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,7 +70,7 @@ class Receiver:
 
 def select_receiver(client: BleakClient, address: str, variant: str | None) -> Receiver:
     """Qualify the selected address's exact, unambiguous service-scoped roles."""
-    if variant != DUROFLEX_STANDARD:
+    if variant not in DUROFLEX_WAVE.layouts:
         raise BedNotConnectedError("duroflex_layout")
     if not client.is_connected:
         raise BedNotConnectedError()
@@ -109,6 +118,7 @@ def select_receiver(client: BleakClient, address: str, variant: str | None) -> R
 @dataclass(slots=True)
 class _Session:
     client: BleakClient
+    services: BleakGATTServiceCollection
     generation: int
     receiver: Receiver
     layout_seen: asyncio.Event = field(default_factory=asyncio.Event)
@@ -116,15 +126,29 @@ class _Session:
     name_requested: bool = False
     bootstrap_started: bool = False
     admitted: bool = False
+    light: bool | None = None
+    massage_reports: dict[str, int] = field(default_factory=dict)
+    alarm_visible: bool = False
+    alarm: codec.AlarmState | None = None
+    clock_requested: bool = False
 
 
 class DuroflexWaveController(JiecangProfileController):
     """Admit commands only after this connection's data channel reports layout."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
-        super().__init__(coordinator, DUROFLEX_WAVE, DUROFLEX_STANDARD)
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, layout: Layout = DUROFLEX_STANDARD, *,
+        has_light: bool = False, has_massage: bool = False,
+    ) -> None:
+        super().__init__(coordinator, DUROFLEX_WAVE, layout)
+        self._layout = layout
+        self._split = layout in {"standard_3_split_upper", "split_series"}
+        self._has_light = has_light
+        self._has_massage = has_massage
+        self._alarm_seen = False
+        self._clock_seen = False
         self._session: _Session | None = None
-        self._standard_verified = False
+        self._layout_verified = False
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -139,6 +163,7 @@ class DuroflexWaveController(JiecangProfileController):
             self._session is session
             and self.client is session.client
             and session.client.is_connected
+            and session.client.services is session.services
             and self._coordinator.connection_generation == session.generation
         )
 
@@ -155,22 +180,58 @@ class DuroflexWaveController(JiecangProfileController):
             client = self.client
             if client is None:
                 raise BedNotConnectedError()
-            receiver = select_receiver(client, self._coordinator.address, DUROFLEX_STANDARD)
-            session = self._session = _Session(client, self._coordinator.connection_generation, receiver)
+            receiver = select_receiver(client, self._coordinator.address, self._layout)
+            session = self._session = _Session(
+                client, client.services, self._coordinator.connection_generation, receiver,
+            )
             self._write_uuid = receiver.write.uuid
 
             def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
                 if sender is receiver.data and self._current(session):
                     payload = bytes(data)
                     self.forward_raw_notification(sender.uuid, payload)
-                    report = codec.parse_notification(payload, massage_levels=())
-                    if report is not None and report.reapply_layout:
-                        session.layout_seen.set()
+                    self._receive(session, payload)
 
             await self._subscribe(session, receiver.data, receive, timeout=_GATT_TIMEOUT)
             if not self._current(session):
                 raise BedNotConnectedError()
             session.subscribed = True
+
+    def _receive(self, session: _Session, data: bytes) -> None:
+        report = codec.parse_notification(data, massage_levels=self.profile.massage_levels)
+        if report is None:
+            return
+        if report.reapply_layout:
+            session.layout_seen.set()
+        if report.clock_requested:
+            self._clock_seen = session.clock_requested = True
+            if session.admitted:
+                self._coordinator.hass.async_create_task(self._answer_clock(session))
+        if report.alarm_visible:
+            self._alarm_seen = session.alarm_visible = True
+        if report.alarm is not None:
+            session.alarm = report.alarm
+        if self._has_light and report.legacy_light is not None:
+            session.light = report.legacy_light
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(session.light))
+        if self._has_massage:
+            values = (("head", report.massage_back), ("right" if self._split else "foot", report.massage_legs))
+            for zone, value in values:
+                if value is not None:
+                    session.massage_reports[zone] = session.massage_reports.get(zone, 0) + 1
+                    self.forward_controller_state_updates(
+                        massage_intensity(zone)(self.profile.massage_levels.index(value))
+                    )
+
+    async def _answer_clock(self, session: _Session) -> None:
+        async def send(controller: BedController) -> None:
+            if controller is self and self._current(session):
+                await self.sync_clock()
+
+        await self._coordinator.async_execute_controller_command(
+            send, cancel_running=False, read_positions_after_operation=False,
+            admit_if=lambda: self._current(session),
+        )
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         await session.async_start_notify()
@@ -204,6 +265,10 @@ class DuroflexWaveController(JiecangProfileController):
                     await self._subscribe_name(session, name, cancel)
                 if not session.layout_seen.is_set():
                     await self._wait_for_layout(session, cancel)
+                if session.clock_requested and not await self._write(
+                    session, codec.clock(dt_util.now()), cancel, command_frame=False,
+                ):
+                    raise BedNotConnectedError("duroflex_layout_report")
         except TimeoutError as error:
             raise BedNotConnectedError("duroflex_layout_report") from error
         if cancel.is_set() or not self._current(session) or not session.layout_seen.is_set():
@@ -211,7 +276,7 @@ class DuroflexWaveController(JiecangProfileController):
         session.admitted = True
         # HA can retain this controller for capability checks after disconnect.
         # Every command still needs a live, separately admitted session.
-        self._standard_verified = True
+        self._layout_verified = True
 
     @staticmethod
     async def _wait_for_layout(session: _Session, cancel: asyncio.Event) -> None:
@@ -387,13 +452,13 @@ class DuroflexWaveController(JiecangProfileController):
     async def _move_axis(
         self, axis: codec.Axis, up: bool, *, duration_ms: int | None = None,
     ) -> None:
-        if axis not in self.profile.layouts[DUROFLEX_STANDARD]:
+        if axis not in self.profile.layouts[self._layout]:
             raise invalid("duroflex_layout")
         session = self._live()
         loop = asyncio.get_running_loop()
         hold = self.profile.hold
         (release_delay, release) = hold.releases[0]
-        frame = motion_command(self.profile, DUROFLEX_STANDARD, axis, up)
+        frame = motion_command(self.profile, self._layout, axis, up)
         context = current_command_context()
         cancel = self._coordinator.cancel_command
         leased = self.leased_hold_refreshes(hold.repeat_ms)
@@ -456,10 +521,10 @@ class DuroflexWaveController(JiecangProfileController):
             )
 
     async def move_head_up(self) -> None:
-        await self.move_back_up()
+        await self._move_axis("head" if "head" in self.profile.layouts[self._layout] else "back", True)
 
     async def move_head_down(self) -> None:
-        await self.move_back_down()
+        await self._move_axis("head" if "head" in self.profile.layouts[self._layout] else "back", False)
 
     async def _tap(self, command: bytes, tap: Tap) -> None:
         session = self._live()
@@ -483,21 +548,25 @@ class DuroflexWaveController(JiecangProfileController):
 
     @property
     def controller_entity_discovery_complete(self) -> bool:
-        return self._standard_verified
+        return self._layout_verified
 
     @property
     def supports_motor_control(self) -> bool:
-        return self._standard_verified
+        return self._layout_verified
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        if not self._standard_verified:
+        if not self._layout_verified:
             return ()
+        labels = {"head": "neck"}
+        if self._split:
+            labels["back"] = "back_left"
         return tuple(
             replace(spec, stop_scope="side", scheduler_resource="motor:*",
-                    timed_move_fn=partial(self._timed_motor, axis))
+                    timed_move_fn=partial(self._timed_motor, axis),
+                    translation_key=labels.get(axis, spec.translation_key))
             for axis, spec in zip(
-                self.profile.layouts[DUROFLEX_STANDARD], super().motor_control_specs, strict=True,
+                self.profile.layouts[self._layout], super().motor_control_specs, strict=True,
             )
         )
 
@@ -509,27 +578,27 @@ class DuroflexWaveController(JiecangProfileController):
 
     @property
     def supports_preset_flat(self) -> bool:
-        return self._standard_verified
+        return self._layout_verified
 
     @property
     def supports_preset_zero_g(self) -> bool:
-        return self._standard_verified
+        return self._layout_verified
 
     @property
     def supports_preset_anti_snore(self) -> bool:
-        return self._standard_verified
+        return self._layout_verified
 
     @property
     def supports_memory_presets(self) -> bool:
-        return self._standard_verified
+        return self._layout_verified
 
     @property
     def supports_memory_programming(self) -> bool:
-        return self._standard_verified
+        return self._layout_verified
 
     @property
     def memory_slot_count(self) -> int:
-        return self.profile.memory_slots if self._standard_verified else 0
+        return self.profile.memory_slots if self._layout_verified else 0
 
     @property
     def memory_programming_requires_confirmation(self) -> bool:
@@ -553,7 +622,7 @@ class DuroflexWaveController(JiecangProfileController):
         return frozenset({1, 2})
 
     def controller_button_available(self, key: str) -> bool:
-        return self._standard_verified
+        return self._layout_verified
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -571,10 +640,142 @@ class DuroflexWaveController(JiecangProfileController):
                 card=memory_card(slot, save=True),
             )
 
-        return (save(1), save(2)) if self._standard_verified else ()
+        return (save(1), save(2)) if self._layout_verified else ()
+
+    @property
+    def supports_lights(self) -> bool:
+        return self._layout_verified and self._has_light
+
+    @property
+    def supports_light_toggle_control(self) -> bool:
+        return self.supports_lights
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        return self.supports_lights
+
+    @property
+    def publishes_rgb_light_state(self) -> bool:
+        return True
+
+    async def lights_toggle(self) -> None:
+        if not self.supports_lights:
+            raise self.not_supported("under-bed light")
+        session = self._live()
+        target = None if session.light is None else not session.light
+        # On/off needs a fresh report before another relative write.
+        session.light = None
+        with self.sent_state(
+            UNDER_BED_LIGHTS_ON(target),
+            is_current=lambda: self._current(session) and session.light is None,
+        ):
+            await self._tap(codec.light_toggle(), self.profile.recall)
+
+    async def _set_light(self, enabled: bool) -> None:
+        light = self._live().light
+        if light is None:
+            raise self.not_supported("light on/off without receiver state")
+        if light != enabled:
+            await self.lights_toggle()
+
+    async def lights_on(self) -> None:
+        await self._set_light(True)
+
+    async def lights_off(self) -> None:
+        await self._set_light(False)
+
+    @property
+    def supports_massage(self) -> bool:
+        return self._layout_verified and self._has_massage
+
+    @property
+    def supports_massage_intensity_control(self) -> bool:
+        return self.supports_massage
+
+    supports_massage_off_control = supports_massage_mode_step_control = supports_massage_intensity_control
+
+    @property
+    def massage_intensity_max(self) -> int:
+        return len(self.profile.massage_levels) - 1
+
+    @property
+    def massage_intensity_zones(self) -> list[str]:
+        return ["head", "right" if self._split else "foot"]
+
+    async def set_massage_intensity(self, zone: str, level: int) -> None:
+        if not self.supports_massage or zone not in self.massage_intensity_zones:
+            raise self.not_supported("massage zone")
+        if not 0 <= level <= self.massage_intensity_max:
+            raise self.not_supported("massage level")
+        frame = codec.massage(_MASSAGE_ZONES[zone], self.profile.massage_levels[level])
+        await self._write_massage_levels(frame, {zone: level})
+
+    async def _write_massage_levels(self, frame: bytes, levels: dict[str, int]) -> None:
+        session = self._live()
+        with ExitStack() as updates:
+            for zone, level in levels.items():
+                reports = session.massage_reports.get(zone, 0)
+                updates.enter_context(self.sent_state(
+                    massage_intensity(zone)(level),
+                    is_current=lambda zone=zone, reports=reports: (
+                        self._current(session) and session.massage_reports.get(zone, 0) == reports
+                    ),
+                ))
+            await self.write_command(frame)
+
+    async def massage_mode_step(self) -> None:
+        if not self.supports_massage:
+            raise self.not_supported("massage")
+        await self.write_command(codec.massage_mode())
+
+    async def massage_off(self) -> None:
+        if not self.supports_massage:
+            raise self.not_supported("massage")
+        await self._write_massage_levels(
+            codec.massage_stop(), dict.fromkeys(self.massage_intensity_zones, 0),
+        )
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return self._clock_seen
+
+    async def sync_clock(self) -> None:
+        if not self._live().clock_requested:
+            raise self.not_supported("clock")
+        await self.write_command(codec.clock(dt_util.now()))
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        if not self._alarm_seen:
+            return None
+        return AlarmCapability(
+            wake_actions=_WAKE_ACTIONS, weekdays=True,
+            massage_levels=3 if self.supports_massage else 0,
+        )
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        if not self._live().alarm_visible:
+            raise self.not_supported("wake alarm")
+        wake = next((action for action in _WAKE_ACTIONS if action == alarm.wake_action), None)
+        if wake is None:
+            raise self.not_supported("wake action")
+        await self.write_command(codec.alarm(
+            alarm.enabled, tuple(day in alarm.weekdays for day in range(7)), alarm.hour, alarm.minute,
+            wake, alarm.head_massage_level, alarm.foot_massage_level,
+        ))
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        alarm = self._session.alarm if self._session is not None else None
+        return {"alarm": asdict(alarm)} if alarm is not None else {}
 
 
 async def build_controller(ctx: BuildContext) -> BedController:
-    if ctx.variant != DUROFLEX_STANDARD:
+    layout = next((layout for layout in DUROFLEX_WAVE.layouts if layout == ctx.variant), None)
+    if layout is None:
         raise BedNotConnectedError("duroflex_layout")
-    return DuroflexWaveController(ctx.coordinator)
+    return DuroflexWaveController(
+        ctx.coordinator, layout,
+        has_light=ctx.data.get(CONF_HAS_LIGHT) is True,
+        has_massage=ctx.data.get(CONF_HAS_MASSAGE) is True,
+    )

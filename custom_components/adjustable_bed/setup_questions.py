@@ -327,6 +327,7 @@ from .const import (
     KEESON_VARIANT_INNOVA,
     KEESON_VARIANT_MAXCOIL_UNA,
     KEESON_VARIANT_OKIN_COMFORT_BED,
+    KEESON_VARIANT_SIALIY,
     LOGICDATA_APP_FAMILIES,
     LOGICDATA_APP_LAYOUTS,
     LOGICDATA_APP_PROFILES,
@@ -3833,6 +3834,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: True,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
     ),
+    f"{BED_TYPE_KEESON}:{KEESON_VARIANT_SIALIY}": _asking(
+        f"{BED_TYPE_KEESON}:{KEESON_VARIANT_SIALIY}",
+        owns={CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_DELAY_MS: 100},
+        questions=(Question(CONF_MOTOR_COUNT, _APP_SCREENS, 2),),
+    ),
     # The app's screen sets the motor count.
     **{
         f"{BED_TYPE_KEESON}:{variant}": _asking(
@@ -5137,13 +5144,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_DUROFLEX_WAVE: SetupProfile(
         owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: False,
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
-        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_DUROFLEX_WAVE), lambda _data: REQUIRED),),
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_DUROFLEX_WAVE), lambda _data: REQUIRED),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question(CONF_HAS_LIGHT, default=False),
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: jiecang_profiles.DUROFLEX_LAYOUT_COUNTS.get(
+                data.get(CONF_PROTOCOL_VARIANT), 2
+            ),
+        },
     ),
     BED_TYPE_DREAMOTION_SMART: SetupProfile(
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: False,
