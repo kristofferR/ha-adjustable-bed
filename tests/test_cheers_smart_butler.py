@@ -12,7 +12,7 @@ import pytest
 from aioesphomeapi import BluetoothProxyFeature
 from bleak_esphome.backend.client import ESPHomeClient
 from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
-from homeassistant.const import CONF_ADDRESS
+from homeassistant.const import CONF_ADDRESS, STATE_ON, STATE_UNKNOWN
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -23,6 +23,7 @@ from custom_components.adjustable_bed.beds.cheers_smart_butler.transport import 
 from custom_components.adjustable_bed.codec import ascii_io, relax_motion
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedOnOffLight
 from custom_components.adjustable_bed.profiles import cheers_smart_butler as app
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from tests.conftest import TEST_ADDRESS
@@ -622,6 +623,41 @@ async def test_registered_global_massage_stop_is_independent_of_rhythm(
             )
         frozen = VECTORS["global_massage_stop"][product]
         assert wire(client) == [QUERY, "0201010000000000", "03" + frozen[2:]]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_registered_light_starts_unknown_and_reports_commanded_state_as_assumed(
+    hass, enable_custom_integrations, mock_bleak_client, mock_coordinator_connected, monkeypatch
+):
+    mock_bleak_client.services = services("32")
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        data=entry_data("32"),
+        version=5,
+        unique_id=TEST_ADDRESS,
+    )
+    entry.add_to_hass(hass)
+    restored = AsyncMock(return_value=SimpleNamespace(state=STATE_ON))
+    monkeypatch.setattr(AdjustableBedOnOffLight, "async_get_last_state", restored)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    light_id = er.async_get(hass).async_get_entity_id(
+        "light", const.DOMAIN, runtime.entity_unique_id(LIGHT_DESCRIPTION.key)
+    )
+    assert light_id is not None
+    state = hass.states.get(light_id)
+    assert state is not None
+    assert state.state == STATE_UNKNOWN
+    assert state.attributes["assumed_state"] is True
+    restored.assert_not_awaited()
+
+    with virtual_clock():
+        await hass.services.async_call("light", "turn_on", {"entity_id": light_id}, blocking=True)
+    state = hass.states.get(light_id)
+    assert state is not None
+    assert state.state == STATE_ON
+    assert state.attributes["assumed_state"] is True
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

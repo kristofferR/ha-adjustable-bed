@@ -527,6 +527,10 @@ class CheersSmartButlerController(BedController):
         return self.supports_lights
 
     @property
+    def light_state_is_assumed(self) -> bool:
+        return self.supports_lights
+
+    @property
     def supports_light_level_control(self) -> bool:
         return self.supports_lights
 
