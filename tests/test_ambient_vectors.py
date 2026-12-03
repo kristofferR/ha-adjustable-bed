@@ -87,6 +87,23 @@ def test_picker_mapping(channel, component, frame):
 
 
 @pytest.mark.parametrize(
+    ("channel", "value", "frame"),
+    (
+        ("red", 0, "24 23 80 E8 00 00 68 41 0D"),
+        ("green", 83, "24 23 80 E9 00 53 3A 41 0D"),
+        ("blue", 106, "24 23 80 EA 00 6A 00 41 0D"),
+        ("blue", 200, "24 23 80 EA 00 C8 A2 41 0D"),
+    ),
+)
+def test_rgb_requires_a_complete_valid_echo(channel, value, frame):
+    data = bytes.fromhex(frame)
+    assert p1.parse_rgb_echo(data) == (channel, value)
+    assert p1.parse_rgb_echo(data[:6]) is None
+    assert p1.parse_rgb_echo(data[:6] + bytes((data[6] ^ 1,)) + data[7:]) is None
+    assert p1.parse_rgb_echo(data[:-1] + b"\x0a") is None
+
+
+@pytest.mark.parametrize(
     ("zone", "frame"),
     (
         ("shoulder", "242382790015ee410d"),

@@ -22,6 +22,7 @@ from .const import (
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_BASIC,
+    BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
@@ -151,6 +152,7 @@ from .const import (
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
     BED_TYPE_SHERWOOD,
@@ -387,6 +389,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     ),
     BED_TYPE_LANGJUE: _NO_ANGLES_SCOPED,
+    BED_TYPE_SECRET_MOTIONBED: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_address_native_both=False, scoped_hold_release=True,
+    ),
     BED_TYPE_MYSIDE: replace(_NO_ANGLES_SCOPED, connection_timeout=5.0, owns_device_info_reads=True),
     BED_TYPE_LINX: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_SYMPHONY_SLEEP: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
@@ -532,6 +538,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "instant_comfort": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "personal_comfort": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "aminach": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
+    BED_TYPE_AMINACH_CONTROL: replace(
+        _NO_ANGLES_SCOPED, connection_timeout=5.0, owns_device_info_reads=True,
+        session_bound_stop=True, allow_position_estimates=False,
+    ),
     BED_TYPE_AMINACH_BASIC: replace(
         _NO_ANGLES_SCOPED,
         owns_device_info_reads=True,

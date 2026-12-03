@@ -23,7 +23,7 @@
 | Position feedback | Raw values from bed notifications |
 | Presets | Flat position, TV, Zero Gravity and Anti-snore. One-piece beds also have Home flat. |
 | Memory presets | Unavailable |
-| Massage | Independent shoulder and feet levels from off through level 3 |
+| Massage | Independent shoulder and feet levels from off through level 3, plus a button to turn both zones off |
 | Lights | On, off and RGB |
 | Ventilation | Independent left and right fan levels |
 | Heat | Three zones per side and an optional two-hour timer |
@@ -135,10 +135,12 @@ individual position slider waits for a new report for its selected side before
 copying the other two axes. The complete-position action sends a single target
 with the three supplied values.
 
-Combined P1 state supplies positions, massage and RGB. Individual massage and
-power echoes must match their complete frames. P2 supplies fan levels, supply
-type, six heat bytes and firmware. A successful write alone does not update the
-reported state.
+Combined P1 state supplies positions, massage and RGB. Complete, checksum-valid
+RGB echoes update one color channel at a time. The light displays a color once
+all three channels are known on the current connection. Light power comes from
+combined state or a complete power echo. Individual massage echoes also require
+a complete matching frame. P2 supplies fan levels, supply type, six heat bytes
+and firmware. State updates come from notifications.
 
 ## Command Timing
 
@@ -157,8 +159,10 @@ The **Refresh bed state** button repeats the read-only startup queries. Every
 heat change first reads all six current levels and keeps the untouched zones
 from that response. After a heat write, only a new checksum-valid report
 matching all six bytes confirms the change. A request with a two-hour timer
-sends it only after confirmation, on the same connection. Each position
-command is a single target. There is no protocol STOP or held refresh.
+sends it only after confirmation, on the same connection. Turning off both
+massage zones sends shoulder off first, then feet off after that write succeeds.
+Each position command is a single target. There is no protocol STOP or held
+refresh.
 
 ## Notes
 

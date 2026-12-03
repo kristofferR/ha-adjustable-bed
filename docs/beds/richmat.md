@@ -18,6 +18,7 @@ Brands using Richmat actuators:
 - [Purely Sleep NXPS200 / PS200](#purely-sleep)
 - [Atlas Lift (Cama Lift)](#atlas-lift)
 - [Comfort Bed](#comfort-bed)
+- [Aminach Control SJRN](#aminach-control)
 - L&P Adjustable Base (Leggett & Platt), including MlRM bases and the legacy
   app's [122 remote layouts](#lp-legacy-app)
 - [Sven & Son Classic (200S), Harmony (300S), Bliss (400S) and Platinum (500S)](#sven--son)
@@ -88,6 +89,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | Partial | [MUUEGM](https://play.google.com/store/apps/details?id=com.richmat.muuegm) 1.0.2 | `com.richmat.muuegm` | [MUUEGM](#muuegm) |
 | Partial | Likimio 1.0.2 (10201) | `com.richmat.likomio` | [Likimio](#likimio) |
 | ✅ | [Jerome's Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.jeromesadjustablebase) 1.0.3 | `com.richmat.jeromesadjustablebase` | [Jerome's Adjustable Base](#jeromes-adjustable-base) |
+| Partial | [Aminach Control](https://play.google.com/store/apps/details?id=com.richmat.aminachcontrol) 1.0.1 | `com.richmat.aminachcontrol` | [Aminach Control](#aminach-control) |
 | ✅ | [Jerome's power base](https://play.google.com/store/apps/details?id=com.richmat.jerome2) 1.0.9 | `com.richmat.jerome2` | [Jerome's power base](#jeromes-power-base) |
 | ✅ | [Power Bob Base](https://play.google.com/store/apps/details?id=com.richmat.bobpowerbase) 1.0.9 (10900) | `com.richmat.bobpowerbase` | [Power Bob Base](#power-bob-base) |
 | ✅ | [BedSmart / X-Series](https://play.google.com/store/apps/details?id=com.richmat.bedsmart) 1.0.7 (8) | `com.richmat.bedsmart` | [BedSmart / X-Series](#bedsmart--x-series) |
@@ -4244,6 +4246,9 @@ motor type values do not select an axis or a product.
 Use **Set alarm** with one of the selected product's wake actions and a local
 time. Products with repeat support accept once or all seven weekdays; arbitrary
 weekday subsets are unavailable. Cancelling writes the zero countdown pair.
+Protocol diagnostics retain the last alarm Home Assistant sent for which the
+bed acknowledged the countdown. This history survives a restart without
+resending the alarm. A confirmed cancellation clears it.
 Use **Set bed clock** to synchronize hours, minutes and seconds. Alarm and
 clock writes stay framed on Nordic too. **Exit Limit** is an explicit operation,
 not an unconditional connect-time unlock.
@@ -20299,10 +20304,12 @@ controls. Hardware behavior has not yet been verified.
 
 #### Setup
 
-Choose **MotionFlex app** and select SN300, SN500 or HC800. Shared Bluetooth
-names and services offer an app choice, but cannot select the model. The model
-owns the motor layout, massage and angle settings. Each physical bed in a
-two-address pair keeps its own model. Single-address split controls are unavailable.
+Choose **MotionFlex app** and select the Series shown in the app. Shared
+Bluetooth names and services can suggest the app. Select the model manually.
+Each bed in a two-address pair keeps its own model. The three Series have no
+single-address side selector.
+
+Existing SN300, SN500 and HC800 entries retain their settings and controls.
 
 The [Richmat transports](#transports) apply. In service enumeration order,
 the first matching characteristic with `write` supplies the write handle and
@@ -20313,20 +20320,24 @@ cannot supply the write handle.
 
 #### Controls
 
-Head and feet are available on all three models. SN300 also moves them together;
-SN500 adds lumbar and pillow, and HC800 adds lumbar. Preset recall and Save are
-separate actions. SN300 includes TV and one memory; HC800 includes one memory.
-All models include zero gravity and anti-snore with separate Save buttons.
+All three Series move the head and feet and have Flat, Zero gravity, Anti-snore
+and Memory 1. Zero gravity, Anti-snore and each memory have separate recall and
+save actions.
 
-Massage provides head/foot strength cycling, mode cycling, all-off and duration
-choices. The basic bed-light action is a toggle. Advanced RGB, light duration
-and a separate light-off button appear after the connected bed reports its light
-capability. Native RGB Off sends that dedicated close even when the displayed
-state is already off; turn-on continues through the color builder. The basic
-toggle remains a separate button. RGB accepts integer byte channels; duration
-supports always on and
-the slider's minute steps. Both motor-page light icons correspond to the same
-bed-light action.
+| Model | Additional movement | Additional controls |
+|---|---|---|
+| Series 1 | Head and feet together | TV and Lounge, each with recall and save |
+| Series 2 | Head and feet together | Memory 2 recall and save, massage and a bed-light toggle |
+| Series 3 | Lumbar and pillow | Massage and reply-gated RGB color, duration and off |
+
+Massage includes head and foot intensity steps, mode steps, all-off and a
+10, 20 or 30 minute timer. Series 3's RGB control appears after the connected bed
+reports its light capability. RGB accepts integer byte channels and its timer
+offers one-minute steps up to 15 minutes or Always On. Turning the light on
+sends the selected color, or the shared Richmat RGB default when no color has
+been chosen. Turning it off sends the dedicated close command. Home Assistant
+keeps previously discovered light and alarm entities' registry settings across
+reloads. Each connection needs a fresh reply before the controls are available.
 
 <!-- generated:motionflex -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -20342,6 +20353,8 @@ bed-light action.
 | SN300 | anti_snore | `6E 01 00 46 B5` | `46` | once |
 | SN300 | save_zero_g | `6E 01 00 66 D5` | `66` | once |
 | SN300 | save_anti_snore | `6E 01 00 69 D8` | `69` | once |
+| SN300 | head_feet_up | `6E 01 00 29 98` | `29` | refresh then STOP |
+| SN300 | head_feet_down | `6E 01 00 2A 99` | `2A` | refresh then STOP |
 | SN300 | light_toggle | `6E 01 00 3C AB` | `3C` | once then STOP |
 | SN300 | light_off | `6E 01 00 75 E4` | `75` | once |
 | SN300 | massage_head | `6E 01 00 4C BB` | `4C` | once then STOP |
@@ -20351,8 +20364,6 @@ bed-light action.
 | SN300 | massage_timer_10 | `6E 01 00 5F CE` | `5F` | once then STOP |
 | SN300 | massage_timer_20 | `6E 01 00 63 D2` | `63` | once then STOP |
 | SN300 | massage_timer_30 | `6E 01 00 61 D0` | `61` | once then STOP |
-| SN300 | head_feet_up | `6E 01 00 29 98` | `29` | refresh then STOP |
-| SN300 | head_feet_down | `6E 01 00 2A 99` | `2A` | refresh then STOP |
 | SN300 | tv | `6E 01 00 58 C7` | `58` | once |
 | SN300 | save_zero_g | `6E 01 00 66 D5` | `66` | once, separate Save |
 | SN300 | save_anti_snore | `6E 01 00 69 D8` | `69` | once, separate Save |
@@ -20368,6 +20379,10 @@ bed-light action.
 | SN500 | anti_snore | `6E 01 00 46 B5` | `46` | once |
 | SN500 | save_zero_g | `6E 01 00 66 D5` | `66` | once |
 | SN500 | save_anti_snore | `6E 01 00 69 D8` | `69` | once |
+| SN500 | lumbar_up | `6E 01 00 3F AE` | `3F` | refresh then STOP |
+| SN500 | lumbar_down | `6E 01 00 40 AF` | `40` | refresh then STOP |
+| SN500 | pillow_up | `6E 01 00 41 B0` | `41` | refresh then STOP |
+| SN500 | pillow_down | `6E 01 00 42 B1` | `42` | refresh then STOP |
 | SN500 | light_toggle | `6E 01 00 3C AB` | `3C` | once then STOP |
 | SN500 | light_off | `6E 01 00 75 E4` | `75` | once |
 | SN500 | massage_head | `6E 01 00 4C BB` | `4C` | once then STOP |
@@ -20377,10 +20392,6 @@ bed-light action.
 | SN500 | massage_timer_10 | `6E 01 00 5F CE` | `5F` | once then STOP |
 | SN500 | massage_timer_20 | `6E 01 00 63 D2` | `63` | once then STOP |
 | SN500 | massage_timer_30 | `6E 01 00 61 D0` | `61` | once then STOP |
-| SN500 | lumbar_up | `6E 01 00 3F AE` | `3F` | refresh then STOP |
-| SN500 | lumbar_down | `6E 01 00 40 AF` | `40` | refresh then STOP |
-| SN500 | pillow_up | `6E 01 00 41 B0` | `41` | refresh then STOP |
-| SN500 | pillow_down | `6E 01 00 42 B1` | `42` | refresh then STOP |
 | SN500 | save_zero_g | `6E 01 00 66 D5` | `66` | once, separate Save |
 | SN500 | save_anti_snore | `6E 01 00 69 D8` | `69` | once, separate Save |
 | HC800 | head_up | `6E 01 00 24 93` | `24` | refresh then STOP |
@@ -20392,6 +20403,8 @@ bed-light action.
 | HC800 | anti_snore | `6E 01 00 46 B5` | `46` | once |
 | HC800 | save_zero_g | `6E 01 00 66 D5` | `66` | once |
 | HC800 | save_anti_snore | `6E 01 00 69 D8` | `69` | once |
+| HC800 | lumbar_up | `6E 01 00 3F AE` | `3F` | refresh then STOP |
+| HC800 | lumbar_down | `6E 01 00 40 AF` | `40` | refresh then STOP |
 | HC800 | light_toggle | `6E 01 00 3C AB` | `3C` | once then STOP |
 | HC800 | light_off | `6E 01 00 75 E4` | `75` | once |
 | HC800 | massage_head | `6E 01 00 4C BB` | `4C` | once then STOP |
@@ -20401,12 +20414,79 @@ bed-light action.
 | HC800 | massage_timer_10 | `6E 01 00 5F CE` | `5F` | once then STOP |
 | HC800 | massage_timer_20 | `6E 01 00 63 D2` | `63` | once then STOP |
 | HC800 | massage_timer_30 | `6E 01 00 61 D0` | `61` | once then STOP |
-| HC800 | lumbar_up | `6E 01 00 3F AE` | `3F` | refresh then STOP |
-| HC800 | lumbar_down | `6E 01 00 40 AF` | `40` | refresh then STOP |
 | HC800 | save_zero_g | `6E 01 00 66 D5` | `66` | once, separate Save |
 | HC800 | save_anti_snore | `6E 01 00 69 D8` | `69` | once, separate Save |
 | HC800 | recall_memory_1 | `6E 01 00 2E 9D` | `2E` | once |
 | HC800 | save_memory_1 | `6E 01 00 2B 9A` | `2B` | once |
+| Series 1 | head_up | `6E 01 00 24 93` | `24` | refresh then STOP |
+| Series 1 | head_down | `6E 01 00 25 94` | `25` | refresh then STOP |
+| Series 1 | feet_up | `6E 01 00 26 95` | `26` | refresh then STOP |
+| Series 1 | feet_down | `6E 01 00 27 96` | `27` | refresh then STOP |
+| Series 1 | flat | `6E 01 00 31 A0` | `31` | once then STOP |
+| Series 1 | zero_g | `6E 01 00 45 B4` | `45` | once |
+| Series 1 | anti_snore | `6E 01 00 46 B5` | `46` | once |
+| Series 1 | save_zero_g | `6E 01 00 66 D5` | `66` | once |
+| Series 1 | save_anti_snore | `6E 01 00 69 D8` | `69` | once |
+| Series 1 | head_feet_up | `6E 01 00 29 98` | `29` | refresh then STOP |
+| Series 1 | head_feet_down | `6E 01 00 2A 99` | `2A` | refresh then STOP |
+| Series 1 | tv | `6E 01 00 58 C7` | `58` | once |
+| Series 1 | lounge | `6E 01 00 59 C8` | `59` | once |
+| Series 1 | save_zero_g | `6E 01 00 66 D5` | `66` | once, separate Save |
+| Series 1 | save_anti_snore | `6E 01 00 69 D8` | `69` | once, separate Save |
+| Series 1 | save_tv | `6E 01 00 64 D3` | `64` | once, separate Save |
+| Series 1 | save_lounge | `6E 01 00 65 D4` | `65` | once, separate Save |
+| Series 1 | recall_memory_1 | `6E 01 00 2E 9D` | `2E` | once |
+| Series 1 | save_memory_1 | `6E 01 00 2B 9A` | `2B` | once |
+| Series 2 | head_up | `6E 01 00 24 93` | `24` | refresh then STOP |
+| Series 2 | head_down | `6E 01 00 25 94` | `25` | refresh then STOP |
+| Series 2 | feet_up | `6E 01 00 26 95` | `26` | refresh then STOP |
+| Series 2 | feet_down | `6E 01 00 27 96` | `27` | refresh then STOP |
+| Series 2 | flat | `6E 01 00 31 A0` | `31` | once then STOP |
+| Series 2 | zero_g | `6E 01 00 45 B4` | `45` | once |
+| Series 2 | anti_snore | `6E 01 00 46 B5` | `46` | once |
+| Series 2 | save_zero_g | `6E 01 00 66 D5` | `66` | once |
+| Series 2 | save_anti_snore | `6E 01 00 69 D8` | `69` | once |
+| Series 2 | head_feet_up | `6E 01 00 29 98` | `29` | refresh then STOP |
+| Series 2 | head_feet_down | `6E 01 00 2A 99` | `2A` | refresh then STOP |
+| Series 2 | massage_head_up | `6E 01 00 4C BB` | `4C` | once then STOP |
+| Series 2 | massage_foot_up | `6E 01 00 4E BD` | `4E` | once then STOP |
+| Series 2 | massage_mode | `6E 01 00 48 B7` | `48` | once then STOP |
+| Series 2 | massage_off | `6E 01 00 5E CD` | `5E` | once then STOP |
+| Series 2 | massage_timer_10 | `6E 01 00 5F CE` | `5F` | once then STOP |
+| Series 2 | massage_timer_20 | `6E 01 00 63 D2` | `63` | once then STOP |
+| Series 2 | massage_timer_30 | `6E 01 00 61 D0` | `61` | once then STOP |
+| Series 2 | light_toggle | `6E 01 00 3C AB` | `3C` | once then STOP |
+| Series 2 | save_zero_g | `6E 01 00 66 D5` | `66` | once, separate Save |
+| Series 2 | save_anti_snore | `6E 01 00 69 D8` | `69` | once, separate Save |
+| Series 2 | recall_memory_1 | `6E 01 00 2E 9D` | `2E` | once |
+| Series 2 | save_memory_1 | `6E 01 00 2B 9A` | `2B` | once |
+| Series 2 | recall_memory_2 | `6E 01 00 2F 9E` | `2F` | once |
+| Series 2 | save_memory_2 | `6E 01 00 2C 9B` | `2C` | once |
+| Series 3 | head_up | `6E 01 00 24 93` | `24` | refresh then STOP |
+| Series 3 | head_down | `6E 01 00 25 94` | `25` | refresh then STOP |
+| Series 3 | feet_up | `6E 01 00 26 95` | `26` | refresh then STOP |
+| Series 3 | feet_down | `6E 01 00 27 96` | `27` | refresh then STOP |
+| Series 3 | flat | `6E 01 00 31 A0` | `31` | once then STOP |
+| Series 3 | zero_g | `6E 01 00 45 B4` | `45` | once |
+| Series 3 | anti_snore | `6E 01 00 46 B5` | `46` | once |
+| Series 3 | save_zero_g | `6E 01 00 66 D5` | `66` | once |
+| Series 3 | save_anti_snore | `6E 01 00 69 D8` | `69` | once |
+| Series 3 | lumbar_up | `6E 01 00 3F AE` | `3F` | refresh then STOP |
+| Series 3 | lumbar_down | `6E 01 00 40 AF` | `40` | refresh then STOP |
+| Series 3 | pillow_up | `6E 01 00 41 B0` | `41` | refresh then STOP |
+| Series 3 | pillow_down | `6E 01 00 42 B1` | `42` | refresh then STOP |
+| Series 3 | massage_head_up | `6E 01 00 4C BB` | `4C` | once then STOP |
+| Series 3 | massage_foot_up | `6E 01 00 4E BD` | `4E` | once then STOP |
+| Series 3 | massage_mode | `6E 01 00 48 B7` | `48` | once then STOP |
+| Series 3 | massage_off | `6E 01 00 5E CD` | `5E` | once then STOP |
+| Series 3 | massage_timer_10 | `6E 01 00 5F CE` | `5F` | once then STOP |
+| Series 3 | massage_timer_20 | `6E 01 00 63 D2` | `63` | once then STOP |
+| Series 3 | massage_timer_30 | `6E 01 00 61 D0` | `61` | once then STOP |
+| Series 3 | light_off | `6E 01 00 75 E4` | `75` | once |
+| Series 3 | save_zero_g | `6E 01 00 66 D5` | `66` | once, separate Save |
+| Series 3 | save_anti_snore | `6E 01 00 69 D8` | `69` | once, separate Save |
+| Series 3 | recall_memory_1 | `6E 01 00 2E 9D` | `2E` | once |
+| Series 3 | save_memory_1 | `6E 01 00 2B 9A` | `2B` | once |
 
 | Operation | Frames / timing |
 |---|---|
@@ -20419,8 +20499,9 @@ bed-light action.
 | deviceFunctionItemCheckLight | `6E 0A 00 01 79` / `01` |
 | Light timer, always on / maximum | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
 | RGB byte channels 18,52,86 (one write) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
-| Single alarm, 300 minutes / zero gravity | `6E 05 2C 00 9F` / `6E 06 01 45 BA` |
-| Cancel single alarm | `6E 05 00 00 73` / `6E 06 00 00 74` |
+| Series 3 repeat alarm list | `6E 20 05 01 00 00 94` |
+| Legacy single alarm, 300 minutes / zero gravity | `6E 05 2C 00 9F` / `6E 06 01 45 BA` |
+| Cancel legacy single alarm | `6E 05 00 00 73` / `6E 06 00 00 74` |
 <!-- /generated -->
 
 #### State and feedback
@@ -20434,9 +20515,10 @@ support diagnostics.
 
 #### Startup and session
 
-After subscribing, the controller sends ExitLimit, synchronizes the clock using
-Richmat `record_20_len` timestamp/zone and local-calendar records, then queries
-the clock and light menu. Settings builders stay framed on Nordic too.
+After subscribing, the controller sends ExitLimit and queries the clock and light
+menu. Series 3 and the legacy profiles synchronize the clock before those
+queries. Clock records use the Richmat timestamp/zone and local-calendar format
+on both WiLinke and Nordic.
 
 Motor release, flat, massage and basic-light cleanup sends STOP to the exact
 client that received the command. Preset recall, Save and advanced light-off
@@ -20448,12 +20530,15 @@ binds a new session identity, keeping callbacks from the retired subscription in
 
 #### Actions and automations
 
-Use the native motor, preset, memory, massage and light entities. The shared
-`set_alarm` action accepts one local alarm with a model-supported wake preset;
-weekdays and additional alarm fields are unavailable. The countdown must remain
-positive and fit the unsigned two-byte minute domain. Acknowledgments confirm
-the completed two-frame write; partial writes leave alarm state unknown.
-The shared `sync_clock` action refreshes the local clock.
+Series 3 supports the shared `sync_clock` action. Its diagnostic **Refresh
+alarms** button requests the repeat alarm list after the bed reports clock
+support. The replies are available to support capture. Scheduling and deleting
+repeat alarms need a verified mapping between the returned records and their IDs.
+
+Existing SN300, SN500 and HC800 entries support `sync_clock` and one local
+countdown alarm through `set_alarm`. The countdown must remain positive and fit
+the unsigned two-byte minute domain. A matching acknowledgment confirms the
+completed two-frame write. A partial write leaves alarm state unknown.
 
 ### AW MOTION
 
@@ -20611,6 +20696,70 @@ retain each side's selected model; there is no single-address side selector.
 Based on AW MOTION 1.0.1. Physical effects and service availability need user
 validation after release.
 
+### Aminach Control
+
+**App:** Aminach Control 1.0.1 (`com.richmat.aminachcontrol`)
+
+**Status:** Not yet tested on hardware.
+
+#### Setup
+
+Select the receiver you use with the Aminach Control app and choose **Aminach
+Control (SJRN)**. Setup checks for one complete supported service, including
+the expected write characteristic and a notification characteristic. A Bluetooth
+name match only helps find the app choice. The AMINACH Basic and Platinum apps
+have [their own profiles](aminach.md).
+
+If an ESPHome proxy caches GATT services, Home Assistant refreshes that table
+before accepting the route.
+
+#### Controls
+
+Move the head up or down, send the bed to Flat, or toggle the bed lamp. The app
+profile has one motor. It has no stored positions, position feedback or separate
+on and off commands for the lamp.
+
+<!-- generated:aminach-control -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Services | Command frames | Movement refresh |
+|---|---|---|
+| n1, w1, w2, w3, w4, w5 | Nordic singleton or WiLinke 6E | 100 ms |
+
+| Command | Nordic | WiLinke |
+|---|---|---|
+| Head up | `24` | `6E 01 00 24 93` |
+| Head down | `25` | `6E 01 00 25 94` |
+| Flat | `31` | `6E 01 00 31 A0` |
+| Toggle bed light | `3C` | `6E 01 00 3C AB` |
+| STOP | `6E` | `6E 01 00 6E DD` |
+
+| Startup write | Scheduled (ms) | Nordic | WiLinke |
+|---|---|---|---|
+| Exit limit | 0 | `00` | `6E 02 01 00 71` |
+| Check clock capability | 50 | `01` | `6E 08 01 01 78` |
+| Check light capability | 100 | `01` | `6E 0A 00 01 79` |
+<!-- /generated -->
+
+#### Session and release
+
+One service owns the framing, writer and notification stream. The writer must
+advertise `write`. When it also advertises `write-without-response`, writes use
+that mode. Subscription uses the first characteristic with `notify` on that
+service. After subscribing, the controller sends the startup commands in table
+order. Clock and lamp capability replies are available in diagnostics.
+The optional **Bed light available** diagnostic sensor reports an affirmative
+lamp capability reply. It returns to unknown after the connection ends.
+
+The first movement goes out after one refresh interval. Ending the gesture
+earlier sends nothing. After a tick, pointer release, pointer cancellation and
+normal hold expiry queue one STOP behind the movement already admitted for
+that gesture. A finite hold ends at its requested duration, including a
+partial final interval. A Home Assistant STOP or replacement cancels pending
+movement and lets the in-flight write settle.
+Flat and the lamp each send one command. Work from a disconnected session
+cannot move to its replacement connection.
+
 ### My Side
 
 **App:** [My Side](https://play.google.com/store/apps/details?id=com.richmat.myside) 1.0.6, `com.richmat.myside`
@@ -20725,8 +20874,10 @@ the write later fails or is cancelled. Querying or reconnecting never creates
 free-slot proof. An empty receiver cannot currently be populated through this
 route because no complete-list or empty-slot response is established.
 
-Only the bed-side sensor-name linkage is available. Separate sleep measurements,
-sensor settings and automatic anti-snore behavior are unavailable.
+Connection diagnostics for **With Sleep** models show the linked sensor's
+advertisement name. Names starting with `RM-` or `HJ-` also show the sensor family.
+Separate sleep measurements, sensor settings and automatic anti-snore behavior
+are unavailable.
 
 #### Services
 
@@ -21295,9 +21446,11 @@ Alarm list replies refresh reported IDs; update replies replace only existing ID
 The product sensor shows the selected product. Returned alarm records and observed
 protocol, motor and massage fields are available in integration diagnostics.
 Those fields do not establish position feedback or physical angle-to-axis mapping.
-Refreshing alarms retains prior records until the query reaches the bed; newer
-replies take priority over that refresh. Incomplete receive buffers expire;
-invalid lengths and checksums are rejected at the notification boundary.
+Refreshing alarms retains prior records until the query reaches the bed. Newer
+replies take priority over that refresh. Extended notifications use a declared
+length and can span callbacks. Legacy replies end at the next frame marker or
+the end of the available data. Incomplete buffers expire after 500 ms of
+inactivity or when the Bluetooth subscription ends.
 
 #### Services
 
