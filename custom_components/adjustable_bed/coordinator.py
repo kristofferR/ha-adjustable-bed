@@ -234,6 +234,7 @@ if TYPE_CHECKING:
     from .beds.base import BedController
     from .beds.reverie.pairlink_runtime import PairlinkRuntime
     from .beds.starcode.abm5_4_profiles import RetainedAppState
+    from .coordinator_connection import _HoldPreparationAttempt
 
 T = TypeVar("T")
 _LOGGER = logging.getLogger(__name__)
@@ -550,6 +551,7 @@ class AdjustableBedCoordinator(
         self._controller_state_refresh_retry_count = 0
         self._controller_state_refresh_completed = False
         self._diagnostic_poll_task: asyncio.Task[None] | None = None
+        self._diagnostic_poll_query: asyncio.Task[None] | None = None
         self._diagnostic_advertisement_task: asyncio.Task[None] | None = None
         self._passive_position_reconciliation_interval_s: float | None = None
         self._passive_position_reconciliation_task: asyncio.Task[None] | None = None
@@ -647,6 +649,7 @@ class AdjustableBedCoordinator(
         self._recovery_retry_delay = _AUTO_RECONNECT_DELAY_SECONDS
         # Set once a connect finished startup; a drop before then is part of an outage.
         self._link_ready = False
+        self._hold_preparation_attempt: _HoldPreparationAttempt | None = None
         self._retained_session_client: BleakClient | None = None
         self._last_connection_error_type: str | None = None
         self._last_disconnect_reason: str | None = (
@@ -2493,6 +2496,9 @@ class AdjustableBedCoordinator(
                     task.cancel()
             for task in (operation_task, cancel_wait_task):
                 if task.done():
+                    # A child can fail in the same turn the caller is cancelled.
+                    if not task.cancelled():
+                        task.exception()
                     continue
                 try:
                     await task
@@ -2593,11 +2599,32 @@ class AdjustableBedCoordinator(
                     elif not self.is_connected:
                         raise ConnectionError("Diagnostic query requires a live receiver")
                 else:
+                    capability = self.capability_controller
+                    if (
+                        scheduler_managed
+                        and command_context is not None
+                        and command_context.lease is not None
+                        and not self._link_ready
+                        and capability is not None
+                        and capability.releases_hold_after_prepare is True
+                    ):
+                        command_context.hold_preparation_started_at = asyncio.get_running_loop().time()
+                        if (attempt := self._hold_preparation_attempt) is not None:
+                            attempt.bind(command_context)
                     controller = await self._async_prepare_controller_operation(operation_name)
                     # Capture the role chosen during preparation. It remains the
                     # owner of operation cleanup even if readiness changes later.
                     disconnected_transport = controller.requires_disconnected_transport is True
-                cancelled_during_preparation = cancel_event.is_set() or (
+                released_during_preparation = (
+                    scheduler_managed
+                    and command_context is not None
+                    and command_context.hold_preparation_started_at is not None
+                    and command_context.cancel_reason is CommandOutcome.RELEASED
+                    and controller.releases_hold_after_prepare is True
+                )
+                cancelled_during_preparation = (
+                    cancel_event.is_set() and not released_during_preparation
+                ) or (
                     (not scheduler_managed or legacy_exclusive)
                     and self._cancel_counter > entry_cancel_count
                 )
@@ -3028,6 +3055,12 @@ class AdjustableBedCoordinator(
             # Scoped presses can use a hold window or a scheduler lease.
             self.hold_windows.release(SIDE_BOTH, owner, generation)
         controller = self.controller
+        if (
+            controller is None
+            and (capability := self.capability_controller) is not None
+            and capability.releases_hold_after_prepare is True
+        ):
+            controller = capability
         on_release = None
         if controller is not None and not traits.requires_stop_ack:
             on_release = controller.on_gesture_cancel if cancelled else controller.on_gesture_release
@@ -3378,6 +3411,11 @@ class AdjustableBedCoordinator(
             preserve_idle_deadline=True,
         )
 
+    def _interrupt_diagnostic_poll(self) -> None:
+        """Release a background query's command lane without ending its schedule."""
+        if (query := self._diagnostic_poll_query) is not None and not query.cancelling():
+            query.cancel()
+
     def _cancel_diagnostic_polling(self) -> None:
         """End live-link queries and invalidate this connection's observed values."""
         task = self._diagnostic_poll_task
@@ -3448,6 +3486,7 @@ class AdjustableBedCoordinator(
                 and self._client.is_connected
                 and not self._connecting
                 and not self._shutting_down
+                and not self._command_scheduler.has_pending_stop
             )
 
         try:
@@ -3465,8 +3504,8 @@ class AdjustableBedCoordinator(
                     and not self._command_scheduler.has_pending
                 ):
                     next_attempt = asyncio.get_running_loop().time() + interval
-                    try:
-                        await self.async_execute_controller_query(
+                    query = self._diagnostic_poll_query = asyncio.create_task(
+                        self.async_execute_controller_query(
                             lambda current: current.async_refresh_diagnostics(),
                             cancel_running=False,
                             skip_disconnect=True,
@@ -3474,12 +3513,18 @@ class AdjustableBedCoordinator(
                             run_if=available,
                             preserve_idle_deadline=True,
                         )
+                    )
+                    try:
+                        await query
                     except asyncio.CancelledError:
                         current_task = asyncio.current_task()
                         if current_task is not None and current_task.cancelling():
                             raise
                     except Exception as error:
                         _LOGGER.debug("Background diagnostic refresh failed: %s", error)
+                    finally:
+                        if self._diagnostic_poll_query is query:
+                            self._diagnostic_poll_query = None
                     await asyncio.sleep(max(0, next_attempt - asyncio.get_running_loop().time()))
                 else:
                     await asyncio.sleep(interval)
