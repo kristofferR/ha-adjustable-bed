@@ -421,30 +421,33 @@ async def test_alarm_rejects_partial_week_then_writes_daily_and_reads_back(route
 
 
 @pytest.mark.parametrize(("route", "enabled", "disabled", "expected"), [
-    ("p1", "a50c0000ff05062d000100", "a50c000000000000000001", "0705062dff0500010100"),
-    ("p2", "2a000003810101ff0501062d00", "2a000003810101000000000001", "aa000003020801062d01ff050000"),
+    ("p1", "a50c0000ff05062d0001", "a50c0000000000000000", "0705062dff05000101"),
+    ("p2", "2a000003810101ff0501062d", "2a0000038101010000000000", "aa000003020801062d01ff0500"),
 ])
-async def test_disabled_alarm_does_not_replace_last_enabled_flag(route, enabled, disabled, expected):
+@pytest.mark.parametrize(("reported_flag", "saved_flag"), [(0, 0), (1, 1), (10, 0), (20, 0)])
+async def test_disabled_alarm_does_not_replace_last_enabled_flag(
+    route, enabled, disabled, expected, reported_flag, saved_flag,
+):
     bed, coordinator, client = await _connected(route, "confort")
     coordinator.handle_controller_state_updates.side_effect = lambda *updates: (
         coordinator.controller_state.update((update.key, update.value) for update in updates)
     )
     callback = client.start_notify.await_args.args[1]
     rx = client.services.get_characteristic(RX)
-    callback(rx, bytearray.fromhex(enabled))
+    callback(rx, bytearray.fromhex(enabled) + bytearray((reported_flag,)))
     # A separate controller is built the next time the entry takes the link.
     bed.on_disconnect()
     bed = DauphinController(coordinator, route, "confort")
     await bed.async_discover_capabilities()
     await bed.start_notify()
     callback = client.start_notify.await_args.args[1]
-    callback(rx, bytearray.fromhex(disabled))
+    callback(rx, bytearray.fromhex(disabled) + bytearray((1 - saved_flag,)))
     with virtual_clock():
         await bed.configure_alarm(AlarmRequest(
             enabled=True, hour=6, minute=45, weekdays=tuple(range(7)), wake_action="memory_1",
             reference_time=datetime(2026, 12, 1, tzinfo=UTC), confirm_custom_position=True,
         ))
-    assert client.write_gatt_char.await_args_list[0].args[1].hex() == expected
+    assert client.write_gatt_char.await_args_list[0].args[1].hex() == f"{expected}{saved_flag:02x}"
 
 
 @pytest.mark.parametrize("route", ["p1", "p2"])

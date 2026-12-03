@@ -4606,6 +4606,8 @@ class TestOfflineSafeBedTypes:
                 child[CONF_PROTOCOL_VARIANT] = "ABF03"
             elif bed_type == "flexx_motion":
                 child[CONF_PROTOCOL_VARIANT] = "PB450"
+            elif bed_type == "dauphin":
+                child.update({CONF_PROTOCOL_VARIANT: "p1", CONF_PRODUCT_TYPE: "fjora"})
             elif bed_type == "thrivesleep":
                 child[CONF_PROTOCOL_VARIANT] = "level5"
             elif bed_type == "awmotion":

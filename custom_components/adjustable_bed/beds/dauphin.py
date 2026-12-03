@@ -208,6 +208,7 @@ class DauphinController(OkinUartController):
             case codec.AlarmState() as report:
                 valid = report.enabled and report.hour < 24 and report.minute < 60
                 time = f"{report.hour:02}:{report.minute:02}" if valid else None
+                # The app treats exactly 1 as true and retains that flag on disabled reports.
                 soft = (_ALARM_SOFT(report.soft == 1),) if report.enabled else ()
                 self.forward_controller_state_updates(
                     ALARM_ENABLED(report.enabled), ALARM_TIME(time), *soft,
