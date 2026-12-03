@@ -357,6 +357,7 @@
           "check_atlas_lift_transport_missing": "❌ Atlas Lift needs exactly one supported Bluetooth service with its writable command characteristic.",
           "check_sleeptime_uart_missing": "❌ The Bluetooth device lacks the write and status channels Sleeptime needs.",
           "check_truemotion_transport_missing": "⚠️ The receiver does not expose the trueMotion write and notification channels.",
+          "check_nordic_ergo_transport_missing": "Check: Nordic-Ergo command characteristic missing",
           "check_transport_missing": "Check: connection type missing",
           "check_transport_ok": "Check: connection type available",
           "check_device_info": "Check: device information",
@@ -381,6 +382,7 @@
           "check_no_commands": "⚠️ The device connected but accepts no commands. It may not be your bed's controller. Check that you chose the right device.",
           "check_emons_receiver": "❌ Home Assistant could not verify the selected Emons receiver's advertised service and Bluetooth writer. Wake the receiver and close the Emons app before checking again.",
           "check_easy_rest_receiver": "❌ The selected address could not be verified as an Easy Rest ER-800 receiver. Wake the bed, close the Easy Rest app, and select **Check again**.",
+          "check_nordic_ergo_transport_missing": "❌ This Bluetooth receiver lacks the command characteristic Nordic-Ergo needs. Check the selected receiver or choose another app.",
           "check_transport_missing": "❌ The connection type chosen for this app isn't available on this bed. Choose Automatic, or another type.",
           "check_transport_ok": "✅ The app's connection type is available",
           "check_device_info": "ℹ️ The bed reports: {details}",
@@ -7203,6 +7205,13 @@
       "awmotion_status": {
         "name": "Bed report"
       },
+      "nordic_ergo_alarm_confirmation": {
+        "name": "Alarm confirmation",
+        "state": {
+          "saved": "Alarm set",
+          "cancelled": "Alarm cancelled"
+        }
+      },
       "dreamsense_alarm_ack": {
         "name": "Alarm response",
         "state": {
@@ -8068,6 +8077,12 @@
       }
     },
     "number": {
+      "active_sleep_firmness_head": {"name": "Head firmness"},
+      "active_sleep_firmness_shoulder": {"name": "Shoulder firmness"},
+      "active_sleep_firmness_lower_back": {"name": "Lower back firmness"},
+      "active_sleep_firmness_hip": {"name": "Hip firmness"},
+      "active_sleep_firmness_knee": {"name": "Knee firmness"},
+      "active_sleep_firmness_heel": {"name": "Heel firmness"},
       "luffabenzpro3_massage_level": {"name": "Massage intensity"},
       "shus_heat": {
         "name": "Heat level"
@@ -14156,7 +14171,7 @@
       "message": "The selected Duroflex Wave receiver must expose one complete Lierda service with separate command, data and name characteristics."
     },
     "duroflex_layout": {
-      "message": "Choose Duroflex Wave only for a Standard bed with two motors and no split."
+      "message": "Choose the motor layout shown in the Duroflex Wave app for this receiver."
     },
     "duroflex_layout_report": {
       "message": "The Duroflex Wave receiver did not report its layout on the current Bluetooth connection. Wake the bed and try again."
@@ -14937,6 +14952,15 @@
     },
     "alarm_mattress_vibrates_only": {
       "message": "The mattress alarm only vibrates. Remove the wake action and massage."
+    },
+    "nordic_ergo_product": {
+      "message": "Choose AFEG200 or AFEG300 in the Nordic-Ergo setup."
+    },
+    "nordic_ergo_alarm_time": {
+      "message": "Choose another alarm time. The selected occurrence has passed or is outside the bed's countdown range."
+    },
+    "nordic_ergo_alarm_unconfirmed": {
+      "message": "The bed did not confirm the alarm change. Reconnect to the bed before trying again."
     },
     "alarm_lost": {
       "message": "This bed no longer reports an alarm. Reload it, then try again."
@@ -15724,7 +15748,7 @@
       "message": "Choose the product saved in the bed app."
     },
     "dreamsense_transport": {
-      "message": "The bed did not provide a writable command endpoint and notifications."
+      "message": "The bed did not provide the Bluetooth characteristics needed for this connection."
     },
     "dreamsense_session": {
       "message": "The bed connection or selected product changed. Try the action again."
