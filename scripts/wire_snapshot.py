@@ -2127,6 +2127,12 @@ def default_scenario(bed_type: str) -> Scenario:
             "write:f1f14507a200": "f2f24507a164ff0080012cfd7e",
             "write:f1f1440da200": "f2f2440da164ff00003200ff00190000ff9e7e",
         })
+    if bed_type == const.BED_TYPE_FLEXX_LINK:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="RFRN", layout_id="dreamsense:gatt:1",
+            entry_data={const.CONF_BED_TYPE: bed_type, const.CONF_PROTOCOL_VARIANT: "RFRN"},
+            replies={"*": "6e090100786e0e00037f6e16010186"},
+        )
     if bed_type == "flexx_motion":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="PB450",
                         entry_data={"bed_type": bed_type, "protocol_variant": "PB450"},
@@ -3628,6 +3634,22 @@ def build_scenarios() -> list[Scenario]:
                 replies={"write:01": "6e090100786e0e00037f"} if route == 0 else
                         {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f"},
             ))
+    # FLEXX LINK: cover the product layouts over both framing families.
+    from custom_components.adjustable_bed.profiles.flexx_link import PROFILES as LINK_PROFILES
+
+    link_default = default_scenario(const.BED_TYPE_FLEXX_LINK)
+    for product, profile in LINK_PROFILES.items():
+        for route in ((1,) if profile.side else (0, 1)):
+            if product == "RFRN" and route == 1:
+                continue  # The default scenario covers RFRN on the framed route.
+            scenarios.append(replace(
+                link_default,
+                id=f"flexx_link:{product}:gatt:{route}",
+                protocol_variant=product,
+                entry_data={**link_default.entry_data, const.CONF_PROTOCOL_VARIANT: product},
+                layout_id="dreamsense" if route == 0 else "dreamsense:gatt:1",
+            ))
+
     # Dream Sense: each saved BED product plus all six accepted GATT routes.
     from custom_components.adjustable_bed.profiles.dreamsense import PROFILES as DREAMSENSE_PROFILES
     for product in DREAMSENSE_PROFILES:

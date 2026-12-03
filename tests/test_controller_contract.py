@@ -167,6 +167,8 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
         return RICHMAT_VARIANT_NORDIC
     if bed_type == BED_TYPE_OCTO:
         return OCTO_VARIANT_STANDARD
+    if bed_type == const.BED_TYPE_FLEXX_LINK:
+        return "RFRN"
     if bed_type == "flexx_motion":
         return "PB450"
     if bed_type == "awmotion":
