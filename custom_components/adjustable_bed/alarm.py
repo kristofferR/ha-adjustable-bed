@@ -201,6 +201,8 @@ class AlarmRequest:
     reference_time: datetime
     # The service uses zero for omitted fields. Keep omission distinct from midnight.
     time_provided: bool = True
+    # Distinguish a chosen slot from the default.
+    slot_provided: bool = True
 
     def occurrence(self) -> datetime:
         """Return the next local occurrence of the time, selected when the call arrived.
