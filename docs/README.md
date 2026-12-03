@@ -48,7 +48,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Hush Base](beds/hush-base.md) | The Hush Base app, sleep sensors and remote finder | |
 | [Jensen](beds/jensen.md) | The Jensen Adjustable Sleep app | |
 | [AI Bed and MPE Smart Bedding](beds/ai_bed.md) | AI Bed primary 305 and MPE Smart Bedding V2 (AI Bed Limos and HJ/QRRM profiles use the Limoss and Richmat codecs) | Shared |
-| [Jiecang](beds/jiecang.md) | Jiecang remotes, Beyosa, Comfort Motion, the Dream apps and the LOGICDATA apps | Shared |
+| [Jiecang](beds/jiecang.md) | Jiecang remotes, Beyosa, Comfort Motion, the Dream and LOGICDATA apps, and NeomotionF | Shared |
 | [JMC400](beds/jmc.md) | Jensen JMC400 beds, from the Jensen and Svane Remote apps | Shared |
 | [Kaidi](beds/kaidi.md) | Rize Beds, Rize Seat, Floyd Home, ISleep, KomfyD and ComfyDS | Shared |
 | [Keeson](beds/keeson.md) | KONFURT, Keeson remotes, Ergomotion, Serta, Tempur, Purple, Sino, the ORE apps, Ortho Falcon, Ortho Titan, Ergomotion 4.0, Sherwood Bedding, OrmatekTechnoSmart, Somos, Yamada and other Keeson-based apps | Shared |

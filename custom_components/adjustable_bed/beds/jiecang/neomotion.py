@@ -1,0 +1,668 @@
+"""NeomotionF commands on one explicitly configured, admitted receiver."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from dataclasses import asdict, replace
+from typing import TYPE_CHECKING, Final, cast
+
+from bleak.exc import BleakError
+from homeassistant.util import dt as dt_util
+
+from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_MASSAGE
+from ...codec import jiecang as codec
+from ...command_scheduler import current_command_context, note_frame_skipped
+from ...const import CONF_HAS_LIGHT, CONF_HAS_MASSAGE, CONF_JIECANG_APP_TRANSPORT
+from ...errors import BedNotConnectedError, invalid
+from ...profiles.jiecang import (
+    NEOMOTION,
+    NEOMOTION_LIGHT_DEFAULT,
+    NEOMOTION_LIGHT_FALLBACK,
+    NEOMOTION_LIGHT_TIMERS,
+    NEOMOTION_TRANSPORT_CHOICES,
+    Layout,
+    Tap,
+    is_bilateral,
+    memory_command,
+    preset_command,
+)
+from ...state_keys import (
+    AUTOMATIC_LIGHT,
+    LIGHT_LEVEL,
+    LIGHT_TIMER_OPTION,
+    UNDER_BED_LIGHTS_ON,
+    UNDER_BED_LIGHTS_RGB,
+    StateKey,
+    massage_intensity,
+)
+from ..base import require_controller
+from ..entity_specs import ControllerHoldSpec, ControllerNumberSpec
+from ..family_actions import YogaPresetActions
+from .qualified import QualifiedJiecangController, Receiver, _Session, receiver_roles
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable, Callable
+
+    from bleak import BleakClient
+
+    from ...coordinator import AdjustableBedCoordinator
+    from ..base import BedController
+    from ..builder import BuildContext
+    from ..entity_specs import MotorControlSpec
+    from ..lifecycle import ControllerSession
+
+_LOGGER = logging.getLogger(__name__)
+_ZONES: dict[str, codec.MassageZone] = {"head": "back", "foot": "legs", "right": "right"}
+_SPLIT_BACK_ZONES: dict[str, codec.MassageZone] = {"split_left": "back", "split_right": "right"}
+_PRESETS = ("flat", "zero_g", "anti_snore", "memory_1", "memory_2")
+_AVAILABLE: Final = StateKey[tuple[bool, bool]]("neomotion_controls")
+_LIGHT_RELEASES = ((80, codec.SHORT_RELEASE), (80, codec.LONG_RELEASE))
+
+
+def select_receiver(client: BleakClient, address: str, transport: str = "auto") -> Receiver:
+    if not client.is_connected:
+        raise BedNotConnectedError()
+    if client.address.casefold() != address.casefold():
+        raise BedNotConnectedError("neomotion_address")
+    choices = {
+        codec.TRANSPORTS[key].service_uuid: key
+        for key in NEOMOTION.transports if transport in ("auto", key)
+    }
+    candidates = [
+        receiver for service in client.services
+        if (key := choices.get(service.uuid.lower())) is not None
+        and (receiver := receiver_roles(service, key, notify_only=True, require_name_notify=False)) is not None
+    ]
+    if len(candidates) > 1:
+        raise BedNotConnectedError("neomotion_transport_ambiguous")
+    if not candidates:
+        raise BedNotConnectedError("neomotion_gatt")
+    return candidates[0]
+
+
+class NeomotionController(QualifiedJiecangController, YogaPresetActions):
+    address_error = "neomotion_address"
+    gatt_error = "neomotion_gatt"
+    layout_error = "neomotion_layout"
+    readiness_error = "neomotion_layout_report"
+    use_android_write_type = True
+
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, layout: Layout, *, light: bool, massage: bool,
+        transport: str = "auto",
+    ) -> None:
+        super().__init__(coordinator, NEOMOTION, layout)
+        self._transport = transport
+        self._has_light = light
+        self._has_massage = massage
+        self._reports_from: _Session | None = None
+        self._yoga = self._color_visible = False
+        self._rgb: codec.RGBState | None = None
+        self._light_on: bool | None = NEOMOTION_LIGHT_DEFAULT.on
+        self._human: bool | None = None
+        self._alarm: codec.AlarmState | None = None
+        self._alarm_visible = False
+        self._clock_requested = False
+        self._clock_pending = False
+        self._clock_task: asyncio.Task[None] | None = None
+        self._startup_clock_task: asyncio.Task[None] | None = None
+        self._name_writable = False
+
+    def _select_receiver(self, client: BleakClient) -> Receiver:
+        return select_receiver(client, self._coordinator.address, self._transport)
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        await super().start_notify(callback)
+        if (link := self._session) is not None and self._reports_from is link and self._clock_pending:
+            self._queue_clock_reply(link)
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        return True
+
+    @property
+    def has_dynamic_controller_entities(self) -> bool:
+        return True
+
+    def _on_report(self, session: _Session, report: codec.Notification) -> None:
+        if self._reports_from is not session:
+            self._reports_from = session
+            self._rgb = self._human = self._alarm = None
+            self._light_on = NEOMOTION_LIGHT_DEFAULT.on
+            self._yoga = self._color_visible = False
+            self._alarm_visible = self._clock_requested = self._clock_pending = False
+        previous = self._yoga, self._color_visible
+        if report.capabilities is not None:
+            self._yoga = report.capabilities.yoga
+            self._color_visible = report.capabilities.light_config
+        if report.alarm_visible:
+            self._alarm_visible = True
+        if report.alarm is not None:
+            self._alarm = report.alarm
+
+        if self._has_light:
+            self._update_light(report)
+        if self._has_massage:
+            self._update_massage(report)
+        available = self._yoga, self._color_visible
+        if session.admitted and available != previous:
+            self.forward_controller_state_updates(_AVAILABLE(available))
+
+        if report.clock_requested:
+            self._clock_requested = self._clock_pending = True
+            self._queue_clock_reply(session)
+
+    def _queue_clock_reply(self, link: _Session) -> None:
+        if not link.subscribed or (self._clock_task is not None and not self._clock_task.done()):
+            return
+        startup = not link.admitted
+        self._clock_pending = False
+        self._clock_task = self._coordinator.hass.async_create_task(
+            self._reply_to_clock(link, startup=startup)
+        )
+        if startup:
+            self._startup_clock_task = self._clock_task
+
+    async def async_after_connect(self, session: ControllerSession) -> None:
+        link = self._live()
+        name = link.receiver.name
+        self._name_writable = name is not None and bool(
+            {"write", "write-without-response"}.intersection(name.properties)
+        )
+        self.forward_controller_state_updates(_AVAILABLE((self._yoga, self._color_visible)))
+        if self._has_light:
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(self._light_on))
+        if self._startup_clock_task is not None:
+            await self._startup_clock_task
+
+    def on_disconnect(self) -> None:
+        super().on_disconnect()
+        self._reports_from = None
+        self._clock_task = self._startup_clock_task = None
+
+    @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        specs = super().motor_control_specs
+        if self._configured_layout not in (
+            "standard_3_split_upper", "standard_4_bilateral", "split_after_bilateral",
+        ):
+            return specs
+        aliases = {"back": "motion_bed_left_back"}
+        if self._configured_layout == "standard_4_bilateral":
+            aliases["legs"] = "motion_bed_left_legs"
+        return tuple(replace(spec, translation_key=aliases.get(spec.key, spec.translation_key)) for spec in specs)
+
+    async def _reply_to_clock(self, session: _Session, *, startup: bool) -> None:
+        async def reply(controller: BedController) -> None:
+            if controller is self and self._current(session) and session.admitted:
+                await self._write(
+                    session, codec.clock(dt_util.now()), self._coordinator.cancel_command,
+                    command_frame=False,
+                )
+
+        if self._current(session):
+            try:
+                if startup:
+                    # The notification session is qualified before the app shows motion controls.
+                    await self._write(session, codec.clock(dt_util.now()), asyncio.Event(), command_frame=False)
+                else:
+                    await self._coordinator.async_execute_controller_command(reply, cancel_running=False)
+            except (ConnectionError, TimeoutError, BleakError):
+                _LOGGER.debug("NeomotionF clock request expired with the connection")
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return self._layout_verified and self._clock_requested
+
+    async def sync_clock(self) -> None:
+        self._live()
+        if not self.supports_clock_sync:
+            raise invalid("clock_sync_not_supported", device_name=self._coordinator.name)
+        await self.write_command(codec.clock(dt_util.now()))
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        return {
+            "alarm_supported": self._alarm_visible,
+            "alarm": asdict(self._alarm) if self._alarm is not None else None,
+        }
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        if not self._layout_verified or not self._alarm_visible:
+            return None
+        return AlarmCapability(
+            wake_actions=self.held_control_options,
+            weekdays=True,
+            massage_levels=3 if self._has_massage else 0,
+            confirm_actions=frozenset({"memory_1", "memory_2"}),
+        )
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        self._live()
+        capability = self.alarm_capability
+        if capability is None:
+            raise invalid("alarm_not_supported", device_name=self._coordinator.name)
+
+        if not alarm.enabled and not alarm.time_provided:
+            if self._alarm is None or self._alarm.wake is None:
+                raise invalid("neomotion_alarm_state")
+            state = replace(self._alarm, enabled=False)
+        else:
+            if alarm.wake_action not in capability.wake_actions:
+                raise invalid(
+                    "alarm_wake_action_not_supported", wake_action=alarm.wake_action,
+                    wake_actions=", ".join(capability.wake_actions), device_name=self._coordinator.name,
+                )
+            if not self._has_massage and (alarm.head_massage_level or alarm.foot_massage_level):
+                raise invalid("not_supported_by_bed", feature="alarm massage")
+            state = codec.AlarmState(
+                alarm.enabled, tuple(day in alarm.weekdays for day in range(7)),
+                alarm.hour, alarm.minute, cast("codec.Wake", alarm.wake_action),
+                alarm.head_massage_level, alarm.foot_massage_level,
+            )
+        assert state.wake is not None
+        await self.write_command(codec.alarm(
+            state.enabled, state.weekdays, state.hour, state.minute, state.wake,
+            state.back_level, state.leg_level,
+        ))
+
+    @property
+    def supports_preset_yoga(self) -> bool:
+        return self._layout_verified and self._yoga
+
+    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
+        control = key.removeprefix("preset_")
+        if control != key and control in self.held_control_options:
+            return ControllerHoldSpec(control)
+        return None
+
+    async def preset_yoga(self) -> None:
+        await self.hold_control("yoga", self.profile.recall.repeat_ms)
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        if not self._layout_verified:
+            return ()
+        return (*_PRESETS, "yoga") if self.supports_preset_yoga else _PRESETS
+
+    def validate_hold_control(self, control: str, duration_ms: int) -> None:
+        if not 1 <= duration_ms <= 60_000:
+            raise invalid("neomotion_hold_duration")
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        session = self._live()
+        if control not in self.held_control_options:
+            raise invalid("neomotion_preset")
+        self.validate_hold_control(control, duration_ms)
+        if control in ("memory_1", "memory_2"):
+            frame = memory_command(self.profile, int(control[-1]))
+        else:
+            frame = preset_command(self.layout, cast("codec.Preset", control))
+        cancel = self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        interval = self.profile.recall.repeat_ms
+        deadline = loop.time() + duration_ms / 1000
+        submitted = False
+
+        def on_submit(_: float) -> None:
+            nonlocal submitted
+            submitted = True
+
+        try:
+            await self._repeat(
+                session, frame, (duration_ms + interval - 1) // interval, interval, cancel,
+                on_submit=on_submit, deadline=deadline,
+            )
+            await self._pause((deadline - loop.time()) * 1000, cancel)
+        finally:
+            if submitted:
+                await self._release(session, codec.LONG_RELEASE, 0, current_command_context())
+
+    async def _preset(self, preset: codec.Preset) -> None:
+        await self.hold_control(preset, self.profile.recall.repeat_ms)
+
+    async def preset_memory(self, memory_num: int) -> None:
+        await self.hold_control(f"memory_{memory_num}", self.profile.recall.repeat_ms)
+
+    @property
+    def _divided(self) -> bool:
+        return is_bilateral(self._configured_layout)
+
+    @property
+    def supports_massage(self) -> bool:
+        return self._layout_verified and self._has_massage
+
+    @property
+    def supports_massage_intensity_control(self) -> bool:
+        return self.supports_massage
+
+    @property
+    def supports_massage_mode_step_control(self) -> bool:
+        return self.supports_massage
+
+    @property
+    def supports_massage_off_control(self) -> bool:
+        return self.supports_massage
+
+    @property
+    def massage_intensity_max(self) -> int:
+        return 3
+
+    @property
+    def _massage_zones(self) -> tuple[str, str]:
+        if self._divided or self._configured_layout == "standard_3_split_upper":
+            return ("head", "right")
+        return ("head", "foot")
+
+    @property
+    def massage_intensity_zones(self) -> list[str]:
+        return list(self._massage_zones) if self.supports_massage else []
+
+    @property
+    def _has_split_back_massage(self) -> bool:
+        return self.supports_massage and self._configured_layout == "split_after_bilateral"
+
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        if not self._has_split_back_massage:
+            return ()
+
+        def setter(zone: str) -> Callable[[BedController, float], Awaitable[None]]:
+            async def set_level(controller: BedController, level: float) -> None:
+                await require_controller(controller, NeomotionController).set_massage_intensity(zone, int(level))
+
+            return set_level
+
+        return (
+            ControllerNumberSpec(
+                "neomotion_split_left_massage_intensity", "neomotion_split_left_massage_intensity",
+                massage_intensity("split_left"), 0, self.massage_intensity_max, 1,
+                setter("split_left"), card=CARD_MASSAGE,
+            ),
+            ControllerNumberSpec(
+                "neomotion_split_right_massage_intensity", "neomotion_split_right_massage_intensity",
+                massage_intensity("split_right"), 0, self.massage_intensity_max, 1,
+                setter("split_right"), card=CARD_MASSAGE,
+            ),
+        )
+
+    def _update_massage(self, report: codec.Notification) -> None:
+        wires = (report.massage_back, report.massage_legs)
+        groups = [self._massage_zones]
+        if self._configured_layout == "split_after_bilateral":
+            groups.append(tuple(_SPLIT_BACK_ZONES))
+        for group in groups:
+            for zone, wire in zip(group, wires, strict=True):
+                if wire is not None:
+                    self.forward_controller_state_updates(
+                        massage_intensity(zone)(self.profile.massage_levels.index(wire))
+                    )
+
+    async def set_massage_intensity(self, zone: str, level: int) -> None:
+        if not 0 <= level <= self.massage_intensity_max:
+            raise invalid("not_supported_by_bed", feature="selecting massage intensity")
+        if zone in self.massage_intensity_zones:
+            target, divided = _ZONES[zone], self._divided
+        elif self._has_split_back_massage and zone in _SPLIT_BACK_ZONES:
+            target, divided = _SPLIT_BACK_ZONES[zone], False
+        else:
+            raise invalid("not_supported_by_bed", feature="selecting massage intensity")
+        frame = codec.massage(target, self.profile.massage_levels[level], bilateral=divided)
+        with self.sent_state(massage_intensity(zone)(level)):
+            if divided:
+                await self._tap(frame, Tap(release_after_ms=500, release=codec.LONG_RELEASE))
+            else:
+                await self.write_command(frame)
+
+    async def massage_mode_step(self) -> None:
+        if not self.supports_massage:
+            raise invalid("not_supported_by_bed", feature="changing massage mode")
+        await self._tap(
+            codec.massage_mode(bilateral=self._divided),
+            Tap(release_after_ms=1000, release=codec.LONG_RELEASE),
+        )
+
+    async def massage_off(self) -> None:
+        if not self.supports_massage:
+            raise invalid("not_supported_by_bed", feature="stopping massage")
+        with self.sent_state(*(massage_intensity(zone)(0) for zone in self._massage_zones)):
+            await self.write_command(codec.massage_stop(bilateral=self._divided))
+
+    @property
+    def supports_lights(self) -> bool:
+        return self._layout_verified and self._has_light
+
+    @property
+    def supports_light_toggle_control(self) -> bool:
+        return self.supports_lights
+
+    @property
+    def publishes_rgb_light_state(self) -> bool:
+        return True
+
+    @property
+    def supports_light_color_control(self) -> bool:
+        return self.supports_lights and not self._divided and self._color_visible
+
+    @property
+    def has_dynamic_light_color_modes(self) -> bool:
+        return self._has_light
+
+    @property
+    def uses_native_rgb_power(self) -> bool:
+        return True
+
+    @property
+    def supported_color_mode(self) -> str | None:
+        if not self.supports_lights:
+            return None
+        return "rgb" if self.supports_light_color_control else "onoff"
+
+    @property
+    def supported_color_modes(self) -> frozenset[str]:
+        return frozenset((mode,)) if (mode := self.supported_color_mode) is not None else frozenset()
+
+    @property
+    def supports_light_level_control(self) -> bool:
+        return self.supports_light_color_control
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        return self.supports_lights
+
+    @property
+    def supports_light_timer(self) -> bool:
+        return self.supports_light_color_control
+
+    @property
+    def light_timer_options(self) -> list[str]:
+        return [str(seconds) for seconds in NEOMOTION_LIGHT_TIMERS]
+
+    @property
+    def light_level_max(self) -> int:
+        return 100
+
+    @property
+    def preserves_unknown_rgb_power(self) -> bool:
+        return True
+
+    @property
+    def supports_automatic_light(self) -> bool:
+        return self.supports_light_color_control
+
+    def _update_light(self, report: codec.Notification) -> None:
+        if report.automatic_light is not None and not self._divided:
+            self._color_visible = True
+            self._human = report.automatic_light == 0
+            self.forward_controller_state_updates(AUTOMATIC_LIGHT(self._human))
+        if report.rgb is not None:
+            self._rgb = report.rgb
+            self._light_on = report.rgb.on
+            self._publish_rgb(report.rgb)
+        elif report.legacy_light is not None:
+            self._light_on = report.legacy_light
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(self._light_on))
+
+    def _publish_rgb(self, rgb: codec.RGBState) -> None:
+        self.forward_controller_state_updates(
+            UNDER_BED_LIGHTS_ON(rgb.on), UNDER_BED_LIGHTS_RGB((rgb.red, rgb.green, rgb.blue)),
+            LIGHT_LEVEL(rgb.brightness),
+            LIGHT_TIMER_OPTION(str(rgb.seconds) if rgb.seconds in NEOMOTION_LIGHT_TIMERS else None),
+        )
+
+    def _known_rgb(self) -> codec.RGBState:
+        self._live()
+        if not self.supports_light_color_control:
+            raise invalid("neomotion_light_state")
+        return self._rgb or NEOMOTION_LIGHT_DEFAULT
+
+    @staticmethod
+    def _rgb_frame(state: codec.RGBState) -> bytes:
+        return codec.rgb(state.red, state.green, state.blue, state.brightness, state.seconds, state.on)
+
+    async def _set_light_power(self, on: bool | None) -> None:
+        session = self._live()
+        if not self.supports_lights:
+            raise invalid("not_supported_by_bed", feature="changing the under-bed light")
+        if on is None:
+            on = not self._light_on
+        elif self._light_on is None:
+            raise invalid("neomotion_light_state")
+        elif self._light_on == on:
+            return
+        state = self._rgb or NEOMOTION_LIGHT_DEFAULT
+        cancel = self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        sent_at: float | None = None
+
+        def invalidate_power() -> None:
+            self._light_on = None
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
+
+        def fallback_submitted() -> None:
+            nonlocal sent_at
+            sent_at = loop.time()
+            invalidate_power()
+
+        # The main light button always follows RGB with the legacy toggle.
+        try:
+            started = loop.time()
+            if await self._write(
+                session, self._rgb_frame(replace(state, on=on)), cancel, on_submit=invalidate_power,
+            ):
+                if not await self._pause(150 - (loop.time() - started) * 1000, cancel):
+                    await self._write(session, NEOMOTION_LIGHT_FALLBACK, cancel, on_submit=fallback_submitted)
+        finally:
+            if sent_at is not None:
+                await self._release_schedule(session, _LIGHT_RELEASES, sent_at, current_command_context())
+
+    async def lights_on(self) -> None:
+        await self._set_light_power(True)
+
+    async def lights_off(self) -> None:
+        await self._set_light_power(False)
+
+    async def lights_toggle(self) -> None:
+        await self._set_light_power(None)
+
+    async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
+        red, green, blue = rgb_color
+        state = replace(self._known_rgb(), red=red, green=green, blue=blue, on=True)
+        await self._write_picker(state)
+
+    async def set_light_color_with_level(
+        self, rgb_color: tuple[int, int, int], level: int,
+    ) -> None:
+        red, green, blue = rgb_color
+        state = replace(self._known_rgb(), red=red, green=green, blue=blue, brightness=level, on=True)
+        await self._write_picker(state, repeat=True)
+
+    async def set_light_level(self, level: int) -> None:
+        state = replace(self._known_rgb(), brightness=level, on=True)
+        await self._write_picker(state, repeat=True)
+
+    async def set_light_timer(self, timer_option: str) -> None:
+        if timer_option not in self.light_timer_options:
+            raise invalid("neomotion_light_state")
+        state = replace(self._known_rgb(), seconds=int(timer_option), on=True)
+        await self._write_picker(state, repeat=True)
+
+    async def _write_picker(self, rgb: codec.RGBState, *, repeat: bool = False) -> None:
+        previous = self._rgb
+        session = self._live()
+        cancel = self._coordinator.cancel_command
+
+        def submitted() -> None:
+            if self._rgb is previous:
+                self._rgb = rgb
+                self._light_on = True
+
+        with self.sent_state(
+            UNDER_BED_LIGHTS_ON(True), UNDER_BED_LIGHTS_RGB((rgb.red, rgb.green, rgb.blue)),
+            LIGHT_LEVEL(rgb.brightness), LIGHT_TIMER_OPTION(str(rgb.seconds)),
+            is_current=lambda: self._current(session) and self._rgb is rgb,
+        ):
+            if await self._write(session, self._rgb_frame(rgb), cancel):
+                submitted()
+                if repeat and not await self._pause(100, cancel):
+                    await self._write(session, self._rgb_frame(rgb), cancel)
+
+    async def set_automatic_light(self, enabled: bool) -> None:
+        self._live()
+        if not self.supports_automatic_light or self._human is None:
+            raise invalid("neomotion_light_state")
+        if self._human != enabled:
+            self._human = None
+            self.forward_controller_state_updates(AUTOMATIC_LIGHT(None))
+            await self.write_command(codec.AUTOMATIC_LIGHT_TOGGLE)
+
+    @property
+    def supports_device_rename(self) -> bool:
+        return self._layout_verified and self._name_writable
+
+    @property
+    def device_rename_needs_live_validation(self) -> bool:
+        return True
+
+    def validate_device_rename(self, name: str) -> None:
+        link = self._live()
+        if not self.supports_device_rename:
+            raise invalid("not_supported_by_bed", feature="changing the Bluetooth name")
+        try:
+            self._name_rule.encode(name)
+        except ValueError as error:
+            raise invalid("neomotion_name") from error
+        if link.receiver.transport == "g3" and 10 <= len(name) <= 15:
+            raise invalid("neomotion_name_length")
+
+    async def rename_device(self, name: str) -> None:
+        self.validate_device_rename(name)
+        link = self._live()
+        target = link.receiver.name
+        assert target is not None
+        frame = self._name_rule.encode(name)
+        if link.receiver.transport == "g3":
+            frame = codec.g3_name(frame)
+        cancel = self._coordinator.cancel_command
+        started = asyncio.get_running_loop().time()
+        if await self._write(link, frame, cancel, characteristic=target):
+            if await self._pause(500 - (asyncio.get_running_loop().time() - started) * 1000, cancel):
+                note_frame_skipped()
+                return
+            await self._write(link, frame, cancel, characteristic=target)
+
+
+async def build_controller(ctx: BuildContext) -> NeomotionController:
+    layout = next((layout for layout in NEOMOTION.layouts if layout == ctx.variant), None)
+    if layout is None:
+        raise BedNotConnectedError("neomotion_layout")
+    transport = ctx.data.get(CONF_JIECANG_APP_TRANSPORT, "auto")
+    if transport not in NEOMOTION_TRANSPORT_CHOICES:
+        raise BedNotConnectedError("neomotion_gatt")
+    return NeomotionController(
+        ctx.coordinator, layout, light=ctx.data.get(CONF_HAS_LIGHT) is True,
+        massage=ctx.data.get(CONF_HAS_MASSAGE) is True, transport=transport,
+    )

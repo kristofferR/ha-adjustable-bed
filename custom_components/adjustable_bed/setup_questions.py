@@ -138,6 +138,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
@@ -513,6 +514,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_LIKIMIO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "progressive_sleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_DUROFLEX_WAVE: GENERIC_FIELDS,
+    BED_TYPE_NEOMOTION: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "flexx_motion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "awmotion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
@@ -5088,6 +5090,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             else {CONF_PRODUCT_TYPE: "invalid_variant_for_bed_type"}
         ),
         derive=_a80_settings,
+    ),
+    BED_TYPE_NEOMOTION: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_NEOMOTION), lambda _data: REQUIRED),
+            Question(CONF_HAS_LIGHT, default=False),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question(CONF_JIECANG_APP_TRANSPORT, jiecang_profiles.NEOMOTION_TRANSPORT_CHOICES, "auto", advanced=True),
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: jiecang_profiles.NEOMOTION_MOTOR_COUNTS.get(data.get(CONF_PROTOCOL_VARIANT), 2),
+        },
     ),
     BED_TYPE_DUROFLEX_WAVE: SetupProfile(
         owns={

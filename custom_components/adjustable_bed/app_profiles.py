@@ -101,6 +101,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_CST,
@@ -164,6 +165,7 @@ from .const import (
     CONF_HASTENS_RECEIVER_ADDRESS,
     CONF_JEROME_C3_RECEIVER,
     CONF_JIECANG_APP_PROFILE,
+    CONF_JIECANG_APP_TRANSPORT,
     CONF_KAIDI_PRODUCT_ID,
     CONF_KAIDI_ROOM_ID,
     CONF_KAIDI_SOFA_ACU_NO,
@@ -371,6 +373,11 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_LIKIMIO: SideProfile("Likimio", variant_owned=True),
     "progressive_sleep": SideProfile(
         "Progressive Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
+    ),
+    BED_TYPE_NEOMOTION: SideProfile(
+        "NeomotionF",
+        frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT, CONF_JIECANG_APP_TRANSPORT}),
+        variant_owned=True,
     ),
     BED_TYPE_DUROFLEX_WAVE: SideProfile(
         "Duroflex Wave", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True

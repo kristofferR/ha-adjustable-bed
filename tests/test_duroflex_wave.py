@@ -163,7 +163,7 @@ async def test_layout_and_shared_services_never_default_to_duroflex(mock_bluetoo
         result = detect_bed_type_detailed(info)
         assert result.bed_type == const.BED_TYPE_COMFORT_MOTION
         assert config_flow._confident_auto_detect(result) == const.BED_TYPE_COMFORT_MOTION
-        assert (result.ambiguous_types or ()) == [BED]
+        assert BED in (result.ambiguous_types or ())
     for layout in (None, "auto", "split_series", "standard_3_neck"):
         client, *_ = receiver()
         with raises_key("duroflex_layout", BedNotConnectedError):

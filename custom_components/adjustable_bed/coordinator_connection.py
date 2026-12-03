@@ -86,6 +86,7 @@ from .const import (
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MPE_V2,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORTHO_TITAN,
@@ -772,6 +773,8 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("hilding_anders_receiver")
         if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("duroflex_address")
+        if self._bed_type == BED_TYPE_NEOMOTION and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("neomotion_address")
         if self._bed_type == BED_TYPE_TSI_RFP and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("tsi_rfp_receiver")
         strict_iflex = self._bed_type in STRICT_IFLEX_RECEIVER_TYPES
@@ -1470,6 +1473,7 @@ class CoordinatorConnectionMixin:
                         *IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
                         BED_TYPE_DUROFLEX_WAVE,
+                        BED_TYPE_NEOMOTION,
                         BED_TYPE_ORTHO_TITAN,
                         BED_TYPE_ORTHO_TITAN_10,
                         BED_TYPE_TSI_RFP,
@@ -1614,7 +1618,7 @@ class CoordinatorConnectionMixin:
                         elif dr_oz or self._bed_type in (
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
-                            BED_TYPE_EMONS,
+                            BED_TYPE_EMONS, BED_TYPE_NEOMOTION,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_TSI_RFP,
                             *IFLEX_RECEIVER_KEYS,

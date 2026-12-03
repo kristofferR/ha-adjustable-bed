@@ -130,6 +130,51 @@ _DREAMHD_LAYOUT_AXES: Final[dict[Layout, tuple[Axis, ...]]] = {
     layout: axes for layout, axes in APP_LAYOUT_AXES.items() if layout not in BILATERAL_LAYOUTS
 }
 
+NEOMOTION: Final = JiecangProfile(
+    key="neomotion",
+    execution=STREAM_HOLD,
+    layouts={
+        layout: axes for layout, axes in APP_LAYOUT_AXES.items()
+        if layout != "split_series"
+    },
+    transports=("g1", "g3", "g2"),
+    hold=Hold(repeat_ms=100, releases=((50, codec.LONG_RELEASE), (150, codec.LONG_RELEASE))),
+    recall=Tap(repeat_ms=200, release_after_ms=200, release=codec.LONG_RELEASE),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2,
+    memory_payload=BILATERAL,
+    massage_levels=(0, 2, 3, 4),
+    bootstrap=_repeat_pairs(
+        (0, QUERY_SOFTWARE),
+        (800, QUERY_LIGHT),
+        (1000, codec.query(b"\x50")),
+        (1200, QUERY_HARDWARE),
+        (1400, QUERY_VIBRATION),
+        (1600, QUERY_ALARM),
+        (1800, QUERY_SOFTWARE),
+    ),
+    name_rule=NameRule(r"[0-9A-Za-z]{1,20}", "Use 1 to 20 ASCII letters or digits"),
+)
+NEOMOTION_TRANSPORT_CHOICES: Final = {
+    "auto": "Automatic",
+    "g1": "Lierda (FF12)",
+    "g3": "Lierda (FE60)",
+    "g2": "Shared 8812 endpoint",
+}
+NEOMOTION_LIGHT_DEFAULT: Final = codec.RGBState(255, 255, 255, 100, 0, False)
+NEOMOTION_LIGHT_FALLBACK: Final = codec.light_toggle(BILATERAL)
+NEOMOTION_LIGHT_TIMERS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800)
+NEOMOTION_MOTOR_COUNTS: Final[dict[Layout, int]] = {
+    "split_after_bilateral": 4,
+    "standard_2": 2,
+    "standard_3_neck": 3,
+    "standard_3_lumbar": 3,
+    "standard_3_hi_low": 3,
+    "standard_3_split_upper": 3,
+    "standard_4_legacy": 4,
+    "standard_4_bilateral": 4,
+}
+
 DUROFLEX_STANDARD: Final = "standard_2"
 DUROFLEX_LAYOUT_CHOICES: Final = {
     DUROFLEX_STANDARD: "Standard bed with two motors (no split)",

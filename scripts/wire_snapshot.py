@@ -2095,6 +2095,16 @@ def default_scenario(bed_type: str) -> Scenario:
             layout_id="dreamsense:gatt:1",
             replies={"write:6e0a000179": "6e0e00037f"},
         )
+    if bed_type == const.BED_TYPE_NEOMOTION:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="standard_2",
+            layout_id="duroflex_wave:g1",
+            entry_data={
+                const.CONF_MOTOR_COUNT: 2, const.CONF_HAS_MASSAGE: True,
+                const.CONF_JIECANG_APP_TRANSPORT: "auto",
+            },
+            replies={"write:f1f100024000427e": "f2f20f0100007e,f2f20e0106007e"},
+        )
     if bed_type == "duroflex_wave":
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="standard_2",
@@ -3488,6 +3498,22 @@ def build_scenarios() -> list[Scenario]:
     scenarios.append(dataclasses.replace(
         default_scenario("duroflex_wave"), id="duroflex_wave:g3", layout_id="duroflex_wave:g3",
     ))
+    neomotion = default_scenario(const.BED_TYPE_NEOMOTION)
+    scenarios.extend((
+        replace(
+            neomotion, id="neomotion:g3", layout_id="duroflex_wave:g3",
+            protocol_variant="standard_4_bilateral",
+            entry_data={**neomotion.entry_data, const.CONF_MOTOR_COUNT: 4, const.CONF_HAS_LIGHT: True},
+        ),
+        replace(
+            neomotion, id="neomotion:g2", layout_id="neomotion:g2",
+            replies={"88121427-11e2-52a2-4615-ff00dec16801": "f2f20f0100007e"},
+        ),
+        replace(
+            neomotion, id="neomotion:legacy_split_divided", protocol_variant="split_after_bilateral",
+            entry_data={**neomotion.entry_data, const.CONF_MOTOR_COUNT: 4},
+        ),
+    ))
     jingzao = default_scenario("jd_jingzao")
     scenarios.append(dataclasses.replace(
         jingzao, id="jd_jingzao:plus", layout_id="jd_jingzao",
@@ -4133,6 +4159,11 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             )
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
+            return
+        if controller._coordinator.bed_type == "neomotion":
+            session = SimpleNamespace(async_start_notify=controller.start_notify)
+            await controller.async_on_connect(session)
+            await controller.async_after_connect(session)
             return
         if controller._coordinator.bed_type in {"beyosa", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
