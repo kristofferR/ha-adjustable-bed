@@ -672,6 +672,30 @@ async def test_bluez_retries_an_eligible_busy_write_and_its_release(bluez_transp
     ]
 
 
+async def test_bluez_disconnected_writer_keeps_jingzao_error_and_counts_one_skip(bluez_transport):
+    client, tx, _ = receiver()
+    coordinator, controller = controller_for(client)
+    call = AsyncMock()
+    bluez_transport.attach(client, tx, call)
+    await subscribe(coordinator, controller)
+    client._backend._bus = None
+    context = CommandContext(
+        object(), coordinator.cancel_command, 0, "preset", CommandKind.COMMAND, None,
+        frozenset({"*"}),
+    )
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        with pytest.raises(BedNotConnectedError) as exc:
+            await controller.preset_flat()
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    assert exc.value.translation_key == "jd_jingzao_notify"
+    assert context.frames_skipped == 1
+    assert context.frames_written == 0
+    call.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
+
+
 @pytest.mark.parametrize(("latency", "expected", "release_at"), [
     (0.007, [0, 100, 200, 300, 400], 450),
     (0.14, [0, 200, 400], 540),

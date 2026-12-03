@@ -3333,10 +3333,15 @@ def build_scenarios() -> list[Scenario]:
     """Every bed type once, plus the routes that change the controller or its bytes."""
     from custom_components.adjustable_bed import const
     from custom_components.adjustable_bed.const import (
+        APP_PROFILE_DR_OZ,
         BED_TYPE_COMFORTBASE_A118,
         BED_TYPE_FROLI_REMOTE,
+        BED_TYPE_MALOUF_APP,
         BED_TYPE_ROEWA_LEGACY,
         CONF_BEYOSA_RECEIVER,
+        CONF_DR_OZ_RECEIVER,
+        CONF_MALOUF_APP_MODEL,
+        CONF_MALOUF_APP_PROFILE,
         CONF_PRODUCT_TYPE,
         RICHMAT_MH_APP_CATALOGS,
         SUPPORTED_BED_TYPES,
@@ -3354,6 +3359,18 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.extend(
+        Scenario(
+            id=f"dr_oz:{route}", bed_type=BED_TYPE_MALOUF_APP,
+            entry_data={
+                "address": FakeClient.address,
+                CONF_DR_OZ_RECEIVER: FakeClient.address,
+                CONF_MALOUF_APP_PROFILE: APP_PROFILE_DR_OZ,
+                CONF_MALOUF_APP_MODEL: "GoodLifePremierBase",
+            },
+        )
+        for route in ("p1", "p2")
+    )
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
     scenarios.append(replace(
         default_scenario("mattress1st"),
@@ -3911,6 +3928,38 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 await controller.async_on_connect(SimpleNamespace(
                     client=controller.client, address=address, is_current=lambda: True,
                 ))
+            return
+        from custom_components.adjustable_bed.const import APP_PROFILE_DR_OZ
+
+        if getattr(controller, "app_profile", None) == APP_PROFILE_DR_OZ:
+            from unittest.mock import patch
+
+            from homeassistant.components import bluetooth
+
+            from custom_components.adjustable_bed.bluetooth_freshness import (
+                advertisement_time_marker,
+            )
+
+            # Synthetic scan packet with an audited name marker and FEE9 service.
+            raw = bytes.fromhex("05095152524d0303e9fe")
+            coordinator = controller._coordinator
+            source = "dr-oz-wire"
+            controller.client._connected_scanner = SimpleNamespace(source=source)
+            address = coordinator.address
+            snapshot = SimpleNamespace(
+                discovered_device_advertisement_datas={
+                    address: (SimpleNamespace(address=address), SimpleNamespace(rssi=-50)),
+                },
+                discovered_device_timestamps={address: advertisement_time_marker()},
+                discovered_device_raw={address: raw},
+            )
+            scanner = SimpleNamespace(
+                source=source, connectable=True, serialize_discovered_devices=lambda: snapshot,
+            )
+            with patch.object(bluetooth, "async_scanner_by_source", return_value=scanner):
+                await controller.async_discover_capabilities()
+            coordinator.connection_generation += 1
+            await controller.async_on_connect(None)
             return
         if controller._coordinator.bed_type == "easy_rest":
             from unittest.mock import patch

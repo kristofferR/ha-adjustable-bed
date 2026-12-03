@@ -596,6 +596,7 @@
           "logicdata_app_family": "Command family",
           "logicdata_app_layout": "Physical actuator layout",
           "malouf_app_model": "Bed model",
+          "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_layout": "Malouf/Lucid motor layout",
           "malouf_memory_slots": "Malouf/Lucid memory positions",
@@ -684,6 +685,7 @@
           "logicdata_app_family": "The P1 or P2 setting in the app.",
           "logicdata_app_layout": "The layout set in the app. Sleep Smart beds use the two-motor standard or split-series layout.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
+          "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
           "malouf_memory_slots": "Choose the number of memory buttons on the physical remote. Automatic uses one for the two-motor layout and two otherwise.",
@@ -999,7 +1001,7 @@
       },
       "malouf_family": {
         "title": "Which app or receiver controls this bed?",
-        "description": "The Malouf Base and Lucid Base apps and the remotes send different commands, and the model name doesn't tell them apart. Choose the app you use on your phone, or the remote if you don't use an app. Current or detected setup: **{current}**.",
+        "description": "The Malouf Base, Lucid Base and Dr Oz Base apps and the remotes send different commands, and the model name doesn't tell them apart. Choose the app you use on your phone, or the remote if you don't use an app. Current or detected setup: **{current}**.",
         "data": {
           "choice": "App or remote"
         }
@@ -1092,6 +1094,7 @@
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "dandy_home_receiver_mismatch": "The selected Bluetooth receiver does not have the required DANDY HOME write channel. Check the receiver and selected app.",
       "electrobed_receiver_mismatch": "This device does not have the Bluetooth control channel required by ELECTROBED S3-4. Check the device and selected app.",
+      "dr_oz_verification_required": "Home Assistant must verify this Dr Oz Base receiver before saving it.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
@@ -1149,6 +1152,7 @@
       "okin_legacy_confirm_receiver": "Confirm that the selected app moves this receiver at the displayed Bluetooth address.",
       "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
       "comfortbase_a118_choose_model": "Choose the model shown in ComfortBase.",
+      "dr_oz_confirm_receiver": "Confirm the selected Bluetooth address in the Dr Oz Base app.",
       "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
       "jd_jingzao_choose_layout": "Choose the Normal or Plus Bluetooth layout shown in the app.",
       "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
@@ -1334,6 +1338,7 @@
           "lp_legacy_read_uuid": "Response characteristic ID",
           "malouf_app_profile": "App",
           "malouf_app_model": "Bed model",
+          "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "malouf_app_transport": "Bluetooth connection",
           "malouf_app_primary": "Primary bed in the app",
           "furnimove_remote": "FurniMove handset ID",
@@ -1450,6 +1455,7 @@
           "lp_legacy_read_uuid": "Optional. The full ID of the characteristic the bed answers on, from the same scanner app. Leave empty if you are not sure.",
           "malouf_app_profile": "The app you use with this bed.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
+          "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "vibradorm_app_profile": "The app you use with this bed.",
@@ -1626,6 +1632,7 @@
           "logicdata_app_layout": "Physical actuator layout",
           "logicdata_app_transport": "Bluetooth connection",
           "malouf_app_model": "Bed model",
+          "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_app_transport": "Bluetooth connection",
           "malouf_layout": "Malouf/Lucid motor layout",
@@ -1715,6 +1722,7 @@
           "logicdata_app_layout": "The layout set in the app. Sleep Smart beds use the two-motor standard or split-series layout.",
           "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
+          "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
@@ -1840,6 +1848,7 @@
           "logicdata_app_layout": "Physical actuator layout",
           "logicdata_app_transport": "Bluetooth connection",
           "malouf_app_model": "Bed model",
+          "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_app_transport": "Bluetooth connection",
           "malouf_layout": "Malouf/Lucid motor layout",
@@ -1929,6 +1938,7 @@
           "logicdata_app_layout": "The layout set in the app. Sleep Smart beds use the two-motor standard or split-series layout.",
           "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
+          "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
@@ -14975,6 +14985,10 @@
     "comfortbase_a118_gatt": {
       "message": "The ComfortBase receiver must expose one FFE9 characteristic with a single write mode."
     },
+    "dr_oz_selection": {"message": "Choose the Dr Oz Base app and its exact model, and confirm this Bluetooth address in the app."},
+    "dr_oz_advertisement": {"message": "Home Assistant needs a recent raw Bluetooth advertisement with the Dr Oz Base name and service from the adapter that connects to this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."},
+    "dr_oz_backend": {"message": "The Home Assistant management Bluetooth adapter cannot safely control this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."},
+    "dr_oz_gatt": {"message": "Home Assistant could not verify a unique writable Dr Oz Base Bluetooth control channel."},
     "jd_jingzao_selection": {
       "message": "Reconfigure the bed to confirm the stock JD Jingzao app receiver and its Bluetooth layout."
     },
@@ -16432,6 +16446,7 @@
       "options": {
         "malouf": "Malouf Base app: the model it lists",
         "lucid": "Lucid Base app: the model it lists",
+        "dr_oz": "Dr Oz Base app: Good Life Base, Pro or Premier",
         "nordic_uart": "No app: Malouf or Lucid remote, newer receiver",
         "ffe5": "No app: Malouf or Lucid remote, older receiver",
         "another": "Another app or remote: search every app",

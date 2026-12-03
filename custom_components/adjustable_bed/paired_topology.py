@@ -1298,6 +1298,7 @@ class SequentialActiveSide:
 
     target: PairTarget
     stop: asyncio.Task[dict[str, BaseException]] | None = None
+    stop_owns_original_release: bool = False
 
 
 class SequentialTwoLinkTopology(PairTopology):
@@ -1483,8 +1484,13 @@ class SequentialTwoLinkTopology(PairTopology):
 
                         await settle_cancellation(wait_for_stop(stop))
                 finally:
-                    self._active_side = None
-                    disconnected = local_role or await safe_disconnect(side, child)
+                    # Repeated STOPs can still join the original release during teardown.
+                    if not active_side.stop_owns_original_release:
+                        self._active_side = None
+                    try:
+                        disconnected = local_role or await safe_disconnect(side, child)
+                    finally:
+                        self._active_side = None
             if op_error is not None or not disconnected:
                 if op_error is not None:
                     errors[side] = op_error
@@ -1531,23 +1537,27 @@ class SequentialTwoLinkTopology(PairTopology):
                 return await self._stop_with_link_guard(targets, stop_targets)
         return await self.stop_children(targets)
 
-    def admit_active_motor_stop(
-        self, targets: list[PairTarget], stop_fn: ChildCommand, resource: str
+    def admit_active_stop(
+        self, targets: list[PairTarget], resource: str, stop_fn: ChildCommand | None = None,
     ) -> tuple[PairTarget, asyncio.Task[dict[str, BaseException]]] | None:
-        """Reserve a side-wide STOP on the cycle's live link before waiting on any gate."""
+        """Reserve a STOP on the active side before the command loses its owner."""
         active = self._active_side
-        if resource != "motor:*" or active is None or active.target not in targets:
+        if active is None or active.target not in targets:
             return None
-        if active.stop is not None:
-            return active.target, active.stop
 
         from .coordinator import AdjustableBedCoordinator
 
         side, child = active.target
         if not isinstance(child, AdjustableBedCoordinator):
             return None
+        # The sequential cycle still owns an admitted release after its movement settles.
+        original_release = active.stop_owns_original_release or child.has_active_dr_oz_release()
+        if not original_release and (stop_fn is None or resource != "motor:*"):
+            return None
+        if active.stop is not None:
+            return active.target, active.stop
         controller = child.controller
-        if (
+        if not original_release and (
             not child.is_connected
             or controller is None
             or controller.stop_on_active_sequential_link is not True
@@ -1557,15 +1567,22 @@ class SequentialTwoLinkTopology(PairTopology):
         async def stop() -> dict[str, BaseException]:
             try:
                 with child.hold_command_connection():
-                    await child.async_stop_motor(
-                        stop_fn, resource, stream_member=False, require_current_link=True
-                    )
+                    if original_release:
+                        await child.admit_stop_command(
+                            current_link_only=True, resources=command_resources(resource),
+                        )
+                    else:
+                        assert stop_fn is not None
+                        await child.async_stop_motor(
+                            stop_fn, resource, stream_member=False, require_current_link=True
+                        )
             except (Exception, asyncio.CancelledError) as err:
-                _LOGGER.warning("Motor STOP failed on %s side (%s): %s", side, child.address, err)
+                _LOGGER.warning("STOP failed on %s side (%s): %s", side, child.address, err)
                 return {side: err}
             return {}
 
         # Capture the scheduler owner before the movement sees cancellation.
+        active.stop_owns_original_release = original_release
         active.stop = asyncio.create_task(stop(), eager_start=True)
         return active.target, active.stop
 

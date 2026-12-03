@@ -609,6 +609,12 @@ class PairedBedCoordinator:
             for target_side, child in targets
             if not remacro_side_lacks_global_stop(child)
         ]
+        active_stop = None
+        if isinstance(topology := self._topology, SequentialTwoLinkTopology):
+            active_stop = topology.admit_active_stop(targets, "*")
+            if active_stop is not None:
+                targets.remove(active_stop[0])
+
         self._cancel_before_stop(targets)
         command_targets = capture_command_targets(child for _, child in targets)
 
@@ -621,6 +627,8 @@ class PairedBedCoordinator:
                 with command_target_scope(command_targets):
                     pending, admitted, failures = self._admit_sequential_stops(pending, ALL_COMMAND_RESOURCES)
                     errors.update(failures)
+                    if active_stop is not None:
+                        errors.update(await active_stop[1])
                     await self._collect_admitted_stops(admitted, errors)
                     if pending:
                         async with self._connection_mode_transition_lock:
@@ -762,7 +770,7 @@ class PairedBedCoordinator:
         active_stop = None
         if isinstance(topology := self._topology, SequentialTwoLinkTopology):
             # The cycle keeps this receiver until its admitted STOP settles.
-            active_stop = topology.admit_active_motor_stop(targets, stop_fn, resource)
+            active_stop = topology.admit_active_stop(targets, resource, stop_fn)
             if active_stop is not None:
                 targets.remove(active_stop[0])
 

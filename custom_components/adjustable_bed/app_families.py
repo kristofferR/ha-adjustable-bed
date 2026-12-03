@@ -22,6 +22,7 @@ from homeassistant.helpers.translation import async_get_cached_translations
 
 from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APP_NAMES
 from .const import (
+    APP_PROFILE_DR_OZ,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
@@ -99,6 +100,7 @@ from .const import (
     CONF_BEYOSA_CONFIRMED_ADDRESS,
     CONF_BEYOSA_RECEIVER,
     CONF_BLE_DEVICE_NAME,
+    CONF_DR_OZ_RECEIVER,
     CONF_FURNIMOVE_REMOTE,
     CONF_HAS_MASSAGE,
     CONF_JIECANG_APP_LAYOUT,
@@ -528,6 +530,11 @@ def _malouf_transport(
     if data[CONF_BED_TYPE] != BED_TYPE_MALOUF_APP:
         return {}
     from homeassistant.components import bluetooth
+
+    if data.get(CONF_MALOUF_APP_PROFILE) == APP_PROFILE_DR_OZ:
+        from .beds.malouf.dr_oz import select_link
+
+        return {CONF_MALOUF_APP_TRANSPORT: select_link(hass, client, data[CONF_ADDRESS], data).transport}
 
     from .beds.malouf.app import require_app_transport
 
@@ -1568,10 +1575,11 @@ MALOUF_FAMILY: Final = AppFamily(
     step="malouf_family",
     row=BED_TYPE_MALOUF_APP,
     name="Malouf / Lucid",
-    apps="Malouf Base and Lucid Base apps, Malouf and Lucid remotes",
+    apps="Malouf Base, Lucid Base and Dr Oz Base apps, Malouf and Lucid remotes",
     answers={
         "malouf": Answer(BED_TYPE_MALOUF_APP, data={CONF_MALOUF_APP_PROFILE: "malouf"}),
         "lucid": Answer(BED_TYPE_MALOUF_APP, data={CONF_MALOUF_APP_PROFILE: "lucid"}),
+        APP_PROFILE_DR_OZ: Answer(BED_TYPE_MALOUF_APP, data={CONF_MALOUF_APP_PROFILE: APP_PROFILE_DR_OZ}),
         "nordic_uart": Answer(BED_TYPE_MALOUF_NEW_OKIN),
         "ffe5": Answer(BED_TYPE_MALOUF_LEGACY_OKIN),
     },
@@ -1586,12 +1594,13 @@ MALOUF_FAMILY: Final = AppFamily(
         CONF_MALOUF_APP_MODEL,
         CONF_MALOUF_APP_TRANSPORT,
         CONF_MALOUF_APP_PRIMARY,
+        CONF_DR_OZ_RECEIVER,
     ),
     guided=True,
     route_keys=(CONF_MALOUF_APP_PROFILE,),
     requires_check=lambda data: data.get(CONF_BED_TYPE) == BED_TYPE_MALOUF_APP,
     endpoint_check=_malouf_transport,
-    check_imports=("beds.malouf.app",),
+    check_imports=("beds.malouf.app", "beds.malouf.dr_oz"),
 )
 
 

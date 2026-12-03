@@ -20,13 +20,19 @@ from ...card import CARD_PRESET_SAVE
 from ...codec import malouf as codec
 from ...codec.malouf import TRANSPORTS, TransportKey
 from ...const import (
+    APP_PROFILE_DR_OZ,
     CONF_MALOUF_APP_MODEL,
     CONF_MALOUF_APP_PRIMARY,
     CONF_MALOUF_APP_PROFILE,
     CONF_MALOUF_APP_TRANSPORT,
 )
 from ...controller_state import StateKey, StateUpdate
-from ...profiles.malouf import APP_PROFILES, MALOUF_APP_MODELS, MaloufAppProfile, Route
+from ...profiles.malouf import (
+    APP_PROFILES,
+    MALOUF_APP_MODELS,
+    MaloufAppProfile,
+    Route,
+)
 from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
@@ -62,6 +68,9 @@ MASSAGE_REMAINING_MINUTES: Final = StateKey[int | None]("massage_remaining_minut
 class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
     """Keep retail model, physical role, and GATT transport independent."""
 
+    _profiles = {key: profile for key, profile in APP_PROFILES.items() if key != APP_PROFILE_DR_OZ}
+    _models = MALOUF_APP_MODELS
+
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
@@ -72,18 +81,18 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         primary: bool = True,
     ) -> None:
         super().__init__(coordinator)
-        if app_profile not in APP_PROFILES:
-            raise ValueError("App profile must be malouf or lucid")
-        if model not in MALOUF_APP_MODELS:
+        if app_profile not in self._profiles:
+            raise ValueError(f"Unknown Malouf-family app profile: {app_profile}")
+        if model not in self._models:
             raise ValueError(f"Unknown Malouf/Lucid model: {model}")
         if transport != "auto" and transport not in TRANSPORTS:
             raise ValueError(f"Unknown Malouf/Lucid transport: {transport}")
         if not isinstance(primary, bool):
             raise ValueError("Primary role must be a boolean")
         self.app_profile = app_profile
-        self.profile = APP_PROFILES[app_profile]
+        self.profile = self._profiles[app_profile]
         self.model = model
-        self._model = MALOUF_APP_MODELS[model]
+        self._model = self._models[model]
         self._configured_transport: TransportKey | Literal["auto"] = transport
         self._transport: TransportKey | None = None if transport == "auto" else transport
         self._primary = primary
@@ -883,6 +892,11 @@ def require_app_transport(
 async def build_controller(ctx: BuildContext) -> MaloufAppController:
     """Build the controller for the stored app profile."""
     data = ctx.data
+    if data[CONF_MALOUF_APP_PROFILE] == APP_PROFILE_DR_OZ:
+        await ctx.preload("malouf.dr_oz")
+        from .dr_oz import DrOzController
+
+        return DrOzController(ctx.coordinator)
     return MaloufAppController(
         ctx.coordinator,
         app_profile=data[CONF_MALOUF_APP_PROFILE],

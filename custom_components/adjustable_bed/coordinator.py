@@ -198,6 +198,8 @@ from .errors import (
     BedGattAccessDeniedError,
     BedNotConnectedError,
     ComfortBaseManagementBackendError,
+    DrOzAdvertisementError,
+    DrOzBackendError,
     EmonsManagementBackendError,
     HildingAndersResponseBackendError,
     SherwoodManagementBackendError,
@@ -1991,6 +1993,17 @@ class AdjustableBedCoordinator(
         self._cancel_command.set()
         self._command_scheduler.request_cancel(self._protocol_command_resources(command_scope))
 
+    def has_active_dr_oz_release(self) -> bool:
+        """Keep the submitted command's release eligible through link loss."""
+        if not self._is_dr_oz_profile():
+            return False
+        active = self.command_scheduler.active
+        return (
+            active is not None
+            and not active.future.done()
+            and active.context.paired_abort_stop is not None
+        )
+
     def admit_stop_command(
         self,
         *,
@@ -2102,6 +2115,13 @@ class AdjustableBedCoordinator(
             elif current_link_only or requires_ack:
                 raise BedNotConnectedError
 
+        async def stop_interrupted_movement(context: CommandContext) -> None:
+            for owner in context.preempted_contexts:
+                if (stop := owner.paired_abort_stop) is not None:
+                    await stop(owner)
+                    return
+            await stop_current_session(context)
+
         targets = capture_command_targets((self,))
 
         async def stop_operation(context: CommandContext) -> None:
@@ -2143,6 +2163,9 @@ class AdjustableBedCoordinator(
                         )
                 elif original_stop is not None:
                     await self._async_send_stop_command(original_stop)
+                elif self._is_dr_oz_profile() and context.preempted_contexts:
+                    with bluetooth_errors_translated():
+                        await self._async_fence_refresh_stop(lambda: stop_interrupted_movement(context))
                 elif current_link_only or cleanup is not None:
                     await self._async_send_stop_command(
                         lambda: stop_current_session(context),
@@ -2200,6 +2223,10 @@ class AdjustableBedCoordinator(
             return SherwoodManagementBackendError()
         if self._last_connection_error_type == SherwoodProxyResponseError.__name__:
             return SherwoodProxyResponseError()
+        if self._last_connection_error_type == DrOzAdvertisementError.__name__:
+            return DrOzAdvertisementError()
+        if self._last_connection_error_type == DrOzBackendError.__name__:
+            return DrOzBackendError()
         if self.refused_outside_pairing_window:
             return BedNotConnectedError("bed_pairing_window_closed")
         if self.stalls_on_host_adapter:
@@ -2780,9 +2807,11 @@ class AdjustableBedCoordinator(
         runs ``stop_fn`` as an ordinary command runs it. With
         ``require_current_link``, STOP is bound to the link present at admission.
         """
-        if self._bed_type in (BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA, BED_TYPE_RIZE_AVIADA) or bed_traits(
-            self._bed_type, self._protocol_variant
-        ).requires_stop_ack:
+        if (
+            self._bed_type in (BED_TYPE_MATTRESS1ST, BED_TYPE_MOVITA, BED_TYPE_RIZE_AVIADA)
+            or bed_traits(self._bed_type, self._protocol_variant).requires_stop_ack
+            or (not stream_member and self._is_dr_oz_profile())
+        ):
             await self.async_stop_command(current_link_only=require_current_link)
             return
         if stream_member and self.stop_stream_member(resource):
