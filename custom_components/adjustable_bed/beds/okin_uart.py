@@ -72,8 +72,8 @@ class OkinUartController(OkinNFrameController):
     pace_from_submission = False
     refresh_ms = 300
     release_ms = 100
-    release_count = 1
-    release_interval_ms = 0
+    stop_repeat_ms: int | None = None
+    allow_failed_stop_repeat = False
     notify_retry_ms = 1000
     stop_frame = codec.frame40(0)
     gatt_error_key = "sleeptime_gatt"
@@ -270,38 +270,44 @@ class OkinUartController(OkinNFrameController):
     ) -> None:
         release = asyncio.Event()
         loop = asyncio.get_running_loop()
-        delay = self._stop_delay(loop.time())
+        repeat_ms = self.stop_repeat_ms
         next_stop = loop.time()
-        failure: BleakError | ConnectionError | TimeoutError | None = None
-        sent = False
+        if repeat_ms is not None and not self.allow_failed_stop_repeat:
+            next_stop += repeat_ms / 1000
 
         def submitted() -> None:
             nonlocal next_stop
-            next_stop = loop.time() + self.release_interval_ms / 1000
+            if repeat_ms is not None:
+                next_stop = loop.time() + repeat_ms / 1000
             if on_submit is not None:
                 on_submit()
 
-        for _ in range(self.release_count):
+        async def attempt(delay: float) -> None:
             while True:
-                await asyncio.sleep(delay)
+                await asyncio.sleep(max(0, delay))
                 self._live(link)
-                try:
-                    dispatched = await self._write(
-                        link, self.stop_frame, release, track=track, on_submit=submitted,
-                        skip_if_busy=self.skip_busy_ticks,
-                    )
-                except (BleakError, ConnectionError, TimeoutError) as error:
-                    if self.release_count == 1 or not self._is_current(link):
-                        raise
-                    failure = error
-                    break
-                if dispatched:
-                    sent = True
-                    break
+                if await self._write(
+                    link, self.stop_frame, release, track=track, on_submit=submitted,
+                    skip_if_busy=self.skip_busy_ticks,
+                ):
+                    return
                 delay = self._stop_delay(loop.time())
-            delay = max(0, next_stop - loop.time())
-        if failure is not None and not sent:
-            raise failure
+
+        first_sent = False
+        try:
+            await attempt(self._stop_delay(loop.time()))
+        except (BleakError, ConnectionError, TimeoutError):
+            if repeat_ms is None or (self.allow_failed_stop_repeat and not self._is_current(link)):
+                raise
+            # A failed submission still leaves the scheduled safety repeat.
+        else:
+            first_sent = True
+        if repeat_ms is not None:
+            try:
+                await attempt(next_stop - loop.time())
+            except (BleakError, ConnectionError, TimeoutError):
+                if not (self.allow_failed_stop_repeat and first_sent and self._is_current(link)):
+                    raise
         if self._pending_stop is link:
             self._pending_stop = None
 

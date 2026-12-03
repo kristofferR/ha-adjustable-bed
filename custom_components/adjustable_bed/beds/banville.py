@@ -79,8 +79,8 @@ class BanvilleController(OkinUartController):
     gatt_error_key = _GATT_ERROR
     refresh_ms = app.REFRESH_MS
     release_ms = 0
-    release_count = 2
-    release_interval_ms = app.RELEASE_MS
+    stop_repeat_ms = app.RELEASE_MS
+    allow_failed_stop_repeat = True
     settle_writes = require_subscription_for_writes = require_movement_write = True
     respect_lease_deadline = pace_from_submission = True
     write_timeout = 1.0

@@ -80,6 +80,12 @@
  "binary_sensor:customatic_demo_problem": {
   "card_section": "hidden"
  },
+ "binary_sensor:dauphin_alarm_enabled": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:dauphin_massage_active": {
+  "card_section": "massage"
+ },
  "binary_sensor:enso2_light_on": {
   "card_section": "hidden"
  },
@@ -1220,6 +1226,9 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "customatic_demo_seat"
+ },
+ "button:dauphin_refresh": {
+  "card_section": "utility"
  },
  "button:disconnect": {
   "card_section": "connection",
@@ -5776,6 +5785,12 @@
  "select:light_timer": {
   "card_section": "lighting"
  },
+ "select:lp_comfort_massage_mode": {
+  "card_section": "massage"
+ },
+ "select:lp_comfort_wave_speed": {
+  "card_section": "massage"
+ },
  "select:luffabenzpro3_massage_type": {
   "card_section": "massage"
  },
@@ -6332,6 +6347,9 @@
   "card_section": "hidden"
  },
  "sensor:customatic_software_revision": {
+  "card_section": "hidden"
+ },
+ "sensor:dauphin_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:desk_height": {
@@ -7556,6 +7574,9 @@
   "card_section": "utility"
  },
  "switch:live_sleep_data": {
+  "card_section": "utility"
+ },
+ "switch:lp_comfort_control_lock": {
   "card_section": "utility"
  },
  "switch:luffabenzpro3_regular_sleep": {
