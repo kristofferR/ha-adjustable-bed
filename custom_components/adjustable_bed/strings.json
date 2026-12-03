@@ -2451,6 +2451,15 @@
       "vindo_move_back_down_legs_up": {
         "name": "Lower back and raise legs"
       },
+      "vindo_preset_rest": {
+        "name": "Rest"
+      },
+      "vindo_preset_sleep": {
+        "name": "Sleep"
+      },
+      "vindo_preset_work": {
+        "name": "Work"
+      },
       "vindo_light_brighter": {
         "name": "Increase under-bed light"
       },
@@ -14506,6 +14515,15 @@
     },
     "memory_recall_not_reached": {
       "message": "{device_name} stopped before reaching memory {preset}. Check the bed, then try again."
+    },
+    "vindo_preset_position_unknown": {
+      "message": "{device_name} has not reported a recent position for both motors. Try the preset again after the bed reports its position."
+    },
+    "vindo_preset_position_lost": {
+      "message": "{device_name} stopped moving to the preset because the position reports became unavailable. Check the bed, then try again."
+    },
+    "vindo_preset_not_reached": {
+      "message": "{device_name} stopped before reaching the preset. Check the bed, then try again."
     },
     "invalid_preset_number": {
       "message": "{device_name} has memory presets 1 to {max_preset}, so preset {requested_preset} is not available. Choose one of those."
