@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import astuple
+from dataclasses import astuple, replace
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -15,12 +16,14 @@ from bleak.exc import BleakError
 from bleak_esphome.backend.client import ESPHomeClient
 from dbus_fast.constants import MessageType
 from dbus_fast.message import Message
-from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from homeassistant.const import CONF_ADDRESS, CONF_NAME, STATE_UNAVAILABLE
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.jiecang.beyosa import BeyosaController, select_link
-from custom_components.adjustable_bed.codec.jiecang import TRANSPORTS
+from custom_components.adjustable_bed.codec.jiecang import TRANSPORTS, rgb
 from custom_components.adjustable_bed.command_scheduler import (
     _CURRENT_COMMAND_CONTEXT,
     CommandContext,
@@ -36,8 +39,12 @@ from custom_components.adjustable_bed.pairing import (
     supports_single_address_pairing,
 )
 from custom_components.adjustable_bed.profile_id import profile_route, resolve_profile_id
+from custom_components.adjustable_bed.profiles.jiecang import BEYOSA
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.services import _async_timed_move
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from scripts.wire_snapshot import FakeServices
+from tests.error_helpers import raises_key
 from tests.hold_lease_wire import leased_hold, virtual_clock
 from tests.test_config_flow import _advance_progress, _patch_gate, _settings
 from tests.test_detection import _make_service_info
@@ -298,10 +305,11 @@ async def test_affected_proxy_requires_device_cache_clear_and_same_source_reconn
     assert cached.clear_cache.await_count == (0 if result == "host-only" else 1)
     cached.start_notify.assert_not_awaited()
     cached.write_gatt_char.assert_not_awaited()
-    fresh.write_gatt_char.assert_not_awaited()
+    expected_queries = [frame for _, frame in BEYOSA.bootstrap] if mode == "runtime" and result == "fresh" else []
+    assert [request.args[1] for request in fresh.write_gatt_char.await_args_list] == expected_queries
 
 
-def controller_for(client):
+def controller_for(client, data=DATA):
     coordinator = SimpleNamespace(
         address=ADDRESS,
         name="Beyosa",
@@ -309,16 +317,17 @@ def controller_for(client):
         connection_generation=1,
         cancel_command=asyncio.Event(),
         record_command_trace=Mock(),
+        handle_controller_state_updates=Mock(),
         motor_count=4,
     )
-    return BeyosaController(coordinator, DATA), coordinator
+    return BeyosaController(coordinator, data), coordinator
 
 
 async def test_writes_require_successful_subscription_on_the_current_generation():
     client = receiver("g1")
     controller, coordinator = controller_for(client)
     await controller.async_discover_capabilities()
-    assert [spec.key for spec in controller.motor_control_specs] == ["back", "legs"]
+    assert [spec.key for spec in controller.motor_control_specs] == ["back", "legs", "both"]
     assert not controller.supports_preset_hold
     assert not controller.supports_lights
     assert not controller.supports_massage
@@ -336,6 +345,384 @@ async def test_writes_require_successful_subscription_on_the_current_generation(
     with pytest.raises(BedNotConnectedError):
         await controller.move_back_up()
     client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("layout", "control", "expected"),
+    [
+        ("standard_2", "both_up", "f1f1050101077e"),
+        ("standard_3_neck", "head_down", "f1f11a01011c7e"),
+        ("standard_3_lumbar", "lumbar_up", "f1f11b01011d7e"),
+        ("standard_3_hi_low", "bed_height_up", "f1f11901011b7e"),
+        ("standard_3_split_upper", "right_back_down", "f1f1210101237e"),
+        ("split_series", "both_backs_up", "f1f1230101257e"),
+        ("standard_4_legacy", "lumbar_down", "f1f11c01011e7e"),
+        ("standard_4_bilateral", "legs_up", "f1f103020000057e"),
+        ("standard_4_bilateral", "right_legs_down", "f1f12b0200002d7e"),
+        ("standard_4_bilateral", "both_legs_up", "f1f12c0200002e7e"),
+    ],
+)
+async def test_owner_selected_layout_uses_its_frozen_direction_and_release(layout, control, expected):
+    client = receiver("g1")
+    controller, _ = controller_for(client, {**DATA, const.CONF_JIECANG_APP_LAYOUT: layout})
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+
+    with virtual_clock():
+        await controller.hold_control(control, 0)
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        bytes.fromhex(expected), RELEASE, RELEASE,
+    ]
+
+
+async def test_optional_capabilities_and_distinct_memory_c_frames():
+    client = receiver("g3")
+    controller, _ = controller_for(client, {
+        **DATA, const.CONF_BEYOSA_RECEIVER: "g3", const.CONF_HAS_MASSAGE: True,
+        const.CONF_JIECANG_APP_LAYOUT: "standard_4_bilateral",
+    })
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    notify, callback = client.start_notify.await_args.args
+    assert controller.memory_slot_count == 0
+    callback(notify, bytearray.fromhex("f2f20e02ff24007e"))
+    assert controller.memory_slot_count == 3
+    assert controller.massage_intensity_zones == ["head", "right"]
+
+    with virtual_clock():
+        await controller.preset_zero_g()
+        await controller.preset_tv()
+        await controller.preset_yoga()
+        await controller.preset_memory(3)
+        await controller.program_memory_confirmed(3)
+        await controller.set_massage_intensity("right", 1)
+        await controller.massage_mode_step()
+        await controller.massage_off()
+
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "f1f107020000097e", RELEASE.hex(), "f1f1180200001a7e", RELEASE.hex(),
+        "f1f1280200002a7e", RELEASE.hex(), "f1f135020000377e", RELEASE.hex(),
+        *(["f1f134020000367e"] * 3), "f1f122020002267e", RELEASE.hex(),
+        "f1f116020000187e", RELEASE.hex(), "f1f111020000137e",
+    ]
+    assert BEYOSA.memory(1).hex() == "f1f10b0200000d7e"
+
+
+@pytest.mark.parametrize(("route", "frame"), [("g1", "4265643132"), ("g3", "01fc07054265643132")])
+async def test_advertised_name_uses_the_separate_qualified_role(route, frame):
+    client = receiver(route)
+    name = client.services.get_characteristic(TRANSPORTS[route].name_uuid)
+    name.properties[:] = ["write"]
+    controller, _ = controller_for(client, {**DATA, const.CONF_BEYOSA_RECEIVER: route})
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    with raises_key("beyosa_name_invalid"):
+        await controller.rename_device("Bed 12")
+    with virtual_clock():
+        await controller.rename_device("Bed12")
+    assert [(request.args[0], request.args[1].hex()) for request in client.write_gatt_char.await_args_list] == [
+        (name, frame), (name, frame),
+    ]
+
+
+async def test_beyosa_retains_rgb_fields_and_uses_its_alarm_encoding():
+    client = receiver("g1")
+    controller, _ = controller_for(client, {**DATA, const.CONF_HAS_LIGHT: True, const.CONF_HAS_MASSAGE: True})
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    notify, callback = client.start_notify.await_args.args
+    for report in ("f2f20e02ff24007e", "f2f2520733221137025801007e", "f2f251080101"):
+        callback(notify, bytearray.fromhex(report))
+    assert controller.alarm_capability is None
+    callback(notify, bytearray.fromhex("f2f25108010182"))
+    assert controller.alarm_capability is not None
+    callback(notify, bytearray.fromhex("f2f25108010182071e03020000"))
+    assert controller.protocol_diagnostics["alarm"] is None
+    callback(notify, bytearray.fromhex("f2f25108010182071e030200007e"))
+    assert controller.protocol_diagnostics["alarm"] is not None
+    with virtual_clock():
+        await controller.lights_off()
+        assert controller.supports_light_timer
+        await controller.set_light_timer("900")
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, weekdays=(0, 6), hour=7, minute=30, wake_action="memory_1",
+            head_massage_level=2, reference_time=datetime(2026, 12, 1, 7, 30, 5),
+        ))
+    assert [request.args[1].hex() for request in client.write_gatt_char.await_args_list] == [
+        "f1f1520733221137025800507e",
+        "f1f15207332211370384007d7e",
+        "f1f15108010182071e030200077e",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("layout", "software"),
+    [("standard_4_bilateral", "f2f20e02ff24007e"), ("standard_2", "f2f20e0100007e")],
+)
+async def test_ambiguous_reports_do_not_authorize_a_relay_toggle(layout, software):
+    client = receiver("g1")
+    controller, co = controller_for(client, {
+        **DATA, const.CONF_HAS_LIGHT: True, const.CONF_JIECANG_APP_LAYOUT: layout,
+    })
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    notify, callback = client.start_notify.await_args.args
+    callback(notify, bytearray.fromhex(software))
+    with virtual_clock():
+        for report in ("f2f2520733221137025801007e", "f2f205050102030440007e", "f2f206050200040000007e"):
+            # The frozen parser has no way to tie these delayed reports to a
+            # fresh observation of the physical relay.
+            await asyncio.sleep(0.230)
+            callback(notify, bytearray.fromhex(report))
+            assert not controller.supports_lights
+            assert not controller.supports_light_toggle_control
+            assert not controller.supports_light_state_feedback
+            for write in (controller.lights_on, controller.lights_off):
+                with raises_key("feature_not_supported"):
+                    await write()
+            with pytest.raises(NotImplementedError):
+                await controller.lights_toggle()
+    client.write_gatt_char.assert_not_awaited()
+    assert not any(
+        update.key == UNDER_BED_LIGHTS_ON
+        for request in co.handle_controller_state_updates.call_args_list
+        for update in request.args
+    )
+
+
+@pytest.mark.parametrize("in_flight", ["f2f2520733221137025801007e", "f2f205050102030440007e"])
+async def test_delivered_standard_rgb_power_yields_to_in_flight_feedback(in_flight):
+    client = receiver("g1")
+    controller, co = controller_for(client, {**DATA, const.CONF_HAS_LIGHT: True})
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    notify, callback = client.start_notify.await_args.args
+    for report in ("f2f20e02ff24007e", "f2f2520733221137025801007e"):
+        callback(notify, bytearray.fromhex(report))
+    co.handle_controller_state_updates.reset_mock()
+
+    await controller.lights_off()
+    assert UNDER_BED_LIGHTS_ON(False) in co.handle_controller_state_updates.call_args.args
+    await controller.lights_on()
+    assert UNDER_BED_LIGHTS_ON(True) in co.handle_controller_state_updates.call_args.args
+    assert [request.args[1].hex() for request in client.write_gatt_char.await_args_list] == [
+        "f1f1520733221137025800507e", "f1f1520733221137025801517e",
+    ]
+    co.handle_controller_state_updates.reset_mock()
+
+    async def report_during_write(*_args, **_kwargs):
+        callback(notify, bytearray.fromhex(in_flight))
+        await asyncio.sleep(0.007)
+
+    client.write_gatt_char.side_effect = report_during_write
+    with virtual_clock():
+        await controller.lights_off()
+    assert [
+        update for request in co.handle_controller_state_updates.call_args_list
+        for update in request.args if update.key == UNDER_BED_LIGHTS_ON
+    ] == [UNDER_BED_LIGHTS_ON(True)]
+
+
+async def test_delayed_reports_keep_customized_optional_entities_across_reload(
+    hass, mock_coordinator_connected, mock_establish_connection, enable_custom_integrations,
+):
+    clients = [receiver("g1"), receiver("g1")]
+    mock_establish_connection.side_effect = clients
+    entry = entry_for(hass, {
+        **DATA, const.CONF_HAS_LIGHT: True, const.CONF_HAS_MASSAGE: True,
+        const.CONF_CONNECTION_MODE: "always",
+    })
+    registry = er.async_get(hass)
+    keys = (
+        ("light", "under_bed_lights"), ("number", "light_level"), ("select", "light_timer"),
+        ("switch", "automatic_light"), ("button", "preset_memory_1"), ("button", "program_memory_1"),
+        ("number", "massage_head_intensity"),
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    notify, callback = clients[0].start_notify.await_args.args
+    callback(notify, bytearray.fromhex("f2f2520733221137025801007e"))
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id("light", const.DOMAIN, f"{ADDRESS}_under_bed_lights") is None
+    callback(notify, bytearray.fromhex("f2f20e02ff24007e"))
+    callback(notify, bytearray.fromhex("f2f2530100007e"))
+    await hass.async_block_till_done()
+
+    customized = {}
+    for domain, key in keys:
+        entity_id = registry.async_get_entity_id(domain, const.DOMAIN, f"{ADDRESS}_{key}")
+        assert entity_id is not None, (domain, key)
+        row = registry.async_update_entity(
+            entity_id, new_entity_id=f"{domain}.custom_{key}", name=f"My {key}", icon="mdi:star",
+            disabled_by=er.RegistryEntryDisabler.USER if key == "preset_memory_1" else None,
+        )
+        customized[row.entity_id] = (row.id, row.name, row.icon, row.disabled_by)
+
+    def check_registry() -> None:
+        for entity_id, expected in customized.items():
+            row = registry.async_get(entity_id)
+            assert row is not None
+            assert (row.id, row.name, row.icon, row.disabled_by) == expected
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    check_registry()
+    assert hass.states.get("light.custom_under_bed_lights").state == STATE_UNAVAILABLE
+    notify, callback = clients[1].start_notify.await_args.args
+    callback(notify, bytearray.fromhex("f2f20e02ff24007e"))
+    await hass.async_block_till_done()
+    check_registry()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, AdjustableBedCoordinator) and isinstance(runtime.controller, BeyosaController)
+    clients[1].write_gatt_char.reset_mock()
+    with raises_key("feature_not_supported"):
+        await runtime.controller.lights_on()
+    clients[1].write_gatt_char.assert_not_awaited()
+
+    callback(notify, bytearray.fromhex("f2f2520733221137025801007e"))
+    await hass.async_block_till_done()
+    check_registry()
+    state = hass.states.get("light.custom_under_bed_lights")
+    assert state is not None
+    assert state.state == "on"
+    assert state.attributes["supported_color_modes"] == ["rgb"]
+    assert state.attributes["rgb_color"] == (17, 34, 51)
+    assert hass.states.get("switch.custom_automatic_light").state == STATE_UNAVAILABLE
+    with raises_key("feature_not_supported"):
+        await runtime.controller.set_automatic_light(False)
+    clients[1].write_gatt_char.assert_not_awaited()
+    callback(notify, bytearray.fromhex("f2f2530100007e"))
+    await hass.async_block_till_done()
+    check_registry()
+    assert hass.states.get("switch.custom_automatic_light").state == "on"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("fresh_reports", ["both", "software_only", "rgb_only"])
+async def test_native_light_off_reconnects_in_default_release_mode(
+    hass, mock_coordinator_connected, mock_establish_connection, enable_custom_integrations,
+    monkeypatch, fresh_reports,
+):
+    # Keep the native release timer and skip the receiver's bootstrap delays.
+    queries = tuple((0, frame) for _, frame in BEYOSA.bootstrap)
+    monkeypatch.setattr(BeyosaController, "profile", replace(BEYOSA, bootstrap=queries))
+    original, replacement = receiver("g1"), receiver("g1")
+    mock_establish_connection.side_effect = [original, replacement]
+    software = bytes.fromhex("f2f20e02ff24007e")
+    initial_rgb = bytes.fromhex("f2f2520733221137025801007e")
+    replacement_rgb = bytes.fromhex("f2f2520703020132012c01007e")
+
+    async def original_notify(char, callback):
+        callback(char, bytearray(software))
+        callback(char, bytearray(initial_rgb))
+
+    async def replacement_notify(char, callback):
+        # Reports from the previous subscription cannot complete discovery on
+        # the new link, even when the payloads show valid RGB capability.
+        old_char, old_callback = original.start_notify.await_args.args
+        old_callback(old_char, bytearray(software))
+        old_callback(old_char, bytearray(initial_rgb))
+        if fresh_reports != "rgb_only":
+            callback(char, bytearray(software))
+        if fresh_reports != "software_only":
+            callback(char, bytearray(replacement_rgb))
+
+    original.start_notify.side_effect = original_notify
+    replacement.start_notify.side_effect = replacement_notify
+    entry = entry_for(hass, {**DATA, const.CONF_HAS_LIGHT: True})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert isinstance(runtime, AdjustableBedCoordinator)
+    assert runtime.connection_settings["mode"] == const.CONNECTION_MODE_RELEASE
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("light", const.DOMAIN, f"{ADDRESS}_under_bed_lights")
+    assert entity_id is not None
+    assert hass.states.get(entity_id).state == "on"
+
+    released = asyncio.Event()
+
+    def connection_changed(connected: bool) -> None:
+        if not connected:
+            released.set()
+
+    unregister = runtime.register_connection_state_callback(connection_changed)
+    try:
+        if runtime.is_connected:
+            async with asyncio.timeout(4):
+                await released.wait()
+    finally:
+        unregister()
+    assert not original.is_connected
+    assert runtime.controller is None
+    mock_establish_connection.assert_awaited_once()
+    original.write_gatt_char.reset_mock()
+
+    async def turn_off() -> None:
+        await hass.services.async_call("light", "turn_off", {"entity_id": entity_id}, blocking=True)
+
+    if fresh_reports == "both":
+        await turn_off()
+        assert hass.states.get(entity_id).state == "off"
+    else:
+        with pytest.raises(NotImplementedError, match="Light off control not supported"):
+            await turn_off()
+    assert mock_establish_connection.await_count == 2
+    original.write_gatt_char.assert_not_awaited()
+    expected = [frame for _, frame in BEYOSA.bootstrap]
+    if fresh_reports == "both":
+        expected.append(bytes.fromhex("f1f1520703020132012c00be7e"))
+    assert [request.args[1] for request in replacement.write_gatt_char.await_args_list] == expected
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("settings", "expected"),
+    [
+        ({}, rgb(17, 34, 51, 55, 600, True)),
+        ({"rgb_color": [10, 20, 30], "brightness": 128}, rgb(10, 20, 30, 51, 600, True)),
+    ],
+)
+async def test_native_rgb_turn_on_sends_one_on_frame_with_delayed_feedback(
+    hass, mock_coordinator_connected, mock_establish_connection, enable_custom_integrations,
+    monkeypatch, settings, expected,
+):
+    queries = tuple((0, frame) for _, frame in BEYOSA.bootstrap)
+    monkeypatch.setattr(BeyosaController, "profile", replace(BEYOSA, bootstrap=queries))
+    client = receiver("g1")
+    mock_establish_connection.side_effect = [client]
+    software = bytes.fromhex("f2f20e02ff24007e")
+    old_off = bytes.fromhex("f2f2520733221137025800007e")
+
+    async def subscribe(char, callback):
+        callback(char, bytearray(software))
+        callback(char, bytearray(old_off))
+
+    client.start_notify.side_effect = subscribe
+    entry = entry_for(hass, {
+        **DATA, const.CONF_HAS_LIGHT: True, const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS,
+    })
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "light", const.DOMAIN, f"{ADDRESS}_under_bed_lights",
+    )
+    assert entity_id is not None
+    assert hass.states.get(entity_id).state == "off"
+    client.write_gatt_char.reset_mock()
+    notify, callback = client.start_notify.await_args.args
+
+    async def delayed_off(*_args, **_kwargs):
+        callback(notify, bytearray(old_off))
+        await asyncio.sleep(0)
+
+    client.write_gatt_char.side_effect = delayed_off
+    await hass.services.async_call(
+        "light", "turn_on", {"entity_id": entity_id, **settings}, blocking=True,
+    )
+
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [expected]
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("end", ["expire", "stop"])

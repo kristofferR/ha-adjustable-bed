@@ -30,6 +30,7 @@ from .app_state_store import app_state_store
 from .const import (
     ADJUSTABLE_LUMBAR_VARIANT_STAR,
     BED_TYPE_ADJUSTABLE_LUMBAR,
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_AMADA,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_BEDTECH_BED_CONTROL,
@@ -132,6 +133,7 @@ _APP_HINTS: Final = _GMMOTOR_APP_HINTS | {
     "askona",
     "intellibed",
     "smart_base",
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_RICHMAT_EASY_REST,

@@ -152,6 +152,7 @@ from .bluetooth_transport import (
     async_connection_paths,
     async_describe_actual,
     async_describe_prediction,
+    async_last_advertised_local_name,
     async_path_for_source,
     async_predict_path,
     async_prepare_fresh_proxy_gatt,
@@ -199,6 +200,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_JEROMES,
     BED_TYPE_CUSTOMATIC_REMEDY,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
@@ -240,6 +242,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
     BED_TYPE_LOGICDATA_AIR_PUMP,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
@@ -1540,6 +1543,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_JD_JINGZAO,
         BED_TYPE_COMFORTBASE_A118,
         BED_TYPE_HILDING_ANDERS,
+        BED_TYPE_DAUPHIN,
         BED_TYPE_MATTRESS1ST,
         BED_TYPE_LATTOFLEX,
         BED_TYPE_TSI_RFP,
@@ -1673,8 +1677,8 @@ def _motor_count_options(
         if protocol_variant in ("standard", "cb", "dacheng"):
             return [2, 3, 4]
         return [2, 3, 4, 5]
-    if bed_type == "symphony":
-        # Hidden and derived by the explicit product, including SS800's fifth axis.
+    if bed_type in ("symphony", BED_TYPE_DAUPHIN):
+        # Hidden and derived from the selected model, including five-motor layouts.
         return [2, 3, 4, 5]
     if bed_type in {
         *OKIN_BEDDING_APP_BED_TYPES,
@@ -2678,6 +2682,8 @@ class CapabilityReport:
     duroflex_receiver_valid: bool | None = None
     easy_rest_receiver_valid: bool = False
     hilding_anders_receiver_valid: bool = False
+    dauphin_receiver_valid: bool = False
+    dauphin_receiver_error: str | None = None
     hilding_anders_receiver_error: str | None = None
     emons_receiver_valid: bool = False
     emons_receiver_problem: str | None = None
@@ -2697,6 +2703,7 @@ class CapabilityReport:
     dorsal_endpoint_error: str | None = None
     ergo_wellness_error: str | None = None
     dr_oz_error: str | None = None
+    lp_comfort_verified: bool = False
     moteck_tba5_error: str | None = None
     secret_motionbed_gatt_valid: bool | None = None
     tsi_rfp_receiver_error: str | None = None
@@ -3033,9 +3040,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if staged is not None and staged.get(CONF_BED_TYPE) in (
             BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME,
+            BED_TYPE_DAUPHIN,
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_TSI_RFP, *OKIN_LEGACY_REMOTE_BED_TYPES,
-            BED_TYPE_AEROFLEX_BED, BED_TYPE_MOTECK_TBA5,
+            BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
@@ -7299,6 +7307,26 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 or not report.hilding_anders_receiver_valid
             ):
                 return self.async_abort(reason="hilding_anders_receiver")
+        if bed_type == BED_TYPE_DAUPHIN:
+            from .profiles import dauphin
+
+            operation = self._operation
+            result = operation.result if operation is not None else None
+            report = result.payload if result is not None else None
+            address = data.get(CONF_ADDRESS)
+            if (
+                data is not self._pending_entry
+                or not isinstance(address, str)
+                or data.get(CONF_PRODUCT_TYPE) not in dauphin.LAYOUTS
+                or data.get(CONF_PROTOCOL_VARIANT) not in dauphin.ROUTES
+                or operation is None
+                or operation.address != address
+                or result is None
+                or not result.succeeded
+                or not isinstance(report, CapabilityReport)
+                or not report.dauphin_receiver_valid
+            ):
+                return self.async_abort(reason="dauphin_receiver")
         if data.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST:
             operation = self._operation
             result = operation.result if operation is not None else None
@@ -7426,12 +7454,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ) or entry_data.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS or (
             entry_data.get(CONF_BED_TYPE) in (
                 *VERIFIED_A8RM_APPS, BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA,
-                BED_TYPE_COMFORTBASE_A118, BED_TYPE_DUROFLEX_WAVE,
+                BED_TYPE_COMFORTBASE_A118, BED_TYPE_DAUPHIN, BED_TYPE_DUROFLEX_WAVE,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
                 BED_TYPE_FLEXX_LINK, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
-                BED_TYPE_AEROFLEX_BED, BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
+                BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
                 *QUALIFIED_KEESON_RECEIVERS,
             )
@@ -7713,6 +7741,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             outcome = OperationOutcome.NOT_ADVERTISING
         elif (
             not report.connected
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_LP_COMFORT
+                and not report.lp_comfort_verified
+            )
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report.writable_count != 1)
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOTECK_TBA5 and report.writable_count != 1)
             or (
@@ -7739,6 +7771,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS
                 and not report.hilding_anders_receiver_valid
+            )
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DAUPHIN
+                and not report.dauphin_receiver_valid
             )
             or report.leva_receiver_valid is False
             or report.alya_transport_valid is False
@@ -8093,18 +8129,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_rize_aviada = bed_type == BED_TYPE_RIZE_AVIADA
         strict_receiver = strict_iflex or is_rize_aviada
         is_hilding_anders = bed_type == BED_TYPE_HILDING_ANDERS
+        is_dauphin = bed_type == BED_TYPE_DAUPHIN
         is_mattress1st = bed_type == BED_TYPE_MATTRESS1ST
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
         is_tsi_rfp = bed_type == BED_TYPE_TSI_RFP
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
         require_fresh_gatt = require_fresh_gatt or is_sialiy
         is_moteck_tba5 = bed_type == BED_TYPE_MOTECK_TBA5
+        is_lp_comfort = bed_type == BED_TYPE_LP_COMFORT
         is_okin_gateway = bed_type in OKIN_GATEWAY_APP_TYPES
         a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
         receiver = QUALIFIED_KEESON_RECEIVERS.get(bed_type or "")
         must_release_client = (
             migration_check is not None or a8rm_app is not None or is_jingzao or is_comfortbase_a118 or iflex_receiver
             or is_hilding_anders
+            or is_dauphin
             or is_lattoflex
             or is_a136
             or is_mattress1st
@@ -8113,6 +8152,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or bed_type == BED_TYPE_FLEXX_LINK
             or receiver is not None
             or is_moteck_tba5
+            or is_lp_comfort
             or is_okin_gateway
             or bed_type in (BED_TYPE_AMINACH_CONTROL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS, BED_TYPE_MPE_V2)
         )
@@ -8389,11 +8429,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 if bed_type == BED_TYPE_STARCODE_ABM5_4
                                 else _PROBE_TIMEOUT_SECONDS
                             ),
-                            use_services_cache=not (require_fresh_gatt or is_moteck_tba5) and bed_type not in (
+                            use_services_cache=not (require_fresh_gatt or is_moteck_tba5 or is_lp_comfort) and bed_type not in (
                                 BED_TYPE_AMINACH_CONTROL,
                                 "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                                 *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
-                                BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
+                                BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DAUPHIN,
+                                BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
                                 BED_TYPE_EMONS, BED_TYPE_FLEXX_LINK,
                                 BED_TYPE_FURNIMOVE, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
                                 BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *_OKIN_5A_RECEIVER_KEYS,
@@ -8630,6 +8671,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await probe_receiver(self.hass, client, address)
                         report.writable_count = 1
                         return report
+                    if is_dauphin:
+                        await async_import_modules(self.hass, "beds.dauphin")
+                        from .beds.dauphin import probe_receiver
+
+                        await probe_receiver(
+                            client, address, protocol_variant, device.name,
+                            async_last_advertised_local_name(self.hass, address),
+                        )
+                        report.dauphin_receiver_valid = True
+                        report.writable_count = 1
+                        return report
                     if is_tsi_rfp:
                         from .beds.tsi_rfp import qualify_receiver
 
@@ -8752,6 +8804,26 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         report.emons_receiver_valid = True
                         return report
+                    if is_lp_comfort:
+                        await async_import_modules(self.hass, "beds.leggett.lp_comfort")
+                        from .beds.leggett.lp_comfort import resolve_link
+
+                        advertisement = bluetooth.async_last_service_info(
+                            self.hass, address, connectable=True,
+                        )
+                        link = resolve_link(
+                            client,
+                            address,
+                            device.name,
+                            advertisement.manufacturer_data if advertisement is not None else None,
+                        )
+                        async with asyncio.timeout(_PROBE_TIMEOUT_SECONDS):
+                            await client.start_notify(link.ack, lambda _char, _data: None)
+                            await client.start_notify(link.state, lambda _char, _data: None)
+                        report.service_count = len(list(client.services))
+                        report.writable_count = 1
+                        report.lp_comfort_verified = bool(client.is_connected)
+                        return report
                     if bed_type == BED_TYPE_EASY_REST:
                         await async_import_modules(self.hass, "beds.easy_rest")
                         from .beds.easy_rest import resolve_receiver
@@ -8833,7 +8905,6 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     if bed_type == BED_TYPE_ERGO_WELLNESS:
                         await async_import_modules(self.hass, "beds.keeson.ergo_wellness")
                         from .beds.keeson.ergo_wellness import async_check_access
-                        from .bluetooth_transport import async_last_advertised_local_name
                         from .errors import failed
                         from .profiles import ergo_wellness
 
@@ -9222,6 +9293,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if must_release_client and client.is_connected:
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
+            if is_dauphin:
+                report.dauphin_receiver_valid = False
+                if isinstance(err, BedNotConnectedError):
+                    report.dauphin_receiver_error = err.translation_key
             if bed_type == BED_TYPE_FLEXX_LINK:
                 report.flexx_transport_valid = False
                 report.connected = False
@@ -9379,6 +9454,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await line("check_not_advertising")
         if not report.device_found:
             return await line("check_not_found")
+        if (
+            self._pending_entry is not None
+            and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DAUPHIN
+            and not report.dauphin_receiver_valid
+        ):
+            key = report.dauphin_receiver_error or "dauphin_receiver"
+            return "❌ " + await _async_translation(
+                self.hass, "exceptions", f"{key}.message", str(BedNotConnectedError(key)),
+            )
         if (
             self._pending_entry is not None
             and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS
@@ -9798,7 +9882,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or mlily_classic_unverified
             or tsi_rfp_unverified
             or flexx_link_unverified
+            or (bed_type == BED_TYPE_LP_COMFORT and not report.lp_comfort_verified)
             or (bed_type == BED_TYPE_MOTECK_TBA5 and (result is None or not result.succeeded))
+            or (bed_type == BED_TYPE_DAUPHIN and not report.dauphin_receiver_valid)
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS
                 and not report.hilding_anders_receiver_valid
