@@ -845,6 +845,8 @@ def _argument_commands(controller: Any) -> list[Command]:
         # The picker admits every minute. Bound the wire fixture to off, on and
         # both edges; artifact vectors and HA tests cover its parameter domain.
         timer_options = [option for option in ("Off", "1 min", "10 min", "1439 min") if option in timer_options]
+    elif c._coordinator.bed_type == "mattress1st":
+        timer_options = [option for option in ("Off", "5 min", "1093 min") if option in timer_options]
     for option in timer_options:
         add("supports_light_timer", "set_light_timer", f"light_timer_{option}", option)
     if _flag(c, "supports_massage_intensity_control"):
@@ -852,7 +854,7 @@ def _argument_commands(controller: Any) -> list[Command]:
         for zone in _value(c, "massage_intensity_zones", []):
             bottom = (
                 c.massage_intensity_min(zone)
-                if c._coordinator.bed_type in {"okimattmotion", "progressive_sleep"}
+                if c._coordinator.bed_type in {"mattress1st", "okimattmotion", "progressive_sleep"}
                 else 0
             )
             for level in range(bottom, top + 1):
