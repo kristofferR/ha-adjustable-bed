@@ -30,6 +30,7 @@ from custom_components.adjustable_bed.errors import BedGattAccessDeniedError, Be
 from custom_components.adjustable_bed.profiles import taly
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.setup_questions import setup_profile_for
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.hold_lease_wire import virtual_clock
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -1356,6 +1357,39 @@ async def test_light_save_preserves_reported_zero_and_reads_missing_timer(taly_a
     result = await call("taly_bed_comfort", "save_light")
     assert frames(client)[1][10:12] == bytes((0, 2))
     assert result["light_memory"] == [0, 2]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize(("enabled", "newer_report"), [(True, False), (False, False), (True, True)])
+async def test_light_power_survives_memory_reply_and_preserves_newer_report(
+    hass, taly_action_device, enabled, newer_report
+):
+    client, scope, call = taly_action_device
+    features = bytearray(RX["features"])
+    features[11] = int(not enabled)
+    emit(client, features)
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is (not enabled)
+
+    async def reply(_uuid, data, **_kwargs):
+        if data == wire.bed_move(scope, 0x4A if enabled else 0x4B):
+            if newer_report:
+                emit(client, features)
+        elif data[8] == 2:
+            emit(client, scope + bytes.fromhex("01001C14020007020000000000000000"))
+        elif data[8] == 3:
+            emit(client, scope + b"\x01\x00\x1c\x14\x03\x00" + data[10:12] + bytes(8))
+
+    client.write_gatt_char.side_effect = reply
+    expected = not enabled if newer_report else enabled
+    power = await call("taly_bed_comfort", "light_power", enabled=enabled)
+    assert power["light_on"] is expected
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is expected
+    saved = await call("taly_bed_comfort", "save_light")
+    assert saved["light_memory"] == [7, 2]
+    assert saved["light_on"] is expected
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is expected
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)

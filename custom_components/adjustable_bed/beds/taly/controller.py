@@ -93,6 +93,7 @@ class BedState:
     massage_memory: tuple[int, ...] | None = None
     observer: bool = False
     light_on: bool | None = None
+    light_power_reports: int = 0
     light_level: int | None = None
     light_level_reports: int = 0
     light_timer: int | None = None
@@ -486,6 +487,7 @@ class TalyController(TalyTransport):
             state.massage = data[10] == 1
             state.observer = data[9] == 1
             state.light_on = data[11] == 1
+            state.light_power_reports += 1
             state.massage_running = data[12] == 1
             self.forward_controller_state_updates(
                 sided(BED_LOCK, target.side or None)({0x0A: False, 0x0C: True}.get(data[13]))
@@ -504,9 +506,11 @@ class TalyController(TalyTransport):
                 if opcode == 0x23 and argument <= 10:
                     state.light_level = argument
                     state.light_on = bool(argument)
+                    state.light_power_reports += 1
                     state.light_level_reports += 1
                 if (argument, opcode) == (0, 0x4B):
                     state.light_on, state.light_level, state.light_timer = False, 0, 0
+                    state.light_power_reports += 1
                     state.light_level_reports += 1
                 if argument == 0 and opcode in range(0x19, 0x1C):
                     state.light_timer = opcode - 0x18
@@ -851,10 +855,28 @@ class TalyController(TalyTransport):
     async def bed_light(self, on: bool, side: str = "") -> None:
         target = self.target(Family.BED, side)
         async with self.transaction() as link:
-            with self.sent_state(UNDER_BED_LIGHTS_ON(on)) if not side else self.sent_state():
+            state = self._bed.setdefault(target.scope, BedState())
+            reports = state.light_power_reports
+            cancel = self._coordinator.cancel_command
+            applied = False
+            updates = () if side else (UNDER_BED_LIGHTS_ON(on),)
+
+            def record_admission() -> None:
+                nonlocal reports
+                reports = state.light_power_reports
+
+            with self.sent_state(*updates, is_current=lambda: applied):
                 await self.send_target(
-                    link, target, wire.bed_move(target.scope, 0x4A if on else 0x4B)
+                    link,
+                    target,
+                    wire.bed_move(target.scope, 0x4A if on else 0x4B),
+                    on_admit=record_admission,
                 )
+                self.live(link)
+                self.check_target(target)
+                if not cancel.is_set() and state.light_power_reports == reports:
+                    state.light_on = on
+                    applied = True
 
     async def set_light_level(self, level: int) -> None:
         self._check_bed_frame()
