@@ -331,6 +331,8 @@
           "action": "What next",
           "check_ergo_wellness_unresolved": "Check: receiver not reachable",
           "check_ergo_wellness_unverified": "Check: receiver not verified",
+          "check_smart_zone_bed_qualified": "Check: required Bluetooth characteristics found",
+          "check_smart_zone_bed_unverified": "Check: Smart Zone Bed receiver not verified",
           "check_tsi_rfp_qualified": "Check: required Bluetooth characteristics found",
           "check_tsi_rfp_unverified": "Check: TSI RFP receiver not verified",
           "check_unresolved": "Check: not reachable",
@@ -360,6 +362,8 @@
           "action": "**Check again** checks the bed again without losing the settings you just entered.",
           "check_ergo_wellness_unresolved": "⚠️ The bed is advertising, but Home Assistant couldn't open a Bluetooth connection to it. Select **Check again**.",
           "check_ergo_wellness_unverified": "❌ Ergo Wellness requires a Bluetooth connection check before setup can finish. Wake the bed, close its app, then select **Check again**.",
+          "check_smart_zone_bed_qualified": "✅ The selected receiver has the required Bluetooth characteristics.",
+          "check_smart_zone_bed_unverified": "❌ The Smart Zone Bed receiver could not be verified. Wake it, close the app, and check again.",
           "check_tsi_rfp_qualified": "✅ The receiver’s Bluetooth service has the required write and notification characteristics. Status replies and light operation still need hardware verification.",
           "check_tsi_rfp_unverified": "❌ The TSI RFP receiver could not be verified. Wake it, close the app, and check again.",
           "check_unresolved": "⚠️ The bed is advertising, but Home Assistant couldn't open a connection just now. This is usually momentary. Select **Check again**, or finish setup and let the integration keep trying.",
@@ -6332,6 +6336,25 @@
       "logicdata_app_massage_mode": {
         "name": "Massage mode"
       },
+      "smart_zone_bed_pump_activity": {
+        "name": "Pump activity",
+        "state": {"idle": "Idle", "inflating": "Inflating", "deflating": "Deflating", "adjusting": "Adjusting"}
+      },
+      "smart_zone_bed_pump_id": {"name": "Pump ID"},
+      "smart_zone_bed_pump_time": {"name": "Pump time"},
+      "smart_zone_bed_movement_count": {"name": "Pump movement count"},
+      "smart_zone_bed_left_memory_target": {"name": "Left memory pressure target"},
+      "smart_zone_bed_right_memory_target": {"name": "Right memory pressure target"},
+      "smart_zone_bed_left_lumbar_memory_target": {"name": "Left lumbar memory pressure target"},
+      "smart_zone_bed_right_lumbar_memory_target": {"name": "Right lumbar memory pressure target"},
+      "smart_zone_bed_left_head_feet_memory_target": {"name": "Left head and foot memory pressure target"},
+      "smart_zone_bed_right_head_feet_memory_target": {"name": "Right head and foot memory pressure target"},
+      "smart_zone_bed_left_pressure": {"name": "Left mattress pressure"},
+      "smart_zone_bed_right_pressure": {"name": "Right mattress pressure"},
+      "smart_zone_bed_left_lumbar_pressure": {"name": "Left lumbar pressure"},
+      "smart_zone_bed_right_lumbar_pressure": {"name": "Right lumbar pressure"},
+      "smart_zone_bed_left_head_feet_pressure": {"name": "Left head and foot pressure"},
+      "smart_zone_bed_right_head_feet_pressure": {"name": "Right head and foot pressure"},
       "logicdata_air_pump_pressure": {
         "name": "Air pressure"
       },
@@ -14088,6 +14111,12 @@
     },
     "ergo_wellness_name_mismatch": {
       "message": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID."
+    },
+    "smart_zone_bed_receiver": {
+      "message": "Choose the receiver used by Smart Zone Bed and the same model as in the app."
+    },
+    "smart_zone_bed_gatt": {
+      "message": "The receiver did not provide the write and notification characteristics used by Smart Zone Bed."
     },
     "tsi_rfp_receiver": {
       "message": "Confirm the Bluetooth address that TSI RFP 1.0.3 controls in Reconfigure."

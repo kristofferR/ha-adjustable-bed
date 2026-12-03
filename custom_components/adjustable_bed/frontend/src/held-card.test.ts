@@ -489,9 +489,13 @@ test.each(["pointerup", "pointercancel", "window-cancel", "abandon", "keyup", "b
     } });
     finish?.();
     card.disconnectedCallback();
-    // Wrong metadata must fail the same lookup, rather than being repaired by a mock.
-    hass.states["cover.bedgear_tilt"].attributes.hold_release_button_key = "missing_release";
-    expect(bedEntitiesForDevice(hass, "receiver").motors.find((m) => m.key === "tilt")?.heldControls).toBeUndefined();
+    const attributes = hass.states["cover.bedgear_tilt"].attributes;
+    attributes.hold_release_button_key = "missing_release";
+    const tilt = () => bedEntitiesForDevice(hass, "receiver").motors.find((m) => m.key === "tilt");
+    expect(tilt()?.releaseButton).toBeUndefined();
+    expect(tilt()?.heldControls).toBeDefined();
+    delete attributes.hold_lease_mode;
+    expect(tilt()?.heldControls).toBeUndefined();
   });
 });
 }
@@ -538,3 +542,117 @@ for (const activation of ["keydown", "click"] as const) test(`${activation}: rec
     second.disconnectedCallback();
   });
 });
+
+test("held utility tile works with only its dedicated release", async () => {
+  await withKeyboard(async () => {
+    const f = fixture();
+    delete f.hass.entities["button.right_stop"];
+    delete f.hass.states["button.right_stop"];
+    f.hass.entities["button.release"] = {
+      entity_id: "button.release", platform: "adjustable_bed",
+      device_id: "right-child", translation_key: "release_held_control",
+    };
+    f.hass.states["button.release"] = {
+      entity_id: "button.release", state: "unknown", attributes: {},
+    } as HomeAssistant["states"][string];
+    f.hass.states["button.mx_memory1"].attributes.hold_release_button_key = "release_held_control";
+    try {
+      const bed = bedEntitiesForDevice(f.hass, "right-child");
+      expect(bed.stop).toBeUndefined();
+      const button = tile(f.card._utility(bed));
+      expect(button.values[button.strings.findIndex((part) => part.endsWith("?disabled="))]).toBe(false);
+      handler(button, "keydown")(new KeyEvent("Enter"));
+      expect(f.calls[0]?.service).toBe("hold_control");
+      handler(button, "keyup")(new KeyEvent("Enter", "keyup"));
+      expect(f.calls[1]).toEqual({
+        domain: "button", service: "press", data: { entity_id: "button.release" },
+      });
+      expect(f.calls).toHaveLength(2);
+      f.finish();
+      await Promise.resolve();
+    } finally {
+      f.card.disconnectedCallback();
+    }
+  });
+});
+
+test("held utility tile can release its own lease without a STOP entity", async () => {
+  await withKeyboard(async () => {
+    const f = fixture();
+    delete f.hass.entities["button.right_stop"];
+    delete f.hass.states["button.right_stop"];
+    const item = f.hass.states["button.mx_memory1"];
+    try {
+      const bed = bedEntitiesForDevice(f.hass, "right-child");
+      expect(bed.stop).toBeUndefined();
+      const disabled = (button: TemplateResult) =>
+        button.values[button.strings.findIndex((part) => part.endsWith("?disabled="))];
+      expect(disabled(tile(f.card._utility(bed)))).toBe(true);
+      item.attributes.hold_lease_mode = "latched";
+      const button = tile(f.card._utility(bed));
+      expect(disabled(button)).toBe(false);
+      handler(button, "keydown")(new KeyEvent("Enter"));
+      expect(f.calls[0]?.service).toBe("hold_control");
+      const { hold_owner, hold_generation } = f.calls[0].data;
+      handler(button, "keyup")(new KeyEvent("Enter", "keyup"));
+      expect(f.calls[1]).toEqual({
+        domain: "adjustable_bed", service: "stop_all",
+        data: { device_id: "right-child", side: "right", hold_owner, hold_generation },
+      });
+      expect(f.calls).toHaveLength(2);
+      f.finish();
+      await Promise.resolve();
+    } finally {
+      f.card.disconnectedCallback();
+    }
+  });
+});
+
+test.each(["absent", "missing-state", "unavailable", "wrong-device", "wrong-side"])(
+  "held utility tile uses its scoped lease with a %s dedicated release",
+  async (failure) => await withKeyboard(async () => {
+    const f = fixture();
+    delete f.hass.entities["button.right_stop"];
+    delete f.hass.states["button.right_stop"];
+    const item = f.hass.states["button.mx_memory1"];
+    item.attributes.hold_release_button_key = "release_held_control";
+    item.attributes.hold_lease_mode = "latched";
+    // Disable the placement fixture's synthetic states for this availability case.
+    f.hass.states = { ...f.hass.states };
+    if (failure !== "absent") {
+      f.hass.entities["button.release"] = {
+        entity_id: "button.release", platform: "adjustable_bed",
+        device_id: failure === "wrong-device" ? "left-child" : "right-child",
+        translation_key: "release_held_control",
+      };
+      if (failure !== "missing-state") {
+        f.hass.states["button.release"] = {
+          ...item,
+          entity_id: "button.release",
+          state: failure === "unavailable" ? "unavailable" : "unknown",
+          attributes: { bed_side: failure === "wrong-side" ? "left" : "right" },
+        };
+      }
+    }
+    try {
+      const bed = bedEntitiesForDevice(f.hass, "right-child");
+      expect(bed.stop).toBeUndefined();
+      expect(heldButtonMotor(f.hass, item.entity_id)?.releaseButton).toBeUndefined();
+      const button = tile(f.card._utility(bed));
+      expect(button.values[button.strings.findIndex((part) => part.endsWith("?disabled="))]).toBe(false);
+      handler(button, "keydown")(new KeyEvent("Enter"));
+      expect(f.calls[0]?.service).toBe("hold_control");
+      const { hold_owner, hold_generation } = f.calls[0].data;
+      handler(button, "keyup")(new KeyEvent("Enter", "keyup"));
+      expect(f.calls[1]).toEqual({
+        domain: "adjustable_bed", service: "stop_all",
+        data: { device_id: "right-child", side: "right", hold_owner, hold_generation },
+      });
+      expect(f.calls).toHaveLength(2);
+      f.finish();
+      await Promise.resolve();
+    } finally {
+      f.card.disconnectedCallback();
+    }
+  }),
+);

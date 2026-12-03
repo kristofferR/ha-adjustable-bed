@@ -228,6 +228,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOLACE,
@@ -728,6 +729,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     "onlysnore": "Snore Monitor app",
+    "smart_zone_bed": "Smart Zone Bed app",
     "tsi_rfp": "TSI RFP 1.0.3 app (hardware unverified)",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
     "smart_comfort_synergy": "Smart Comfort app",
@@ -1940,6 +1942,17 @@ def _detect_with_first_pass(
     # existing protocol detection and ask the user to identify the app.
     device_name = getattr(getattr(service_info, "device", None), "name", None)
     platform_name = device_name if isinstance(device_name, str) and device_name else service_info.name
+    if first.name(BED_TYPE_SMART_ZONE_BED) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        hint = "name:smart_zone_bed_app_candidate"
+        if result.bed_type is None or (result.bed_type == BED_TYPE_OCTO and result.confidence == 0.5):
+            result = DetectionResult(BED_TYPE_SMART_ZONE_BED, 0.3, [hint, *result.signals])
+        elif result.bed_type != BED_TYPE_SMART_ZONE_BED and result.confidence < 0.8:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_SMART_ZONE_BED,
+            ]))
+            result.signals.append(hint)
     # This app checks the first manufacturer VALUE, without a company-id gate.
     # Its shared name/UART route offers an explicit app choice, never an ORE alias.
     manufacturer_value = next(iter((service_info.manufacturer_data or {}).values()), b"")

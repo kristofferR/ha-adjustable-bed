@@ -325,6 +325,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "sleep_assistant": _NO_ANGLES_SCOPED,
     BED_TYPE_SLEEP_ASSIST_PRO: _NO_ANGLES_SCOPED,
     "onlysnore": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    "smart_zone_bed": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        cancellation_only_stop=True, single_address_native_both=False,
+    ),
     "tsi_rfp": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         cancellation_only_stop=True, single_address_native_both=False,

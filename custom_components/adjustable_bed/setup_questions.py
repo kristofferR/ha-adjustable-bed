@@ -181,6 +181,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOMOS,
@@ -3374,6 +3375,12 @@ def _comfortbase_a118_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return selection_errors(data, data.get(CONF_ADDRESS, ""))
 
 
+def _smart_zone_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.smart_zone_bed import MODELS
+
+    return {name: model.name for name, model in MODELS.items()}
+
+
 def _tsi_rfp_errors(data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.tsi_rfp import receiver_confirmed
 
@@ -4316,6 +4323,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_comfortbase_a118_errors,
         derive=_comfortbase_a118_settings,
         imports=("profiles.comfortbase_a118",),
+    ),
+    BED_TYPE_SMART_ZONE_BED: _asking(
+        BED_TYPE_SMART_ZONE_BED,
+        questions=(Question(CONF_PRODUCT_TYPE, _smart_zone_models),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        imports=("profiles.smart_zone_bed",),
     ),
     BED_TYPE_MOTECK_TBA5: _asking(
         BED_TYPE_MOTECK_TBA5,

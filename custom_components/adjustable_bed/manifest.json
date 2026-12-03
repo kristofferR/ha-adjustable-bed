@@ -201,6 +201,9 @@
       "local_name": "2816*"
     },
     {
+      "local_name": "2ZONE*"
+    },
+    {
       "local_name": "400I*"
     },
     {
@@ -229,6 +232,9 @@
     },
     {
       "local_name": "6HRM*"
+    },
+    {
+      "local_name": "6ZONE*"
     },
     {
       "local_name": "6bR[mM]*"
@@ -4234,6 +4240,9 @@
     },
     {
       "local_name": "iFlex*"
+    },
+    {
+      "local_name": "iZONE*"
     },
     {
       "local_name": "kSB[tT]*",
