@@ -56,6 +56,7 @@ from .bond_verification import BondVerificationStatus
 from .command_scheduler import ALL_COMMAND_RESOURCES, CommandOutcome, command_frames_not_counted
 from .const import (
     ADAPTER_AUTO,
+    APP_PROFILE_DR_OZ,
     BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ATLAS_LIFT,
@@ -81,6 +82,7 @@ from .const import (
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_M_FIRM_900,
+    BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MPE_V2,
     BED_TYPE_OKIN_RF_ECO_BT,
@@ -98,6 +100,7 @@ from .const import (
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
+    CONF_MALOUF_APP_PROFILE,
     CONF_PAIRLINK_ROLE,
     CONF_VIBRADORM_APP_PROFILE,
     CONNECTION_MODE_ALWAYS,
@@ -781,7 +784,7 @@ class CoordinatorConnectionMixin:
                 source=self._preferred_adapter if self._preferred_adapter != ADAPTER_AUTO else None,
             )
         source = client_source(client)
-        check_cache_features = self._bed_type in (
+        check_cache_features = self._is_dr_oz_profile() or self._bed_type in (
             BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
             BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
         )
@@ -858,6 +861,12 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("ortho_titan_10_address")
         if power_bob_route is not None:
             power_bob_route.require_connected(self.hass, refreshed)
+
+    def _is_dr_oz_profile(self: AdjustableBedCoordinator) -> bool:
+        return (
+            self._bed_type == BED_TYPE_MALOUF_APP
+            and self.entry.data.get(CONF_MALOUF_APP_PROFILE) == APP_PROFILE_DR_OZ
+        )
 
     async def _async_connect_locked(self: AdjustableBedCoordinator, reset_timer: bool = True) -> bool:
         """Connect under ``self._lock``; startup writes are never a command's frames.
@@ -1407,7 +1416,8 @@ class CoordinatorConnectionMixin:
                     # cached collection can precede the live GATT objects (#633).
                     # Atlas, Comfort Bed and Harlequin validate roles on the live table.
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
-                    disable_cache = receiver is not None or bed_requires_pairing or self._bed_type in (
+                    dr_oz = self._is_dr_oz_profile()
+                    disable_cache = receiver is not None or bed_requires_pairing or dr_oz or self._bed_type in (
                         "topcare",
                         BED_TYPE_ADJUSTABLE_BED_A136,
                         BED_TYPE_ATLAS_LIFT,
@@ -1572,7 +1582,7 @@ class CoordinatorConnectionMixin:
                                 await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
-                        elif self._bed_type in (
+                        elif dr_oz or self._bed_type in (
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,

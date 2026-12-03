@@ -152,7 +152,7 @@ bed has been tested on real hardware.
 | [Linx](docs/beds/linx.md) | [Linx](docs/beds/linx.md) | Linx |
 | [LOGICDATA](docs/beds/logicdata.md) | [SILVERmotion (Logicdata SimplicityFrame)](docs/beds/logicdata.md), [SILVERmotion with zero gravity and anti-snore presets](docs/beds/silvermotion.md), [MOTIONrelax phone and tablet](docs/beds/jiecang.md#motionrelax-phone-and-tablet), [Sleep Smart Air Mattress](docs/beds/jiecang.md#sleep-smart-air-mattress-bed), [Sleep Smart air mattress pump](docs/beds/logicdata-sleep-smart.md) | LOGICDATA, SILVERmotion, SimplicityFrame, Sleep Smart Vienna / Toronto / Middle Rail |
 | [Majestic Home](docs/beds/richmat.md#majestic-home) | Majestic Home | Majestic Home |
-| [Malouf / Lucid](docs/beds/malouf.md) | [Malouf Base](docs/beds/malouf.md#malouf-base), [Lucid Base](docs/beds/malouf.md#lucid-base), [Nordic UART receiver](docs/beds/malouf.md#new_okin), [FFE5 receiver](docs/beds/malouf.md#legacy-ffe5-route) | Malouf, Lucid, Structures |
+| [Malouf / Lucid](docs/beds/malouf.md) | [Malouf Base](docs/beds/malouf.md#malouf-base), [Lucid Base](docs/beds/malouf.md#lucid-base), [Dr Oz Base](docs/beds/malouf.md#dr-oz-base), [Nordic UART receiver](docs/beds/malouf.md#new_okin), [FFE5 receiver](docs/beds/malouf.md#legacy-ffe5-route) | Malouf, Lucid, Structures, Dr Oz Good Life |
 | [MLILY Control](docs/beds/richmat.md#mlily-control) | MLILY Control, MLILY Control sleep sensors (RM- or HJ-) | MLILY |
 | [MLILY 1.0.3](docs/beds/richmat.md#mlily-103) | 6BRM, D1RM, D9RM, MLRM, TWRM and Y6RM remote layouts | MLILY |
 | [MLILY 3.1.1](docs/beds/richmat.md#mlily-311) | 27 explicit bed products, C, HP, M-series, NL400, P, PowerCool, S, SA, SE, SL, Smart, ThreePro, X3 and Zero | MLILY |

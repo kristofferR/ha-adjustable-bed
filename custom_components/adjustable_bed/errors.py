@@ -109,6 +109,20 @@ class HildingAndersResponseBackendError(BedNotConnectedError):
         super().__init__("hilding_anders_response_backend")
 
 
+class DrOzAdvertisementError(BedNotConnectedError):
+    """The connected source did not supply a qualifying Dr Oz raw packet."""
+
+    def __init__(self) -> None:
+        super().__init__("dr_oz_advertisement")
+
+
+class DrOzBackendError(BedNotConnectedError):
+    """The connected backend cannot guard Dr Oz write attempts."""
+
+    def __init__(self) -> None:
+        super().__init__("dr_oz_backend")
+
+
 class BedCommandFailedError(HomeAssistantError, BleakError):
     """A Bluetooth error that ended a command, shown with the integration's wording.
 

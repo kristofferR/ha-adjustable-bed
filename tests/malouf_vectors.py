@@ -160,6 +160,39 @@ _APP_REPORT: frozenset[str] = frozenset(
     }
 )
 
+
+# Dr Oz Base 1.0.6 (6), corrected report: reachable P1 and P2 rows only.
+# Each cell is the app's write sequence; motion rows are one refresh.
+DR_OZ_ROWS = (
+    ("Lounge", "6e010059c8", "59 6e"),
+    ("Oz Anti Snore", "6e010046b5", "46 6e"),
+    ("Oz Spine Relief", "6e010045b4", "45 6e"),
+    ("TV", "6e010058c7", "58"),
+    ("allFlat", "6e010031a0", "31 6e"),
+    ("antiSnore", "6e010046b5", "46 6e"),
+    ("footDown", "6e01002796", "27"),
+    ("footUp", "6e01002695", "26"),
+    ("headDown", "6e01002594", "25"),
+    ("headTiltDown", "6e010040af", "40"),
+    ("headTiltUp", "6e01003fae", "3f"),
+    ("headUp", "6e01002493", "24"),
+    ("lightSwitch", "6e01003cab", "3c"),
+    ("lounge", "6e010059c8", "59 6e"),
+    ("lumbarDown", "6e010042b1", "42"),
+    ("lumbarUp", "6e010041b0", "41"),
+    ("massage10", "6e01005fce", "5f"),
+    ("massage20", "6e010061d0", "61"),
+    ("massage30", "6e010063d2", "63"),
+    ("massageFoot", "6e01004ebd", "4e"),
+    ("massageHead", "6e01004cbb", "4c"),
+    ("massageOff", "6e010047b6", "47"),
+    ("massageWave", "6e010048b7", "48"),
+    ("stopDriver", "6e01006edd", "6e"),
+    ("tvRead", "6e010058c7", "58"),
+    ("zeroG", "6e010045b4", "45 6e"),
+)
+_DR_OZ_REPORT = frozenset(frame for _, p1, p2 in DR_OZ_ROWS for frame in (p1, *p2.split()))
+
 FROZEN_FRAMES: dict[str, frozenset[str]] = {
     # pre-v5 MaloufNewOkinController
     "malouf_new_okin": frozenset(
@@ -194,5 +227,6 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
         }
     ),
     "malouf": _APP_REPORT,
+    "dr_oz": _DR_OZ_REPORT,
     "lucid": _APP_REPORT,
 }

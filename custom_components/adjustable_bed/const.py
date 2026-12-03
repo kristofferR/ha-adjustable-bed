@@ -207,7 +207,11 @@ CONF_MALOUF_APP_PROFILE: Final = "malouf_app_profile"
 CONF_MALOUF_APP_MODEL: Final = "malouf_app_model"
 CONF_MALOUF_APP_TRANSPORT: Final = "malouf_app_transport"
 CONF_MALOUF_APP_PRIMARY: Final = "malouf_app_primary"
-MALOUF_APP_PROFILES: Final = {"malouf": "Malouf Base", "lucid": "Lucid Base"}
+APP_PROFILE_DR_OZ: Final = "dr_oz"
+CONF_DR_OZ_RECEIVER: Final = "dr_oz_receiver"
+MALOUF_APP_PROFILES: Final = {
+    "malouf": "Malouf Base", "lucid": "Lucid Base", APP_PROFILE_DR_OZ: "Dr Oz Base",
+}
 MALOUF_APP_MODELS: Final = {
     "Altitude": "Altitude",
     "E450": "E450",

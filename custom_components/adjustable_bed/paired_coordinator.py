@@ -29,6 +29,7 @@ from collections.abc import (
     Coroutine,
     Mapping,
 )
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -63,6 +64,7 @@ from .const import (
     BED_TYPE_GOODVIBE,
     BED_TYPE_KEESON,
     BED_TYPE_LINAK,
+    BED_TYPE_MALOUF_APP,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MOTOMOTION,
@@ -110,6 +112,13 @@ CommandFn = ControllerCommand
 
 type BedChild = AdjustableBedCoordinator | SingleAddressSideCoordinator
 
+
+@dataclass(frozen=True, slots=True)
+class _ConcurrentReleaseStop:
+    operation_generation: int
+    task: asyncio.Task[None]
+
+
 __all__ = [
     "BedChild",
     "PairedBedCoordinator",
@@ -155,6 +164,7 @@ class PairedBedCoordinator:
         # Keep a public STOP from selecting concurrent targets while automatic
         # fallback is disconnecting those same children before switching modes.
         self._connection_mode_transition_lock = asyncio.Lock()
+        self._concurrent_release_stops: dict[BedChild, _ConcurrentReleaseStop] = {}
         self._admission = PairAdmission()
         # Held-control presses live and die with this runtime: a reload starts clean.
         self.hold_windows = HoldWindows()
@@ -609,27 +619,89 @@ class PairedBedCoordinator:
             for target_side, child in targets
             if not remacro_side_lacks_global_stop(child)
         ]
-        self._cancel_before_stop(targets)
-        command_targets = capture_command_targets(child for _, child in targets)
+        await self._async_stop_targets(targets, ALL_COMMAND_RESOURCES, "*")
 
-        async def stop() -> dict[str, BaseException]:
-            with command_target_scope(command_targets):
-                pending, link_stops, errors = self._admit_session_bound_stops(targets, ALL_COMMAND_RESOURCES)
-            try:
-                if not CONTROLLER_GESTURE_RELEASE.get():
-                    await self._async_prepare_primary_flags(pending)
+    def _admit_concurrent_release_stops(
+        self, targets: list[PairTarget], lifetime: contextlib.ExitStack,
+    ) -> tuple[list[PairTarget], dict[str, asyncio.Task[None]], dict[str, BaseException]]:
+        """Share each submitted Dr Oz release until its admitting paired STOP finishes."""
+        concurrent = isinstance(self._topology, ConcurrentTwoLinkTopology)
+        remaining: list[PairTarget] = []
+        tasks: dict[str, asyncio.Task[None]] = {}
+        errors: dict[str, BaseException] = {}
+        for side, child in targets:
+            if isinstance(child, SingleAddressSideCoordinator) or child.bed_type != BED_TYPE_MALOUF_APP:
+                remaining.append((side, child))
+                continue
+            existing = self._concurrent_release_stops.get(child)
+            if (
+                existing is not None
+                and existing.operation_generation == child.command_scheduler.operation_generation
+            ):
+                tasks[side] = existing.task
+            elif concurrent and child.has_active_dr_oz_release() is True:
+                generation = child.command_scheduler.operation_generation
+                try:
+                    lifetime.enter_context(child.hold_command_connection())
+                    with command_target_scope(capture_command_targets((child,))):
+                        task = child.admit_stop_command(current_link_only=True)
+                except Exception as err:
+                    errors[side] = err
+                else:
+                    admitted = _ConcurrentReleaseStop(generation, task)
+                    self._concurrent_release_stops[child] = admitted
+                    lifetime.callback(self._forget_concurrent_release_stop, child, admitted)
+                    tasks[side] = task
+            else:
+                remaining.append((side, child))
+        return remaining, tasks, errors
+
+    def _forget_concurrent_release_stop(
+        self, child: BedChild, admitted: _ConcurrentReleaseStop,
+    ) -> None:
+        if self._concurrent_release_stops.get(child) is admitted:
+            del self._concurrent_release_stops[child]
+
+    async def _async_stop_targets(
+        self, targets: list[PairTarget], resources: Collection[str], resource: str,
+        stop_fn: CommandFn | None = None,
+    ) -> None:
+        """Reserve original-link releases, then fan out to the remaining targets."""
+        active_stop = None
+        if isinstance(topology := self._topology, SequentialTwoLinkTopology):
+            active_stop = topology.admit_active_stop(targets, resource, stop_fn)
+            if active_stop is not None:
+                targets.remove(active_stop[0])
+
+        with contextlib.ExitStack() as lifetime:
+            # Capture the movement before cancellation or the transition lock can drain it.
+            targets, original_stops, errors = self._admit_concurrent_release_stops(targets, lifetime)
+            self._cancel_before_stop(targets, resources if stop_fn is not None else None)
+            command_targets = capture_command_targets(child for _, child in targets)
+
+            async def stop() -> None:
                 with command_target_scope(command_targets):
-                    pending, admitted, failures = self._admit_sequential_stops(pending, ALL_COMMAND_RESOURCES)
-                    errors.update(failures)
-                    await self._collect_admitted_stops(admitted, errors)
-                    if pending:
-                        async with self._connection_mode_transition_lock:
-                            errors.update(await self._topology.explicit_stop_children(pending))
-            finally:
-                await self._collect_admitted_stops(link_stops, errors)
-            return errors
+                    pending, link_stops, failures = self._admit_session_bound_stops(targets, resources)
+                errors.update(failures)
+                try:
+                    if not CONTROLLER_GESTURE_RELEASE.get():
+                        await self._async_prepare_primary_flags(pending)
+                    with command_target_scope(command_targets):
+                        pending, admitted, failures = self._admit_sequential_stops(pending, resources)
+                        errors.update(failures)
+                        if active_stop is not None:
+                            errors.update(await active_stop[1])
+                        await self._collect_admitted_stops(admitted, errors)
+                        if pending:
+                            async with self._connection_mode_transition_lock:
+                                if stop_fn is None:
+                                    errors.update(await self._topology.explicit_stop_children(pending))
+                                else:
+                                    errors.update(await self._topology.stop_motor(pending, stop_fn, resource))
+                finally:
+                    await self._collect_admitted_stops(link_stops | original_stops, errors)
 
-        errors = await settled(stop(), eager_start=True)
+            await settled(stop(), eager_start=True)
         if errors:
             raise PairedSideError("stop", errors)
 
@@ -759,40 +831,9 @@ class PairedBedCoordinator:
                 target_side, self._topology.command_scope(command_resources(resource))
             )
 
-        active_stop = None
-        if isinstance(topology := self._topology, SequentialTwoLinkTopology):
-            # The cycle keeps this receiver until its admitted STOP settles.
-            active_stop = topology.admit_active_motor_stop(targets, stop_fn, resource)
-            if active_stop is not None:
-                targets.remove(active_stop[0])
-
         # Like an ordinary motor STOP, preempt any motion holding the writer.
         scope = command_resources("motor:*" if resource.startswith("motor:") else resource)
-        self._cancel_before_stop(targets, scope)
-        command_targets = capture_command_targets(child for _, child in targets)
-
-        async def stop() -> dict[str, BaseException]:
-            with command_target_scope(command_targets):
-                pending, link_stops, errors = self._admit_session_bound_stops(targets, scope)
-            try:
-                if not CONTROLLER_GESTURE_RELEASE.get():
-                    await self._async_prepare_primary_flags(pending)
-                with command_target_scope(command_targets):
-                    pending, admitted, failures = self._admit_sequential_stops(pending, scope)
-                    errors.update(failures)
-                    if active_stop is not None:
-                        errors.update(await active_stop[1])
-                    await self._collect_admitted_stops(admitted, errors)
-                    if pending:
-                        async with self._connection_mode_transition_lock:
-                            errors.update(await self._topology.stop_motor(pending, stop_fn, resource))
-            finally:
-                await self._collect_admitted_stops(link_stops, errors)
-            return errors
-
-        errors = await settled(stop(), eager_start=True)
-        if errors:
-            raise PairedSideError("stop", errors)
+        await self._async_stop_targets(targets, scope, resource, stop_fn)
 
     # ------------------------------------------------------------------ lifecycle
     async def async_connect(self) -> bool:

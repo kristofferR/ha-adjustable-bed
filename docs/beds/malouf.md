@@ -1,11 +1,11 @@
-# Malouf/Lucid
+# Malouf, Lucid and Dr Oz Base
 
-**Status:** Tested on the NEW_OKIN and legacy FFE5 routes; the Malouf Base and Lucid Base app profiles need testing
+**Status:** Tested on the NEW_OKIN and legacy FFE5 routes; the Malouf Base, Lucid Base and Dr Oz Base app profiles need testing
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
 One wire codec serves the Malouf and Lucid bases: the `malouf_new_okin` route and
-the Malouf Base and Lucid Base app profiles (`malouf_app`). The apps reach five
+the Malouf Base, Lucid Base and Dr Oz Base app profiles (`malouf_app`). Together they reach five
 GATT transports, each with its own frame. Three carry a 32-bit OKIN key word and
 two carry a one-byte Richmat opcode. This guide covers the codec first, then one
 section per profile. See
@@ -38,33 +38,30 @@ The apps know 16 models; see [Models](#models).
 |----------|-----|------------|---------|
 | ✅ | [Malouf Base](https://play.google.com/store/apps/details?id=com.malouf.bedbase) 2.4.3 | `com.malouf.bedbase` | [Malouf Base](#malouf-base) and [NEW_OKIN](#new_okin) |
 | ✅ | [Lucid Base](https://play.google.com/store/apps/details?id=com.lucid.bedbase) 1.3.3 | `com.lucid.bedbase` | [Lucid Base](#lucid-base) |
+| ✅ | Dr Oz Base 1.0.6 (6) | `com.oz.base` | [Dr Oz Base](#dr-oz-base) |
 
 ## Features
 
-| Feature | NEW_OKIN | Malouf Base / Lucid Base apps |
-|---------|----------|-------------------------------|
-| Motor Control | ✅ Back, legs; tilt, lumbar and Hi-Lo by layout | ✅ Back/legs, supported combined movement, tilt/lumbar, Altitude head/full tilt, per model |
-| Hold Until Release | ✅ ([renewable hold](../SERVICES.md#renewable-holds)) | ✅ (renewable hold) |
-| Position Feedback | ❌ | ❌ |
-| Presets | ✅ Flat, Zero-G, Anti-Snore, TV, Lounge | ✅ Flat, plus the model's Zero-G, TV, Anti-Snore and Lounge |
-| Memory Presets | ✅ Save and recall, 1 or 2 slots by layout | ⚠️ Zero to two slots, per model |
-| Massage | ✅ Head and foot up/down, timer step, off | ✅ Head, foot, wave; direct 10/20/30-minute timers (Richmat) or timer step (OKIN) |
-| Under-bed Lights | ✅ Toggle | ✅ Toggle; separate on and off once the bed reports the light state |
-| Clock and Alarms | ❌ | ⚠️ Models with alarms on the OKIN connection |
-| Single-address Pairing | ❌ | ❌ |
+| Feature | NEW_OKIN | Malouf Base / Lucid Base apps | Dr Oz Base |
+|---------|----------|-------------------------------| --- |
+| Motor Control | ✅ Back, legs; tilt, lumbar and Hi-Lo by layout | ✅ Back/legs, supported combined movement, tilt/lumbar, Altitude head/full tilt, per model | Back and legs; head tilt and lumbar on Premier |
+| Hold Until Release | ✅ ([renewable hold](../SERVICES.md#renewable-holds)) | ✅ (renewable hold) | Renewable hold |
+| Position Feedback | ❌ | ❌ | ❌ |
+| Presets | ✅ Flat, Zero-G, Anti-Snore, TV, Lounge | ✅ Flat, plus the model's Zero-G, TV, Anti-Snore and Lounge | Flat, Zero-G, TV, Anti-Snore, Lounge |
+| Memory Presets | ✅ Save and recall, 1 or 2 slots by layout | ⚠️ Zero to two slots, per model | ❌ |
+| Massage | ✅ Head and foot up/down, timer step, off | ✅ Head, foot, wave; direct 10/20/30-minute timers (Richmat) or timer step (OKIN) | Pro and Premier: head, foot, wave, off and 10/20/30 minute timers |
+| Under-bed Lights | ✅ Toggle | ✅ Toggle; separate on and off once the bed reports the light state | Toggle on Pro and Premier |
+| Clock and Alarms | ❌ | ⚠️ Models with alarms on the OKIN connection | ❌ |
+| Single-address Pairing | ❌ | ❌ | ❌ |
 
 ## Choosing a profile
 
-Choose **Malouf Base and Lucid Base apps, Malouf and Lucid remotes · Malouf /
-Lucid** in the bed-type list (a detected receiver is shown
-there too), then answer which app or receiver controls the bed: the Malouf Base
-app, the Lucid Base app, the receiver on the Nordic UART service
-([NEW_OKIN](#new_okin)) or the receiver on the FFE5 service
-([Legacy FFE5 route](#legacy-ffe5-route)). A detected receiver also offers Keep.
-An app then asks its exact model, physical role and transport (see the
-[app family](#malouf-base--lucid-base-family)); a receiver asks its motor count,
-layout and memory positions. Neither a retail model name nor the Bluetooth
-services identify the app or the hardware.
+Choose the **Malouf / Lucid** family in the bed-type list. Select the app you
+use or choose the receiver on the [Nordic UART](#new_okin) or
+[FFE5](#legacy-ffe5-route) service. Malouf Base and Lucid Base ask for the
+model, physical role and transport. [Dr Oz Base](#dr-oz-base) asks for the
+model and Bluetooth address confirmation. The receiver choices ask for motor
+count, layout and memory positions.
 
 Existing entries keep their route. **Reconfigure** changes an existing bed's
 app or receiver; a change to an app first checks that its transport resolves on
@@ -82,6 +79,7 @@ The tables below come from the profile data.
 | NEW_OKIN | `malouf_new_okin` | OKIN new | Movement per tap (default 10, every 100 ms) | STOP at once | renewable lease |
 | Malouf Base | `malouf_app` | Richmat single, Richmat framed, OKIN legacy, OKIN custom, OKIN new | pulse count × 150 ms | STOP 150 ms after release | renewable lease |
 | Lucid Base | `malouf_app` | Richmat single, Richmat framed, OKIN legacy, OKIN custom, OKIN new | pulse count × 150 ms | STOP 150 ms after release | renewable lease |
+| Dr Oz Base | `malouf_app` | Richmat framed, Richmat single | pulse count × 150 ms | STOP 150 ms after release | renewable lease |
 
 ### Timing per transport
 
@@ -100,6 +98,8 @@ Light and massage commands are single writes.
 | Lucid Base | OKIN legacy | 3 writes, no STOP | 85 × 150 ms | 3 writes | no |
 | Lucid Base | OKIN custom | 3 writes, then STOP | 85 × 150 ms | 3 writes | no |
 | Lucid Base | OKIN new | 1 write, then STOP | 55 × 100 ms | 1 write | yes |
+| Dr Oz Base | Richmat framed | 1 write, no STOP | n/a | n/a | no |
+| Dr Oz Base | Richmat single | 1 write, then STOP except TV | n/a | n/a | no |
 | NEW_OKIN | OKIN new | 1 write, then STOP | 55 × 100 ms | n/a | no |
 <!-- /generated -->
 
@@ -119,8 +119,8 @@ property.
 
 | Transport | Service | Write | Notify | STOP frame | Profiles |
 |---|---|---|---|---|---|
-| Richmat single | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | none | `6E` | Malouf Base, Lucid Base |
-| Richmat framed | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | none | `6E 01 00 6E DD` | Malouf Base, Lucid Base |
+| Richmat single | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | none | `6E` | Malouf Base, Lucid Base, Dr Oz Base |
+| Richmat framed | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | none | `6E 01 00 6E DD` | Malouf Base, Lucid Base, Dr Oz Base |
 | OKIN legacy | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `E6 FE 16 00 00 00 00 00 05` | Malouf Base, Lucid Base |
 | OKIN custom | `62741523-52f9-8864-b1ab-3b3a8d65950b` | `62741525-52f9-8864-b1ab-3b3a8d65950b` | `62741625-52f9-8864-b1ab-3b3a8d65950b` | `04 02 00 00 00 00 00 00 00 00` | Malouf Base, Lucid Base |
 | OKIN new | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `05 02 00 00 00 00 00 00` | NEW_OKIN, Malouf Base, Lucid Base |
@@ -153,7 +153,7 @@ the transport's frame.
 <!-- generated:malouf-commands -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
-| Command | Richmat opcode (apps) | OKIN word (apps) | OKIN word (NEW_OKIN) |
+| Command | Richmat opcode (Malouf / Lucid) | OKIN word (Malouf / Lucid) | OKIN word (NEW_OKIN) |
 |---|---|---|---|
 | STOP | `0x6E` | `0x00000000` | `0x00000000` |
 | Head up | `0x24` | `0x00000001` | `0x00000001` |
@@ -509,6 +509,81 @@ except as below.
   an OKIN main it has no main write endpoint even though the app can move the
   inactive partner's foot; that partial combined route is excluded for safety.
   Standalone head and foot control remain available.
+
+### Dr Oz Base
+
+**App:** Dr Oz Base 1.0.6 (6), `com.oz.base`
+
+**Status:** Not yet tested on hardware.
+
+#### Setup
+
+Select **Dr Oz Base**, choose the Good Life model shown in the app, and
+confirm that the app controls the selected Bluetooth address. Home Assistant
+requires the connecting adapter's latest raw Bluetooth advertisement for
+this address. The packet must be recent and contain the case-sensitive name fragment
+`X1RM` or `QRRM` and one of the [Richmat services](#transports). If your
+adapter cannot provide this packet or uses the Home Assistant management
+backend, select a compatible ESPHome Bluetooth proxy that forwards raw
+advertisements. The live connection must have one writable control role on the
+selected route. When the modern service is present it takes priority, including
+when its writer is missing and setup cannot continue.
+
+For a split bed with two independent receivers, set up and verify each address,
+then combine the entries. Target the Left or Right child for the controls on
+that side. Home Assistant applies its paired-bed capability and connection
+checks to actions aimed at both sides.
+
+#### Controls
+
+Flat and the four presets are available on all three models. The light is a
+toggle. Individual movement controls and the model's additional controls are
+listed below.
+
+<!-- generated:dr-oz-controls -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Model | Movement | Additional controls |
+|---|---|---|
+| Good Life Base | back, legs | none |
+| Good Life Pro Base | back, legs | head massage, foot massage, wave, massage off, direct timer, light |
+| Good Life Premier Base | back, legs, tilt, lumbar | head massage, foot massage, wave, massage off, direct timer, light |
+
+| Command | Richmat framed | Richmat single |
+|---|---|---|
+| Head up | `6E 01 00 24 93` | `24` |
+| Head down | `6E 01 00 25 94` | `25` |
+| Foot up | `6E 01 00 26 95` | `26` |
+| Foot down | `6E 01 00 27 96` | `27` |
+| Tilt up | `6E 01 00 3F AE` | `3F` |
+| Tilt down | `6E 01 00 40 AF` | `40` |
+| Lumbar up | `6E 01 00 41 B0` | `41` |
+| Lumbar down | `6E 01 00 42 B1` | `42` |
+| STOP | `6E 01 00 6E DD` | `6E` |
+| Flat | `6E 01 00 31 A0` | `31` |
+| Zero-G | `6E 01 00 45 B4` | `45` |
+| TV | `6E 01 00 58 C7` | `58` |
+| Anti-Snore | `6E 01 00 46 B5` | `46` |
+| Lounge | `6E 01 00 59 C8` | `59` |
+| Head massage | `6E 01 00 4C BB` | `4C` |
+| Foot massage | `6E 01 00 4E BD` | `4E` |
+| Wave mode | `6E 01 00 48 B7` | `48` |
+| Massage off | `6E 01 00 47 B6` | `47` |
+| Massage timer 10 min | `6E 01 00 5F CE` | `5F` |
+| Light toggle | `6E 01 00 3C AB` | `3C` |
+| Massage timer 20 min | `6E 01 00 61 D0` | `61` |
+| Massage timer 30 min | `6E 01 00 63 D2` | `63` |
+<!-- /generated -->
+
+#### Timing
+
+See [timing per transport](#timing-per-transport). Held movement refreshes
+until the lease ends. The movement's release stays on the same connection.
+TV writes once on either transport.
+
+#### Evidence
+
+Based on Dr Oz Base 1.0.6 (6).
 
 ### Legacy FFE5 route
 

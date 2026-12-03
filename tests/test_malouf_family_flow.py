@@ -77,7 +77,7 @@ def test_a_detected_receiver_is_shown_as_the_family_row(receiver):
 
 async def test_the_family_row_asks_the_app_or_receiver_and_has_nothing_to_keep(hass):
     result = await setup_flow(hass, const.BED_TYPE_MALOUF_APP).async_step_malouf_family()
-    assert choices(result) == ["malouf", "lucid", "nordic_uart", "ffe5"]
+    assert choices(result) == ["malouf", "lucid", "dr_oz", "nordic_uart", "ffe5"]
 
 
 async def test_a_detected_receiver_is_kept_with_its_layout(hass):

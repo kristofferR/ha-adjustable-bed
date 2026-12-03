@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from typing import Final
 
 from ..codec.malouf import Family, TransportKey
+from ..const import APP_PROFILE_DR_OZ
 from ..execution import NO_EXECUTION_CAPABILITIES, STREAM_HOLD, ExecutionCapabilities
 
 
@@ -117,6 +118,7 @@ class Route:
 
     recall: Recall
     save: Save | None = None
+    no_stop_presets: frozenset[str] = frozenset()
     settings_repeats: int = 1
     """Clock and alarm writes, sent back to back."""
     status_query: bool = False
@@ -292,8 +294,46 @@ LUCID: Final = replace(
     literal_oz_presets=True,
     timer_panel_by_model=True,
 )
+# Dr Oz Base 1.0.6 (6), the two ordinary Richmat paths.
+DR_OZ_TRANSPORTS: Final[tuple[TransportKey, ...]] = ("richmat_framed", "richmat_single")
+DR_OZ_MODELS: Final = {
+    "GoodLifeBase": replace(MALOUF_APP_MODELS["GoodLifeBase"], manual=_BASIC),
+    "GoodLifeProBase": replace(MALOUF_APP_MODELS["GoodLifeProBase"], manual=_BASIC),
+    "GoodLifePremierBase": replace(
+        MALOUF_APP_MODELS["GoodLifePremierBase"], manual=(*_BASIC, "tilt", "lumbar"),
+    ),
+}
+DR_OZ: Final = replace(
+    MALOUF,
+    key=APP_PROFILE_DR_OZ,
+    models=tuple(DR_OZ_MODELS),
+    name_rule=(_NAME_RULE[0],),
+    routes={
+        "richmat_framed": MALOUF.routes["richmat_framed"],
+        "richmat_single": replace(
+            MALOUF.routes["richmat_single"], no_stop_presets=frozenset({"tv"}),
+        ),
+    },
+    richmat={
+        **{
+            action: _RICHMAT_OPCODES[action]
+            for action in (
+                "head_up", "head_down", "foot_up", "foot_down", "tilt_up", "tilt_down",
+                "lumbar_up", "lumbar_down", "stop", "flat", "zero_g", "tv", "anti_snore",
+                "lounge", "massage_head", "massage_foot", "massage_wave", "massage_off",
+                "massage_10", "light",
+            )
+        },
+        "massage_20": 0x61,
+        "massage_30": 0x63,
+    },
+    okin={},
+    selector_actions=frozenset(),
+    status_actions=frozenset(),
+    timer_panel_by_model=True,
+)
 APP_PROFILES: Final[dict[str, MaloufAppProfile]] = {
-    profile.key: profile for profile in (MALOUF, LUCID)
+    profile.key: profile for profile in (MALOUF, LUCID, DR_OZ)
 }
 
 

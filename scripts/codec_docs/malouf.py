@@ -21,7 +21,12 @@ _MALOUF_TRANSPORT_NAMES: dict[malouf_codec.TransportKey, str] = {
     "okin_custom": "OKIN custom",
     "okin_new": "OKIN new",
 }
-_MALOUF_NAMES = {"malouf_new_okin": "NEW_OKIN", "malouf": "Malouf Base", "lucid": "Lucid Base"}
+_MALOUF_NAMES = {
+    "malouf_new_okin": "NEW_OKIN",
+    "malouf": "Malouf Base",
+    "lucid": "Lucid Base",
+    malouf_profiles.DR_OZ.key: "Dr Oz Base",
+}
 _MALOUF_LABELS = {
     "stop": "STOP",
     "head_up": "Head up",
@@ -138,8 +143,11 @@ def render_malouf_profiles() -> str:
                 (
                     _MALOUF_NAMES[key],
                     _MALOUF_TRANSPORT_NAMES[transport],
-                    recall(route.recall),
-                    save(route.save),
+                    recall(route.recall) + (
+                        f" except {', '.join(_MALOUF_LABELS[a] for a in sorted(route.no_stop_presets))}"
+                        if route.no_stop_presets else ""
+                    ),
+                    "n/a" if profile is malouf_profiles.DR_OZ else save(route.save),
                     "n/a"
                     if route.save is None
                     else f"{route.settings_repeats} write{'s' if route.settings_repeats > 1 else ''}",
@@ -237,7 +245,7 @@ def render_malouf_commands() -> str:
     )
     return _block(
         _table(
-            ("Command", "Richmat opcode (apps)", "OKIN word (apps)", "OKIN word (NEW_OKIN)"), rows
+            ("Command", "Richmat opcode (Malouf / Lucid)", "OKIN word (Malouf / Lucid)", "OKIN word (NEW_OKIN)"), rows
         ),
         "Framed Richmat sends selector 1 on a secondary bed for: "
         + ", ".join(_MALOUF_LABELS[action] for action in sorted(app.selector_actions))
@@ -250,7 +258,7 @@ def render_malouf_models() -> str:
         apps = [
             _MALOUF_NAMES[name]
             for name, p in malouf_profiles.APP_PROFILES.items()
-            if key in p.models
+            if p is not malouf_profiles.DR_OZ and key in p.models
         ]
         return ", ".join(apps) or "stored entries only"
 
@@ -274,6 +282,33 @@ def render_malouf_models() -> str:
             ),
         )
     )
+
+
+def render_dr_oz_controls() -> str:
+    profile = malouf_profiles.DR_OZ
+    models = _table(
+        ("Model", "Movement", "Additional controls"),
+        (
+            (
+                model.name, ", ".join(model.manual),
+                ", ".join(label for key in model.functions if (label := _MALOUF_FUNCTIONS[key]))
+                or "none",
+            )
+            for model in malouf_profiles.DR_OZ_MODELS.values()
+        ),
+    )
+    frames = _table(
+        ("Command", "Richmat framed", "Richmat single"),
+        (
+            (
+                "Lounge" if action == "lounge" else _MALOUF_LABELS[action],
+                _hex(malouf_codec.command("richmat_framed", code)),
+                _hex(malouf_codec.command("richmat_single", code)),
+            )
+            for action, code in profile.richmat.items()
+        ),
+    )
+    return _block(models, frames)
 
 
 def render_malouf_alarm_types() -> str:
@@ -301,5 +336,6 @@ BLOCKS: list[Block] = [
     (GUIDE, "malouf-transports", render_malouf_transports),
     (GUIDE, "malouf-commands", render_malouf_commands),
     (GUIDE, "malouf-models", render_malouf_models),
+    (GUIDE, "dr-oz-controls", render_dr_oz_controls),
     (GUIDE, "malouf-alarm-types", render_malouf_alarm_types),
 ]

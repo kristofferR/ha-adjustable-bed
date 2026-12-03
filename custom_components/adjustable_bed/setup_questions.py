@@ -45,6 +45,7 @@ from .beds.sleeptracker.protocol import MODELS as SLEEPTRACKER_MODELS
 from .beds.starcode.m1x12_protocol import profile_from_name as m1x12_profile_from_name
 from .const import (
     ALYA_LAYOUTS,
+    APP_PROFILE_DR_OZ,
     AUTOMATIC_LABEL,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_BED_A136,
@@ -218,6 +219,7 @@ from .const import (
     CONF_COMFORTBASE_A118_RECEIVER,
     CONF_DANDY_HOME_CONFIRMED_ADDRESS,
     CONF_DISABLE_ANGLE_SENSING,
+    CONF_DR_OZ_RECEIVER,
     CONF_EMONS_CONFIRMED_ADDRESS,
     CONF_ENSO2_PROPERTY_FALLBACK,
     CONF_ERGO_WELLNESS_BED_ID,
@@ -1948,7 +1950,7 @@ def _malouf_models(data: Mapping[str, Any]) -> Mapping[Any, str]:
     app = malouf_profiles.APP_PROFILES.get(data.get(CONF_MALOUF_APP_PROFILE, ""))
     models = {model: MALOUF_APP_MODELS[model] for model in (app.models if app else ())}
     stored = data.get(CONF_MALOUF_APP_MODEL)
-    if app is not None and stored in MALOUF_APP_MODELS:
+    if app is not None and app.key != APP_PROFILE_DR_OZ and stored in MALOUF_APP_MODELS:
         models.setdefault(stored, MALOUF_APP_MODELS[stored])
     return models
 
@@ -1972,6 +1974,17 @@ def _malouf_app_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {CONF_MALOUF_APP_MODEL: "malouf_app_required"}
 
 
+def _dr_oz_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    errors = {}
+    address = data.get(CONF_ADDRESS)
+    confirmed = data.get(CONF_DR_OZ_RECEIVER)
+    if not isinstance(address, str) or not isinstance(confirmed, str) or confirmed.casefold() != address.casefold():
+        errors[CONF_DR_OZ_RECEIVER] = "dr_oz_confirm_receiver"
+    if data.get(CONF_MALOUF_APP_MODEL) not in malouf_profiles.DR_OZ_MODELS:
+        errors[CONF_MALOUF_APP_MODEL] = "malouf_app_required"
+    return errors
+
+
 def _every_malouf_model(_data: Mapping[str, Any]) -> Mapping[Any, str]:
     """Every app's model picker, for a form that asks the app at the same time."""
     return {
@@ -1984,7 +1997,7 @@ def _every_malouf_model(_data: Mapping[str, Any]) -> Mapping[Any, str]:
 def _malouf_switch_in_errors(data: Mapping[str, Any]) -> dict[str, str]:
     """Check the app and model chosen together, since one form asked both."""
     app = malouf_profiles.APP_PROFILES.get(data.get(CONF_MALOUF_APP_PROFILE, ""))
-    if app is None:
+    if app is None or app.key == APP_PROFILE_DR_OZ:
         return {CONF_MALOUF_APP_PROFILE: "malouf_app_required"}
     if data.get(CONF_MALOUF_APP_MODEL) not in app.models:
         return {CONF_MALOUF_APP_MODEL: "malouf_app_required"}
@@ -3982,14 +3995,31 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             validate=_malouf_app_errors,
         )
         for app in MALOUF_APP_PROFILES
+        if app != APP_PROFILE_DR_OZ
     },
+    f"{BED_TYPE_MALOUF_APP}@{APP_PROFILE_DR_OZ}": _asking(
+        BED_TYPE_MALOUF_APP,
+        owns=_MALOUF_APP_OWNS,
+        title=_malouf_title,
+        questions=(
+            Question(CONF_MALOUF_APP_MODEL, _malouf_models),
+            Question(
+                CONF_DR_OZ_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: "Yes, Dr Oz Base controls this receiver"},
+            ),
+        ),
+        validate=_dr_oz_errors,
+    ),
     # An entry Configure switches in from another bed type answers the app
     # here too, with every app's models; the pair is checked on save.
     BED_TYPE_MALOUF_APP: _asking(
         BED_TYPE_MALOUF_APP,
         owns=_MALOUF_APP_OWNS,
         questions=(
-            Question(CONF_MALOUF_APP_PROFILE, MALOUF_APP_PROFILES),
+            Question(
+                CONF_MALOUF_APP_PROFILE,
+                {key: label for key, label in MALOUF_APP_PROFILES.items() if key != APP_PROFILE_DR_OZ},
+            ),
             Question(CONF_MALOUF_APP_MODEL, _every_malouf_model),
             *_MALOUF_RECEIVER_QUESTIONS,
         ),
