@@ -303,9 +303,6 @@ class AxisController(ProfileExecution[app.Model], BedController):
             except BleakError, TimeoutError:
                 _LOGGER.debug("Axis status query failed", exc_info=True)
 
-    async def read_positions(self, motor_count: int = 2) -> None:
-        """Axis status does not publish motor position."""
-
     @property
     def has_lumbar_support(self) -> bool:
         return self.profile.lumbar is not None
