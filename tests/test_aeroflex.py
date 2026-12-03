@@ -10,7 +10,7 @@ import pytest
 from bleak.backends.device import BLEDevice
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_ADDRESS
-from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -23,6 +23,7 @@ from custom_components.adjustable_bed.beds.richmat.aeroflex_app import (
 from custom_components.adjustable_bed.codec.richmat import encode
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.pairing import get_child
 from custom_components.adjustable_bed.pairing_candidates import (
     CONF_PAIR_SELECTION,
     encode_pair_selection,
@@ -30,7 +31,7 @@ from custom_components.adjustable_bed.pairing_candidates import (
 from custom_components.adjustable_bed.profiles.aeroflex import AEROFLEX
 from custom_components.adjustable_bed.runtime_data import loaded_runtime
 from tests.aeroflex_vectors import MOTION
-from tests.form_helpers import form_answers
+from tests.form_helpers import form_answers, form_fields, options_of
 from tests.hold_lease_wire import leased_hold, virtual_clock
 from tests.test_config_flow import _advance_only_progress, _fresh_gate
 
@@ -222,6 +223,29 @@ async def _add_double(hass):
     assert runtime is not None
     assert runtime.connection_mode == "sequential"
     return pair
+
+
+@pytest.mark.parametrize(("side", "partner"), [("left", "right"), ("right", "left")])
+async def test_paired_receiver_settings_keep_the_assigned_layout(
+    hass, enable_custom_integrations, receivers, side, partner,
+):
+    pair = await _add_double(hass)
+    options = hass.config_entries.options
+    menu = await options.async_init(pair.entry_id)
+    flow_id = menu["flow_id"]
+    form = await options.async_configure(flow_id, {"next_step_id": f"{side}_settings"})
+    assert options_of(form_fields(form["data_schema"])[const.CONF_PRODUCT_TYPE]) == [side]
+
+    answers = form_answers(form)
+    for layout in ("single", partner):
+        with pytest.raises(InvalidData):
+            await options.async_configure(flow_id, {**answers, const.CONF_PRODUCT_TYPE: layout})
+    result = await options.async_configure(flow_id, answers)
+    assert result["type"] is FlowResultType.CREATE_ENTRY, result
+    await hass.async_block_till_done()
+    for paired_side in (side, partner):
+        assert get_child(pair.data, paired_side)[const.CONF_PRODUCT_TYPE] == paired_side
+    assert pair.state is ConfigEntryState.LOADED
 
 
 async def test_double_native_pair_moves_only_explicit_side_on_its_sequential_link(

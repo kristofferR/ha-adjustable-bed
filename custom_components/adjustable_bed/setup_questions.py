@@ -4357,7 +4357,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_AEROFLEX: _asking(
         BED_TYPE_AEROFLEX,
         questions=(
-            Question(CONF_PRODUCT_TYPE, choices=aeroflex.LAYOUTS),
+            Question(CONF_PRODUCT_TYPE, choices=aeroflex.layout_choices),
             Question(CONF_AEROFLEX_CONFIRMED_ADDRESS, text=True),
         ),
         owns={

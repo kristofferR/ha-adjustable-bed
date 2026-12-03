@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from typing import Final
 
-from ..const import CONF_AEROFLEX_CONFIRMED_ADDRESS, CONF_PRODUCT_TYPE
+from ..const import CONF_AEROFLEX_CONFIRMED_ADDRESS, CONF_PRODUCT_TYPE, CONF_SIDE, PAIR_SIDES
 from ..execution import ExecutionCapabilities
 from ..validators import is_valid_mac_address
 from .richmat import RichmatProfile
@@ -51,6 +51,14 @@ def confirmed_address(data: Mapping[str, object], address: object) -> bool:
     )
 
 
+def layout_choices(data: Mapping[str, object]) -> Mapping[str, str]:
+    """Keep a paired receiver's layout bound to its assigned side."""
+    side = data.get(CONF_SIDE)
+    if isinstance(side, str) and side in PAIR_SIDES:
+        return {side: LAYOUTS[side]}
+    return LAYOUTS
+
+
 def valid_layout(data: Mapping[str, object]) -> bool:
     layout = data.get(CONF_PRODUCT_TYPE)
-    return isinstance(layout, str) and layout in LAYOUTS
+    return isinstance(layout, str) and layout in layout_choices(data)
