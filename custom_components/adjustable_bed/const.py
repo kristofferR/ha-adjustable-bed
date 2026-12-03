@@ -5,6 +5,7 @@ from enum import IntFlag
 from typing import Final, overload
 
 from .profiles import langjue as langjue_profile
+from .profiles import secret_motionbed as secret_motionbed_profile
 
 # How every automatic choice reads in setup and Configure.
 AUTOMATIC_LABEL: Final = "Automatic (recommended)"
@@ -209,6 +210,7 @@ CONF_MALOUF_APP_TRANSPORT: Final = "malouf_app_transport"
 CONF_MALOUF_APP_PRIMARY: Final = "malouf_app_primary"
 APP_PROFILE_DR_OZ: Final = "dr_oz"
 CONF_DR_OZ_RECEIVER: Final = "dr_oz_receiver"
+CONF_SECRET_MOTIONBED_RECEIVER: Final = "secret_motionbed_receiver"
 MALOUF_APP_PROFILES: Final = {
     "malouf": "Malouf Base", "lucid": "Lucid Base", APP_PROFILE_DR_OZ: "Dr Oz Base",
 }
@@ -479,6 +481,7 @@ BED_TYPE_EMONS: Final = "emons"
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
+BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
@@ -1006,6 +1009,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AGINGPLACE,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
@@ -2356,6 +2360,7 @@ ORE_GATT_ROUTED_VARIANTS: Final = frozenset(ORE_GATT_ROUTE_SNAPSHOT_KEYS)
 KEESON_VARIANT_AMERICANSTAR: Final = "americanstar"
 KEESON_VARIANT_MAXCOIL_UNA: Final = "maxcoil_una"
 KEESON_VARIANT_DYNASTY_BASES: Final = "dynasty_bases"
+KEESON_VARIANT_SIALIY: Final = "sialiy"
 ORE_COMFORT_BED_VARIANTS: Final = frozenset(
     {
         KEESON_VARIANT_MAXCOIL_UNA,
@@ -2366,6 +2371,7 @@ ORE_COMFORT_BED_VARIANTS: Final = frozenset(
         KEESON_VARIANT_COMFORTFURNITURE,
         *ORE_GATT_ROUTED_VARIANTS,
         KEESON_VARIANT_AMERICANSTAR,
+        KEESON_VARIANT_SIALIY,
     }
 )
 # Keeson's share of ``pairing.OFFLINE_CAPABILITY_SAFE_VARIANTS``: variants whose
@@ -2399,6 +2405,7 @@ KEESON_VARIANTS: Final = {
     KEESON_VARIANT_INNOVA: "INNOVA app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_MAXCOIL_UNA: "MaxCoil Una app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_DYNASTY_BASES: "Dynasty Bases app (2M / 3M / 4M motor count)",
+    KEESON_VARIANT_SIALIY: "SIALIY app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_RESTONIC_A: "Restonic BT app, remote A (6 buttons)",
     KEESON_VARIANT_RESTONIC_B: "Restonic BT app, remote B (10 buttons)",
     KEESON_VARIANT_ERGOMOTION: "Ergomotion base (reports positions)",
@@ -3392,6 +3399,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_AMADA: (10, 100),
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
+    BED_TYPE_SECRET_MOTIONBED: (2, secret_motionbed_profile.REFRESH_MS),
     BED_TYPE_LANGJUE: (2, langjue_profile.MOTOR_REFRESH_MS),  # HA tap at the app's refresh rate.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_FLEXISPOT: (5, 200),

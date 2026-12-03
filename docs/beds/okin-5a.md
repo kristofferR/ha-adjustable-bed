@@ -1362,10 +1362,12 @@ controls one physical receiver. For the Rize Aviada - O app, select its
 
 #### Features
 
-- Head and foot controls send one start and release after the requested time.
+- Head, Foot and Legs controls send one start and release after the requested
+  time. Legs is the third lift axis labeled Leg in the app.
   Stop ends an active hold and can send a lift stop on a current connection.
 - Flat, Anti-snore, Lounge, Zero gravity and Incline recall. Zero gravity,
-  Lounge and Incline have separate confirmed Save actions.
+  Lounge and Incline have separate confirmed Save actions. The Reset lift
+  presets button is disabled by default and requires confirmation.
 - Start massage, three massage waves, Massage off and two ways to adjust
   intensity. Hold-to-repeat buttons refresh every 200 ms during a hold.
 - Under-bed light toggle and off. The receiver provides no light, massage or
@@ -1387,6 +1389,7 @@ controls one physical receiver. For the Rize Aviada - O app, select its
 | Save zero g | `5A 01 03 10 30 23 A5` | Once |
 | Save lounge | `5A 01 03 10 30 27 A5` | Once |
 | Save incline | `5A 01 03 10 30 28 A5` | Once |
+| Reset lift presets | `5A 01 03 10 30 37 A5` | Once |
 | Massage wave 1 | `5A 01 03 10 30 52 A5` | Once |
 | Massage wave 2 | `5A 01 03 10 30 53 A5` | Once |
 | Massage wave 3 | `5A 01 03 10 30 54 A5` | Once |
@@ -1399,6 +1402,8 @@ controls one physical receiver. For the Rize Aviada - O app, select its
 | Head down | `5A 01 03 10 40 01 A5` | Once per lift hold |
 | Feet up | `5A 01 03 10 40 02 A5` | Once per lift hold |
 | Feet down | `5A 01 03 10 40 03 A5` | Once per lift hold |
+| Legs up | `5A 01 03 10 40 04 A5` | Once per lift hold |
+| Legs down | `5A 01 03 10 40 05 A5` | Once per lift hold |
 | Massage up held | `5A 01 03 10 40 60 A5` | Once on tap, or every 200 ms while held |
 | Massage down held | `5A 01 03 10 40 61 A5` | Once on tap, or every 200 ms while held |
 | Massage up | `5A 01 03 10 40 62 A5` | Once |
@@ -1420,9 +1425,9 @@ using an explicit Stop.
 
 #### Home Assistant
 
-Use the Head and Foot covers or the `adjustable_bed.move_motor` action for
+Use the Head, Foot and Legs covers or the `adjustable_bed.move_motor` action for
 movement. Use `adjustable_bed.stop_all` for an explicit lift stop and the
-confirmed buttons to save named presets.
+confirmed buttons to save named presets or reset lift presets.
 
 #### Evidence
 
