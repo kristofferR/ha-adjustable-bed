@@ -550,7 +550,7 @@ async def test_ha_management_att_encryption_retry_checks_movement_admission(
 
 
 async def test_ha_scoped_stop_reports_superseded_hold_cleanup_without_touching_replacement(hass):
-    original, trace, _ = receiver(css=False)
+    original, trace, clock = receiver(css=False)
     replacement, _, _ = receiver(css=False)
     coordinator, _, device = await _live_bed(hass, original)
     write = original.write_gatt_char
@@ -571,29 +571,30 @@ async def test_ha_scoped_stop_reports_superseded_hold_cleanup_without_touching_r
     replacement.write_gatt_char = replacement_write
     lease = {"hold_owner": "card", "hold_generation": 1}
     try:
-        with pytest.raises(BedNotConnectedError) as failed:
-            await _call(hass, "hold_control", device, control="back_up", duration=0.3, **lease)
-        assert failed.value.translation_key == "okin_remote_bts_stop_unconfirmed"
-        assert [payload for _, uuid, _, payload in trace.events if uuid == codec.WRITE_UUID]
+        with virtual_time(clock):
+            with pytest.raises(BedNotConnectedError) as failed:
+                await _call(hass, "hold_control", device, control="back_up", duration=0.3, **lease)
+            assert failed.value.translation_key == "okin_remote_bts_stop_unconfirmed"
+            assert [payload for _, uuid, _, payload in trace.events if uuid == codec.WRITE_UUID]
 
-        coordinator._client = replacement
-        controller = coordinator._controller = await create_controller(coordinator, BED_TYPE, "bedding-all", replacement)
-        info = session(replacement)
-        info.hass = hass
-        await controller.async_on_connect(info)
-        coordinator._link_ready = True
-        new_lease = {**lease, "hold_generation": 2}
-        new_hold = asyncio.create_task(_call(hass, "hold_control", device, control="back_down", duration=0.45, **new_lease))
-        await asyncio.wait_for(new_started.wait(), 1)
-        with pytest.raises(BedNotConnectedError) as stopped:
-            await _call(hass, "stop_all", device, **lease)
-        assert stopped.value.translation_key == "bed_stop_unconfirmed"
-        assert stopped.value.__cause__ is failed.value
-        assert not new_hold.done()
-        assert new_frames and all(frame == codec.frame(2) for frame in new_frames)
-        await _call(hass, "stop_all", device, **new_lease)
-        await asyncio.gather(new_hold, return_exceptions=True)
-        assert new_frames[-1] == codec.frame(0)
+            coordinator._client = replacement
+            controller = coordinator._controller = await create_controller(coordinator, BED_TYPE, "bedding-all", replacement)
+            info = session(replacement)
+            info.hass = hass
+            await controller.async_on_connect(info)
+            coordinator._link_ready = True
+            new_lease = {**lease, "hold_generation": 2}
+            new_hold = asyncio.create_task(_call(hass, "hold_control", device, control="back_down", duration=0.45, **new_lease))
+            await asyncio.wait_for(new_started.wait(), 1)
+            with pytest.raises(BedNotConnectedError) as stopped:
+                await _call(hass, "stop_all", device, **lease)
+            assert stopped.value.translation_key == "bed_stop_unconfirmed"
+            assert stopped.value.__cause__ is failed.value
+            assert not new_hold.done()
+            assert new_frames and all(frame == codec.frame(2) for frame in new_frames)
+            await _call(hass, "stop_all", device, **new_lease)
+            await asyncio.gather(new_hold, return_exceptions=True)
+            assert new_frames[-1] == codec.frame(0)
     finally:
         await coordinator.async_shutdown()
 
@@ -648,7 +649,7 @@ async def test_ha_stop_settles_original_proxy_reply_or_fences(hass, monkeypatch,
     wire.write_reply = "success"
     monkeypatch.setattr(api, "_get_connection", lambda: wire)
     monkeypatch.setattr(okin_remote_bts, "_WRITE_TIMEOUT", 0.2)
-    fake, _, _ = receiver(css=False)
+    fake, _, clock = receiver(css=False)
     entry = entry_for(hass, selection("bedding-all"))
     coordinator = AdjustableBedCoordinator(hass, entry)
     proxy = ProxyClient(api, coordinator)
@@ -670,38 +671,39 @@ async def test_ha_stop_settles_original_proxy_reply_or_fences(hass, monkeypatch,
     device = await _register_bed(hass, entry, coordinator)
     address_lock = async_get_connect_lock(hass, ADDRESS)
     try:
-        motion = asyncio.create_task(_call(hass, "hold_control", device, control="back_up", duration=2))
-        await asyncio.wait_for(wire.timeout_started.wait(), 1)
-        active = coordinator.command_scheduler.active
-        assert active is not None
-        stop = asyncio.create_task(_call(hass, "stop_all", device))
-        await asyncio.wait_for(active.context.cancel_event.wait(), 1)
-        assert address_lock.proxy_write_in_flight
-        assert wire.frames == [codec.frame(1)]
-        if responds:
-            wire.timeout_reply.set()
-            await asyncio.wait_for(stop, 2)
-            await asyncio.gather(motion, return_exceptions=True)
-            assert wire.frames == [codec.frame(1)] + [codec.frame(0)] * 12
-            assert not address_lock.proxy_disconnect_pending
-        else:
-            for operation in (stop, motion):
-                with pytest.raises(BedNotConnectedError) as error:
-                    await asyncio.wait_for(operation, 1)
-                assert error.value.translation_key == "okin_remote_bts_stop_unconfirmed"
-            assert address_lock.proxy_disconnect_pending
-            # A late reply has no new waiter and a subsequent STOP stays fenced.
-            wire.timeout_reply.set()
-            with pytest.raises(BedNotConnectedError):
-                await _call(hass, "stop_all", device)
+        with virtual_time(clock):
+            motion = asyncio.create_task(_call(hass, "hold_control", device, control="back_up", duration=2))
+            await asyncio.wait_for(wire.timeout_started.wait(), 1)
+            active = coordinator.command_scheduler.active
+            assert active is not None
+            stop = asyncio.create_task(_call(hass, "stop_all", device))
+            await asyncio.wait_for(active.context.cancel_event.wait(), 1)
+            assert address_lock.proxy_write_in_flight
             assert wire.frames == [codec.frame(1)]
-            assert wire.disconnect_requests == 0
-            wire.disconnect_behavior = "timeout"
-            assert not await coordinator.async_disconnect()
-            assert address_lock.proxy_disconnect_pending and wire.slot_live
-            wire.disconnect_behavior = "verified"
-            assert await coordinator.async_disconnect()
-            assert not address_lock.proxy_disconnect_pending and not wire.slot_live
+            if responds:
+                wire.timeout_reply.set()
+                await asyncio.wait_for(stop, 2)
+                await asyncio.gather(motion, return_exceptions=True)
+                assert wire.frames == [codec.frame(1)] + [codec.frame(0)] * 12
+                assert not address_lock.proxy_disconnect_pending
+            else:
+                for operation in (stop, motion):
+                    with pytest.raises(BedNotConnectedError) as error:
+                        await asyncio.wait_for(operation, 1)
+                    assert error.value.translation_key == "okin_remote_bts_stop_unconfirmed"
+                assert address_lock.proxy_disconnect_pending
+                # A late reply has no new waiter and a subsequent STOP stays fenced.
+                wire.timeout_reply.set()
+                with pytest.raises(BedNotConnectedError):
+                    await _call(hass, "stop_all", device)
+                assert wire.frames == [codec.frame(1)]
+                assert wire.disconnect_requests == 0
+                wire.disconnect_behavior = "timeout"
+                assert not await coordinator.async_disconnect()
+                assert address_lock.proxy_disconnect_pending and wire.slot_live
+                wire.disconnect_behavior = "verified"
+                assert await coordinator.async_disconnect()
+                assert not address_lock.proxy_disconnect_pending and not wire.slot_live
     finally:
         wire.disconnect_behavior = "verified"
         wire.timeout_reply.set()

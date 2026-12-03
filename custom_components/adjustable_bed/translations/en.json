@@ -8081,6 +8081,12 @@
       }
     },
     "number": {
+      "active_sleep_firmness_head": {"name": "Head firmness"},
+      "active_sleep_firmness_shoulder": {"name": "Shoulder firmness"},
+      "active_sleep_firmness_lower_back": {"name": "Lower back firmness"},
+      "active_sleep_firmness_hip": {"name": "Hip firmness"},
+      "active_sleep_firmness_knee": {"name": "Knee firmness"},
+      "active_sleep_firmness_heel": {"name": "Heel firmness"},
       "luffabenzpro3_massage_level": {"name": "Massage intensity"},
       "shus_heat": {
         "name": "Heat level"
