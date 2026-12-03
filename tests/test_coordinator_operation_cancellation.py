@@ -1,12 +1,14 @@
 """Caller cancellation survives the shared operation's child-task drains."""
 
 import asyncio
+import gc
 from typing import Literal
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.errors import BedNotConnectedError
 from tests.test_coordinator_diagnostic_polling import coordinator as coordinator
 
 
@@ -157,6 +159,38 @@ async def test_initial_caller_cancel_cancels_both_children_before_draining(
         if not waiting.done():
             waiting.cancel()
         await asyncio.gather(waiting, operation, return_exceptions=True)
+
+
+async def test_caller_cancel_retrieves_concurrent_operation_failure(
+    coordinator: AdjustableBedCoordinator, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def cancel_as_operation_fails() -> None:
+        cancellation = DrainingEvent()
+        cancellation.release.set()
+
+        async def failed_operation() -> None:
+            await cancellation.started.wait()
+            waiting.cancel()
+            raise BedNotConnectedError
+
+        operation = asyncio.create_task(failed_operation())
+        waiting = asyncio.create_task(
+            coordinator._async_wait_for_controller_operation(
+                operation,
+                cancel_event=cancellation,
+                operation_name="query",
+                raise_on_cancel=False,
+            )
+        )
+        with pytest.raises(asyncio.CancelledError):
+            await waiting
+        assert cancellation.finished.is_set()
+
+    await cancel_as_operation_fails()
+    # Let task callbacks release their references before collecting the traceback.
+    await asyncio.sleep(0)
+    gc.collect()
+    assert "Task exception was never retrieved" not in caplog.text
 
 
 async def test_real_vmat_poll_terminates_when_cancelled_during_waiter_drain(

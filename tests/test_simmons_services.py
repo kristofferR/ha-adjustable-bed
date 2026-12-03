@@ -249,8 +249,9 @@ async def test_cancelled_alarm_call_releases_every_preflighted_bed(hass):
     coordinator.async_execute_controller_command = AsyncMock(side_effect=asyncio.CancelledError)
     preflighted = [(coordinator, coordinator), (MagicMock(), MagicMock())]
 
-    async def preflight(targets, check):
-        check(coordinator, coordinator.capability_controller)
+    async def preflight(targets, check, *, require_live):
+        assert not require_live(coordinator.capability_controller)
+        await check(coordinator, coordinator.capability_controller)
         return preflighted
 
     with (

@@ -1513,7 +1513,7 @@ export class AdjustableBedCard extends LitElement {
       @keyup=${(e: KeyboardEvent) => this._endKeyHold(e, motor, stopId)}
       @blur=${() => this._endHold(motor, stopId, true)}
       @click=${(e: MouseEvent) => this._activateWithoutPointer(e, motor, "up", stopId)}
-      ?disabled=${!stopId || !this._available(entityId)}>
+      ?disabled=${!(stopId || motor.releaseButton || hasHoldLease(motor, "up")) || !this._available(entityId)}>
       ${this._icon(entityId)}
       <span class="tile-label">${entityLabel(this.hass, entityId)}</span>
     </button>`;

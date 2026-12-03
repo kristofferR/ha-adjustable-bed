@@ -1189,6 +1189,13 @@ def render_jd_jingzao() -> str:
             (labels.get(action, action.replace("_", " ").capitalize()), _kframe(profile, word))
             for action, word in actions.items()
         )),
+        _table(("Plus action", "Frame"), (
+            *((label, _kframe(profile, word)) for _, label, word in keeson_profiles.JD_JINGZAO_PLUS_MASSAGE),
+            (
+                f"Query massage status ({keeson_profiles.JD_JINGZAO_STATUS_POLL_MS} ms)",
+                _hex(keeson_codec.STATUS_QUERY),
+            ),
+        )),
     )
 
 

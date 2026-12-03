@@ -245,6 +245,8 @@ async def _create_controller_for_bed_type(
     client = _make_connected_client()
     if bed_type == const.BED_TYPE_TSI_RFP:
         coordinator.entry.data[const.CONF_TSI_RFP_RECEIVER] = coordinator.address
+    if bed_type in const.BEYOND_SLEEP_BED_TYPES:
+        coordinator.entry.data[const.CONF_BEYOND_SLEEP_RECEIVER] = coordinator.address
     if bed_type == const.BED_TYPE_ADJUSTABLE_LIFT_BED:
         coordinator.entry.data.update({
             const.CONF_ADJUSTABLE_LIFT_BED_RECEIVER: coordinator.address,
