@@ -72,6 +72,7 @@ class OkinUartController(OkinNFrameController):
     pace_from_submission = False
     refresh_ms = 300
     release_ms = 100
+    stop_repeat_ms: int | None = None
     notify_retry_ms = 1000
     stop_frame = codec.frame40(0)
     gatt_error_key = "sleeptime_gatt"
@@ -267,14 +268,34 @@ class OkinUartController(OkinNFrameController):
         self, link: Link, *, track: bool, on_submit: Callable[[], None] | None = None
     ) -> None:
         release = asyncio.Event()
-        while True:
-            await asyncio.sleep(self._stop_delay(asyncio.get_running_loop().time()))
-            self._live(link)
-            if await self._write(
-                link, self.stop_frame, release, track=track, on_submit=on_submit,
-                skip_if_busy=self.skip_busy_ticks,
-            ):
-                break
+        loop = asyncio.get_running_loop()
+        submitted_at = loop.time()
+
+        def submitted() -> None:
+            nonlocal submitted_at
+            submitted_at = loop.time()
+            if on_submit is not None:
+                on_submit()
+
+        async def attempt(delay: float) -> None:
+            while True:
+                await asyncio.sleep(max(0, delay))
+                self._live(link)
+                if await self._write(
+                    link, self.stop_frame, release, track=track, on_submit=submitted,
+                    skip_if_busy=self.skip_busy_ticks,
+                ):
+                    return
+                delay = self._stop_delay(loop.time())
+
+        try:
+            await attempt(self._stop_delay(loop.time()))
+        except (BleakError, ConnectionError, TimeoutError):
+            if self.stop_repeat_ms is None:
+                raise
+            # A failed submission still leaves the scheduled safety repeat.
+        if self.stop_repeat_ms is not None:
+            await attempt(submitted_at + self.stop_repeat_ms / 1000 - loop.time())
         if self._pending_stop is link:
             self._pending_stop = None
 
