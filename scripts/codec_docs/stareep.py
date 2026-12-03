@@ -134,6 +134,12 @@ def commands() -> str:
                     ("Stretch raise", mi.STRETCH_RAISE),
                     ("Stretch flat", mi.STRETCH_FLAT),
                     ("Stretch STOP", mi.STRETCH_STOP),
+                    (
+                        "MI30 night light at 1% for 15 minutes",
+                        mi.night_light(
+                            True, app.MI_NIGHT_MIN_ON_LEVEL, app.MI_LIGHT_TIMERS["15 min"]
+                        ),
+                    ),
                     ("MI30 night light at 73% for 4 hours", mi.night_light(True, 73, 240)),
                     ("MI30 night light off", mi.night_light(False, 0, 0)),
                     ("MI 70 query temperature zones", mi.THERMAL_QUERY),

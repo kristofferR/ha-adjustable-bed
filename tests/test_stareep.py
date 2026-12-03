@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from bleak.exc import BleakError
@@ -26,6 +26,7 @@ from custom_components.adjustable_bed.codec import stareep_mi as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNotConnectedError
+from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedOnOffLight
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import stareep as app
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
@@ -88,6 +89,7 @@ def test_mi_frozen_frames():
     assert codec.STRETCH_STOP.hex() == vectors.MI_STRETCH_STOP
     assert codec.night_light(True, 73, 240).hex() == vectors.MI30_NIGHT_73_4H
     assert codec.night_light(False, 73, 240).hex() == vectors.MI30_NIGHT_OFF
+    assert codec.night_light(True, 0, 15).hex() == vectors.MI30_NIGHT_STOCK_FIRST_ON
     assert codec.THERMAL_QUERY.hex() == vectors.MI70_QUERY
     assert codec.thermal_power(codec.ThermalSide.LEFT, True).hex() == vectors.MI70_LEFT_ON
     assert codec.thermal_power(codec.ThermalSide.RIGHT, False).hex() == vectors.MI70_RIGHT_OFF
@@ -629,6 +631,41 @@ async def test_fi_light_timer_and_distinct_motion_sensor_control(hass):
         vectors.FI_OTHER["FI_LIGHT_OFF"],
         vectors.FI_SENSOR_QUERY,
     ]
+
+
+@pytest.mark.parametrize(
+    ("remembered", "expected_level", "expected_frame"),
+    [
+        (None, 1, vectors.MI30_NIGHT_MIN_ON),
+        (0, 1, vectors.MI30_NIGHT_MIN_ON),
+        (73, 73, vectors.MI30_NIGHT_73_15M),
+    ],
+)
+async def test_mi30_public_light_turn_on_from_off(hass, remembered, expected_level, expected_frame):
+    client = _client()
+    coordinator, controller = await _controller(hass, "mi30", client)
+    if remembered is not None:
+        controller.restore_persisted_app_state({"night_level": remembered})
+    light = AdjustableBedOnOffLight(coordinator, LIGHT_DESCRIPTION)
+    light.hass = hass
+    light.async_write_ha_state = Mock()
+    remove = coordinator.register_controller_state_callback(light._handle_controller_state_update)
+    try:
+        with virtual_clock():
+            await controller.start_notify()
+            if remembered == 73:
+                # The stock app can report an on state with zero intensity.
+                _notify(client, bytes.fromhex(vectors.MI30_NIGHT_STOCK_FIRST_ON))
+                assert coordinator.controller_state.get(LIGHT_LEVEL) == 0
+            _notify(client, bytes.fromhex(vectors.MI30_NIGHT_OFF_REPORT))
+            assert light.is_on is False
+            client.write_gatt_char.reset_mock()
+            await light.async_turn_on()
+            assert light.is_on is True
+            assert coordinator.controller_state.get(LIGHT_LEVEL) == expected_level
+        assert _writes(client) == [expected_frame]
+    finally:
+        remove()
 
 
 async def test_mi30_ac_light_state_and_selected_duration(hass):

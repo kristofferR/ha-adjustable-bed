@@ -305,7 +305,7 @@ class StareepController(BedController):
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
         if isinstance(timer := state.get("light_timer"), str) and timer in self.light_timer_options:
             self._light_timer = timer
-        if type(level := state.get("night_level")) is int and 0 <= level <= 100:
+        if type(level := state.get("night_level")) is int and 1 <= level <= 100:
             self._mi_night_level = level
         if self.supports_massage:
             if isinstance(part := state.get("massage_zone"), str) and part in _MASSAGE_ZONES:
@@ -494,11 +494,13 @@ class StareepController(BedController):
                     on, level, minutes = state
                     link.night_on = on
                     link.night_revision += 1
-                    if on and level is not None:
+                    if level is None:
+                        level = self._mi_night_level
+                    if on and level > 0:
                         self._mi_night_level = level
                     self.forward_controller_state_updates(
                         UNDER_BED_LIGHTS_ON(on),
-                        LIGHT_LEVEL(self._mi_night_level if on else 0),
+                        LIGHT_LEVEL(level if on else 0),
                         _NIGHT_REMAINING(minutes),
                     )
 
@@ -829,7 +831,10 @@ class StareepController(BedController):
         self._light_timer = timer_option
         if link.night_on:
             if self._mi:
-                await self._set_mi_light(link, True, self._mi_night_level)
+                level = self._coordinator.controller_state.get(LIGHT_LEVEL)
+                await self._set_mi_light(
+                    link, True, self._mi_night_level if level is None else level
+                )
             else:
                 with self.sent_state(
                     LIGHT_TIMER_OPTION(timer_option), is_current=lambda: self._is_current(link)
@@ -860,7 +865,7 @@ class StareepController(BedController):
         def record(delivery: Delivery) -> None:
             if delivery is Delivery.SENT and unchanged():
                 link.night_on = on
-                if on:
+                if on and level > 0:
                     self._mi_night_level = level
 
         with (
@@ -896,7 +901,8 @@ class StareepController(BedController):
             raise self.not_supported("night light")
         link = self._live()
         if self._mi:
-            await self._set_mi_light(link, on, self._mi_night_level)
+            level = self._mi_night_level or app.MI_NIGHT_MIN_ON_LEVEL
+            await self._set_mi_light(link, on, level)
             return
         cancel = self._coordinator.cancel_command
         await self._write(

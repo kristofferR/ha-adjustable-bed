@@ -175,6 +175,7 @@ formatting for the ciphertext and CRC.
 | Stretch raise | `AA 10 15 24 B5 EC 21 6A 55 9F 0B 7B D1 BB 87 00 01 91 0F 60 A7` |
 | Stretch flat | `AA 10 15 EF 2E 66 CD 22 89 54 01 B6 38 7D 50 F8 0B A3 8C A0 96` |
 | Stretch STOP | `AA 10 15 2A E7 DB DF 4B 12 EF 87 C1 05 35 00 06 3A 45 5E 09 1D` |
+| MI30 night light at 1% for 15 minutes | `AA 10 15 8F 74 F9 97 7B F6 7A 15 50 28 3C EA 1C 6E 07 4A 59 C2` |
 | MI30 night light at 73% for 4 hours | `AA 10 15 5C E0 EA BD 7A D0 6A 5E 4D F5 FE 4B 3B 6C 06 B1 25 50` |
 | MI30 night light off | `AA 10 15 97 7F 1E 93 C7 B3 F0 67 BB F2 33 6B 8C 51 8D FE CE 29` |
 | MI 70 query temperature zones | `AA 10 15 12 67 90 ED 42 2D CB 46 33 7D 45 51 3B 7F 57 D9 89 A9` |
@@ -274,6 +275,8 @@ The S3 motor base has back and leg covers with separate STOP commands, plus
 buttons for Flat, Zero gravity, Cradle sleep and Stretch. S3 Ultra has night-light
 power and brightness from 0 to 100, with durations of 15 minutes, 30 minutes,
 1 hour, 2 hours, 3 hours, 4 hours and 8 hours.
+Turning the night light on restores its last positive brightness, or starts at
+1% on first use.
 
 #### Timing
 
@@ -283,7 +286,10 @@ every 40 seconds for five pairs, then settles for three seconds.
 
 #### Evidence
 
-Based on the common MI home route in Stareep 1.1.0.
+Based on the common MI home route in Stareep 1.1.0. With an empty light cache,
+the app initializes night-light brightness to 0% and sends 0% on its first
+power-on. Its slider accepts 0–100% in integer steps. Home Assistant uses
+the lowest positive step for its first power-on.
 
 ### MI 70
 

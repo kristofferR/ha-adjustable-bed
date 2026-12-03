@@ -95834,7 +95834,7 @@
 "preset_zero_g": {"status":"ok","writes":[[0,"00000000-0000-0000-0000-000000000126",false,"aa1015ac3df6a422f160e05032667f1b293d0fc7bc",1,0]]},
 "memory_recall_1": {"error":"ServiceValidationError","status":"error","writes":[]},
 "memory_program_1": {"error":"ServiceValidationError","status":"error","writes":[]},
-"lights_on": {"status":"ok","writes":[[0,"00000000-0000-0000-0000-000000000126",false,"aa101514f95bc69b1039fe710f05a8958617b0138e",1,0]]},
+"lights_on": {"status":"ok","writes":[[0,"00000000-0000-0000-0000-000000000126",false,"aa10158f74f9977bf67a1550283cea1c6e074a59c2",1,0]]},
 "lights_off": {"status":"ok","writes":[[0,"00000000-0000-0000-0000-000000000126",false,"aa1015977f1e93c7b3f067bbf2336b8c518dfece29",1,0]]},
 "massage_off": {"error":"ServiceValidationError","status":"error","writes":[]},
 "cover:back_open": {"as":"back_up","ok":"ok","status":"same"},

@@ -24,6 +24,9 @@ MI_MOTOR_MODELS: Final = frozenset(
     model for model in CHOICES if model.startswith("mi") and model != THERMAL_MODEL
 )
 MI_NIGHT_MODEL: Final = "mi30"
+# The app starts at 0% and accepts integer percentages. Use its lowest positive
+# step on first power-on.
+MI_NIGHT_MIN_ON_LEVEL: Final = 1
 FI_EXTRA_MOTORS: Final = frozenset({"fi21", "fi22"})
 FI_SENSOR_MASSAGE_MODELS: Final = frozenset({"fi11", "fi12", "fi21", "fi22"})
 FI_SNORE_MODELS: Final = FI_SENSOR_MASSAGE_MODELS
