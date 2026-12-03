@@ -3915,6 +3915,30 @@
       "right_head_down": {
         "name": "Right head down"
       },
+      "both_heads_up": {
+        "name": "Both heads up"
+      },
+      "both_heads_down": {
+        "name": "Both heads down"
+      },
+      "left_tilt_up": {
+        "name": "Left tilt up"
+      },
+      "left_tilt_down": {
+        "name": "Left tilt down"
+      },
+      "right_tilt_up": {
+        "name": "Right tilt up"
+      },
+      "right_tilt_down": {
+        "name": "Right tilt down"
+      },
+      "both_tilts_up": {
+        "name": "Both tilts up"
+      },
+      "both_tilts_down": {
+        "name": "Both tilts down"
+      },
       "right_feet_up": {
         "name": "Right feet up"
       },
