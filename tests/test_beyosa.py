@@ -23,7 +23,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.jiecang.beyosa import BeyosaController, select_link
-from custom_components.adjustable_bed.codec.jiecang import TRANSPORTS
+from custom_components.adjustable_bed.codec.jiecang import TRANSPORTS, rgb
 from custom_components.adjustable_bed.command_scheduler import (
     _CURRENT_COMMAND_CONTEXT,
     CommandContext,
@@ -673,6 +673,55 @@ async def test_native_light_off_reconnects_in_default_release_mode(
     if fresh_reports == "both":
         expected.append(bytes.fromhex("f1f1520703020132012c00be7e"))
     assert [request.args[1] for request in replacement.write_gatt_char.await_args_list] == expected
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("settings", "expected"),
+    [
+        ({}, rgb(17, 34, 51, 55, 600, True)),
+        ({"rgb_color": [10, 20, 30], "brightness": 128}, rgb(10, 20, 30, 51, 600, True)),
+    ],
+)
+async def test_native_rgb_turn_on_sends_one_on_frame_with_delayed_feedback(
+    hass, mock_coordinator_connected, mock_establish_connection, enable_custom_integrations,
+    monkeypatch, settings, expected,
+):
+    queries = tuple((0, frame) for _, frame in BEYOSA.bootstrap)
+    monkeypatch.setattr(BeyosaController, "profile", replace(BEYOSA, bootstrap=queries))
+    client = receiver("g1")
+    mock_establish_connection.side_effect = [client]
+    software = bytes.fromhex("f2f20e02ff24007e")
+    old_off = bytes.fromhex("f2f2520733221137025800007e")
+
+    async def subscribe(char, callback):
+        callback(char, bytearray(software))
+        callback(char, bytearray(old_off))
+
+    client.start_notify.side_effect = subscribe
+    entry = entry_for(hass, {
+        **DATA, const.CONF_HAS_LIGHT: True, const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_ALWAYS,
+    })
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "light", const.DOMAIN, f"{ADDRESS}_under_bed_lights",
+    )
+    assert entity_id is not None
+    assert hass.states.get(entity_id).state == "off"
+    client.write_gatt_char.reset_mock()
+    notify, callback = client.start_notify.await_args.args
+
+    async def delayed_off(*_args, **_kwargs):
+        callback(notify, bytearray(old_off))
+        await asyncio.sleep(0)
+
+    client.write_gatt_char.side_effect = delayed_off
+    await hass.services.async_call(
+        "light", "turn_on", {"entity_id": entity_id, **settings}, blocking=True,
+    )
+
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [expected]
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 

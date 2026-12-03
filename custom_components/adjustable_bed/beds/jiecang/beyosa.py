@@ -800,6 +800,10 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
     supports_light_level_control = supports_light_timer = supports_lights
 
     @property
+    def supports_rgb_turn_on(self) -> bool:
+        return True
+
+    @property
     def publishes_rgb_light_state(self) -> bool:
         return True
 
@@ -849,6 +853,16 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
         if not self.supports_light_color_control:
             raise self.not_supported("light color")
         await self._set_rgb(replace(self._light_settings(), red=rgb_color[0], green=rgb_color[1], blue=rgb_color[2]))
+
+    async def lights_on_rgb(
+        self, rgb_color: tuple[int, int, int] | None, level: int | None,
+    ) -> None:
+        state = self._light_settings()
+        red, green, blue = rgb_color if rgb_color is not None else (state.red, state.green, state.blue)
+        await self._set_rgb(replace(
+            state, red=red, green=green, blue=blue,
+            brightness=state.brightness if level is None else level, on=True,
+        ))
 
     async def set_light_level(self, level: int) -> None:
         if not self.supports_light_level_control:
