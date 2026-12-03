@@ -1837,6 +1837,13 @@ def default_scenario(bed_type: str) -> Scenario:
                         entry_data={const.CONF_MOTOR_COUNT: BASIC.default_motor_count})
     if bed_type in const.ORTHO_APP_BED_TYPES:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_JALON_BED)
+    if bed_type == const.BED_TYPE_LUFFABENZPRO3:
+        return Scenario(
+            id=bed_type,
+            bed_type=bed_type,
+            layout_id=const.BED_TYPE_JALON_BED,
+            entry_data={const.CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS: FakeClient.address},
+        )
     if bed_type == "harlequin":
         return _harlequin_scenario(bed_type, "okin24", "smartbed-example", "0000000002")
     if bed_type == "cosyworld":
@@ -4024,7 +4031,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             ))
             return
         if controller._coordinator.bed_type in (
-            "softide", "soflier", "gardaflex", "hugel", "sherwood", "smartrest", *ORTHO_APP_BED_TYPES,
+            "softide", "soflier", "gardaflex", "hugel", "sherwood", "smartrest", "luffabenzpro3",
+            *ORTHO_APP_BED_TYPES,
         ):
             controller._coordinator.connection_generation += 1
             session = SimpleNamespace(client=controller.client, is_current=lambda: True,
