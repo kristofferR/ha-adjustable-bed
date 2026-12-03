@@ -1,6 +1,7 @@
 // Saved positions and the reference dialog through the card's real templates (#601).
 import { expect, test } from "bun:test";
 import type { TemplateResult } from "lit";
+import dauphinMetadata from "../../../../tests/fixtures/dauphin_card_metadata.json";
 import { bedEntitiesForDevice } from "./discovery";
 import type { HomeAssistant } from "./types";
 import { placed } from "./test-placements";
@@ -290,6 +291,38 @@ test("a preset that overwrites a saved position asks in the card's own dialog", 
   clicks(card._estimateDialogTemplate(), "dialog-btn primary").at(-1)!();
   expect(calls).toEqual([{ service: "press_confirmed", data: { entity_id: "button.save", confirmed: true } }]);
   expect(card._estimateDialog).toBeUndefined();
+});
+
+test("HA DAUPHIN buttons confirm memory and named preset saves through the card", () => {
+  const { card, calls } = fixture("tracking");
+  card.hass.entities = structuredClone(dauphinMetadata.entities) as HomeAssistant["entities"];
+  card.hass.states = structuredClone(dauphinMetadata.states) as HomeAssistant["states"];
+  const controls = card as unknown as {
+    _memory(bed: ReturnType<typeof bedEntitiesForDevice>): TemplateResult;
+    _presets(bed: ReturnType<typeof bedEntitiesForDevice>): TemplateResult;
+  };
+  const bed = bedEntitiesForDevice(card.hass, "receiver");
+  expect(bed.memory.map(({ save }) => save)).toEqual([
+    "button.dauphin_save_memory_1", "button.dauphin_save_memory_2",
+  ]);
+  expect(bed.presetSaves).toHaveLength(3);
+  const confirm = (entityId: string) => {
+    expect(card._estimateDialog).toEqual({ kind: "confirm", entityId });
+    clicks(card._estimateDialogTemplate(), "dialog-btn primary").at(-1)!();
+  };
+
+  clicks(controls._memory(bed), "set-btn")[0]();
+  clicks(controls._memory(bed), "tile-label")[0]();
+  expect(calls).toEqual([]);
+  confirm("button.dauphin_save_memory_1");
+
+  clicks(controls._presets(bed), "tile-label")[0]();
+  expect(calls).toHaveLength(1);
+  confirm(bed.presetSaves[0]);
+  expect(calls).toEqual([
+    { service: "press_confirmed", data: { entity_id: "button.dauphin_save_memory_1", confirmed: true } },
+    { service: "press_confirmed", data: { entity_id: bed.presetSaves[0], confirmed: true } },
+  ]);
 });
 
 test("the full card's size follows the sections it shows", () => {
