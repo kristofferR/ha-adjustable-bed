@@ -141,6 +141,10 @@ class EntityRuntime(Protocol):
         resources: Collection[str] | None = None,
     ) -> None: ...
 
+    async def async_execute_controller_inspection(
+        self, inspect_fn: ControllerCommand, *, resource: str | None = None
+    ) -> None: ...
+
     async def async_seek_position(
         self,
         position_key: str,

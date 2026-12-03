@@ -57,6 +57,7 @@ from .command_scheduler import (
 )
 from .const import (
     BED_TYPE_LINAK,
+    BED_TYPE_SECRET_MOTIONBED,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
     PAIR_SIDES,
@@ -69,6 +70,7 @@ from .profile_id import entry_profile_id, profile_route
 
 if TYPE_CHECKING:
     from .beds.base import BedController
+    from .beds.secret_motionbed import SecretMotionBedPairOperation
     from .paired_coordinator import BedChild, PairedBedCoordinator, SingleAddressPairedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -864,7 +866,17 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
             policy = pair_profile(route.bed_type, route.variant)
             return policy is not None and policy.ordered_pair
 
-        frames = _OrderedFrames([side for side, _ in targets]) if all(ordered(child) for _, child in targets) and reservation_kind is not CommandKind.INSPECTION else None
+        secret_pair = reservation_kind is not CommandKind.INSPECTION and all(
+            child.bed_type == BED_TYPE_SECRET_MOTIONBED for _, child in targets
+        )
+        linak_ordered = all(ordered(child) for _, child in targets)
+        frames = None
+        if reservation_kind is not CommandKind.INSPECTION:
+            if secret_pair:
+                frames = _OrderedFrames([SIDE_RIGHT, SIDE_LEFT])
+            elif linak_ordered:
+                frames = _OrderedFrames([side for side, _ in targets])
+        secret_operation: SecretMotionBedPairOperation | None = None
         # One admitted gesture has one tap budget and cadence, owned by primary.
         pulse_plan: tuple[int, int] | None = None
         if frames is not None:
@@ -929,7 +941,9 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
 
                 async def prepare_side(side: str, child: BedChild) -> CommandHandle | None:
                     async def operate() -> None:
-                        if frames is not None and resources == frozenset({"configuration"}):
+                        if secret_operation is not None:
+                            await secret_operation.run(partial(op, child))
+                        elif frames is not None and resources == frozenset({"configuration"}):
                             context = current_command_context()
                             assert context is not None
                             await frames.run(side, lambda: op(child), cancel=context.cancel_event)
@@ -1012,7 +1026,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
 
             # Reacquire both lanes and revalidate reservations. From commit until
             # result/STOP cleanup completes, overlapping commands wait here.
-            async with self.locked_target_sides(targets):
+            async with self.locked_target_sides(targets), contextlib.AsyncExitStack() as sessions:
                 if admission.admission_was_cancelled(
                     targets, resources, entry_cancel, expected_stop_epochs
                 ):
@@ -1054,13 +1068,20 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                 ):
                     return
 
+                if secret_pair:
+                    from .beds.secret_motionbed import SecretMotionBedPairOperation
+
+                    secret_operation = sessions.enter_context(
+                        SecretMotionBedPairOperation.admit(child.controller for _, child in targets)
+                    )
+
                 # No controller command coroutine has run before this point. Commit every
                 # ready handle synchronously so neither side can observe a partial
                 # group caused by another await between releases.
                 for side, (child, handle) in prepared.items():
-                    if frames is not None:
-                        assert pulse_plan is not None
+                    if pulse_plan is not None:
                         handle.context.pulse_count, handle.context.pulse_delay_ms = pulse_plan
+                    if frames is not None:
                         handle.context.paired_frame = partial(frames.run, side, cancel=handle.context.cancel_event)
                     child.commit_prepared_command(handle)
                 committed = True

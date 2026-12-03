@@ -161,6 +161,61 @@ async def test_fragments_coalescing_residual_and_stale_callback(clock):
     receiver.close()
 
 
+@pytest.mark.parametrize(
+    ("chunks", "accepted"),
+    [
+        (("6e09", "010078"), ("6e09010078",)),
+        (("6e0901", "0078", "6e0e00037f"), ("6e0e00037f",)),
+        (("aabb6e09010078006e0e00037f",), ("6e0e00037f",)),
+        (
+            ("6e20090601020001a06e20090601020001a16e09010078",),
+            ("6e20090601020001a1", "6e09010078"),
+        ),
+    ],
+    ids=("short-legacy-prefix", "legacy-boundary", "trailing-noise", "bad-extended-sum"),
+)
+async def test_frozen_receive_boundaries(chunks, accepted):
+    receiver = Receiver()
+    try:
+        assert tuple(
+            frame.hex()
+            for chunk in chunks
+            for frame in receiver.feed(bytes.fromhex(chunk))
+            if decode(frame)
+        ) == accepted
+        assert receiver.expiry is None
+    finally:
+        receiver.close()
+
+
+@pytest.mark.parametrize(
+    "chunks",
+    [
+        ("6e210b006e09010078008a",),
+        ("6e4000", "0b6e09010078538c"),
+    ],
+    ids=("desk", "firmware"),
+)
+async def test_non_bed_payload_does_not_open_capability_gate(clock, chunks):
+    ctrl, c = make()
+    await ctrl.start_notify()
+    try:
+        for chunk in chunks[:-1]:
+            notify(c, chunk)
+        notify(c, chunks[-1] + "6e0e00037f")
+        assert ctrl.features == {"light"}
+    finally:
+        ctrl.on_disconnect()
+
+
+@pytest.mark.parametrize(
+    ("packet", "expected"),
+    [("6e200a060302004e00f1", "N\x00"), ("6e200a06030200800023", "\x80\x00")],
+)
+def test_returned_sleep_name_preserves_byte_codepoints(packet, expected):
+    assert decode(bytes.fromhex(packet)) == {"sleepAdvName": expected}
+
+
 async def test_reply_gates_rgb_timers_therapy_and_snore(clock):
     ctrl, c = make("eco_comfort", "n1")
     await ctrl.start_notify()
