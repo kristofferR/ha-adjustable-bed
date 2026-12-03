@@ -601,6 +601,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "personal_comfort": _BuilderSpec("personal_comfort.controller"),
     "instant_comfort": _BuilderSpec("instant_comfort.controller"),
     "mline": _BuilderSpec("mline.controller"),
+    "meise_motion": _BuilderSpec("meise_motion.controller"),
     "sinca_comfort": _BuilderSpec("sinca_comfort.controller"),
     BED_TYPE_JENSEN: _BuilderSpec("jensen.controller"),
     BED_TYPE_DUROFLEX_WAVE: _BuilderSpec("jiecang.duroflex"),

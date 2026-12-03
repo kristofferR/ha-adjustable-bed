@@ -777,6 +777,7 @@ BED_TYPE_PERSONAL_COMFORT: Final = "personal_comfort"
 BED_TYPE_INSTANT_COMFORT: Final = "instant_comfort"
 BED_TYPE_LUUNA: Final = "luuna"
 BED_TYPE_MLINE: Final = "mline"
+BED_TYPE_MEISE_MOTION: Final = "meise_motion"
 BED_TYPE_SINCA_COMFORT: Final = "sinca_comfort"
 CONF_MLINE_CHILD_MODE: Final = "mline_child_mode"
 BED_TYPE_SLEEP_EVOLUTION: Final = "sleep_evolution"
@@ -1071,6 +1072,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_PERSONAL_COMFORT,
     BED_TYPE_INSTANT_COMFORT,
     BED_TYPE_MLINE,
+    BED_TYPE_MEISE_MOTION,
     BED_TYPE_SINCA_COMFORT,
     BED_TYPE_SLEEP_EVOLUTION,
     BED_TYPE_WSILVER_LEGACY,
@@ -3316,6 +3318,7 @@ OCTO_STAR2_PULSE_DEFAULTS: Final = (3, 50)
 # Target: ~1.0 second total motor movement duration (repeat_count = 1000ms / delay_ms)
 BED_MOTOR_PULSE_DEFAULTS: Final = {
     **dict.fromkeys(ORTHO_APP_BED_TYPES, (10, 100)),
+    BED_TYPE_MEISE_MOTION: (1, 200),
     BED_TYPE_STARCODE_ABM5_4: (10, 100),
     # SleepSpa S9000AI: all transparent StarCode traffic uses the app's
     # 100 ms BLE sender cadence.

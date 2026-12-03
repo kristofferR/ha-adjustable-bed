@@ -336,6 +336,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "instant_comfort": SideProfile("Instant Comfort", variant_owned=True),
     "personal_comfort": SideProfile("Personal Comfort", variant_owned=True),
     "mline": SideProfile("M Line protocol and layout", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
+    "meise_motion": SideProfile("meise.motion", frozenset({CONF_MOTOR_COUNT})),
     "sinca_comfort": SideProfile(
         "Sinca Comfort Bed", frozenset({CONF_BLE_DEVICE_NAME, CONF_MOTOR_COUNT}), variant_owned=True
     ),

@@ -777,6 +777,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "instant_comfort": "Instant Comfort app",
     "mline": "M Line app",
     "sinca_comfort": "Sinca Comfort Bed app",
+    "meise_motion": "meise.motion app",
     "luniosmart": "Lunio Smart+ app",
     "sleep_evolution": "SleepEvolution app",
     "wsilver_legacy": "W.Silver Products app (older version)",

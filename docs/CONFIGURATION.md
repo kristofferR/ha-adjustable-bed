@@ -432,6 +432,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Malouf Base / Lucid Base apps | `malouf_app` | 7 | 150 ms |
 | Malouf remote, older receiver | `malouf_legacy_okin` | 7 | 150 ms |
 | Mattress1st Remote app | `mattress1st` | 1 | 100 ms |
+| meise.motion app | `meise_motion` | 1 | 200 ms |
 | MOTECK TBA5 | `moteck_tba5` | 10 | 80 ms |
 | N32 Motion Bed app | `n32_motion_bed` | 5 | 200 ms |
 | OCTO Smart Control | `octo` | 3 | 350 ms |
@@ -692,6 +693,7 @@ beds, Reconfigure that bed, then combine them again.
 | Bedtech Bed Control | Choose Bedtech Bed Control, then 200IV2 / A8RM (FEE9). Setup must verify the receiver. Refresh bed settings to enable RGB and timeout when the bed responds. See the [Bedtech Bed Control guide](beds/richmat.md#bedtech-bed-control). |
 | Richmat Easy Rest | Choose Richmat Easy Rest (A8RM), then confirm A8RM (FEE9). Setup checks the complete A8RM Bluetooth name and receiver. See the [Richmat Easy Rest guide](beds/richmat.md#richmat-easy-rest). |
 | Sinca Comfort Bed | Choose the receiver and motor layout from the [Sinca Comfort Bed setup steps](beds/mline.md#sinca-comfort-bed). Shared Bluetooth names and services leave the app choice to you. |
+| meise.motion | Choose the app manually, then select the Bluetooth device and layout you use in the app. Turn on light and massage controls if your bed has them. See [meise.motion setup](beds/mline.md#meisemotion). |
 | M Line | See the [setup steps](beds/mline.md#m-line-family). |
 | AR Connect | Choose Adjustable bed or Headboard, then the bed's actual sections. Native beds require a bond on the active Bluetooth route; headboards have their own light/routine capability read. See [AR Connect setup](beds/linak.md#ar-connect). |
 | Malouf / Lucid | Answer the [Malouf question](beds/malouf.md#choosing-a-profile) with your app or receiver: the [Malouf Base and Lucid Base apps](beds/malouf.md#malouf-base--lucid-base-family) ask the exact model, primary/secondary role and transport; [Dr Oz Base](beds/malouf.md#dr-oz-base) asks the Good Life model and confirmation of its Bluetooth address; the Nordic UART and FFE5 receivers ask the [layout and memory positions](#malouflucid-layout-and-memory). Change an existing bed's app with **Reconfigure**. |

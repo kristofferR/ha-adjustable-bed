@@ -65,6 +65,7 @@ from .const import (
     BED_TYPE_KEESON,
     BED_TYPE_LINAK,
     BED_TYPE_MALOUF_APP,
+    BED_TYPE_MEISE_MOTION,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MOTOMOTION,
@@ -714,7 +715,7 @@ class PairedBedCoordinator:
         errors: dict[str, BaseException] = {}
         for side, child in targets:
             if isinstance(child, SingleAddressSideCoordinator) or child.bed_type not in (
-                BED_TYPE_EASY_REST, BED_TYPE_MLILY_CLASSIC,
+                BED_TYPE_EASY_REST, BED_TYPE_MEISE_MOTION, BED_TYPE_MLILY_CLASSIC,
             ):
                 remaining.append((side, child))
                 continue

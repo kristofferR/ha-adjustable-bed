@@ -28,10 +28,12 @@ from custom_components.adjustable_bed.climate import (
 )
 from custom_components.adjustable_bed.const import (
     BED_TYPE_HARLEQUIN,
+    BED_TYPE_MEISE_MOTION,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_SLEEP_NUMBER_MCR,
     CONF_BED_TYPE,
     CONF_BLE_DEVICE_NAME,
+    CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
     SUPPORTED_BED_TYPES,
     VARIANT_AUTO,
@@ -162,6 +164,17 @@ async def factory_controllers() -> list[BedController]:
                         device_name=coordinator.entry.data.get(CONF_BLE_DEVICE_NAME),
                     )
                 )
+    from custom_components.adjustable_bed.profiles.meise_motion import LAYOUTS as MEISE_LAYOUTS
+
+    for layout in MEISE_LAYOUTS:
+        if layout == "four":
+            continue
+        coordinator = _FactoryCoordinator()
+        coordinator.entry.data[CONF_PRODUCT_TYPE] = layout
+        controllers.append(await create_controller(
+            coordinator, BED_TYPE_MEISE_MOTION, None, _make_connected_client(), device_name="SLEEP"
+        ))
+
     from custom_components.adjustable_bed.beds.enso2.controller import Enso2Controller
 
     enso2 = next(controller for controller in controllers if isinstance(controller, Enso2Controller))
@@ -184,7 +197,7 @@ async def factory_controllers() -> list[BedController]:
         controllers.append(ComfyController(controller._coordinator))
     # Rize's extended product adds motion actions and mode4 to the basic panel.
     from custom_components.adjustable_bed.beds.kaidi.rize import RizeController
-    from custom_components.adjustable_bed.const import BED_TYPE_RIZE, CONF_PRODUCT_TYPE
+    from custom_components.adjustable_bed.const import BED_TYPE_RIZE
 
     controller = await _create_controller_for_bed_type(BED_TYPE_RIZE)
     controller._coordinator.entry.data = {**controller._coordinator.entry.data, CONF_PRODUCT_TYPE: 140}
