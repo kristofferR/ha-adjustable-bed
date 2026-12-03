@@ -1835,6 +1835,10 @@ def default_scenario(bed_type: str) -> Scenario:
 
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="aminach",
                         entry_data={const.CONF_MOTOR_COUNT: BASIC.default_motor_count})
+    if bed_type == const.BED_TYPE_MOTECK_TBA5:
+        from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
+
+        return Scenario(id=bed_type, bed_type=bed_type, replies={TX: "b0020101b4"})
     if bed_type in const.ORTHO_APP_BED_TYPES:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_JALON_BED)
     if bed_type == "harlequin":
@@ -3452,6 +3456,11 @@ def build_scenarios() -> list[Scenario]:
                  entry_data={"motor_count": count}, layout_id="aminach")
         for count in (1, 2)
     )
+    tba5 = default_scenario("moteck_tba5")
+    scenarios.append(replace(
+        tba5, id="moteck_tba5:single_motor", layout_id="moteck_tba5",
+        entry_data={"motor_count": 1}, properties=("write",),
+    ))
     scenarios.extend(
         Scenario(id=f"dunlopillo:{layout}", bed_type="dunlopillo", protocol_variant=layout,
                  layout_id="dunlopillo")
@@ -3835,6 +3844,8 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = scenario.entry_data["motor_count"]
     if scenario.bed_type in {"aminach", "aminach_basic"}:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
+    if scenario.bed_type == "moteck_tba5":
+        coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
     if scenario.bed_type == "mpe_v2":
@@ -3917,6 +3928,48 @@ async def _timed(awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock
     return {"status": "ok", "writes": _collapse(recorder.events)}
 
 
+async def _connect_moteck_tba5(controller: Any) -> None:
+    from unittest.mock import AsyncMock, Mock, patch
+
+    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
+    from dbus_fast import MessageType
+
+    from custom_components.adjustable_bed import bluetooth_bond
+    from custom_components.adjustable_bed.profiles.moteck_tba5 import CCCD, RX, TX
+
+    coordinator = controller._coordinator
+    client = controller.client
+    source = "02:11:22:33:44:55"
+    adapter_path = "/org/bluez/hci0"
+    device_path = f"{adapter_path}/dev_AA_BB_CC_DD_EE_FF"
+    client._connected_scanner = SimpleNamespace(source=source)
+    coordinator.hass.bluetooth_scanners[source] = SimpleNamespace(
+        source=source, adapter="hci0", details=SimpleNamespace(scanner_type="usb"),
+    )
+    objects = {
+        adapter_path: {"org.bluez.Adapter1": {"Address": source}},
+        device_path: {"org.bluez.Device1": {
+            "Address": client.address, "Adapter": adapter_path, "Connected": True,
+        }},
+    }
+    rx, tx = client.services.get_characteristic(RX), client.services.get_characteristic(TX)
+    rx.obj = (f"{device_path}/service0001/char0002",)
+    tx.descriptors.append(SimpleNamespace(uuid=CCCD))
+
+    async def call(message: Any) -> Any:
+        assert message.path == rx.obj[0]
+        response = message.body[1]["type"].value == "request"
+        await client.write_gatt_char(rx, message.body[0], response=response)
+        return SimpleNamespace(error_name=None, message_type=MessageType.METHOD_RETURN, body=[])
+
+    client._backend = Mock(
+        spec=BleakClientBlueZDBus, _device_path=device_path, _bus=SimpleNamespace(call=call),
+    )
+    coordinator.connection_generation += 1
+    with patch.object(bluetooth_bond, "_async_managed_objects", AsyncMock(return_value=objects)):
+        await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
+
+
 async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dict[str, Any]:
     """Replay the coordinator's post-connect hooks and record any handshake traffic."""
     from custom_components.adjustable_bed.const import (
@@ -3929,6 +3982,9 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
 
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
+        if controller._coordinator.bed_type == "moteck_tba5":
+            await _connect_moteck_tba5(controller)
+            return
         if controller._coordinator.bed_type == "emons":
             from unittest.mock import patch
 

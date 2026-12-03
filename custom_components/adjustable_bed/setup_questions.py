@@ -131,6 +131,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
+    BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
@@ -353,7 +354,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import emons, okin_gateway_apps
+from .profiles import emons, moteck_tba5, okin_gateway_apps
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -4295,6 +4296,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_comfortbase_a118_errors,
         derive=_comfortbase_a118_settings,
         imports=("profiles.comfortbase_a118",),
+    ),
+    BED_TYPE_MOTECK_TBA5: _asking(
+        BED_TYPE_MOTECK_TBA5,
+        questions=(
+            Question(
+                CONF_MOTOR_COUNT, moteck_tba5.LAYOUT_CHOICES, moteck_tba5.TBA5.default_motor_count,
+            ),
+        ),
+        owns={
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: moteck_tba5.TBA5.refresh_ms,
+        },
     ),
     BED_TYPE_TSI_RFP: _asking(
         BED_TYPE_TSI_RFP,

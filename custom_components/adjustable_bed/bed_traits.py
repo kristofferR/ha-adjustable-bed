@@ -116,6 +116,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
+    BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
@@ -530,6 +531,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         owns_device_info_reads=True,
         single_address_native_both=False,
         cancellation_only_stop=True,
+    ),
+    BED_TYPE_MOTECK_TBA5: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True, allow_position_estimates=False,
     ),
     **dict.fromkeys((BED_TYPE_RIZE_AVIADA, *IFLEX_RECEIVER_KEYS), replace(
         _NO_ANGLES_SCOPED,

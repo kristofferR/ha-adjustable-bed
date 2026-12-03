@@ -2254,6 +2254,26 @@
  "button:minamoto_refresh_alarms": {
   "card_section": "utility"
  },
+ "button:moteck_foot_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "moteck_foot"
+ },
+ "button:moteck_foot_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "moteck_foot"
+ },
+ "button:moteck_single_motor_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "moteck_single_motor"
+ },
+ "button:moteck_single_motor_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "moteck_single_motor"
+ },
  "button:motion_bed_back_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -4471,6 +4491,14 @@
  "cover:malouf_tilt_head": {
   "card_section": "motors",
   "card_motor": "malouf_tilt_head"
+ },
+ "cover:moteck_foot": {
+  "card_section": "motors",
+  "card_motor": "moteck_foot"
+ },
+ "cover:moteck_single_motor": {
+  "card_section": "motors",
+  "card_motor": "moteck_single_motor"
  },
  "cover:motion_bed_back": {
   "card_section": "motors",

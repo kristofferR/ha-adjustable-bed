@@ -36,7 +36,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Personal Comfort / Instant Comfort](beds/personal-comfort.md) | ANM and RA air units, Malouf and Reverie bases |
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
 | [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |
-| [AVEK Ergo System](beds/avek.md) | The AVEK Ergo System firmness controller | |
+| [AVEK Ergo System and MOTECK TBA5](beds/avek.md) | AVEK firmness controls and MOTECK TBA5 motor controls | Shared |
 | [Active Sleep](beds/active-sleep.md) | Active Sleep (Paramount) |
 | [BedJet PowerLayer](beds/bedjet-powerlayer.md) | The BedJet PowerLayer adjustable frame | |
 | [SILVERmotion Android](beds/silvermotion.md) | SILVERmotion Android SimplicityFrame beds | |
