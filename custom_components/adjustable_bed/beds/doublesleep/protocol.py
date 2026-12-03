@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
 
-from ...codec import okin_nframe
+from ...codec import okin_nframe, xiaobao
 from ...profiles.okin_nframe import DOUBLESLEEP
 
 type Json = None | bool | int | float | str | Sequence[Json] | Mapping[str, Json]
@@ -67,31 +67,31 @@ P1_STATIC = {
 } | {int(index): okin_nframe.frame40(word).hex() for index, word in DOUBLESLEEP.keys.items()}
 
 P2_STATIC = {
-    1: "aa000001010400000000",
-    2: "aa000001010401000000",
-    3: "aa000001010402000000",
-    4: "aa000001010404000000",
-    5: "aa000001010408000000",
+    1: xiaobao.position(0).hex(),
+    2: xiaobao.position(1).hex(),
+    3: xiaobao.position(2).hex(),
+    4: xiaobao.position(4).hex(),
+    5: xiaobao.position(8).hex(),
     8: "aa000001010410000000",
     9: "aa000001010420000000",
     10: "aa000001010440000000",
     11: "aa000001010480000000",
     12: "aa000001010400010000",
     13: "aa000001010400020000",
-    14: "aa000001030105",
-    15: "aa000001030106",
-    16: "aa000001030104",
-    17: "aa000001030102",
-    18: "aa000001030103",
-    19: "aa000001030101",
+    14: xiaobao.recall(5).hex(),
+    15: xiaobao.recall(6).hex(),
+    16: xiaobao.recall(4).hex(),
+    17: xiaobao.recall(2).hex(),
+    18: xiaobao.recall(3).hex(),
+    19: xiaobao.recall(1).hex(),
     20: "aa000001050125",
     21: "aa000001050126",
     22: "aa000001050124",
     23: "aa000001050122",
     24: "aa000001050123",
     25: "aa000001050121",
-    26: "aa000001030109",
-    27: "aa0000010200",
+    26: xiaobao.recall(9).hex(),
+    27: xiaobao.STOP.hex(),
     28: "aa000002010140",
     29: "aa000002010141",
     48: "aa00000302080100000000000000",

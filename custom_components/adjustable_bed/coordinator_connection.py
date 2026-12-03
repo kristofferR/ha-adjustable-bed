@@ -70,6 +70,7 @@ from .const import (
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
+    BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_JD_JINGZAO,
@@ -132,6 +133,7 @@ from .errors import (
 )
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
+from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
 from .runtime_data import DomainKey, domain_registry
@@ -1399,7 +1401,7 @@ class CoordinatorConnectionMixin:
                     # see live services to confirm the bond instead of looping.
                     # FurniMove startup subscribes immediately. On BlueZ a
                     # cached collection can precede the live GATT objects (#633).
-                    # Atlas and Comfort Bed reject ambiguous framing from the full table.
+                    # Atlas, Comfort Bed and Harlequin validate roles on the live table.
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
                     disable_cache = receiver is not None or bed_requires_pairing or self._bed_type in (
                         "topcare",
@@ -1416,6 +1418,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_EASY_REST,
                         BED_TYPE_EMONS,
                         BED_TYPE_FURNIMOVE,
+                        BED_TYPE_HARLEQUIN,
                         BED_TYPE_HASTENS,
                         BED_TYPE_HILDING_ANDERS,
                         *OKIN_GATEWAY_APP_TYPES,
@@ -2037,35 +2040,40 @@ class CoordinatorConnectionMixin:
                     continue
 
                 manufacturer_data: dict[int, bytes] | None = None
-                connectable_advertisement = bluetooth.async_last_service_info(
-                    self.hass,
-                    self._address,
-                    connectable=True,
-                )
-                advertisement = connectable_advertisement
-                if advertisement is None or not advertisement.manufacturer_data:
-                    # Fall back to the non-connectable advert: this integration
-                    # supports misclassified ESPHome/proxy advertisements, and the
-                    # manufacturer data (e.g. the Gen2 XP/CP product id) carries
-                    # capability info we'd otherwise lose on that path.
-                    advertisement = bluetooth.async_last_service_info(
+                if self._bed_type == BED_TYPE_HARLEQUIN:
+                    harlequin_advertisement = harlequin_receiver_advertisement(
+                        self.hass, self._address, self._protocol_variant,
+                    )
+                    if harlequin_advertisement is None:
+                        raise BedNotConnectedError("harlequin_receiver_mismatch")
+                    advertisement_local_name, manufacturer_data = harlequin_advertisement
+                    advertisement_name = advertisement_local_name
+                else:
+                    connectable_advertisement = bluetooth.async_last_service_info(
                         self.hass,
                         self._address,
-                        connectable=False,
+                        connectable=True,
                     )
-                if self._bed_type == BED_TYPE_ERGO_WELLNESS:
-                    advertisement_local_name = async_last_advertised_local_name(
-                        self.hass, self._address
-                    )
-                else:
-                    advertisement_local_name = advertised_local_name(connectable_advertisement)
-                    if not advertisement_local_name and advertisement is not connectable_advertisement:
-                        advertisement_local_name = advertised_local_name(advertisement)
-                if advertisement and advertisement.manufacturer_data:
-                    manufacturer_data = dict(advertisement.manufacturer_data)
+                    advertisement = connectable_advertisement
+                    if advertisement is None or not advertisement.manufacturer_data:
+                        # Proxies can misclassify an otherwise connectable receiver.
+                        advertisement = bluetooth.async_last_service_info(
+                            self.hass, self._address, connectable=False,
+                        )
+                    advertisement_name = advertisement.name if advertisement is not None else None
+                    if self._bed_type == BED_TYPE_ERGO_WELLNESS:
+                        advertisement_local_name = async_last_advertised_local_name(
+                            self.hass, self._address
+                        )
+                    else:
+                        advertisement_local_name = advertised_local_name(connectable_advertisement)
+                        if not advertisement_local_name and advertisement is not connectable_advertisement:
+                            advertisement_local_name = advertised_local_name(advertisement)
+                    if advertisement and advertisement.manufacturer_data:
+                        manufacturer_data = dict(advertisement.manufacturer_data)
+                if manufacturer_data:
                     _LOGGER.debug(
-                        "Using manufacturer data keys for controller creation: %s",
-                        sorted(manufacturer_data),
+                        "Using manufacturer data keys for controller creation: %s", sorted(manufacturer_data)
                     )
 
                 # Decided before the new controller exists, so its own startup
@@ -2088,7 +2096,7 @@ class CoordinatorConnectionMixin:
                     ble_manufacturer=ble_manufacturer,
                     ble_model=ble_model,
                     manufacturer_data=manufacturer_data,
-                    advertisement_name=advertisement.name if advertisement is not None else None,
+                    advertisement_name=advertisement_name,
                     advertisement_local_name=advertisement_local_name,
                 )
                 if self._bed_type == BED_TYPE_SLEEPYS_BOX25:
@@ -2161,6 +2169,11 @@ class CoordinatorConnectionMixin:
                         "controller startup", attempt_details, attempt_start
                     )
                     continue
+
+                if self._bed_type == BED_TYPE_HARLEQUIN and harlequin_receiver_advertisement(
+                    self.hass, self._address, self._protocol_variant,
+                ) is None:
+                    raise BedNotConnectedError("harlequin_receiver_mismatch")
 
                 # Startup reads can settle persistence (FurniMove's receiver model).
                 self._cache_persistent_connection_policy()

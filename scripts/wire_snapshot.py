@@ -1753,6 +1753,13 @@ def _ar_connect_scenario(sid: str = "ar_connect", *, mask: int | None = 0xc0,
                     entry_data={"product_type":"back_legs_head_feet", "motor_count":4},
                     layout_id="ar_connect:alarm" if alarm else "ar_connect" if mask is not None else "ar_connect:standard", replies=replies)
 
+def _harlequin_scenario(sid: str, variant: str, name: str, payload: str) -> Scenario:
+    return Scenario(
+        id=sid, bed_type="harlequin", protocol_variant=variant, layout_id="harlequin",
+        factory_kwargs={"device_name": name, "manufacturer_data": {0x59: bytes.fromhex(payload)}},
+    )
+
+
 def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
@@ -1820,6 +1827,8 @@ def default_scenario(bed_type: str) -> Scenario:
                         entry_data={const.CONF_MOTOR_COUNT: BASIC.default_motor_count})
     if bed_type in const.ORTHO_APP_BED_TYPES:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_JALON_BED)
+    if bed_type == "harlequin":
+        return _harlequin_scenario(bed_type, "okin24", "smartbed-example", "0000000002")
     if bed_type == "cosyworld":
         return cosyworld_scenario()
     if bed_type == "vivasleep":
@@ -3394,6 +3403,8 @@ def build_scenarios() -> list[Scenario]:
         }),
         Scenario(id="minamoto:p2", bed_type="minamoto", protocol_variant="p2",
                  layout_id="ultramatic_smart_bed"),
+        _harlequin_scenario("harlequin:xiaobao", "xiaobao", "sleepbt-example", "00000000000086"),
+        _harlequin_scenario("harlequin:xiaobao_single", "xiaobao_single", "sleepbt-example", "00000000000088"),
         Scenario(id="progressive_sleep:elite", bed_type="progressive_sleep",
                  entry_data={"product_type": "elite", "motor_count": 3, "has_massage": True},
                  replies={"write:f1f100020100037e": "f2f201050a141e2840007e"}),
@@ -3995,7 +4006,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
             return
-        if controller._coordinator.bed_type in {"beyosa", "duroflex_wave", "jd_jingzao", "calma", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
+        if controller._coordinator.bed_type in {"beyosa", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit"}:

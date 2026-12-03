@@ -272,6 +272,9 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_OKIN_GATEWAY_RECEIVER] = receiver_confirmation(
             bed_type, variant, coordinator.address,
         )
+    if bed_type == const.BED_TYPE_HARLEQUIN:
+        # An explicitly selected profile can declare capabilities offline.
+        return await create_controller(coordinator, bed_type, variant or "okin24", client=None)
     if bed_type == const.BED_TYPE_HASTENS:
         coordinator.entry.data[const.CONF_HASTENS_RECEIVER_ADDRESS] = coordinator.address
         variant = variant or "HE150"

@@ -50,6 +50,7 @@ from .const import (
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
+    BED_TYPE_HARLEQUIN,
     BED_TYPE_HJBED,
     BED_TYPE_HUGEL,
     BED_TYPE_ISLEEP,
@@ -244,6 +245,7 @@ PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_RIZE_AVIADA: "Rize Aviada",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
+    BED_TYPE_HARLEQUIN: "Harlequin adjustable mattress",
     BED_TYPE_AMBIENT: "M3 Ambient",
     BED_TYPE_DANDY_HOME: "DANDY HOME",
     BED_TYPE_EMONS: "Emons Motion Bed",
