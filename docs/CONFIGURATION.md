@@ -431,6 +431,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Linak (Bed Control, Bed Connect and Performance Series apps): Performance Series app (older bases) | `linak` `performance_legacy` | 4 | 300 ms |
 | Linx app | `linx` | 334 | 3 ms |
 | Logicdata SimplicityFrame (SILVERmotion) | `logicdata` | 10 | 30 ms |
+| LUFFABENZPRO3 app | `luffabenzpro3` | 1 | 100 ms |
 | M-Firm 900 app (iFlex) | `m_firm_900` | 3 | 200 ms |
 | Malouf Base / Lucid Base apps | `malouf_app` | 7 | 150 ms |
 | Malouf remote, older receiver | `malouf_legacy_okin` | 7 | 150 ms |

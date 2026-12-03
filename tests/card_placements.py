@@ -220,6 +220,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.dorsal.controller import DorsalController
     from custom_components.adjustable_bed.beds.dreamsense.awmotion import AwMotionController
     from custom_components.adjustable_bed.beds.dreamsense.controller import DreamSenseController
+    from custom_components.adjustable_bed.beds.dreamsense.flexx_link import FlexxLinkController
     from custom_components.adjustable_bed.beds.dreamsense.flexx_motion import FlexxMotionController
     from custom_components.adjustable_bed.beds.dreamsense.likimio import LikimioController
     from custom_components.adjustable_bed.beds.dreamsense.muuegm import MuuegmController
@@ -344,7 +345,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             for code, product in dorsal.products().items():
                 if product.controls or product.alarm_modes:
                     yield DorsalController(controller._coordinator, "restored", code)
-        if isinstance(controller, FlexxMotionController):
+        if isinstance(controller, FlexxLinkController):
+            yield variant(controller, _known={"clock", "light", "music"})
+        elif isinstance(controller, FlexxMotionController):
             # The factory census already visits every Flexx model. Keep its own
             # profile while covering entities learned from capability replies.
             yield variant(controller, _known={"clock", "light"})
