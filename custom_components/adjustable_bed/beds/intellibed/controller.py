@@ -11,9 +11,11 @@ from typing import TYPE_CHECKING, Final
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
-from ...card import CARD_MASSAGE
+from ...card import CARD_LIGHTING, CARD_MASSAGE
+from ...command_scheduler import note_frame_skipped
+from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
-from ...profiles.intellibed import PROFILES, Profile
+from ...profiles.intellibed import COLOR_OFFSETS_MS, PROFILES, Profile
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
@@ -23,6 +25,7 @@ from ..diagnostic import DiagnosticBedController
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerNumberSpec,
+    ControllerSelectSpec,
     MotorControlSpec,
     PositionNumberSpec,
 )
@@ -39,6 +42,7 @@ _RELATIVE_ACTIONS: Final = {
     "head": ("head_up", "head_down"),
     "foot": ("feet_up", "feet_down"),
 }
+LIGHT_COLOR: Final = StateKey[str | None]("intellibed_light_color")
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,8 +71,14 @@ async def set_level(controller: BedController, value: float, *, zone: str) -> No
     await controller.press(_LEVEL_ACTIONS[zone][int(value)])
 
 
+async def select_color(controller: BedController, option: str) -> None:
+    if not isinstance(controller, IntellibedController):
+        raise invalid("option_unavailable")
+    await controller.set_color(option)
+
+
 class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
-    """Explicit single-receiver profile with single-shot non-motion controls."""
+    """Explicit single-receiver profile with bounded non-motion controls."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, variant: str) -> None:
         super().__init__(coordinator)
@@ -217,6 +227,7 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
         updates = [UNDER_BED_LIGHTS_ON(None)]
         if self.profile.key == "hhc":
             updates.extend(massage_intensity(zone)(None) for zone in _LEVEL_ACTIONS)
+            updates.append(LIGHT_COLOR(None))
         self.forward_controller_state_updates(*updates)
 
     @property
@@ -276,30 +287,89 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
             )
         )
 
-    async def press(self, action: str) -> None:
-        if action not in self.profile.actions:
-            raise invalid("option_unavailable")
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        if not self.profile.colors:
+            return ()
+        return (
+            ControllerSelectSpec(
+                "intellibed_hhc_light_color",
+                "intellibed_hhc_light_color",
+                LIGHT_COLOR,
+                tuple(self.profile.colors),
+                select_color,
+                card=CARD_LIGHTING,
+            ),
+        )
+
+    def _subscribed_link(self) -> tuple[Link, object]:
         link = self._live()
-        if self._subscription is None:
-            raise BedNotConnectedError
         token = self._subscription
-        value = self.profile.actions[action]
-        event = self._coordinator.cancel_command
-        if value.delay_ms:
-            await cancellable(asyncio.sleep(value.delay_ms / 1000), event)
+        if token is None:
+            raise BedNotConnectedError
+        return link, token
+
+    def _validate_subscription(self, link: Link, token: object) -> None:
         self._live(link)
         if self._subscription is not token:
             raise BedNotConnectedError
 
-        def current() -> bool:
+    def _subscription_is_current(self, link: Link, token: object) -> bool:
+        try:
+            self._validate_subscription(link, token)
+        except (BedNotConnectedError, ValueError):
+            return False
+        return True
+
+    async def set_color(self, option: str) -> None:
+        color = self.profile.colors.get(option)
+        if color is None:
+            raise invalid("option_unavailable")
+        link, token = self._subscribed_link()
+        current = partial(self._subscription_is_current, link, token)
+        event = self._coordinator.cancel_command
+        # Use the explicit power-on branch, independent of the app's local toggle.
+        frames = (self.profile.encode(self.profile.actions["light_on"]), *color.frames())
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        for index, (offset, frame) in enumerate(zip(COLOR_OFFSETS_MS, frames, strict=True)):
+            submitted = False
+
+            def submitted_frame() -> None:
+                nonlocal submitted
+                submitted = True
+
+            updates = ()
+            if index == 0:
+                updates = (UNDER_BED_LIGHTS_ON(True), LIGHT_COLOR(None))
+            elif index == len(frames) - 1:
+                updates = (LIGHT_COLOR(option),)
+
             try:
-                self._live(link)
-            except BedNotConnectedError, ValueError:
-                return False
-            return self._subscription is token
+                with self.sent_state(*updates, is_current=current):
+                    delay = started + offset / 1000 - loop.time()
+                    if delay > 0:
+                        await cancellable(asyncio.sleep(delay), event)
+                    await self._write_on_link(frame, event, link, token, on_submit=submitted_frame)
+            except asyncio.CancelledError:
+                if not submitted or index < len(frames) - 1:
+                    note_frame_skipped()
+                raise
+
+    async def press(self, action: str) -> None:
+        if action not in self.profile.actions:
+            raise invalid("option_unavailable")
+        link, token = self._subscribed_link()
+        value = self.profile.actions[action]
+        event = self._coordinator.cancel_command
+        if value.delay_ms:
+            await cancellable(asyncio.sleep(value.delay_ms / 1000), event)
+        self._validate_subscription(link, token)
 
         updates = []
         if self.profile.key == "hhc":
+            if action in ("light_on", "light_off"):
+                updates.extend((UNDER_BED_LIGHTS_ON(action == "light_on"), LIGHT_COLOR(None)))
             for zone, actions in _LEVEL_ACTIONS.items():
                 if action in actions:
                     updates.append(massage_intensity(zone)(actions.index(action)))
@@ -307,7 +377,7 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
                     updates.append(massage_intensity(zone)(None))
                 elif action == "massage_off":
                     updates.append(massage_intensity(zone)(0))
-        with self.sent_state(*updates, is_current=current):
+        with self.sent_state(*updates, is_current=partial(self._subscription_is_current, link, token)):
             await self.write_command(self.profile.encode(value), cancel_event=event)
 
     async def write_command(
@@ -321,16 +391,18 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
             self.profile.encode(action) for action in self.profile.actions.values()
         }:
             raise invalid("option_unavailable")
-        link = self._live()
-        token = self._subscription
-        if token is None:
-            raise BedNotConnectedError
+        link, token = self._subscribed_link()
+        await self._write_on_link(command, cancel_event, link, token)
 
-        def validate() -> None:
-            self._live(link)
-            if self._subscription is not token:
-                raise BedNotConnectedError
-
+    async def _write_on_link(
+        self,
+        command: bytes,
+        cancel_event: asyncio.Event | None,
+        link: Link,
+        token: object,
+        *,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
         # PROPERTY_WRITE is required by the app. HA uses the acknowledged path;
         # the app's retained Android write type is not hardware-verified.
         await self._write_gatt_with_retry(
@@ -340,8 +412,9 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
             response=True,
             characteristic=link.write,
             expected_client=link.client,
-            before_write=validate,
+            before_write=partial(self._validate_subscription, link, token),
             settle_write=True,
+            on_submit=on_submit,
         )
 
     async def stop_all(self) -> None:

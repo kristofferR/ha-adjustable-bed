@@ -1168,6 +1168,9 @@ def _render_gateway_app(app: okin_gateway_apps.GatewayApp) -> str:
     )
     frames.extend((
         ("Arm memory save", _hex(okin_codec.gateway_frame(p.ARM_MASK))),
+        *((label, _hex(okin_codec.gateway_frame(app.icon_keys[key]))) for key, label in (
+            (13, "Synchronization"), (14, "Outlet"), (20, "Under-bed light"), (25, "Child lock"),
+        )),
         ("Release / STOP", _hex(okin_codec.gateway_frame(0))),
     ))
     roles = [("Command", p.WRITE_UUID), ("Feedback", p.FEEDBACK_UUID)]
