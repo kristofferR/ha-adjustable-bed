@@ -5,6 +5,7 @@ from enum import IntFlag
 from typing import Final, overload
 
 from .profiles import langjue as langjue_profile
+from .profiles import zinus as zinus_profile
 
 # How every automatic choice reads in setup and Configure.
 AUTOMATIC_LABEL: Final = "Automatic (recommended)"
@@ -484,6 +485,8 @@ BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
 CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
+BED_TYPE_ZINUS: Final = "zinus"
+CONF_ZINUS_RECEIVER: Final = "zinus_receiver"
 BED_TYPE_JALON_BED: Final = "jalon_bed"
 BED_TYPE_ORTHO_FALCON: Final = "ortho_falcon"
 BED_TYPE_ORTHO_FALCON_102: Final = "ortho_falcon_102"
@@ -713,6 +716,7 @@ CONF_FROLI_REMOTE_RECEIVER: Final = "froli_remote_receiver"
 CONF_ROEWA_LEGACY_RECEIVER: Final = "roewa_legacy_receiver"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_ZINUS,
         "intellibed",
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_HASTENS,
@@ -1008,6 +1012,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
     BED_TYPE_TSI_RFP,
+    BED_TYPE_ZINUS,
     BED_TYPE_ASKONA,
     BED_TYPE_ENSO,
     BED_TYPE_TITAN_ENSO,
@@ -3390,6 +3395,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_AMADA: (10, 100),
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
+    BED_TYPE_ZINUS: (1, zinus_profile.REFRESH_MS),
     BED_TYPE_LANGJUE: (2, langjue_profile.MOTOR_REFRESH_MS),  # HA tap at the app's refresh rate.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_FLEXISPOT: (5, 200),

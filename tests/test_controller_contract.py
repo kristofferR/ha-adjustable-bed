@@ -241,6 +241,11 @@ async def _create_controller_for_bed_type(
     """Create a controller through the factory for a bed type and optional variant."""
     coordinator = _FactoryCoordinator()
     client = _make_connected_client()
+    if bed_type == const.BED_TYPE_ZINUS:
+        from custom_components.adjustable_bed.profiles.zinus import M666
+
+        variant = variant or M666
+        coordinator.entry.data[const.CONF_ZINUS_RECEIVER] = coordinator.address
     if bed_type == const.BED_TYPE_TSI_RFP:
         coordinator.entry.data[const.CONF_TSI_RFP_RECEIVER] = coordinator.address
     if bed_type == const.BED_TYPE_ADJUSTABLE_BED_A136:

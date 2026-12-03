@@ -452,12 +452,13 @@ def plan_commands(controller: Any) -> list[Command]:
         scheduled = controller._coordinator.bed_type in {
             "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
             "ergoguest", "gardaflex", "hugel", "mattress1st", "mlily_classic", "purely_sleep", "richmat_easy_rest", "shuda",
-            "sherwood", "smart_base", "smartrest", "titan_enso", "topcare",
+            "sherwood", "smart_base", "smartrest", "titan_enso", "topcare", "zinus",
         }
         # Stop between refresh ticks, during each profile's bounded tap.
         after_s = {
             "easy_rest": 0.15, "gardaflex": 0.05, "hugel": 0.35, "mattress1st": 0.05,
             "mlily_classic": 0.1, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05,
+            "zinus": 0.05,
         }.get(controller._coordinator.bed_type, STOP_AFTER_S)
         plan.append(Command(
             f"stop:{spec.key}_open", _stopped(spec.open_fn, scheduled=scheduled, after_s=after_s), True, movement=True
@@ -1764,6 +1765,14 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_ZINUS:
+        from custom_components.adjustable_bed.profiles.zinus import M666
+
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant=M666,
+            entry_data={const.CONF_ZINUS_RECEIVER: FakeClient.address, "motor_count": 2},
+            replies={"*": "4F4B0D0A"},
+        )
     if bed_type == const.BED_TYPE_TSI_RFP:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3390,12 +3399,20 @@ def build_scenarios() -> list[Scenario]:
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
     from custom_components.adjustable_bed.profiles.shus import Layout as ShusLayout
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
+    from custom_components.adjustable_bed.profiles.zinus import B800
 
     scenarios = [default_scenario(bed_type) for bed_type in SUPPORTED_BED_TYPES
                  if bed_type not in RICHMAT_MH_APP_CATALOGS]
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.append(Scenario(
+        id=f"{const.BED_TYPE_ZINUS}:{B800}",
+        bed_type=const.BED_TYPE_ZINUS,
+        protocol_variant=B800,
+        entry_data={const.CONF_ZINUS_RECEIVER: FakeClient.address, "motor_count": 4},
+        replies={"write:0400020000": "0501"},
+    ))
     scenarios.extend(
         Scenario(
             id=f"dr_oz:{route}", bed_type=BED_TYPE_MALOUF_APP,
@@ -3879,6 +3896,8 @@ async def _build(scenario: Scenario, client: Any) -> Any:
 
     if scenario.bed_type in OKIN_LEGACY_REMOTE_BED_TYPES:
         _attach_legacy_remote_bluez(client)
+        coordinator.motor_count = scenario.entry_data["motor_count"]
+    if scenario.bed_type == "zinus":
         coordinator.motor_count = scenario.entry_data["motor_count"]
     if scenario.bed_type == "ar_connect":
         coordinator.motor_count = int(scenario.entry_data.get("motor_count", 2))
