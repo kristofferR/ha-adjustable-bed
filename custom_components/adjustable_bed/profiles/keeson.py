@@ -520,6 +520,7 @@ AVANTI_BASES: Final = replace(_ORE, key="avanti_bases", execution=STREAM_HOLD)
 BEDSENSE_BASES: Final = replace(_ORE, key="bedsense_bases", execution=STREAM_HOLD)
 DYNASTY_BASES: Final = replace(_ORE, key="dynasty_bases", execution=STREAM_HOLD)
 MAXCOIL_UNA: Final = replace(_ORE, key="maxcoil_una", execution=STREAM_HOLD)
+SIALIY: Final = replace(_ORE, key="sialiy", execution=STREAM_HOLD)
 # Bed types whose controllers keep their key tables, sessions and timing, over the
 # nine-byte E6 frame. Only the frame is profile data here.
 _E6: Final = KeesonProfile(key="e6", header=0xE6, side=0, hold=None)
@@ -693,6 +694,7 @@ PROFILES: Final[dict[str, KeesonProfile]] = {
         BEDSENSE_BASES,
         DYNASTY_BASES,
         MAXCOIL_UNA,
+        SIALIY,
         GLIDEAWAY_MOTION,
         MALOUF_LEGACY_OKIN,
         SLEEPYS_BOX15,

@@ -1,8 +1,9 @@
-"""Ergo Wellness 1.0.0 (2), the inline remote and local setting writes."""
+"""Ergo Wellness 1.0.0 (2), the inline remote and B004 reply shapes."""
 
 from __future__ import annotations
 
-from typing import Final
+from collections.abc import Mapping
+from typing import Final, Literal
 
 from ..codec import keeson as codec
 
@@ -38,6 +39,57 @@ CLICK: Final = {
 }
 TIMED_MODES: Final = {"circulation": 0x20000000, "sleep": 0x10000000, "relax": 0x08020000}
 DURATIONS: Final = {"massage": (8, 16, 60), "motion_light": (9, 17, 30)}
+_TIMER_KEYS: Final = frozenset(f"0x{word:08x}" for word in TIMED_MODES.values())
+_TELEMETRY_REQUIRED: Final = frozenset({"si", "lb", "hr", "br"})
+_TELEMETRY_FIELDS: Final = _TELEMETRY_REQUIRED | {"bm", "sn"}
+
+
+def _int32(value: object) -> bool:
+    return type(value) is int and -(2**31) <= value < 2**31
+
+
+def _is_timer_reply(data: Mapping[str, object]) -> bool:
+    key = data.get("key")
+    return (
+        data.keys() == {"key", "timer"}
+        and isinstance(key, str)
+        and key in _TIMER_KEYS
+        and _int32(data["timer"])
+    )
+
+
+def is_timer_capture_reply(envelope: Mapping[str, object]) -> bool:
+    """Allow only the timer fields in the frozen reply examples into a capture."""
+    data = envelope.get("data")
+    return envelope.keys() == {"data"} and isinstance(data, dict) and _is_timer_reply(data)
+
+
+def reply_shape(payload: bytes) -> Literal["timer", "telemetry"] | None:
+    """Recognize evidence-backed shapes without assigning state to their values."""
+    try:
+        envelope = codec.parse_json_indication(payload, require_unique_keys=True)
+    except RecursionError:
+        return None
+    if envelope is None or envelope.keys() - {"data", "di", "dt", "ts"}:
+        return None
+    if (
+        ("di" in envelope and not isinstance(envelope["di"], str))
+        or ("dt" in envelope and not _int32(envelope["dt"]))
+        or ("ts" in envelope and type(envelope["ts"]) is not int)
+    ):
+        return None
+    data = envelope.get("data")
+    if not isinstance(data, dict):
+        return None
+    if _is_timer_reply(data):
+        return "timer"
+    if (
+        _TELEMETRY_REQUIRED <= data.keys() <= _TELEMETRY_FIELDS
+        and all(_int32(value) for value in data.values())
+        and data["si"] in (0, 1)
+    ):
+        return "telemetry"
+    return None
 
 
 def known_bed_id(value: object) -> str | None:

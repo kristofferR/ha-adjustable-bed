@@ -20,6 +20,9 @@
  "binary_sensor:adjustamattress_demonstration": {
   "card_section": "utility"
  },
+ "binary_sensor:aminach_control_light_available": {
+  "card_section": "hidden"
+ },
  "binary_sensor:bed_presence": {
   "card_section": "utility"
  },
@@ -73,6 +76,12 @@
  },
  "binary_sensor:customatic_demo_problem": {
   "card_section": "hidden"
+ },
+ "binary_sensor:dauphin_alarm_enabled": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:dauphin_massage_active": {
+  "card_section": "massage"
  },
  "binary_sensor:enso2_light_on": {
   "card_section": "hidden"
@@ -488,6 +497,10 @@
  "button:ai_bed_capabilities": {
   "card_section": "utility"
  },
+ "button:ai_bed_decomp_program": {
+  "card_section": "presets",
+  "card_role": "save"
+ },
  "button:ai_bed_decomp_recall": {
   "card_section": "presets"
  },
@@ -891,6 +904,26 @@
   "card_role": "down",
   "card_motor": "both"
  },
+ "button:both_heads_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "both_heads"
+ },
+ "button:both_heads_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "both_heads"
+ },
+ "button:both_tilts_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "both_tilts"
+ },
+ "button:both_tilts_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "both_tilts"
+ },
  "button:both_up": {
   "card_section": "motors",
   "card_role": "up",
@@ -1187,6 +1220,9 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "customatic_demo_seat"
+ },
+ "button:dauphin_refresh": {
+  "card_section": "utility"
  },
  "button:disconnect": {
   "card_section": "connection",
@@ -1997,6 +2033,26 @@
  },
  "button:konfurt_query_alarm": {
   "card_section": "utility"
+ },
+ "button:left_head_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "left_head"
+ },
+ "button:left_head_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "left_head"
+ },
+ "button:left_tilt_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "left_tilt"
+ },
+ "button:left_tilt_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "left_tilt"
  },
  "button:legs_down": {
   "card_section": "motors",
@@ -2947,6 +3003,26 @@
   "card_role": "up",
   "card_motor": "right_back"
  },
+ "button:right_head_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "right_head"
+ },
+ "button:right_head_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "right_head"
+ },
+ "button:right_tilt_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "right_tilt"
+ },
+ "button:right_tilt_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "right_tilt"
+ },
  "button:rize_enroll": {
   "card_section": "hidden"
  },
@@ -3127,6 +3203,9 @@
  "button:sleep_assist_pro_massage_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "button:sleep_assist_pro_refresh_info": {
+  "card_section": "hidden"
  },
  "button:sleep_assist_pro_side_b_down": {
   "card_section": "motors",
@@ -4011,6 +4090,15 @@
  "button:vindo_move_both_up": {
   "card_section": "presets"
  },
+ "button:vindo_preset_rest": {
+  "card_section": "presets"
+ },
+ "button:vindo_preset_sleep": {
+  "card_section": "presets"
+ },
+ "button:vindo_preset_work": {
+  "card_section": "presets"
+ },
  "button:vmatbasic_floor_hold": {
   "card_section": "lighting",
   "card_role": "toggle"
@@ -4203,6 +4291,14 @@
  "cover:both": {
   "card_section": "motors",
   "card_motor": "both"
+ },
+ "cover:both_heads": {
+  "card_section": "motors",
+  "card_motor": "both_heads"
+ },
+ "cover:both_tilts": {
+  "card_section": "motors",
+  "card_motor": "both_tilts"
  },
  "cover:cheerssleep_all": {
   "card_section": "motors",
@@ -4460,6 +4556,14 @@
   "card_section": "motors",
   "card_motor": "kingkoil_head_b"
  },
+ "cover:left_head": {
+  "card_section": "motors",
+  "card_motor": "left_head"
+ },
+ "cover:left_tilt": {
+  "card_section": "motors",
+  "card_motor": "left_tilt"
+ },
  "cover:legs": {
   "card_section": "motors",
   "card_motor": "legs"
@@ -4660,6 +4764,14 @@
   "card_section": "motors",
   "card_motor": "right_back"
  },
+ "cover:right_head": {
+  "card_section": "motors",
+  "card_motor": "right_head"
+ },
+ "cover:right_tilt": {
+  "card_section": "motors",
+  "card_motor": "right_tilt"
+ },
  "cover:ruf_richmat_lift": {
   "card_section": "motors",
   "card_motor": "ruf_richmat_lift"
@@ -4838,6 +4950,24 @@
  },
  "light:under_bed_lights": {
   "card_section": "lighting"
+ },
+ "number:active_sleep_firmness_head": {
+  "card_section": "utility"
+ },
+ "number:active_sleep_firmness_heel": {
+  "card_section": "utility"
+ },
+ "number:active_sleep_firmness_hip": {
+  "card_section": "utility"
+ },
+ "number:active_sleep_firmness_knee": {
+  "card_section": "utility"
+ },
+ "number:active_sleep_firmness_lower_back": {
+  "card_section": "utility"
+ },
+ "number:active_sleep_firmness_shoulder": {
+  "card_section": "utility"
  },
  "number:adjustamattress_alarm_draft_hour": {
   "card_section": "utility"
@@ -5637,6 +5767,9 @@
  "select:innova_control_timer_progress": {
   "card_section": "utility"
  },
+ "select:intellibed_hhc_light_color": {
+  "card_section": "lighting"
+ },
  "select:jerome_adjustable_base_side": {
   "card_section": "motors"
  },
@@ -5645,6 +5778,12 @@
  },
  "select:light_timer": {
   "card_section": "lighting"
+ },
+ "select:lp_comfort_massage_mode": {
+  "card_section": "massage"
+ },
+ "select:lp_comfort_wave_speed": {
+  "card_section": "massage"
  },
  "select:luffabenzpro3_massage_type": {
   "card_section": "massage"
@@ -6198,6 +6337,9 @@
  "sensor:customatic_software_revision": {
   "card_section": "hidden"
  },
+ "sensor:dauphin_alarm_time": {
+  "card_section": "hidden"
+ },
  "sensor:desk_height": {
   "card_section": "utility"
  },
@@ -6597,6 +6739,9 @@
  "sensor:massage_timer_mode": {
   "card_section": "hidden"
  },
+ "sensor:mattresspoint_alarm_time": {
+  "card_section": "utility"
+ },
  "sensor:meisemobell_alarm_1": {
   "card_section": "hidden"
  },
@@ -6712,6 +6857,9 @@
   "card_section": "hidden"
  },
  "sensor:nerum_wave": {
+  "card_section": "hidden"
+ },
+ "sensor:nordic_ergo_alarm_confirmation": {
   "card_section": "hidden"
  },
  "sensor:okimiki_alarms": {
@@ -7424,6 +7572,9 @@
   "card_section": "utility"
  },
  "switch:live_sleep_data": {
+  "card_section": "utility"
+ },
+ "switch:lp_comfort_control_lock": {
   "card_section": "utility"
  },
  "switch:luffabenzpro3_regular_sleep": {

@@ -59,6 +59,7 @@ from .const import (
     APP_PROFILE_DR_OZ,
     BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
+    BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEYOSA,
     BED_TYPE_COMFORT_BED,
@@ -81,6 +82,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_LIMOSS_REMOTE,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
@@ -110,6 +112,7 @@ from .const import (
     CONNECTION_MODE_RELEASE,
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
+    KEESON_VARIANT_SIALIY,
     OKIMAT_SERVICE_UUID,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -787,9 +790,13 @@ class CoordinatorConnectionMixin:
                 source=self._preferred_adapter if self._preferred_adapter != ADAPTER_AUTO else None,
             )
         source = client_source(client)
-        check_cache_features = self._is_dr_oz_profile() or self._bed_type in (
-            BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
-            BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
+        check_cache_features = (
+            self._is_dr_oz_profile()
+            or self._protocol_variant == KEESON_VARIANT_SIALIY
+            or self._bed_type in (
+                BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
+                BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
+            )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
         strict = receiver is not None and receiver.strict_path
@@ -1445,9 +1452,11 @@ class CoordinatorConnectionMixin:
                     # Atlas, Comfort Bed and Harlequin validate roles on the live table.
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
                     dr_oz = self._is_dr_oz_profile()
-                    disable_cache = receiver is not None or bed_requires_pairing or dr_oz or self._bed_type in (
+                    app_checks_gatt = dr_oz or self._protocol_variant == KEESON_VARIANT_SIALIY
+                    disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
                         "topcare",
                         BED_TYPE_ADJUSTABLE_BED_A136,
+                        BED_TYPE_AMINACH_CONTROL,
                         BED_TYPE_ATLAS_LIFT,
                         BED_TYPE_SHUS,
                         *VERIFIED_A8RM_APPS,
@@ -1466,6 +1475,7 @@ class CoordinatorConnectionMixin:
                         *OKIN_GATEWAY_APP_TYPES,
                         BED_TYPE_JD_JINGZAO,
                         BED_TYPE_MATTRESS1ST,
+                        BED_TYPE_LP_COMFORT,
                         BED_TYPE_MOTECK_TBA5,
                         BED_TYPE_RIZE_AVIADA,
                         *IFLEX_RECEIVER_KEYS,
@@ -1612,8 +1622,8 @@ class CoordinatorConnectionMixin:
                                 await self._async_refresh_proxy_gatt_client(device, ble_device_callback)
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
-                        elif dr_oz or self._bed_type in (
-                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
+                        elif app_checks_gatt or self._bed_type in (
+                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,

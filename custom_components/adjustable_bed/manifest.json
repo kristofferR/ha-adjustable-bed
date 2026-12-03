@@ -3288,6 +3288,9 @@
       "local_name": "SARM*"
     },
     {
+      "local_name": "SJRN*"
+    },
+    {
       "local_name": "SLEEPSTAR*"
     },
     {
@@ -3405,6 +3408,12 @@
     },
     {
       "local_name": "TLRM*"
+    },
+    {
+      "local_name": "TQRN*"
+    },
+    {
+      "local_name": "TRRN*"
     },
     {
       "local_name": "TWRM*"

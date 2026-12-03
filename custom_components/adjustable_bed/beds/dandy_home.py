@@ -4,26 +4,35 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import suppress
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
+from weakref import WeakSet
 
 from bleak.exc import BleakError
 
+from ..bluetooth_freshness import async_freshest_raw_advertisements
+from ..codec.keeson import ALARM_QUERY
 from ..codec.okin_nframe import frame40
 from ..command_scheduler import current_command_context, note_frame_skipped
 from ..const import (
     CONF_DANDY_HOME_CONFIRMED_ADDRESS,
+    NORDIC_UART_READ_CHAR_UUID,
     NORDIC_UART_SERVICE_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
 )
 from ..errors import BedNotConnectedError, setup_stopped
 from ..profiles import dandy_home as profile
-from .base import BedController
+from .base import BedController, require_controller
+from .bluez_write import native_bluez_backend, write_bluez_with_admission
+from .cancellation import cancellable, settled
 from .catalog_buttons import Kind, catalog_button
+from .entity_specs import ControllerButtonSpec
 from .gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
@@ -32,7 +41,11 @@ if TYPE_CHECKING:
     from ..execution import ExecutionCapabilities
     from .base import ControllerSession
     from .builder import BuildContext
-    from .entity_specs import ControllerButtonSpec, MotorControlSpec
+    from .entity_specs import MotorControlSpec
+
+_ALARM_STATUS_BUTTON: Final = "dandy_home_alarm_status_refresh"
+# Keep unresolved STOP state when the coordinator rebuilds its controller.
+_UNRESOLVED_STOP: WeakSet[AdjustableBedCoordinator] = WeakSet()
 
 
 def select_writer(client: BleakClient | None, address: str) -> BleakGATTCharacteristic:
@@ -78,6 +91,10 @@ async def _snooze(controller: BedController) -> None:
     await controller.recall("snooze")
 
 
+async def _refresh_alarm_status(controller: BedController) -> None:
+    await require_controller(controller, DandyHomeController).refresh_alarm_status()
+
+
 class DandyHomeController(BedController):
     """Compose held axes and send releases within the originating BLE session."""
 
@@ -90,6 +107,7 @@ class DandyHomeController(BedController):
         self._link: _Link | None = None
         self._stream: tuple[_Link, float] | None = None
         self._released: tuple[_Link, CommandContext] | None = None
+        self._alarm_status: profile.Version6AlarmStatus | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -117,7 +135,17 @@ class DandyHomeController(BedController):
             "snooze", "Snooze", _snooze, kind=Kind.PRESET, invalidates_position=True,
         )
         assert button is not None
-        return (button,)
+        return (button, ControllerButtonSpec(
+            _ALARM_STATUS_BUTTON, "Refresh alarm status", _refresh_alarm_status, "mdi:refresh",
+            cancel_movement=False, combine_sides=False, diagnostic=True,
+            requires_live_connection=True,
+        ))
+
+    def controller_button_available(self, key: str) -> bool:
+        if key != _ALARM_STATUS_BUTTON:
+            return super().controller_button_available(key)
+        link = self._link
+        return link is not None and self._current(link) and self._alarm_reader(link) is not None
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -128,6 +156,7 @@ class DandyHomeController(BedController):
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self._link = None
+        self._alarm_status = None
         client = self.client
         if client is None:
             raise BedNotConnectedError()
@@ -137,6 +166,7 @@ class DandyHomeController(BedController):
     def on_disconnect(self) -> None:
         self._link = None
         self._released = None
+        self._alarm_status = None
 
     def _current(self, link: _Link) -> bool:
         return (
@@ -154,9 +184,117 @@ class DandyHomeController(BedController):
     async def async_validate_linked_readiness(self) -> None:
         self._require_link()
 
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        if self._alarm_status is None or self._link is None or not self._current(self._link):
+            return {}
+        return {"alarm_status": asdict(self._alarm_status)}
+
+    def _alarm_reader(self, link: _Link) -> BleakGATTCharacteristic | None:
+        if "write" not in link.writer.properties:
+            return None
+        readers = [
+            char
+            for service in link.client.services if service.uuid == NORDIC_UART_SERVICE_UUID
+            for char in service.characteristics if char.uuid == NORDIC_UART_READ_CHAR_UUID
+        ]
+        if len(readers) != 1 or not {"notify", "indicate"}.intersection(readers[0].properties):
+            return None
+        return readers[0]
+
+    def _advertises_version_6(self) -> bool:
+        packets = async_freshest_raw_advertisements(
+            self._coordinator.hass, self._coordinator.address,
+        )
+        return bool(packets) and all(
+            profile.advertises_version_6(name, raw) for name, raw in packets
+        )
+
+    def _validate_alarm_route(self, link: _Link, reader: BleakGATTCharacteristic) -> None:
+        if not self._current(link):
+            raise BedNotConnectedError()
+        if self._coordinator in _UNRESOLVED_STOP:
+            raise BedNotConnectedError("bed_stop_unconfirmed")
+        if self._alarm_reader(link) is not reader or not self._advertises_version_6():
+            raise self.not_supported("alarm status for this receiver")
+
+    async def refresh_alarm_status(self) -> None:
+        link = self._require_link()
+        self._alarm_status = None
+        reader = self._alarm_reader(link)
+        if reader is None:
+            raise self.not_supported("alarm status for this receiver")
+        self._validate_alarm_route(link, reader)
+        cancel = self._coordinator.cancel_command
+        timeout = profile.ALARM_QUERY_TIMEOUT_S
+        reply = asyncio.get_running_loop().create_future()
+        submitted = False
+
+        def require_current() -> None:
+            if not self._current(link):
+                raise BedNotConnectedError()
+
+        def mark_submitted() -> None:
+            nonlocal submitted
+            submitted = True
+
+        def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+            if not submitted or sender is not reader or not self._current(link) or reply.done():
+                return
+            if (status := profile.parse_version_6_alarm(bytes(data))) is not None:
+                reply.set_result(status)
+
+        async def unsubscribe() -> None:
+            reply.cancel()
+            with suppress(BleakError, TimeoutError, ConnectionError):
+                async with asyncio.timeout(timeout), self._ble_lock:
+                    if self._current(link):
+                        await link.client.stop_notify(reader)
+
+        async def wait_for_reply() -> profile.Version6AlarmStatus:
+            async with asyncio.timeout(timeout):
+                return await reply
+
+        if cancel.is_set():
+            note_frame_skipped()
+            return
+        try:
+            async with asyncio.timeout(timeout), self._ble_lock:
+                require_current()
+                await link.client.start_notify(reader, receive)
+            require_current()
+            admit = partial(self._validate_alarm_route, link, reader)
+            backend = native_bluez_backend(link.client)
+            # Fail a busy diagnostic write. A retry could mix replies from
+            # different attempts or outlast the advertisement qualification.
+            write_operation = (
+                partial(
+                    write_bluez_with_admission, link.client, backend, link.writer,
+                    response=True, admit=admit, on_submit=mark_submitted,
+                    track_command_write=False, retry_in_progress=False,
+                )
+                if backend is not None else None
+            )
+            await self._write_gatt_with_retry(
+                link.writer.uuid, ALARM_QUERY, cancel_event=cancel, response=True,
+                characteristic=link.writer, expected_client=link.client,
+                before_write=admit, track_command_write=True, settle_write=True,
+                write_timeout=timeout, write_operation=write_operation,
+                on_submit=mark_submitted if write_operation is None else None,
+            )
+            if cancel.is_set():
+                return
+            require_current()
+            status = await cancellable(wait_for_reply(), cancel)
+            require_current()
+            self._alarm_status = status
+        finally:
+            await settled(unsubscribe())
+
     async def _write(
         self, link: _Link, word: int, cancel: asyncio.Event, *, track: bool,
         deadline: float | None = None, allow_expiry: bool = False,
+        response: bool = False, on_submit: Callable[[], None] | None = None,
     ) -> None:
         loop = asyncio.get_running_loop()
         attempt_deadline = loop.time() + profile.REFRESH_S
@@ -170,16 +308,32 @@ class DandyHomeController(BedController):
             if loop.time() >= attempt_deadline:
                 raise GattWriteDeadlineExpired()
 
+        def validate_confirmed_stop() -> None:
+            validate()
+            if not self._can_confirm_stop(link):
+                raise BedNotConnectedError("bed_stop_unconfirmed")
+
         # Bound the whole attempt, including a stalled backend, within one
         # refresh period. Let an already submitted write settle before STOP.
         try:
             validate()
+            write_operation = None
+            if response:
+                backend = native_bluez_backend(link.client)
+                if backend is None:
+                    raise BedNotConnectedError("bed_stop_unconfirmed")
+                write_operation = partial(
+                    write_bluez_with_admission, link.client, backend, link.writer,
+                    response=True, admit=validate_confirmed_stop, on_submit=None,
+                    track_command_write=False,
+                )
             async with gatt_write_deadline(attempt_deadline):
                 await self._write_gatt_with_retry(
-                    link.writer.uuid, frame40(word), cancel_event=cancel, response=False,
+                    link.writer.uuid, frame40(word), cancel_event=cancel, response=response,
                     characteristic=link.writer, expected_client=link.client, before_write=validate,
                     track_command_write=track,
                     settle_write=True, write_deadline=attempt_deadline,
+                    on_submit=on_submit, write_operation=write_operation,
                 )
             validate()
         except GattWriteDeadlineExpired:
@@ -187,26 +341,48 @@ class DandyHomeController(BedController):
             if not (capped and allow_expiry):
                 raise
 
+    def _note_unresolved_stop(self) -> None:
+        _UNRESOLVED_STOP.add(self._coordinator)
+
+    def _can_confirm_stop(self, link: _Link) -> bool:
+        # ESPHome matches replies by address and handle, which cannot
+        # distinguish a stale acknowledgment from this STOP write.
+        return (
+            native_bluez_backend(link.client) is not None
+            and self._alarm_reader(link) is not None
+            and self._advertises_version_6()
+        )
+
     async def _release(self, link: _Link, *, track: bool = False) -> None:
+        if self._current(link):
+            self._note_unresolved_stop()
         loop = asyncio.get_running_loop()
         start = loop.time()
         cancel = asyncio.Event()
         wrote = False
+        wrote_recovery_stop = False
         last_error: Exception | None = None
+
         for offset in profile.STOP_OFFSETS_S:
             await asyncio.sleep(max(0, start + offset - loop.time()))
             if not self._current(link):
                 if track and not wrote:
                     raise BedNotConnectedError()
                 break
+            # Keep the immediate STOP delivery path. On the qualified alarm
+            # route, the final attempt can also confirm receiver acceptance.
+            response = offset == profile.STOP_OFFSETS_S[-1] and self._can_confirm_stop(link)
             try:
-                await self._write(link, profile.STOP, cancel, track=track)
+                await self._write(link, profile.STOP, cancel, track=track, response=response)
             except (BleakError, TimeoutError, ConnectionError) as err:
                 last_error = err
             else:
                 wrote = True
+                wrote_recovery_stop |= response
         if not wrote and last_error is not None:
             raise last_error
+        if wrote_recovery_stop and self._current(link):
+            _UNRESOLVED_STOP.discard(self._coordinator)
         if wrote and not track and (context := current_command_context()) is not None:
             context.cleanup_stop_sent = True
             self._released = (link, context)
@@ -238,7 +414,10 @@ class DandyHomeController(BedController):
         async with self.releasing(lambda: self._release(link)):
             while loop.time() < deadline and not cancel.is_set():
                 next_tick = loop.time() + profile.REFRESH_S
-                await self._write(link, word, cancel, track=True, deadline=deadline)
+                await self._write(
+                    link, word, cancel, track=True, deadline=deadline,
+                    on_submit=self._note_unresolved_stop,
+                )
                 await self._wait_until(min(next_tick, deadline), cancel)
 
     @property
@@ -262,7 +441,7 @@ class DandyHomeController(BedController):
         # Changing the set of held axes never restarts the stock hold clock.
         await self._write(
             link, word, self._coordinator.cancel_command, track=True, deadline=deadline,
-            allow_expiry=True,
+            allow_expiry=True, on_submit=self._note_unresolved_stop,
         )
 
     async def end_stream_member(
@@ -293,6 +472,11 @@ class DandyHomeController(BedController):
         start = loop.time()
         first, second = profile.STOP_OFFSETS_S[1:]
         success = False
+        preset_submitted = False
+
+        def mark_preset_submitted() -> None:
+            nonlocal preset_submitted
+            preset_submitted = True
 
         async def write_at(offset: float, before: float, word: int) -> bool:
             await self._wait_until(start + offset, cancel)
@@ -301,6 +485,7 @@ class DandyHomeController(BedController):
                 return False
             await self._write(
                 link, word, cancel, track=word != profile.STOP, deadline=start + before,
+                on_submit=mark_preset_submitted if word != profile.STOP else None,
             )
             return not cancel.is_set()
 
@@ -308,6 +493,8 @@ class DandyHomeController(BedController):
             if context is not None:
                 context.active_action_key = None
             if not success:
+                if preset_submitted:
+                    self._note_unresolved_stop()
                 await self._release(link)
 
         async with self.releasing(stop_unfinished):

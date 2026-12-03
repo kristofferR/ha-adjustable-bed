@@ -5,6 +5,7 @@ from enum import IntFlag
 from typing import Final, overload
 
 from .profiles import langjue as langjue_profile
+from .profiles import secret_motionbed as secret_motionbed_profile
 
 # How every automatic choice reads in setup and Configure.
 AUTOMATIC_LABEL: Final = "Automatic (recommended)"
@@ -209,6 +210,7 @@ CONF_MALOUF_APP_TRANSPORT: Final = "malouf_app_transport"
 CONF_MALOUF_APP_PRIMARY: Final = "malouf_app_primary"
 APP_PROFILE_DR_OZ: Final = "dr_oz"
 CONF_DR_OZ_RECEIVER: Final = "dr_oz_receiver"
+CONF_SECRET_MOTIONBED_RECEIVER: Final = "secret_motionbed_receiver"
 MALOUF_APP_PROFILES: Final = {
     "malouf": "Malouf Base", "lucid": "Lucid Base", APP_PROFILE_DR_OZ: "Dr Oz Base",
 }
@@ -479,6 +481,7 @@ BED_TYPE_EMONS: Final = "emons"
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
+BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
@@ -508,6 +511,7 @@ CONF_FURNIMOVE_REMOTE: Final = "furnimove_remote"
 CONF_STAIRCASE_LAYOUT_CONFIRMED: Final = "rf_eco_staircase_confirmed"
 BED_TYPE_LEGGETT_LP_LEGACY: Final = "leggett_lp_legacy"
 BED_TYPE_LEGGETT_GEN2: Final = "leggett_gen2"  # Leggett Gen2 ASCII protocol
+BED_TYPE_LP_COMFORT: Final = "lp_comfort"
 BED_TYPE_LEGGETT_OKIN: Final = "leggett_okin"  # Leggett Okin binary protocol
 BED_TYPE_LEGGETT_WILINKE: Final = "leggett_wilinke"  # Leggett WiLinke 5-byte
 
@@ -589,6 +593,7 @@ BED_TYPE_FLEXX_MOTION: Final = "flexx_motion"
 BED_TYPE_AWMOTION: Final = "awmotion"
 BED_TYPE_DREAMSENSE: Final = "dreamsense"
 BED_TYPE_LIKIMIO: Final = "likimio"
+BED_TYPE_NORDIC_ERGO: Final = "nordic_ergo"
 BED_TYPE_MUUEGM: Final = "muuegm"
 BED_TYPE_SAATVA: Final = "saatva"
 BED_TYPE_BOBPOWERBASE: Final = "bobpowerbase"
@@ -672,6 +677,7 @@ BED_TYPE_COMFORTBASE_A118: Final = "comfortbase_a118"
 CONF_COMFORTBASE_A118_RECEIVER: Final = "comfortbase_a118_receiver"
 BED_TYPE_LEVA: Final = "leva"
 BED_TYPE_HASTENS: Final = "hastens"
+BED_TYPE_DAUPHIN: Final = "dauphin"
 BED_TYPE_HILDING_ANDERS: Final = "hilding_anders"
 CONF_HILDING_ANDERS_RECEIVER_ADDRESS: Final = "hilding_anders_receiver_address"
 BED_TYPE_SWISSFLEX: Final = "swissflex"
@@ -716,6 +722,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         "intellibed",
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_HASTENS,
+        BED_TYPE_DAUPHIN,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         BED_TYPE_EMONS,
@@ -723,7 +730,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_DUROFLEX_WAVE,
         BED_TYPE_MINAMOTO,
         BED_TYPE_HARLEQUIN,
-        BED_TYPE_ERGOSPORTIVE, BED_TYPE_KONFURT, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_KINGKOIL, BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE, BED_TYPE_MUUEGM, BED_TYPE_LIKIMIO, BED_TYPE_SAATVA, BED_TYPE_MAJESTICHOME, BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, BED_TYPE_BOBPOWERBASE, "sleep_evolution", "wsilver_legacy", BED_TYPE_SYMPHONY_SLEEP, "comfort_enhancement3", BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_ENSO2, "luuna", "personal_comfort", "instant_comfort", "richmat_sleep_receiver", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_GALAXY, BED_TYPE_OKIMIKI, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ALYA, BED_TYPE_ESHINE_OKIN, BED_TYPE_ZSERIES, BED_TYPE_GLIDEAWAY_MOTION, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "casper_base", BED_TYPE_RICHMAT_CLASSIC_APPS}
+        BED_TYPE_ERGOSPORTIVE, BED_TYPE_KONFURT, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_KINGKOIL, BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE, BED_TYPE_MUUEGM, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_SAATVA, BED_TYPE_MAJESTICHOME, BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, BED_TYPE_BOBPOWERBASE, "sleep_evolution", "wsilver_legacy", BED_TYPE_SYMPHONY_SLEEP, "comfort_enhancement3", BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_ENSO2, "luuna", "personal_comfort", "instant_comfort", "richmat_sleep_receiver", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_GALAXY, BED_TYPE_OKIMIKI, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ALYA, BED_TYPE_ESHINE_OKIN, BED_TYPE_ZSERIES, BED_TYPE_GLIDEAWAY_MOTION, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "casper_base", BED_TYPE_RICHMAT_CLASSIC_APPS}
 ).union({"sven", "roewa", BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "ai_bed", BED_TYPE_PURELY_SLEEP, BED_TYPE_MOTIONFLEX, BED_TYPE_ASKONA, BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, "mattresspoint"})
 # Aging in Place / Dawn House has one fixed profile; these filter observations.
 BED_TYPE_AGINGPLACE: Final = "agingplace"
@@ -860,6 +867,7 @@ BED_TYPE_SLEEP_NUMBER: Final = "sleep_number"  # Sleep Number Climate 360 / Fuzi
 BED_TYPE_SLEEP_NUMBER_MCR: Final = "sleep_number_mcr"  # Sleep Number BAM/MCR BLE
 BED_TYPE_AMINACH: Final = "aminach"
 BED_TYPE_AMINACH_BASIC: Final = "aminach_basic"
+BED_TYPE_AMINACH_CONTROL: Final = "aminach_control"
 BED_TYPE_MOTECK_TBA5: Final = "moteck_tba5"
 BED_TYPE_IFIT: Final = "ifit"
 BED_TYPE_OKIN_CB35: Final = "okin_cb35"  # DewertOkin CB35 Star (Sealy Posturematic, NUS 7-byte)
@@ -989,6 +997,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_INTELLIBED,
     BED_TYPE_AMINACH,
     BED_TYPE_AMINACH_BASIC,
+    BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_IFIT,
     BED_TYPE_POWERSBEDDING,
@@ -1004,6 +1013,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AGINGPLACE,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
@@ -1034,7 +1044,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_MLILY,
     BED_TYPE_MAJESTICHOME,
     BED_TYPE_OKIMIKI,
-    BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE,
+    BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE, BED_TYPE_NORDIC_ERGO,
     BED_TYPE_LIKIMIO,
     BED_TYPE_MUUEGM,
     BED_TYPE_SAATVA,
@@ -1057,6 +1067,7 @@ SUPPORTED_BED_TYPES: Final = [
     *ORTHO_APP_BED_TYPES,
     BED_TYPE_LEVA,
     BED_TYPE_HASTENS,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_HILDING_ANDERS,
     *OKIN_GATEWAY_APP_TYPES,
     BED_TYPE_LANGJUE,
@@ -1101,6 +1112,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_GEN2,
+    BED_TYPE_LP_COMFORT,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_WILINKE,
     # Brand-specific types
@@ -1304,11 +1316,12 @@ SUPPORTED_BED_TYPES: Final = [
 OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_RIZE_AVIADA,
+        BED_TYPE_DAUPHIN,
         *IFLEX_RECEIVER_KEYS,
         *OKIN_GATEWAY_APP_TYPES,
         BED_TYPE_DORSAL,
         BED_TYPE_DREAMOTION_SMART,
-        BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE,
+        BED_TYPE_FLEXX_LINK, BED_TYPE_FLEXX_MOTION, BED_TYPE_AWMOTION, BED_TYPE_DREAMSENSE, BED_TYPE_NORDIC_ERGO,
         BED_TYPE_MUUEGM,
         BED_TYPE_PERSONAL_COMFORT,
         BED_TYPE_BEDGEAR,
@@ -1337,6 +1350,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_OKIN_HANDLE,
         BED_TYPE_OKIN_ORE,
         BED_TYPE_LEGGETT_GEN2,
+        BED_TYPE_LP_COMFORT,
         BED_TYPE_LEGGETT_LP_LEGACY,
         BED_TYPE_LEGGETT_WILINKE,
         BED_TYPE_SOLACE,
@@ -2354,6 +2368,7 @@ ORE_GATT_ROUTED_VARIANTS: Final = frozenset(ORE_GATT_ROUTE_SNAPSHOT_KEYS)
 KEESON_VARIANT_AMERICANSTAR: Final = "americanstar"
 KEESON_VARIANT_MAXCOIL_UNA: Final = "maxcoil_una"
 KEESON_VARIANT_DYNASTY_BASES: Final = "dynasty_bases"
+KEESON_VARIANT_SIALIY: Final = "sialiy"
 ORE_COMFORT_BED_VARIANTS: Final = frozenset(
     {
         KEESON_VARIANT_MAXCOIL_UNA,
@@ -2364,6 +2379,7 @@ ORE_COMFORT_BED_VARIANTS: Final = frozenset(
         KEESON_VARIANT_COMFORTFURNITURE,
         *ORE_GATT_ROUTED_VARIANTS,
         KEESON_VARIANT_AMERICANSTAR,
+        KEESON_VARIANT_SIALIY,
     }
 )
 # Keeson's share of ``pairing.OFFLINE_CAPABILITY_SAFE_VARIANTS``: variants whose
@@ -2397,6 +2413,7 @@ KEESON_VARIANTS: Final = {
     KEESON_VARIANT_INNOVA: "INNOVA app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_MAXCOIL_UNA: "MaxCoil Una app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_DYNASTY_BASES: "Dynasty Bases app (2M / 3M / 4M motor count)",
+    KEESON_VARIANT_SIALIY: "SIALIY app (2M / 3M / 4M motor count)",
     KEESON_VARIANT_RESTONIC_A: "Restonic BT app, remote A (6 buttons)",
     KEESON_VARIANT_RESTONIC_B: "Restonic BT app, remote B (10 buttons)",
     KEESON_VARIANT_ERGOMOTION: "Ergomotion base (reports positions)",
@@ -3381,6 +3398,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_ADJUSTABLE_BED: (10, 100),  # APK 100 ms hold refresh; ~1 s HA movement
     BED_TYPE_SUPERIOR_SLEEP: (10, 100),
     BED_TYPE_RIZE_AVIADA: (1, 200),
+    BED_TYPE_DAUPHIN: (1, 200),
     **dict.fromkeys(IFLEX_RECEIVER_KEYS, (3, 200)),
     # Four signed-cadence refreshes bound the default Home Assistant tap.
     **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, (4, 90)),
@@ -3390,6 +3408,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_AMADA: (10, 100),
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
+    BED_TYPE_SECRET_MOTIONBED: (2, secret_motionbed_profile.REFRESH_MS),
     BED_TYPE_LANGJUE: (2, langjue_profile.MOTOR_REFRESH_MS),  # HA tap at the app's refresh rate.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_FLEXISPOT: (5, 200),
@@ -3436,6 +3455,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # Leggett WiLinke: 110ms delay → 10 repeats = 1.1s total
     # Source: RICHMAT_MASTER_ANALYSIS.md - MLRM devices use 110ms timing
     BED_TYPE_LEGGETT_WILINKE: (10, 110),
+    BED_TYPE_LP_COMFORT: (4, 250),
     # Leggett Okin: the Prodigy CE app's single output thread writes the held
     # keycode every 100ms (OutputThread.runNormal, Thread.sleep(100L)), and
     # every one-shot burst in that app is 10 frames. Source: clean-room analysis

@@ -243,11 +243,13 @@ async def discover_cama_lift(hass):
     }
     assert chooser["step_id"] == "bluetooth_disambiguate"
     assert set(select_options(chooser, "bed_type_choice")) == {
+        const.BED_TYPE_AMINACH_CONTROL,
         const.BED_TYPE_ATLAS_LIFT,
         const.BED_TYPE_COMFORT_BED,
         const.BED_TYPE_FLEXX_MOTION,
         const.BED_TYPE_LIKIMIO,
         const.BED_TYPE_MYSIDE,
+        const.BED_TYPE_NORDIC_ERGO,
         "muuegm",
         "thrivesleep",
         "show_all",

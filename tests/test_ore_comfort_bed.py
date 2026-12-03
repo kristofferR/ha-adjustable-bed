@@ -7,9 +7,10 @@ The AMERICANSTAR app independently verifies the same 34 unique payloads.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
@@ -40,6 +41,7 @@ from custom_components.adjustable_bed.const import (
     KEESON_VARIANT_DYNASTY_BASES,
     KEESON_VARIANT_MAXCOIL_UNA,
     KEESON_VARIANT_OKIN_COMFORT_BED,
+    KEESON_VARIANT_SIALIY,
     VARIANT_AUTO,
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
@@ -53,6 +55,7 @@ APPS = (
     KEESON_VARIANT_AVANTI_BASES,
     KEESON_VARIANT_OKIN_COMFORT_BED,
     KEESON_VARIANT_AMERICANSTAR,
+    KEESON_VARIANT_SIALIY,
 )
 ADDRESS = "AA:BB:CC:DD:05:60"
 STOP_FRAME = "e5fe160000000006"
@@ -199,6 +202,8 @@ def _waits(sleep: AsyncMock) -> list[float]:
 async def _controller(
     hass: HomeAssistant, client: MagicMock, variant: str = KEESON_VARIANT_MAXCOIL_UNA, motor_count: int = 2
 ) -> OreComfortBedController:
+    if variant == KEESON_VARIANT_SIALIY:
+        client.address = ADDRESS
     client.services = _services(
         _char(KEESON_BASE_WRITE_CHAR_UUID, ["write", "write-without-response"]),
         _char(KEESON_BASE_NOTIFY_CHAR_UUID, ["notify"]),
@@ -241,7 +246,7 @@ async def test_motor_count_selects_the_app_screen(
 
 
 @pytest.mark.parametrize(("motor_count", "key", "up", "down"), MOVEMENT_ROWS)
-@pytest.mark.parametrize("variant", [KEESON_VARIANT_MAXCOIL_UNA, KEESON_VARIANT_AMERICANSTAR, KEESON_VARIANT_OKIN_COMFORT_BED])
+@pytest.mark.parametrize("variant", [KEESON_VARIANT_MAXCOIL_UNA, KEESON_VARIANT_AMERICANSTAR, KEESON_VARIANT_OKIN_COMFORT_BED, KEESON_VARIANT_SIALIY])
 async def test_hold_repeats_every_100ms_then_releases_with_zero(
     variant: str, hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock,
     sleeps: AsyncMock, motor_count: int, key: str, up: str, down: str,
@@ -251,14 +256,16 @@ async def test_hold_repeats_every_100ms_then_releases_with_zero(
     for action, frame in ((spec.open_fn, up), (spec.close_fn, down)):
         mock_bleak_client.write_gatt_char.reset_mock()
         sleeps.reset_mock()
-        await action(controller)
+        # The fake writes and waits take no time.
+        with patch.object(asyncio.get_running_loop(), "time", return_value=0.0):
+            await action(controller)
         count = controller._coordinator.motor_pulse_count
         assert _written(mock_bleak_client) == [frame] * count + [STOP_FRAME]
         # 100 ms after each held write, then buttonUp's 100 ms before the zero word.
         assert _waits(sleeps) == [0.1] * count
 
 
-@pytest.mark.parametrize("variant", [KEESON_VARIANT_MAXCOIL_UNA, KEESON_VARIANT_AMERICANSTAR, KEESON_VARIANT_OKIN_COMFORT_BED])
+@pytest.mark.parametrize("variant", [KEESON_VARIANT_MAXCOIL_UNA, KEESON_VARIANT_AMERICANSTAR, KEESON_VARIANT_OKIN_COMFORT_BED, KEESON_VARIANT_SIALIY])
 async def test_release_is_sent_even_when_the_hold_was_cancelled(
     variant: str, hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock,
     sleeps: AsyncMock,
@@ -283,7 +290,7 @@ async def test_head_exists_only_on_the_three_motor_screen(
 
 
 @pytest.mark.parametrize(("name", "action", "frames"), SINGLE_ROWS, ids=[r[0] for r in SINGLE_ROWS])
-@pytest.mark.parametrize("variant", [KEESON_VARIANT_MAXCOIL_UNA, KEESON_VARIANT_AMERICANSTAR, KEESON_VARIANT_OKIN_COMFORT_BED])
+@pytest.mark.parametrize("variant", [KEESON_VARIANT_MAXCOIL_UNA, KEESON_VARIANT_AMERICANSTAR, KEESON_VARIANT_OKIN_COMFORT_BED, KEESON_VARIANT_SIALIY])
 async def test_single_actions_wait_100ms_then_write_the_app_frame_once(
     variant: str, hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock,
     sleeps: AsyncMock, name: str, action: Action, frames: list[str],
@@ -304,7 +311,7 @@ async def test_single_actions_wait_100ms_then_write_the_app_frame_once(
     ((3, 0, 2), ["e5fe1610000023d3", "e5fe1610000010e6", "e5fe1611000012e3"]),
     ((0, 3, 0), ["e5fe1610000020d6", "e5fe1610000013e3", "e5fe1611000010e5"]),
 ])
-@pytest.mark.parametrize("variant", [KEESON_VARIANT_MAXCOIL_UNA, KEESON_VARIANT_AMERICANSTAR, KEESON_VARIANT_OKIN_COMFORT_BED])
+@pytest.mark.parametrize("variant", [KEESON_VARIANT_MAXCOIL_UNA, KEESON_VARIANT_AMERICANSTAR, KEESON_VARIANT_OKIN_COMFORT_BED, KEESON_VARIANT_SIALIY])
 async def test_start_sends_current_wave_head_foot_levels(
     variant: str, hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock,
     sleeps: AsyncMock, levels: tuple[int, int, int], frames: list[str],
@@ -536,13 +543,15 @@ async def test_failed_store_deletion_does_not_block_entry_removal(
     assert "Could not delete stored app preferences" in caplog.text
 
 
-@pytest.mark.parametrize("variant", [KEESON_VARIANT_DYNASTY_BASES, KEESON_VARIANT_AMERICANSTAR, KEESON_VARIANT_OKIN_COMFORT_BED])
+@pytest.mark.parametrize("variant", [KEESON_VARIANT_DYNASTY_BASES, KEESON_VARIANT_AMERICANSTAR, KEESON_VARIANT_OKIN_COMFORT_BED, KEESON_VARIANT_SIALIY])
 async def test_setup_exposes_the_app_surface(
     variant: str, hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock,
     enable_custom_integrations,
 ) -> None:
     from homeassistant.helpers import entity_registry as er
 
+    if variant == KEESON_VARIANT_SIALIY:
+        mock_bleak_client.address = ADDRESS
     mock_bleak_client.services = _services(
         _char(KEESON_BASE_WRITE_CHAR_UUID, ["write"]), _char(KEESON_BASE_NOTIFY_CHAR_UUID, ["notify"])
     )

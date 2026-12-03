@@ -90,8 +90,12 @@ async def factory_controllers() -> list[BedController]:
         FoundationFeatures,
     )
     from custom_components.adjustable_bed.config_flow import _motor_count_options
-    from custom_components.adjustable_bed.const import OKIN_GATEWAY_APP_TYPES
+    from custom_components.adjustable_bed.const import (
+        BED_TYPE_DAUPHIN,
+        OKIN_GATEWAY_APP_TYPES,
+    )
     from custom_components.adjustable_bed.controller_factory import create_controller
+    from custom_components.adjustable_bed.profiles import dauphin
     from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES
     from custom_components.adjustable_bed.profiles.keeson import JD_JINGZAO_LAYOUTS
     from custom_components.adjustable_bed.validators import get_variants_for_bed_type
@@ -123,6 +127,13 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.extend(ShusController(_FactoryCoordinator(), layout) for layout in Layout)
     for bed_type in SUPPORTED_BED_TYPES:
+        if bed_type == BED_TYPE_DAUPHIN:
+            for route in dauphin.ROUTES:
+                for model in dauphin.MODELS:
+                    coordinator = _FactoryCoordinator()
+                    coordinator.entry.data[CONF_PRODUCT_TYPE] = model
+                    controllers.append(await create_controller(coordinator, bed_type, route, client=None))
+            continue
         if bed_type == BED_TYPE_JD_JINGZAO:
             for layout in JD_JINGZAO_LAYOUTS:
                 coordinator = _FactoryCoordinator()

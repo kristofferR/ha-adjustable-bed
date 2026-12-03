@@ -8,17 +8,21 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from aioesphomeapi.model import BluetoothProxyFeature
+from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
+from bleak.backends.bluezdbus.defs import BLUEZ_ERROR_IN_PROGRESS
 from bleak.exc import BleakError
 from bleak_esphome.backend.client import ESPHomeClient
+from dbus_fast import Message, MessageType
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import ConfigEntryError
+from homeassistant.exceptions import ConfigEntryError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import button
 from custom_components.adjustable_bed.beds.dandy_home import DandyHomeController
+from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.bluetooth_transport import TransportClass
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
@@ -28,14 +32,20 @@ from custom_components.adjustable_bed.const import (
     CONF_CONNECTION_MODE,
     CONF_DANDY_HOME_CONFIRMED_ADDRESS,
     DOMAIN,
+    NORDIC_UART_READ_CHAR_UUID,
     NORDIC_UART_SERVICE_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
-from custom_components.adjustable_bed.errors import BedCommandTimedOutError, BedNotConnectedError
+from custom_components.adjustable_bed.errors import (
+    BedCommandFailedError,
+    BedCommandTimedOutError,
+    BedNotConnectedError,
+)
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
+from custom_components.adjustable_bed.profiles import dandy_home as profile
 from custom_components.adjustable_bed.services import _async_timed_move, async_register_services
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import virtual_clock
@@ -45,6 +55,8 @@ from tests.test_setup_routes import _typed
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 STOP = bytes.fromhex("05 02 00 00 00 00 00")
+OK6 = bytes.fromhex("04 ff 4f 4b 36")
+ALARM_REPLY = "ed 80 03 06 2d 83 0e 00 00 00 00 00 00 00 00 cb"
 MOVEMENT = (
     ("back", "up", "05 02 00 00 00 01 00"),
     ("back", "down", "05 02 00 00 00 02 00"),
@@ -64,6 +76,7 @@ RECALLS = (
 def _client():
     char = SimpleNamespace(
         uuid=NORDIC_UART_WRITE_CHAR_UUID, handle=7, properties=["write-without-response"],
+        descriptors=[],
     )
     service = SimpleNamespace(uuid=NORDIC_UART_SERVICE_UUID, characteristics=[char])
     client = SimpleNamespace(
@@ -167,6 +180,494 @@ async def receiver(hass):
     coordinator._controller = controller
     await controller.async_on_connect(SimpleNamespace())
     return coordinator, controller, client, char
+
+
+@pytest.mark.parametrize(
+    ("name", "raw", "accepted"),
+    [
+        ("receiver", OK6, True),
+        ("smartbedABCDEFGHIJ", OK6, False),
+        ("receiver", bytes.fromhex("04 ff 4f 4b 35"), False),
+        ("receiver", bytes.fromhex("05 ff 59 00 41 42") + OK6, False),
+        ("receiver", bytes.fromhex("08 ff 59 00 44 4f 54 00 04") + OK6, False),
+        ("receiver", OK6 + bytes.fromhex("04 ff 4f 4b 35"), False),
+        ("receiver", OK6 + b"\x03\xff", False),
+        ("receiver", b"", False),
+    ],
+)
+def test_alarm_query_requires_unambiguous_version_6_selector(name, raw, accepted):
+    assert profile.advertises_version_6(name, raw) is accepted
+
+
+@pytest.mark.parametrize(
+    ("packet", "expected"),
+    [
+        (ALARM_REPLY, profile.Version6AlarmStatus("06:45", 131, 14, False)),
+        ("ed 80 03 06 2d 83 0e 01 00 00 00 00 00 00 00 ca",
+         profile.Version6AlarmStatus("06:45", 131, 14, True)),
+        ("ed 80 03 06 2d 83 63 00 00 00 00 00 00 00 00 76",
+         profile.Version6AlarmStatus("06:45", 131, 99, False)),
+        ("ed 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8f",
+         profile.Version6AlarmStatus(None, 0, None, False)),
+        ("ed 80 03 00 00 00 00 01 00 00 00 00 00 00 00 8e",
+         profile.Version6AlarmStatus(None, 0, None, True)),
+        ("ed 80 03 06 2d 83 0e 00 00 00 00 00 00 00 00 ca", None),
+        ("ed 80 03 18 2d 83 0e 00 00 00 00 00 00 00 00 b9", None),
+        (ALARM_REPLY[:-3], None),
+    ],
+)
+def test_alarm_status_decodes_frozen_version_6_replies(packet, expected):
+    assert profile.parse_version_6_alarm(bytes.fromhex(packet)) == expected
+
+
+def _enable_alarm_gatt(client, writer):
+    async def call(message):
+        assert message.body[1]["type"].value == "request"
+        await client.write_gatt_char(writer, bytes(message.body[0]), response=True)
+        return Message(message_type=MessageType.METHOD_RETURN, reply_serial=1)
+
+    client._backend = Mock(spec=BleakClientBlueZDBus)
+    client._backend._bus = SimpleNamespace(call=AsyncMock(side_effect=call))
+    writer.obj = ("/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF/service0001/char0007", {})
+    writer.properties.append("write")
+    reader = SimpleNamespace(
+        uuid=NORDIC_UART_READ_CHAR_UUID, handle=8, properties=["indicate"], descriptors=[],
+    )
+    client.services[0].characteristics.append(reader)
+    client.stop_notify = AsyncMock()
+    return reader
+
+
+@pytest.mark.parametrize("case", ["success", "write_refused", "timeout", "replaced", "cancelled"])
+async def test_alarm_diagnostic_requires_current_ack_and_reply(receiver, monkeypatch, case):
+    coordinator, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: (("receiver", OK6),),
+    )
+    monkeypatch.setattr(profile, "ALARM_QUERY_TIMEOUT_S", 0.1)
+
+    async def subscribe(char, callback):
+        assert char is reader
+        # A known frame before the query must not complete it.
+        callback(reader, bytearray.fromhex(ALARM_REPLY))
+
+    async def write(char, value, *, response):
+        assert char is writer and value.hex() == "e28003009a" and response
+        assert (subscribed := client.start_notify.await_args) is not None
+        callback = subscribed.args[1]
+        callback(writer, bytearray.fromhex(ALARM_REPLY))
+        callback(reader, bytearray.fromhex(ALARM_REPLY[:-3] + " ca"))
+        if case in {"success", "write_refused", "cancelled"}:
+            callback(reader, bytearray.fromhex(ALARM_REPLY))
+        if case == "write_refused":
+            raise BleakError("write refused")
+        if case == "replaced":
+            coordinator._position_connection_generation += 1
+            callback(reader, bytearray.fromhex(ALARM_REPLY))
+        if case == "cancelled":
+            coordinator.cancel_command.set()
+
+    client.start_notify.side_effect = subscribe
+    client.write_gatt_char.side_effect = write
+    client.write_gatt_char.assert_not_awaited()
+    (_, refresh) = controller.controller_button_specs
+    assert refresh.diagnostic and not refresh.cancel_movement
+    assert refresh.requires_live_connection and controller.controller_button_available(refresh.key)
+    match case:
+        case "write_refused":
+            with pytest.raises(BleakError, match="write refused"):
+                await refresh.press_fn(controller)
+        case "timeout":
+            with pytest.raises(TimeoutError):
+                await refresh.press_fn(controller)
+        case "replaced":
+            with pytest.raises(BedNotConnectedError):
+                await refresh.press_fn(controller)
+        case _:
+            await refresh.press_fn(controller)
+
+    if case == "success":
+        assert controller.protocol_diagnostics == {"alarm_status": {
+            "time": "06:45", "day_mask": 131, "position_code": 14,
+            "secondary_data_present": False,
+        }}
+        controller.on_disconnect()
+    assert controller.protocol_diagnostics == {}
+    client.write_gatt_char.assert_awaited_once()
+    if case == "replaced":
+        client.stop_notify.assert_not_awaited()
+    else:
+        client.stop_notify.assert_awaited_once_with(reader)
+
+
+@pytest.mark.parametrize("missing", ["selector", "ack", "rx", "subscription"])
+async def test_alarm_diagnostic_does_not_write_without_full_admission(receiver, monkeypatch, missing):
+    _, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: () if missing == "selector" else (("receiver", OK6),),
+    )
+    if missing == "ack":
+        writer.properties.remove("write")
+    if missing == "rx":
+        reader.properties.clear()
+    if missing == "subscription":
+        client.start_notify.side_effect = BleakError("CCCD refused")
+
+    with pytest.raises(BleakError if missing == "subscription" else ServiceValidationError):
+        await controller.refresh_alarm_status()
+    client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize("stop_fails", [False, True])
+async def test_alarm_button_waits_for_the_active_hold_and_its_stop_burst(
+    hass, receiver, monkeypatch, stop_fails,
+):
+    coordinator, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: (("receiver", OK6),),
+    )
+    first = asyncio.Event()
+    frames = []
+
+    async def write(_, frame, *, response):
+        frames.append(frame.hex())
+        if frame == STOP and stop_fails:
+            raise BleakError("STOP refused")
+        if frame == bytes.fromhex("e28003009a"):
+            assert response
+            assert (subscribed := client.start_notify.await_args) is not None
+            subscribed.args[1](reader, bytearray.fromhex(ALARM_REPLY))
+        first.set()
+
+    client.write_gatt_char.side_effect = write
+    (_, refresh) = controller.controller_button_specs
+    entity = button.ControllerActionButton(coordinator, refresh)
+    entity.hass = hass
+
+    with virtual_clock():
+        move = asyncio.create_task(_async_timed_move([(coordinator, "both")], "back", "up", 500))
+        await first.wait()
+        if stop_fails:
+            with pytest.raises(BedNotConnectedError) as error:
+                await entity.async_press()
+            assert error.value.translation_key == "bed_stop_unconfirmed"
+            assert isinstance((await asyncio.gather(move, return_exceptions=True))[0], Exception)
+            client.start_notify.assert_not_awaited()
+        else:
+            await entity.async_press()
+            await move
+
+        hold_and_stop = ["05020000000100"] * 2 + [STOP.hex()] * 3
+        assert frames == hold_and_stop + ([] if stop_fails else ["e28003009a"])
+        if stop_fails:
+            stop_fails = False
+            await coordinator.async_stop_command()
+            await entity.async_press()
+            assert frames == hold_and_stop + [STOP.hex()] * 3 + ["e28003009a"]
+        assert [
+            call.kwargs["response"]
+            for call in client.write_gatt_char.await_args_list
+            if call.args[1] == STOP
+        ] == [False, False, True] * (frames.count(STOP.hex()) // 3)
+
+
+async def test_alarm_query_does_not_retry_after_bluez_busy(receiver, monkeypatch):
+    _, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
+    packets = [("receiver", OK6)]
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: tuple(packets),
+    )
+
+    async def busy(message):
+        assert bytes(message.body[0]).hex() == "e28003009a"
+        packets[:] = [("receiver", bytes.fromhex("04 ff 4f 4b 35"))]
+        return Message(
+            message_type=MessageType.ERROR, reply_serial=1, error_name=BLUEZ_ERROR_IN_PROGRESS,
+        )
+
+    native = client._backend._bus.call
+    native.side_effect = busy
+    with pytest.raises(BleakError, match="InProgress"):
+        await controller.refresh_alarm_status()
+
+    native.assert_awaited_once()
+    client.stop_notify.assert_awaited_once_with(reader)
+    assert controller.protocol_diagnostics == {}
+
+
+async def test_bluez_alarm_read_uses_a_separate_raw_advertisement(receiver, monkeypatch):
+    _, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
+    seen = advertisement_time_marker()
+    proxy = SimpleNamespace(
+        advertisement=SimpleNamespace(rssi=-60), ble_device=SimpleNamespace(name="Receiver"),
+        scanner=SimpleNamespace(
+            source="proxy",
+            serialize_discovered_devices=lambda: SimpleNamespace(
+                discovered_device_timestamps={ADDRESS: seen},
+                discovered_device_raw={ADDRESS: OK6},
+            ),
+        ),
+    )
+    bluez = SimpleNamespace(
+        advertisement=SimpleNamespace(rssi=-50), ble_device=SimpleNamespace(name="Receiver"),
+        scanner=SimpleNamespace(
+            source="hci0",
+            serialize_discovered_devices=lambda: SimpleNamespace(
+                discovered_device_timestamps={}, discovered_device_raw={},
+            ),
+        ),
+    )
+    sightings = [proxy]
+    monkeypatch.setattr(
+        "homeassistant.components.bluetooth.async_scanner_devices_by_address",
+        lambda *_args, **_kwargs: sightings,
+    )
+
+    async def write(_, frame, *, response):
+        if frame != STOP:
+            assert response and frame.hex() == "e28003009a"
+            notify = client.start_notify.await_args.args[1]
+            notify(reader, bytearray.fromhex(ALARM_REPLY))
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await controller.stop_all()
+        await controller.refresh_alarm_status()
+    assert len(client._backend._bus.call.await_args_list) == 2
+    assert "alarm_status" in controller.protocol_diagnostics
+
+    sightings.append(bluez)
+    with pytest.raises(ServiceValidationError):
+        await controller.refresh_alarm_status()
+    sightings[:] = [bluez]
+    with pytest.raises(ServiceValidationError):
+        await controller.refresh_alarm_status()
+    assert len(client._backend._bus.call.await_args_list) == 2
+
+
+async def test_stop_recovery_rechecks_advertisement_after_bluez_busy(receiver, monkeypatch):
+    _, controller, client, writer = receiver
+    _enable_alarm_gatt(client, writer)
+    packets = [("receiver", OK6)]
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: tuple(packets),
+    )
+
+    async def busy(message):
+        assert bytes(message.body[0]) == STOP
+        packets.clear()
+        return Message(
+            message_type=MessageType.ERROR, reply_serial=1, error_name=BLUEZ_ERROR_IN_PROGRESS,
+        )
+
+    native = client._backend._bus.call
+    recovered_write = native.side_effect
+    native.side_effect = busy
+    with virtual_clock():
+        await controller.stop_all()
+    native.assert_awaited_once()
+    assert [(c.args[1], c.kwargs["response"]) for c in client.write_gatt_char.await_args_list] == [
+        (STOP, False), (STOP, False),
+    ]
+
+    packets.append(("receiver", OK6))
+    with pytest.raises(BedNotConnectedError) as error:
+        await controller.refresh_alarm_status()
+    assert error.value.translation_key == "bed_stop_unconfirmed"
+    client.start_notify.assert_not_awaited()
+
+    native.side_effect = recovered_write
+    with virtual_clock():
+        await controller.stop_all()
+    assert client.write_gatt_char.await_args.kwargs["response"] is True
+
+
+async def test_proxy_stop_cannot_clear_alarm_recovery(receiver, monkeypatch):
+    _, controller, client, writer = receiver
+    _enable_alarm_gatt(client, writer)
+    client._backend = Mock(spec=ESPHomeClient)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: (("receiver", OK6),),
+    )
+
+    with virtual_clock():
+        await controller.stop_all()
+
+    writes = client.write_gatt_char.await_args_list
+    assert [(write.args[1], write.kwargs["response"]) for write in writes] == [(STOP, False)] * 3
+    with pytest.raises(BedNotConnectedError) as error:
+        await controller.refresh_alarm_status()
+    assert error.value.translation_key == "bed_stop_unconfirmed"
+    client.start_notify.assert_not_awaited()
+
+
+async def test_alarm_button_rechecks_the_latest_route_after_subscribing(hass, receiver, monkeypatch):
+    coordinator, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
+    packets = [("receiver", OK6)]
+
+    async def subscribe(char, callback):
+        assert char is reader
+        packets.append(("receiver", bytes.fromhex("04 ff 4f 4b 35")))
+
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: tuple(packets),
+    )
+    client.start_notify.side_effect = subscribe
+    (_, refresh) = controller.controller_button_specs
+    entity = button.ControllerActionButton(coordinator, refresh)
+    entity.hass = hass
+
+    with pytest.raises(ServiceValidationError) as error:
+        await entity.async_press()
+
+    assert error.value.translation_key == "feature_not_supported"
+    client.write_gatt_char.assert_not_awaited()
+    client.stop_notify.assert_awaited_once_with(reader)
+
+
+@pytest.mark.parametrize("drop_during_hold", [False, True])
+async def test_unresolved_stop_blocks_alarm_after_coordinator_reconnect(
+    hass, mock_coordinator_connected, mock_establish_connection, monkeypatch, drop_during_hold,
+):
+    entry = MockConfigEntry(domain=DOMAIN, data={
+        CONF_ADDRESS: ADDRESS, CONF_DANDY_HOME_CONFIRMED_ADDRESS: ADDRESS,
+        CONF_BED_TYPE: BED_TYPE_DANDY_HOME, CONF_CONNECTION_MODE: "always",
+    })
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    original, original_writer = _client()
+    successor, successor_writer = _client()
+    _enable_alarm_gatt(original, original_writer)
+    successor_reader = _enable_alarm_gatt(successor, successor_writer)
+
+    async def disconnect_original():
+        original.is_connected = False
+
+    async def disconnect_successor():
+        successor.is_connected = False
+
+    original.disconnect = AsyncMock(side_effect=disconnect_original)
+    successor.disconnect = AsyncMock(side_effect=disconnect_successor)
+    mock_establish_connection.side_effect = [original, successor]
+    packets = [("receiver", OK6)]
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: tuple(packets),
+    )
+
+    async def original_write(_, frame, *, response):
+        if frame == STOP:
+            raise BleakError("STOP refused")
+        if drop_during_hold:
+            original.is_connected = False
+            assert (connection := mock_establish_connection.await_args) is not None
+            connection.kwargs["disconnected_callback"](original)
+
+    async def reply_to_query(_, frame, *, response):
+        if frame != STOP:
+            assert response and frame.hex() == "e28003009a"
+            assert (subscribed := successor.start_notify.await_args) is not None
+            subscribed.args[1](successor_reader, bytearray.fromhex(ALARM_REPLY))
+
+    original.write_gatt_char.side_effect = original_write
+    successor.write_gatt_char.side_effect = reply_to_query
+    try:
+        with virtual_clock():
+            assert await coordinator.async_connect()
+            controller = coordinator.controller
+            assert isinstance(controller, DandyHomeController)
+            _, refresh = controller.controller_button_specs
+            entity = button.ControllerActionButton(coordinator, refresh)
+            entity.hass = hass
+            move = _async_timed_move([(coordinator, "both")], "back", "up", 500)
+            movement = bytes.fromhex("05020000000100")
+            if drop_during_hold:
+                await asyncio.gather(move, return_exceptions=True)
+                expected = [movement]
+            else:
+                with pytest.raises(BedCommandFailedError, match="STOP refused"):
+                    await move
+                expected = [movement, movement, STOP, STOP, STOP]
+                await coordinator.async_disconnect()
+            assert [call.args[1] for call in original.write_gatt_char.await_args_list] == expected
+            assert coordinator.controller is None
+            assert await coordinator.async_connect()
+            assert coordinator.client is successor and coordinator.controller is not controller
+
+            with pytest.raises(BedNotConnectedError) as error:
+                await entity.async_press()
+            assert error.value.translation_key == "bed_stop_unconfirmed"
+            successor.start_notify.assert_not_awaited()
+            successor.write_gatt_char.assert_not_awaited()
+
+            # A STOP on a link whose alarm dialect is uncertain cannot clear this fence.
+            packets.clear()
+            await coordinator.async_stop_command()
+            packets.append(("receiver", OK6))
+            with pytest.raises(BedNotConnectedError) as error:
+                await entity.async_press()
+            assert error.value.translation_key == "bed_stop_unconfirmed"
+            successor.start_notify.assert_not_awaited()
+
+            # The first STOP succeeds before the selector arrives. The two
+            # subsequent attempts see it but fail, so the read must stay blocked.
+            packets.clear()
+            seen_during_stop = []
+
+            async def mixed_stop(_, frame, *, response):
+                assert frame == STOP
+                saw_ok6 = bool(packets)
+                seen_during_stop.append((saw_ok6, response))
+                if saw_ok6:
+                    raise BleakError("STOP refused on qualified attempt")
+                packets.append(("receiver", OK6))
+
+            successor.write_gatt_char.side_effect = mixed_stop
+            await coordinator.async_stop_command()
+            assert seen_during_stop == [(False, False), (True, False), (True, True)]
+            successor.write_gatt_char.side_effect = reply_to_query
+            with pytest.raises(BedNotConnectedError) as error:
+                await entity.async_press()
+            assert error.value.translation_key == "bed_stop_unconfirmed"
+            successor.start_notify.assert_not_awaited()
+
+            async def no_stop_ack(_, frame, *, response):
+                assert frame == STOP
+                if response:
+                    raise BleakError("Receiver did not acknowledge STOP")
+
+            successor.write_gatt_char.side_effect = no_stop_ack
+            await coordinator.async_stop_command()
+            with pytest.raises(BedNotConnectedError) as error:
+                await entity.async_press()
+            assert error.value.translation_key == "bed_stop_unconfirmed"
+            successor.start_notify.assert_not_awaited()
+
+            successor.write_gatt_char.side_effect = reply_to_query
+            await coordinator.async_stop_command()
+            await entity.async_press()
+            writes = successor.write_gatt_char.await_args_list
+            assert [call.args[1] for call in writes] == [
+                *([STOP] * 12), bytes.fromhex("e28003009a"),
+            ]
+            assert [call.kwargs["response"] for call in writes] == [
+                False, False, False, *([False, False, True] * 3), True,
+            ]
+    finally:
+        await coordinator.async_shutdown()
 
 
 @pytest.mark.parametrize("name", ["DANDY HOME", "Smartbed0123456789", "Unknown"])

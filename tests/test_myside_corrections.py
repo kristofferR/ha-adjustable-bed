@@ -149,20 +149,41 @@ async def test_shared_clock_action_owns_calendar_sync(hass):
         ctrl.validate_operation("sync")
 
 
-async def test_protocol_state_stays_available_without_raw_sensor(hass):
-    _, ctrl, _, _ = await target(hass, "79")
-    await ctrl.operation("query")
+@pytest.mark.parametrize(
+    ("reply", "name", "family"),
+    (
+        ("6e200e06010300524d2d30303103", "RM-001", "RM"),
+        ("6e200c06010300484a2d41a4", "HJ-A", "HJ"),
+    ),
+)
+async def test_protocol_state_stays_available_without_raw_sensor(hass, reply, name, family):
+    _, ctrl, client, device = await target(hass, "79")
+    await async_register_services(hass)
+    with virtual_clock() as clock, patch.object(bed, "monotonic", lambda: clock.now):
+        await ctrl.operation("query")
+        await invoke(hass, [device.id], "name")
+    assert frames(client) == ["6e0820050100009c", "6e0820060300009f"]
+
     alarm = Alarm(1, 55, 6, 30, 69, 169)
     receive_alarm(ctrl, alarm)
-    link = ctrl._link
-    for data in (bytes.fromhex("6e09010078"), codec.record_20_len(6, 1, 3, (0, *b"RM-001"))):
-        ctrl._notification(link, link.rx, bytearray(data))
+    notify, callback = client.start_notify.await_args.args
+    callback(notify, bytearray.fromhex("6e09010078"))
+    callback(notify, bytearray.fromhex(reply))
+
     assert ctrl.protocol_diagnostics == {
         str(bed.CAPABILITIES): ["alarm"],
         str(bed.ALARMS): [alarm.attributes()],
-        str(bed.SLEEP_NAME): "RM-001",
+        str(bed.SLEEP_NAME): name,
+        "myside_sleep_sensor_family": family,
     }
     assert not ctrl.controller_state_sensor_specs
+    await ctrl.stop_notify()
+    assert ctrl.protocol_diagnostics["myside_sleep_sensor_family"] is None
+
+
+@pytest.mark.parametrize("name", (None, "", "rm-001", "Bed HJ-A", "RM001"))
+def test_sleep_sensor_family_requires_exact_prefix(name):
+    assert app.sleep_sensor_family(name) is None
 
 
 @pytest.mark.parametrize("word", app.SCAN_WORDS)
