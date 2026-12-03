@@ -1197,12 +1197,14 @@ def _should_add_button(
 
     if description.key == "toggle_light" and controller is not None:
         if (
-            controller.supports_discrete_light_control
-            or controller.supports_light_color_control
-            or (
-                controller.supports_light_state_feedback
-                and controller.exposes_light_toggle_with_feedback is not True
+            (
+                controller.supports_discrete_light_control
+                or controller.supports_light_color_control
             )
+            and controller.exposes_light_toggle_beside_light is not True
+        ) or (
+            controller.supports_light_state_feedback
+            and controller.exposes_light_toggle_with_feedback is not True
         ):
             return False
 

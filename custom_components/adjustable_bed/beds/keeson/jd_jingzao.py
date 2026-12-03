@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Final, cast
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS
 
+from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER
 from ...codec import keeson as codec
 from ...command_scheduler import (
     capture_caller_cancellation,
@@ -18,10 +19,22 @@ from ...command_scheduler import (
 from ...const import CONF_JD_JINGZAO_RECEIVER, CONF_PRODUCT_TYPE
 from ...errors import BedNotConnectedError
 from ...profiles.keeson import JD_JINGZAO as PROFILE
-from ...profiles.keeson import JD_JINGZAO_LAYOUTS, JD_JINGZAO_STRETCH, encode
+from ...profiles.keeson import (
+    JD_JINGZAO_LAYOUTS,
+    JD_JINGZAO_PLUS,
+    JD_JINGZAO_PLUS_MASSAGE,
+    JD_JINGZAO_STATUS_POLL_MS,
+    JD_JINGZAO_STRETCH,
+    encode,
+)
+from ...state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
-from ..entity_specs import ControllerMotorHoldSpec
+from ..entity_specs import (
+    ControllerMotorHoldSpec,
+    ControllerStateSensorSpec,
+    massage_timer_sensor_spec,
+)
 from .controller import KeesonController, _wait_unless_cancelled
 
 if TYPE_CHECKING:
@@ -40,6 +53,25 @@ _TRANSPORT: Final = codec.TRANSPORTS[PROFILE.transport]
 _IO_TIMEOUT: Final = 5.0
 _PRESET_FRAMES: Final = frozenset(
     encode(PROFILE, word) for word in (*PROFILE.presets.values(), JD_JINGZAO_STRETCH)
+)
+_POLL_INTERVAL: Final = JD_JINGZAO_STATUS_POLL_MS / 1000
+_HEAD_LEVEL: Final = massage_intensity("head")
+_FOOT_LEVEL: Final = massage_intensity("foot")
+_MASSAGE_SENSORS: Final = (
+    ControllerStateSensorSpec(
+        "jd_jingzao_head_massage_level", "jd_jingzao_head_massage_level", _HEAD_LEVEL,
+        "mdi:vibrate", entity_registry_enabled_default=True, card=CARD_MASSAGE,
+        entity_category=None,
+    ),
+    ControllerStateSensorSpec(
+        "jd_jingzao_foot_massage_level", "jd_jingzao_foot_massage_level", _FOOT_LEVEL,
+        "mdi:vibrate", entity_registry_enabled_default=True, card=CARD_MASSAGE,
+        entity_category=None,
+    ),
+    massage_timer_sensor_spec(
+        "jd_jingzao_massage_timer", "jd_jingzao_massage_timer", MASSAGE_TIMER_MINUTES,
+        card=CARD_MASSAGE_TIMER,
+    ),
 )
 assert PROFILE.refresh_ms is not None
 _REFRESH_MS: Final = PROFILE.refresh_ms
@@ -120,6 +152,35 @@ class JingzaoController(KeesonController):
         self._link: ReceiverLink | None = None
         self._generation: int | None = None
         self._subscription: object | None = None
+        self._poll_after: float | None = None
+
+    @property
+    def supports_massage(self) -> bool:
+        return self._coordinator.entry.data.get(CONF_PRODUCT_TYPE) == JD_JINGZAO_PLUS
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        return _MASSAGE_SENSORS if self.supports_massage else ()
+
+    @property
+    def diagnostic_poll_interval(self) -> float | None:
+        return _POLL_INTERVAL if self.supports_massage else None
+
+    async def async_refresh_diagnostics(self) -> None:
+        # The coordinator can call immediately after setup, before the first app tick.
+        if self._poll_after is None or asyncio.get_running_loop().time() < self._poll_after:
+            return
+        link, subscription = self._ready_link()
+        await self._send(
+            link, subscription, codec.STATUS_QUERY, self._coordinator.cancel_command,
+            background=True,
+        )
+
+    def invalidate_diagnostics(self) -> None:
+        if self.supports_massage:
+            self.forward_controller_state_updates(
+                _HEAD_LEVEL(None), _FOOT_LEVEL(None), MASSAGE_TIMER_MINUTES(None),
+            )
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -178,24 +239,37 @@ class JingzaoController(KeesonController):
                     and self._is_current(link)
                     and sender.handle == link.rx.handle
                 ):
-                    self.forward_raw_notification(link.rx.uuid, bytes(data))
+                    payload = bytes(data)
+                    self.forward_raw_notification(link.rx.uuid, payload)
+                    if self.supports_massage and (
+                        status := codec.parse_jingzao_massage_status(payload)
+                    ) is not None:
+                        self.forward_controller_state_updates(
+                            _HEAD_LEVEL(status.head_level),
+                            _FOOT_LEVEL(status.foot_level),
+                            MASSAGE_TIMER_MINUTES(status.timer_minutes),
+                        )
 
             async with asyncio.timeout(_IO_TIMEOUT):
                 await link.client.start_notify(link.rx, receive)
             if not self._is_current(link):
                 raise BedNotConnectedError
             self._subscription = subscription
+            if self.supports_massage:
+                self._poll_after = asyncio.get_running_loop().time() + _POLL_INTERVAL
 
     async def stop_notify(self) -> None:
         async with self._ble_lock:
             link, subscription = self._link, self._subscription
             self._subscription = None
+            self._poll_after = None
             if subscription is not None and link is not None and self._is_current(link):
                 async with asyncio.timeout(_IO_TIMEOUT):
                     await link.client.stop_notify(link.rx)
 
     def on_disconnect(self) -> None:
         self._subscription = None
+        self._poll_after = None
         self._link = None
         self._generation = None
 
@@ -209,6 +283,7 @@ class JingzaoController(KeesonController):
         deadline: float | None = None,
         on_submit: Callable[[], None] | None = None,
         cleanup: bool = False,
+        background: bool = False,
     ) -> None:
         context = current_command_context()
         if context is not None and context.cancel_event is not cancel:
@@ -217,7 +292,8 @@ class JingzaoController(KeesonController):
 
         def require_subscription() -> None:
             if not self._is_current(link) or self._subscription is not subscription:
-                note_frame_skipped()
+                if not background:
+                    note_frame_skipped()
                 raise BedNotConnectedError("jd_jingzao_notify")
 
         def admit() -> None:
@@ -238,7 +314,8 @@ class JingzaoController(KeesonController):
                     )
                 )
             ):
-                note_frame_skipped()
+                if not background:
+                    note_frame_skipped()
                 raise _WriteEnded
 
         def submit() -> None:
@@ -254,6 +331,7 @@ class JingzaoController(KeesonController):
                 link.client, backend, link.tx, outbound,
                 response=link.response, admit=admit, on_submit=on_submit,
                 disconnected_key="jd_jingzao_notify",
+                track_command_write=not background, retry_in_progress=not background,
             )
 
         require_subscription()
@@ -266,9 +344,11 @@ class JingzaoController(KeesonController):
                 expected_client=link.client,
                 response=link.response,
                 on_submit=submit if backend is None else None,
-                track_command_write=not cleanup,
-                settle_write=True,
+                track_command_write=not (cleanup or background),
+                settle_write=not background,
                 write_timeout=_IO_TIMEOUT,
+                skip_if_busy=background,
+                log_errors=not background,
                 write_operation=guarded_write if backend is not None else None,
             )
         except _WriteEnded:
@@ -366,12 +446,30 @@ class JingzaoController(KeesonController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return unique_buttons((
+        buttons = [
             catalog_button(
                 "jd_jingzao_stretch", "Stretch",
                 lambda ctrl: cast(JingzaoController, ctrl).preset_stretch(), kind=Kind.PRESET,
             ),
-        ))
+        ]
+        if self.supports_massage:
+            buttons.extend(
+                catalog_button(
+                    f"jd_jingzao_{key}", label,
+                    lambda ctrl, word=word: cast(JingzaoController, ctrl)._press_plus_massage(word),
+                    kind=Kind.MASSAGE,
+                )
+                for key, label, word in JD_JINGZAO_PLUS_MASSAGE
+            )
+        return unique_buttons(buttons)
+
+    async def _press_plus_massage(self, word: int) -> None:
+        if not self.supports_massage:
+            raise self.not_supported("massage")
+        link, subscription = self._ready_link()
+        await self._send(
+            link, subscription, self._build_command(word), self._coordinator.cancel_command,
+        )
 
     async def preset_stretch(self) -> None:
         await self._write_single_shot(self._build_command(JD_JINGZAO_STRETCH))
