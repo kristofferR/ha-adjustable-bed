@@ -83,6 +83,10 @@ MASSAGE_TIMER_MINUTES: Final = StateKey[int | str | None]("massage_timer")
 HEAT_LEVEL: Final = StateKey[str | None]("heat_level")
 MASSAGE_ACTIVE: Final = StateKey[bool]("massage_active")
 
+# Reported alarm settings. An empty tuple is a one-shot alarm.
+ALARM_WEEKDAYS: Final = StateKey[tuple[str, ...] | None]("alarm_weekdays")
+ALARM_WAKE_ACTION: Final = StateKey[str | None]("alarm_wake_action")
+
 
 def massage_intensity(zone: str) -> StateKey[int | None]:
     """Intensity of one massage zone: ``all``, ``head``, ``foot``, ``right`` or ``wave``."""

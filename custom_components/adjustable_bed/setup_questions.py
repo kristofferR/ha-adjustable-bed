@@ -131,6 +131,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
+    BED_TYPE_MORPHEUS,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
@@ -256,6 +257,7 @@ from .const import (
     CONF_MALOUF_LAYOUT,
     CONF_MALOUF_MEMORY_SLOTS,
     CONF_MATTRESS1ST_CONFIRMED_ADDRESS,
+    CONF_MORPHEUS_RECEIVER,
     CONF_MOTION_BED_MOVEMENT,
     CONF_MOTION_BED_PRESET,
     CONF_MOTION_BED_RESTORED,
@@ -3382,6 +3384,14 @@ def _tsi_rfp_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {CONF_TSI_RFP_RECEIVER: "tsi_rfp_confirmation_required"}
 
 
+def _morpheus_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.morpheus import receiver_confirmed
+
+    if receiver_confirmed(data.get(CONF_ADDRESS), data.get(CONF_MORPHEUS_RECEIVER)):
+        return {}
+    return {CONF_MORPHEUS_RECEIVER: "morpheus_confirmation_required"}
+
+
 def _comfortbase_a118_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     from .profiles.comfortbase_a118 import MODELS
 
@@ -4347,6 +4357,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         validate=_tsi_rfp_errors,
         imports=("profiles.tsi_rfp",),
+    ),
+    BED_TYPE_MORPHEUS: _asking(
+        BED_TYPE_MORPHEUS,
+        questions=(
+            Question(
+                CONF_MORPHEUS_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: "Yes, Morpheus Bed controls this receiver"},
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 300,
+        },
+        validate=_morpheus_errors,
+        imports=("profiles.morpheus",),
     ),
     BED_TYPE_COMFORTBASE: _asking(
         BED_TYPE_COMFORTBASE,

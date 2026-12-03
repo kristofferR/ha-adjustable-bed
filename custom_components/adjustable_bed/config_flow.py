@@ -245,6 +245,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
+    BED_TYPE_MORPHEUS,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTIONFLEX,
@@ -332,6 +333,7 @@ from .const import (
     CONF_LEGS_MAX_ANGLE,
     CONF_LIMOSS_REMOTE_THEME,
     CONF_MALOUF_APP_PROFILE,
+    CONF_MORPHEUS_RECEIVER,
     CONF_MOTOR_COUNT,
     CONF_MOTOR_PULSE_COUNT,
     CONF_MOTOR_PULSE_DELAY_MS,
@@ -1526,6 +1528,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_MATTRESS1ST,
         BED_TYPE_LATTOFLEX,
         BED_TYPE_TSI_RFP,
+        BED_TYPE_MORPHEUS,
         BED_TYPE_MOTECK_TBA5,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         # The app is its variant, chosen from the bed-type list.
@@ -2669,6 +2672,7 @@ class CapabilityReport:
     dr_oz_error: str | None = None
     moteck_tba5_error: str | None = None
     tsi_rfp_receiver_error: str | None = None
+    morpheus_receiver_valid: bool = False
     # Which path the probe expected to take, and which one it really took. They
     # can differ: Home Assistant re-ranks every scanner when it connects, so a
     # prediction is never a promise (issue #456).
@@ -3001,7 +3005,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME,
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
-            BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_TSI_RFP, *OKIN_LEGACY_REMOTE_BED_TYPES,
+            BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_TSI_RFP, BED_TYPE_MORPHEUS,
+            *OKIN_LEGACY_REMOTE_BED_TYPES,
             BED_TYPE_MOTECK_TBA5,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
@@ -3769,6 +3774,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_ADJUSTABLE_BED_A136: CONF_A136_RECEIVER,
             BED_TYPE_EMONS: CONF_EMONS_CONFIRMED_ADDRESS,
             BED_TYPE_HILDING_ANDERS: CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
+            BED_TYPE_MORPHEUS: CONF_MORPHEUS_RECEIVER,
         }.get(data.get(CONF_BED_TYPE))
         if confirmation_key is not None and (user_input is None or confirmation_key not in user_input):
             candidate.pop(confirmation_key, None)
@@ -7112,6 +7118,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             ):
                 return self.async_abort(reason="mattress1st_receiver")
         bed_type = data.get(CONF_BED_TYPE)
+        if bed_type == BED_TYPE_MORPHEUS:
+            operation = self._operation
+            result = operation.result if operation is not None else None
+            if (
+                data is not self._pending_entry
+                or operation is None
+                or operation.address != data.get(CONF_ADDRESS)
+                or result is None
+                or not result.succeeded
+                or not isinstance(result.payload, CapabilityReport)
+                or not result.payload.morpheus_receiver_valid
+            ):
+                return self.async_abort(reason="morpheus_receiver")
         if bed_type == BED_TYPE_HARLEQUIN and data is not self._pending_entry:
             self._operation = None
             return await self._finish_with_verify(data, title)
@@ -7339,7 +7358,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
-                BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
+                BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP, BED_TYPE_MORPHEUS,
                 BED_TYPE_MOTECK_TBA5,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
                 *QUALIFIED_KEESON_RECEIVERS,
@@ -7602,6 +7621,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP else {}
             ),
             **(
+                {"morpheus_confirmed_address": self._pending_entry.get(CONF_MORPHEUS_RECEIVER)}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MORPHEUS else {}
+            ),
+            **(
                 {"mattress1st_selection": self._pending_entry}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST else {}
             ),
@@ -7623,6 +7646,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         elif (
             not report.connected
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report.writable_count != 1)
+            or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MORPHEUS and not report.morpheus_receiver_valid)
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOTECK_TBA5 and report.writable_count != 1)
             or (
                 self._pending_entry.get(CONF_BED_TYPE) in OKIN_GATEWAY_APP_TYPES
@@ -7841,7 +7865,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_JD_JINGZAO:
             return await self._jd_jingzao_failure_reason(report)
-        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report is not None:
+        if (
+            self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_TSI_RFP, BED_TYPE_MORPHEUS)
+            and report is not None
+        ):
             return await self._format_capabilities(report)
         if (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_RIZE_AVIADA
@@ -7947,6 +7974,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         lattoflex_selection: Mapping[str, object] | None = None,
         emons_selection: Mapping[str, Any] | None = None,
         tsi_rfp_confirmed_address: object = None,
+        morpheus_confirmed_address: object = None,
         mattress1st_selection: Mapping[str, Any] | None = None,
     ) -> CapabilityReport:
         """Connect once and report device information and Octo PIN acceptance.
@@ -8003,6 +8031,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_mattress1st = bed_type == BED_TYPE_MATTRESS1ST
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
         is_tsi_rfp = bed_type == BED_TYPE_TSI_RFP
+        is_morpheus = bed_type == BED_TYPE_MORPHEUS
         is_moteck_tba5 = bed_type == BED_TYPE_MOTECK_TBA5
         is_okin_gateway = bed_type in OKIN_GATEWAY_APP_TYPES
         a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
@@ -8015,6 +8044,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_mattress1st
             or is_titan_10
             or is_tsi_rfp
+            or is_morpheus
             or receiver is not None
             or is_moteck_tba5
             or is_okin_gateway
@@ -8039,6 +8069,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             if not receiver_confirmed(address, tsi_rfp_confirmed_address):
                 report.tsi_rfp_receiver_error = "tsi_rfp_receiver"
+                return report
+        if is_morpheus:
+            await async_import_modules(self.hass, "beds.morpheus")
+            from .profiles.morpheus import receiver_confirmed as morpheus_receiver_confirmed
+
+            if not morpheus_receiver_confirmed(address, morpheus_confirmed_address):
+                report.error = str(BedNotConnectedError("morpheus_receiver"))
                 return report
         if is_jingzao:
             await async_import_modules(self.hass, "beds.keeson.jd_jingzao")
@@ -8302,7 +8339,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *_OKIN_5A_RECEIVER_KEYS,
                                 *OKIN_LEGACY_REMOTE_BED_TYPES,
                                 *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
-                                *OKIN_GATEWAY_APP_TYPES, BED_TYPE_TSI_RFP, BED_TYPE_VINDO,
+                                *OKIN_GATEWAY_APP_TYPES, BED_TYPE_TSI_RFP, BED_TYPE_MORPHEUS, BED_TYPE_VINDO,
                             ),
                             **probe_options,
                         )
@@ -8392,7 +8429,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError("tsi_rfp_receiver")
                     if (require_fresh_gatt or bed_type in (
                         BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
-                        BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
+                        BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP, BED_TYPE_MORPHEUS,
                     )) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
                             client, report.actual_path or (evidence.path if actual_source is None else None)
@@ -8535,6 +8572,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         from .beds.tsi_rfp import qualify_receiver
 
                         qualify_receiver(client, address)
+                        report.writable_count = 1
+                        return report
+                    if is_morpheus:
+                        from .beds.morpheus import qualify_receiver as qualify_morpheus_receiver
+
+                        _, notify = qualify_morpheus_receiver(client, address, morpheus_confirmed_address)
+                        async with asyncio.timeout(_PROBE_TIMEOUT_SECONDS):
+                            await client.start_notify(notify, lambda _char, _data: None)
+                            await client.stop_notify(notify)
+                        report.connected = bool(client.is_connected)
+                        report.morpheus_receiver_valid = report.connected
                         report.writable_count = 1
                         return report
                     if is_lattoflex:
@@ -9103,6 +9151,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.connected = False
                 if isinstance(err, BedNotConnectedError):
                     report.tsi_rfp_receiver_error = err.translation_key
+            if is_morpheus:
+                report.connected = False
+                report.morpheus_receiver_valid = False
             if is_mattress1st:
                 report.mattress1st_receiver_valid = False
             if is_a136 or is_lattoflex or iflex_receiver or is_mattress1st or migration_check is not None or bed_type in (
@@ -9215,6 +9266,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await line("check_easy_rest_receiver")
         if report.emons_receiver_problem is not None:
             return f"❌ {report.emons_receiver_problem}"
+        if (
+            self._pending_entry is not None
+            and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MORPHEUS
+            and report.freshness is FreshnessStatus.FRESH
+            and report.error
+            and not report.morpheus_receiver_valid
+        ):
+            return f"❌ {report.error}"
         if report.freshness is FreshnessStatus.DEVICE_UNRESOLVED:
             # The bed answered a scan, so "wake it up" would be wrong advice.
             return await line("check_unresolved")
@@ -9626,6 +9685,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
             or mlily_classic_unverified
             or tsi_rfp_unverified
+            or (bed_type == BED_TYPE_MORPHEUS and not report.morpheus_receiver_valid)
             or (bed_type == BED_TYPE_MOTECK_TBA5 and (result is None or not result.succeeded))
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS

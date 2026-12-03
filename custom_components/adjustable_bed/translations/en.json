@@ -593,6 +593,7 @@
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
+          "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
@@ -682,6 +683,7 @@
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
+          "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
@@ -1108,6 +1110,7 @@
       "a136_receiver": "Home Assistant could not verify the selected Adjustable bed 8.0 receiver.",
       "hilding_anders_receiver": "Home Assistant could not verify the selected HILDING ANDERS receiver.",
       "mattress1st_receiver": "Home Assistant could not verify the selected Mattress1st receiver.",
+      "morpheus_receiver": "Home Assistant could not verify the selected Morpheus Bed receiver.",
       "rize_aviada_receiver": "Home Assistant could not verify the selected Rize Aviada receiver.",
       "rize_contempo_iii_receiver": "Home Assistant could not verify the selected Rize Contempo III receiver.",
       "m_firm_900_receiver": "Home Assistant could not verify the selected M-Firm 900 receiver.",
@@ -1164,6 +1167,7 @@
       "jd_jingzao_choose_layout": "Choose the Normal or Plus Bluetooth layout shown in the app.",
       "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
       "tsi_rfp_confirmation_required": "Confirm the exact Bluetooth receiver controlled by TSI RFP 1.0.3.",
+      "morpheus_confirmation_required": "Confirm the Bluetooth address that your Morpheus Bed app controls.",
       "soflier_receiver_confirmation_required": "Confirm that Soflier controls the selected Bluetooth address.",
       "mattress1st_address_confirmation": "Enter the selected Bluetooth address to confirm that Mattress1st Remote controls this bed.",
       "titan_enso_address_confirmation": "Enter the selected Bluetooth address to confirm that Titan by Enso controls this bed.",
@@ -1375,6 +1379,7 @@
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
+          "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
@@ -1506,6 +1511,7 @@
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
+          "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm this receiver in Reconfigure.",
           "product_type": "The product, model or layout the app shows for this bed.",
@@ -1584,6 +1590,7 @@
           "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
+          "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
@@ -1801,6 +1808,7 @@
           "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
+          "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
@@ -2133,6 +2141,7 @@
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
       "ergo_wellness_bed_id": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name.",
       "tsi_rfp_confirmation_required": "Confirm the exact Bluetooth receiver controlled by TSI RFP 1.0.3.",
+      "morpheus_confirmation_required": "Confirm the Bluetooth address that your Morpheus Bed app controls.",
       "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
       "invalid_angle": "Enter an angle greater than 0 and up to 180 degrees.",
       "octo_tv_lift_pairing_unsupported": "A one-motor Octo TV or bed lift cannot have Left and Right controls. Keep it as a single bed.",
@@ -2245,6 +2254,10 @@
       },
       "falcon_refresh_alarm": {"name": "Refresh alarm"},
       "tsi_rfp_status_refresh": {"name": "Refresh receiver status"},
+      "morpheus_refresh_alarm": {"name": "Refresh alarm"},
+      "morpheus_refresh_massage": {"name": "Refresh massage"},
+      "morpheus_release": {"name": "Release held control"},
+      "morpheus_reset_memory": {"name": "Reset saved positions"},
       "release_held_control": {"name": "Release held control"},
       "tss_refresh": {"name": "Refresh bed features"},
       "softide_section_a_up": {"name": "A section up"},
@@ -7661,6 +7674,8 @@
       }
     },
     "binary_sensor": {
+      "morpheus_massage_active": {"name": "Massage active"},
+      "morpheus_alarm_enabled": {"name": "Alarm enabled"},
       "movita_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
@@ -14089,6 +14104,10 @@
     "ergo_wellness_name_mismatch": {
       "message": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID."
     },
+    "morpheus_receiver": {"message": "Choose the address controlled by the Morpheus Bed app in Reconfigure."},
+    "morpheus_gatt": {"message": "The selected Morpheus Bed receiver needs one Bluetooth control channel with write without response and one status channel with notify or indicate."},
+    "morpheus_alarm_unavailable": {"message": "The bed did not report valid alarm settings to preserve. Open the Morpheus Bed app to check the alarm."},
+    "morpheus_preset_hold": {"message": "Use the confirmed Save position action for a long press. Shorten the preset hold to recall it."},
     "tsi_rfp_receiver": {
       "message": "Confirm the Bluetooth address that TSI RFP 1.0.3 controls in Reconfigure."
     },

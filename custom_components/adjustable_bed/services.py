@@ -45,6 +45,7 @@ from homeassistant.util import dt as dt_util
 
 from .alarm import (
     ALARM_SOUNDS,
+    ALARM_WRITE_ADMISSION,
     MASSAGE_ZONES,
     MATTRESS_SIDES,
     WAKE_ACTIONS,
@@ -2882,11 +2883,15 @@ async def handle_set_alarm(call: ServiceCall) -> None:
 
 @dataclass(frozen=True, slots=True)
 class _CheckedSession:
-    """The connection a side's alarm was checked on."""
+    """The checked alarm request and its receiver session."""
 
     controller: BedController
     generation: object
-    alarm_identity: tuple[int, int] | None = None
+    request: AlarmRequest
+
+
+class _AlarmWriteStopped(Exception):
+    """A selected bed received STOP before the setting was submitted."""
 
 
 def _connection_generation(child: BedChild) -> object:
@@ -2960,12 +2965,19 @@ async def _write_checked_alarms(
             sessions[id(child)] = _CheckedSession(
                 controller,
                 _connection_generation(child),
-                identity,
+                dataclasses.replace(request, record_identity=identity),
             )
 
         # One side at a time, and a read never preempts movement: a failed
         # check is not a reason to stop anything.
         await _execute_alarm_step(parent, side, step(check_live), plan, cancel_running=False)
+
+    def require_record(child: BedChild, session: _CheckedSession) -> None:
+        identity = session.request.record_identity
+        if identity is not None:
+            with controller_side_scope(child):
+                if session.controller.alarm_record_identity(session.request) != identity:
+                    raise _bed_changed()
 
     def unchanged(skip: Collection[int]) -> bool:
         """Verify every selected side; False when a STOP reached one.
@@ -2980,12 +2992,13 @@ async def _write_checked_alarms(
                 session = sessions.get(id(child))
                 if session is None or id(child) in skip:
                     continue
-                if _connection_generation(child) == session.generation and (
-                    child.is_connected
-                    or ready_disconnected_transport(child)
-                    # A sequential pair releases each side after its check, by plan.
-                    or (sequential and child.last_disconnect_reason == "sequential_switch")
-                ):
+                if _connection_generation(child) != session.generation:
+                    raise _bed_changed()
+                if child.is_connected or ready_disconnected_transport(child):
+                    require_record(child, session)
+                    continue
+                # A sequential pair releases each side after its check.
+                if sequential and child.last_disconnect_reason == "sequential_switch":
                     continue
                 raise _bed_changed()
         return not selection.stopped()
@@ -3028,20 +3041,35 @@ async def _write_checked_alarms(
         async def configure(controller: BedController, _capability: AlarmCapability) -> None:
             nonlocal stopped
             child = require_write_session(parent, group, controller)
+            skip = {*written, id(child)}
             # Verify the whole selection again once this side owns its link.
-            if stopped or not unchanged({*written, id(child)}):
+            if stopped or not unchanged(skip):
                 stopped = True
                 return
             # Check the request again on the controller that actually writes.
             request = _check_alarm(child.name, controller, alarm, given)
-            if (session := sessions.get(id(child))) is not None and session.alarm_identity is not None:
-                request = dataclasses.replace(request, record_identity=session.alarm_identity)
+            # The writing controller verifies its own stamp when applying it.
+            if (
+                (session := sessions.get(id(child))) is not None
+                and (identity := session.request.record_identity) is not None
+            ):
+                request = dataclasses.replace(request, record_identity=identity)
             if _capability.live_slots and request.mattress_side is None and request.record_identity is None:
                 raise _bed_changed()
             if id(child) in sequential_langjue:
                 # This is the sole target. Read and write within one link cycle.
                 await controller.check_alarm(request)
-            await controller.configure_alarm(request)
+
+            def admit_first_setting() -> None:
+                if not unchanged(skip):
+                    raise _AlarmWriteStopped
+
+            try:
+                with ALARM_WRITE_ADMISSION.set(admit_first_setting):
+                    await controller.configure_alarm(request)
+            except _AlarmWriteStopped:
+                stopped = True
+                return
             written.add(id(child))
 
         return step(configure)

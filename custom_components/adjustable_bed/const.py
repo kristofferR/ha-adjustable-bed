@@ -484,6 +484,8 @@ BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
 CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
+BED_TYPE_MORPHEUS: Final = "morpheus"
+CONF_MORPHEUS_RECEIVER: Final = "morpheus_receiver"
 BED_TYPE_JALON_BED: Final = "jalon_bed"
 BED_TYPE_ORTHO_FALCON: Final = "ortho_falcon"
 BED_TYPE_ORTHO_FALCON_102: Final = "ortho_falcon_102"
@@ -1005,6 +1007,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
     BED_TYPE_TSI_RFP,
+    BED_TYPE_MORPHEUS,
     BED_TYPE_ASKONA,
     BED_TYPE_ENSO,
     BED_TYPE_TITAN_ENSO,
@@ -3395,6 +3398,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_BETTERLIVING2: (10, 100),  # The chosen layout owns the actual refresh cadence.
     BED_TYPE_RESIDENT: (4, 300),  # Resident 300 ms refresh; four pulses bound an HA tap.
     BED_TYPE_SLEEPTIME: (4, 300),
+    BED_TYPE_MORPHEUS: (1, 300),
     BED_TYPE_CALMA: (4, 100),
     BED_TYPE_DANDY_HOME: (1, 300),
     BED_TYPE_EASY_REST: (2, 100),

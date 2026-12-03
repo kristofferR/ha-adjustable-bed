@@ -8,8 +8,8 @@ may instead carry action words, including a separate preset STOP. Profiles use
 profile data, never inferred from a key.
 
 The 96-bit (CST) routes carry two independently routed 32-bit fields and 32
-zero bits. The 40-bit routes carry a 32-bit key word followed by one selector byte, which
-picks a CB24 bed side (``AA``/``BB``) and is ``00`` everywhere else. Several of
+zero bits. The 40-bit routes carry a 32-bit key word followed by one
+profile-specific selector byte. Several of
 them also send 64-bit ``08 02`` frames for a few lights and massage keys,
 two-byte ``00 <code>`` requests, ``04 E0`` setting frames, ``03 F0`` position
 targets, a ``07 04`` clock and ``07 05`` or ``08 05`` alarm frames. What a
@@ -305,6 +305,26 @@ class SideRecordParser:
         if len(assembled) < 17 or assembled[:3] not in self.headers:
             return None
         return assembled[:3], assembled[3:10], assembled[10:17]
+
+
+def side_record_timer_bucket(value: int) -> int:
+    """Convert the binary timer to a display bucket for two-record status."""
+    return (value - 1) // 600 + 1 if 1 <= value <= 1800 else 0
+
+
+def side_record_fields_match(first: bytes, second: bytes, *, massage: bool) -> bool:
+    """Compare side record fields after the caller checks the record IDs."""
+    if len(first) != 7 or len(second) != 7:
+        return False
+    if not massage:
+        return first[1:] == second[1:]
+    # The low timer byte is compared by bucket. The high byte stays exact.
+    return (
+        first[1] == second[1]
+        and first[3:] == second[3:]
+        and side_record_timer_bucket(int.from_bytes(first[1:3], "big"))
+        == side_record_timer_bucket(int.from_bytes(second[1:3], "big"))
+    )
 
 
 def schedule_step(slot: int, step: int, delay_ticks: int, command: int, duration: int) -> bytes:
