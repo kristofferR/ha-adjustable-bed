@@ -469,6 +469,8 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
 
     def _accept(self, frame: bytes) -> None:
         values = decode(frame)
+        if not values:
+            return
         self.observations.update(values)
         self.features.update(key for key in ("clock", "light") if values.get(key) is True)
         if "id" in values:

@@ -2,18 +2,13 @@
 
 from custom_components.adjustable_bed.beds.ai_bed.controller import FIXED, FIXED_LABELS
 from custom_components.adjustable_bed.codec import ai_bed as codec
-from custom_components.adjustable_bed.profiles.ai_bed import (
-    MPE_V2_MODEL_PROFILES,
-    MPE_V2_PROFILES,
-    PROFILES,
-)
-from custom_components.adjustable_bed.profiles.mpe_v2 import MODEL_SELECTORS
+from custom_components.adjustable_bed.profiles.ai_bed import PROFILES, Profile
+from custom_components.adjustable_bed.profiles.mpe_v2 import MODEL_PROFILES, MODEL_SELECTORS
 
 from ._common import Block, _block, _hex, _table
 
 
-def route_commands(route: str) -> list[str]:
-    profile = (PROFILES | MPE_V2_PROFILES)[route]
+def route_commands(profile: Profile) -> list[str]:
     return _table(
         ("Action", "Frame", "Gesture"),
         (
@@ -30,7 +25,7 @@ def route_commands(route: str) -> list[str]:
 def primary() -> str:
     return _block(
         [
-            *route_commands("305"),
+            *route_commands(PROFILES["305"]),
             "",
             *_table(
                 ("Action", "Frame"),
@@ -56,7 +51,7 @@ def routes() -> str:
     )
 
 
-def v2_models() -> str:
+def mpe_models() -> str:
     return _block(
         _table(
             ("Model", "Bluetooth name contains", "Refresh ms"),
@@ -64,7 +59,7 @@ def v2_models() -> str:
                 (
                     model,
                     ", ".join(f"`{name}`" for name in MODEL_SELECTORS[model]),
-                    str(MPE_V2_MODEL_PROFILES[model].refresh_ms),
+                    str(MODEL_PROFILES[model].refresh_ms),
                 )
                 for model in sorted(MODEL_SELECTORS)
             ),
@@ -75,9 +70,10 @@ def v2_models() -> str:
 BLOCKS: list[Block] = [
     ("docs/beds/ai_bed.md", "ai-bed-routes", routes),
     ("docs/beds/ai_bed.md", "ai-bed-primary", primary),
-    ("docs/beds/ai_bed.md", "mpe-v2-models", v2_models),
-    ("docs/beds/ai_bed.md", "mpe-v2-controls", lambda: _block(route_commands("mpe_v2_202"))),
-    ("docs/beds/limoss.md", "ai-bed-limos", lambda: _block(route_commands("limos"))),
-    ("docs/beds/richmat.md", "ai-bed-hj001", lambda: _block(route_commands("hj001"))),
-    ("docs/beds/richmat.md", "ai-bed-qrrm", lambda: _block(route_commands("qrrm"))),
+    ("docs/beds/ai_bed.md", "mpe-models", mpe_models),
+    ("docs/beds/ai_bed.md", "mpe-v2-controls", lambda: _block(route_commands(MODEL_PROFILES["202"]))),
+    ("docs/beds/ai_bed.md", "mpe-limos-controls", lambda: _block(route_commands(MODEL_PROFILES["limos"]))),
+    ("docs/beds/limoss.md", "ai-bed-limos", lambda: _block(route_commands(PROFILES["limos"]))),
+    ("docs/beds/richmat.md", "ai-bed-hj001", lambda: _block(route_commands(PROFILES["hj001"]))),
+    ("docs/beds/richmat.md", "ai-bed-qrrm", lambda: _block(route_commands(PROFILES["qrrm"]))),
 ]

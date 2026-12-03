@@ -217,7 +217,7 @@ def _okin_5a_commands(group: str) -> str:
     profiles = okin_5a_profiles.PROFILES
     missing = set(get_args(okin_5a_profiles.Action)) - {
         action for actions in _OKIN_5A_GROUPS.values() for action in actions
-    } - set(IFIT.frames) - set(rize.RIZE_CONTEMPO_III.frames) - set(M_FIRM_900.frames) - set(POWER_BOB_ULTRA.frames)
+    } - set(IFIT.frames) - set(rize.RIZE_CONTEMPO_III.frames) - set(M_FIRM_900.frames) - set(POWER_BOB_ULTRA.frames) - set(aviada.RIZE_AVIADA.frames)
     if missing:
         raise ValueError(f"Okin 5A actions without a command table: {sorted(missing)}")
     return _block(

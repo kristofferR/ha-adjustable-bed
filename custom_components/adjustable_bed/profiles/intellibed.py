@@ -7,13 +7,14 @@ four-byte HHC voice timer is deliberately outside the exposed binary actions.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal
 
 from ..codec import keeson, motomotion
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
 CHOICES: Final = {"old": "Old / white remote", "hhc": "HHC / silver remote"}
+COLOR_OFFSETS_MS: Final = (300, 400, 500, 600)
 
 
 def uuid(short: str) -> str:
@@ -30,6 +31,18 @@ class Action:
 
 
 @dataclass(frozen=True, slots=True)
+class Color:
+    label: str
+    components: tuple[int, int, int]
+
+    def frames(self) -> tuple[bytes, ...]:
+        return tuple(
+            motomotion.binary_command(command, value)
+            for command, value in zip((0x80E8, 0x80E9, 0x80EA), self.components, strict=True)
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Profile:
     key: Literal["old", "hhc"]
     write_service: str
@@ -40,6 +53,7 @@ class Profile:
     execution: ExecutionCapabilities = NO_EXECUTION_CAPABILITIES
     # The screen dispatches only FFE4, even when HHC subscribes to FFE1.
     ui_notify_uuid: str = uuid("ffe4")
+    colors: Mapping[str, Color] = field(default_factory=dict)
 
     def encode(self, action: Action) -> bytes:
         if self.key == "old":
@@ -86,6 +100,12 @@ PROFILES: Final[dict[str, Profile]] = {
             "feet_high": Action("Feet massage high", 0x827A, 120, 100, False),
             "light_on": Action("White light on", 0x80F1, 0, 100, True),
             "light_off": Action("White light off", 0x80F2, 0, 100, True),
+        },
+        colors={
+            "blue": Color("Blue", (0x02, 0x52, 0x77)),
+            "green": Color("Green", (0x00, 0x40, 0x00)),
+            "light_blue": Color("Light blue", (0x02, 0x78, 0x32)),
+            "purple": Color("Purple", (0x50, 0x02, 0x77)),
         },
     ),
 }

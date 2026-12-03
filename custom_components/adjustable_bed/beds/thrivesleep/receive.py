@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
 
 from ...codec import richmat as codec
 from ...profiles.thrivesleep import RESIDUAL_EXPIRY_S
@@ -42,48 +41,37 @@ def decode(b: bytes) -> dict[str, object]:
     if b[3:5] == b"\x06\x01" and len(b) > 8:
         return {"antiSnore": b[7] == 1}
     if b[3:5] == b"\x06\x03":
-        return {"sleepAdvName": b[7:-1].decode("ascii", errors="replace")}
+        # The app uses each byte as a character code point.
+        return {"sleepAdvName": b[7:-1].decode("latin-1")}
     if b[3:5] == b"\x0e\x01" and len(b) > 8:
         return {"fanGear": b[7]}
     return {}
 
 
-@dataclass
-class Receiver:
-    pending: bytearray = field(default_factory=bytearray)
-    expiry: asyncio.TimerHandle | None = None
+class Receiver(codec.NextHeaderBuffer):
+    """Assemble bed records from the current physical subscription."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.expiry: asyncio.TimerHandle | None = None
 
     def close(self) -> None:
         if self.expiry is not None:
             self.expiry.cancel()
             self.expiry = None
-        self.pending.clear()
+        self.expire()
 
-    def feed(self, chunk: bytes) -> list[bytes]:
+    def feed(self, data: bytes) -> list[bytes]:
+        loop = asyncio.get_running_loop()
         if self.expiry is not None:
-            if self.expiry.when() <= asyncio.get_running_loop().time():
-                self.pending.clear()
+            if self.expiry.when() <= loop.time():
+                self.expire()
             self.expiry.cancel()
-        self.pending.extend(chunk)
-        if len(self.pending) > 4096:
+            self.expiry = None
+        if len(self.pending) + len(data) > 4096:
             self.close()
             return []
-        result = []
-        while self.pending:
-            if self.pending[0] != 0x6E:
-                del self.pending[0]
-                continue
-            if len(self.pending) < 3:
-                break
-            size = self.pending[2] if self.pending[1] == 0x20 else 5
-            if size < 5:
-                del self.pending[0]
-                continue
-            if len(self.pending) < size:
-                break
-            frame = bytes(self.pending[:size])
-            del self.pending[:size]
-            if codec.is_valid(frame):
-                result.append(frame)
-        self.expiry = asyncio.get_running_loop().call_later(RESIDUAL_EXPIRY_S, self.pending.clear)
-        return result
+        records = super().feed(data)
+        if self.pending:
+            self.expiry = loop.call_later(RESIDUAL_EXPIRY_S, self.close)
+        return records
