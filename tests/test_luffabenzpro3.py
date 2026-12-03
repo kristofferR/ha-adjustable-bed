@@ -416,6 +416,25 @@ async def test_alarm_resamples_live_clock_without_moving_the_one_shot_day(runtim
     assert now.call_count == 2
 
 
+async def test_shared_save_preset_requires_confirmation(runtime, hass):
+    target, client = runtime
+    _gatt(client)
+    assert await target.async_connect()
+    device_id = register_bed_device(hass, target, ADDRESS)
+    await async_register_services(hass)
+    data = {"device_id": device_id, "preset": 1}
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call(const.DOMAIN, "save_preset", data, blocking=True)
+    assert raised.value.translation_key == "button_confirmation_required"
+    client.write_gatt_char.assert_not_awaited()
+
+    await hass.services.async_call(
+        const.DOMAIN, "save_preset", {**data, "confirmed": True}, blocking=True,
+    )
+    assert written(client) == [FRAMES["save-a"], FRAMES["save-a"]]
+
+
 async def test_shared_alarm_action_validates_options_and_sends_the_two_frames(runtime, hass, monkeypatch):
     target, client = runtime
     _gatt(client)

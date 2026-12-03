@@ -199,6 +199,10 @@ class Luffabenzpro3Controller(QualifiedKeesonController):
         except _HoldEnded:
             return
 
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return True
+
     async def program_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
         await self._save(app.SAVE_MEMORY[memory_num])
