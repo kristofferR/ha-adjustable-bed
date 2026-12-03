@@ -408,6 +408,10 @@ class MotoSleepController(BedController):
         return 255
 
     @property
+    def light_color_carries_level(self) -> bool:
+        return self.supports_light_level_control
+
+    @property
     def exposes_light_toggle_beside_light(self) -> bool:
         # Power Bob shows its remote light button beside the Settings RGB page.
         return self.profile.transport is MotoSleepTransport.POWER_BOB_ASCII

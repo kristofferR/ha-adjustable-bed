@@ -593,18 +593,23 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         # Turning on from off resends the known brightness: the bed may not keep
         # its level across a power-on, or may have lost it across an HA restart.
         requested_brightness = kwargs.get(ATTR_BRIGHTNESS)
-        brightness = requested_brightness or (None if self._attr_is_on else self._attr_brightness)
+        carries_level = ctrl.light_color_carries_level is True
+        brightness = requested_brightness or (
+            None if self._attr_is_on and not carries_level else self._attr_brightness
+        )
         level = (
             _brightness_to_level(brightness, self._light_level_max, min_level=ctrl.light_level_min)
             if self._light_level_max is not None and isinstance(brightness, int) and brightness > 0
             else None
         )
-        # A brightness-only change on a lit light needs no colour write.
+        # A brightness-only change on a lit light needs no colour write, unless
+        # the colour frame carries the level.
         brightness_only = (
             level is not None
             and requested_brightness is not None
             and requested_rgb is None
             and self._attr_is_on
+            and not carries_level
         )
         if not brightness_only:
             if ctrl.supports_explicit_light_on_control:

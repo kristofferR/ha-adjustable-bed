@@ -899,3 +899,33 @@ async def test_power_bob_alarm_matches_app_vectors(runtime) -> None:
         "power_bob_alarm_strength",
     ]
     assert MotoSleepController(co, device_name="HHC0000000CDEF").alarm_capability is None
+
+
+async def test_power_bob_restored_light_keeps_colour_and_brightness(runtime) -> None:
+    """After a restart, changing brightness keeps the restored colour, and vice versa."""
+    from homeassistant.core import State
+
+    from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedLight
+
+    hass, co = runtime
+    co._controller = MotoSleepController(co, device_name="HHC0000000CDEF")
+    light = AdjustableBedLight(co, LIGHT_DESCRIPTION)
+    light.hass = hass
+    light.async_write_ha_state = MagicMock()
+    restored = State("light.bed", "on", {"rgb_color": (255, 0, 0), "brightness": 128})
+    light.async_get_last_state = AsyncMock(return_value=restored)
+    await light.async_added_to_hass()
+    co.client.write_gatt_char.reset_mock()
+
+    with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep"):
+        await light.async_turn_on(brightness=64)
+        await light.async_turn_on(rgb_color=(0, 255, 0))
+
+    assert [w for w in bedgear.writes(co) if w != b"$z"] == [
+        ascii_command(315, 30),
+        ascii_command(316, 0),
+        ascii_command(317, 0),
+        ascii_command(315, 0),
+        ascii_command(316, 30),
+        ascii_command(317, 0),
+    ]

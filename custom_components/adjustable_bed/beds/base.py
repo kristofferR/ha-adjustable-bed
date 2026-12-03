@@ -1158,6 +1158,16 @@ class BedController(GattWriter):
         return True
 
     @property
+    def light_color_carries_level(self) -> bool:
+        """Brightness is part of the colour frame, so the light sends both together.
+
+        The light entity then sends its own colour and brightness with every
+        change, instead of a level alone that the controller would have to pair
+        with a colour it may not know, for example after a restart.
+        """
+        return False
+
+    @property
     def supports_explicit_light_on_control(self) -> bool:
         """Return True if bed has a dedicated light-on command.
 
