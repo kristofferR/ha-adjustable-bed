@@ -92,6 +92,7 @@ from .const import (
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FLEXX_LINK,
     BED_TYPE_FROLI_REMOTE,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
@@ -901,6 +902,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_GOODVIBE: "Good Vibe Sleep app",
     BED_TYPE_MLILY: "MLILY Control app",
     BED_TYPE_OKIMIKI: "Okimiki app",
+    BED_TYPE_FLEXX_LINK: "FLEXX LINK",
     "flexx_motion": "Flexx Motion",
     "awmotion": "AW MOTION (SilentNight / HighClare)",
     "dreamsense": "Dream Sense Bed",
@@ -1208,6 +1210,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ADJUSTABLE_BED_A136,
+        BED_TYPE_FLEXX_LINK,
         BED_TYPE_HASTENS,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,

@@ -87,10 +87,14 @@ class Receive:
             # arrive as several notifications; it is not a packed record array.
             if len(frame) < 13:
                 return
-            record = Alarm(*frame[6:12])
-            self.alarm_revision += 1
-            if self.alarms.get(record.number) != record:
-                self.alarms[record.number] = record
-                self.alarm_record_revisions[record.number] = self.alarm_revision
+            self._remember_alarm(Alarm(*frame[6:12]))
         elif domain == 0x0B and operation in (2, 3) and sub == 2 and len(frame) > 8:
             self.split = frame[7] != 2
+
+    def _remember_alarm(self, record: Alarm) -> bool:
+        self.alarm_revision += 1
+        if self.alarms.get(record.number) == record:
+            return False
+        self.alarms[record.number] = record
+        self.alarm_record_revisions[record.number] = self.alarm_revision
+        return True
