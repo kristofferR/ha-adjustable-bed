@@ -2242,6 +2242,9 @@
  "button:meisemobell_reset_settings": {
   "card_section": "utility"
  },
+ "button:memory_save_key": {
+  "card_section": "utility"
+ },
  "button:mid_body_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2686,6 +2689,9 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "pillow"
+ },
+ "button:pocket_light": {
+  "card_section": "utility"
  },
  "button:powersbedding_query_alarm": {
   "card_section": "utility"

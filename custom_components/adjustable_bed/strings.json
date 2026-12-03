@@ -2640,6 +2640,12 @@
       "program_memory_6": {
         "name": "Save to memory 6"
       },
+      "memory_save_key": {
+        "name": "Memory save key"
+      },
+      "pocket_light": {
+        "name": "Pocket light"
+      },
       "control_mode_press_and_hold": {
         "name": "Use press-and-hold controls"
       },
