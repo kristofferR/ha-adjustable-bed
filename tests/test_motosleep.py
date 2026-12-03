@@ -711,7 +711,7 @@ async def test_power_bob_motion_timer_cut_off_after_prefix_keeps_the_last_value(
 
 
 async def test_power_bob_light_power_follows_what_reached_the_channels(runtime) -> None:
-    """Quantized-dark channels show off; a cut-off turn-off leaves power unknown."""
+    """A dim turn-on stays lit; a cut-off turn-off leaves power unknown."""
     from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedLight
     from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 
@@ -724,10 +724,14 @@ async def test_power_bob_light_power_follows_what_reached_the_channels(runtime) 
     await light.async_added_to_hass()
 
     with patch("custom_components.adjustable_bed.beds.motosleep.asyncio.sleep"):
-        await co.async_execute_controller_command(
-            lambda ctrl: ctrl.set_light_color_with_level((255, 255, 255), 1)
-        )
-        assert co.controller_state[UNDER_BED_LIGHTS_ON] is False
+        await light.async_turn_on(rgb_color=(255, 128, 0), brightness=1)
+        assert [w for w in bedgear.writes(co) if w != b"$z"] == [
+            ascii_command(315, 1),
+            ascii_command(316, 0),
+            ascii_command(317, 0),
+        ]
+        assert co.controller_state[UNDER_BED_LIGHTS_ON] is True
+        assert light.is_on is True
 
         await light.async_turn_on(rgb_color=(255, 0, 0), brightness=255)
         assert light.is_on is True

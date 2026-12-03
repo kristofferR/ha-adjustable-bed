@@ -447,7 +447,7 @@ class MotoSleepController(BedController):
         if not self.supports_light_level_control:
             raise NotImplementedError("Light brightness is not present on this model")
         red, green, blue = (round(c * level / 255) for c in rgb_color)
-        await self._write_rgb((red, green, blue), rgb_color, LIGHT_LEVEL(level))
+        await self._write_rgb((red, green, blue), rgb_color if level else None, LIGHT_LEVEL(level))
 
     async def _write_rgb(
         self,
@@ -464,6 +464,9 @@ class MotoSleepController(BedController):
         if not self.profile.rgb_light:
             raise NotImplementedError("RGB light is not present on this model")
         levels = [int(c / 255 * 120) for c in rgb_color]
+        if shown is not None and any(shown) and not any(levels):
+            # A lit request below the first step keeps its brightest channels on.
+            levels = [1 if c == max(shown) else 0 for c in shown]
         on = any(levels)
         if on and shown is not None:
             updates = (UNDER_BED_LIGHTS_RGB(shown), *updates)
