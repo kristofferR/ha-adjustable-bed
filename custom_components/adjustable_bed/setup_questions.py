@@ -4462,7 +4462,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_MLILY_CLASSIC: _asking(
         BED_TYPE_MLILY_CLASSIC,
         questions=(
-            Question(CONF_PROTOCOL_VARIANT, MLILY_CLASSIC_FACEPLATES, lambda _data: REQUIRED),
+            Question(CONF_PROTOCOL_VARIANT, MLILY_CLASSIC_FACEPLATES, lambda _data: REQUIRED, searchable=True),
             Question(CONF_RICHMAT_CLASSIC_THIRD_SERVICE, default=False, advanced=True),
         ),
         validate=lambda data: (
@@ -4471,7 +4471,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         derive=lambda data: {
             CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: MLILY_CLASSIC_PROFILES[str(data[CONF_PROTOCOL_VARIANT])].massage_up is not None,
+            CONF_HAS_MASSAGE: MLILY_CLASSIC_PROFILES[str(data[CONF_PROTOCOL_VARIANT])].has_massage,
             CONF_DISABLE_ANGLE_SENSING: True,
         },
     ),
