@@ -1,0 +1,113 @@
+{
+  "entities": {
+    "button.dauphin_save_memory_1": {
+      "entity_id": "button.dauphin_save_memory_1",
+      "platform": "adjustable_bed",
+      "translation_key": "program_memory_1",
+      "device_id": "receiver"
+    },
+    "button.dauphin_save_memory_2": {
+      "entity_id": "button.dauphin_save_memory_2",
+      "platform": "adjustable_bed",
+      "translation_key": "program_memory_2",
+      "device_id": "receiver"
+    },
+    "button.dauphin_save_zero_gravity": {
+      "entity_id": "button.dauphin_save_zero_gravity",
+      "platform": "adjustable_bed",
+      "translation_key": "catalog_save",
+      "device_id": "receiver"
+    },
+    "button.dauphin_save_tv": {
+      "entity_id": "button.dauphin_save_tv",
+      "platform": "adjustable_bed",
+      "translation_key": "catalog_save",
+      "device_id": "receiver"
+    },
+    "button.dauphin_save_anti_snore": {
+      "entity_id": "button.dauphin_save_anti_snore",
+      "platform": "adjustable_bed",
+      "translation_key": "catalog_save",
+      "device_id": "receiver"
+    },
+    "button.dauphin_memory_1": {
+      "entity_id": "button.dauphin_memory_1",
+      "platform": "adjustable_bed",
+      "translation_key": "preset_memory_1",
+      "device_id": "receiver"
+    },
+    "button.dauphin_memory_2": {
+      "entity_id": "button.dauphin_memory_2",
+      "platform": "adjustable_bed",
+      "translation_key": "preset_memory_2",
+      "device_id": "receiver"
+    }
+  },
+  "states": {
+    "button.dauphin_save_memory_1": {
+      "entity_id": "button.dauphin_save_memory_1",
+      "state": "unknown",
+      "attributes": {
+        "card_section": "memory",
+        "card_role": "save",
+        "card_slot": 1,
+        "requires_confirmation": true
+      }
+    },
+    "button.dauphin_save_memory_2": {
+      "entity_id": "button.dauphin_save_memory_2",
+      "state": "unknown",
+      "attributes": {
+        "card_section": "memory",
+        "card_role": "save",
+        "card_slot": 2,
+        "requires_confirmation": true
+      }
+    },
+    "button.dauphin_save_zero_gravity": {
+      "entity_id": "button.dauphin_save_zero_gravity",
+      "state": "unknown",
+      "attributes": {
+        "card_section": "presets",
+        "card_role": "save",
+        "requires_confirmation": true
+      }
+    },
+    "button.dauphin_save_tv": {
+      "entity_id": "button.dauphin_save_tv",
+      "state": "unknown",
+      "attributes": {
+        "card_section": "presets",
+        "card_role": "save",
+        "requires_confirmation": true
+      }
+    },
+    "button.dauphin_save_anti_snore": {
+      "entity_id": "button.dauphin_save_anti_snore",
+      "state": "unknown",
+      "attributes": {
+        "card_section": "presets",
+        "card_role": "save",
+        "requires_confirmation": true
+      }
+    },
+    "button.dauphin_memory_1": {
+      "entity_id": "button.dauphin_memory_1",
+      "state": "unknown",
+      "attributes": {
+        "card_section": "memory",
+        "card_role": "recall",
+        "card_slot": 1
+      }
+    },
+    "button.dauphin_memory_2": {
+      "entity_id": "button.dauphin_memory_2",
+      "state": "unknown",
+      "attributes": {
+        "card_section": "memory",
+        "card_role": "recall",
+        "card_slot": 2
+      }
+    }
+  }
+}
