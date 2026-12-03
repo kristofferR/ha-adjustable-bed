@@ -2170,11 +2170,19 @@ flat, zero gravity, TV and anti-snore presets also accept a hold.
 | P1 | `E7 80 01 7E 0B 01 07 2D 3A 9F` | `E1 80 03 9B` |
 | P2 | `07 04 1A 0C 01 02 07 2D 3A` | `00 C0`, `00 D0` |
 
+| P2 alarm example | Frame |
+|---|---|
+| Set slot 1, Monday at 08:10, Memory 1 | `07 05 82 05 08 0A 00 01 01` |
+| Set slot 2, Saturday at 22:37, Memory 2 | `07 07 C0 06 16 25 00 01 01` |
+| Disable slot 1 | `07 05 00 00 00 00 00 00 00` |
+| Disable slot 2 | `07 07 00 00 00 00 00 00 00` |
+
 | Timing | Delay |
 |---|---|
 | Held position refresh | 300 ms |
 | STOP after release | +100 ms, +400 ms |
 | P2 alarm query gap | 300 ms |
+| P2 requery after an alarm write | 300 ms |
 <!-- /generated -->
 
 #### Timing
@@ -2199,11 +2207,35 @@ which keeps the session open briefly for replies.
 Enable the diagnostic **Refresh alarms** button to request alarm data. P1
 sends one query. P2 sends two queries at the interval in the table.
 Use [`sync_clock`](../SERVICES.md#sync_clock) to set the bed's clock to Home
-Assistant's local time. Alarm editing and memory programming are unavailable.
+Assistant's local time before scheduling alarms.
+
+On **P2 / SmartBed**, use [`set_alarm`](../SERVICES.md#set_alarm) to set or update
+slot 1 or 2. Supply a time, at least one weekday, `wake_action: memory_1` or
+`memory_2`, and `confirm_custom_position: true` to confirm the saved bed
+position. An enabled sibling slot cannot use the same time or saved position,
+even on different days. To turn a slot off, send `enabled: false` and its slot
+number. An already inactive slot requires no change.
+
+Target one physical receiver per alarm change. Its BlueZ device name or
+complete local name from the connected scanner must begin with `SmartBed`.
+The receiver must expose one unambiguous pair of the write and receive roles
+listed under Setup.
+
+Setting a schedule requires replies for both slots. Turning an alarm off
+and confirming a change require only the selected slot's reply. Replies
+carry no transaction ID. If replies from earlier queries could be confused
+with a new one, reconnect to the bed before changing that slot. An
+interruption after the write leaves the change unconfirmed. Use **Refresh
+alarms** to check the state before retrying.
+
+P1 alarm access is diagnostic. One-time alarms and memory programming are
+unavailable. Alarm execution and retention have yet to be verified on hardware.
 
 #### Evidence
 
-Based on Minamoto Bed 1.1.4 for Android.
+Based on the signed Minamoto Bed 1.1.4 Android app. The
+[alarm vectors](../../tests/fixtures/minamoto/alarm-vectors.json) pin the
+artifact and the audit used to verify the slot frames and reply layout.
 
 ### SIMMONS
 

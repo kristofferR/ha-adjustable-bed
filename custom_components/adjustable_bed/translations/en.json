@@ -14538,6 +14538,27 @@
     "minamoto_timed_movement": {
       "message": "Minamoto Bed does not support moving for a specified duration."
     },
+    "minamoto_alarm_receiver": {
+      "message": "Changing an alarm requires a P2 receiver with a Bluetooth name beginning with SmartBed."
+    },
+    "minamoto_alarm_gatt": {
+      "message": "Changing an alarm requires one matching SmartBed Bluetooth write and notification channel."
+    },
+    "minamoto_alarm_no_reply": {
+      "message": "The bed did not report the alarm slots needed for this change."
+    },
+    "minamoto_alarm_reconnect": {
+      "message": "A previous alarm query may still have a reply in flight. Reconnect to the bed before changing this alarm."
+    },
+    "minamoto_alarm_sibling_mode": {
+      "message": "The bed reports an unrecognized wake position for alarm slot {slot}."
+    },
+    "minamoto_alarm_duplicate": {
+      "message": "Alarm slot {slot} already uses this time or wake position. Give each active alarm its own time and wake position."
+    },
+    "minamoto_alarm_unconfirmed": {
+      "message": "The bed did not confirm the alarm change. Refresh the alarms to check the current state."
+    },
     "minamoto_gatt": {
       "message": "The Minamoto Bed receiver needs a Bluetooth characteristic for the selected write mode and a characteristic that can send notifications or indications."
     },

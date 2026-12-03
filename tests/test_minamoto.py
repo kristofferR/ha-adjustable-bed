@@ -121,7 +121,7 @@ async def test_memory_button_and_diagnostic_query(route, index, response, servic
         *queries,
     ]
     assert all(call.kwargs["response"] is response for call in write.await_args_list)
-    assert controller.alarm_capability is None
+    assert (controller.alarm_capability is not None) is (route == "p2")
     assert not controller.supports_memory_programming
 
 
@@ -147,7 +147,7 @@ async def test_clock_sync_uses_the_selected_route_and_local_time(route, when, ex
         response=route == "p1",
     )
     assert controller.supports_clock_sync
-    assert controller.alarm_capability is None
+    assert (controller.alarm_capability is not None) is (route == "p2")
 
 
 @pytest.mark.parametrize(

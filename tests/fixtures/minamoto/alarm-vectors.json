@@ -1,0 +1,36 @@
+{
+  "artifact": {
+    "package": "com.okin.minamotobed.release",
+    "version": "1.1.4 (40)",
+    "xapk_sha256": "729916710284bd3ca44cd12b4d2b17d81ce9cbecb96ae483b2c72935302e36ef",
+    "apk_v3_signer_sha256": "7869818f42b9983c4ad00bde49e8049bb53f3838040eb444305c226601753544",
+    "addendum_manifest_sha256": "b9faa7db284811d17505de429914d4e265c379c404af5c6f7e81960dfa72fb7f",
+    "audit_manifest_sha256": "288096986c5098bde2192dc76e96eba5bd7aeeb74ff44bfe55b9acf7ad683cf6",
+    "correction_manifest_sha256": "c3609d91595a9eb2210d3a1f5c56305553b6f2eee3b9698646da4d17748b4a81"
+  },
+  "provenance": "Set, disable and query literals from the independently decoded inclined builder and its audit cases. Replies are synthetic field-layout examples based on the sealed observer offsets.",
+  "slots": [
+    {
+      "slot": 1,
+      "time": "08:10:00",
+      "weekdays": ["monday"],
+      "wake_action": "memory_1",
+      "set": "07058205080a000101",
+      "disable": "070500000000000000",
+      "query": "00c0",
+      "active_reply": "a50c0eff8205080aff01",
+      "inactive_reply": "a50c0eff00000000ff00"
+    },
+    {
+      "slot": 2,
+      "time": "22:37:00",
+      "weekdays": ["saturday"],
+      "wake_action": "memory_2",
+      "set": "0707c0061625000101",
+      "disable": "070700000000000000",
+      "query": "00d0",
+      "active_reply": "a50d0effc0061625ff01",
+      "inactive_reply": "a50d0eff00000000ff00"
+    }
+  ]
+}

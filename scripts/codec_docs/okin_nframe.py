@@ -939,7 +939,7 @@ def render_shuda_controls() -> str:
 
 
 def render_minamoto() -> str:
-    """Render Minamoto's two explicit control and diagnostic routes."""
+    """Render Minamoto's two explicit control routes and P2 alarm records."""
     from datetime import datetime
 
     local_time = datetime(2026, 12, 1, 7, 45, 58)
@@ -959,9 +959,18 @@ def render_minamoto() -> str:
         )
         for route in minamoto.MEMORY_2
     ]
+    alarms = (
+        ("Set slot 1, Monday at 08:10, Memory 1", minamoto.AlarmReport(1, 8, 10, 0x82, 5, True)),
+        ("Set slot 2, Saturday at 22:37, Memory 2", minamoto.AlarmReport(2, 22, 37, 0xC0, 6, True)),
+        ("Disable slot 1", minamoto.AlarmReport(1, 0, 0, 0, 0, False)),
+        ("Disable slot 2", minamoto.AlarmReport(2, 0, 0, 0, 0, False)),
+    )
     return _block(
         _table(("Control", "P1", "P2"), controls),
         _table(("Route", "Clock example (2026-12-01 07:45:58 local)", "Alarm list query"), utility),
+        _table(("P2 alarm example", "Frame"), (
+            (label, _hex(minamoto.p2_alarm_frame(target))) for label, target in alarms
+        )),
         _table(
             ("Timing", "Delay"),
             (
@@ -970,6 +979,7 @@ def render_minamoto() -> str:
                     f"+{offset * 1000:g} ms" for offset in minamoto.RELEASE_OFFSETS
                 )),
                 ("P2 alarm query gap", f"{minamoto.QUERY_GAP * 1000:g} ms"),
+                ("P2 requery after an alarm write", f"{minamoto.ALARM_REQUERY_DELAY * 1000:g} ms"),
             ),
         ),
     )

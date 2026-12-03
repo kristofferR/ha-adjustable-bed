@@ -82,6 +82,7 @@ from .const import (
     BED_TYPE_LANGJUE,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
+    BED_TYPE_MINAMOTO,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_SERTA_MP_REMOTE,
@@ -2820,6 +2821,12 @@ async def handle_set_alarm(call: ServiceCall) -> None:
         return
 
     selection = _Selection.capture(targets, primary_feature="alarm")
+    alarm_targets = [child for group in selection.children for child in group]
+    if any(child.bed_type == BED_TYPE_MINAMOTO for child in alarm_targets) and len(
+        {_plan_key(child) for child in alarm_targets}
+    ) > 1:
+        # Minamoto checks the sibling slot and receiver on the link that writes.
+        raise invalid("single_command_target_required")
     # A118 uses intensity alone. Even an explicit false would conflict with an
     # intensity supplied to this call. Reject it before preparing any target.
     if ATTR_MASSAGE in call.data:
