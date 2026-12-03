@@ -752,6 +752,11 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         return _NONE
     resolved = resolve_explicit_bed_type(bed_type, protocol_variant)
     traits = _BED_TRAITS.get(resolved, _NONE)
+    if resolved == BED_TYPE_RICHMAT_APP:
+        from .profiles.richmat import GARVEE_VARIANT
+
+        if protocol_variant == GARVEE_VARIANT:
+            return _NO_ANGLES_SCOPED
     if resolved == "ar_connect" and protocol_variant == "headboard":
         return replace(traits, single_command_target=False)
     if resolved == BED_TYPE_LINAK and protocol_variant in {"carpe_diem", "tempur_relax"}:

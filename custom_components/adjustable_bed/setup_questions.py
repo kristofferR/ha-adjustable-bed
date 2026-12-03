@@ -408,7 +408,13 @@ from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
 from .profiles.restonic import AXES as RESTONIC_AXES
 from .profiles.restonic import BRANCH_CHOICES as RESTONIC_BRANCHES
 from .profiles.restonic import LAYOUT_CHOICES as RESTONIC_LAYOUTS
-from .profiles.richmat import ATLAS_LIFT, BEDTECH_APP_PROFILES, BEDTECH_VARIANTS
+from .profiles.richmat import (
+    ATLAS_LIFT,
+    BEDTECH_APP_PROFILES,
+    BEDTECH_VARIANTS,
+    GARVEE_LABEL,
+    GARVEE_VARIANT,
+)
 from .profiles.saatva import CHOICES as SAATVA_CHOICES
 from .profiles.saatva import LAYOUTS as SAATVA_LAYOUTS
 from .profiles.smart_base import BEDTECH as BEDTECH_A8RM
@@ -4600,7 +4606,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_RICHMAT_APP: _asking(
         BED_TYPE_RICHMAT_APP,
-        questions=(Question(CONF_PROTOCOL_VARIANT, RICHMAT_APP_PRODUCTS, searchable=True),),
+        questions=(Question(
+            CONF_PROTOCOL_VARIANT, {GARVEE_VARIANT: GARVEE_LABEL, **RICHMAT_APP_PRODUCTS},
+            searchable=True,
+        ),),
     ),
     BED_TYPE_HJBED: _asking(
         BED_TYPE_HJBED,

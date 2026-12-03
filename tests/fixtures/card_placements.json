@@ -6436,6 +6436,9 @@
  "sensor:galaxy_status": {
   "card_section": "hidden"
  },
+ "sensor:garvee_alarms": {
+  "card_section": "hidden"
+ },
  "sensor:ghostbed_alarms": {
   "card_section": "utility"
  },

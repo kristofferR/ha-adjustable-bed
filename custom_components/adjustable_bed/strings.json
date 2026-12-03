@@ -6774,6 +6774,12 @@
       "richmat_app_status": {
         "name": "Status"
       },
+      "garvee_alarms": {
+        "name": "Reported alarms",
+        "state_attributes": {
+          "alarms": {"name": "Alarms"}
+        }
+      },
       "richmat_app_sleep_status": {
         "name": "Sleep session status"
       },
@@ -14742,6 +14748,18 @@
     },
     "moodbase_name_mismatch": {
       "message": "Use the exact Bluetooth name shown for this bed in MoodBase."
+    },
+    "garvee_receiver_mismatch": {
+      "message": "The selected Garvee receiver needs a supported Bluetooth write characteristic and a working notification subscription."
+    },
+    "garvee_operation_unsupported": {
+      "message": "This operation is unavailable on Garvee (CNRN)."
+    },
+    "garvee_alarm_unavailable": {
+      "message": "Wait for the Garvee receiver to report alarm support, then choose one of its available wake positions."
+    },
+    "garvee_alarm_unconfirmed": {
+      "message": "The Garvee receiver did not report alarm support on this connection."
     },
     "moodbase_receiver_missing": {
       "message": "The connected receiver does not offer the Bluetooth channel required by MoodBase."

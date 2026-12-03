@@ -1544,6 +1544,14 @@ class BedController(GattWriter):
         return None
 
     @property
+    def alarm_capability_requires_live(self) -> bool:
+        """Whether alarm capability validation needs a reply from the current link."""
+        return False
+
+    async def async_prepare_alarm_capability(self) -> None:
+        """Wait for the current link's alarm capability before checking a request."""
+
+    @property
     def supports_clock_sync(self) -> bool:
         """Return whether the device clock can be synchronized explicitly."""
         return False

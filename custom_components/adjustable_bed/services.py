@@ -2838,7 +2838,9 @@ async def handle_set_alarm(call: ServiceCall) -> None:
     # Each physical side's scheduling, from the capability preflight checked.
     plans: dict[int, AlarmCapability] = {}
 
-    def check(target: BedChild, controller: BedController) -> None:
+    async def check(target: BedChild, controller: BedController) -> None:
+        if controller.alarm_capability_requires_live is True:
+            await controller.async_prepare_alarm_capability()
         _check_alarm(target.name, controller, alarm, given)
         capability = cast("AlarmCapability", controller.alarm_capability)
         if not alarm.enabled and capability.time_to_turn_off and ATTR_TIME not in call.data:
@@ -2870,7 +2872,10 @@ async def handle_set_alarm(call: ServiceCall) -> None:
 
             transaction.enter_context(reserve_alarm_receivers(call.hass, langjue_addresses))
 
-        preflighted = await _preflight_each(targets, check)
+        preflighted = await _preflight_each(
+            targets, check,
+            require_live=lambda controller: controller.alarm_capability_requires_live is True,
+        )
         try:
             finished = await _write_checked_alarms(call, selection, plans, alarm, given)
         except BaseException:
