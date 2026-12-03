@@ -2581,6 +2581,12 @@ def route_scenarios() -> list[Scenario]:
             if bed_type == "solace" and variant == "flexirest":
                 # Its explicit app/name cases below supply actual config data.
                 continue
+            if bed_type == const.BED_TYPE_KEESON and variant == const.KEESON_VARIANT_SIALIY:
+                scenarios.append(Scenario(
+                    id="keeson:sialiy", bed_type=bed_type, protocol_variant=variant,
+                    layout_id="keeson:americanstar", properties=WRITE_ONLY,
+                ))
+                continue
             scenarios.append(
                 dataclasses.replace(
                     base,
@@ -4071,12 +4077,20 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         BED_TYPE_M_FIRM_900,
         BED_TYPE_POWER_BOB_ULTRA,
         IFLEX_RECEIVER_KEYS,
+        KEESON_VARIANT_SIALIY,
         ORTHO_APP_BED_TYPES,
     )
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
+        if getattr(getattr(controller, "profile", None), "key", None) == KEESON_VARIANT_SIALIY:
+            coordinator = controller._coordinator
+            coordinator.connection_generation += 1
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, address=coordinator.address, is_current=lambda: True,
+            ))
+            return
         if controller._coordinator.bed_type == "moteck_tba5":
             await _connect_moteck_tba5(controller)
             return
