@@ -9,6 +9,7 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.profiles import (
     gardaflex,
+    hugel,
     keeson_qualified,
     sherwood,
     smartrest,
@@ -87,6 +88,36 @@ def render_smartrest() -> str:
     )
 
 
+def render_hugel() -> str:
+    return _block(
+        _table(
+            ("Role", "Service", "Characteristic"),
+            [
+                ("Write with response", f"`{codec.JALON_WRITE_SERVICE}`", f"`{codec.JALON_WRITE}`"),
+                ("Notify or indicate", f"`{codec.JALON_NOTIFY_SERVICE}`", f"`{codec.JALON_NOTIFY}`"),
+            ],
+        ),
+        _table(
+            ("Control", "Frame"),
+            [
+                ("Connection confirmation", _hex(hugel.CONFIRMATION)),
+                *((action.name.replace("_", " ").capitalize(), _hex(hugel.encode(action)))
+                  for action in hugel.Action),
+            ],
+        ),
+        _table(
+            ("Timing", "Value"),
+            [
+                ("Connection confirmation", f"{hugel.CONFIRMATION_COUNT} at {hugel.CONFIRMATION_INTERVAL_S:g} s intervals"),
+                ("First held frame and refresh interval", f"{hugel.REFRESH_MS} ms"),
+                ("Release after hold ends", f"{hugel.RELEASE_MS} ms"),
+                ("Home Assistant button press", f"{hugel.PRESS_MS} ms"),
+                ("Maximum movement hold", f"{hugel.MAX_HOLD_MS:,} ms"),
+            ],
+        ),
+    )
+
+
 def render_sherwood() -> str:
     actions = [
         *((key.replace("_", " ").capitalize(), "Held", word)
@@ -129,6 +160,7 @@ def render_sherwood() -> str:
 BLOCKS = [
     ("docs/beds/keeson.md", "keeson-soflier", render_soflier),
     ("docs/beds/keeson.md", "keeson-gardaflex", render_gardaflex),
+    ("docs/beds/keeson.md", "keeson-hugel", render_hugel),
     ("docs/beds/keeson.md", "keeson-smartrest", render_smartrest),
     ("docs/beds/keeson.md", "keeson-sherwood", render_sherwood),
 ]

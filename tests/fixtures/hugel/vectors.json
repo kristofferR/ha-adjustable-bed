@@ -1,0 +1,162 @@
+{
+  "test_vectors": [
+    {
+      "id": "startup-confirmation",
+      "prefix_hex": "e18005",
+      "expected_bytes": "e1800599"
+    },
+    {
+      "id": "head-up",
+      "prefix_hex": "e6fe160100000000",
+      "expected_bytes": "e6fe16010000000004"
+    },
+    {
+      "id": "head-down",
+      "prefix_hex": "e6fe160200000000",
+      "expected_bytes": "e6fe16020000000003"
+    },
+    {
+      "id": "foot-up",
+      "prefix_hex": "e6fe160400000000",
+      "expected_bytes": "e6fe16040000000001"
+    },
+    {
+      "id": "foot-down",
+      "prefix_hex": "e6fe160800000000",
+      "expected_bytes": "e6fe160800000000fd"
+    },
+    {
+      "id": "neck-up",
+      "prefix_hex": "e6fe161000000000",
+      "expected_bytes": "e6fe161000000000f5"
+    },
+    {
+      "id": "neck-down",
+      "prefix_hex": "e6fe162000000000",
+      "expected_bytes": "e6fe162000000000e5"
+    },
+    {
+      "id": "stop",
+      "prefix_hex": "e6fe160000000000",
+      "expected_bytes": "e6fe16000000000005"
+    },
+    {
+      "id": "flat",
+      "prefix_hex": "e6fe160000000800",
+      "expected_bytes": "e6fe160000000800fd"
+    },
+    {
+      "id": "anti-snore",
+      "prefix_hex": "e6fe160080000000",
+      "expected_bytes": "e6fe16008000000085"
+    },
+    {
+      "id": "zero-gravity",
+      "prefix_hex": "e6fe160010000000",
+      "expected_bytes": "e6fe160010000000f5"
+    },
+    {
+      "id": "light",
+      "prefix_hex": "e6fe160000020000",
+      "expected_bytes": "e6fe16000002000003"
+    },
+    {
+      "id": "memory-a",
+      "prefix_hex": "e6fe160020000000",
+      "expected_bytes": "e6fe160020000000e5"
+    },
+    {
+      "id": "memory-b",
+      "prefix_hex": "e6fe160040000000",
+      "expected_bytes": "e6fe160040000000c5"
+    },
+    {
+      "id": "memory-c",
+      "prefix_hex": "e6fe160000010000",
+      "expected_bytes": "e6fe16000001000004"
+    },
+    {
+      "id": "memory-d",
+      "prefix_hex": "e6fe160000040000",
+      "expected_bytes": "e6fe16000004000001"
+    },
+    {
+      "id": "massage-head-add",
+      "prefix_hex": "e6fe160008000000",
+      "expected_bytes": "e6fe160008000000fd"
+    },
+    {
+      "id": "massage-head-reduce",
+      "prefix_hex": "e6fe160000800000",
+      "expected_bytes": "e6fe16000080000085"
+    },
+    {
+      "id": "massage-wave-add",
+      "prefix_hex": "e6fe160000001000",
+      "expected_bytes": "e6fe160000001000f5"
+    },
+    {
+      "id": "massage-wave-reduce",
+      "prefix_hex": "e6fe160000000400",
+      "expected_bytes": "e6fe16000000040001"
+    },
+    {
+      "id": "massage-all",
+      "prefix_hex": "e6fe160001000000",
+      "expected_bytes": "e6fe16000100000004"
+    },
+    {
+      "id": "massage-stop-all",
+      "prefix_hex": "e6fe160000000200",
+      "expected_bytes": "e6fe16000000020003"
+    },
+    {
+      "id": "massage-timer-switch",
+      "prefix_hex": "e6fe160002000000",
+      "expected_bytes": "e6fe16000200000003"
+    }
+  ],
+  "conditional_vectors": [
+    {
+      "id": "massage-both-add",
+      "prefix_hex": "e6fe16000c000000",
+      "expected_bytes": "e6fe16000c000000f9"
+    },
+    {
+      "id": "massage-both-reduce",
+      "prefix_hex": "e6fe160000800100",
+      "expected_bytes": "e6fe16000080010084"
+    }
+  ],
+  "notification_vectors": [
+    {
+      "id": "status-full",
+      "chunks": [
+        "f4fe160000000000000000a304000000000000020003"
+      ],
+      "expected": {
+        "timer_mode": 2,
+        "timer_active": 1,
+        "wave": 3,
+        "total_strength": 2,
+        "head_strength": 2,
+        "foot_strength": 2
+      }
+    },
+    {
+      "id": "status-split",
+      "chunks": [
+        "f4fe160000000000000000a304000000000000",
+        "020003"
+      ],
+      "expected": {
+        "timer_mode": 2,
+        "timer_active": 1,
+        "wave": 3,
+        "total_strength": 2,
+        "head_strength": 2,
+        "foot_strength": 2
+      }
+    }
+  ]
+}

@@ -680,17 +680,19 @@ async def test_paired_sides_and_sequential_both_renewal_rejected_before_claim(ha
         await pair.async_shutdown()
 
 
-async def test_hold_admission_is_captured_before_import_await(hass, monkeypatch):
+async def test_hold_admission_is_captured_before_preflight(hass, monkeypatch):
     from custom_components.adjustable_bed import services
 
     co, client = await make_receiver(hass, "AA:BB:CC:DD:14:75")
     await services.async_register_services(hass)
     monkeypatch.setattr(services, "_resolve_sided_targets", lambda *_: ([(co, "both")], []))
+    preflight = services._preflight_each
 
-    async def stopped_import(*args):
+    async def stopped_preflight(*args, **kwargs):
         await co.async_stop_command()
+        return await preflight(*args, **kwargs)
 
-    monkeypatch.setattr(services, "async_import_modules", stopped_import)
+    monkeypatch.setattr(services, "_preflight_each", stopped_preflight)
     with virtual_clock():
         await hass.services.async_call(
             DOMAIN,
