@@ -35,6 +35,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_AMADA,
     BED_TYPE_BEDTECH,
+    BED_TYPE_DAUPHIN,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
@@ -46,6 +47,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_LINAK,
     BED_TYPE_LOGICDATA_APP,
     BED_TYPE_MOTION_BED,
+    BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RICHMAT,
@@ -555,6 +557,63 @@ class TestPairedSetup:
         observers = list(_watches(hass).values())
         assert {watch.side for watch in observers} == {SIDE_LEFT, SIDE_RIGHT}
         assert {watch.coordinator.address for watch in observers} == {LEFT_ADDR, RIGHT_ADDR}
+
+    async def test_dauphin_duo_combined_motor_buttons_have_localized_names(
+        self,
+        hass: HomeAssistant,
+        mock_establish_connection,
+        mock_async_ble_device_from_address,
+        enable_custom_integrations,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        from types import SimpleNamespace
+
+        from custom_components.adjustable_bed.profiles import dauphin
+        from tests.test_dauphin import _client
+
+        monkeypatch.setattr(dauphin, "CLOCK_DELAY_MS", 0)
+        data = _paired_entry_data()
+        data[CONF_BED_TYPE] = BED_TYPE_DAUPHIN
+        clients = {}
+        for child in data[CONF_PAIR_CHILDREN]:
+            child.update({
+                CONF_BED_TYPE: BED_TYPE_DAUPHIN,
+                CONF_PROTOCOL_VARIANT: "p1",
+                CONF_PRODUCT_TYPE: "duo",
+                CONF_MOTOR_COUNT: 5,
+            })
+            del child["capabilities"]
+            client = _client()
+            client.address = child[CONF_ADDRESS]
+            clients[client.address] = client
+
+        mock_async_ble_device_from_address.side_effect = lambda _hass, address, **_kwargs: (
+            SimpleNamespace(address=address, name="SmartBed", details={"source": "local"})
+        )
+        mock_establish_connection.side_effect = (
+            lambda _client_class, device, *_args, **_kwargs: clients[device.address]
+        )
+        entry = MockConfigEntry(domain=DOMAIN, unique_id=PAIR_ID, data=data, version=4)
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        buttons = {
+            entity.unique_id: entity
+            for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            if entity.domain == "button"
+        }
+        for motor, name in (
+            ("both_heads", "Both heads"),
+            ("left_tilt", "Left tilt"),
+            ("right_tilt", "Right tilt"),
+            ("both_tilts", "Both tilts"),
+        ):
+            for direction in ("up", "down"):
+                key = f"{motor}_{direction}"
+                entity = buttons[f"{PAIR_ID}_{key}_both"]
+                assert entity.translation_key == key
+                assert entity.original_name == f"{name} {direction}"
 
     async def test_splitting_a_bed_is_not_removing_its_bluetooth_bond(
         self,
@@ -4624,8 +4683,14 @@ class TestOfflineSafeBedTypes:
                 child[CONF_PROTOCOL_VARIANT] = "ABF03"
             elif bed_type == "flexx_motion":
                 child[CONF_PROTOCOL_VARIANT] = "PB450"
+            elif bed_type == BED_TYPE_DAUPHIN:
+                child.update({CONF_PROTOCOL_VARIANT: "p1", CONF_PRODUCT_TYPE: "fjora"})
             elif bed_type == "flexx_link":
                 child[CONF_PROTOCOL_VARIANT] = "RFRN"
+            elif bed_type == BED_TYPE_NORDIC_ERGO:
+                from custom_components.adjustable_bed.profiles.nordic_ergo import AFEG200
+
+                child[CONF_PROTOCOL_VARIANT] = AFEG200
             elif bed_type == "thrivesleep":
                 child[CONF_PROTOCOL_VARIANT] = "level5"
             elif bed_type == "awmotion":

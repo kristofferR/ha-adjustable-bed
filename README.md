@@ -112,11 +112,13 @@ bed has been tested on real hardware.
 | [EasyCtrl](docs/beds/cheerssleep.md#easyctrl) | EasyCtrl bed and sofa-bed models | EasyCtrl |
 | [CheersSleep](docs/beds/cheerssleep.md) | CheersSleep | CheersSleep |
 | [Customatic](docs/beds/okin-nframe.md#customatic-family) | [Clarity](docs/beds/okin-nframe.md#customatic-clarity), [Jerome's C](docs/beds/okin-nframe.md#customatic-jeromes), [Remedy](docs/beds/okin-nframe.md#customatic-remedy), [Z-Series Z-230 / Z-280](docs/beds/okin-nframe.md#customatic-z-series) | Customatic, Rize (Clarity, Remedy), Jerome's |
+| [DAUPHIN SMART CONTROL](docs/beds/dauphin.md) | DAUPHIN SMART CONTROL (manual setup) | FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO |
 | [DewertOkin ELEVATE](docs/beds/okin-5a.md#dewertokin-elevate) | [DewertOkin ELEVATE two-actuator lift](docs/beds/okin-5a.md#dewertokin-elevate), [Adjustable Comfort M1X12 ELEVATE](docs/beds/starcode-m1x12.md) | DewertOkin |
 | [Dorsal / Roomi](docs/beds/richmat.md#dorsal--roomi) | Dorsal app (CPRN, CORN, saved projects and Roomi controls), [ROOMI bed (S655 Plus)](docs/beds/richmat.md#roomi-bed-s655-plus) | Dorsal, Roomi |
 | [MUUEGM](docs/beds/richmat.md#muuegm) | MUUEGM app, ABF03, ABF07, NUPG400 | MUUEGM |
 | [My Side](docs/beds/richmat.md#my-side) | Deep Relax Smart, with Sleep, Coaxing, or Coaxing and Sleep | My Side |
 | [Likimio](docs/beds/richmat.md#likimio) | Likimio app, ABM10 | Likimio |
+| [Nordic-Ergo](docs/beds/richmat.md#nordic-ergo) | AFEG200 and AFEG300 (hardware unverified) | Nordic-Ergo |
 | [AW MOTION](docs/beds/richmat.md#aw-motion) | AW MOTION app, SilentNight SN300/SN500 and HighClare HC800 | SilentNight, HighClare |
 | [Dream Sense Bed](docs/beds/richmat.md#dream-sense-bed) | Dream Sense Bed app, four colors and saved products | Dream Sense |
 | [Alya Smart Furnishing](docs/beds/alya.md) | BLUETOOTH / CB / CB1221 / CB24 / DACHENG app layouts | Alya |
@@ -144,7 +146,7 @@ bed has been tested on real hardware.
 | [Flexispot](docs/beds/flexispot.md) | Flexispot app, four models | Flexispot |
 | [GhostBed app](docs/beds/flexispot.md#ghostbed) | GhostBed | Beds controlled by the GhostBed app |
 | [Langjue](docs/beds/langjue.md) | Comfort Smart Bed and Alya Smart Bed (Affairs) apps, manual setup | Langjue (hardware unverified) |
-| [Leggett & Platt](docs/beds/leggett-platt.md) | [LP Control and LP Comfort Connect (Leggett & Platt Gen2)](docs/beds/leggett-platt.md#gen2-variant), [Prodigy CE (Okin receiver)](docs/beds/okin-nframe.md#prodigy-ce-prodigy-4), [Prodigy 2](docs/beds/okin-nframe.md#prodigy-2), [Prodigy 2L](docs/beds/okin-nframe.md#prodigy-2l), [U Series](docs/beds/okin-nframe.md#u-series), [L&P Adjustable Base](docs/beds/richmat.md#lp-adjustable-base), [L&P Adjustable Base (older version)](docs/beds/richmat.md#lp-legacy-app), [L&P app on a QRRM remote (Richmat)](docs/beds/leggett-platt.md#qrrm-richmat-variant), [MlRM (Leggett & Platt WiLinke)](docs/beds/richmat.md#lp-mlrm) | Leggett & Platt, Prodigy LBR, Prodigy Comfort Elite, Prodigy 4, Ultra Series |
+| [Leggett & Platt](docs/beds/leggett-platt.md) | [LP Comfort (Prodigy HF)](docs/beds/leggett-platt.md#lp-comfort-prodigy-hf), [LP Control and LP Comfort Connect (Leggett & Platt Gen2)](docs/beds/leggett-platt.md#gen2-variant), [Prodigy CE (Okin receiver)](docs/beds/okin-nframe.md#prodigy-ce-prodigy-4), [Prodigy 2](docs/beds/okin-nframe.md#prodigy-2), [Prodigy 2L](docs/beds/okin-nframe.md#prodigy-2l), [U Series](docs/beds/okin-nframe.md#u-series), [L&P Adjustable Base](docs/beds/richmat.md#lp-adjustable-base), [L&P Adjustable Base (older version)](docs/beds/richmat.md#lp-legacy-app), [L&P app on a QRRM remote (Richmat)](docs/beds/leggett-platt.md#qrrm-richmat-variant), [MlRM (Leggett & Platt WiLinke)](docs/beds/richmat.md#lp-mlrm) | Leggett & Platt, Prodigy LBR, Prodigy Comfort Elite, Prodigy 4, Ultra Series |
 | [Limoss / Stawett](docs/beds/limoss.md) | [Limoss Remote](docs/beds/limoss.md#limoss-remote), [FSM Relax](docs/beds/limoss.md#fsm-relax), [Stawett and older Limoss controls](docs/beds/limoss.md#legacy-route) | Limoss, Stawett |
 | [Vindö](docs/beds/vindo.md) | Vindö app, Carpe Diem Beds (needs hardware testing) | Carpe Diem Beds |
 | [Linak](docs/beds/linak.md) | [Bed Control, Bed Connect, AA Control My Bed, Tempur Relax Control, Carpe Diem Beds and Performance Series apps](docs/beds/linak.md) | Tempur-Pedic, Bedre Nætter, Jensen |
