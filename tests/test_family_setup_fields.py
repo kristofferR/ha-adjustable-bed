@@ -502,6 +502,8 @@ async def test_the_final_settings_save_each_beds_angle_sensing(hass, row, disabl
     # Shown exactly where a route of the row reports positions.
     assert shown == any(bed_type_has_position_feedback(bed_type, r) for r in routes)
     answers = _answers(form, 0)
+    if const.CONF_AEROFLEX_CONFIRMED_ADDRESS in markers:
+        answers[const.CONF_AEROFLEX_CONFIRMED_ADDRESS] = ADDRESS
     if shown and disable:
         answers[const.CONF_READ_POSITIONS] = False
     with _finishing(flow), pytest.raises(_Finished) as finished:

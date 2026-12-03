@@ -27,6 +27,12 @@ MASSAGE_STOP: Final = 0x35
 WAVES: Final = (0x41, 0x42)
 LIFT_TARGETS: Final = {"head": 0x51, "foot": 0x52}
 MASSAGE_LEVELS: Final = {"head": 0x53, "foot": 0x54}
+MASSAGE_LEVEL_MIN: Final = 1
+MASSAGE_LEVEL_MAX: Final = 10
+LIGHT_LEVEL_MAX: Final = 10
+# Later whole-minute values saturate to the same wire word.
+LIGHT_TIMEOUT_MAX_MINUTES: Final = (0xFFFF + 59) // 60
+LIGHT_TIMER_OPTIONS: Final = ("Off", *(f"{n} min" for n in range(1, LIGHT_TIMEOUT_MAX_MINUTES + 1)))
 MEMORY_SLOTS: Final = 4
 NIGHTLIGHT_TOGGLE: Final = xor(None)
 
@@ -73,7 +79,10 @@ def nightlight_timeout(seconds: int) -> bytes:
 
 
 def full_massage() -> tuple[bytes, bytes]:
-    return (value_frame(MASSAGE_LEVELS["foot"], 10), value_frame(MASSAGE_LEVELS["head"], 10))
+    return (
+        value_frame(MASSAGE_LEVELS["foot"], MASSAGE_LEVEL_MAX),
+        value_frame(MASSAGE_LEVELS["head"], MASSAGE_LEVEL_MAX),
+    )
 
 
 def wave(opcode: int) -> tuple[bytes, bytes]:

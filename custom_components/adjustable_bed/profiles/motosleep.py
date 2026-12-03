@@ -168,9 +168,10 @@ def _power_bob_profile(profile_id: str) -> MotoSleepProfile:
         # Settings always routes to PanelRGB. Character 10 selects its Mood or
         # Night configuration independently of the root motor panel. This proves
         # app reachability only. Users reported single-colour lights that ignore
-        # the PanelRGB controls on PanelEight (issue #470) and PanelSeven (issue
-        # #973), so those two use their root $A toggle instead.
-        rgb_light=profile_id not in {"seven", "eight"},
+        # the PanelRGB controls on PanelEight (issue #470), PanelSeven (issue
+        # #973) and PanelA15 (Motomotion CB18B-CH13C, HHC4197815CDEF; $A toggle
+        # user-confirmed), so those use their root $A toggle instead.
+        rgb_light=profile_id not in {"seven", "eight", "a15"},
     )
     if profile_id == "eight":
         # MotoSleep's PanelEight sends $O for Home, and issue #468 confirms it

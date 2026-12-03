@@ -358,6 +358,7 @@ def plan_commands(controller: Any) -> list[Command]:
     comparable; everything after it only adds coverage.
     """
     slots = max(int(_value(controller, "memory_slot_count", 0) or 0), 1)
+    mlily_classic = controller._coordinator.bed_type == "mlily_classic"
     save = (
         "program_memory_confirmed" if controller.memory_programming_requires_confirmation
         else "program_memory"
@@ -391,7 +392,8 @@ def plan_commands(controller: Any) -> list[Command]:
         Command(
             "memory_program_1",
             _method(save, 1),
-            _flag(controller, "supports_memory_programming"),
+            controller.is_memory_slot_programmable(1) if mlily_classic
+            else _flag(controller, "supports_memory_programming"),
         )
     )
     for name in ("lights_toggle", "lights_on", "lights_off", "massage_toggle", "massage_off"):
@@ -404,7 +406,8 @@ def plan_commands(controller: Any) -> list[Command]:
                 f"memory_program_{slot}",
                 _method(save, slot),
                 _flag(controller, "supports_memory_programming") and (
-                    controller._coordinator.bed_type != "ar_connect" or controller.is_memory_slot_programmable(slot)
+                    controller._coordinator.bed_type not in {"ar_connect", "mlily_classic"}
+                    or controller.is_memory_slot_programmable(slot)
                 ),
             )
         )
@@ -412,7 +415,8 @@ def plan_commands(controller: Any) -> list[Command]:
             Command(
                 f"memory_recall_{slot}",
                 _method("preset_memory", slot),
-                _flag(controller, "supports_memory_presets"),
+                controller.is_memory_slot_recallable(slot) if mlily_classic
+                else _flag(controller, "supports_memory_presets"),
             )
         )
     if _flag(controller, "supports_held_memory_recall"):
@@ -854,6 +858,8 @@ def _argument_commands(controller: Any) -> list[Command]:
         # The picker admits every minute. Bound the wire fixture to off, on and
         # both edges; artifact vectors and HA tests cover its parameter domain.
         timer_options = [option for option in ("Off", "1 min", "10 min", "1439 min") if option in timer_options]
+    elif c._coordinator.bed_type == "mattress1st":
+        timer_options = [option for option in ("Off", "5 min", "1093 min") if option in timer_options]
     for option in timer_options:
         add("supports_light_timer", "set_light_timer", f"light_timer_{option}", option)
     if _flag(c, "supports_massage_intensity_control"):
@@ -861,7 +867,7 @@ def _argument_commands(controller: Any) -> list[Command]:
         for zone in _value(c, "massage_intensity_zones", []):
             bottom = (
                 c.massage_intensity_min(zone)
-                if c._coordinator.bed_type in {"okimattmotion", "progressive_sleep"}
+                if c._coordinator.bed_type in {"mattress1st", "okimattmotion", "progressive_sleep"}
                 else 0
             )
             for level in range(bottom, top + 1):
@@ -2580,6 +2586,12 @@ def route_scenarios() -> list[Scenario]:
             if bed_type == "solace" and variant == "flexirest":
                 # Its explicit app/name cases below supply actual config data.
                 continue
+            if bed_type == const.BED_TYPE_KEESON and variant == const.KEESON_VARIANT_SIALIY:
+                scenarios.append(Scenario(
+                    id="keeson:sialiy", bed_type=bed_type, protocol_variant=variant,
+                    layout_id="keeson:americanstar", properties=WRITE_ONLY,
+                ))
+                continue
             scenarios.append(
                 dataclasses.replace(
                     base,
@@ -4066,12 +4078,20 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         BED_TYPE_M_FIRM_900,
         BED_TYPE_POWER_BOB_ULTRA,
         IFLEX_RECEIVER_KEYS,
+        KEESON_VARIANT_SIALIY,
         ORTHO_APP_BED_TYPES,
     )
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
+        if getattr(getattr(controller, "profile", None), "key", None) == KEESON_VARIANT_SIALIY:
+            coordinator = controller._coordinator
+            coordinator.connection_generation += 1
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, address=coordinator.address, is_current=lambda: True,
+            ))
+            return
         if controller._coordinator.bed_type == "moteck_tba5":
             await _connect_moteck_tba5(controller)
             return
