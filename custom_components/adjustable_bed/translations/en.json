@@ -14454,7 +14454,10 @@
       "message": "The bed has not reported its light controls on this connection. Reconnect and try again."
     },
     "silksnow_alarm_selection": {
-      "message": "Creating S&S Base alarms is unavailable until its wake-position selection can be verified. Set the alarm in the app."
+      "message": "This S&S Base product has no wake positions for creating an alarm."
+    },
+    "silksnow_alarm_slot": {
+      "message": "Choose a slot from 1 to 7 for the repeating alarm."
     },
     "ergobq_request_invalid": {
       "message": "Check the bed schedule or DIY program. Without program data, choose a saved mode from 11 to 30. Synchronized massage needs matching head and leg settings."
