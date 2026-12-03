@@ -198,7 +198,7 @@ async def execute(c: RichmatAppController, r: Request) -> None:
     op = r.operation
     frames: tuple[bytes, ...]
     if op == CLOCK_SYNC:
-        frames = p.sync_time(dt_util.now(), dt_util.now())
+        frames = c._clock_frames()
     elif op == "detection":
         frames = (
             c._generic(
