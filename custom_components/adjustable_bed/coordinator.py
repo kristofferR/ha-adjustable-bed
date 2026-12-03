@@ -2466,6 +2466,9 @@ class AdjustableBedCoordinator(
                     task.cancel()
             for task in (operation_task, cancel_wait_task):
                 if task.done():
+                    # A child can fail in the same turn the caller is cancelled.
+                    if not task.cancelled():
+                        task.exception()
                     continue
                 try:
                     await task
