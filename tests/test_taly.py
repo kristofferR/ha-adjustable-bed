@@ -38,6 +38,7 @@ F = wire.Family
 FIXTURE = json.loads((Path(__file__).parent / "fixtures/taly_vectors.json").read_text())
 TX = {row["id"]: bytes.fromhex(row["expected"]) for row in FIXTURE["frames"]}
 RX = {row["id"]: bytes.fromhex(row["payload"]) for row in FIXTURE["parser"]}
+MASSAGE_ALARM = bytes.fromhex("FFFFFFFF01000213010715008200020101B504")
 
 
 def test_frozen_writes() -> None:
@@ -735,6 +736,243 @@ async def test_massage_action_reconnects_and_reads_delayed_capability(
         assert frames(client)[-1] == wire.bed_move(scope, 0x1C, 1)
     else:
         assert frames(client)[-1][4:9] == bytes.fromhex("01001C1401")
+
+
+async def _set_massage_alarm(hass, device_id, **options):
+    await hass.services.async_call(
+        DOMAIN,
+        "set_alarm",
+        {
+            "device_id": device_id,
+            "enabled": True,
+            "time": "07:15",
+            "weekdays": ["monday", "sunday"],
+            "wake_action": "memory_1",
+            "massage": True,
+            "sound": "alarm",
+            **options,
+        },
+        blocking=True,
+    )
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+async def test_shared_massage_alarm_reconnects_and_reads_delayed_capability(
+    hass, taly_action_device, mock_establish_connection
+):
+    client, scope, _ = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None
+    await coordinator.async_disconnect("idle_timeout")
+    mock_establish_connection.reset_mock()
+    startup = _gatt_reply(client, "TL-B-A1234567", features_on_setup=False)
+    feature_queries = 0
+
+    async def reply(uuid, data, **kwargs):
+        nonlocal feature_queries
+        if data == TX["features"]:
+            feature_queries += 1
+            if feature_queries == 2:
+                asyncio.get_running_loop().call_later(0.01, emit, client, RX["features"])
+        elif data == MASSAGE_ALARM:
+            emit(client, scope + bytes.fromhex("010004130F07150082000201010000"))
+        else:
+            await startup(uuid, data, **kwargs)
+
+    client.write_gatt_char.side_effect = reply
+    with virtual_clock():
+        await _set_massage_alarm(hass, device.id)
+
+    mock_establish_connection.assert_awaited_once()
+    assert feature_queries == 2
+    assert frames(client)[-2:] == [TX["features"], MASSAGE_ALARM]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize("replace_link", [False, True])
+async def test_shared_massage_alarm_rejects_entire_batch_before_writing(
+    hass, taly_action_device, mock_establish_connection, mock_async_ble_device_from_address,
+    monkeypatch, replace_link,
+):
+    first, _, _ = taly_action_device
+    (first_entry,) = hass.config_entries.async_entries(DOMAIN)
+    first_coordinator = entry_runtime(hass, first_entry.entry_id)
+    first_device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, ADDRESS), first_entry.entry_id
+    )
+    assert first_device is not None
+    address = "AA:BB:CC:DD:EE:01"
+    name = "TL-B-A1234568"
+    second = MagicMock(is_connected=True, disconnect=AsyncMock())
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = second
+    mock_async_ble_device_from_address.return_value = SimpleNamespace(
+        address=address, name=name, details={"source": "local"}
+    )
+    entry, second_id = await _load_taly_action_entry(
+        hass, second, name, address, features_on_setup=False
+    )
+    try:
+        second_features = bytearray(bytes.fromhex("A1234568") + RX["features"][4:])
+        second_features[10] = int(replace_link)
+
+        async def second_reply(_uuid, data, **_kwargs):
+            if data[4:7] == b"\x01\0\x2a":
+                emit(second, second_features)
+
+        second.write_gatt_char.side_effect = second_reply
+        if replace_link:
+            missing_massage = bytearray(RX["features"])
+            missing_massage[10] = 0
+            startup = _gatt_reply(first, "TL-B-A1234567", features_on_setup=False)
+
+            async def first_reply(uuid, data, **kwargs):
+                if data == TX["features"]:
+                    emit(first, missing_massage)
+                else:
+                    await startup(uuid, data, **kwargs)
+
+            execute = first_coordinator.async_execute_controller_command
+            dispatch = False
+
+            async def replace_before_write(*args, **kwargs):
+                nonlocal dispatch
+                if dispatch:
+                    await first_coordinator.async_disconnect("idle_timeout")
+                    first.is_connected = True
+                dispatch = True
+                return await execute(*args, **kwargs)
+
+            first.write_gatt_char.side_effect = first_reply
+            mock_establish_connection.return_value = first
+            monkeypatch.setattr(
+                first_coordinator, "async_execute_controller_command", replace_before_write
+            )
+            # The first target reconnects after both targets passed their live check.
+            mock_async_ble_device_from_address.return_value = SimpleNamespace(
+                address=ADDRESS, name="TL-B-A1234567", details={"source": "local"}
+            )
+
+        with virtual_clock(), pytest.raises(ServiceValidationError) as raised:
+            await _set_massage_alarm(hass, [first_device.id, second_id])
+
+        assert raised.value.translation_key == (
+            "bed_changed" if replace_link else "alarm_option_not_supported"
+        )
+        assert (TX["features"] in frames(first)) == replace_link
+        assert frames(second) == [wire.bed_query(bytes.fromhex("A1234568"), 0x2A)]
+        assert not any(frame[4:7] == b"\x01\0\x02" for frame in frames(first))
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("taly_action_device", [("TL-B-A1234567", False)], indirect=True)
+async def test_stop_cancels_shared_massage_alarm_during_feature_read(hass, taly_action_device):
+    client, _, _ = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None
+    reading = asyncio.Event()
+
+    async def reply(_uuid, data, **_kwargs):
+        if data == TX["features"]:
+            reading.set()
+
+    client.write_gatt_char.side_effect = reply
+    alarm = asyncio.create_task(_set_massage_alarm(hass, device.id))
+    try:
+        await asyncio.wait_for(reading.wait(), 1)
+        await hass.services.async_call(DOMAIN, "stop_all", {"device_id": device.id}, blocking=True)
+    finally:
+        await alarm
+
+    assert frames(client) == [TX["features"], TX["stop"]]
+
+
+@pytest.mark.parametrize("taly_action_device", [("TL-B-A1234567", False)], indirect=True)
+async def test_shared_massage_alarm_validates_static_options_before_reading(
+    hass, taly_action_device
+):
+    client, _, _ = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None
+
+    with virtual_clock(), pytest.raises(ServiceValidationError) as raised:
+        await _set_massage_alarm(hass, device.id, slot=2)
+
+    assert raised.value.translation_key == "alarm_option_not_supported"
+    assert raised.value.translation_placeholders["option"] == "slot"
+    assert frames(client) == []
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize("disconnect", [False, True])
+async def test_shared_massage_alarm_checks_peers_under_the_gatt_lock(
+    hass, taly_action_device, mock_establish_connection, mock_async_ble_device_from_address,
+    monkeypatch, disconnect,
+):
+    first, scope, _ = taly_action_device
+    (first_entry,) = hass.config_entries.async_entries(DOMAIN)
+    first_runtime = entry_runtime(hass, first_entry.entry_id)
+    controller = first_runtime.controller
+    assert isinstance(controller, TalyController)
+    first_device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, ADDRESS), first_entry.entry_id
+    )
+    assert first_device is not None
+    address = "AA:BB:CC:DD:EE:01"
+    name = "TL-B-A1234568"
+    second = MagicMock(is_connected=True, disconnect=AsyncMock())
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = second
+    mock_async_ble_device_from_address.return_value = SimpleNamespace(
+        address=address, name=name, details={"source": "local"}
+    )
+    entry, second_id = await _load_taly_action_entry(hass, second, name, address)
+    pending_write = asyncio.Event()
+    write_gatt = controller._write_gatt_with_retry
+
+    async def close_link():
+        second.is_connected = False
+
+    second.disconnect.side_effect = close_link
+
+    async def queue_alarm(*args, **kwargs):
+        pending_write.set()
+        await write_gatt(*args, **kwargs)
+
+    async def reply(_uuid, data, **_kwargs):
+        if data == MASSAGE_ALARM:
+            emit(first, scope + bytes.fromhex("010004130F07150082000201010000"))
+
+    monkeypatch.setattr(controller, "_write_gatt_with_retry", queue_alarm)
+    first.write_gatt_char.side_effect = reply
+    try:
+        with virtual_clock():
+            async with controller.ble_lock:
+                alarm = asyncio.create_task(_set_massage_alarm(hass, [first_device.id, second_id]))
+                await asyncio.wait_for(pending_write.wait(), 1)
+                if disconnect:
+                    assert await entry_runtime(hass, entry.entry_id).async_disconnect("idle_timeout")
+                else:
+                    await hass.services.async_call(
+                        DOMAIN, "stop_all", {"device_id": second_id}, blocking=True
+                    )
+
+            if disconnect:
+                with pytest.raises(ServiceValidationError) as raised:
+                    await alarm
+                assert raised.value.translation_key == "bed_changed"
+            else:
+                await alarm
+        assert frames(first) == []
+        second_stop = wire.bed_move(bytes.fromhex("A1234568"), 0)
+        assert frames(second) == ([] if disconnect else [second_stop])
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)

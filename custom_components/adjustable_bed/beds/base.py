@@ -1543,6 +1543,10 @@ class BedController(GattWriter):
         """Return what the shared ``set_alarm`` action may send, or None without an alarm."""
         return None
 
+    def alarm_options_requiring_live(self, alarm: AlarmRequest) -> frozenset[str]:
+        """Return requested alarm options that need validation on a live link."""
+        return frozenset()
+
     @property
     def supports_clock_sync(self) -> bool:
         """Return whether the device clock can be synchronized explicitly."""
@@ -2425,6 +2429,10 @@ class BedController(GattWriter):
         """
         return None
 
+    async def prepare_alarm_capability(self, alarm: AlarmRequest) -> None:
+        """Read the current link options before evaluating ``alarm_capability``."""
+        return None
+
     async def check_alarm(self, alarm: AlarmRequest) -> None:
         """Check an alarm against the bed's reported state, for ``live_check`` beds."""
         return None
@@ -2432,6 +2440,13 @@ class BedController(GattWriter):
     def alarm_record_identity(self, alarm: AlarmRequest) -> tuple[int, int] | None:
         """Bind a live slot to its reported receiver for subsequent dispatch."""
         return None
+
+    async def configure_checked_alarm(
+        self, alarm: AlarmRequest, check_admission: Callable[[], None]
+    ) -> None:
+        """Check the batch before writing a live-validated alarm."""
+        check_admission()
+        await self.configure_alarm(alarm)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Write one alarm. The default suits beds built on ``configure_clock_alarm``."""

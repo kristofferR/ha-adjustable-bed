@@ -158,7 +158,7 @@ class TalyTransport(BedController):
                     validate()
                 if first_chunk and on_admit is not None:
                     on_admit()
-            except ConnectionError, ServiceValidationError:
+            except asyncio.CancelledError, ConnectionError, ServiceValidationError:
                 if not preparation:
                     note_frame_skipped()
                 raise

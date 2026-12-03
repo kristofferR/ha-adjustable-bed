@@ -926,6 +926,12 @@ class TalyController(TalyTransport):
             await self._require_live_massage(link, target)
 
     async def _require_live_massage(self, link: Link, target: Target) -> BedState:
+        state = await self._read_bed_features(link, target)
+        if state is None or not state.massage:
+            raise invalid("taly_target_unavailable")
+        return state
+
+    async def _read_bed_features(self, link: Link, target: Target) -> BedState | None:
         self.check_target(target)
         state = self._bed.get(target.scope)
         if state is None or not state.features_received:
@@ -937,8 +943,6 @@ class TalyController(TalyTransport):
                 preparation=True,
             )
             state = self._bed.get(target.scope)
-        if state is None or not state.massage:
-            raise invalid("taly_target_unavailable")
         return state
 
     @property
@@ -1071,11 +1075,28 @@ class TalyController(TalyTransport):
             sounds=("none", "alarm"),
         )
 
+    def alarm_options_requiring_live(self, alarm: AlarmRequest) -> frozenset[str]:
+        return frozenset(("massage",)) if self.supports_motor_control and alarm.massage else frozenset()
+
+    async def prepare_alarm_capability(self, alarm: AlarmRequest) -> None:
+        async with self.transaction() as link:
+            await self._read_bed_features(link, self.target(Family.BED))
+
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         await self.bed_alarm(alarm)
 
+    async def configure_checked_alarm(
+        self, alarm: AlarmRequest, check_admission: Callable[[], None]
+    ) -> None:
+        await self.bed_alarm(alarm, check_admission=check_admission)
+
     async def bed_alarm(
-        self, alarm: AlarmRequest, *, combined: bool = False, side: str = ""
+        self,
+        alarm: AlarmRequest,
+        *,
+        combined: bool = False,
+        side: str = "",
+        check_admission: Callable[[], None] | None = None,
     ) -> None:
         if self.profile.family != Family.BED:
             # The app uses a broadcast alarm address, including from hub panels.
@@ -1102,6 +1123,7 @@ class TalyController(TalyTransport):
                 wire.bed_query(wire.BROADCAST, 0x40 if combined else 2, data, length=19),
                 (target.scope, wire.BROADCAST),
                 lambda reply: reply.is_kind(Family.SHORT, 0, 4) and len(reply.raw) >= 17,
+                on_admit=check_admission,
             )
             if light_settings is not None:
                 await asyncio.sleep(0.1)
