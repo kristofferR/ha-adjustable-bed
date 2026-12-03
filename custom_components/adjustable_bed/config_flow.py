@@ -211,6 +211,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOGUEST,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
@@ -2647,6 +2648,7 @@ class CapabilityReport:
     atlas_lift_transport_valid: bool | None = None
     topcare_transport_valid: bool | None = None
     comfort_bed_transport_valid: bool | None = None
+    flex_remote_receiver_valid: bool | None = None
     flexx_transport_valid: bool | None = None
     langjue_receiver_valid: bool | None = None
     movita_transport_valid: bool | None = None
@@ -7399,7 +7401,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
-                BED_TYPE_FLEXX_LINK, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
+                BED_TYPE_FLEX_REMOTE, BED_TYPE_FLEXX_LINK, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
                 BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
                 *QUALIFIED_KEESON_RECEIVERS,
@@ -7902,7 +7904,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_JD_JINGZAO:
             return await self._jd_jingzao_failure_reason(report)
-        if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report is not None:
+        if self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_FLEX_REMOTE, BED_TYPE_TSI_RFP) and report is not None:
             return await self._format_capabilities(report)
         if (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_RIZE_AVIADA
@@ -8063,6 +8065,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_hilding_anders = bed_type == BED_TYPE_HILDING_ANDERS
         is_mattress1st = bed_type == BED_TYPE_MATTRESS1ST
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
+        is_flex_remote = bed_type == BED_TYPE_FLEX_REMOTE
         is_tsi_rfp = bed_type == BED_TYPE_TSI_RFP
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
         require_fresh_gatt = require_fresh_gatt or is_sialiy
@@ -8078,6 +8081,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_mattress1st
             or is_titan_10
             or is_tsi_rfp
+            or is_flex_remote
             or bed_type == BED_TYPE_FLEXX_LINK
             or receiver is not None
             or is_moteck_tba5
@@ -8097,6 +8101,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             await async_import_modules(self.hass, "beds.vibradorm.lattoflex")
         if is_comfortbase_a118:
             await async_import_modules(self.hass, "beds.hestia.comfortbase_a118")
+        if is_flex_remote:
+            await async_import_modules(self.hass, "beds.flex_remote")
         if is_tsi_rfp:
             await async_import_modules(self.hass, "beds.tsi_rfp")
             from .profiles.tsi_rfp import receiver_confirmed
@@ -8362,7 +8368,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                                 *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
                                 BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
-                                BED_TYPE_EMONS, BED_TYPE_FLEXX_LINK,
+                                BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE, BED_TYPE_FLEXX_LINK,
                                 BED_TYPE_FURNIMOVE, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
                                 BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *_OKIN_5A_RECEIVER_KEYS,
                                 *OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -8455,12 +8461,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError("ortho_titan_10_address")
                     if is_tsi_rfp and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("tsi_rfp_receiver")
-                    if (require_fresh_gatt or bed_type in (
+                    if is_flex_remote and client.address.casefold() != address.casefold():
+                        raise BedNotConnectedError("flex_remote_key_channel")
+                    if (require_fresh_gatt or is_flex_remote or bed_type in (
                         BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                         BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
                     )) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
-                            client, report.actual_path or (evidence.path if actual_source is None else None)
+                            client,
+                            report.actual_path or (evidence.path if actual_source is None or is_flex_remote else None),
+                            **({"expected_peer": address, "expected_source": evidence.source} if is_flex_remote else {}),
                         )
                     ) is not None:
                         previous = client
@@ -8477,7 +8487,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             from .beds.reverie.mattress1st import require_selected_route
 
                             require_selected_route(client, proxy_source)
-                        require_fresh_proxy_reconnect(client, previous, proxy_source)
+                        require_fresh_proxy_reconnect(
+                            client, previous, proxy_source,
+                            **({"expected_peer": address} if is_flex_remote else {}),
+                        )
                         if is_titan_10 and client.address.casefold() != address.casefold():
                             raise BedNotConnectedError("ortho_titan_10_address")
                     if bed_type in (
@@ -8595,6 +8608,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         await probe_receiver(self.hass, client, address)
                         report.writable_count = 1
+                        return report
+                    if is_flex_remote:
+                        from .beds.flex_remote import select_key_channel
+
+                        try:
+                            select_key_channel(client, address)
+                        except BedNotConnectedError as err:
+                            report.flex_remote_receiver_valid = False
+                            report.connected = False
+                            report.error = str(err)
+                        else:
+                            report.flex_remote_receiver_valid = True
+                            report.writable_count = 1
                         return report
                     if is_tsi_rfp:
                         from .beds.tsi_rfp import qualify_receiver
@@ -9180,6 +9206,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if must_release_client and client.is_connected:
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
+            if is_flex_remote:
+                report.flex_remote_receiver_valid = (
+                    False if isinstance(err, BedNotConnectedError)
+                    and err.translation_key == "flex_remote_key_channel" else None
+                )
+                report.connected = False
             if bed_type == BED_TYPE_FLEXX_LINK:
                 report.flexx_transport_valid = False
                 report.connected = False
@@ -9325,6 +9357,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and not report.easy_rest_receiver_valid
         ):
             return await line("check_easy_rest_receiver")
+        if report.flex_remote_receiver_valid is False:
+            return "❌ " + await _async_translation(
+                self.hass, "exceptions", "flex_remote_key_channel.message",
+                str(BedNotConnectedError("flex_remote_key_channel")),
+            )
         if report.emons_receiver_problem is not None:
             return f"❌ {report.emons_receiver_problem}"
         if report.freshness is FreshnessStatus.DEVICE_UNRESOLVED:
@@ -9751,6 +9788,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or mlily_classic_unverified
             or tsi_rfp_unverified
             or flexx_link_unverified
+            or (bed_type == BED_TYPE_FLEX_REMOTE and report.flex_remote_receiver_valid is not True)
             or (bed_type == BED_TYPE_MOTECK_TBA5 and (result is None or not result.succeeded))
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS

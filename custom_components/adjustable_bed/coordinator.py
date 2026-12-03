@@ -79,6 +79,7 @@ from .const import (
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_ERGOMOTION,
+    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_JENSEN,
@@ -3000,15 +3001,16 @@ class AdjustableBedCoordinator(
             # Scoped presses can use a hold window or a scheduler lease.
             self.hold_windows.release(SIDE_BOTH, owner, generation)
         controller = self.controller
+        require_stop_ack = traits.requires_stop_ack or self._bed_type == BED_TYPE_FLEX_REMOTE
         on_release = None
-        if controller is not None and not traits.requires_stop_ack:
+        if controller is not None and not require_stop_ack:
             on_release = controller.on_gesture_cancel if cancelled else controller.on_gesture_release
         await self._command_scheduler.async_release_hold(
             owner,
             generation,
             resources=resources,
             on_release=on_release,
-            require_stop_ack=traits.requires_stop_ack,
+            require_stop_ack=require_stop_ack,
         )
 
     def _hold_resources(

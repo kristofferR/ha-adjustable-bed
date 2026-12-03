@@ -23,6 +23,7 @@ from custom_components.adjustable_bed.profiles import (
     calma,
     customatic_demo,
     easy_rest,
+    flex_remote,
     harlequin,
     leva,
     mattresspoint,
@@ -1339,11 +1340,41 @@ def render_harlequin_timing() -> str:
     ]))
 
 
+def render_flex_remote() -> str:
+    app = flex_remote
+    controls = {
+        **app.MOVEMENT,
+        "overlapping_back_and_legs_up": app.MOVEMENT["back_up"] | app.MOVEMENT["legs_up"],
+        **app.ACCESSORIES,
+        "release": 0,
+    }
+    return _block(
+        _table(("Service", "Characteristic", "Role"), [
+            (f"`{app.KEY_SERVICE}`", f"`{app.KEY_WRITE}`", "Held key and zero release"),
+            ("Key service", f"`{app.KEY_NOTIFY}`", "Key indicators and status"),
+            ("Key service", f"`{app.K1_MARKER}`", "K1 selector by presence"),
+            (f"`{app.CSS_SERVICE}`", f"`{app.CSS_NOTIFY}`", "Optional Range notification"),
+            ("CSS service", f"`{app.CSS_WRITE}`", f"Range request {_hex(app.CSS_RANGE_REQUEST)}"),
+        ]),
+        _table(("Control", "K0", "K1"), [
+            (key.replace("_", " ").capitalize(),
+             _hex(app.key_frame(mask, k1=False)), _hex(app.key_frame(mask, k1=True)))
+            for key, mask in controls.items()
+        ]),
+        _table(("Phase", "Timing"), [
+            ("Pressed", f"Immediate key write and immediate first refresh, then every {app.REFRESH_MS} ms"),
+            ("Released", f"Immediate zero and {app.RELEASE_TICKS} timer ticks"),
+            ("Released before first refresh", f"Immediate zero and {app.RELEASE_TICKS + 1} timer ticks"),
+        ]),
+    )
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "dandy-home-controls", render_dandy_home),
     (GUIDE, "calma-controls", render_calma),
     (GUIDE, "hastens-controls", render_hastens),
     (GUIDE, "hilding-anders-controls", render_hilding_anders),
+    (GUIDE, "flex-remote-controls", render_flex_remote),
     (GUIDE, "swissflex-controls", render_swissflex),
     (GUIDE, "rummel-remote-controls", render_rummel_remote),
     (GUIDE, "froli-remote-controls", lambda: render_legacy_remote("froli_remote")),

@@ -69,6 +69,7 @@ from .const import (
     BED_TYPE_EASY_REST,
     BED_TYPE_EMONS,
     BED_TYPE_ERGO_WELLNESS,
+    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
@@ -789,8 +790,10 @@ class CoordinatorConnectionMixin:
                 source=self._preferred_adapter if self._preferred_adapter != ADAPTER_AUTO else None,
             )
         source = client_source(client)
+        is_flex_remote = self._bed_type == BED_TYPE_FLEX_REMOTE
         check_cache_features = (
-            self._is_dr_oz_profile()
+            is_flex_remote
+            or self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
@@ -802,7 +805,10 @@ class CoordinatorConnectionMixin:
         path_source = source or (planned_source if check_cache_features or strict_iflex or strict else None)
         path = async_path_for_source(self.hass, path_source) if path_source else None
         if check_cache_features:
-            source = await async_prepare_fresh_proxy_gatt(client, path)
+            source = await async_prepare_fresh_proxy_gatt(
+                client, path,
+                **({"expected_peer": self.address, "expected_source": planned_source} if is_flex_remote else {}),
+            )
             if source is None:
                 return
         else:
@@ -859,7 +865,10 @@ class CoordinatorConnectionMixin:
                 self.hass, self.address, refreshed, expected_scanner=m_firm_scanner,
             )
         if check_cache_features or strict_iflex or strict or self._bed_type == BED_TYPE_RIZE_AVIADA:
-            require_fresh_proxy_reconnect(refreshed, client, source)
+            require_fresh_proxy_reconnect(
+                refreshed, client, source,
+                **({"expected_peer": self.address} if is_flex_remote else {}),
+            )
         elif (
             not refreshed.is_connected
             or client_source(refreshed) != source
@@ -1467,6 +1476,7 @@ class CoordinatorConnectionMixin:
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
                         BED_TYPE_EASY_REST,
                         BED_TYPE_EMONS,
+                        BED_TYPE_FLEX_REMOTE,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HARLEQUIN,
                         BED_TYPE_HASTENS,
@@ -1623,7 +1633,7 @@ class CoordinatorConnectionMixin:
                         elif app_checks_gatt or self._bed_type in (
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
-                            BED_TYPE_EMONS,
+                            BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_TSI_RFP,
                             *IFLEX_RECEIVER_KEYS,

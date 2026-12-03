@@ -1645,6 +1645,15 @@
   "card_role": "up",
   "card_motor": "feet"
  },
+ "button:flex_light": {
+  "card_section": "lighting"
+ },
+ "button:flex_lock": {
+  "card_section": "utility"
+ },
+ "button:flex_outlet": {
+  "card_section": "utility"
+ },
  "button:flexirest_leg_relaxation": {
   "card_section": "presets"
  },
