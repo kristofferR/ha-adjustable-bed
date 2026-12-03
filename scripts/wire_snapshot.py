@@ -1803,6 +1803,9 @@ def default_scenario(bed_type: str) -> Scenario:
         from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES
 
         return okin_gateway_scenario(bed_type, next(iter(PROFILES[bed_type].layouts)), bed_type)
+    if bed_type in const.OKIN_LEGACY_REMOTE_BED_TYPES:
+        variant = "four_axes" if bed_type == const.BED_TYPE_FROLI_REMOTE else "hs2"
+        return okin_legacy_remote_scenario(bed_type, variant, "r0", sid=bed_type)
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
     if bed_type == const.BED_TYPE_HILDING_ANDERS:
@@ -3307,11 +3310,32 @@ def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
     )
 
 
+def okin_legacy_remote_scenario(
+    bed_type: str, variant: str, route: str, *, sid: str | None = None,
+) -> Scenario:
+    from custom_components.adjustable_bed.profiles.okin_legacy_remotes import PROFILES
+
+    profile = PROFILES[bed_type]
+    return Scenario(
+        id=sid or f"{bed_type}:{variant}:{route}", bed_type=bed_type, protocol_variant=variant,
+        layout_id=f"okin_legacy_remote:{route}",
+        entry_data={
+            "address": FakeClient.address,
+            "bed_type": bed_type,
+            "protocol_variant": variant,
+            "motor_count": len(profile.layouts[variant].axes),
+            profile.receiver_key: FakeClient.address,
+        },
+    )
+
+
 def build_scenarios() -> list[Scenario]:
     """Every bed type once, plus the routes that change the controller or its bytes."""
     from custom_components.adjustable_bed import const
     from custom_components.adjustable_bed.const import (
         BED_TYPE_COMFORTBASE_A118,
+        BED_TYPE_FROLI_REMOTE,
+        BED_TYPE_ROEWA_LEGACY,
         CONF_BEYOSA_RECEIVER,
         CONF_PRODUCT_TYPE,
         RICHMAT_MH_APP_CATALOGS,
@@ -3344,6 +3368,14 @@ def build_scenarios() -> list[Scenario]:
         Scenario(id=f"shus:{layout.name.lower()}", bed_type="shus", layout_id="shus",
                  entry_data={CONF_PRODUCT_TYPE: layout})
         for layout in (ShusLayout.ONE, ShusLayout.TWO, ShusLayout.THREE)
+    )
+
+    scenarios.append(okin_legacy_remote_scenario(BED_TYPE_FROLI_REMOTE, "four_axes", "r1"))
+    scenarios.extend(
+        okin_legacy_remote_scenario(BED_TYPE_ROEWA_LEGACY, layout, route)
+        for layout in ("hs2", "hs3", "hs4")
+        for route in ("r0", "r1_aux")
+        if (layout, route) != ("hs2", "r0")
     )
 
     emons = default_scenario("emons")
@@ -3698,6 +3730,31 @@ def deterministic_process_state() -> Generator[None]:
         yield
 
 
+def _attach_legacy_remote_bluez(client: Any) -> None:
+    from unittest.mock import Mock
+
+    from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
+    from dbus_fast import MessageType
+
+    from custom_components.adjustable_bed.codec.okin_nframe import WRITE_UUID
+    from custom_components.adjustable_bed.profiles.okin_legacy_remotes import AUX_WRITE
+
+    writers = {}
+    for uuid in (WRITE_UUID, AUX_WRITE):
+        if (char := client.services.get_characteristic(uuid)) is not None:
+            path = f"/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF/char{char.handle:04x}"
+            char.obj = (path,)
+            writers[path] = char
+
+    async def call(message: Any) -> Any:
+        char = writers[message.path]
+        response = message.body[1]["type"].value == "request"
+        await client.write_gatt_char(char, message.body[0], response=response)
+        return SimpleNamespace(error_name=None, message_type=MessageType.METHOD_RETURN, body=[])
+
+    client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=call))
+
+
 async def _build(scenario: Scenario, client: Any) -> Any:
     from custom_components.adjustable_bed.controller_factory import create_controller
 
@@ -3728,6 +3785,11 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             return SimpleNamespace(error_name=None, message_type=MessageType.METHOD_RETURN, body=[])
 
         client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=call))
+    from custom_components.adjustable_bed.const import OKIN_LEGACY_REMOTE_BED_TYPES
+
+    if scenario.bed_type in OKIN_LEGACY_REMOTE_BED_TYPES:
+        _attach_legacy_remote_bluez(client)
+        coordinator.motor_count = scenario.entry_data["motor_count"]
     if scenario.bed_type == "ar_connect":
         coordinator.motor_count = int(scenario.entry_data.get("motor_count", 2))
     if scenario.bed_type in {"dynasty_base_a", "movita"}:
@@ -3914,10 +3976,14 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             # These v5 profiles own startup in their hook, without session helpers.
             await controller.async_on_connect(None)
             return
-        from custom_components.adjustable_bed.const import OKIN_GATEWAY_APP_TYPES
+        from custom_components.adjustable_bed.const import (
+            OKIN_GATEWAY_APP_TYPES,
+            OKIN_LEGACY_REMOTE_BED_TYPES,
+        )
 
         if controller._coordinator.bed_type in {
-            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", *OKIN_GATEWAY_APP_TYPES,
+            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders",
+            *OKIN_GATEWAY_APP_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
         }:
             session = SimpleNamespace(
                 async_start_notify=controller.start_notify, store_device_info=lambda *_: None,

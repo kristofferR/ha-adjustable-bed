@@ -578,6 +578,8 @@
           "vmatbasic_floor_minutes": "Saved floor timer (minutes)",
           "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "froli_remote_receiver": "Froli remote Bluetooth receiver",
+          "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
@@ -662,6 +664,8 @@
           "vmatbasic_floor_minutes": "CBI accepts 0 to 1439 minutes; XT-Box accepts 0 to 255.",
           "a136_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
           "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
+          "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
@@ -1132,6 +1136,7 @@
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
       "a136_confirm_receiver": "Select the exact Bluetooth address you control with Adjustable bed 8.0.",
       "comfortbase_a118_confirm_receiver": "Confirm the exact Bluetooth receiver you use in ComfortBase.",
+      "okin_legacy_confirm_receiver": "Confirm that the selected app moves this receiver at the displayed Bluetooth address.",
       "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
       "comfortbase_a118_choose_model": "Choose the model shown in ComfortBase.",
       "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
@@ -1342,6 +1347,8 @@
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
           "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "froli_remote_receiver": "Froli remote Bluetooth receiver",
+          "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
@@ -1469,6 +1476,8 @@
           "starcode_abm5_4_transport_selector": "Automatic follows the bed's Bluetooth name. Change it only if the bed doesn't respond.",
           "a136_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
           "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
+          "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm this receiver in Reconfigure.",
           "product_type": "The product, model or layout the app shows for this bed.",
@@ -1547,6 +1556,8 @@
           "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
+          "froli_remote_receiver": "Froli remote Bluetooth receiver",
+          "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
@@ -1758,6 +1769,8 @@
           "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
+          "froli_remote_receiver": "Froli remote Bluetooth receiver",
+          "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
@@ -14901,6 +14914,24 @@
     },
     "avek_identity_required": {
       "message": "The bed has not completed its identity exchange. Reconnect before using Initial."
+    },
+    "okin_legacy_receiver": {
+      "message": "Select the original app and its layout, then confirm the exact Bluetooth receiver."
+    },
+    "okin_legacy_bluez": {
+      "message": "This receiver requires a local Bluetooth adapter using BlueZ."
+    },
+    "okin_legacy_roles": {
+      "message": "The receiver is missing a unique Bluetooth control or notification channel in the expected service."
+    },
+    "okin_legacy_write_unconfirmed": {
+      "message": "Home Assistant could not confirm the bed's stop state over Bluetooth."
+    },
+    "okin_legacy_direction": {
+      "message": "Choose a single direction available in your bed's app layout."
+    },
+    "okin_legacy_duration": {
+      "message": "Choose a movement duration from 1 to {limit} milliseconds."
     },
     "lattoflex_selection": {
       "message": "Reconfigure the bed and confirm the exact receiver the Lattoflex app controls."

@@ -57,6 +57,7 @@ from .const import (
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FLEXISPOT,
+    BED_TYPE_FROLI_REMOTE,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
@@ -126,6 +127,7 @@ from .const import (
     BED_TYPE_RIZE_CONTEMPO_III,
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
+    BED_TYPE_ROEWA_LEGACY,
     BED_TYPE_SHUDA,
     BED_TYPE_SHUS,
     BED_TYPE_SILVERMOTION,
@@ -291,6 +293,12 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_HILDING_ANDERS: SideProfile("HILDING ANDERS app"),
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "roewa": SideProfile("RÖWA Fernbedienung", variant_owned=True),
+    BED_TYPE_FROLI_REMOTE: SideProfile(
+        "Froli remote 1.0", variant_owned=True,
+    ),
+    BED_TYPE_ROEWA_LEGACY: SideProfile(
+        "RÖWA remote 1.0", variant_owned=True,
+    ),
     "avek": SideProfile("AVEK Ergo System"),
     "active_sleep": SideProfile("Active Sleep"),
     BED_TYPE_LANGJUE: SideProfile("Comfort Smart Bed (Langjue)"),

@@ -324,6 +324,7 @@ from .const import (
     MALOUF_MEMORY_SLOT_OPTIONS,
     MALOUF_MEMORY_SLOTS_AUTO,
     OKIN_CST_VARIANT_NECTAR_MOVE,
+    OKIN_LEGACY_REMOTE_BED_TYPES,
     ORE_GATT_ROUTED_VARIANTS,
     PAIR_MODE_SINGLE_ADDRESS,
     PRODUCT_TYPES,
@@ -487,6 +488,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_SOMOS: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_COMFORTBASE_A118: GENERIC_FIELDS,
     BED_TYPE_LATTOFLEX: GENERIC_FIELDS,
+    **dict.fromkeys(OKIN_LEGACY_REMOTE_BED_TYPES, GENERIC_FIELDS),
     BED_TYPE_COMFORTBASE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_COMFORT_ENHANCEMENTS: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ALYA: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT, CONF_HAS_MASSAGE},
@@ -3290,6 +3292,42 @@ def _a136_selection_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return selection_errors(data, data.get(CONF_ADDRESS, ""))
 
 
+def _okin_legacy_remote_questions(bed_type: str) -> SetupProfile:
+    from .profiles.okin_legacy_remotes import PROFILES, REFRESH_MS
+
+    profile = PROFILES[bed_type]
+    choices = {key: layout.label for key, layout in profile.layouts.items()}
+
+    def errors(data: Mapping[str, Any]) -> dict[str, str]:
+        result = {}
+        if data.get(CONF_PROTOCOL_VARIANT) not in choices:
+            result[CONF_PROTOCOL_VARIANT] = "invalid_selection"
+        if not data.get(CONF_ADDRESS) or data.get(profile.receiver_key) != data[CONF_ADDRESS]:
+            result[profile.receiver_key] = "okin_legacy_confirm_receiver"
+        return result
+
+    return _asking(
+        bed_type,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, lambda _data: choices),
+            Question(
+                profile.receiver_key,
+                lambda data: {data[CONF_ADDRESS]: f"Yes, the app moves the bed at {data[CONF_ADDRESS]}"},
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: REFRESH_MS,
+        },
+        derive=lambda data: {CONF_MOTOR_COUNT: len(profile.layouts[data[CONF_PROTOCOL_VARIANT]].axes)}
+        if data.get(CONF_PROTOCOL_VARIANT) in choices else {},
+        validate=errors,
+    )
+
+
 def _lattoflex_errors(data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.lattoflex import confirmed_receiver
 
@@ -4163,6 +4201,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_SOMOS)),),
         derive=_somos_settings,
     ),
+    **{
+        bed_type: _okin_legacy_remote_questions(bed_type)
+        for bed_type in OKIN_LEGACY_REMOTE_BED_TYPES
+    },
     BED_TYPE_LATTOFLEX: _asking(
         BED_TYPE_LATTOFLEX,
         questions=(
