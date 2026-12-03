@@ -255,6 +255,11 @@ def countdown(minutes: int, action: int, slot: int = 0) -> tuple[bytes, bytes]:
     return frame(BED, 0x05, minutes, slot), frame(BED, 0x06, minutes >> 8, action)
 
 
+def fixed_length_repeat_alarm_list() -> bytes:
+    """List repeat alarms on routes that use a fixed 05 byte in alarm requests."""
+    return frame(BED, 0x20, 0x05, 0x01, 0x00, 0x00)
+
+
 def strip(command_id: int, payload: bytes) -> bytes:
     """RGB-strip frame: ``04 len command 01 00 payload 00 00 sum8``."""
     body = (0x04, len(payload) + 8, command_id, 0x01, 0x00, *payload, 0x00, 0x00)

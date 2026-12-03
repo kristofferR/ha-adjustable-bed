@@ -24,6 +24,8 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import config_flow, const
 from custom_components.adjustable_bed.beds.keeson import hugel
 from custom_components.adjustable_bed.beds.keeson.hugel_status import MassageStatusAssembler
+from custom_components.adjustable_bed.button import ControllerActionButton
+from custom_components.adjustable_bed.card import CARD_LIGHTING
 from custom_components.adjustable_bed.codec import keeson
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.cover import _cover_entities_for
@@ -62,7 +64,7 @@ def test_all_signed_frames_use_keeson_e6_or_its_checksum():
         assert actual.hex() == row["expected_bytes"], row["id"]
     assert app.CONFIRMATION == CONFIRM
     assert {app.encode(action) for action in app.Action} == {
-        value for name, value in _ORDINARY.items() if name not in {"light", "startup-confirmation"}
+        value for name, value in _ORDINARY.items() if name != "startup-confirmation"
     }
 
 
@@ -273,6 +275,31 @@ async def test_session_confirmation_and_finite_control_cadence(runtime):
         assert [event[0] for event in events[-2:]] == [_ORDINARY["memory-d"], STOP]
         await target.async_execute_controller_command(lambda c: c.massage_mode_step())
         assert events[-1][0] == _ORDINARY["massage-timer-switch"]
+    target._cancel_disconnect_timer()
+
+
+async def test_under_bed_light_button_uses_admitted_writer_and_release(runtime):
+    target, _client, writer, _notify, bus = runtime
+    events = []
+
+    async def reply(message):
+        assert message.path == writer.obj[0]
+        assert message.body[1]["type"].value == "request"
+        events.append((message.body[0], asyncio.get_running_loop().time()))
+        return Message(message_type=MessageType.METHOD_RETURN, reply_serial=1)
+
+    bus.call.side_effect = reply
+    with virtual_clock():
+        assert await target.async_connect()
+        assert [frame for frame, _ in events] == [CONFIRM] * 5
+        (spec,) = target.controller.controller_button_specs
+        assert spec.key == "hugel_under_bed_light"
+        assert spec.card == CARD_LIGHTING
+        assert spec.hold is None
+        start = asyncio.get_running_loop().time()
+        await ControllerActionButton(target, spec).async_press()
+        assert [frame for frame, _ in events[5:]] == [_ORDINARY["light"], STOP]
+        assert [time - start for _, time in events[5:]] == pytest.approx([.3, .55])
     target._cancel_disconnect_timer()
 
 

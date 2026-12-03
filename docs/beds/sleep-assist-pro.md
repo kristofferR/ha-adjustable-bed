@@ -25,7 +25,8 @@ apps also use some of these prefixes.
 | Massage | The selected all-zone, timer or individual zone buttons |
 | Under-bed light | Toggle on all routes. P1–P3 can report on/off state and provide optional RGB. P3 supports the ErgoSportive dimmer. |
 | Motor position feedback | — |
-| Memory programming and bed alarms | — |
+| Bed alarms | P3 can read the legacy alarm records using Refresh bed information. Programming alarms and timed Flat require additional receiver evidence. |
+| Memory programming | — |
 
 ## Protocol Details
 
@@ -147,8 +148,17 @@ without a follow-up frame. Held named presets have their own release schedule.
 The physical effects of release are awaiting hardware confirmation.
 
 Home Assistant keeps a subscription for the current BLE connection. It makes a
-status request when enabled controls need P1–P3 feedback. The P3 clock can be
-set through the integration's clock sync action.
+status request when enabled controls need P1–P3 feedback.
+
+On P3, enable and press the **Refresh bed information** diagnostic button, then
+download diagnostics while the bed is connected. Diagnostics show a complete
+six-record alarm response in arrival order and any short firmware version report
+received on the current link. Slot identifiers are unverified. Reconnect the bed
+before retrying if an alarm response is incomplete. On entries with the
+ErgoSportive product name, the button also sends two MCU capacity probes and
+records the returned marker. It sends two brightness inquiries when the
+ErgoSportive dimmer is enabled. The P3 clock can be set through the
+integration's clock sync action.
 
 ## Notes
 
