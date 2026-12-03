@@ -264,6 +264,14 @@
           "action": "What next"
         }
       },
+      "retry_tempur_china_receiver": {
+        "title": "Check the Tempur China receiver",
+        "description": "Wake **{name}** and close Tempur China before trying again. Home Assistant checks the confirmed Bluetooth address and write channel.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_smartrest_receiver": {
         "title": "Check the Smartrest Motion Bed receiver",
         "description": "Wake **{name}** and close Smartrest Motion Bed before trying again. Home Assistant needs a fresh Bluetooth advertisement with a name containing `FWH` and exactly one FFE9 characteristic with one usable write mode.\n\n{capabilities}",
@@ -653,6 +661,7 @@
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
+          "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -739,6 +748,7 @@
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
+          "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
@@ -1187,6 +1197,7 @@
       "titan_enso_address_confirmation": "Enter the selected Bluetooth address to confirm that Titan by Enso controls this bed.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
       "luffabenzpro3_address_confirmation": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0.",
+      "tempur_china_address_confirmation": "Enter the same Bluetooth address you selected and controlled in the Tempur China app.",
       "hugel_address_confirmation": "Enter the selected Bluetooth address to confirm that the Hugel® Smart Bed Control app controls this Motion Plus bed.",
       "sherwood_address_confirmation": "Enter the selected Bluetooth address to confirm that Sherwood Bedding controls this bed.",
       "smartrest_address_confirmation": "Enter the selected Bluetooth address to confirm that Smartrest Motion Bed controls this bed.",
@@ -1316,6 +1327,7 @@
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
+          "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -1618,6 +1630,7 @@
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
+          "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -1838,6 +1851,7 @@
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
+          "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
           "sherwood_confirmed_address": "Bluetooth address controlled by Sherwood Bedding",
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
@@ -2643,6 +2657,12 @@
       },
       "program_memory_6": {
         "name": "Save to memory 6"
+      },
+      "memory_save_key": {
+        "name": "Memory save key"
+      },
+      "pocket_light": {
+        "name": "Pocket light"
       },
       "control_mode_press_and_hold": {
         "name": "Use press-and-hold controls"
@@ -5842,6 +5862,9 @@
     },
     "sensor": {
       "dauphin_alarm_time": {"name": "Bed alarm time"},
+      "jd_jingzao_head_massage_level": {"name": "Head massage level"},
+      "jd_jingzao_foot_massage_level": {"name": "Foot massage level"},
+      "jd_jingzao_massage_timer": {"name": "Current massage timer"},
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -6944,6 +6967,12 @@
         "name": "Alarm time"
       },
       "bedgear_alarm_strength": {
+        "name": "Alarm strength"
+      },
+      "power_bob_alarm": {
+        "name": "Alarm time"
+      },
+      "power_bob_alarm_strength": {
         "name": "Alarm strength"
       },
       "bedgear_sync_type": {
@@ -8490,6 +8519,9 @@
       },
       "ergobed_light_timer": {
         "name": "Light timer"
+      },
+      "power_bob_motion_sensor_timer": {
+        "name": "Motion sensor timer"
       },
       "moodbase_light_timer": {
         "name": "Light timer duration"
@@ -15312,6 +15344,18 @@
     },
     "luffabenzpro3_gatt": {
       "message": "The confirmed LUFFABENZPRO3 receiver needs a writable FFE9 characteristic in service FFE5."
+    },
+    "tempur_china_receiver": {
+      "message": "Confirm the Bluetooth address you already control with Tempur China and wake the receiver. Its Bluetooth device name should contain BASE-I."
+    },
+    "tempur_china_route": {
+      "message": "Tempur China needs a verified connection through a Linux BlueZ adapter or an ESPHome Bluetooth proxy."
+    },
+    "tempur_china_gatt": {
+      "message": "The confirmed Tempur China receiver needs one FFE9 characteristic in service FFE5 with a single write mode."
+    },
+    "tempur_china_proxy_write": {
+      "message": "Try a local Bluetooth adapter. Tempur China needs a write-without-response channel on an ESPHome proxy."
     },
     "luffabenzpro3_management_backend": {
       "message": "Use a Bluetooth adapter or proxy that submits LUFFABENZPRO3 writes without the Home Assistant HCI management queue."
