@@ -12,16 +12,55 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
+from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
 from typing import ClassVar, Final, Literal
 
+from ..codec.motomotion import decimal_fields
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
 Command = str | int
 MotorPair = tuple[Command, Command]
 StopAction = Command | tuple[int, int]
 ProfileKey = Literal["power_bob", "motosleep", "legacy"]
+
+# Power Bob's Settings light page. RGB channels are scaled to 0..120; the motion
+# sensor timer takes 0..540 seconds, 0 being Off. The app writes $z before a
+# setting: 20 ms before each colour channel, 50 ms before the timer or alarm.
+RGB_REGISTERS: Final = (315, 316, 317)
+MOTION_TIMER_REGISTER: Final = 319
+MOTION_TIMER_MAX_SECONDS: Final = 540
+RGB_STEP_MS: Final = 20
+SETTING_DELAY_MS: Final = 50
+# Names with an uppercase E at index 11 add the alarm and set the clock 500 ms
+# after the receiver is found. Alarm strength 0 (Off), 1 or 2 selects its code.
+CLOCK_DELAY_MS: Final = 500
+ALARM_CODES: Final = ("0017", "0118", "0219")
+# Status reports by token count: the R, G, B and timer tokens. 75-token reports
+# also carry the alarm hour, minute and strength.
+STATUS_LIGHT_TOKENS: Final[Mapping[int, tuple[int, int, int, int]]] = MappingProxyType(
+    {39: (18, 19, 20, 30), 71: (18, 19, 20, 30), 75: (28, 29, 30, 54)}
+)
+STATUS_ALARM_TOKENS: Final = (8, 9, 11)
+# A status report runs from `$` to CR.
+REPORT_START: Final = b"$"
+REPORT_END: Final = b"\r"
+
+
+def clock_frame(now: datetime) -> bytes:
+    """The local time as unpadded hour, minute and second, then 1100."""
+    return decimal_fields(f"{now.hour}{now.minute}{now.second}", "1100", record_type="A")
+
+
+def alarm_frame(hour: int, minute: int, strength: int) -> bytes:
+    """The alarm time as HHMM00, then the strength code."""
+    return decimal_fields(f"{hour:02d}{minute:02d}00", ALARM_CODES[strength])
+
+
+def reported_rgb(red: int, green: int, blue: int) -> tuple[int, int, int]:
+    """A reported 0..120 channel as the app's 0..255 colour."""
+    return (min(255, int(red * 2.125)), min(255, int(green * 2.125)), min(255, int(blue * 2.125)))
 
 
 class MotoSleepTransport(StrEnum):
@@ -48,6 +87,8 @@ class MotoSleepProfile:
     memory_save: tuple[Command, ...] = ()
     light_toggle: Command | None = None
     rgb_light: bool = False
+    motion_timer: bool = False
+    alarm: bool = False
     massage: Mapping[str, Command] = MappingProxyType({})
     stop: tuple[StopAction, int, int] | None = None
     write_with_response: bool = True
@@ -165,14 +206,14 @@ def _power_bob_profile(profile_id: str) -> MotoSleepProfile:
         motors=motors,
         commands=_POWER_BOB_COMMANDS[profile_id],
         explicit_stop=explicit_stop,
-        # Settings always routes to PanelRGB. Character 10 selects its Mood or
-        # Night configuration independently of the root motor panel. This proves
-        # app reachability only. Users reported single-colour lights that ignore
-        # the PanelRGB controls on PanelEight (issue #470), PanelSeven (issue
-        # #973) and PanelA15 (Motomotion CB18B-CH13C, HHC4197815CDEF; $A toggle
-        # user-confirmed), so those use their root $A toggle instead.
+        # The Mood light page offers colour on every panel (Night drops it; see
+        # _resolve_power_bob). Users reported single-colour lights that ignore
+        # it on PanelEight (issue #470), PanelSeven (issue #973) and PanelA15
+        # (Motomotion CB18B-CH13C, HHC4197815CDEF, PR #1318), so those keep only
+        # their root $A toggle.
         rgb_light=profile_id not in {"seven", "eight", "a15"},
     )
+    profile = replace(profile, motion_timer=True)
     if profile_id == "eight":
         # MotoSleep's PanelEight sends $O for Home, and issue #468 confirms it
         # on a short-name HHC bed that otherwise follows Power Bob routing.
@@ -183,19 +224,22 @@ def _power_bob_profile(profile_id: str) -> MotoSleepProfile:
 POWER_BOB_PANELS: Final[Mapping[str, MotoSleepProfile]] = MappingProxyType(
     {panel: _power_bob_profile(panel) for panel in _POWER_BOB_COMMANDS}
 )
-# The APK has no default root route for an unmatched selector.
+# The APK has no default root route for an unmatched selector, but its
+# Settings light page stays reachable.
 POWER_BOB_UNKNOWN: Final = MotoSleepProfile(
     key="power_bob",
     profile_id="power_bob_unknown",
     transport=MotoSleepTransport.POWER_BOB_ASCII,
     motors=_frozen(),
     presets=_frozen(),
+    rgb_light=True,
+    motion_timer=True,
     write_with_response=False,
 )
 
 
 def _resolve_power_bob(name: str) -> MotoSleepProfile:
-    c8, c9 = name[8], name[9]
+    c8, c9 = name[8].upper(), name[9].upper()
     profile_id: str | None
     if (c8, c9) == ("1", "5") or c8 == "A":
         profile_id = "a15"
@@ -205,6 +249,8 @@ def _resolve_power_bob(name: str) -> MotoSleepProfile:
         profile_id = "four"
     elif c8 == "9" and c9 in "5678":
         profile_id = "wr1140"
+    elif c8 in "67" and c9 == "5":
+        profile_id = "three"
     else:
         profile_id = {
             "0": "zero",
@@ -218,7 +264,14 @@ def _resolve_power_bob(name: str) -> MotoSleepProfile:
             "9": "nine",
             "D": "six_zg",
         }.get(c8)
-    return POWER_BOB_PANELS[profile_id] if profile_id else POWER_BOB_UNKNOWN
+    profile = POWER_BOB_PANELS[profile_id] if profile_id else POWER_BOB_UNKNOWN
+    # Settings shows one light page whatever the panel: Night (motion sensor
+    # timer only) for an uppercase D at index 10, otherwise Mood (colour and timer).
+    if name[10] == "D":
+        profile = replace(profile, rgb_light=False)
+    if name[11] == "E":
+        profile = replace(profile, alarm=True)
+    return profile
 
 
 _HHC_COMMANDS = {
@@ -475,7 +528,7 @@ def resolve_motosleep_profile(device_name: str | None) -> MotoSleepProfile:
     if upper_name.startswith("MOTO"):
         return _resolve_moto(upper_name)
     if "HHC" in upper_name and len(name) == 14:
-        return _resolve_power_bob(upper_name)
+        return _resolve_power_bob(name)
     if "HHC" in upper_name and len(name) >= 14:
         return _resolve_hhc(upper_name)
     return LEGACY

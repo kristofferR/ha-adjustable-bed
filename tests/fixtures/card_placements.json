@@ -5423,6 +5423,9 @@
  "number:personal_comfort_right_firmness": {
   "card_section": "firmness"
  },
+ "number:power_bob_motion_sensor_timer": {
+  "card_section": "lighting"
+ },
  "number:relax_motion_light_time": {
   "card_section": "utility"
  },
@@ -6911,6 +6914,12 @@
  },
  "sensor:personal_comfort_adjustment": {
   "card_section": "firmness"
+ },
+ "sensor:power_bob_alarm": {
+  "card_section": "hidden"
+ },
+ "sensor:power_bob_alarm_strength": {
+  "card_section": "hidden"
  },
  "sensor:powersbedding_alarm": {
   "card_section": "utility"
