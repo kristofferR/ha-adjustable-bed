@@ -126,6 +126,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
@@ -204,6 +205,7 @@ from .const import (
     KEESON_LAYOUT_APP_BED_TYPES,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_ERGOMOTION,
+    KEESON_VARIANT_SIALIY,
     KEESON_VARIANT_SINO,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -570,6 +572,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "flexx_motion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "awmotion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "dreamsense": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    BED_TYPE_NORDIC_ERGO: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, session_bound_stop=True,
+    ),
     "muuegm": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "saatva": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "thrivesleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
@@ -800,7 +805,9 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
             position_feedback=protocol_variant == KEESON_VARIANT_ERGOMOTION,
             percentage_positions=protocol_variant not in ORE_COMFORT_BED_VARIANTS,
             connection_scoped_state=protocol_variant in _KEESON_SCOPED_VARIANTS or protocol_variant == KEESON_VARIANT_COMFORTFURNITURE,
-            no_angle_feedback=traits.no_angle_feedback or protocol_variant == KEESON_VARIANT_COMFORTFURNITURE,
+            no_angle_feedback=traits.no_angle_feedback or protocol_variant in (
+                KEESON_VARIANT_COMFORTFURNITURE, KEESON_VARIANT_SIALIY,
+            ),
         )
     if resolved in (BED_TYPE_GOODVIBE, BED_TYPE_MLILY):
         return replace(traits, connection_scoped_state=protocol_variant in _GOODVIBE_SLEEP_SENSORS)
@@ -881,7 +888,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "richmat_tx", "rize_home", "rize_remedy_ii", "row_control", "ruf_betten",
      "restful", "serenity", "serta_mp_remote", BED_TYPE_MINAMOTO, "simmons", "sleep_number", "sleepstar",
      "sleeptracker", "sleepys_box15", "sleepys_box24", "smart_comfort_synargy",
-     "awmotion", "dreamsense", "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
+     "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
      "wsilver_products", "yamada", "ormatek", "konfurt", "softide", "powersbedding", "intellibed",

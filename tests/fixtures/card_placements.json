@@ -4864,6 +4864,24 @@
  "light:under_bed_lights": {
   "card_section": "lighting"
  },
+ "number:active_sleep_firmness_head": {
+  "card_section": "utility"
+ },
+ "number:active_sleep_firmness_heel": {
+  "card_section": "utility"
+ },
+ "number:active_sleep_firmness_hip": {
+  "card_section": "utility"
+ },
+ "number:active_sleep_firmness_knee": {
+  "card_section": "utility"
+ },
+ "number:active_sleep_firmness_lower_back": {
+  "card_section": "utility"
+ },
+ "number:active_sleep_firmness_shoulder": {
+  "card_section": "utility"
+ },
  "number:adjustamattress_alarm_draft_hour": {
   "card_section": "utility"
  },
@@ -6733,6 +6751,9 @@
   "card_section": "hidden"
  },
  "sensor:nerum_wave": {
+  "card_section": "hidden"
+ },
+ "sensor:nordic_ergo_alarm_confirmation": {
   "card_section": "hidden"
  },
  "sensor:okimiki_alarms": {

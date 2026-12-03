@@ -1,4 +1,4 @@
-"""Shipped fallback data from Active Sleep 1.3.5, never a live product catalog."""
+"""Shipped controls and fallback data from Active Sleep 1.3.5."""
 
 from dataclasses import dataclass
 from typing import Final
@@ -7,6 +7,17 @@ from ..codec.active_sleep import Posture
 from ..execution import ExecutionCapabilities
 
 AUTH_ID: Final = "active_sleep_auth_id"
+FIRMNESS_MIN: Final = 1
+FIRMNESS_MAX: Final = 10
+# Manual slider labels mapped to the codec's zone names by the app's index order.
+FIRMNESS_ZONES: Final = {
+    "head": "head",
+    "shoulder": "shoulder",
+    "lower_back": "hip",
+    "hip": "thigh",
+    "knee": "calf",
+    "heel": "feet",
+}
 BED_TEMPLATES: Final[tuple[Posture, ...]] = (
     (70, 5, 30, 255),
     (6, 6, 30, 255),

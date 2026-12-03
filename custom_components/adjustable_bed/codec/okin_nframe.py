@@ -184,6 +184,57 @@ def gateway_frame(word: int) -> bytes:
     return body + bytes(((~sum(body)) & 0xFF,))
 
 
+def legacy_handset_feedback(
+    data: bytes, flags: int, *, froli: bool, revision_one: bool,
+) -> tuple[int, int | None] | None:
+    """Apply a Froli or legacy RÖWA notification to the previous LED mask."""
+    if len(data) < 4:
+        return None
+    if revision_one and not froli:
+        width, offset, opcode = data[0], 2, data[1]
+        if width >= 0x80:
+            return None
+    else:
+        width, offset, opcode = (data[0] & 0x0F) - 1, 3, data[2]
+        if froli and len(data) < width + 4:
+            return None
+    if width < 1 or len(data) < offset + width:
+        return None
+
+    payload = data[offset : offset + width]
+    if opcode == 0x0B:
+        half = width // 2
+        if not half:
+            return None
+        if froli and width % 2:
+            payload = payload[1:]
+        state, mask = payload[:half], payload[half : half * 2]
+        updated = int.from_bytes(state[-8:], "big") & int.from_bytes(mask[-8:], "big")
+        if froli:
+            return (updated & ~0x200) | (flags & 0x200), None
+        return updated, payload[-1] if width % 2 else None
+
+    value = int.from_bytes(payload[-8:], "big")
+    if froli and value & 0xFFF == 0xFFF:
+        value &= ~0xFFF
+    match opcode:
+        case 0x06:
+            return flags | value, None
+        case 0x07 | 0x09:
+            return flags & ~value, None
+        case 0x08 if width != 6:
+            return flags ^ value, None
+        case _:
+            return flags, None
+
+
+def legacy_handset_range(data: bytes) -> int | None:
+    """Return the legacy RÖWA auxiliary Range value as a signed byte."""
+    if len(data) >= 3 and 0 < data[0] < 0x80 and data[1] == 0x03:
+        return int.from_bytes(data[2:3], signed=True)
+    return None
+
+
 STOP: Final = frame(0)
 
 
