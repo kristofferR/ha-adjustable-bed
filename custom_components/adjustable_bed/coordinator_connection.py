@@ -102,6 +102,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
+    BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
@@ -2404,7 +2405,7 @@ class CoordinatorConnectionMixin:
 
                 # Track connection error for diagnostics (issue #168)
                 self._connecting = False
-                if self._bed_type in (BED_TYPE_LUFFABENZPRO3, BED_TYPE_MATTRESS1ST) and isinstance(
+                if self._bed_type in (BED_TYPE_LUFFABENZPRO3, BED_TYPE_MATTRESS1ST, BED_TYPE_TEMPUR_CHINA) and isinstance(
                     err, BedNotConnectedError,
                 ):
                     self._last_bed_admission_error = err

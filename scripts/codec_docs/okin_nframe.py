@@ -1198,6 +1198,46 @@ def render_rummel_remote() -> str:
     return _render_gateway_app(okin_gateway_apps.RUMMEL_REMOTE)
 
 
+def render_bicoflex() -> str:
+    from custom_components.adjustable_bed.const import OKIN_SMART_REMOTE_CSS_SERVICE_UUID
+
+    p = okin_gateway_apps
+    app = p.BICOFLEX
+    layouts = [
+        (selector, layout.label, ", ".join(layout.motors).replace("feet", "foot").capitalize())
+        for selector, layout in app.layouts.items()
+    ]
+    controls = [
+        (f"{axis.capitalize()} {direction}", word)
+        for axis, keys in (*app.motion_keys.items(), ("all", next(iter(app.layouts.values())).combined))
+        for direction, word in zip(("up", "down"), keys, strict=True)
+    ] + [
+        *((f"Memory {slot}", word) for slot, word in enumerate(app.memory_keys, 1)),
+        ("Memory save key", p.BICOFLEX_SAVE),
+        ("Pocket light", p.BICOFLEX_POCKET_LIGHT),
+        ("Release / STOP", 0),
+    ]
+    return _block(
+        _table(("Item or layout", "App label", "Individual controls"), layouts),
+        _table(("Control", "P1", "P2"), [
+            (label, _hex(okin_codec.gateway_frame(word)), _hex(okin_codec.frame(word))) for label, word in controls
+        ]),
+        _table(("Service", "Role", "Characteristic"), [
+            (okin_codec.SERVICE_UUID, "Command", p.WRITE_UUID),
+            (okin_codec.SERVICE_UUID, "Feedback", p.FEEDBACK_UUID),
+            (okin_codec.SERVICE_UUID, "P2 selector", okin_codec.REVISION_SELECTOR_UUID),
+            (OKIN_SMART_REMOTE_CSS_SERVICE_UUID, "Range query", okin_codec.SETTINGS_WRITE_UUID),
+            (OKIN_SMART_REMOTE_CSS_SERVICE_UUID, "Range feedback", okin_codec.SETTINGS_NOTIFY_UUID),
+            *((p.INFO_SERVICE, role.capitalize(), uuid) for uuid, role in p.INFO_ROLES.items()),
+        ]),
+        _table(("Operation", "Value"), [
+            ("Hold refresh", f"{p.REFRESH_MS} ms"),
+            ("Release", f"Immediate neutral plus {p.RELEASE_TICKS} neutral attempts"),
+            ("Auxiliary query after subscribing", _hex(okin_codec.SETTINGS_INIT)),
+        ]),
+    )
+
+
 def render_hastens() -> str:
     from custom_components.adjustable_bed.beds.hastens import INFO_SERVICE, MODEL_UUID
     from custom_components.adjustable_bed.execution import HOLD_CEILING_MS
@@ -1412,6 +1452,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "swissflex-controls", render_swissflex),
     (GUIDE, "okin-smart-remote-controls", render_okin_smart_remote),
     (GUIDE, "rummel-remote-controls", render_rummel_remote),
+    (GUIDE, "bicoflex-controls", render_bicoflex),
     (GUIDE, "froli-remote-controls", lambda: render_legacy_remote("froli_remote")),
     (GUIDE, "roewa-legacy-controls", lambda: render_legacy_remote("roewa_legacy")),
     (GUIDE, "easy-rest-controls", render_easy_rest),

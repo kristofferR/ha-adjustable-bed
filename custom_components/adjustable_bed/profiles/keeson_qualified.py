@@ -25,6 +25,7 @@ from ..const import (
     BED_TYPE_SHERWOOD,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
+    BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TITAN_ENSO,
     CONF_GARDAFLEX_CONFIRMED_ADDRESS,
     CONF_HUGEL_CONFIRMED_ADDRESS,
@@ -32,8 +33,10 @@ from ..const import (
     CONF_SHERWOOD_CONFIRMED_ADDRESS,
     CONF_SMARTREST_CONFIRMED_ADDRESS,
     CONF_SOFLIER_RECEIVER_CONFIRMED,
+    CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     CONF_TITAN_ENSO_CONFIRMED_ADDRESS,
     KEESON_BASE_NOTIFY_CHAR_UUID,
+    KEESON_BASE_SERVICE_UUID,
     KEESON_BASE_WRITE_CHAR_UUID,
 )
 from ..errors import (
@@ -43,6 +46,7 @@ from ..errors import (
     SmartrestManagementBackendError,
 )
 from .smartrest import NAME_FRAGMENT
+from .tempur_china import matches_device_name
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -323,9 +327,63 @@ LUFFABENZPRO3_RECEIVER: Final = _Luffabenzpro3Receiver(
 )
 
 
+class _TempurChinaReceiver(Receiver):
+    """Bind the app-confirmed receiver to a live, unambiguous writer."""
+
+    @property
+    def bounded_writes(self) -> bool:
+        return True
+
+    def require_confirmation(self, confirmed: bool) -> None:
+        if not confirmed:
+            raise BedNotConnectedError("tempur_china_receiver")
+
+    def require_candidate(self, hass: HomeAssistant, address: str) -> None:
+        info = bluetooth.async_last_service_info(hass, address, connectable=True)
+        if (
+            info is None
+            or not info.connectable
+            or info.address.upper() != address.upper()
+            or not has_fresh_advertisement_timestamp(info)
+            or not matches_device_name(info.device.name)
+        ):
+            raise BedNotConnectedError("tempur_china_receiver")
+
+    def require_route(self, client: BleakClient, expected_source: str | None) -> None:
+        if expected_source is not None and client_source(client) != expected_source:
+            raise BedNotConnectedError("tempur_china_route")
+
+    def resolve_roles(self, client: BleakClient, address: str) -> Roles:
+        self.require_peer(client, address)
+        proxy = client_uses_esphome_proxy(client)
+        if not proxy and native_bluez_backend(client) is None:
+            raise BedNotConnectedError("tempur_china_route")
+        services = [service for service in client.services if service.uuid.lower() == KEESON_BASE_SERVICE_UUID]
+        if len(services) != 1:
+            raise BedNotConnectedError("tempur_china_gatt")
+        writers = [char for char in services[0].characteristics if char.uuid.lower() == KEESON_BASE_WRITE_CHAR_UUID]
+        if len(writers) != 1:
+            raise BedNotConnectedError("tempur_china_gatt")
+        writer = writers[0]
+        response = "write" in writer.properties
+        if response == ("write-without-response" in writer.properties):
+            raise BedNotConnectedError("tempur_china_gatt")
+        if proxy and response:
+            # ESPHome matches write responses by address and handle alone.
+            raise BedNotConnectedError("tempur_china_proxy_write")
+        return Roles(writer, response)
+
+
+TEMPUR_CHINA_RECEIVER: Final = _TempurChinaReceiver(
+    "Tempur China", (), CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS, confirmed_address,
+    notification_role=False, strict_path=True,
+)
+
+
 RECEIVERS: Final = {
     BED_TYPE_HUGEL: HUGEL_RECEIVER,
     BED_TYPE_LUFFABENZPRO3: LUFFABENZPRO3_RECEIVER,
+    BED_TYPE_TEMPUR_CHINA: TEMPUR_CHINA_RECEIVER,
     BED_TYPE_TITAN_ENSO: TITAN_RECEIVER,
     BED_TYPE_SOFLIER: Receiver(
         "Soflier", ("base-", "smb-"), CONF_SOFLIER_RECEIVER_CONFIRMED,

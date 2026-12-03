@@ -155,6 +155,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
@@ -180,7 +181,6 @@ from .const import (
     CONF_MOTOR_PULSE_COUNT,
     CONF_MOTOR_PULSE_DELAY_MS,
     CONF_OKIN_GATEWAY_RECEIVER,
-    CONF_OKIN_REMOTE_BTS_RECEIVER,
     CONF_PAIRLINK_HOME_ID,
     CONF_PAIRLINK_HOST_SOURCE,
     CONF_PAIRLINK_PASSWORD_HEX,
@@ -275,6 +275,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "cheerssleep": SideProfile("CheersSleep"),
     "askona": SideProfile("Askona model", variant_owned=True),
     "enso": SideProfile("Enso Remote", frozenset({CONF_MOTOR_COUNT})),
+    BED_TYPE_TEMPUR_CHINA: SideProfile("Tempur China"),
     BED_TYPE_TITAN_ENSO: SideProfile("Titan by Enso"),
     BED_TYPE_ENSO2: SideProfile(
         "ENSO Sleep Control", frozenset({CONF_BLE_DEVICE_NAME}),
@@ -317,7 +318,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_LANGJUE: SideProfile("Langjue bed app", variant_owned=True),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),
     BED_TYPE_OKIN_REMOTE_BTS: SideProfile(
-        "OKIN smart remote 2.1", frozenset({CONF_OKIN_REMOTE_BTS_RECEIVER, CONF_MOTOR_COUNT}), variant_owned=True,
+        "OKIN smart remote 2.1", frozenset({CONF_MOTOR_COUNT}), variant_owned=True,
     ),
     BED_TYPE_GHOSTBED: SideProfile("GhostBed", frozenset({CONF_HAS_LIGHT})),
     BED_TYPE_FLEXISPOT: SideProfile("Flexispot", frozenset({CONF_HAS_LIGHT})),
