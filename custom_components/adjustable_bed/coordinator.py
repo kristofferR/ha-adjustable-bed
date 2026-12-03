@@ -639,7 +639,7 @@ class AdjustableBedCoordinator(
         self._connection_success_count: int = 0
         self._last_connection_attempt: datetime | None = None
         self._last_connection_error: str | None = None
-        self._last_mattress1st_admission_error: BedNotConnectedError | None = None
+        self._last_bed_admission_error: BedNotConnectedError | None = None
         # Wait before the next recovery of a bed that asks for one; it grows
         # while the bed stays away.
         self._recovery_retry_delay = _AUTO_RECONNECT_DELAY_SECONDS
@@ -2211,8 +2211,8 @@ class AdjustableBedCoordinator(
 
     def _not_connected_error(self) -> BedNotConnectedError:
         """Return the specific reason the bed could not be reached when known."""
-        if self._bed_type == BED_TYPE_MATTRESS1ST and self._last_mattress1st_admission_error is not None:
-            return self._last_mattress1st_admission_error
+        if self._last_bed_admission_error is not None:
+            return self._last_bed_admission_error
         if self._last_connection_error_type == BedGattAccessDeniedError.__name__:
             return BedGattAccessDeniedError()
         if self._last_connection_error_type == ComfortBaseManagementBackendError.__name__:
