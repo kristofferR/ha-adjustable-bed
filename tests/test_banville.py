@@ -368,13 +368,15 @@ async def test_late_feature_retries_are_serialized_deduplicated_and_link_bound(r
         ]
 
 
-@pytest.mark.parametrize(("name", "write_property", "valid"), [
-    ("SmartBedD1", "write-without-response", True),
-    ("SmartBed1", "write-without-response", False),
-    ("SmartBedD1", "write", False),
+@pytest.mark.parametrize(("variant", "name", "write_property", "valid"), [
+    ("p2_4", "SmartBedD1", "write-without-response", True),
+    ("p2_4", "SmartBed1", "write-without-response", False),
+    ("p2_4", "SmartBedD1", "write", False),
+    ("p1_5", "SmartBed1", "write-without-response", True),
+    ("p2_5", "SmartBedD1", "write-without-response", True),
 ])
 async def test_manual_setup_checks_driver_and_gatt_without_writes(
-    hass, enable_custom_integrations, name, write_property, valid,
+    hass, enable_custom_integrations, variant, name, write_property, valid,
 ):
     evidence, device = _fresh_gate("hci0", -55)
     device.address, device.name = ADDRESS, name
@@ -399,7 +401,7 @@ async def test_manual_setup_checks_driver_and_gatt_without_writes(
         result = await answer_app(hass, result, const.BED_TYPE_BANVILLE)
         result = await manager.async_configure(result["flow_id"], {CONF_ADDRESS: ADDRESS})
         assert result["step_id"] == "profile_questions"
-        result = await manager.async_configure(result["flow_id"], {const.CONF_PROTOCOL_VARIANT: "p2_4"})
+        result = await manager.async_configure(result["flow_id"], {const.CONF_PROTOCOL_VARIANT: variant})
         if result.get("step_id") == "finish_settings":
             result = await manager.async_configure(
                 result["flow_id"], {CONF_NAME: "BANVILLE", const.CONF_PREFERRED_ADAPTER: "auto"},
@@ -409,7 +411,7 @@ async def test_manual_setup_checks_driver_and_gatt_without_writes(
         result = await manager.async_configure(result["flow_id"], {})
     assert (result["type"] is FlowResultType.CREATE_ENTRY) is valid
     if valid:
-        assert result["data"][const.CONF_MOTOR_COUNT] == 4
-        assert result["data"][const.CONF_HAS_MASSAGE] is True
+        assert result["data"][const.CONF_MOTOR_COUNT] == PROFILES[variant].motors
+        assert result["data"][const.CONF_HAS_MASSAGE] is PROFILES[variant].has_accessories
     assert client.start_notify.await_count == int(valid)
     client.write_gatt_char.assert_not_awaited()

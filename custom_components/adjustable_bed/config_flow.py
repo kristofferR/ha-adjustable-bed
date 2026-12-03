@@ -1636,6 +1636,11 @@ def _motor_count_options(
         return [int(protocol_variant.rsplit("_", 1)[-1])] if protocol_variant in ALYA_LAYOUTS else [2]
     if bed_type == BED_TYPE_AMINACH_CONTROL:
         return [1]
+    if bed_type == BED_TYPE_BANVILLE:
+        from .profiles.banville import PROFILES as BANVILLE_PROFILES
+
+        profile = BANVILLE_PROFILES.get(protocol_variant)
+        return [profile.motors] if profile is not None else [2]
     if bed_type == BED_TYPE_MOTECK_TBA5:
         return [1, 2]
     if bed_type in {BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, "relax_motion"}:
