@@ -24,9 +24,15 @@ def _render() -> str:
             for key, opcode in app.MASSAGE_STEPS.items()
         ),
         ("Stop massage", (xor(app.MASSAGE_STOP),)),
+        *((f"{zone.capitalize()} massage level, 5", (
+            app.value_frame(opcode, 5),
+        )) for zone, opcode in app.MASSAGE_LEVELS.items()),
         ("Full massage", app.full_massage()),
         *((f"Massage wave {n}", app.wave(opcode)) for n, opcode in enumerate(app.WAVES, 1)),
         ("Toggle under-bed light", (app.NIGHTLIGHT_TOGGLE,)),
+        ("Light brightness, level 5", (app.nightlight_brightness(5),)),
+        ("Light timeout, 5 minutes", (app.nightlight_timeout(300),)),
+        ("Disable light timeout", (app.nightlight_timeout(0),)),
     ]
     return _block(
         _table(

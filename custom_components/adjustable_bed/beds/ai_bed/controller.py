@@ -1,4 +1,4 @@
-"""AI Bed and MPE V2 routes with captured-link writes and route-specific release."""
+"""AI Bed and MPE Smart Bedding routes with captured-link writes and release."""
 
 from __future__ import annotations
 
@@ -20,7 +20,8 @@ from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError
 from ...execution import ExecutionCapabilities
-from ...profiles.ai_bed import MPE_V2_MODEL_PROFILES, PROFILES, Profile, esp_name
+from ...profiles.ai_bed import PROFILES, Profile, esp_name
+from ...profiles.mpe_v2 import MODEL_PROFILES as MPE_MODEL_PROFILES
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController, require_controller
 from ..builder import BuildContext
@@ -150,21 +151,19 @@ class AiBedController(BedController):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(
-            k
-            for k, v in self.profile.actions.items()
-            if v.motion or self.profile.key == "limos" and not v.save
-        )
+        controls = self.execution.hold_controls or frozenset()
+        return tuple(key for key in self.profile.actions if key in controls)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        held = self.held_control_options
         specs = [
             ControllerButtonSpec(
                 f"ai_bed_{key}",
                 action.label,
                 partial(press, action=key),
                 translation_key=f"ai_bed_{key}",
-                hold=ControllerHoldSpec(key) if key in self.held_control_options else None,
+                hold=ControllerHoldSpec(key) if key in held else None,
                 requires_confirmation=action.save,
                 card=CARD_UTILITY
                 if action.motion
@@ -679,7 +678,7 @@ class AiBedController(BedController):
                 sent = await self._send(
                     link, self.profile.encode(action), self._coordinator.cancel_command
                 )
-                if sent and self.profile.key == "limos" and key == "deep_program":
+                if sent and self.profile.hold_recalls and key == "deep_program":
                     await self._hold_on_link("deep_recall", 1000, link, started_at=started_at)
             return
         if self.profile.key != "305" or key not in FIXED:
@@ -959,7 +958,7 @@ class MpeV2Controller(AiBedController):
         model = ctx.variant or ""
         super().__init__(
             ctx.coordinator,
-            MPE_V2_MODEL_PROFILES.get(model, PROFILES["unselected"]),
+            MPE_MODEL_PROFILES.get(model, PROFILES["unselected"]),
             ctx.live_device_name or "",
         )
         self._model = model
@@ -971,8 +970,7 @@ class MpeV2Controller(AiBedController):
         # The observed name belongs to this connection attempt's receiver.
         if client is not self._receiver_client:
             raise BedNotConnectedError("mpe_v2_address")
-        control = select_receiver(client, self._coordinator.address, self._model)
-        return control, control
+        return select_receiver(client, self._coordinator.address, self._model)
 
 
 async def build_controller(ctx: BuildContext) -> AiBedController:

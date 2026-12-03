@@ -544,7 +544,12 @@ def render_jiecang_queries() -> str:
 
 def render_beyosa() -> str:
     profile = jiecang_profiles.BEYOSA
-    flat, release = profile.flat
+    standard_directions = (
+        profile.directions("standard_2")
+        | profile.directions("standard_4_legacy")
+        | profile.directions("standard_3_split_upper")
+    )
+    bilateral_directions = profile.directions("standard_4_bilateral")
     return _block(
         _table(
             ("Service", "Command", "Notifications", "Name role"),
@@ -555,18 +560,39 @@ def render_beyosa() -> str:
             ),
         ),
         _table(
-            ("Control", "Bytes (hex)", "Timing"),
+            ("Layout", "Motor controls"),
+            (
+                (layout, ", ".join(axes))
+                for layout, axes in profile.layouts.items()
+            ),
+        ),
+        _table(
+            ("Control", "Standard bytes (hex)", "Four-motor split bytes (hex)"),
             (
                 *(
                     (
                         name.replace("_", " ").capitalize(),
-                        _hex(frame),
-                        f"One write per tap. Every {profile.hold.repeat_ms} ms during a hold",
+                        _hex(standard) if (standard := standard_directions.get(name)) else "—",
+                        _hex(bilateral) if (bilateral := bilateral_directions.get(name)) else "—",
                     )
-                    for name, frame in profile.directions.items()
+                    for name in dict.fromkeys((*standard_directions, *bilateral_directions))
                 ),
-                ("Direction release", _hex(profile.hold.releases[0][1]), _schedule(profile.hold.releases)),
-                ("Flat tap", _hex(flat[1]), f"One write, then long release at +{release[0]} ms"),
+                *(
+                    (label, _hex(profile.preset(preset, "standard_2")),
+                     _hex(profile.preset(preset, "standard_4_bilateral")))
+                    for preset, label in (
+                        ("flat", "Flat"), ("zero_g", "Zero gravity"), ("anti_snore", "Anti-snore"),
+                        ("tv", "TV"), ("yoga", "Yoga"),
+                    )
+                ),
+                ("Release", _hex(jiecang_codec.LONG_RELEASE), _hex(jiecang_codec.LONG_RELEASE)),
+            ),
+        ),
+        _table(
+            ("Memory position", "Recall", "Save"),
+            (
+                (str(slot), _hex(profile.memory(slot)), _hex(profile.memory(slot, save=True)))
+                for slot in (1, 2, 3)
             ),
         ),
     )

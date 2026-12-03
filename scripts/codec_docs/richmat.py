@@ -2197,7 +2197,7 @@ BLOCKS.append((GUIDE, "mlily0-commands", render_mlily0))
 def render_mlily_classic() -> str:
     rows: dict[tuple[str, str, str], list[str]] = {}
     for code, faceplate in mlily_classic.FACEPLATES.items():
-        actions: dict[str, mlily_classic.Action] = {}
+        actions: dict[str, mlily_classic.Action | None] = {}
         for label, directions in (
             ("Back", faceplate.back), ("Legs", faceplate.legs), ("Back and legs", faceplate.both),
         ):
@@ -2205,6 +2205,7 @@ def render_mlily_classic() -> str:
                 actions[f"{label} up"], actions[f"{label} down"] = directions
         for label, preset in (
             ("Zero gravity", faceplate.zero_g), ("Anti-snore", faceplate.anti_snore),
+            ("TV position", faceplate.tv), ("Lounge position", faceplate.lounge),
             *((f"Memory {i}", p) for i, p in enumerate(faceplate.memories, 1)),
         ):
             if preset:
@@ -2219,6 +2220,8 @@ def render_mlily_classic() -> str:
             if levels:
                 actions[f"Head massage {direction}"], actions[f"Foot massage {direction}"] = levels
         for label, action in actions.items():
+            if action is None:
+                continue
             row = (
                 label,
                 _hex(classic_frames.control(action.payload(raw=False), "FRAMED")),
@@ -2231,6 +2234,8 @@ def render_mlily_classic() -> str:
         )),
         _table(("Direct setting", "P1 and P2"), (
             ("Y6RM massage popup toggle", _hex(classic_frames.massage_popup("toggle"))),
+            *((f"Y6RM massage timer, {minutes} minutes", _hex(codec.command(opcode)))
+              for minutes, opcode in mlily_classic.Y6RM_TIMERS.items()),
             ("Alarm capability probe", _hex(classic_frames.ALARM_QUERY)),
             ("Alarm in 90 minutes, memory 1", " / ".join(_hex(p) for p in codec.countdown(90, 0x2E))),
             ("Cancel alarm", " / ".join(_hex(p) for p in codec.countdown(0, 0))),
@@ -2392,3 +2397,7 @@ BLOCKS.append((GUIDE, "flexx-motion", _flexx_motion.render))
 from scripts.codec_docs import _flexx_link  # noqa: E402
 
 BLOCKS.append((GUIDE, "flexx-link", _flexx_link.render))
+
+from scripts.codec_docs import _nordic_ergo  # noqa: E402
+
+BLOCKS.append((GUIDE, "nordic-ergo", _nordic_ergo.render))

@@ -20,7 +20,7 @@ from custom_components.adjustable_bed.beds.keeson.ergo_wellness import (
     async_check_access,
     build_controller,
 )
-from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner
+from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner, CharacteristicInfo
 from custom_components.adjustable_bed.bluetooth_freshness import FreshnessStatus
 from custom_components.adjustable_bed.codec import keeson
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow, CapabilityReport
@@ -37,7 +37,7 @@ from custom_components.adjustable_bed.profiles import ergo_wellness as app
 from custom_components.adjustable_bed.redaction import REDACTED, redact_bundle, redact_data
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
-from tests.keeson_ergo_wellness_vectors import DURATION, REMOTE, SERIALIZER
+from tests.keeson_ergo_wellness_vectors import DURATION, INDICATIONS, REMOTE, SERIALIZER
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 BED_ID = "KSWF19S123456789"
@@ -61,6 +61,34 @@ def test_codec_preserves_gson_null_and_empty_bed_id(_id, bed_id, expected):
     assert b'"dvid":"A\\u003c\\u0027\\u2028"' in keeson.json_packet(
         2, fields, "A<'\u2028", gson=True
     )
+
+
+@pytest.mark.parametrize("_id,payload,expected", INDICATIONS, ids=[row[0] for row in INDICATIONS])
+def test_frozen_indication_shapes(_id, payload, expected):
+    assert app.reply_shape(payload) == expected
+
+
+def test_indication_shape_requires_one_complete_unambiguous_object():
+    payload = b'{"data":{"si":0,"lb":0,"hr":65,"br":14}}'
+    assert app.reply_shape(payload) == "telemetry"
+    for frame in (
+        b'{"data":{"MAC":"fixture","dspsen":3}}',
+        b'{"data":{"ver":123}}',
+        b'{"data":{"timer":8}}',
+        b'{"chkStatu":1,"headPlus":9,"data":{}}',
+        b'{"data":{"timer":false,"key":"0x20000000"}}',
+        payload.replace(b'"si":0,', b""),
+        payload.replace(b'"hr":65', b'"hr":false'),
+        payload.replace(b'"hr":65', b'"hr":"65"'),
+        payload.replace(b'"hr":65', b'"hr":2147483648'),
+        payload.replace(b'"lb":0', b'"lb":1,"lb":0'),
+        b'{"wifiConnect":1,' + payload[1:],
+        b'{"di":"\xff",' + payload[1:],
+        payload[:20],
+        payload[20:],
+        payload + payload,
+    ):
+        assert app.reply_shape(frame) is None, frame
 
 
 def _client(write=("write",), indicate=("indicate",), *, mtu=260, unacknowledged_size=257):
@@ -568,3 +596,125 @@ async def test_support_capture_masks_private_json_indications(hass):
     assert [notification.data_hex for notification in runner._notifications] == [
         payloads[0].hex(), REDACTED, REDACTED, REDACTED, REDACTED, REDACTED,
     ]
+
+
+@pytest.mark.parametrize("route", ("configured", "raw_configured", "raw_dawn_house", "raw_unknown"))
+async def test_support_capture_only_exports_exact_timer_replies_for_wellness(hass, caplog, route):
+    other_address = "AA:BB:CC:DD:EE:01"
+    coordinator = None
+    if route == "configured":
+        coordinator = _coordinator(_client())
+        coordinator.bed_type = BED_TYPE_ERGO_WELLNESS
+    saved_address = ADDRESS.lower() if route == "raw_configured" else other_address
+    MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_ADDRESS: saved_address,
+            CONF_BED_TYPE: BED_TYPE_ERGO_WELLNESS,
+            CONF_ERGO_WELLNESS_BED_ID: BED_ID,
+        },
+    ).add_to_hass(hass)
+    if route == "raw_dawn_house":
+        MockConfigEntry(
+            domain=DOMAIN,
+            data={CONF_ADDRESS: ADDRESS, CONF_BED_TYPE: "agingplace"},
+        ).add_to_hass(hass)
+
+    runner = BLEDiagnosticRunner(hass, ADDRESS, coordinator=coordinator)
+    timer = INDICATIONS[0][1]
+    telemetry = INDICATIONS[5][1]
+    payloads = (
+        timer,
+        telemetry,
+        b'{"data":{"hr":"sensitive-reading","lb":0}}',
+        b'{"di":"unrelated-identifier","data":{"timer":45,"key":"0x20000000"}}',
+        b'{"data":{"timer":45,"key":"0x20000000","hr":62}}',
+        b'{"data":{"si":1,"hr":62',
+    )
+    with caplog.at_level("DEBUG", logger="custom_components.adjustable_bed.ble_diagnostics"):
+        for payload in payloads:
+            if route == "configured":
+                runner._raw_notify_callback(TRANSPORT.notify_uuid, payload)
+            else:
+                runner._notification_handler_sync(
+                    TRANSPORT.notify_uuid, object(), bytearray(payload)
+                )
+        await asyncio.gather(*runner._background_tasks)
+
+    protected = route in ("configured", "raw_configured")
+    secret_payloads = payloads[1:] if protected else payloads[-1:]
+    assert [item.data_hex for item in runner._notifications] == [
+        REDACTED if payload in secret_payloads else payload.hex() for payload in payloads
+    ]
+    summary = runner._build_notification_summary()["by_characteristic"][TRANSPORT.notify_uuid]
+    assert summary["count"] == len(payloads)
+    assert summary["observed_payload_lengths"] == sorted({len(payload) for payload in payloads})
+    assert timer.decode() in summary["ascii_previews"]
+    for payload in secret_payloads:
+        assert payload.hex() not in json.dumps(summary)
+        assert payload.decode()[:45] not in "\n".join(summary["ascii_previews"])
+        assert payload.hex() not in caplog.text
+
+
+@pytest.mark.parametrize(("uuid", "payload"), [
+    (TRANSPORT.notify_uuid, INDICATIONS[5][1]),
+    (TRANSPORT.write_uuid, b'{"dvid":"example-bed-id","code":1}'),
+])
+async def test_raw_capture_hides_wellness_readback(hass, uuid, payload):
+    MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_ADDRESS: ADDRESS,
+            CONF_BED_TYPE: BED_TYPE_ERGO_WELLNESS,
+            CONF_ERGO_WELLNESS_BED_ID: BED_ID,
+        },
+    ).add_to_hass(hass)
+    runner = BLEDiagnosticRunner(hass, ADDRESS)
+    runner._client = SimpleNamespace(
+        is_connected=True, read_gatt_char=AsyncMock(return_value=payload)
+    )
+    info = CharacteristicInfo(uuid, 4, ["read"])
+
+    await runner._read_characteristic(info.uuid, info, runner._client)
+
+    assert info.read_result == {"hex": REDACTED, "length": len(payload), "ascii_preview": None}
+
+
+async def test_indication_counts_are_scoped_to_the_current_subscription():
+    client = _client()
+    coordinator = _coordinator(client)
+    controller = ErgoWellnessController(coordinator, BED_ID, timed_modes=False)
+    timer = bytearray(INDICATIONS[0][1])
+    telemetry = bytearray(INDICATIONS[5][1])
+
+    async def early_indication(sender, callback):
+        callback(sender, telemetry)
+
+    client.start_notify.side_effect = early_indication
+    await controller.start_notify()
+    expected = {"timer_shape_frames": 0, "telemetry_shape_frames": 0}
+    assert controller.protocol_diagnostics == expected
+    sender, old_callback = client.start_notify.await_args.args
+    old_callback(SimpleNamespace(handle=sender.handle), telemetry)
+    assert controller.protocol_diagnostics == expected
+    old_callback(sender, timer)
+    old_callback(sender, telemetry)
+    assert controller.protocol_diagnostics == {"timer_shape_frames": 1, "telemetry_shape_frames": 1}
+    coordinator.connection_generation += 1
+    old_callback(sender, telemetry)
+    assert controller.protocol_diagnostics == {}
+
+    await controller.start_notify()
+    assert controller.protocol_diagnostics == expected
+    old_callback(sender, timer)
+    assert controller.protocol_diagnostics == expected
+    sender, callback = client.start_notify.await_args.args
+    callback(sender, timer)
+    assert controller.protocol_diagnostics == {"timer_shape_frames": 1, "telemetry_shape_frames": 0}
+    coordinator.address = "AA:BB:CC:DD:EE:01"
+    callback(sender, telemetry)
+    assert controller.protocol_diagnostics == {}
+    controller.on_disconnect()
+    assert controller.protocol_diagnostics == {}
+    coordinator.handle_controller_state_updates.assert_not_called()
+    client.write_gatt_char.assert_not_awaited()

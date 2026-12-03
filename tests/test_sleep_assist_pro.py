@@ -17,6 +17,7 @@ from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.keeson.sleep_assist_pro import SleepAssistProController
 from custom_components.adjustable_bed.codec import keeson, sleep_assist_pro, sleep_assistant
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import sleep_assist_pro as app
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.form_helpers import finish_new_bed
@@ -288,6 +289,178 @@ async def test_service_order_and_retired_callback():
         await c.async_discover_capabilities()
 
 
+@pytest.mark.parametrize(
+    ("route", "name", "light", "controls", "frames"),
+    [
+        ("p2", "ErgoSportive", True, ["head"], ["00b0"]),
+        ("p3", "", False, ["head"], []),
+        (
+            "p3", "ErgoSportive", True, ["dimmer"],
+            ["aa03000a00040100000000faf355", "aa01000901210000020000d155"],
+        ),
+        ("p4", "", True, ["head"], []),
+    ],
+)
+async def test_connect_hydrates_only_configured_remote_feedback(route, name, light, controls, frames):
+    profile = selected(route, controls, name=name, light=light)
+    transport = app.TRANSPORTS[route][0]
+    controller, _, client, _ = connected(profile, (transport,))
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    await controller.async_after_connect(SimpleNamespace(is_current=lambda: True))
+
+    assert [call.args[1].hex() for call in client.write_gatt_char.call_args_list] == frames
+    assert ("sleep_assist_pro_refresh_info" in {b.key for b in controller.controller_button_specs}) == (
+        route == "p3"
+    )
+
+
+async def test_refresh_bed_information_uses_frozen_queries_and_accepts_only_valid_batch_records():
+    controller, _, client, _ = connected(
+        selected("p3", ["dimmer"], light=True, name="ErgoSportive"), (app.NORDIC_0001,)
+    )
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    char, receive = client.start_notify.call_args.args
+    vectors = FIXTURE["alarm_replies"]
+    populated = bytearray.fromhex(vectors["zero_g"])
+    empty = bytearray.fromhex(vectors["empty"])
+    empty[3:5] = b"\xff\xff"  # Empty slots have no clock value to validate.
+    disabled = bytearray(populated)
+    disabled[8] = 0
+    # Synthetic capacity response using the frozen 17-byte discriminator.
+    capacity = bytearray.fromhex("ddee0a9f0000800000000000000000eedd")
+    version = bytearray.fromhex("8b0000021800000105020900")
+    receive(char, populated)
+    assert controller.protocol_diagnostics == {}
+
+    queries = FIXTURE["startup_queries"]
+    capacity_query = queries["mcu_capacity"]
+    brightness_query = next(v["expected_bytes"] for v in FIXTURE["vectors"] if v["id"] == "V11")
+    writes = []
+    with virtual_clock() as clock:
+        def written(characteristic, data, *, response):
+            assert characteristic.uuid == app.NORDIC_0001.write_uuid
+            assert not response
+            writes.append((round(clock.time() * 1000), data.hex()))
+            if data.hex() == queries["alarm"]:
+                receive(char, populated[:-1])
+                for index, value in ((3, 255), (4, 60)):
+                    invalid_time = bytearray(populated)
+                    invalid_time[index] = value
+                    receive(char, invalid_time)
+                for record in (populated, empty, disabled, empty, empty, empty, populated):
+                    receive(char, record)
+            elif data.hex() == capacity_query[40:]:
+                receive(char, capacity)
+                receive(char, version)
+
+        client.write_gatt_char.side_effect = written
+        await controller.refresh_bed_information()
+
+    assert writes == [
+        (0, brightness_query),
+        (700, capacity_query[:40]), (700, capacity_query[40:]),
+        (800, brightness_query),
+        (1300, capacity_query[:40]), (1300, capacity_query[40:]),
+        (1300, queries["alarm"]),
+    ]
+    assert controller.protocol_diagnostics == {
+        "versions": {"bt": "2.18", "mcu": "2.09", "dsp": "1.05"},
+        "legacy_alarm_records": [
+            {"hour": 20, "minute": 30, "action_code": 16, "week_mask": 64, "enabled": True},
+            None,
+            {"hour": 20, "minute": 30, "action_code": 16, "week_mask": 64, "enabled": False},
+            None, None, None,
+        ],
+        "mcu_capacity_marker": 128,
+    }
+    controller.on_disconnect()
+    receive(char, populated)
+    receive(char, capacity)
+    assert controller.protocol_diagnostics == {}
+
+
+async def test_refresh_probes_stop_when_the_subscription_is_replaced():
+    controller, _, client, _ = connected(
+        selected("p3", ["dimmer"], light=True, name="ErgoSportive"), (app.NORDIC_0001,)
+    )
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+
+    async def written(_characteristic, data, *, response):
+        if data == sleep_assistant.light():
+            await controller.stop_notify()
+            await controller.start_notify()
+
+    client.write_gatt_char.side_effect = written
+    with virtual_clock(), pytest.raises(BedNotConnectedError):
+        await controller.refresh_bed_information()
+
+    assert [call.args[1] for call in client.write_gatt_char.call_args_list] == [
+        bytes.fromhex("aa01000901210000020000d155"),
+    ]
+
+
+@pytest.mark.parametrize("interruption", ["write_error", "write_timeout", "reply_timeout", "cancel"])
+async def test_incomplete_alarm_read_cannot_be_completed_by_late_notifications(interruption):
+    controller, coordinator, client, _ = connected(selected("p3", ["head"]), (app.NORDIC_0001,))
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    char, receive = client.start_notify.call_args.args
+    populated = bytearray.fromhex(FIXTURE["alarm_replies"]["zero_g"])
+    empty = bytearray.fromhex(FIXTURE["alarm_replies"]["empty"])
+
+    async def written(_characteristic, data, *, response):
+        assert data == sleep_assistant.ALARM_QUERY
+        for _ in range(5):
+            receive(char, populated)
+        if interruption == "write_error":
+            raise BleakError("test transport failure")
+        if interruption == "write_timeout":
+            await asyncio.Future()
+        if interruption == "cancel":
+            asyncio.get_running_loop().call_later(0.1, coordinator.cancel_command.set)
+
+    client.write_gatt_char.side_effect = written
+    with virtual_clock() as clock:
+        error = {"write_error": BleakError, "cancel": asyncio.CancelledError}.get(
+            interruption, TimeoutError
+        )
+        with pytest.raises(error):
+            await controller.refresh_bed_information()
+        if interruption == "reply_timeout":
+            assert clock.time() == pytest.approx(app.GATT_OPERATION_TIMEOUT_SECONDS)
+        if interruption == "cancel":
+            assert clock.time() == pytest.approx(0.1)
+        for _ in range(6):
+            receive(char, populated)
+        assert "legacy_alarm_records" not in controller.protocol_diagnostics
+
+        coordinator.cancel_command.clear()
+        before = client.write_gatt_char.await_count
+        # Resubscribing on the same physical connection cannot fence a delayed record.
+        await controller.stop_notify()
+        await controller.start_notify()
+        with pytest.raises(ServiceValidationError) as blocked:
+            await controller.refresh_bed_information()
+        assert blocked.value.translation_key == "sleep_assist_pro_alarm_reconnect"
+        assert client.write_gatt_char.await_count == before
+
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        current_char, current_receive = client.start_notify.call_args.args
+
+        def new_batch(*args, **kwargs):
+            receive(char, populated)
+            for _ in range(6):
+                current_receive(current_char, empty)
+
+        client.write_gatt_char.side_effect = new_batch
+        await controller.refresh_bed_information()
+        assert controller.protocol_diagnostics["legacy_alarm_records"] == [None] * 6
+
+
 async def test_dawn_house_p5_exposes_in_out_only():
     c, _, client, _ = connected(selected("p5", ["dawnhouse"], name="DawnHouse"), (app.EE00,))
     assert c.held_control_options == ()
@@ -398,6 +571,137 @@ async def _setup_native_pro(hass, client, route, controls, *, light=False, name=
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+@pytest.mark.parametrize("stop_during_read", [False, True])
+async def test_public_refresh_presses_queue_and_stop_can_cancel_them(
+    hass, mock_coordinator_connected, mock_establish_connection, mock_bleak_client,
+    enable_custom_integrations, monkeypatch, stop_during_read,
+):
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.command_scheduler import (
+        CommandHandle,
+        CommandKind,
+        CommandOutcome,
+    )
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    entry = await _setup_native_pro(hass, mock_bleak_client, "p3", ["head"])
+    registry = er.async_get(hass)
+    refresh = registry.async_get_entity_id(
+        "button", const.DOMAIN, "AA:BB:CC:DD:EE:FF_sleep_assist_pro_refresh_info"
+    )
+    stop = registry.async_get_entity_id("button", const.DOMAIN, "AA:BB:CC:DD:EE:FF_stop")
+    assert refresh is not None and stop is not None
+    registry.async_update_entity(refresh, disabled_by=None)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert await runtime.async_ensure_connected()
+    connection_attempts = mock_establish_connection.await_count
+    char, receive = mock_bleak_client.start_notify.call_args.args
+    scheduler = runtime.command_scheduler
+    enqueue = scheduler.enqueue
+    admitted: asyncio.Queue[CommandHandle] = asyncio.Queue()
+    writes: asyncio.Queue[bytes] = asyncio.Queue()
+
+    async def record_admission(intent, **kwargs):
+        handle = await enqueue(intent, **kwargs)
+        admitted.put_nowait(handle)
+        return handle
+
+    monkeypatch.setattr(scheduler, "enqueue", record_admission)
+    mock_bleak_client.write_gatt_char.side_effect = (
+        lambda _char, data, *, response: writes.put_nowait(data)
+    )
+
+    async def press(entity_id):
+        await hass.services.async_call("button", "press", {"entity_id": entity_id}, blocking=True)
+
+    empty = bytearray.fromhex(FIXTURE["alarm_replies"]["empty"])
+    query = bytes.fromhex(FIXTURE["startup_queries"]["alarm"])
+    neutral = bytes.fromhex("aa03000a00040100000000faf355")
+    with virtual_clock() as clock:
+        async with asyncio.TaskGroup() as presses:
+            presses.create_task(press(refresh))
+            first = await admitted.get()
+            assert await writes.get() == query
+            presses.create_task(press(refresh))
+            second = await admitted.get()
+
+            assert first.intent.kind is second.intent.kind is CommandKind.INSPECTION
+            assert scheduler.active is first and scheduler.has_pending
+            assert not first.context.cancel_event.is_set()
+            assert writes.empty()
+            if stop_during_read:
+                started = clock.time()
+                await press(stop)
+                assert clock.time() == started
+                assert await writes.get() == neutral
+            else:
+                for _ in range(6):
+                    receive(char, empty)
+                assert await writes.get() == query
+                for _ in range(6):
+                    receive(char, empty)
+
+    expected = CommandOutcome.STOPPED if stop_during_read else CommandOutcome.COMPLETED
+    assert first.outcome is second.outcome is expected
+    assert writes.empty() and not scheduler.has_pending
+    assert mock_establish_connection.await_count == connection_attempts
+    diagnostics = runtime.controller.protocol_diagnostics
+    if stop_during_read:
+        assert "legacy_alarm_records" not in diagnostics
+    else:
+        assert diagnostics["legacy_alarm_records"] == [None] * 6
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("ergosportive", [False, True])
+async def test_public_stop_reconnects_without_optional_probes(
+    hass, mock_coordinator_connected, mock_establish_connection, mock_bleak_client,
+    enable_custom_integrations, ergosportive,
+):
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+    entry = await _setup_native_pro(
+        hass, mock_bleak_client, "p3", ["head", "dimmer"] if ergosportive else ["head"],
+        light=ergosportive, name="ErgoSportive" if ergosportive else "",
+    )
+    runtime = entry_runtime(hass, entry.entry_id)
+    assert await runtime.async_ensure_connected()
+    assert await runtime.async_disconnect()
+
+    registry = er.async_get(hass)
+    stop = registry.async_get_entity_id("button", const.DOMAIN, "AA:BB:CC:DD:EE:FF_stop")
+    assert stop is not None
+    refresh = registry.async_get_entity_id(
+        "button", const.DOMAIN, "AA:BB:CC:DD:EE:FF_sleep_assist_pro_refresh_info"
+    )
+    assert refresh is not None and registry.async_get(refresh).disabled
+    attempts = mock_establish_connection.await_count
+    neutral = bytes.fromhex("aa03000a00040100000000faf355")
+    timeline = []
+
+    with virtual_clock() as clock:
+        async def subscribe(_characteristic, _callback):
+            timeline.append((clock.time(), None))
+
+        async def written(_characteristic, data, *, response):
+            timeline.append((clock.time(), data))
+            if data != neutral:
+                await asyncio.Future()
+
+        mock_bleak_client.start_notify.side_effect = subscribe
+        mock_bleak_client.write_gatt_char.side_effect = written
+        await hass.services.async_call("button", "press", {"entity_id": stop}, blocking=True)
+
+    assert mock_establish_connection.await_count == attempts + 1
+    assert timeline == [(timeline[0][0], None), (timeline[0][0], neutral)]
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("stall_cleanup", [False, True])

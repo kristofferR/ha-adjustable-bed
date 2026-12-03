@@ -69,6 +69,8 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
+    BED_TYPE_NORDIC_ERGO,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SLEEP_NUMBER,
     CONF_BED_TYPE,
     CONF_PAIR_ID,
@@ -417,6 +419,15 @@ class PairedBedCoordinator:
 
         await self._run("seek", side, op, resource=f"motor:{position_key}")
 
+    async def async_execute_controller_inspection(
+        self, inspect_fn: CommandFn, *, side: str = SIDE_BOTH, resource: str | None = None
+    ) -> None:
+        """Run an inspection through the topology that owns the targeted receiver."""
+        async def op(child: BedChild) -> None:
+            await child.async_execute_controller_inspection(inspect_fn, resource=resource)
+
+        await self.async_inspect_child_operation(op, side=side, resource=resource)
+
     async def async_run_child_operation(
         self,
         action: str,
@@ -603,6 +614,11 @@ class PairedBedCoordinator:
     async def async_stop_command(self, *, side: str = SIDE_BOTH) -> None:
         """Stop the targeted side(s); never let one side's failure skip another."""
         targets = self._topology.cancellation_targets(self.targets_for(side))
+        if side in (SIDE_BOTH, SIDE_RIGHT) and not CONTROLLER_GESTURE_RELEASE.get():
+            both = self.targets_for(SIDE_BOTH)
+            if len(both) == 2 and all(child.bed_type == BED_TYPE_SECRET_MOTIONBED for _, child in both):
+                # The app mirrors explicit STOP even when ordinary writes target the second bed.
+                targets = sorted(both, key=lambda target: target[0] != SIDE_RIGHT)
         # Bump EVERY targeted side's counter first so a movement still queued on
         # a lane for that side drops instead of starting after this stop,
         # including a side that gets no STOP frame below.
@@ -714,14 +730,17 @@ class PairedBedCoordinator:
         errors: dict[str, BaseException] = {}
         for side, child in targets:
             if isinstance(child, SingleAddressSideCoordinator) or child.bed_type not in (
-                BED_TYPE_EASY_REST, BED_TYPE_MLILY_CLASSIC,
+                BED_TYPE_EASY_REST,
+                BED_TYPE_MLILY_CLASSIC,
+                BED_TYPE_NORDIC_ERGO,
+                BED_TYPE_SECRET_MOTIONBED,
             ):
                 remaining.append((side, child))
                 continue
             try:
                 if child.is_connected:
                     tasks[side] = child.admit_stop_command(
-                        current_link_only=child.bed_type == BED_TYPE_EASY_REST, resources=resources
+                        current_link_only=child.bed_type != BED_TYPE_MLILY_CLASSIC, resources=resources
                     )
                 else:
                     child.request_command_cancel(resources=resources)
@@ -1230,6 +1249,14 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         )
         self._sync_position_state()
 
+    async def async_execute_controller_inspection(
+        self, inspect_fn: CommandFn, *, resource: str | None = None
+    ) -> None:
+        await self.async_execute_controller_command(
+            inspect_fn, cancel_running=False, resource=resource,
+            kind=CommandKind.INSPECTION, read_positions_after_operation=False,
+        )
+
     def claim_hold_lease(
         self,
         lease: HoldLease,
@@ -1691,6 +1718,13 @@ class PairedSideProxy(EntityRuntimeView):
         await self._pair_parent.async_execute_controller_command(
             command_fn, side=self._pair_side, cancel_running=cancel_running,
             skip_disconnect=skip_disconnect, resource=resource, resources=resources,
+        )
+
+    async def async_execute_controller_inspection(
+        self, inspect_fn: ControllerCommand, *, resource: str | None = None
+    ) -> None:
+        await self._pair_parent.async_execute_controller_inspection(
+            inspect_fn, side=self._pair_side, resource=resource
         )
 
     async def async_seek_position(
