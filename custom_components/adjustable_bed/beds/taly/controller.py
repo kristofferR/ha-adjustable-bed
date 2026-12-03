@@ -885,13 +885,13 @@ class TalyController(TalyTransport):
     async def bed_timer(self, choice: int, *, massage: bool = False, side: str = "") -> None:
         target = self.target(Family.BED, side)
         async with self.transaction() as link:
-            state = self._bed.setdefault(target.scope, BedState())
             off = choice == 0
             if massage:
-                self.require_massage(target)
+                state = await self._require_live_massage(link, target)
                 opcode, argument = (0x1C, 0) if off else (0x15 + choice, 1)
                 updates = (MASSAGE_TIMER_MINUTES(0 if off else MASSAGE_TIMERS[choice]),)
             else:
+                state = self._bed.setdefault(target.scope, BedState())
                 opcode, argument = (0x4B, 0) if off else (0x18 + choice, 0)
                 updates = (LIGHT_TIMER_OPTION("Off" if off else LIGHT_TIMERS[choice]),)
             with self.sent_state(*updates) if not side else self.sent_state():
@@ -919,14 +919,8 @@ class TalyController(TalyTransport):
     supports_massage_timer = auto_enable_massage
     supports_massage_wave_frequency_control = auto_enable_massage
 
-    def require_massage(self, target: Target) -> BedState:
-        state = self._bed.get(target.scope)
-        if state is None or not state.massage:
-            raise invalid("taly_target_unavailable")
-        return state
-
     async def async_require_live_massage(self, side: str) -> None:
-        """Resolve massage support for the current receiver before a batch save."""
+        """Resolve massage support on the current receiver before a command."""
         target = self.target(Family.BED, side)
         async with self.transaction() as link:
             await self._require_live_massage(link, target)
@@ -942,7 +936,10 @@ class TalyController(TalyTransport):
                 lambda reply: reply.is_kind(Family.SHORT, 0, 0x2A) and len(reply.raw) >= 14,
                 preparation=True,
             )
-        return self.require_massage(target)
+            state = self._bed.get(target.scope)
+        if state is None or not state.massage:
+            raise invalid("taly_target_unavailable")
+        return state
 
     @property
     def massage_timer_options(self) -> list[int]:
@@ -955,7 +952,7 @@ class TalyController(TalyTransport):
     async def bed_massage(self, on: bool | None, side: str = "") -> None:
         target = self.target(Family.BED, side)
         async with self.transaction() as link:
-            state = self.require_massage(target)
+            state = await self._require_live_massage(link, target)
             on = not state.massage_running if on is None else on
             with self.sent_state(MASSAGE_ACTIVE(on)) if not side else self.sent_state():
                 await self.send_target(link, target, wire.bed_move(target.scope, 0x1C, int(on)))
@@ -972,8 +969,9 @@ class TalyController(TalyTransport):
 
     async def bed_massage_step(self, opcode: int, side: str = "") -> None:
         target = self.target(Family.BED, side)
-        self.require_massage(target)
-        await self.bed_command(opcode, 1, side)
+        async with self.transaction() as link:
+            await self._require_live_massage(link, target)
+            await self.send_target(link, target, wire.bed_move(target.scope, opcode, 1))
 
     async def massage_head_up(self) -> None:
         self._check_bed_frame()

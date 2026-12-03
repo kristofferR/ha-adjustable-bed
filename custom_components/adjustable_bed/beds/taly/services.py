@@ -47,16 +47,17 @@ class BedAction:
     massage: bool = False
     ring: bool = False
 
+    @property
+    def requires_massage(self) -> bool:
+        return self.operation.startswith("massage_") or self.operation == "save_massage"
+
     def validate(self, controller: TalyController) -> None:
-        target = controller.target(wire.Family.BED, self.side)
+        controller.target(wire.Family.BED, self.side)
         if self.operation == "save_all" and self.side:
             raise invalid("taly_target_unavailable")
-        if self.operation.startswith("massage_") or self.operation == "save_massage":
-            controller.require_massage(target)
 
     async def execute(self, controller: TalyController) -> None:
-        if self.operation != "save_massage":
-            self.validate(controller)
+        self.validate(controller)
         match self.operation:
             case "light_power":
                 await controller.bed_light(self.enabled, self.side)
@@ -104,7 +105,6 @@ def register_services(hass: HomeAssistant) -> None:
         _capture_command_admission,
         _execute_preflighted,
         _family_command,
-        _preflight_and_execute,
         _preflight_each,
         _release_preflighted,
         _Selection,
@@ -133,11 +133,7 @@ def register_services(hass: HomeAssistant) -> None:
     ) -> None:
         async def handle(call: ServiceCall) -> ServiceResponse:
             targets = _call_targets(call)
-            save_selection = (
-                _Selection.capture(targets)
-                if family == wire.Family.BED and call.data["operation"] == "save_massage"
-                else None
-            )
+            selection = _Selection.capture(targets)
             admissions = [
                 _capture_command_admission(target, side, ALL_COMMAND_RESOURCES)
                 for target, side in targets
@@ -171,6 +167,7 @@ def register_services(hass: HomeAssistant) -> None:
             if any(field not in data for field in required):
                 raise invalid("taly_invalid_setting")
             action = create(**data)
+            requires_massage = isinstance(action, BedAction) and action.requires_massage
             response: JsonObjectType = {}
 
             async def execute(controller: TalyController) -> None:
@@ -179,44 +176,41 @@ def register_services(hass: HomeAssistant) -> None:
                     target = controller.target(family, data["side"])
                     response[controller.entry_id] = controller.feedback(target)
 
-            if isinstance(action, BedAction) and save_selection is not None:
-
-                async def check_massage(target: BedChild, controller: BedController) -> None:
-                    if not isinstance(controller, TalyController):
-                        raise invalid(
-                            "feature_not_supported", device_name=target.name, feature="this action"
-                        )
-                    await controller.async_require_live_massage(action.side)
-
-                try:
-                    preflighted = await _preflight_each(
-                        targets, check_massage, require_live=lambda c: isinstance(c, TalyController)
+            async def check(target: BedChild, controller: BedController) -> None:
+                if not isinstance(controller, TalyController):
+                    raise invalid(
+                        "feature_not_supported", device_name=target.name, feature="this action"
                     )
-                except ServiceValidationError as err:
-                    if err.translation_key != "bed_changed" or not save_selection.stopped():
-                        raise
-                    save_selection.require_unchanged(call)
-                    return response if call.return_response else None
-                if save_selection.stopped():
-                    await _release_preflighted(preflighted)
-                    save_selection.require_unchanged(call)
-                    return response if call.return_response else None
-                await _execute_preflighted(
-                    targets,
-                    preflighted,
-                    _family_command(TalyController, execute),
-                    admissions=admissions,
-                    resource=None,
+                if requires_massage:
+                    await controller.async_require_live_massage(data["side"])
+                else:
+                    action.validate(controller)
+
+            def require_live(controller: BedController) -> bool:
+                # Hub slots and massage capabilities are cleared on disconnect.
+                return isinstance(controller, TalyController) and (
+                    requires_massage or controller.profile.family == wire.Family.HUB
                 )
-            else:
-                await _preflight_and_execute(
-                    targets,
-                    TalyController,
-                    execute,
-                    validate=action.validate,
-                    resource=None,
-                    admissions=admissions,
-                )
+
+            try:
+                preflighted = await _preflight_each(targets, check, require_live=require_live)
+            except ServiceValidationError as err:
+                if err.translation_key != "bed_changed" or not selection.stopped():
+                    raise
+                selection.require_unchanged(call)
+                return response if call.return_response else None
+            if selection.stopped():
+                await _release_preflighted(preflighted)
+                selection.require_unchanged(call)
+                return response if call.return_response else None
+
+            await _execute_preflighted(
+                targets,
+                preflighted,
+                _family_command(TalyController, execute),
+                admissions=admissions,
+                resource=None,
+            )
             return response if call.return_response else None
 
         hass.services.async_register(

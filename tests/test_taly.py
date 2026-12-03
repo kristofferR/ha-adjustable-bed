@@ -692,9 +692,9 @@ async def test_save_massage_preflights_every_target(
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
-@pytest.mark.parametrize("confirmed_button", [False, True])
-async def test_save_massage_reconnects_and_reads_delayed_capability(
-    hass, taly_action_device, mock_establish_connection, confirmed_button
+@pytest.mark.parametrize("operation", ["save_massage", "confirmed_button", "massage_power"])
+async def test_massage_action_reconnects_and_reads_delayed_capability(
+    hass, taly_action_device, mock_establish_connection, operation
 ):
     client, scope, call = taly_action_device
     (entry,) = hass.config_entries.async_entries(DOMAIN)
@@ -716,7 +716,7 @@ async def test_save_massage_reconnects_and_reads_delayed_capability(
             await startup(uuid, data, **kwargs)
 
     client.write_gatt_char.side_effect = reply
-    if confirmed_button:
+    if operation == "confirmed_button":
         button = er.async_get(hass).async_get_entity_id(
             "button", DOMAIN, f"{ADDRESS}_save_massage_memory"
         )
@@ -725,11 +725,76 @@ async def test_save_massage_reconnects_and_reads_delayed_capability(
             await hass.services.async_call(
                 DOMAIN, "press_confirmed", {"entity_id": button, "confirmed": True}, blocking=True
             )
-    else:
+    elif operation == "save_massage":
         await call("taly_bed_comfort", "save_massage")
+    else:
+        await call("taly_bed_comfort", "massage_power", enabled=True)
     mock_establish_connection.assert_awaited_once()
     assert feature_queries == 2
-    assert frames(client)[-1][4:9] == bytes.fromhex("01001C1401")
+    if operation == "massage_power":
+        assert frames(client)[-1] == wire.bed_move(scope, 0x1C, 1)
+    else:
+        assert frames(client)[-1][4:9] == bytes.fromhex("01001C1401")
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
+async def test_taly_hub_service_reconnects_and_resolves_slot(
+    hass, taly_action_device, mock_establish_connection
+):
+    client, _, call = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    await entry_runtime(hass, entry.entry_id).async_disconnect()
+    mock_establish_connection.reset_mock()
+    client.write_gatt_char.reset_mock()
+
+    await call("taly_airbag", "pumps", slot="left", pumps=2)
+
+    mock_establish_connection.assert_awaited_once()
+    assert frames(client)[-1] == wire.airbag(bytes.fromhex("A1234569"), 1, 0x20, b"\x02")
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize(
+    ("operation", "settings", "opcode"),
+    [
+        ("massage_power", {"enabled": True}, 0x1C),
+        ("massage_timer", {"timer": 1}, 0x16),
+        ("massage_back_up", {}, 0x10),
+    ],
+)
+async def test_massage_action_rechecks_capability_after_preflight_reconnect(
+    hass, taly_action_device, mock_establish_connection, monkeypatch, operation, settings, opcode
+):
+    client, scope, call = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    execute = coordinator.async_execute_controller_command
+    startup = _gatt_reply(client, "TL-B-A1234567", features_on_setup=False)
+    feature_queries = 0
+
+    async def reply(uuid, data, **kwargs):
+        nonlocal feature_queries
+        if data == wire.bed_query(scope, 0x2A):
+            feature_queries += 1
+            if feature_queries == 2:
+                emit(client, RX["features"])
+        else:
+            await startup(uuid, data, **kwargs)
+
+    async def execute_after_disconnect(*args, **kwargs):
+        if kwargs["resource"] is None:
+            await coordinator.async_disconnect()
+        return await execute(*args, **kwargs)
+
+    client.write_gatt_char.side_effect = reply
+    mock_establish_connection.reset_mock()
+    monkeypatch.setattr(coordinator, "async_execute_controller_command", execute_after_disconnect)
+
+    await call("taly_bed_comfort", operation, **settings)
+
+    mock_establish_connection.assert_awaited_once()
+    assert feature_queries == 2
+    assert frames(client)[-2:] == [wire.bed_query(scope, 0x2A), wire.bed_move(scope, opcode, 1)]
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
