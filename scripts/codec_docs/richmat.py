@@ -44,15 +44,16 @@ from custom_components.adjustable_bed.beds.ruf_richmat.profiles import LEGACY_CO
 from custom_components.adjustable_bed.beds.sonicsleep import protocol as sonic_protocol
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.codec import richmat as richmat_codec
-from custom_components.adjustable_bed.profiles import bobpowerbase as bob_profiles
-from custom_components.adjustable_bed.profiles import casper as casper_profiles
 from custom_components.adjustable_bed.profiles import (
+    aeroflex,
     dreamsense,
     mlily_classic,
     muuegm,
     saatva,
     silksnow,
 )
+from custom_components.adjustable_bed.profiles import bobpowerbase as bob_profiles
+from custom_components.adjustable_bed.profiles import casper as casper_profiles
 from custom_components.adjustable_bed.profiles import hush as hush_profiles
 from custom_components.adjustable_bed.profiles import luniosmart as lunio
 from custom_components.adjustable_bed.profiles import luuna as luuna_profiles
@@ -1469,7 +1470,25 @@ def render_rise_commands() -> str:
     return _block(*lines)
 
 
+def render_aeroflex() -> str:
+    profile = aeroflex.AEROFLEX
+    transport = profile.transport(0)
+    return _block(
+        _table(("Service", "Write characteristic", "Mode"), [
+            (f"`{transport.service_uuid}`", f"`{transport.write_uuid}`", "Without response"),
+        ]),
+        _table(("Control", "GATT payload (hex)"), [
+            (_BUTTON_LABELS[button], _hex(profile.frame(value)))
+            for button, value in (profile.codes or {}).items()
+        ]),
+        _table(("Periodic refresh", "App timer counter", "Maximum timer dispatches"), [
+            (f"{profile.motor_repeat_ms} ms", f"{aeroflex.HOLD_MS:,} ms", str(aeroflex.MAX_REFRESHES)),
+        ]),
+    )
+
+
 BLOCKS: list[Block] = [
+    (GUIDE, "aeroflex", render_aeroflex),
     *SVEN_BLOCKS,
     *RONCO_MOTION_BLOCKS,
     (GUIDE, "homezone-controls", _homezone.render),

@@ -27,6 +27,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -159,6 +160,7 @@ from .const import (
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
     BED_TYPE_ZSERIES,
+    CONF_AEROFLEX_CONFIRMED_ADDRESS,
     CONF_BLE_DEVICE_NAME,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_HAS_LIGHT,
@@ -249,6 +251,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "aminach": SideProfile("AMINACH Platinum"),
     BED_TYPE_AMINACH_BASIC: SideProfile("AMINACH Basic"),
     BED_TYPE_AMINACH_CONTROL: SideProfile("Aminach Control (SJRN)"),
+    BED_TYPE_AEROFLEX: SideProfile(
+        "Aeroflex", frozenset({CONF_PRODUCT_TYPE, CONF_AEROFLEX_CONFIRMED_ADDRESS}),
+    ),
     BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5"),
     "ifit": SideProfile("iFit"),
     BED_TYPE_RIZE_AVIADA: SideProfile(

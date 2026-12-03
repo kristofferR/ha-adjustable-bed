@@ -429,6 +429,15 @@ def plan_commands(controller: Any) -> list[Command]:
         plan.append(Command(f"cover:{spec.key}_open", spec.open_fn, True, movement=True))
         plan.append(Command(f"cover:{spec.key}_close", spec.close_fn, True, movement=True))
         plan.append(Command(f"cover:{spec.key}_stop", spec.stop_fn, True))
+        if controller._coordinator.bed_type == "aeroflex" and spec.timed_move_fn is not None:
+            for up in (True, False):
+                timed_move = spec.timed_move_fn
+
+                async def timed(ctrl, move=timed_move, direction=up):
+                    await move(ctrl, direction, 220)
+
+                direction = "up" if up else "down"
+                plan.append(Command(f"timed:{spec.key}_{direction}", timed, True, movement=True))
     done = {c.name for c in plan} | {
         f"move_{m}_{a}" for m in MOTORS for a in ("up", "down", "stop")
     }
@@ -1764,6 +1773,15 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_AEROFLEX:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={
+                const.CONF_AEROFLEX_CONFIRMED_ADDRESS: FakeClient.address,
+                const.CONF_PRODUCT_TYPE: "single",
+            },
+            factory_kwargs={"device_name": "base-6BR"},
+        )
     if bed_type == const.BED_TYPE_TSI_RFP:
         return Scenario(
             id=bed_type, bed_type=bed_type,

@@ -38,6 +38,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -732,6 +733,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     "onlysnore": "Snore Monitor app",
+    BED_TYPE_AEROFLEX: "Aeroflex 1.1.0 app",
     "tsi_rfp": "TSI RFP 1.0.3 app (hardware unverified)",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
     "smart_comfort_synergy": "Smart Comfort app",
@@ -2097,7 +2099,7 @@ def _detect_with_first_pass(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "motionflex"]))
             result.signals.append("name:motionflex_app_candidate")
     if not any(signal.startswith("excluded:") for signal in result.signals):
-        for app in (BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC):
+        for app in (BED_TYPE_AEROFLEX, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC):
             if not first.name(app):
                 continue
             signal = f"name:{app}_app_candidate"

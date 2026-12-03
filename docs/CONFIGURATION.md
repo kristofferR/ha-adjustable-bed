@@ -388,6 +388,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 |---|---|---|---|
 | 1500 Tilt Base (Rondure) | `rondure` | 25 | 50 ms |
 | AdjustaMattress app | `adjustamattress` | 5 | 200 ms |
+| Aeroflex 1.1.0 app | `aeroflex` | 1 | 70 ms |
 | Aging in Place / Dawn House app | `agingplace` | 5 | 200 ms |
 | Alya Smart Furnishing app (choose BLE type and motor layout) | `alya` | 10 | 300 ms |
 | AMINACH Basic | `aminach_basic` | 10 | 170 ms |

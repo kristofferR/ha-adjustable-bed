@@ -328,6 +328,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "sleep_assistant": _NO_ANGLES_SCOPED,
     BED_TYPE_SLEEP_ASSIST_PRO: _NO_ANGLES_SCOPED,
     "onlysnore": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    "aeroflex": replace(
+        _NO_ANGLES, cancellation_only_stop=True, owns_device_info_reads=True,
+        single_address_native_both=False, single_command_target=True,
+        allow_position_estimates=False,
+    ),
     "tsi_rfp": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         cancellation_only_stop=True, single_address_native_both=False,
