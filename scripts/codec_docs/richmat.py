@@ -120,6 +120,7 @@ _RICHMAT_NAMES = {
     "leggett_wilinke": "L&P MlRM",
     "hjbed": "HJBed",
     "richmat_app": "Richmat 4.2.0",
+    richmat_profiles.GARVEE.key: richmat_profiles.GARVEE_LABEL,
     "eshine": "Eshine",
     "galaxy": "Galaxy Bed Control",
     "goodvibe": "Good Vibe Sleep",
@@ -199,6 +200,7 @@ def _richmat_profiles() -> dict[str, richmat_profiles.RichmatProfile]:
             *_FIXED_ROUTES,
             richmat_profiles.HJBED,
             richmat_profiles.RICHMAT_APP,
+            richmat_profiles.GARVEE,
             richmat_profiles.ESHINE,
             *richmat_profiles.RICHMAT_MH.values(),
             *richmat_profiles.RICHMAT_CLASSIC.values(),
@@ -236,6 +238,7 @@ def bed_types() -> dict[str, tuple[str, ...]]:
         "leggett_wilinke": (_const.BED_TYPE_LEGGETT_WILINKE,),
         "hjbed": (_const.BED_TYPE_HJBED,),
         "richmat_app": (_const.BED_TYPE_RICHMAT_APP,),
+        richmat_profiles.GARVEE.key: (_const.BED_TYPE_RICHMAT_APP,),
         "eshine": (_const.BED_TYPE_ESHINE,),
         **{
             profile.key: (mh_types[profile.key.removeprefix("richmat_mh_")],)
@@ -269,6 +272,8 @@ def bed_types() -> dict[str, tuple[str, ...]]:
 
 
 def _catalog_kind(key: str) -> str:
+    if key == richmat_profiles.GARVEE.key:
+        return "CNRN catalog"
     if key in ("hjbed", "goodvibe", "mlily", "galaxy", "majestichome", "okimiki", "bobpowerbase"):
         return "per-product catalog"
     if key == "eshine":
@@ -339,8 +344,10 @@ def render_richmat_profiles() -> str:
                 (
                     _RICHMAT_NAMES[key],
                     ", ".join(f"`{bed_type}`" for bed_type in types[key]),
-                    ", ".join(transport.upper() for transport in profile.transports)
-                    or "configured characteristics",
+                    "platform GATT order" if key == richmat_profiles.GARVEE.key else (
+                        ", ".join(transport.upper() for transport in profile.transports)
+                        or "configured characteristics"
+                    ),
                     _catalog_kind(key),
                     _lease(profile),
                 )
@@ -1711,9 +1718,80 @@ def render_richmat_app_products() -> str:
     )
 
 
+def render_garvee_commands() -> str:
+    from custom_components.adjustable_bed.beds.richmat_app import catalog, protocol
+    from custom_components.adjustable_bed.beds.richmat_app.controller import action_name
+    from custom_components.adjustable_bed.beds.richmat_app.garvee import (
+        ALARM_ACTIONS,
+        GARVEE_PRODUCT,
+        clock_frames,
+    )
+
+    product = catalog.PRODUCTS[GARVEE_PRODUCT]
+    preset_rows = product["versions"]["other"]["presets"]
+    actions = (
+        *((detail, False) for detail in catalog.descriptors(product, "0x115f3")),
+        *((detail, False) for detail in catalog.descriptors(product, "0xeea5")),
+        *((str(detail), save) for detail, _ in preset_rows for save in (False, True)),
+    )
+
+    def row(label: str, enum: str, code: int) -> tuple[str, str, str]:
+        return (
+            label,
+            _hex(protocol.function(enum, code, 0, single=True)),
+            _hex(protocol.function(enum, code, 0, single=False)),
+        )
+
+    controls = _table(
+        ("Control", "Nordic (P1)", "WiLinke (P2)"),
+        (
+            row("Stop", "deviceFunctionItemStop", richmat_codec.STOP),
+            *(
+                row(
+                    ("Save " if save else "") + action_name(action),
+                    action["enum"], action["long" if save else "short"],
+                )
+                for detail, save in actions
+                for action in (catalog.ACTIONS[detail],)
+            ),
+        ),
+    )
+    probes = _table(
+        ("Probe", "Nordic (P1)", "WiLinke (P2)"),
+        (
+            row(enum.removeprefix(prefix), enum, catalog.ENUM_CODES[enum])
+            for prefix, enums in (
+                ("deviceFunctionItem", ("deviceFunctionItemExitLimit", *protocol.STARTUP)),
+                ("deviceFunctionVersionOne", protocol.VERSION_ONE),
+            )
+            for enum in enums
+        ),
+    )
+    now = datetime.fromisoformat("2024-01-02T03:04:05-05:30")
+    zone, calendar = clock_frames(now, now)
+    alarm = _table(
+        ("Clock and alarm operation", "Example frame (both carriers)"),
+        (
+            (label, _hex(frame))
+            for label, frame in (
+                ("Clock and zone", zone),
+                ("Local calendar", calendar),
+                ("List alarms", protocol.QUERY["alarms"]),
+                ("Set alarm", protocol.repeat_alarm(
+                    2, 0, 7, 45, catalog.ACTIONS[ALARM_ACTIONS["anti_snore"]]["short"],
+                    protocol.repeat_mask((0, 6)),
+                )),
+                ("Delete alarm", protocol.delete_alarm(2)),
+            )
+        ),
+    )
+    return _block(controls, probes, alarm)
+
+
 BLOCKS += [
     (GUIDE, "richmat-app-commands", render_richmat_app_commands),
     (GUIDE, "richmat-app-products", render_richmat_app_products),
+    (GUIDE, "garvee-commands", render_garvee_commands),
 ]
 
 
