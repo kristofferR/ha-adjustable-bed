@@ -4,7 +4,7 @@ import asyncio
 from contextlib import ExitStack
 from functools import partial
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.components import bluetooth
@@ -15,6 +15,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.richmat import aeroflex
+from custom_components.adjustable_bed.card import CardRole, motor_card
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from tests.hold_lease_wire import _tool, intervals, leased_hold, virtual_clock
@@ -678,6 +679,28 @@ async def test_stalled_write_retires_its_link_before_stop_can_reuse_it(hass):
 
 
 @pytest.mark.parametrize(
+    ("model", "movements"),
+    (
+        ("6BRM", {"both": "head_feet"}),
+        ("A3RM", {"both": "head_feet"}),
+        ("U3RM", {"lumbar": "lumbar", "tilt": "tilt", "lounge": "lounge"}),
+    ),
+)
+def test_catalog_movements_are_enabled_motor_buttons(model, movements):
+    controller = aeroflex.AeroflexBedController(
+        MagicMock(entry=SimpleNamespace(data=settings("w1", model), options={}))
+    )
+    specs = {spec.key: spec for spec in controller.controller_button_specs}
+    for action, motor in movements.items():
+        for role in (CardRole.UP, CardRole.DOWN):
+            control = f"{action}_{role.value}"
+            spec = specs[f"aeroflex_{control}"]
+            assert spec.entity_registry_enabled_default
+            assert spec.card == motor_card(motor, role)
+            assert spec.hold is not None and spec.hold.control == control
+
+
+@pytest.mark.parametrize(
     ("route", "roles", "recall", "save", "release"),
     (
         ("w1", W, "6e010058c7", "6e010064d3", "6e01006edd"),
@@ -692,8 +715,6 @@ async def test_u3rm_tilt_buttons_follow_artwork_and_require_save_confirmation(
     save,
     release,
 ):
-    from unittest.mock import MagicMock
-
     target = client(roles)
     coordinator = MagicMock(
         hass=hass,

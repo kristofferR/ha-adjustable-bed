@@ -572,15 +572,15 @@ class AeroflexBedController(BedController):
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs = []
-        for action, label in (
-            ("both_up", "Raise head and feet"),
-            ("both_down", "Lower head and feet"),
-            ("lumbar_up", "Raise head and lumbar"),
-            ("lumbar_down", "Lower head and lumbar"),
-            ("tilt_up", "Increase tilt"),
-            ("tilt_down", "Decrease tilt"),
-            ("lounge_up", "Raise lounge position"),
-            ("lounge_down", "Lower lounge position"),
+        for action, label, meaning in (
+            ("both_up", "Raise head and feet", "head and feet up"),
+            ("both_down", "Lower head and feet", "head and feet down"),
+            ("lumbar_up", "Raise head and lumbar", "lumbar up"),
+            ("lumbar_down", "Lower head and lumbar", "lumbar down"),
+            ("tilt_up", "Increase tilt", "tilt up"),
+            ("tilt_down", "Decrease tilt", "tilt down"),
+            ("lounge_up", "Raise lounge position", "lounge up"),
+            ("lounge_down", "Lower lounge position", "lounge down"),
         ):
             if action in self.layout.movement:
                 specs.append(
@@ -588,6 +588,8 @@ class AeroflexBedController(BedController):
                         "aeroflex_" + action,
                         label,
                         partial(_press, action=action),
+                        kind=Kind.MOTOR,
+                        meaning=meaning,
                         hold=ControllerHoldSpec(action),
                     )
                 )
