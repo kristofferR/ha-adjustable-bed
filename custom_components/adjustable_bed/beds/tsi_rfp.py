@@ -99,7 +99,7 @@ class _Link:
     explicit_reply: asyncio.Event | None = None
     reply_deadline: float = 0.0
     baseline_deadline: float = 0.0
-    app_light_bit: bool | None = None
+    status: codec.Status | None = None
     diagnostic_deadline: float = 0.0
 
 
@@ -173,18 +173,28 @@ class TsiRfpController(BedController):
         )
 
     @property
-    def protocol_diagnostics(self) -> dict[str, bool | None]:
+    def protocol_diagnostics(self) -> dict[str, bool | int | tuple[int, int, int] | None]:
         link = self._link
-        light = None
         if (
-            link is not None
-            and link.ready
-            and self._is_current(link)
-            and link.app_light_bit is not None
-            and asyncio.get_running_loop().time() < link.diagnostic_deadline
+            link is None
+            or not link.ready
+            or not self._is_current(link)
+            or (status := link.status) is None
+            or asyncio.get_running_loop().time() >= link.diagnostic_deadline
         ):
-            light = link.app_light_bit
-        return {"app_reported_light_bit": light}
+            return {"app_reported_light_bit": None}
+        fields = {
+            "app_reported_light_bit": status.light,
+            "routine_gate_flag": status.routine_gate,
+            "music_massage_flag": status.music_massage,
+            "raw_counter_magnitudes": status.counter_magnitudes,
+        }
+        if not status.music_massage:
+            fields.update(
+                mode_or_best_frequency_candidate=status.mode_or_best_frequency,
+                best_plus_frequency_candidate=status.best_plus_frequency,
+            )
+        return fields
 
     def _is_current(self, link: _Link) -> bool:
         return (
@@ -218,10 +228,10 @@ class TsiRfpController(BedController):
         if now >= link.reply_deadline:
             return
         reply = link.explicit_reply
-        if (light := codec.status_light(data)) is not None and (
+        if (status := codec.decode_status(data)) is not None and (
             reply is None or not reply.is_set()
         ):
-            link.app_light_bit = light
+            link.status = status
             link.diagnostic_deadline = now + app.STATUS_FRESH_SECONDS
             if reply is not None:
                 reply.set()
@@ -365,7 +375,7 @@ class TsiRfpController(BedController):
                 link.explicit_reply = None
                 link.reply_deadline = 0.0
                 if not link.baseline_deadline:
-                    link.app_light_bit = None
+                    link.status = None
 
     async def toggle_light(self) -> None:
         link = self._ready_link()
@@ -383,7 +393,7 @@ class TsiRfpController(BedController):
             link.reply_deadline = loop.time() + app.STATUS_REPLY_SECONDS
 
         fresh_baseline()
-        link.app_light_bit = None
+        link.status = None
         previous = link.session.csn
 
         def admit_first() -> None:
@@ -402,7 +412,7 @@ class TsiRfpController(BedController):
         finally:
             if not complete:
                 link.reply_deadline = 0.0
-                link.app_light_bit = None
+                link.status = None
 
     async def write_command(
         self,

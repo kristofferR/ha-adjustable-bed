@@ -35,7 +35,7 @@ from custom_components.adjustable_bed.pairing import standalone_only_app
 from custom_components.adjustable_bed.profiles import tsi_rfp as app
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
-from tests.tsi_rfp_vectors import RX, TX
+from tests.tsi_rfp_vectors import RX, RX_STATUS_FIELDS, TX
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 OTHER = "AA:BB:CC:DD:EE:01"
@@ -54,16 +54,16 @@ def test_frozen_transmissions(name, previous, side, key, parameter, expected):
 
 
 @pytest.mark.parametrize("name,packet,light", RX, ids=[row[0] for row in RX])
-def test_frozen_status_light_bit(name, packet, light):
-    assert codec.status_light(bytes.fromhex(packet)) is light
+def test_frozen_status_fields(name, packet, light):
+    assert codec.decode_status(bytes.fromhex(packet)) == codec.Status(light, *RX_STATUS_FIELDS[name])
 
 
 def test_status_parses_the_tag_and_complete_zero_echo_only():
-    assert codec.status_light(LIGHT_ON[:26]) is True
-    assert codec.status_light(LIGHT_ON[:25]) is None
-    assert codec.status_light(bytes([0x24]) + LIGHT_ON[1:]) is True
-    assert codec.status_light(bytes([0x22]) + LIGHT_ON[1:]) is None
-    assert codec.status_light(LIGHT_ON[:4] + codec.LIGHT_TOGGLE + LIGHT_ON[8:]) is None
+    assert codec.decode_status(LIGHT_ON[:26]) is not None
+    assert codec.decode_status(LIGHT_ON[:25]) is None
+    assert codec.decode_status(bytes([0x24]) + LIGHT_ON[1:]) is not None
+    assert codec.decode_status(bytes([0x22]) + LIGHT_ON[1:]) is None
+    assert codec.decode_status(LIGHT_ON[:4] + codec.LIGHT_TOGGLE + LIGHT_ON[8:]) is None
 
 
 class Table(list):
@@ -281,7 +281,14 @@ async def test_toggle_consumes_one_explicit_status_and_sends_six_ab_frames(
 
     _reply_to_status(client)
     await controller.refresh_status()
-    assert controller.protocol_diagnostics == {"app_reported_light_bit": False}
+    assert controller.protocol_diagnostics == {
+        "app_reported_light_bit": False,
+        "routine_gate_flag": False,
+        "music_massage_flag": False,
+        "raw_counter_magnitudes": (49, 0, 50),
+        "mode_or_best_frequency_candidate": 3,
+        "best_plus_frequency_candidate": 35,
+    }
     _reply_to_status(client, LIGHT_ON)
     await controller.toggle_light()
     assert _writes(client) == [
@@ -298,7 +305,12 @@ async def test_toggle_consumes_one_explicit_status_and_sends_six_ab_frames(
         call.args[0] is writer and call.kwargs["response"] is response
         for call in client.write_gatt_char.await_args_list
     )
-    assert controller.protocol_diagnostics == {"app_reported_light_bit": True}
+    assert controller.protocol_diagnostics == {
+        "app_reported_light_bit": True,
+        "routine_gate_flag": True,
+        "music_massage_flag": True,
+        "raw_counter_magnitudes": (1, 32768, 4660),
+    }
     with pytest.raises(ServiceValidationError) as raised:
         await controller.toggle_light()
     assert raised.value.translation_key == "tsi_rfp_status_required"
