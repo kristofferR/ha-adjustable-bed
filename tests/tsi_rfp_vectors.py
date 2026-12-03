@@ -36,6 +36,12 @@ TX = (
     ('interrupt-burst-1', 128, 2, '02 00 00 03', None, '08 81 04 02 02 00 00 03'),
 )
 
+# Routine gate, music massage, byte 13, byte len-3, counter magnitudes.
+RX_STATUS_FIELDS = {
+    "status-flags-and-signed-counters": (True, True, 42, 55, (1, 32768, 4660)),
+    "status-32-cleared-flags": (False, False, 3, 35, (49, 0, 50)),
+}
+
 RX = (
     ('status-flags-and-signed-counters', '28 36 04 01 00 00 00 00 00 00 00 00 45 2a 00 00 00 00 00 00 ff ff 00 80 34 12 00 00 00 00 00 00 00 00 00 00 00 37 00 00', True),
     ('status-32-cleared-flags', '20 06 04 00 00 00 00 00 00 00 00 00 00 03 00 00 00 00 00 00 31 00 00 00 ce ff 00 00 00 23 00 00', False),

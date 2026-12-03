@@ -152,6 +152,7 @@ from .const import (
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
     BED_TYPE_SHERWOOD,
@@ -204,6 +205,7 @@ from .const import (
     KEESON_LAYOUT_APP_BED_TYPES,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_ERGOMOTION,
+    KEESON_VARIANT_SIALIY,
     KEESON_VARIANT_SINO,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -389,6 +391,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     ),
     BED_TYPE_LANGJUE: _NO_ANGLES_SCOPED,
+    BED_TYPE_SECRET_MOTIONBED: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_address_native_both=False, scoped_hold_release=True,
+    ),
     BED_TYPE_ZINUS: replace(
         _NO_ANGLES_SCOPED, session_bound_stop=True, cancellation_only_stop=True,
         single_address_native_both=False, queue_conflicting_commands=True,
@@ -801,7 +807,9 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
             position_feedback=protocol_variant == KEESON_VARIANT_ERGOMOTION,
             percentage_positions=protocol_variant not in ORE_COMFORT_BED_VARIANTS,
             connection_scoped_state=protocol_variant in _KEESON_SCOPED_VARIANTS or protocol_variant == KEESON_VARIANT_COMFORTFURNITURE,
-            no_angle_feedback=traits.no_angle_feedback or protocol_variant == KEESON_VARIANT_COMFORTFURNITURE,
+            no_angle_feedback=traits.no_angle_feedback or protocol_variant in (
+                KEESON_VARIANT_COMFORTFURNITURE, KEESON_VARIANT_SIALIY,
+            ),
         )
     if resolved in (BED_TYPE_GOODVIBE, BED_TYPE_MLILY):
         return replace(traits, connection_scoped_state=protocol_variant in _GOODVIBE_SLEEP_SENSORS)
