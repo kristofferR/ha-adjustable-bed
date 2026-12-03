@@ -8055,6 +8055,12 @@
       }
     },
     "number": {
+      "active_sleep_firmness_head": {"name": "Head firmness"},
+      "active_sleep_firmness_shoulder": {"name": "Shoulder firmness"},
+      "active_sleep_firmness_lower_back": {"name": "Lower back firmness"},
+      "active_sleep_firmness_hip": {"name": "Hip firmness"},
+      "active_sleep_firmness_knee": {"name": "Knee firmness"},
+      "active_sleep_firmness_heel": {"name": "Heel firmness"},
       "luffabenzpro3_massage_level": {"name": "Massage intensity"},
       "shus_heat": {
         "name": "Heat level"
@@ -14143,7 +14149,7 @@
       "message": "The selected Duroflex Wave receiver must expose one complete Lierda service with separate command, data and name characteristics."
     },
     "duroflex_layout": {
-      "message": "Choose Duroflex Wave only for a Standard bed with two motors and no split."
+      "message": "Choose the motor layout shown in the Duroflex Wave app for this receiver."
     },
     "duroflex_layout_report": {
       "message": "The Duroflex Wave receiver did not report its layout on the current Bluetooth connection. Wake the bed and try again."

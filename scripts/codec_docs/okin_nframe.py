@@ -1272,7 +1272,23 @@ def render_legacy_remote(bed_type: str) -> str:
         for axis, masks in profile.directions.items()
         for direction, mask in zip(("up", "down"), masks, strict=True)
     ]
-    controls.append(("Neutral", 0, ", ".join(profile.layouts)))
+    all_layouts = ", ".join(profile.layouts)
+    controls.extend((
+        ("Lower all sections", app.ALL_DOWN, all_layouts),
+        *((f"Memory {slot}", mask, all_layouts) for slot, mask in enumerate(profile.memory_keys, 1)),
+        ("Under-bed light", app.LIGHT, all_layouts),
+        *((label, mask, all_layouts) for label, mask in profile.accessory_keys.values()),
+        ("Neutral", 0, all_layouts),
+    ))
+    timing = [
+        ("Key refresh", f"{app.REFRESH_MS} ms"),
+        ("Maximum hold", f"{HOLD_CEILING_MS / 1000:g} seconds"),
+        ("Neutral burst", f"Immediate zero, then {app.RELEASE_AFTER_REFRESH - 1} at {app.REFRESH_MS} ms "
+            f"({app.RELEASE_BEFORE_REFRESH - 1} before the first held refresh)"),
+    ]
+    if profile.confirmed_save:
+        controls.append(("Arm memory save", app.SAVE_ARM, all_layouts))
+        timing.append(("Confirmed memory save", f"{app.SAVE_ARM_TICKS} arm writes, then {app.SAVE_SLOT_TICKS} slot writes, at {app.REFRESH_MS} ms intervals"))
     roles = [
         ("Direction and neutral", okin_codec.SERVICE_UUID, okin_codec.WRITE_UUID),
         ("LED notifications", okin_codec.SERVICE_UUID, okin_codec.STATUS_UUID),
@@ -1292,12 +1308,7 @@ def render_legacy_remote(bed_type: str) -> str:
             for label, mask, layouts in controls
         ]),
         _table(("Role", "Service", "Characteristic"), roles),
-        _table(("Operation", "Timing"), [
-            ("Direction refresh", f"{app.REFRESH_MS} ms"),
-            ("Maximum hold", f"{HOLD_CEILING_MS / 1000:g} seconds"),
-            ("Neutral burst", f"Immediate zero, then {app.RELEASE_AFTER_REFRESH - 1} at {app.REFRESH_MS} ms "
-                f"({app.RELEASE_BEFORE_REFRESH - 1} before the first held refresh)"),
-        ]),
+        _table(("Operation", "Timing"), timing),
     )
 
 

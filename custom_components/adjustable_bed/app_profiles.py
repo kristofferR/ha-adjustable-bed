@@ -379,7 +379,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
         "Progressive Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
     ),
     BED_TYPE_DUROFLEX_WAVE: SideProfile(
-        "Duroflex Wave", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True
+        "Duroflex Wave", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
     ),
     "dreamotion_smart": SideProfile("Dreamotion Smart", frozenset()),
     BED_TYPE_FLEXX_LINK: SideProfile("FLEXX LINK", variant_owned=True),
