@@ -246,6 +246,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
+    BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTIONFLEX,
     BED_TYPE_MOTOMOTION,
@@ -492,6 +493,7 @@ from .profile_migration import (
 )
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
+from .profiles.langjue import ALYA_VARIANT as LANGJUE_ALYA_VARIANT
 from .profiles.okin_nframe import hilding_anders_confirms_address
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
 from .runtime_data import loaded_runtime
@@ -554,6 +556,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         "ar_connect",
         BED_TYPE_AMINACH_BASIC,
         BED_TYPE_AMINACH_CONTROL,
+        BED_TYPE_MOTECK_TBA5,
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
         BED_TYPE_EMONS,
@@ -1525,6 +1528,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_MATTRESS1ST,
         BED_TYPE_LATTOFLEX,
         BED_TYPE_TSI_RFP,
+        BED_TYPE_MOTECK_TBA5,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         # The app is its variant, chosen from the bed-type list.
         BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -1628,6 +1632,8 @@ def _motor_count_options(
         return [int(protocol_variant.rsplit("_", 1)[-1])] if protocol_variant in ALYA_LAYOUTS else [2]
     if bed_type == BED_TYPE_AMINACH_CONTROL:
         return [1]
+    if bed_type == BED_TYPE_MOTECK_TBA5:
+        return [1, 2]
     if bed_type in {BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, "relax_motion"}:
         return [1, 2, 3]
     if bed_type == BED_TYPE_BETTERLIVING2:
@@ -2666,6 +2672,7 @@ class CapabilityReport:
     dorsal_endpoint_error: str | None = None
     ergo_wellness_error: str | None = None
     dr_oz_error: str | None = None
+    moteck_tba5_error: str | None = None
     tsi_rfp_receiver_error: str | None = None
     # Which path the probe expected to take, and which one it really took. They
     # can differ: Home Assistant re-ranks every scanner when it connects, so a
@@ -3000,6 +3007,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME,
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_TSI_RFP, *OKIN_LEGACY_REMOTE_BED_TYPES,
+            BED_TYPE_MOTECK_TBA5,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
@@ -3427,16 +3435,25 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # A fallback enabled for another app cannot qualify this route.
             data.pop(CONF_RICHMAT_CLASSIC_THIRD_SERVICE, None)
         langjue_settings = (CONF_PRODUCT_TYPE, CONF_HAS_LIGHT, CONF_HAS_MASSAGE)
-        entering_langjue = bed_type == BED_TYPE_LANGJUE and data[CONF_BED_TYPE] != bed_type
+        if bed_type == BED_TYPE_LANGJUE and variant is None:
+            variant = VARIANT_AUTO
+        from_alya = data.get(CONF_PROTOCOL_VARIANT) == LANGJUE_ALYA_VARIANT
+        entering_langjue = bed_type == BED_TYPE_LANGJUE and (
+            data[CONF_BED_TYPE] != bed_type
+            or (variant == LANGJUE_ALYA_VARIANT) != from_alya
+        )
         if entering_langjue:
             for key in langjue_settings:
                 data.pop(key, None)
         if self._migration is not None:
             # Options win over data, as for the running entry.
             saved = {**self._migration.data, **self._migration.options}
+            saved_variant = saved.get(CONF_PROTOCOL_VARIANT)
+            if bed_type == BED_TYPE_LANGJUE and saved_variant is None:
+                saved_variant = VARIANT_AUTO
             if bed_type == saved.get(CONF_BED_TYPE) and variant in (
                 None,
-                saved.get(CONF_PROTOCOL_VARIANT),
+                saved_variant,
             ):
                 # Back on the saved route: the generic settings another route's
                 # defaults replaced come back, such as Movement per tap. App
@@ -7084,6 +7101,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 or not report.aminach_control_route_valid
             ):
                 return self.async_abort(reason="aminach_control_verification_required")
+        if data.get(CONF_BED_TYPE) == BED_TYPE_MOTECK_TBA5:
+            operation = self._operation
+            result = operation.result if operation is not None else None
+            if self._pending_entry != data or result is None or not result.succeeded:
+                return self.async_abort(reason="moteck_tba5_verification_required")
         if _is_dr_oz(data) and (
             self._pending_entry != data or (result := self.operation.result) is None
             or not result.succeeded
@@ -7337,6 +7359,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
                 BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
+                BED_TYPE_MOTECK_TBA5,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
                 *QUALIFIED_KEESON_RECEIVERS,
             )
@@ -7619,6 +7642,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         elif (
             not report.connected
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report.writable_count != 1)
+            or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOTECK_TBA5 and report.writable_count != 1)
             or (
                 self._pending_entry.get(CONF_BED_TYPE) in OKIN_GATEWAY_APP_TYPES
                 and not report.okin_gateway_receiver_valid
@@ -7848,6 +7872,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         if report is not None and report.error and _is_dr_oz(self._pending_entry):
             return await self._dr_oz_probe_error(report)
+        if report is not None and report.moteck_tba5_error is not None:
+            return await self._format_capabilities(report)
         if report is not None and report.error and (
             report.ergoguest_transport_valid is False
             or self._pending_entry.get(CONF_BED_TYPE) in (
@@ -7996,6 +8022,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_mattress1st = bed_type == BED_TYPE_MATTRESS1ST
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
         is_tsi_rfp = bed_type == BED_TYPE_TSI_RFP
+        is_moteck_tba5 = bed_type == BED_TYPE_MOTECK_TBA5
         is_okin_gateway = bed_type in OKIN_GATEWAY_APP_TYPES
         a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
         receiver = QUALIFIED_KEESON_RECEIVERS.get(bed_type or "")
@@ -8008,6 +8035,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_titan_10
             or is_tsi_rfp
             or receiver is not None
+            or is_moteck_tba5
             or is_okin_gateway
             or bed_type in (BED_TYPE_AMINACH_CONTROL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_EMONS, BED_TYPE_MPE_V2)
         )
@@ -8066,12 +8094,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             else None
         )
         power_bob_route = None
+        tba5_routing = None
         probe_client_class = BleakClient
         if is_power_bob:
             await async_import_modules(self.hass, "beds.power_bob_ultra_connection")
             from .beds.power_bob_ultra_connection import PowerBobBleakClient, select_power_bob_route
 
             probe_client_class = PowerBobBleakClient
+        elif is_moteck_tba5:
+            await async_import_modules(self.hass, "beds.moteck_tba5_connection")
+            from .beds.moteck_tba5_connection import MoteckTba5BleakClient, MoteckTba5Routing
+
+            probe_client_class = MoteckTba5BleakClient
+            tba5_routing = MoteckTba5Routing(self.hass, address, preferred_adapter)
 
         def power_bob_gate(
             excluded: set[str] | None = None,
@@ -8107,6 +8142,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         if is_power_bob:
             route_kwargs["gate"] = power_bob_gate
+        elif tba5_routing is not None:
+            route_kwargs["gate"] = tba5_routing.gate
         if wait_progress is not None:
             # Give a bed that is merely between advertising intervals, or that
             # the user is walking over to wake, a chance before refusing.
@@ -8120,6 +8157,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
         elif is_power_bob:
             evidence, device = power_bob_gate()
+        elif tba5_routing is not None:
+            evidence, device = tba5_routing.gate()
         else:
             evidence, device = async_gate_connection(
                 self.hass, address, source=source, **route_kwargs,
@@ -8153,6 +8192,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         probe_options: dict[str, Any] = (
             {"power_bob_route": power_bob_route} if power_bob_route is not None else {}
         )
+        if tba5_routing is not None:
+            probe_options["tba5_routing"] = tba5_routing
+            report.predicted_path = evidence.path
         if is_titan_10 and device.address.casefold() != address.casefold():
             report.ortho_falcon_transport_valid = False
             report.error = str(BedNotConnectedError("ortho_titan_10_address"))
@@ -8270,7 +8312,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 if bed_type == BED_TYPE_STARCODE_ABM5_4
                                 else _PROBE_TIMEOUT_SECONDS
                             ),
-                            use_services_cache=not require_fresh_gatt and bed_type not in (
+                            use_services_cache=not (require_fresh_gatt or is_moteck_tba5) and bed_type not in (
                                 BED_TYPE_AMINACH_CONTROL,
                                 "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_CALMA,
                                 *VERIFIED_A8RM_APPS, BED_TYPE_BEYOSA, BED_TYPE_COMFORT_BED,
@@ -8500,6 +8542,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         resolve_writer(client, address)
                         report.hilding_anders_receiver_valid = True
+                        report.writable_count = 1
+                        return report
+                    if is_moteck_tba5:
+                        await async_import_modules(self.hass, "beds.moteck_tba5")
+                        from .beds.moteck_tba5 import probe_receiver
+
+                        await probe_receiver(self.hass, client, address)
                         report.writable_count = 1
                         return report
                     if is_tsi_rfp:
@@ -9075,6 +9124,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if bed_type == BED_TYPE_EMONS:
                 report.emons_receiver_valid = False
                 report.connected = False
+            if is_moteck_tba5:
+                report.connected = False
+                if isinstance(err, BedNotConnectedError):
+                    report.moteck_tba5_error = err.translation_key
             if is_tsi_rfp:
                 report.connected = False
                 if isinstance(err, BedNotConnectedError):
@@ -9154,6 +9207,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             return text.format(**values) if values else text
 
+        if report.moteck_tba5_error is not None:
+            return await _async_translation(
+                self.hass, "exceptions", f"{report.moteck_tba5_error}.message", report.error or ""
+            )
         if self._pending_entry is not None and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP:
             if report.connected and report.writable_count == 1:
                 return await line("check_tsi_rfp_qualified")
@@ -9493,7 +9550,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if report.langjue_receiver_valid is False:
             self._verify_form_shown = False
             self._selected_bed_type = BED_TYPE_LANGJUE
-            self._selected_protocol_variant = None
+            self._selected_protocol_variant = self._pending_entry.get(CONF_PROTOCOL_VARIANT)
             self._operation = None
             self._pending_entry = None
             self._pending_title = None
@@ -9601,6 +9658,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
             or mlily_classic_unverified
             or tsi_rfp_unverified
+            or (bed_type == BED_TYPE_MOTECK_TBA5 and (result is None or not result.succeeded))
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_HILDING_ANDERS
                 and not report.hilding_anders_receiver_valid

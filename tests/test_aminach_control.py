@@ -398,6 +398,24 @@ def test_detection_offers_an_explicit_candidate():
     assert {"label": "Aminach Control (SJRN)", "value": TYPE} in get_bed_type_options()
 
 
+def test_shared_scan_hint_keeps_an_existing_richmat_recommendation(monkeypatch):
+    from custom_components.adjustable_bed import profile_recommendations
+    from tests.test_atlas_lift import packet_info
+
+    data = {const.CONF_BED_TYPE: const.BED_TYPE_RICHMAT, const.CONF_RICHMAT_REMOTE: "LP-QRRM"}
+    name = "QRRM106475"
+    info = packet_info(name, name)
+    result = profile_recommendations.recommend_profile(data, info, {})
+    detection = detect_bed_type_detailed(info)
+    assert detection.ambiguous_types is not None
+    detection.ambiguous_types.remove(TYPE)
+    detection.signals.remove(f"name:{TYPE}_app_candidate")
+    monkeypatch.setattr(
+        profile_recommendations, "detect_bed_type_detailed", lambda _info: detection,
+    )
+    assert result == profile_recommendations.recommend_profile(data, info, {})
+
+
 @pytest.mark.parametrize("mixed", [True, False])
 async def test_setup_probe_only_checks_the_table(hass, monkeypatch, mixed):
     flow = config_flow.AdjustableBedConfigFlow()
