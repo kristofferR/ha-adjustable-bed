@@ -20718,8 +20718,10 @@ the write later fails or is cancelled. Querying or reconnecting never creates
 free-slot proof. An empty receiver cannot currently be populated through this
 route because no complete-list or empty-slot response is established.
 
-Only the bed-side sensor-name linkage is available. Separate sleep measurements,
-sensor settings and automatic anti-snore behavior are unavailable.
+Connection diagnostics for **With Sleep** models show the linked sensor's
+advertisement name. Names starting with `RM-` or `HJ-` also show the sensor family.
+Separate sleep measurements, sensor settings and automatic anti-snore behavior
+are unavailable.
 
 #### Services
 
