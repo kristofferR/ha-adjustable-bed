@@ -631,6 +631,17 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 time_provided=enabled, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
+    from custom_components.adjustable_bed.beds.richmat_app.garvee import GarveeController
+
+    if isinstance(controller, GarveeController) and controller.alarm_capability:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, slot=2, hour=7, minute=45, weekdays=(0, 6),
+                wake_action="anti_snore", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if (
         controller._coordinator.bed_type == "linak"
         and _value(controller, "protocol_diagnostics", {}).get("profile") == "aa_control_my_bed"
@@ -1797,6 +1808,11 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type in const.BEYOND_SLEEP_BED_TYPES:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_BEYOND_SLEEP_RECEIVER: FakeClient.address},
+        )
     if bed_type == const.BED_TYPE_TSI_RFP:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3487,6 +3503,7 @@ def build_scenarios() -> list[Scenario]:
     from custom_components.adjustable_bed.profiles.comfortbase_a118 import MODELS as A118_MODELS
     from custom_components.adjustable_bed.profiles.langjue import ALYA_VARIANT
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
+    from custom_components.adjustable_bed.profiles.richmat import GARVEE_VARIANT
     from custom_components.adjustable_bed.profiles.shus import Layout as ShusLayout
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
 
@@ -3499,6 +3516,13 @@ def build_scenarios() -> list[Scenario]:
         okin_smart_remote_scenario("okin_remote_bts:legacy", "bedding-all", "legacy"),
         okin_smart_remote_scenario("okin_remote_bts:seating", "84582", "compact_css"),
     ))
+    scenarios.extend(
+        Scenario(
+            f"garvee:{route}", const.BED_TYPE_RICHMAT_APP, GARVEE_VARIANT,
+            replies={"*": "6e09010078"},
+        )
+        for route in ("p1", "p2")
+    )
     scenarios.extend(
         Scenario(
             id=f"dr_oz:{route}", bed_type=BED_TYPE_MALOUF_APP,
@@ -3581,6 +3605,15 @@ def build_scenarios() -> list[Scenario]:
                  layout_id="ultramatic_smart_bed"),
         _harlequin_scenario("harlequin:xiaobao", "xiaobao", "sleepbt-example", "00000000000086"),
         _harlequin_scenario("harlequin:xiaobao_single", "xiaobao_single", "sleepbt-example", "00000000000088"),
+        replace(
+            default_scenario(const.BED_TYPE_BEYOND_SLEEP),
+            id="beyond_sleep:star", layout_id=const.BED_TYPE_BEYOND_SLEEP,
+            replies={f"read:{const.DEVICE_INFO_CHARS['manufacturer_name']}": "53746172"},
+        ),
+        replace(
+            default_scenario(const.BED_TYPE_BEYOND_SLEEP),
+            id="beyond_sleep:no_manufacturer", layout_id="beyond_sleep:no_manufacturer",
+        ),
         Scenario(id="progressive_sleep:elite", bed_type="progressive_sleep",
                  entry_data={"product_type": "elite", "motor_count": 3, "has_massage": True},
                  replies={"write:f1f100020100037e": "f2f201050a141e2840007e"}),
@@ -4363,7 +4396,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if controller._coordinator.bed_type in {"beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
-        if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit"}:
+        if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit", "beyond_sleep", "vibra_sonic"}:
             session = SimpleNamespace(async_start_notify=controller.start_notify, is_current=lambda: True)
             if controller._coordinator.bed_type == "betterliving2":
                 session.store_device_info = lambda *_: None

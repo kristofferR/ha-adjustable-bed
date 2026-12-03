@@ -59,8 +59,10 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
+    BEYOND_SLEEP_BED_TYPES,
     CONF_A136_RECEIVER,
     CONF_BED_TYPE,
+    CONF_BEYOND_SLEEP_RECEIVER,
     CONF_BLE_BOND_ESTABLISHED,
     CONF_BLE_DEVICE_NAME,
     CONF_CONNECTION_MODE,
@@ -4724,6 +4726,8 @@ class TestOfflineSafeBedTypes:
             elif bed_type == BED_TYPE_OKIN_REMOTE_BTS:
                 child[CONF_PROTOCOL_VARIANT] = "bedding-all"
                 child[CONF_OKIN_REMOTE_BTS_RECEIVER] = child[CONF_ADDRESS]
+            elif bed_type in BEYOND_SLEEP_BED_TYPES:
+                child[CONF_BEYOND_SLEEP_RECEIVER] = child[CONF_ADDRESS]
             elif bed_type in OKIN_GATEWAY_APP_TYPES:
                 from custom_components.adjustable_bed.profiles.okin_gateway_apps import (
                     PROFILES,
