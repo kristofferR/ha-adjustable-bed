@@ -49,6 +49,10 @@ class _HoldEnded(Exception):
     """The command lost admission before a write could be submitted."""
 
 
+class _RefreshRejected(Exception):
+    """BlueZ explicitly rejected this tick before transmitting it."""
+
+
 def _preset_action(key: str) -> Callable[[BedController], Coroutine[object, object, None]]:
     async def recall(controller: BedController) -> None:
         await cast(QualifiedKeesonController, controller)._preset(key)
@@ -63,6 +67,8 @@ class QualifiedKeesonController(BedController):
     moves: ClassVar[Mapping[str, int]]
     presets: ClassVar[Mapping[str, tuple[int, str]]]
     word_order: ClassVar[codec.ByteOrder] = "little"
+    _sync_clock_on_connect: ClassVar[bool] = True
+    _skip_busy_refreshes: ClassVar[bool] = False
     _link: _Link | None = None
 
     @property
@@ -86,7 +92,7 @@ class QualifiedKeesonController(BedController):
         link = self._link = _Link(
             client, self._coordinator.connection_generation, roles, getattr(client, "_backend", None),
         )
-        if self.supports_clock_sync:
+        if self.supports_clock_sync and self._sync_clock_on_connect:
             await self._write_clock(link, startup=True)
             await asyncio.sleep(qualified.CLOCK_SETTLE_S)
         self._require_current(link)
@@ -125,6 +131,7 @@ class QualifiedKeesonController(BedController):
         deadline: float | None = None,
         on_submit: Callable[[], None] | None = None,
         cleanup: bool = False,
+        skip_bluez_busy: bool = False,
         command_factory: Callable[[], bytes] | None = None,
     ) -> None:
         guarded = deadline is not None or self.receiver.bounded_writes
@@ -166,11 +173,16 @@ class QualifiedKeesonController(BedController):
 
         backend = native_bluez_backend(link.client) if guarded else None
 
+        def reject_refresh() -> None:
+            # A definite InProgress reply ends this tick before BlueZ can retry it.
+            raise _RefreshRejected
+
         async def bluez_write(outbound: bytes) -> None:
             assert backend is not None
             await write_bluez_with_admission(
                 link.client, backend, link.roles.writer, outbound, response=link.roles.response,
                 admit=check, on_submit=on_submit,
+                on_rejected=reject_refresh if skip_bluez_busy else None,
                 track_command_write=track,
             )
 
@@ -245,24 +257,48 @@ class QualifiedKeesonController(BedController):
         loop = asyncio.get_running_loop()
         streaming = self.execution.hold == "stream"
         duration_ms = min(duration_ms, HOLD_CEILING_MS if streaming else qualified.TAP_MS)
-        deadline = loop.time() + duration_ms / 1000
-        next_tick = loop.time()
-        submitted = False
+        interval = qualified.REFRESH_MS / 1000
+        started = loop.time()
+        deadline = started + duration_ms / 1000
+        next_tick = started
+        possibly_delivered = False
 
         def mark_submitted() -> None:
-            nonlocal next_tick, submitted
+            nonlocal next_tick, possibly_delivered
             # Time spent waiting for the wire lane must not shorten the refresh interval.
-            next_tick = loop.time() + qualified.REFRESH_MS / 1000
-            submitted = True
+            next_tick = loop.time() + interval
+            possibly_delivered = True
 
         async def refresh() -> None:
+            nonlocal possibly_delivered
             attempts = range(0, duration_ms, qualified.REFRESH_MS) if streaming else (0,)
-            for _ in attempts:
-                await self._write(link, data, cancel, deadline=deadline, on_submit=mark_submitted)
-                await asyncio.sleep(max(0, (min(deadline, next_tick) if streaming else deadline) - loop.time()))
+            for offset in attempts:
+                if self._skip_busy_refreshes and offset:
+                    wait = started + offset / 1000 - loop.time()
+                    if wait < 0:
+                        note_frame_skipped()
+                        continue
+                    await asyncio.sleep(wait)
+                earlier_delivery_possible = possibly_delivered
+                try:
+                    await self._write(
+                        link, data, cancel, deadline=deadline, on_submit=mark_submitted,
+                        skip_bluez_busy=self._skip_busy_refreshes,
+                    )
+                except _RefreshRejected:
+                    possibly_delivered = earlier_delivery_possible
+                    note_frame_skipped()
+                    # The settled rejection can take precedence over cancellation.
+                    task = asyncio.current_task()
+                    if cancel.is_set() or (task is not None and task.cancelling()):
+                        raise asyncio.CancelledError from None
+                if not self._skip_busy_refreshes:
+                    await asyncio.sleep(max(0, (min(deadline, next_tick) if streaming else deadline) - loop.time()))
+            if self._skip_busy_refreshes and (wait := deadline - loop.time()) > 0:
+                await asyncio.sleep(wait)
 
         async def release() -> None:
-            if not submitted:
+            if not possibly_delivered:
                 return
             try:
                 self._require_current(link)
@@ -282,9 +318,12 @@ class QualifiedKeesonController(BedController):
 
     async def _release_movement(self, link: _Link, *, track: bool) -> None:
         await self._write(
-            link, codec.frame(codec.RELEASE, order=self.word_order), asyncio.Event(),
+            link, self._movement_release_frame(), asyncio.Event(),
             track=track, cleanup=True,
         )
+
+    def _movement_release_frame(self) -> bytes:
+        return codec.frame(codec.RELEASE, order=self.word_order)
 
     async def _await_hold_refresh(
         self, refresh: Coroutine[object, object, None], cancel: asyncio.Event, deadline: float,
