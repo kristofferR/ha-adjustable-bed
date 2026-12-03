@@ -1904,6 +1904,12 @@ def default_scenario(bed_type: str) -> Scenario:
             layout_id=const.BED_TYPE_JALON_BED,
             entry_data={const.CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS: FakeClient.address},
         )
+    if bed_type == const.BED_TYPE_TEMPUR_CHINA:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_JALON_BED,
+            entry_data={const.CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS: FakeClient.address},
+            properties=("write-without-response",),
+        )
     if bed_type == "harlequin":
         return _harlequin_scenario(bed_type, "okin24", "smartbed-example", "0000000002")
     if bed_type == "cosyworld":
@@ -4338,6 +4344,16 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             return
         bed_type = controller._coordinator.bed_type
+        if bed_type == "tempur_china":
+            from unittest.mock import Mock
+
+            from bleak_esphome.backend.client import ESPHomeClient
+
+            client = controller.client
+            client._backend = Mock(spec=ESPHomeClient)
+            controller._coordinator.connection_generation += 1
+            await controller.async_on_connect(SimpleNamespace(client=client, is_current=lambda: True))
+            return
         if bed_type == "adjustable_bed_a136":
             await controller.async_on_connect(SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
