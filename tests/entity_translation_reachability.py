@@ -27,8 +27,10 @@ from custom_components.adjustable_bed.climate import (
     _build_side_thermal_climate_description,
 )
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_HARLEQUIN,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_SLEEP_NUMBER_MCR,
+    CONF_BED_TYPE,
     CONF_BLE_DEVICE_NAME,
     CONF_PROTOCOL_VARIANT,
     SUPPORTED_BED_TYPES,
@@ -116,6 +118,14 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.extend(ShusController(_FactoryCoordinator(), layout) for layout in Layout)
     for bed_type in SUPPORTED_BED_TYPES:
+        if bed_type == BED_TYPE_HARLEQUIN:
+            # Manual receiver selection has no default. The saved routes declare
+            # their entities offline without needing to qualify a live receiver.
+            for variant in get_variants_for_bed_type(bed_type) or ():
+                coordinator = _FactoryCoordinator()
+                coordinator.entry.data = {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
+                controllers.append(await create_controller(coordinator, bed_type, variant, client=None))
+            continue
         default = await _create_controller_for_bed_type(bed_type)
         controllers.append(default)
         for motor_count in _motor_count_options(bed_type):

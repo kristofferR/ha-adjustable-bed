@@ -619,25 +619,29 @@ async def test_qualification_uses_the_connected_scanner_latest_record(hass, monk
         unregister_stronger()
 
 
+async def _install_pair_link(child, client):
+    client.disconnect = AsyncMock(side_effect=lambda: setattr(client, "is_connected", False))
+    child._client = client
+    child._controller = controller = await create_controller(
+        child, const.BED_TYPE_MALOUF_APP, None, client,
+    )
+    with patch.object(
+        bluetooth, "async_scanner_by_source",
+        return_value=advertisement_scanner(advertisement(address=child.address)),
+    ):
+        await controller.async_discover_capabilities()
+    child._position_connection_generation += 1
+    await controller.async_on_connect(None)
+    child._link_ready = True
+
+
 async def _connected_pair(hass, mode):
     async def child_for(address, route):
         entry = MockConfigEntry(domain=const.DOMAIN, data=selection(address))
         entry.add_to_hass(hass)
         child = AdjustableBedCoordinator(hass, entry)
         client = receiver(route, address=address)
-        client.disconnect = AsyncMock(side_effect=lambda: setattr(client, "is_connected", False))
-        child._client = client
-        child._controller = controller = await create_controller(
-            child, const.BED_TYPE_MALOUF_APP, None, client,
-        )
-        with patch.object(
-            bluetooth, "async_scanner_by_source",
-            return_value=advertisement_scanner(advertisement(address=address)),
-        ):
-            await controller.async_discover_capabilities()
-        child._position_connection_generation += 1
-        await controller.async_on_connect(None)
-        child._link_ready = True
+        await _install_pair_link(child, client)
         return child, client
 
     left, left_link = await child_for(ADDRESS, "p1")
@@ -787,5 +791,255 @@ async def test_paired_stop_keeps_release_failure_during_sequential_teardown(
         mock_establish_connection.assert_not_awaited()
     finally:
         respond.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await pair.async_shutdown()
+
+
+@pytest.mark.parametrize("route", ("p1", "p2"))
+@pytest.mark.parametrize("first_kind", ("explicit", "cover"))
+@pytest.mark.parametrize("second_kind", ("explicit", "cover"))
+@pytest.mark.parametrize("link_change", ("lost", "replaced", "none"))
+async def test_concurrent_pair_repeats_share_the_original_release(
+    hass, mock_coordinator_connected, mock_establish_connection, route,
+    first_kind, second_kind, link_change,
+):
+    pair, _, left_link, right_link = await _connected_pair(hass, "concurrent")
+    side, link, sibling = (
+        (const.SIDE_LEFT, left_link, right_link) if route == "p1"
+        else (const.SIDE_RIGHT, right_link, left_link)
+    )
+    child = pair.child_for_side(side)
+    assert isinstance(child, AdjustableBedCoordinator)
+    spec = child.controller.motor_control_specs[0]
+    submitted, respond = asyncio.Event(), asyncio.Event()
+    writes = []
+    tasks = []
+    replacement = receiver(route, address=child.address)
+    mock_establish_connection.return_value = replacement
+
+    async def write(_characteristic, data, *, response):
+        assert response
+        writes.append(data.hex())
+        if len(writes) == 1:
+            submitted.set()
+            await respond.wait()
+
+    def stop(kind):
+        if kind == "cover":
+            return pair.async_stop_motor(spec.stop_fn, "motor:*", side=side)
+        return pair.async_stop_command(side=side)
+
+    link.write_gatt_char.side_effect = write
+    try:
+        with virtual_clock():
+            tasks.append(asyncio.create_task(pair.async_execute_controller_command(
+                spec.open_fn, side=side, resource="motor:back",
+            )))
+            await submitted.wait()
+            owner = child.command_scheduler.active
+            assert owner is not None and child.has_active_dr_oz_release()
+            if link_change == "lost":
+                link.is_connected = False
+                child._on_disconnect(link)
+
+            second_started = asyncio.get_running_loop().create_future()
+            async with pair._connection_mode_transition_lock:
+                first = asyncio.create_task(stop(first_kind), eager_start=True)
+                tasks.append(first)
+                if link_change == "replaced":
+                    await _install_pair_link(child, replacement)
+
+                def repeat_after_movement(_future):
+                    if first.done():
+                        second_started.set_exception(AssertionError("First STOP already settled"))
+                        return
+                    second = asyncio.create_task(stop(second_kind), eager_start=True)
+                    tasks.append(second)
+                    second_started.set_result(second)
+
+                owner.future.add_done_callback(repeat_after_movement)
+                respond.set()
+                await second_started
+            _, first_result, second_result = await asyncio.gather(*tasks, return_exceptions=True)
+        motion = "6e01002493" if route == "p1" else "24"
+        if link_change == "none":
+            assert first_result is second_result is None
+            assert writes == [motion, STOP[route]]
+        else:
+            assert isinstance(first_result, PairedSideError)
+            assert isinstance(second_result, PairedSideError)
+            assert set(first_result.side_errors) == set(second_result.side_errors) == {side}
+            assert isinstance(first_result.side_errors[side], BedNotConnectedError)
+            assert second_result.side_errors[side] is first_result.side_errors[side]
+            assert writes == [motion]
+        replacement.write_gatt_char.assert_not_awaited()
+        sibling.write_gatt_char.assert_not_awaited()
+        if link_change == "replaced":
+            # A later independent STOP can use the current link without a new motion.
+            await pair.async_stop_command(side=side)
+            assert replacement.write_gatt_char.await_count == 1
+            assert replacement.write_gatt_char.await_args.args[1].hex() == STOP[route]
+        mock_establish_connection.assert_not_awaited()
+    finally:
+        respond.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await pair.async_shutdown()
+
+
+async def test_concurrent_both_stop_keeps_sibling_and_new_movement_independent(
+    hass, mock_coordinator_connected, mock_establish_connection,
+):
+    pair, left, left_link, right_link = await _connected_pair(hass, "concurrent")
+    left_spec = left.controller.motor_control_specs[0]
+    moving, motion_reply = asyncio.Event(), asyncio.Event()
+    sibling_stopping, sibling_reply = asyncio.Event(), asyncio.Event()
+    tasks = []
+    replacement = receiver("p1", address=left.address)
+    mock_establish_connection.return_value = replacement
+
+    async def move(_characteristic, data, *, response):
+        assert response and data.hex() == "6e01002493"
+        moving.set()
+        await motion_reply.wait()
+
+    async def stop_sibling(_characteristic, data, *, response):
+        assert response and data.hex() == STOP["p2"]
+        sibling_stopping.set()
+        await sibling_reply.wait()
+
+    left_link.write_gatt_char.side_effect = move
+    right_link.write_gatt_char.side_effect = stop_sibling
+    try:
+        with virtual_clock():
+            motion = asyncio.create_task(pair.async_execute_controller_command(
+                left_spec.open_fn, side=const.SIDE_LEFT, resource="motor:back",
+            ))
+            tasks.append(motion)
+            await moving.wait()
+            left_link.is_connected = False
+            left._on_disconnect(left_link)
+            first = asyncio.create_task(pair.async_stop_command(), eager_start=True)
+            tasks.append(first)
+            # The sibling must receive STOP while the original write is still settling.
+            await sibling_stopping.wait()
+            assert not motion.done() and not first.done()
+            motion_reply.set()
+            await left.command_scheduler.async_drain_admitted_stops()
+            await asyncio.gather(motion, return_exceptions=True)
+            repeated = asyncio.create_task(
+                pair.async_stop_motor(left_spec.stop_fn, "motor:*", side=const.SIDE_BOTH),
+                eager_start=True,
+            )
+            tasks.append(repeated)
+
+            await _install_pair_link(left, replacement)
+            new_spec = left.controller.motor_control_specs[0]
+            await pair.async_execute_controller_command(
+                new_spec.open_fn, side=const.SIDE_LEFT, resource="motor:back",
+            )
+            assert replacement.write_gatt_char.await_args.args[1].hex() == STOP["p1"]
+            writes_after_movement = replacement.write_gatt_char.await_count
+            assert not first.done()
+            independent = asyncio.create_task(
+                pair.async_stop_command(side=const.SIDE_LEFT), eager_start=True,
+            )
+            tasks.append(independent)
+            sibling_reply.set()
+            first_result, repeated_result, independent_result = await asyncio.gather(
+                first, repeated, independent, return_exceptions=True,
+            )
+        assert isinstance(first_result, PairedSideError)
+        assert set(first_result.side_errors) == {const.SIDE_LEFT}
+        assert isinstance(first_result.side_errors[const.SIDE_LEFT], BedNotConnectedError)
+        assert isinstance(repeated_result, PairedSideError)
+        assert repeated_result.side_errors == first_result.side_errors
+        assert independent_result is None
+        assert replacement.write_gatt_char.await_count == writes_after_movement + 1
+        assert replacement.write_gatt_char.await_args.args[1].hex() == STOP["p1"]
+        left_link.write_gatt_char.assert_awaited_once()
+        assert right_link.write_gatt_char.await_count == 2
+        mock_establish_connection.assert_not_awaited()
+    finally:
+        motion_reply.set()
+        sibling_reply.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await pair.async_shutdown()
+
+
+@pytest.mark.parametrize("first_kind", ("explicit", "cover"))
+@pytest.mark.parametrize("second_kind", ("explicit", "cover"))
+async def test_repeated_stop_cancels_a_new_committed_movement(
+    hass, mock_coordinator_connected, mock_establish_connection, monkeypatch,
+    first_kind, second_kind,
+):
+    pair, left, left_link, right_link = await _connected_pair(hass, "concurrent")
+    spec = left.controller.motor_control_specs[0]
+    moving, motion_reply = asyncio.Event(), asyncio.Event()
+    sibling_stopping, sibling_reply = asyncio.Event(), asyncio.Event()
+    writes = []
+    tasks = []
+
+    async def write_left(_characteristic, data, *, response):
+        assert response
+        writes.append(data.hex())
+        if len(writes) == 1:
+            moving.set()
+            await motion_reply.wait()
+
+    async def write_right(_characteristic, data, *, response):
+        assert response and data.hex() == STOP["p2"]
+        sibling_stopping.set()
+        await sibling_reply.wait()
+
+    def stop(kind, side):
+        if kind == "cover":
+            return pair.async_stop_motor(spec.stop_fn, "motor:*", side=side)
+        return pair.async_stop_command(side=side)
+
+    left_link.write_gatt_char.side_effect = write_left
+    right_link.write_gatt_char.side_effect = write_right
+    try:
+        with virtual_clock():
+            motion = asyncio.create_task(pair.async_execute_controller_command(
+                spec.open_fn, side=const.SIDE_LEFT, resource="motor:back",
+            ))
+            tasks.append(motion)
+            await moving.wait()
+            first = asyncio.create_task(stop(first_kind, const.SIDE_BOTH), eager_start=True)
+            tasks.append(first)
+            await sibling_stopping.wait()
+            motion_reply.set()
+            await left.command_scheduler.async_drain_admitted_stops()
+            await motion
+            assert writes == ["6e01002493", STOP["p1"]]
+            assert not first.done()
+
+            commit = left.commit_prepared_command
+            stop_epoch = left.stop_epoch
+
+            def stop_after_commit(handle):
+                commit(handle)
+                assert handle.commit.is_set() and handle.started_at is None
+                assert not first.done()
+                tasks.append(asyncio.create_task(stop(second_kind, const.SIDE_LEFT), eager_start=True))
+
+            monkeypatch.setattr(left, "commit_prepared_command", stop_after_commit)
+            newer = asyncio.create_task(pair.async_execute_controller_command(
+                spec.open_fn, side=const.SIDE_LEFT, resource="motor:back",
+            ))
+            tasks.append(newer)
+            await newer
+            before_sibling_ack = writes.copy()
+            sibling_reply.set()
+            await asyncio.gather(first, tasks[-1])
+
+        assert before_sibling_ack == ["6e01002493", STOP["p1"]]
+        assert writes == [*before_sibling_ack, STOP["p1"]]
+        assert left.stop_epoch > stop_epoch
+        right_link.write_gatt_char.assert_awaited_once()
+        mock_establish_connection.assert_not_awaited()
+    finally:
+        motion_reply.set()
+        sibling_reply.set()
         await asyncio.gather(*tasks, return_exceptions=True)
         await pair.async_shutdown()

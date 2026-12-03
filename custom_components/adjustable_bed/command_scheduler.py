@@ -1093,6 +1093,7 @@ class DeviceCommandScheduler:
         self._lock = asyncio.Lock()
         self._queue: deque[CommandHandle] = deque()
         self._active: CommandHandle | None = None
+        self._operation_generation = 0
         self._active_stops: dict[str, tuple[CommandHandle, asyncio.Task[None]]] = {}
         self._recent_records: deque[CommandRecord] = deque(maxlen=MAX_RECENT_COMMAND_RECORDS)
         self._worker: asyncio.Task[None] | None = None
@@ -1132,6 +1133,11 @@ class DeviceCommandScheduler:
     def active(self) -> CommandHandle | None:
         """Return the command currently running, if any."""
         return self._active
+
+    @property
+    def operation_generation(self) -> int:
+        """Identify the latest operation committed or started without preparation."""
+        return self._operation_generation
 
     @property
     def diagnostics(self) -> dict[str, object]:
@@ -1550,6 +1556,7 @@ class DeviceCommandScheduler:
             # The group owner commits its reservations. The enqueue tasks may
             # already have finished by the time the group can send a frame.
             handle.context.caller_is_cancelling = capture_caller_cancellation()
+            self._operation_generation += 1
             handle.commit.set()
 
     async def wait_prepared_result(self, handle: CommandHandle) -> None:
@@ -2099,6 +2106,8 @@ class DeviceCommandScheduler:
                             self._active = None
                     continue
 
+                if not handle.prepared:
+                    self._operation_generation += 1
                 self._mark_started(handle)
                 token: Token[CommandContext | None] = _CURRENT_COMMAND_CONTEXT.set(handle.context)
                 try:

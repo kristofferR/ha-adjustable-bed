@@ -2042,6 +2042,8 @@ class AdjustableBedCoordinator(
         client = self._client
         traits = bed_traits(self._bed_type, self._protocol_variant)
         cancellation_only = traits.cancellation_only_stop
+        current_link_only = current_link_only or traits.session_bound_stop
+        distinct_stop = traits.session_bound_stop and not CONTROLLER_GESTURE_RELEASE.get()
         requires_ack = traits.requires_stop_ack
 
         admitted_aviada_stop = None
@@ -2091,7 +2093,7 @@ class AdjustableBedCoordinator(
                 return
             # An active sequential operation may release the receiver before
             # this STOP acquires the writer. Its acknowledged release owns STOP.
-            if (current_link_only or requires_ack) and any(
+            if (requires_ack or (current_link_only and not distinct_stop)) and any(
                 c.cleanup_stop_sent for c in context.preempted_contexts
             ):
                 return
@@ -2829,9 +2831,9 @@ class AdjustableBedCoordinator(
         client = self._client
         controller = self._controller
         generation = self.connection_generation
-        cancellation_only = bed_traits(
-            self._bed_type, self._protocol_variant
-        ).cancellation_only_stop
+        traits = bed_traits(self._bed_type, self._protocol_variant)
+        cancellation_only = traits.cancellation_only_stop
+        require_current_link = require_current_link or traits.session_bound_stop
 
         async def stop_current_link(context: CommandContext) -> None:
             if require_current_link and any(
@@ -2857,7 +2859,10 @@ class AdjustableBedCoordinator(
                     await self._async_fence_refresh_stop(lambda: stop_current_link(context))
                     return
                 if require_current_link:
-                    await self._async_send_stop_command(lambda: stop_current_link(context))
+                    await self._async_send_stop_command(
+                        lambda: stop_current_link(context),
+                        expected_generation=generation if traits.session_bound_stop else None,
+                    )
                     return
                 await self._async_execute_controller_operation(
                     stop_fn,

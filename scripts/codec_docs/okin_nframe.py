@@ -23,6 +23,7 @@ from custom_components.adjustable_bed.profiles import (
     calma,
     customatic_demo,
     easy_rest,
+    harlequin,
     leva,
     mattresspoint,
     minamoto,
@@ -1288,6 +1289,43 @@ def render_hilding_anders() -> str:
     )
 
 
+def render_harlequin_receivers() -> str:
+    return _block(_table(
+        ("Receiver", "App model ID", "Bluetooth name starts with", "Manufacturer ID", "Selector in manufacturer value"),
+        [
+            (p.label, str(p.model), f"`{p.name_prefix}`", f"`0x{harlequin.MANUFACTURER_ID:02x}`",
+             f"7 or more bytes, byte 7 is `{p.selector:02x}`" if p.sleep
+             else f"5 or 6 bytes, byte 5 is `{p.selector:02x}`")
+            for p in harlequin.PROFILES.values()
+        ],
+    ))
+
+
+def render_harlequin_controls() -> str:
+    okin = harlequin.PROFILES["okin24"]
+    xiaobao = harlequin.PROFILES["xiaobao"]
+    rows = [
+        (label, _hex(okin.position(word)), _hex(xiaobao.position(word)))
+        for label, word in zip(("Head up", "Head down", "Foot up", "Foot down"),
+                               harlequin.DIRECTIONS.values(), strict=True)
+    ]
+    rows.extend((("Direction release", _hex(okin.position(0)), _hex(xiaobao.position(0))),
+                 ("Stop", _hex(okin.stop), _hex(xiaobao.stop))))
+    rows.extend((label, _hex(okin.recall(key)), _hex(xiaobao.recall(key))) for label, key in zip(
+        ("Flat", "Zero gravity", "Reading", "TV", "Anti-snore", "Memory 1", "Memory 2"),
+        harlequin.PRESETS, strict=True,
+    ))
+    return _block(_table(("Control", "Okin 24", "XiaoBao and XiaoBao Single"), rows))
+
+
+def render_harlequin_timing() -> str:
+    refresh = f"Immediate, then every {harlequin.REFRESH_MS} ms until release"
+    return _block(_table(("Control", "Okin 24", "XiaoBao and XiaoBao Single"), [
+        ("Held direction", refresh, refresh),
+        ("Recall", f"{refresh}, up to {harlequin.PRESET_HOLD_LIMIT_MS / 1000:g} seconds", "One write"),
+    ]))
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "dandy-home-controls", render_dandy_home),
     (GUIDE, "calma-controls", render_calma),
@@ -1298,6 +1336,9 @@ BLOCKS: list[Block] = [
     (GUIDE, "froli-remote-controls", lambda: render_legacy_remote("froli_remote")),
     (GUIDE, "roewa-legacy-controls", lambda: render_legacy_remote("roewa_legacy")),
     (GUIDE, "easy-rest-controls", render_easy_rest),
+    (GUIDE, "harlequin-receivers", render_harlequin_receivers),
+    (GUIDE, "harlequin-controls", render_harlequin_controls),
+    (GUIDE, "harlequin-timing", render_harlequin_timing),
     (GUIDE, "roewa-controls", render_roewa),
     (GUIDE, "leva-routes", render_leva_routes),
     (GUIDE, "leva-controls", render_leva_controls),

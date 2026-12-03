@@ -72,6 +72,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Nectar, Mattress Firm 900 and Sealy (Okin)](beds/okin-5a.md) | Nectar, Mattress Firm 900 / iFlex, Sealy Posturematic (the CB35 receiver and the Sealy Posturematic app), DewertOkin ELEVATE, Rize Contempo III, Rize Clarity II, Jerome's C3, Power Bob Ultra and Rize Aviada | Shared |
 | [Okin and DewertOkin](beds/okin-nframe.md) | DANDY HOME, HILDING ANDERS, Easy Rest ER-800, swissflex, rummel remote, RÖWA Fernbedienung, Okimat, DewertOkin, Okin CST and DOT, Leggett & Platt Okin, Customatic, Jordan's, SIMMONS, Simmons Blue, SleepEase, StarCode AdjustableM5X4, Shuda, Okin 64-Bit, eShine E2000 to E5000, Superior sleep, Leva Bed Remote and other Okin apps | Shared |
 | [Okin SoundWave and Symphony](beds/okin-soundwave.md) | Symphony Sleep Sense and the SoundWave pages | Shared |
+| [Harlequin adjustable mattress](beds/okin-nframe.md#harlequin-adjustable-mattress) | Ordinary Okin 24, XiaoBao and XiaoBao Single receivers | Shared |
 | [OKIN Smart Sleep](beds/smart-sleep.md) | The OKIN Smart Sleep app | |
 | [Paramount](beds/paramount.md) | The Paramount bed operation app | |
 | [Personal Comfort](beds/personal-comfort.md) | Personal Comfort air units with their base | |
@@ -97,6 +98,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [SUTA](beds/suta.md) | SUTA Smart Home, trueMotion and King Koil (SUTA) | Shared |
 | [Svane Remote](beds/svane.md) | The Svane Remote app | |
 | [TiMOTION AHF](beds/timotion-ahf.md) | TiMOTION AHF | |
+| [TSI RFP](beds/tsi-rfp.md) | TSI RFP 1.0.3, receiver status and under-bed light toggle | |
 | [Relax Motion](beds/relax-motion.md) | Relax Motion numeric models and app-page routes |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards |
 | [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex | Shared |

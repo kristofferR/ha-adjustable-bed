@@ -50,6 +50,7 @@ from .const import (
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
+    BED_TYPE_HARLEQUIN,
     BED_TYPE_HJBED,
     BED_TYPE_HUGEL,
     BED_TYPE_ISLEEP,
@@ -85,6 +86,7 @@ from .const import (
     BED_TYPE_SOMOS,
     BED_TYPE_SYMPHONY,
     BED_TYPE_TRUEMOTION,
+    BED_TYPE_TSI_RFP,
     BED_TYPE_YAMADA,
     CB24_BED_SELECTION_A,
     CB24_BED_SELECTION_B,
@@ -244,6 +246,7 @@ PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_RIZE_AVIADA: "Rize Aviada",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
+    BED_TYPE_HARLEQUIN: "Harlequin adjustable mattress",
     BED_TYPE_AMBIENT: "M3 Ambient",
     BED_TYPE_DANDY_HOME: "DANDY HOME",
     BED_TYPE_EMONS: "Emons Motion Bed",
@@ -262,6 +265,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_BEYOSA: "Beyosa",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     BED_TYPE_SLEEP_ASSISTANT: "Sleep Assist",
+    BED_TYPE_TSI_RFP: "TSI RFP",
 }
 SINGLE_ADDRESS_SIDE_AWARE_BED_TYPES: Final = frozenset(
     {
