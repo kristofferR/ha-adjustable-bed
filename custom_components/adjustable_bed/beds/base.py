@@ -1467,6 +1467,11 @@ class BedController(GattWriter):
         """
 
     @property
+    def releases_hold_after_prepare(self) -> bool:
+        """Whether a hold released during initial link preparation can send its short action."""
+        return False
+
+    @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         """Return controller-state diagnostic sensors exposed by this protocol."""
         return ()

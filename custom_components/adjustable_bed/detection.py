@@ -55,6 +55,7 @@ from .const import (
     BED_TYPE_BEDTECH,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BETTERLIVING2,
+    BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
     BED_TYPE_BICOFLEX,
@@ -256,6 +257,7 @@ from .const import (
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TRANQUIL,
     BED_TYPE_TRUEMOTION,
+    BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
@@ -966,6 +968,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
         "Jiecang: Beyosa, ERGOBALANCE, Dream Motion, Dream Motion HD and Comfort Motion apps, "
         "Glide and Lierda remotes"
     ),
+    BED_TYPE_BEYOND_SLEEP: "Beyond Sleep app (adjustable base)",
+    BED_TYPE_VIBRA_SONIC: "Beyond Sleep app (Vibra Sonic mattress)",
     BED_TYPE_BEYOSA: "Beyosa app",
     BED_TYPE_JENSEN: "Jensen Adjustable Sleep app, JMC400 bed",
     BED_TYPE_KEESON: (
