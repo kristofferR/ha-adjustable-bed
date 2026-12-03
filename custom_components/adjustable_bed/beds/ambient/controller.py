@@ -72,6 +72,7 @@ class _Link:
     positions: dict[Side | None, p1.Position] = field(default_factory=dict)
     template: bytes | None = None
     heat: p2.Heat | None = None
+    rgb: dict[str, int] = field(default_factory=dict)
     next_write: float = 0
 
 
@@ -148,6 +149,14 @@ class AmbientController(BedController):
 
     @property
     def reads_light_state_on_connect(self) -> bool:
+        return True
+
+    @property
+    def supports_massage(self) -> bool:
+        return True
+
+    @property
+    def auto_enable_massage(self) -> bool:
         return True
 
     def _current(self, link: _Link) -> bool:
@@ -236,10 +245,15 @@ class AmbientController(BedController):
         async with self._send_lock:
             validate()
             delay = link.next_write - clock.time()
-            if delay > 0:
-                await cancellable(asyncio.sleep(delay), event)
-            if event.is_set():
-                raise asyncio.CancelledError
+            try:
+                if delay > 0:
+                    await cancellable(asyncio.sleep(delay), event)
+                if event.is_set():
+                    raise asyncio.CancelledError
+            except asyncio.CancelledError:
+                if not query:
+                    note_frame_skipped()
+                raise
             try:
                 await self._write_gatt_with_retry(
                     link.write.uuid,
@@ -288,6 +302,8 @@ class AmbientController(BedController):
                 for value in (getattr(position.coordinates, axis),)
             ]
             if isinstance(state, p1.BedState):
+                red, green, blue = state.rgb
+                link.rgb.update(red=red, green=green, blue=blue)
                 updates.extend(
                     (
                         _MASSAGE["shoulder"](state.shoulder),
@@ -303,6 +319,12 @@ class AmbientController(BedController):
             self.forward_controller_state_update(_MASSAGE[zone], level)
         elif data in (p1.LIGHT_ON, p1.LIGHT_OFF):
             self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, data == p1.LIGHT_ON)
+        elif (echo := p1.parse_rgb_echo(data)) is not None:
+            channel, value = echo
+            link.rgb[channel] = value
+            if len(link.rgb) == 3:
+                color = app.picker_color(link.rgb["red"], link.rgb["green"], link.rgb["blue"])
+                self.forward_controller_state_update(UNDER_BED_LIGHTS_RGB, color)
         else:
             climate = p2.parse(data)
             if isinstance(climate, p2.Heat):
@@ -452,6 +474,15 @@ class AmbientController(BedController):
 
     async def _set_massage(self, zone: MassageZone, value: float) -> None:
         await self._write(self._live(), p1.massage(zone, _integer(value, 3)))
+
+    async def massage_off(self) -> None:
+        link = self._live()
+        try:
+            await self._write(link, p1.massage("shoulder", 0))
+        except asyncio.CancelledError:
+            note_frame_skipped()  # The feet frame was never attempted.
+            raise
+        await self._write(link, p1.massage("feet", 0))
 
     async def _set_fan(self, code: p2.Query, value: float) -> None:
         link = self._live()
