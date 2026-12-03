@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.profiles.silksnow import (
     PROFILES,
 )
 from tests.alarm_helpers import call_set_alarm
+from tests.error_helpers import raises_key
 from tests.test_casper_base import char, frames, make
 from tests.test_silksnow_vectors import FROZEN
 
@@ -418,8 +419,57 @@ async def test_native_set_alarm_cancel_and_reconnect_permission(hass):
     with pytest.raises(ServiceValidationError, match="Refresh"):
         await ctrl.configure_alarm(request)
     assert not frames(c)
-    with pytest.raises(ServiceValidationError, match="selection"):
+    with raises_key("alarm_wake_action_not_supported"):
         ctrl.validate_alarm(AlarmRequest(enabled=True, reference_time=request.reference_time))
+
+
+@pytest.mark.parametrize("model", ("slikcore", "slikenhanced", "slikpremier", "casperpro"))
+def test_normal_presets_do_not_enable_alarm_creation(model):
+    ctrl, _ = bed(model)
+    assert "ZeroGravity" in ctrl.actions
+    assert ctrl.alarm_capability.wake_actions == ()
+    with raises_key("silksnow_alarm_selection"):
+        ctrl.validate_alarm(AlarmRequest(
+            enabled=True, wake_action="zero_g", reference_time=datetime.now(UTC),
+        ))
+
+
+@pytest.mark.parametrize("transport", (0, 1))
+async def test_legacy_alarm_uses_wake_list_and_preserves_selected_occurrence(transport):
+    ctrl, c = bed("niscobaseplus", transport=transport)
+    await ctrl.start_notify()
+    notify_char, notify = c.client.start_notify.call_args.args
+    notify(notify_char, bytearray.fromhex("6e09010078"))
+    c.client.write_gatt_char.reset_mock()
+    start = datetime(2026, 11, 27, 7, 0, 59, tzinfo=UTC)
+    alarm = AlarmRequest(enabled=True, hour=12, wake_action="zero_g", reference_time=start)
+    with patch(
+        "custom_components.adjustable_bed.beds.casper_base.silksnow.dt_util.now",
+        return_value=start.replace(minute=1, second=0),
+    ):
+        await ctrl.configure_alarm(alarm)
+    assert frames(c) == ["6e052b009e", "6e060145ba"]
+
+
+async def test_repeating_alarm_requires_explicit_slot_and_current_permission(hass):
+    ctrl, c = bed("nisconup300")
+    await ctrl.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    payload = {"enabled": True, "time": "07:30:00", "wake_action": "zero_g"}
+    with raises_key("silksnow_alarm_slot"):
+        await call_set_alarm(hass, ctrl, payload, bed_type="silksnow")
+    with raises_key("alarm_refresh_needed"):
+        await call_set_alarm(hass, ctrl, {**payload, "slot": 1}, bed_type="silksnow")
+    assert not frames(c)
+
+    notify_char, notify = c.client.start_notify.call_args.args
+    notify(notify_char, bytearray.fromhex("6e09010078"))
+    await call_set_alarm(
+        hass, ctrl, {**payload, "slot": 1, "weekdays": ["monday", "sunday"]}, bed_type="silksnow"
+    )
+    await call_set_alarm(hass, ctrl, {**payload, "slot": 7}, bed_type="silksnow")
+    # The report's repeat-add fixture uses mask 0x82. An enabled Mon/Sun alarm sets bit 0.
+    assert frames(c) == ["6e0d200501010100071e458390", "6e0d200501010700071e450114"]
 
 
 async def test_legacy_cancel_low_then_high_and_repeat_query_clock():

@@ -43,6 +43,7 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH,
     BED_TYPE_AMINACH_BASIC,
+    BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
@@ -716,6 +717,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "intellibed": "Intellibed Sleep Genius app",
     BED_TYPE_AMINACH: "AMINACH Platinum",
     BED_TYPE_AMINACH_BASIC: "AMINACH Basic",
+    BED_TYPE_AMINACH_CONTROL: "Aminach Control (SJRN)",
     BED_TYPE_MOTECK_TBA5: "MOTECK TBA5",
     "ifit": "iFit app (manual selection)",
     "topcare": "TOP CARE app",
@@ -2204,7 +2206,9 @@ def _detect_shared_app_candidates(
         elif result.bed_type != "nerum":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "nerum"]))
     if not any(signal.startswith("excluded:") for signal in result.signals):
-        for bed_type in (BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_MOTECK_TBA5):
+        for bed_type in (
+            BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_AMINACH_CONTROL, BED_TYPE_MOTECK_TBA5,
+        ):
             if not first.name(bed_type):
                 continue
             signal = f"name:{bed_type}_app_candidate"

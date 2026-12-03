@@ -59,13 +59,18 @@ that the app uses as its bed. The app's `Smart` name filter also matches
 unrelated devices, so Home Assistant uses the saved device selection and
 verifies the connected GATT service. No protocol-specific PIN is required.
 
-Choose **Presets and STOP** when the app's motor order is unknown. Select
-**Two motors, confirmed Head then Foot in the app** only when the app shows
-those two motor controls in that order. A live report of any other motor count
-blocks directional writes. Enable light and massage controls only if the app
-shows under-bed lighting and both massage zones, respectively. A live device
-with missing or ambiguous P1 roles returns setup to device selection.
+Choose **Presets and STOP** when the app's motor order is unknown or differs
+from Head then Foot. Choose **Two motors, confirmed Head then Foot in the app**
+only when the app shows those two motor controls in that order. A live report
+of any other motor count blocks directional writes. Enable light and massage
+controls only if the app shows under-bed lighting and both massage zones,
+respectively. A live device with missing or ambiguous P1 roles returns setup
+to device selection.
 Reconfigure to this profile requires a successful live receiver check.
+
+Support for another layout needs the retail model and the app's ordered motor
+controls, vibrator and light options, and the corresponding Bluetooth movement
+frames. The motor count in diagnostics gives the vector width.
 
 Combined controls require two ready Langjue receivers connected at the same
 time. Each must report a usable motor count and match any confirmed
@@ -182,10 +187,17 @@ same time on other receivers.
 The handshake reply reports motor count as a decimal value written in the
 byte's hexadecimal digits. A valid count that fits the connected BLE write
 size is required for preset movement, directional movement and STOP. This
-allows STOP to use the same vector width as the bed. Light replies report
-on or off. A massage level reply updates only the zone it names. A separate
-massage time reply also uses decimal digits. The raw massage status code is
-available in the diagnostics download. The alarm reply carries the stored record.
+allows STOP to use the same vector width as the bed. Light codes `01` and `02`
+report on and off, respectively. Other codes leave the light state unknown.
+A massage level reply updates only the zone it names. A separate massage time
+reply also uses decimal digits. The alarm reply carries the stored record.
+
+For Comfort Smart Bed, the diagnostics download can include the current
+connection's reported motor count, last light code, and the raw reply payloads
+for control-box version, release date and massage status. With massage controls
+enabled, **Refresh massage state** requests the massage status. The version and
+date formats and the meaning of other light and massage status codes need
+confirmation from a physical bed.
 
 ## Command Timing
 
