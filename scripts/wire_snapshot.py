@@ -3397,12 +3397,15 @@ def mh_app_scenarios() -> list[Scenario]:
     return routes
 
 
-def okin_gateway_scenario(bed_type: str, layout: str, sid: str) -> Scenario:
-    from custom_components.adjustable_bed.const import CONF_OKIN_GATEWAY_RECEIVER
+def okin_gateway_scenario(bed_type: str, layout: str, sid: str, *, plain: bool = False) -> Scenario:
+    from custom_components.adjustable_bed.const import BED_TYPE_BICOFLEX, CONF_OKIN_GATEWAY_RECEIVER
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import receiver_confirmation
 
+    layout_id = "okin-gateway-apps"
+    if bed_type == BED_TYPE_BICOFLEX:
+        layout_id = "bicoflex:p2" if plain else "bicoflex:p1"
     return Scenario(
-        id=sid, bed_type=bed_type, protocol_variant=layout, layout_id="okin-gateway-apps",
+        id=sid, bed_type=bed_type, protocol_variant=layout, layout_id=layout_id,
         entry_data={
             CONF_OKIN_GATEWAY_RECEIVER: receiver_confirmation(bed_type, layout, FakeClient.address)
         },
@@ -3444,6 +3447,7 @@ def build_scenarios() -> list[Scenario]:
     from custom_components.adjustable_bed import const
     from custom_components.adjustable_bed.const import (
         APP_PROFILE_DR_OZ,
+        BED_TYPE_BICOFLEX,
         BED_TYPE_COMFORTBASE_A118,
         BED_TYPE_FROLI_REMOTE,
         BED_TYPE_MALOUF_APP,
@@ -3497,8 +3501,10 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(
         okin_gateway_scenario(bed_type, layout, f"{bed_type}:{layout}")
         for bed_type, app in GATEWAY_APPS.items()
+        if bed_type != BED_TYPE_BICOFLEX
         for layout in tuple(app.layouts)[1:]
     )
+    scenarios.append(okin_gateway_scenario(BED_TYPE_BICOFLEX, "layout2", "bicoflex:p2", plain=True))
     scenarios.extend(
         Scenario(id=f"shus:{layout.name.lower()}", bed_type="shus", layout_id="shus",
                  entry_data={CONF_PRODUCT_TYPE: layout})

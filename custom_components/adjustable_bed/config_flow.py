@@ -188,6 +188,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BEYOSA,
+    BED_TYPE_BICOFLEX,
     BED_TYPE_BOBPOWERBASE,
     BED_TYPE_CALMA,
     BED_TYPE_COMFORT_BED,
@@ -8958,7 +8959,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await async_import_modules(self.hass, "beds.okin_gateway_apps")
                         from .beds.okin_gateway_apps import select_roles as select_gateway_roles
 
-                        select_gateway_roles(client, address)
+                        select_gateway_roles(client, address, bicoflex=bed_type == BED_TYPE_BICOFLEX)
                         report.okin_gateway_receiver_valid = True
                         report.writable_count = 1
                         return report
