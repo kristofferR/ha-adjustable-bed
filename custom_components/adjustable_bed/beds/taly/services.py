@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Protocol
 
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType
 
@@ -21,6 +22,8 @@ from .airbag import AirbagAction
 from .temperature import TemperatureAction
 
 if TYPE_CHECKING:
+    from ...paired_coordinator import BedChild
+    from ..base import BedController
     from .controller import TalyController
 
 
@@ -48,11 +51,12 @@ class BedAction:
         target = controller.target(wire.Family.BED, self.side)
         if self.operation == "save_all" and self.side:
             raise invalid("taly_target_unavailable")
-        if self.operation.startswith("massage_"):
+        if self.operation.startswith("massage_") or self.operation == "save_massage":
             controller.require_massage(target)
 
     async def execute(self, controller: TalyController) -> None:
-        self.validate(controller)
+        if self.operation != "save_massage":
+            self.validate(controller)
         match self.operation:
             case "light_power":
                 await controller.bed_light(self.enabled, self.side)
@@ -98,7 +102,12 @@ def register_services(hass: HomeAssistant) -> None:
         DEVICE_IDS,
         _call_targets,
         _capture_command_admission,
+        _execute_preflighted,
+        _family_command,
         _preflight_and_execute,
+        _preflight_each,
+        _release_preflighted,
+        _Selection,
         _whole_number,
     )
 
@@ -124,6 +133,11 @@ def register_services(hass: HomeAssistant) -> None:
     ) -> None:
         async def handle(call: ServiceCall) -> ServiceResponse:
             targets = _call_targets(call)
+            save_selection = (
+                _Selection.capture(targets)
+                if family == wire.Family.BED and call.data["operation"] == "save_massage"
+                else None
+            )
             admissions = [
                 _capture_command_admission(target, side, ALL_COMMAND_RESOURCES)
                 for target, side in targets
@@ -165,14 +179,44 @@ def register_services(hass: HomeAssistant) -> None:
                     target = controller.target(family, data["side"])
                     response[controller.entry_id] = controller.feedback(target)
 
-            await _preflight_and_execute(
-                targets,
-                TalyController,
-                execute,
-                validate=action.validate,
-                resource=None,
-                admissions=admissions,
-            )
+            if isinstance(action, BedAction) and save_selection is not None:
+
+                async def check_massage(target: BedChild, controller: BedController) -> None:
+                    if not isinstance(controller, TalyController):
+                        raise invalid(
+                            "feature_not_supported", device_name=target.name, feature="this action"
+                        )
+                    await controller.async_require_live_massage(action.side)
+
+                try:
+                    preflighted = await _preflight_each(
+                        targets, check_massage, require_live=lambda c: isinstance(c, TalyController)
+                    )
+                except ServiceValidationError as err:
+                    if err.translation_key != "bed_changed" or not save_selection.stopped():
+                        raise
+                    save_selection.require_unchanged(call)
+                    return response if call.return_response else None
+                if save_selection.stopped():
+                    await _release_preflighted(preflighted)
+                    save_selection.require_unchanged(call)
+                    return response if call.return_response else None
+                await _execute_preflighted(
+                    targets,
+                    preflighted,
+                    _family_command(TalyController, execute),
+                    admissions=admissions,
+                    resource=None,
+                )
+            else:
+                await _preflight_and_execute(
+                    targets,
+                    TalyController,
+                    execute,
+                    validate=action.validate,
+                    resource=None,
+                    admissions=admissions,
+                )
             return response if call.return_response else None
 
         hass.services.async_register(

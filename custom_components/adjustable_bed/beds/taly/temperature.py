@@ -238,17 +238,20 @@ class TemperatureAction:
                             except TimeoutError:
                                 require_running()
                                 raise
-                case "run" | "super_cool" if v1:
+                case "run" if v1:
                     if self.gear is None:
                         mode, gear, duration = await self._last_execution(controller, link, target)
                     else:
                         mode, gear, duration = self.mode, self.gear, self.duration
-                    if self.operation == "super_cool":
-                        if gear not in GEARS[2]:
-                            raise invalid("taly_invalid_setting")
-                        await execution(2, gear, 1, boost=True)
-                    else:
-                        await execution(mode, gear, duration)
+                    await execution(mode, gear, duration)
+                case "super_cool" if v1:
+                    gear = self.gear
+                    if gear is None:
+                        history = await self._read_history(controller, link, target)
+                        gear = history.cold_gear
+                    if gear not in GEARS[2]:
+                        raise invalid("taly_invalid_setting")
+                    await execution(2, gear, 1, boost=True)
                 case "super_cool":
                     schedule = await _schedule(controller, link, target)
                     if schedule.cold not in GEARS[2]:

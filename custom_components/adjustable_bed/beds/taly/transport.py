@@ -234,7 +234,13 @@ class TalyTransport(BedController):
                 link.pending = None
                 future.cancel()
 
-        reply = await cancellable(exchange(), cancel)
+        try:
+            reply = await cancellable(exchange(), cancel)
+        except asyncio.CancelledError:
+            # A disconnected link cancels its reply waiter. Preserve ordinary
+            # command cancellation only while that link is still current.
+            self.live(link)
+            raise
         self.live(link)
         if validate is not None:
             validate()

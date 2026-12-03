@@ -231,7 +231,7 @@ async def test_explicit_password_rejection_stops_startup():
     assert controller._format_command_trace_payload(frames(client)[0]) is None
 
 
-def _gatt_reply(client, name):
+def _gatt_reply(client, name, *, features_on_setup=True):
     route = taly.identify(name)
     assert route is not None
     profile, scope = route
@@ -246,7 +246,7 @@ def _gatt_reply(client, name):
         data = bytes(data)
         if data[4:9] == auth_header or data[4:8] == auth_header[:4]:
             emit(client, scope + auth_header + bytes(6) + b"\xaa" + bytes(4))
-        elif data[4:7] == b"\x01\0\x2a":
+        elif features_on_setup and data[4:7] == b"\x01\0\x2a":
             emit(client, data[:4] + RX["features"][4:])
         elif data[4:9] == b"\x01\0\x26\x14\x01":
             emit(client, bytes.fromhex("FFFFFFFF01002714110400000000000000000000"))
@@ -525,6 +525,33 @@ async def test_frozen_airbag_and_temperature_notifications_publish_feedback():
     assert state["subordinate_gear"] == 2
 
 
+async def _load_taly_action_entry(hass, client, name, address, *, features_on_setup=True):
+    client.address = address
+    client.services = gatt()
+    client.start_notify = AsyncMock()
+    client.stop_notify = AsyncMock()
+    client.write_gatt_char = AsyncMock(
+        side_effect=_gatt_reply(client, name, features_on_setup=features_on_setup)
+    )
+    data = {
+        CONF_ADDRESS: address,
+        CONF_NAME: "Taly",
+        CONF_BED_TYPE: BED_TYPE_TALY,
+        CONF_BLE_DEVICE_NAME: name,
+    }
+    profile = setup_profile_for(data)
+    assert profile is not None
+    data.update(profile.settled(data))
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=address, data=data, title="Taly")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, address), entry.entry_id)
+    assert device is not None
+    client.write_gatt_char.reset_mock()
+    return entry, device.id
+
+
 @pytest.fixture
 async def taly_action_device(
     request,
@@ -534,39 +561,23 @@ async def taly_action_device(
     enable_custom_integrations,
     mock_async_ble_device_from_address,
 ):
-    name = request.param
+    name, features_on_setup = (
+        request.param if isinstance(request.param, tuple) else (request.param, True)
+    )
     mock_async_ble_device_from_address.return_value.name = name
     client = mock_bleak_client
-    client.address = ADDRESS
-    client.services = gatt()
-    client.start_notify = AsyncMock()
-    client.stop_notify = AsyncMock()
-    client.write_gatt_char = AsyncMock(side_effect=_gatt_reply(client, name))
-    data = {
-        CONF_ADDRESS: ADDRESS,
-        CONF_NAME: "Taly",
-        CONF_BED_TYPE: BED_TYPE_TALY,
-        CONF_BLE_DEVICE_NAME: name,
-    }
-    profile = setup_profile_for(data)
-    assert profile is not None
-    data.update(profile.settled(data))
-    entry = MockConfigEntry(domain=DOMAIN, unique_id=ADDRESS, data=data, title="Taly")
-    entry.add_to_hass(hass)
-    assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
-    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
-    assert device is not None
+    entry, device_id = await _load_taly_action_entry(
+        hass, client, name, ADDRESS, features_on_setup=features_on_setup
+    )
     identified = taly.identify(name)
     assert identified is not None
-    client.write_gatt_char.reset_mock()
 
     async def call(service, operation, **settings):
         with virtual_clock():
             results = await hass.services.async_call(
                 DOMAIN,
                 service,
-                {"device_id": device.id, "operation": operation, **settings},
+                {"device_id": device_id, "operation": operation, **settings},
                 blocking=True,
                 return_response=True,
             )
@@ -575,6 +586,257 @@ async def taly_action_device(
 
     yield client, identified[1], call
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    "taly_action_device, domain, key, scope",
+    [
+        (("TL-B-A1234567", False), "select", "massage_timer", SCOPE),
+        (("TL-Q-3-F1312345", False), "button", "left_save_massage_memory", SCOPE),
+    ],
+    indirect=["taly_action_device"],
+)
+async def test_late_features_add_massage_entities(hass, taly_action_device, domain, key, scope):
+    client, _, _ = taly_action_device
+    registry = er.async_get(hass)
+    assert registry.async_get_entity_id(domain, DOMAIN, f"{ADDRESS}_{key}") is None
+    emit(client, scope + RX["features"][4:])
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id(domain, DOMAIN, f"{ADDRESS}_{key}") is not None
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize(
+    "key, opcode, argument, off_opcode",
+    [("light_timer", 0x19, 0, 0x4B), ("massage_timer", 0x16, 1, 0x1C)],
+)
+async def test_repeated_timer_selection_remains_on(
+    hass, taly_action_device, key, opcode, argument, off_opcode
+):
+    client, scope, _ = taly_action_device
+    timer = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{ADDRESS}_{key}")
+    assert timer is not None
+    with virtual_clock():
+        for option in ("10 min", "10 min", "Off"):
+            await hass.services.async_call(
+                "select", "select_option", {"entity_id": timer, "option": option}, blocking=True
+            )
+    assert frames(client) == [wire.bed_move(scope, opcode, argument)] * 2 + [
+        wire.bed_move(scope, off_opcode, 0)
+    ]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-W-B0112345"], indirect=True)
+async def test_super_cool_uses_cooling_gear_when_last_run_was_heat(hass, taly_action_device):
+    client, scope, _ = taly_action_device
+    entity = er.async_get(hass).async_get_entity_id(
+        "button", DOMAIN, f"{ADDRESS}_temperature_super_cool"
+    )
+    assert entity is not None
+
+    async def reply(_uuid, data, **_kwargs):
+        if data[7] == 0x0A:
+            emit(client, scope + bytes.fromhex("FE10000A00010C011C020000"))
+        elif data[7] == 5:
+            emit(client, scope + bytes.fromhex("FE10000500000C0000000000"))
+
+    client.write_gatt_char.side_effect = reply
+    with virtual_clock():
+        await hass.services.async_call("button", "press", {"entity_id": entity}, blocking=True)
+    assert frames(client) == [wire.temperature(0x0A), wire.temperature_execution(2, 12, 1, boost=True)]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+async def test_save_massage_preflights_every_target(
+    hass, taly_action_device, mock_establish_connection, mock_async_ble_device_from_address
+):
+    first, scope, _ = taly_action_device
+    (first_entry,) = hass.config_entries.async_entries(DOMAIN)
+    first_device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, ADDRESS), first_entry.entry_id
+    )
+    assert first_device is not None
+    address = "AA:BB:CC:DD:EE:01"
+    name = "TL-B-A1234568"
+    second = MagicMock(is_connected=True, disconnect=AsyncMock())
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = second
+    mock_async_ble_device_from_address.return_value = SimpleNamespace(
+        address=address, name=name, details={"source": "local"}
+    )
+    entry, second_id = await _load_taly_action_entry(
+        hass, second, name, address, features_on_setup=False
+    )
+    try:
+        unsupported = bytearray(RX["features"])
+        unsupported[:4] = bytes.fromhex("A1234568")
+        unsupported[10] = 0
+        emit(second, unsupported)
+
+        async def acknowledge_save(_uuid, data, **_kwargs):
+            assert data[4:9] == bytes.fromhex("01001C1401")
+            emit(first, scope + bytes.fromhex("01001C1401"))
+
+        first.write_gatt_char.side_effect = acknowledge_save
+        with pytest.raises(ServiceValidationError), virtual_clock():
+            await hass.services.async_call(
+                DOMAIN,
+                "taly_bed_comfort",
+                {"device_id": [first_device.id, second_id], "operation": "save_massage"},
+                blocking=True,
+            )
+        assert not frames(first)
+        assert not frames(second)
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+@pytest.mark.parametrize("confirmed_button", [False, True])
+async def test_save_massage_reconnects_and_reads_delayed_capability(
+    hass, taly_action_device, mock_establish_connection, confirmed_button
+):
+    client, scope, call = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    await coordinator.async_disconnect()
+    mock_establish_connection.reset_mock()
+    startup = _gatt_reply(client, "TL-B-A1234567", features_on_setup=False)
+    feature_queries = 0
+
+    async def reply(uuid, data, **kwargs):
+        if bytes(data[4:7]) == b"\x01\0\x2a":
+            nonlocal feature_queries
+            feature_queries += 1
+            if feature_queries > 1:
+                emit(client, RX["features"])
+        elif bytes(data[4:9]) == bytes.fromhex("01001C1401"):
+            emit(client, scope + bytes.fromhex("01001C1401"))
+        else:
+            await startup(uuid, data, **kwargs)
+
+    client.write_gatt_char.side_effect = reply
+    if confirmed_button:
+        button = er.async_get(hass).async_get_entity_id(
+            "button", DOMAIN, f"{ADDRESS}_save_massage_memory"
+        )
+        assert button is not None
+        with virtual_clock():
+            await hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": button, "confirmed": True}, blocking=True
+            )
+    else:
+        await call("taly_bed_comfort", "save_massage")
+    mock_establish_connection.assert_awaited_once()
+    assert feature_queries == 2
+    assert frames(client)[-1][4:9] == bytes.fromhex("01001C1401")
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+async def test_stop_cancels_massage_save_preflight_without_bed_changed(hass, taly_action_device):
+    client, _, _ = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    await coordinator.async_disconnect()
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None
+    startup = _gatt_reply(client, "TL-B-A1234567", features_on_setup=False)
+    feature_queries = 0
+    stop = None
+
+    async def reply(uuid, data, **kwargs):
+        nonlocal feature_queries, stop
+        if bytes(data[4:7]) == b"\x01\0\x2a":
+            feature_queries += 1
+            if feature_queries == 2:
+                stop = asyncio.create_task(
+                    hass.services.async_call(
+                        DOMAIN, "stop_all", {"device_id": device.id}, blocking=True
+                    )
+                )
+        else:
+            await startup(uuid, data, **kwargs)
+
+    client.write_gatt_char.side_effect = reply
+    try:
+        result = await hass.services.async_call(
+            DOMAIN,
+            "taly_bed_comfort",
+            {"device_id": device.id, "operation": "save_massage"},
+            blocking=True,
+            return_response=True,
+        )
+    finally:
+        if stop is not None:
+            await stop
+    assert stop is not None
+    assert result == {}
+    assert TX["stop"] in frames(client)
+    assert not any(frame[4:9] == bytes.fromhex("01001C1401") for frame in frames(client))
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+async def test_save_massage_reports_link_loss_while_waiting_for_reply(hass, taly_action_device):
+    client, _, call = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    controller = entry_runtime(hass, entry.entry_id).controller
+    assert isinstance(controller, TalyController)
+
+    def disconnect(*_args, **_kwargs):
+        asyncio.get_running_loop().call_soon(controller.on_disconnect)
+
+    client.write_gatt_char.side_effect = disconnect
+    with pytest.raises(BedNotConnectedError):
+        await call("taly_bed_comfort", "save_massage")
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
+async def test_empty_hub_inventory_removes_previously_discovered_slot_buttons(hass, taly_action_device):
+    client, _, _ = taly_action_device
+    registry = er.async_get(hass)
+    unique_id = f"{ADDRESS}_left_save_massage_memory"
+    button = registry.async_get_entity_id("button", DOMAIN, unique_id)
+    assert button is not None
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    await coordinator.async_disconnect()
+    startup = _gatt_reply(client, "TL-Q-3-F1312345")
+
+    async def reply(uuid, data, **kwargs):
+        if bytes(data[4:9]) == b"\x01\0\x26\x14\x01":
+            emit(client, bytes.fromhex("FFFFFFFF01002714110000000000000000000000"))
+        else:
+            await startup(uuid, data, **kwargs)
+
+    client.write_gatt_char.side_effect = reply
+    with virtual_clock():
+        assert await coordinator.async_connect()
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id("button", DOMAIN, unique_id) is None
+    assert hass.states.get(button) is None
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
+async def test_massage_timer_entity_survives_delayed_features_on_reconnect(hass, taly_action_device):
+    client, scope, _ = taly_action_device
+    registry = er.async_get(hass)
+    timer = registry.async_get_entity_id("select", DOMAIN, f"{ADDRESS}_massage_timer")
+    assert timer is not None
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    await coordinator.async_disconnect()
+    client.write_gatt_char.side_effect = _gatt_reply(
+        client, "TL-B-A1234567", features_on_setup=False
+    )
+    with virtual_clock():
+        assert await coordinator.async_connect()
+    emit(client, scope + bytes.fromhex("01001C14020007020000000000000000"))
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id("select", DOMAIN, f"{ADDRESS}_massage_timer") == timer
+    assert hass.states.get(timer) is not None
+    emit(client, RX["features"])
+    await hass.async_block_till_done()
+    assert registry.async_get_entity_id("select", DOMAIN, f"{ADDRESS}_massage_timer") == timer
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)

@@ -17,7 +17,7 @@ from homeassistant.util.json import JsonObjectType
 from ...alarm import AlarmCapability, AlarmRequest
 from ...codec import taly as wire
 from ...command_scheduler import note_frame_skipped
-from ...controller_state import StateKey
+from ...controller_state import StateKey, sided
 from ...errors import BedGattAccessDeniedError, BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles import taly
@@ -62,6 +62,7 @@ LIGHT_TIMERS = ("Off", "10 min", "8 hours", "10 hours")
 MASSAGE_TIMERS = (0, 10, 20, 30)
 WAKE_ACTIONS = ("none", "zero_g", "memory_1")
 ALARM_ENABLED = StateKey[bool | None]("taly_alarm_enabled")
+HUB_RECEIVER_COUNT = StateKey[int]("taly_hub_receiver_count")
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,6 +86,7 @@ class Target:
 @dataclass(slots=True)
 class BedState:
     memory: dict[int, bool] = field(default_factory=dict)
+    features_received: bool = False
     massage: bool = False
     massage_running: bool = False
     light_memory: tuple[int, int] | None = None
@@ -125,6 +127,7 @@ class TalyController(TalyTransport):
         self._slots: dict[tuple[Family, str], Target] = {}
         self._bed: dict[bytes, BedState] = {}
         self._slots_by_index: dict[int, wire.SlotReport] = {}
+        self._inventory_ready = False
         self._pressure: tuple[float, ...] = ()
         self._sequence: wire.Sequence = ()
         self._pump_counts: dict[bytes, int] = {}
@@ -199,6 +202,7 @@ class TalyController(TalyTransport):
         self._bed.clear()
         self._slots_by_index.clear()
         self._slots.clear()
+        self._inventory_ready = False
         self._pressure = ()
         self._sequence = ()
         self._pump_counts.clear()
@@ -292,6 +296,7 @@ class TalyController(TalyTransport):
             if (slot := wire.slot_report(reply)) is not None:
                 rows[index] = slot
         self._slots_by_index = rows
+        self._inventory_ready = True
         self._update_slots()
         await self.send(link, wire.record(self.scope, Family.HUB, 2, 3, b"\0"), preparation=True)
 
@@ -319,6 +324,8 @@ class TalyController(TalyTransport):
                 == 1
             )
         }
+        if self._inventory_ready:
+            self.forward_controller_state_updates(HUB_RECEIVER_COUNT(len(self._slots)))
 
     async def _refresh(self, link: Link, target: Target, *, startup: bool = False) -> None:
         scope = target.tx_scope
@@ -475,14 +482,14 @@ class TalyController(TalyTransport):
         state = self._bed.setdefault(target.scope, BedState())
         if reply.is_kind(Family.SHORT, 0, 0x2A) and len(data) >= 14:
             state.memory = {index: bool(data[8] & 1 << index) for index in range(5)}
+            state.features_received = True
             state.massage = data[10] == 1
             state.observer = data[9] == 1
             state.light_on = data[11] == 1
             state.massage_running = data[12] == 1
-            if not target.side:
-                self.forward_controller_state_updates(
-                    BED_LOCK({0x0A: False, 0x0C: True}.get(data[13]))
-                )
+            self.forward_controller_state_updates(
+                sided(BED_LOCK, target.side or None)({0x0A: False, 0x0C: True}.get(data[13]))
+            )
         elif reply.is_kind(Family.SHORT, 0, 0x1C) and len(data) >= 9:
             if data[8] in (2, 3) and len(data) >= 12:
                 state.light_memory = (data[10], data[11])
@@ -879,8 +886,7 @@ class TalyController(TalyTransport):
         target = self.target(Family.BED, side)
         async with self.transaction() as link:
             state = self._bed.setdefault(target.scope, BedState())
-            current = state.massage_timer if massage else state.light_timer
-            off = not choice or choice == current
+            off = choice == 0
             if massage:
                 self.require_massage(target)
                 opcode, argument = (0x1C, 0) if off else (0x15 + choice, 1)
@@ -918,6 +924,25 @@ class TalyController(TalyTransport):
         if state is None or not state.massage:
             raise invalid("taly_target_unavailable")
         return state
+
+    async def async_require_live_massage(self, side: str) -> None:
+        """Resolve massage support for the current receiver before a batch save."""
+        target = self.target(Family.BED, side)
+        async with self.transaction() as link:
+            await self._require_live_massage(link, target)
+
+    async def _require_live_massage(self, link: Link, target: Target) -> BedState:
+        self.check_target(target)
+        state = self._bed.get(target.scope)
+        if state is None or not state.features_received:
+            await self.request_target(
+                link,
+                target,
+                wire.bed_query(target.scope, 0x2A),
+                lambda reply: reply.is_kind(Family.SHORT, 0, 0x2A) and len(reply.raw) >= 14,
+                preparation=True,
+            )
+        return self.require_massage(target)
 
     @property
     def massage_timer_options(self) -> list[int]:
@@ -981,7 +1006,7 @@ class TalyController(TalyTransport):
                 values = await self._light_settings_to_save(link, target)
                 await self._save_light_memory(link, target, values)
                 return
-            state = self.require_massage(target)
+            state = await self._require_live_massage(link, target)
             await self.request_target(
                 link,
                 target,
@@ -1165,6 +1190,17 @@ class TalyController(TalyTransport):
     @property
     def has_dynamic_buttons(self) -> bool:
         return self.profile.family in (Family.BED, Family.HUB)
+
+    has_dynamic_controller_entities = has_dynamic_buttons
+
+    @property
+    def controller_entity_discovery_complete(self) -> bool:
+        if self.profile.family == Family.HUB and not self._inventory_ready:
+            return False
+        return all(
+            (state := self._bed.get(target.scope)) is not None and state.features_received
+            for target in self.routes(Family.BED)
+        )
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

@@ -9842,6 +9842,10 @@
       "name": "Control Taly air chambers",
       "description": "Configure massage, autofit, or a Sealy Trial sequence.",
       "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds to control."
+        },
         "operation": {
           "name": "Operation"
         },
@@ -9905,6 +9909,10 @@
       "name": "Control Taly temperature",
       "description": "Run or schedule heating or cooling.",
       "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds to control."
+        },
         "operation": {
           "name": "Operation"
         },
@@ -9956,6 +9964,10 @@
       "name": "Configure Taly bed comfort",
       "description": "Control lighting and massage or save comfort settings.",
       "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds to control."
+        },
         "operation": {
           "name": "Operation"
         },
