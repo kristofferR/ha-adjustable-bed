@@ -10,6 +10,7 @@ import time
 import traceback
 from collections.abc import AsyncGenerator, Callable, Coroutine, Generator
 from datetime import UTC, datetime
+from functools import partial
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from bleak import BleakClient
@@ -20,6 +21,7 @@ from bleak_retry_connector import (
     close_stale_connections_by_address,
     establish_connection,
 )
+from habluetooth.wrappers import HaBleakClientWrapper
 from homeassistant.components import bluetooth
 
 from .adapter import (
@@ -104,8 +106,10 @@ from .const import (
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TSI_RFP,
+    BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
+    BEYOND_SLEEP_BED_TYPES,
     CONF_MALOUF_APP_PROFILE,
     CONF_PAIRLINK_ROLE,
     CONF_VIBRADORM_APP_PROFILE,
@@ -157,6 +161,7 @@ if TYPE_CHECKING:
     from .beds.moteck_tba5_connection import MoteckTba5ConnectOptions
     from .beds.power_bob_ultra_connection import PowerBobConnectOptions, PowerBobRoute
     from .beds.reverie.pairlink_runtime import PairlinkRuntime
+    from .command_scheduler import CommandContext
     from .coordinator import AdjustableBedCoordinator
 
 # Log under the coordinator's own logger, as before the split.
@@ -187,6 +192,41 @@ class ConnectionSettings(TypedDict):
 
 class PairingOnlyConnectionActiveError(RuntimeError):
     """Raised when pair takeover would consume a receiver's one-use link."""
+
+
+class _HoldPreparationAttempt:
+    """Own the gesture that can complete on this transport attempt."""
+
+    def __init__(self) -> None:
+        self.owner: CommandContext | None = None
+
+    def bind(self, context: CommandContext) -> None:
+        if context.hold_preparation_started_at is None:
+            return
+        if context.hold_connection_attempt_started:
+            context.invalidate_hold_preparation()
+        else:
+            context.hold_connection_attempt_started = True
+            self.owner = context
+
+
+class _HoldPreparationClient(HaBleakClientWrapper):
+    """Track each connect call, including retries that reuse this client."""
+
+    def __init__(
+        self,
+        device: BLEDevice,
+        *,
+        observe_attempt: Callable[[], contextlib.AbstractContextManager[Callable[[BleakClient], None]]],
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(device, **kwargs)
+        self._observe_attempt = observe_attempt
+
+    async def connect(self, **kwargs: Any) -> None:
+        with self._observe_attempt() as disconnected:
+            self.set_disconnected_callback(disconnected)
+            await super().connect(**kwargs)
 
 
 class _ConnectSession:
@@ -707,6 +747,7 @@ class CoordinatorConnectionMixin:
 
     async def _async_cleanup_failed_connection(self: AdjustableBedCoordinator) -> None:
         """Release a failed-attempt client without scheduling auto-reconnect."""
+        self._finish_hold_preparation_attempt(failed=True)
         await self._async_cancel_furnimove_bond_request()
         connect_lock = async_get_connect_lock(self.hass, self._address)
         if connect_lock.proxy_disconnect_pending:
@@ -840,11 +881,10 @@ class CoordinatorConnectionMixin:
             )
             reconnect_client = MFirm900BleakClient
             reconnect_kwargs = {"hass": self.hass, "source": source, "expected_scanner": m_firm_scanner}
-        self._client = refreshed = await establish_connection(
+        self._client = refreshed = await self._async_establish_connection(
             reconnect_client,
             device,
             self._name,
-            disconnected_callback=self._on_disconnect,
             max_attempts=1,
             timeout=self._connection_timeout,
             ble_device_callback=ble_device_callback,
@@ -1462,6 +1502,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_ATLAS_LIFT,
                         BED_TYPE_SHUS,
                         *VERIFIED_A8RM_APPS,
+                        *BEYOND_SLEEP_BED_TYPES,
                         BED_TYPE_BEYOSA,
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_COMFORTBASE_A118,
@@ -1568,11 +1609,10 @@ class CoordinatorConnectionMixin:
                                 device.address.casefold() != self._address.casefold()
                             ):
                                 raise BedNotConnectedError("ortho_titan_10_address")
-                            self._client = await establish_connection(
+                            self._client = await self._async_establish_connection(
                                 connection_client,
                                 device,
                                 self._name,
-                                disconnected_callback=self._on_disconnect,
                                 max_attempts=1,
                                 timeout=(
                                     5.0 if self.entry.data.get(CONF_VIBRADORM_APP_PROFILE) in ("vmat", "froli")
@@ -1676,9 +1716,8 @@ class CoordinatorConnectionMixin:
                                 ):
                                     # Setup closes its link. Start a distinct ordinary
                                     # control session and verify the route actually used.
-                                    self._client = await establish_connection(
+                                    self._client = await self._async_establish_connection(
                                         BleakClient, device, self._name,
-                                        disconnected_callback=self._on_disconnect,
                                         max_attempts=1, timeout=10.0,
                                         ble_device_callback=ble_device_callback,
                                         use_services_cache=False,
@@ -1755,11 +1794,10 @@ class CoordinatorConnectionMixin:
                             pairing_details["error_type"] = type(pair_err).__name__
                             # Retry without pairing but still disable cache since
                             # this bed type requires pairing and may have stale data
-                            self._client = await establish_connection(
+                            self._client = await self._async_establish_connection(
                                 BleakClient,
                                 device,
                                 self._name,
-                                disconnected_callback=self._on_disconnect,
                                 max_attempts=1,
                                 timeout=self._connection_timeout,
                                 ble_device_callback=ble_device_callback,
@@ -2453,6 +2491,8 @@ class CoordinatorConnectionMixin:
                 await self._async_cleanup_failed_connection()
                 self._connection_attempt_details.append(attempt_details)
                 # Delay is handled at the start of the next iteration with progressive backoff
+            finally:
+                self._finish_hold_preparation_attempt(failed=not self._link_ready)
 
         if (
             pairlink_transport_failed
@@ -2512,6 +2552,69 @@ class CoordinatorConnectionMixin:
         self._schedule_pending_capability_reload()
         return False
 
+    def _begin_hold_preparation_attempt(self: AdjustableBedCoordinator) -> _HoldPreparationAttempt:
+        self._finish_hold_preparation_attempt(failed=True)
+        attempt = self._hold_preparation_attempt = _HoldPreparationAttempt()
+        if (active := self._command_scheduler.active) is not None:
+            attempt.bind(active.context)
+        return attempt
+
+    def _finish_hold_preparation_attempt(self: AdjustableBedCoordinator, *, failed: bool) -> None:
+        attempt, self._hold_preparation_attempt = self._hold_preparation_attempt, None
+        if attempt is not None:
+            owner, attempt.owner = attempt.owner, None
+            if failed and owner is not None:
+                owner.invalidate_hold_preparation()
+
+    async def _async_establish_connection(
+        self: AdjustableBedCoordinator,
+        client_class: type[BleakClient],
+        device: BLEDevice,
+        name: str,
+        **kwargs: Any,
+    ) -> BleakClient:
+        """Fence an opt-in gesture without changing Bluetooth retry behavior."""
+        if self._bed_type != BED_TYPE_VIBRA_SONIC or client_class is not BleakClient:
+            return await establish_connection(
+                client_class, device, name, disconnected_callback=self._on_disconnect, **kwargs,
+            )
+
+        attempt = self._begin_hold_preparation_attempt()
+
+        def fail(ended: _HoldPreparationAttempt) -> None:
+            if self._hold_preparation_attempt is ended:
+                self._finish_hold_preparation_attempt(failed=True)
+
+        def disconnected(ended: _HoldPreparationAttempt, client: BleakClient) -> None:
+            if ended is not attempt:
+                return
+            # GATT discovery can drop before the coordinator gets the client.
+            fail(ended)
+            self._on_disconnect(client)
+
+        @contextlib.contextmanager
+        def observe_attempt() -> Generator[Callable[[BleakClient], None]]:
+            nonlocal attempt
+            if self._hold_preparation_attempt is not attempt:
+                attempt = self._begin_hold_preparation_attempt()
+            current = attempt
+            try:
+                yield partial(disconnected, current)
+            except (Exception, asyncio.CancelledError):
+                # The connector backs off before calling connect() again.
+                fail(current)
+                raise
+
+        try:
+            return await establish_connection(
+                _HoldPreparationClient, device, name,
+                disconnected_callback=partial(disconnected, attempt), observe_attempt=observe_attempt,
+                **kwargs,
+            )
+        except (Exception, asyncio.CancelledError):
+            fail(attempt)
+            raise
+
     def _on_disconnect(self: AdjustableBedCoordinator, client: BleakClient) -> None:
         """Handle disconnection callback."""
         if client is self._vmat_unready_client:
@@ -2525,6 +2628,7 @@ class CoordinatorConnectionMixin:
                 self._address,
             )
             return
+        self._finish_hold_preparation_attempt(failed=True)
         self._connection_creator_task = None
         # Whether the dropped link had finished startup and accepted commands.
         ready, self._link_ready = self._link_ready, False
@@ -2846,6 +2950,8 @@ class CoordinatorConnectionMixin:
             # GATT write, so the command fails (issue #368).
             disconnect_epoch = self._command_scheduler.request_stop(ALL_COMMAND_RESOURCES)
             try:
+                self._interrupt_diagnostic_poll()
+                await self._command_scheduler.async_drain_admitted_stops()
                 async with self._command_lock, self._lock:
                     return await self._async_disconnect_locked(reason)
             finally:
@@ -3292,6 +3398,8 @@ class CoordinatorConnectionMixin:
             self._idle_disconnect_delay(),
             self._address,
         )
+        if self._disconnect_timer is None:
+            self._interrupt_diagnostic_poll()
         async with self._command_lock:
             if self._command_connection_holds:
                 return
@@ -3311,8 +3419,12 @@ class CoordinatorConnectionMixin:
                     self._address,
                 )
                 return
-            self._recovered_link_window = False
             async with self._lock:
+                if self._command_scheduler.has_pending_stop:
+                    # STOP may be admitted while teardown waits for either lock.
+                    self._reset_disconnect_timer()
+                    return
+                self._recovered_link_window = False
                 await self._async_disconnect_locked("idle_timeout")
 
     async def async_ensure_connected(self: AdjustableBedCoordinator, reset_timer: bool = True) -> bool:
