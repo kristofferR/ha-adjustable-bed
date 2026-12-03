@@ -537,6 +537,13 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
             )
     if _value(_value(controller, "_coordinator", None), "bed_type", None) == "betterliving2":
         plan = _betterliving2_historical_actions(plan, _value(controller, "wire", ""))
+    if controller._coordinator.bed_type == "nordic_ergo" and controller.alarm_capability:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled, wake in ((True, "memory_1"), (False, "none")):
+            alarm = AlarmRequest(enabled=enabled, hour=8, minute=4, wake_action=wake,
+                                 reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
+            plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "konfurt":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
@@ -2134,6 +2141,11 @@ def default_scenario(bed_type: str) -> Scenario:
             entry_data={"ble_device_name": "Smartbed123"},
             layout_id="superior_sleep:nordic",
         )
+    if bed_type == const.BED_TYPE_NORDIC_ERGO:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="AFEG300", layout_id="dreamsense",
+            entry_data={const.CONF_BED_TYPE: bed_type, const.CONF_PROTOCOL_VARIANT: "AFEG300"},
+        )
     if bed_type == const.BED_TYPE_LIKIMIO:
         return Scenario(
             id=bed_type,
@@ -3726,6 +3738,25 @@ def build_scenarios() -> list[Scenario]:
                 protocol_variant=product, entry_data={"bed_type": "muuegm", "protocol_variant": product},
                 layout_id="dreamsense" if route == 0 else f"dreamsense:gatt:{route}",
                 replies={"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f", "write:01": "6e09010078 6e0e00037f"}))
+    from custom_components.adjustable_bed.profiles.nordic_ergo import (
+        PROFILES as NORDIC_ERGO_PROFILES,
+    )
+
+    for product in NORDIC_ERGO_PROFILES:
+        for route in ("dreamsense", "dreamsense:gatt:1"):
+            scenarios.append(Scenario(
+                id=f"nordic_ergo:{product}:{route}",
+                bed_type=const.BED_TYPE_NORDIC_ERGO,
+                protocol_variant=product,
+                layout_id=route,
+                entry_data={const.CONF_BED_TYPE: const.BED_TYPE_NORDIC_ERGO, const.CONF_PROTOCOL_VARIANT: product},
+                replies={
+                    "write:01" if route == "dreamsense" else "write:6e080177": "6e09010078",
+                    "write:6e06012ea3": "6e07010177",
+                    "write:6e06000074": "6e07010278",
+                },
+            ))
+
     from custom_components.adjustable_bed.profiles.likimio import NO_PRODUCT as LIKIMIO_NO_PRODUCT
 
     scenarios.append(Scenario(
@@ -4214,7 +4245,9 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             ))
             return
         if controller._coordinator.bed_type == "softide_335":
-            from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
+            from custom_components.adjustable_bed.bluetooth_freshness import (
+                advertisement_time_marker,
+            )
 
             coordinator = controller._coordinator
             client = controller.client
