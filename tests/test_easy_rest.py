@@ -1,6 +1,7 @@
 """Frozen Easy Rest P1 frames, receiver admission and release ordering."""
 
 import asyncio
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
@@ -10,6 +11,7 @@ from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
@@ -18,6 +20,7 @@ from custom_components.adjustable_bed.bluetooth_freshness import (
     MAX_ADVERTISEMENT_AGE_SECONDS,
     advertisement_time_marker,
 )
+from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.codec.okin_nframe import frame40
 from custom_components.adjustable_bed.command_scheduler import (
     CommandIntent,
@@ -34,14 +37,19 @@ from custom_components.adjustable_bed.config_flow import (
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_new_bed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
-from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.paired_coordinator import (
+    PairedBedCoordinator,
+    entity_runtimes,
+)
 from custom_components.adjustable_bed.paired_topology import PairedSideError
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import easy_rest as app
+from custom_components.adjustable_bed.services import async_register_services
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, _patch_gate
 from tests.test_controller_contract import _FactoryCoordinator
 from tests.test_sleeptime import _client
+from tests.test_vmatbasic_public import close
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 FROZEN = {
@@ -93,6 +101,45 @@ def test_shared_codec_reproduces_admitted_frozen_frames():
     assert {control: frame40(key) for control, key in {
         **app.MOVEMENT, "flat": app.FLAT, "stop": app.STOP,
     }.items()} == FROZEN
+
+
+@pytest.mark.parametrize(
+    ("when", "literal"),
+    [
+        (datetime(2026, 12, 6, 23, 59, 58), "07 04 1a 0c 06 00 17 3b 3a"),
+        (datetime(2026, 12, 1, 7, 8, 9), "07 04 1a 0c 01 02 07 08 09"),
+    ],
+)
+def test_clock_uses_frozen_calendar_vectors(when, literal):
+    assert app.clock_frame(when) == bytes.fromhex(literal)
+
+
+@pytest.mark.parametrize(
+    ("frame", "expected"),
+    [
+        ("a5 0b 00 00 02 59 03 03 08 00 00 00 00 01 00 00", {
+            "under_bed_light_on": True,
+            "massage": {"timer_index": 2, "working": True, "mode": 3,
+                        "head_intensity": 2, "foot_intensity": 4},
+        }),
+        ("a5 0b 00 00 07 09 00 00 00 00 00 00 00 02 00 00", {
+            "under_bed_light_on": False,
+            "massage": {"timer_index": 0, "working": False, "mode": 0,
+                        "head_intensity": 0, "foot_intensity": 0},
+        }),
+        ("a5 b0 00 00 02 58 03 03 08 00 00 00 00 01 00 00", {
+            "under_bed_light_on": True,
+        }),
+        ("a5 0c 00 00 7f 09 06 1e 12 01 00 00 00 00 00 00 00", {
+            "alarm": {"repeat_mask": 127, "wake_code": 9, "hour": 6,
+                      "minute": 30, "second": 18, "enabled": True},
+        }),
+        ("a5 0c 00 00 7f 09 06 1e 12 01 00 00 00 00 00 00", {}),
+        ("a5 1f 00 00 00 00 00 00 00 00 00 00 00 00 00 00", {}),
+    ],
+)
+def test_status_decodes_frozen_notifications(frame, expected):
+    assert app.status_fields(bytes.fromhex(frame)) == expected
 
 
 @pytest.mark.parametrize(
@@ -276,6 +323,139 @@ def runtime():
     coordinator.connection_generation = 0
     coordinator.record_command_trace = MagicMock()
     return EasyRestController(coordinator), coordinator, coordinator.client
+
+
+async def test_status_and_clock_are_explicit_and_use_admitted_link(runtime):
+    controller, coordinator, client = runtime
+    with virtual_clock(), patch(
+        "custom_components.adjustable_bed.beds.easy_rest.dt_util.now",
+        return_value=datetime(2026, 12, 6, 23, 59, 58),
+    ):
+        await _connect(controller, coordinator)
+        client.write_gatt_char.assert_not_awaited()
+        (refresh,) = controller.controller_button_specs
+        assert refresh.diagnostic
+        await refresh.press_fn(controller)
+        await controller.sync_clock()
+
+    writes = client.write_gatt_char.await_args_list
+    assert [call.args[1].hex() for call in writes] == ["00b0", "00c0", "07041a0c0600173b3a"]
+    assert all(call.kwargs == {"response": False} for call in writes)
+    assert (subscribed := client.start_notify.await_args) is not None
+    char, callback = subscribed.args
+    report = bytearray.fromhex("a5 b0 00 00 02 58 03 03 08 00 00 00 00 01 00 00")
+    callback(char, report)
+    assert controller.protocol_diagnostics == {"under_bed_light_on": True}
+    controller.on_disconnect()
+    callback(char, report)
+    assert controller.protocol_diagnostics == {}
+
+
+@pytest.mark.parametrize("action", ["button", "clock"])
+@pytest.mark.parametrize("route", ["standalone", "paired"])
+@pytest.mark.parametrize("stop", [False, True])
+async def test_public_maintenance_queues_behind_the_hold_and_obeys_stop(hass, action, route, stop):
+    entry = MockConfigEntry(domain=const.DOMAIN, data={
+        CONF_ADDRESS: ADDRESS, CONF_NAME: "Easy Rest", const.CONF_BED_TYPE: const.BED_TYPE_EASY_REST,
+    })
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    client = coordinator._client = _uart()
+    controller = coordinator._controller = EasyRestController(coordinator)
+    parent = coordinator
+    side = const.SIDE_BOTH
+    if route == "paired":
+        pair_entry = MockConfigEntry(domain=const.DOMAIN, data={const.CONF_PAIR_ID: "maintenance"})
+        pair_entry.add_to_hass(hass)
+        parent = PairedBedCoordinator(
+            hass, pair_entry, {const.SIDE_LEFT: coordinator},
+            connection_mode=const.PAIR_CONNECTION_MODE_CONCURRENT,
+        )
+        dr.async_get(hass).async_get_or_create(
+            config_entry_id=pair_entry.entry_id, identifiers={(const.DOMAIN, parent.pair_id)},
+        )
+        side = const.SIDE_LEFT
+    first = asyncio.Event()
+    allow_first = asyncio.Event()
+    frames = []
+
+    async def write(_, data, *, response):
+        frames.append(data.hex())
+        if not first.is_set():
+            first.set()
+            await allow_first.wait()
+
+    async def maintenance():
+        if action == "clock":
+            await hass.services.async_call(
+                const.DOMAIN, "sync_clock", {"device_id": "selected"}, blocking=True,
+            )
+        else:
+            (spec,) = controller.controller_button_specs
+            (runtime,) = entity_runtimes(parent)
+            entity = ControllerActionButton(runtime, spec)
+            entity.hass = hass
+            await entity.async_press()
+
+    targets = [(parent, side)]
+    await async_register_services(hass)
+    try:
+        with (
+            virtual_clock(),
+            patch(
+                "custom_components.adjustable_bed.services._resolve_sided_targets",
+                return_value=(targets, []),
+            ),
+            patch(
+                "custom_components.adjustable_bed.beds.easy_rest.dt_util.now",
+                return_value=datetime(2026, 12, 6, 23, 59, 58),
+            ),
+        ):
+            with patch.object(bluetooth, "async_last_service_info", return_value=_advertisement()):
+                await controller.async_discover_capabilities()
+            coordinator._position_connection_generation += 1
+            await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
+            coordinator._link_ready = True
+            client.write_gatt_char.side_effect = write
+            hold = asyncio.create_task(hass.services.async_call(
+                const.DOMAIN, "hold_control",
+                {"device_id": "selected", "control": "head_up", "duration": 0.55},
+                blocking=True,
+            ))
+            await first.wait()
+            pending = asyncio.create_task(maintenance())
+            for _ in range(100):
+                if pending.done():
+                    await pending
+                if coordinator.command_scheduler.has_pending:
+                    break
+                await asyncio.sleep(0)
+            assert coordinator.command_scheduler.has_pending
+            stopping = None
+            if stop:
+                if isinstance(parent, PairedBedCoordinator):
+                    stopping = asyncio.create_task(parent.async_stop_command(side=side))
+                    for _ in range(100):
+                        if coordinator.command_scheduler.has_pending_stop:
+                            break
+                        await asyncio.sleep(0)
+                    assert coordinator.command_scheduler.has_pending_stop
+                else:
+                    stopping = parent.admit_stop_command()
+            allow_first.set()
+            if stopping is not None:
+                await stopping
+            await asyncio.gather(hold, pending)
+    finally:
+        allow_first.set()
+        if isinstance(parent, PairedBedCoordinator):
+            await parent.async_shutdown()
+        else:
+            await close(coordinator)
+
+    movement = [FROZEN["head_up"].hex()] * (1 if stop else 5) + [FROZEN["stop"].hex()]
+    maintenance_frames = ["00b0", "00c0"] if action == "button" else ["07041a0c0600173b3a"]
+    assert frames == movement + ([] if stop else maintenance_frames)
 
 
 async def test_periodic_movement_and_single_flat_use_the_live_handles(runtime):

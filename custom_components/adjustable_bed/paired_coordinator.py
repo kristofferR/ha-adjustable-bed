@@ -69,6 +69,7 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
+    BED_TYPE_NORDIC_ERGO,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SLEEP_NUMBER,
@@ -731,7 +732,12 @@ class PairedBedCoordinator:
         errors: dict[str, BaseException] = {}
         for side, child in targets:
             if isinstance(child, SingleAddressSideCoordinator) or (
-                child.bed_type not in (BED_TYPE_EASY_REST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SECRET_MOTIONBED)
+                child.bed_type not in (
+                    BED_TYPE_EASY_REST,
+                    BED_TYPE_MLILY_CLASSIC,
+                    BED_TYPE_NORDIC_ERGO,
+                    BED_TYPE_SECRET_MOTIONBED,
+                )
                 and not (
                     child.bed_type == BED_TYPE_RICHMAT_CLASSIC_APPS
                     and child.entry.data.get(CONF_PROTOCOL_VARIANT) == svenson.APP
