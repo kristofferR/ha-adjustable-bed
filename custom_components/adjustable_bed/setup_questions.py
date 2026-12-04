@@ -5377,7 +5377,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 150,
               CONF_PROTOCOL_VARIANT: "auto"},
-        questions=(Question(CONF_PRODUCT_TYPE, {"200iv2_a8rm": "200IV2 / A8RM (FEE9)"}, "200iv2_a8rm"),),
+        questions=(Question(CONF_PRODUCT_TYPE, {"200iv2_a8rm": "200IV2 / A8RM"}, "200iv2_a8rm"),),
     ),
     **{
         app.key: SetupProfile(
@@ -5414,8 +5414,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 300},
         questions=(Question(CONF_PROTOCOL_VARIANT, {
-            "15_22_15a": "15_22_15A (FFE5 / FFE9)",
-            "24_xx_xx": "24_XX_XX (Nordic UART)",
+            "15_22_15a": "15_22_15A",
+            "24_xx_xx": "24_XX_XX",
         }, "15_22_15a"),),
         title=lambda _data: "Meisemobell / 마이저모벨",
     ),

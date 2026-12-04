@@ -367,7 +367,7 @@ async def test_setup_renders_the_missing_transport_message(hass):
         writable_count=1,
         truemotion_transport_valid=False,
     )
-    assert "does not expose the trueMotion write and notification channels" in (
+    assert "does not expose the trueMotion command and status channels" in (
         await flow._format_capabilities(report)
     )
 

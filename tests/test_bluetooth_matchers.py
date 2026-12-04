@@ -181,11 +181,24 @@ def test_unrelated_names_do_not_reach_discovery(name: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["TEST-ESP32", "TESTER", "SLEEPACE", "SLEEP SOUND", "1520X", "1320 printer"]
+    "name",
+    [
+        "TEST-ESP32", "TESTER", "SLEEPACE", "SLEEP SOUND", "1520X", "1320 printer",
+        "Active Watch", "LW-LED-01",
+    ],
 )
 def test_too_broad_app_prefixes_do_not_start_discovery(name: str) -> None:
     """These apps stay selectable by hand; their prefixes alone never offer a bed."""
     assert DOMAIN not in _gate().match_domains(_info(name=name))
+
+
+def test_standard_ble_services_never_enter_manifest_or_hints() -> None:
+    """Standard SIG services like Device Information 0x180A never wake bed discovery."""
+    matchers = _manifest_matchers()
+    assert {"service_uuid": "0000180a-0000-1000-8000-00805f9b34fb"} not in matchers
+    assert {"manufacturer_id": 1643} not in matchers
+    with pytest.raises(ValueError, match="standard Bluetooth service"):
+        ServiceHint(uuid="0000180a-0000-1000-8000-00805f9b34fb", bed_types=frozenset({"intellibed"}))
 
 
 @pytest.mark.parametrize(

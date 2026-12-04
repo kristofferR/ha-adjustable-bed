@@ -443,6 +443,20 @@ def test_exact_prefix_is_an_app_hint_not_a_product(name, hint):
     assert detect_bed_type(info) is None
 
 
+def test_excluded_device_named_active_is_not_detected_as_active_sleep():
+    info = SimpleNamespace(
+        address="AA:BB:CC:DD:EE:FF",
+        name="Active Watch",
+        service_uuids=[],
+        manufacturer_data={},
+        service_data={},
+        advertisement=SimpleNamespace(local_name="Active Watch"),
+    )
+    result = detect_bed_type_detailed(info)
+    assert result.bed_type is None
+    assert "app_hint:active_sleep" not in result.signals
+
+
 async def test_local_template_save_and_reset_never_program_bed_memory(bed):
     ctrl = await bed.connect()
     await ctrl.press("save_bed_1")

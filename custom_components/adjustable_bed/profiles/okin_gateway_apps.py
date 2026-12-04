@@ -49,7 +49,7 @@ class GatewayApp:
 
 
 SWISSFLEX: Final = GatewayApp(
-    name="swissflex",
+    name="Swissflex",
     layouts={
         "81": Layout("2 motors (_75)", ("back", "legs"), (0x15, 0x2A), 4),
         "82": Layout("3 motors (_85, head)", ("back", "legs", "head"), (0x15, 0x2A), 4),
@@ -74,7 +74,7 @@ SWISSFLEX: Final = GatewayApp(
 )
 
 RUMMEL_REMOTE: Final = GatewayApp(
-    name="rummel remote",
+    name="Rummel remote",
     layouts={
         "typ2": Layout("2 motors", ("back", "legs"), (0x55, 0xAA), 2),
         "typ3": Layout("3 motors (foot)", ("back", "legs", "feet"), (0x55, 0xAA), 3),

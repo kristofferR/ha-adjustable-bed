@@ -101,6 +101,7 @@ from .const import (
     BED_TYPE_LINX,
     BED_TYPE_LOGICDATA_APP,
     BED_TYPE_LP_COMFORT,
+    BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
@@ -192,6 +193,7 @@ from .const import (
     CONF_KAIDI_SOFA_ACU_NO,
     CONF_KAIDI_TARGET_VADDR,
     CONF_LEGGETT_APP_PROFILE,
+    CONF_M_FIRM_900_RECEIVER,
     CONF_MOTOR_COUNT,
     CONF_MOTOR_PULSE_COUNT,
     CONF_MOTOR_PULSE_DELAY_MS,
@@ -262,9 +264,9 @@ class SideProfile:
 
 _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "taly": SideProfile("Taly Sleep", variant_owned=True),
-    "ar_connect": SideProfile("AR Connect physical route", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
+    "ar_connect": SideProfile("AR Connect", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "ormatek": SideProfile("OrmatekTechnoSmart", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_BLE_DEVICE_NAME}), variant_owned=True),
-    "dorsal": SideProfile("Dorsal project and Roomi route", variant_owned=True),
+    "dorsal": SideProfile("Dorsal and Roomi", variant_owned=True),
     "berun": SideProfile("BERUN", variant_owned=True),
     "nerum": SideProfile("Nerum", variant_owned=True),
     "relax_motion": SideProfile("Relax Motion", variant_owned=True),
@@ -333,12 +335,11 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_HILDING_ANDERS: SideProfile("HILDING ANDERS app"),
     "sven": SideProfile("Sven & Son", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "roewa": SideProfile("RÖWA Fernbedienung", variant_owned=True),
-    BED_TYPE_FROLI_REMOTE: SideProfile(
-        "Froli remote 1.0", variant_owned=True,
+    BED_TYPE_FROLI_REMOTE: SideProfile("Froli remote 1.0", variant_owned=True),
+    BED_TYPE_M_FIRM_900: SideProfile(
+        "M-Firm 900", frozenset({CONF_M_FIRM_900_RECEIVER}),
     ),
-    BED_TYPE_ROEWA_LEGACY: SideProfile(
-        "RÖWA remote 1.0", variant_owned=True,
-    ),
+    BED_TYPE_ROEWA_LEGACY: SideProfile("RÖWA remote 1.0", variant_owned=True),
     "avek": SideProfile("AVEK Ergo System"),
     "active_sleep": SideProfile("Active Sleep"),
     BED_TYPE_LANGJUE: SideProfile("Langjue bed app", variant_owned=True),
@@ -384,7 +385,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "sinca_comfort": SideProfile(
         "Sinca Comfort Bed", frozenset({CONF_BLE_DEVICE_NAME, CONF_MOTOR_COUNT}), variant_owned=True
     ),
-    "ai_bed": SideProfile("AI Bed explicit route", variant_owned=True),
+    "ai_bed": SideProfile("AI Bed", variant_owned=True),
     BED_TYPE_MPE_V2: SideProfile("MPE Smart Bedding", variant_owned=True),
     "suta": SideProfile("SUTA Smart Home name-selected layout"),
     "suta_king_koil": SideProfile("King Koil SUTA app"),
@@ -544,7 +545,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "ultramatic_smart_bed": SideProfile("Ultramatic Smart Bed"),
     BED_TYPE_YAMADA: SideProfile("アシステック / Yamada", variant_owned=True),
     BED_TYPE_BETTERLIVING2: SideProfile("BetterLiving2", variant_owned=True),
-    "meisemobell": SideProfile("Meisemobell app route", variant_owned=True),
+    "meisemobell": SideProfile("Meisemobell", variant_owned=True),
     BED_TYPE_MINAMOTO: SideProfile("Minamoto Bed", variant_owned=True),
     BED_TYPE_SIMMONS: SideProfile("SIMMONS", variant_owned=True),
     BED_TYPE_SIMMONS_BLUE: SideProfile("Simmons Blue"),

@@ -432,7 +432,7 @@ async def test_setup_preflight_checks_live_gatt_without_sending_controls(
     client.write_gatt_char.assert_not_awaited()
     client.disconnect.assert_awaited_once()
     message = report["description_placeholders"]["capabilities"]
-    assert ("Comfort Bed needs exactly one" in message) is (len(routes) != 1)
+    assert ("Comfort Bed needs a single" in message) is (len(routes) != 1)
     assert ("The app's connection type is available" in message) is (len(routes) == 1)
 
 

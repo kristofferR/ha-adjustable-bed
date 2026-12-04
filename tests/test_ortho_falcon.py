@@ -397,7 +397,7 @@ async def test_write_requires_ready_current_endpoints(offline_controller, route)
     coordinator, _ = offline_controller
     ctrl = OrthoFalconController(coordinator, app_key=route)
     wrong_service = fake_client(write_service="0000180a-0000-1000-8000-00805f9b34fb")
-    with pytest.raises(BedNotConnectedError, match="FFE5/FFE9"):
+    with pytest.raises(BedNotConnectedError, match="expected command and status channels"):
         await connect(coordinator, ctrl, wrong_service)
     with pytest.raises(BedNotConnectedError):
         await ctrl.preset_flat()
@@ -909,7 +909,7 @@ async def test_setup_probe_rejects_missing_report_channel(hass, monkeypatch, rou
         await task
         await flow.async_step_setup_progress()
     form = await flow.async_step_verify_connection()
-    assert "FFE0/FFE4" in form["description_placeholders"]["capabilities"]
+    assert "expected command and status channels" in form["description_placeholders"]["capabilities"]
     assert (await flow.async_step_verify_connection({"action": "finish"}))["type"] == "form"
 
     flow.operation.result = OperationResult(

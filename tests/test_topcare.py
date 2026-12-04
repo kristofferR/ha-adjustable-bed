@@ -359,7 +359,7 @@ async def test_setup_checks_fresh_gatt_and_rejects_mixed_services(
     client.disconnect.assert_awaited_once()
     assert result["step_id"] == "verify_connection"
     if invalid:
-        assert "TOP CARE needs exactly one" in result["description_placeholders"]["capabilities"]
+        assert "TOP CARE needs a single" in result["description_placeholders"]["capabilities"]
     else:
         created = await manager.async_configure(result["flow_id"], {})
         assert created["type"] is FlowResultType.CREATE_ENTRY

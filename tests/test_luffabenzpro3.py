@@ -149,8 +149,7 @@ async def test_reconfigure_checks_the_endpoint_without_writing(
     result = await _advance_progress(hass, result)
     assert result["step_id"] == ("migration_confirm" if right_service else "migration_check_failed")
     if not right_service:
-        assert "FFE9" in result["description_placeholders"]["detail"]
-        assert "FFE5" in result["description_placeholders"]["detail"]
+        assert "command and status channels" in result["description_placeholders"]["detail"]
     assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_JALON_BED
     manager.async_abort(result["flow_id"])
     assert establish.await_args.kwargs["use_services_cache"] is False

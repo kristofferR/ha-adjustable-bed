@@ -1,18 +1,20 @@
 """Layout and wire profile for Movita AI-1000 1.1.0."""
 
+from __future__ import annotations
+
 from dataclasses import replace
 from datetime import datetime, time
-from typing import Final
-
-from bleak.backends.characteristic import BleakGATTCharacteristic
-from bleak.backends.service import BleakGATTServiceCollection
-from bleak.exc import BleakError
+from typing import TYPE_CHECKING, Final
 
 from ..codec import keeson as codec
 from ..const import KEESON_BASE_NOTIFY_SERVICE_UUID
 from ..execution import ExecutionCapabilities
 from .keeson import KeesonCommands as K
 from .keeson import KeesonProfile, Preset
+
+if TYPE_CHECKING:
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+    from bleak.backends.service import BleakGATTServiceCollection
 
 LAYOUTS: Final = {"2": "2 motors", "3": "3 motors", "4": "4 motors"}
 MOTORS: Final[dict[str, tuple[int, int]]] = {
@@ -111,6 +113,8 @@ def resolve_roles(
     services: BleakGATTServiceCollection,
 ) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic]:
     """Resolve both roles by service as well as characteristic UUID."""
+    from bleak.exc import BleakError
+
     transport = codec.TRANSPORTS["base"]
     service = services.get_service(transport.service_uuid)
     write = service.get_characteristic(transport.write_uuid) if service else None

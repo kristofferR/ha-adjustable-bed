@@ -379,7 +379,7 @@ async def test_new_setup_requires_explicit_product_and_successful_verification(h
         assert result["type"] is FlowResultType.FORM
         assert form["step_id"] == retry_step(verified_app)
         capabilities = form["description_placeholders"]["capabilities"]
-        assert ("FEE9" if live == "wrong_gatt" else verified_app.receiver_name) in capabilities
+        assert ("command channel" if live == "wrong_gatt" else verified_app.receiver_name) in capabilities
     if live in ("stale_name", *UNPROVEN_NAMES):
         connect.assert_not_awaited()
     else:

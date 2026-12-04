@@ -4,11 +4,6 @@ from dataclasses import dataclass, field
 from enum import IntFlag
 from typing import Final, overload
 
-from .profiles import langjue as langjue_profile
-from .profiles import sealy_smart_life as sealy_smart_life_profile
-from .profiles import secret_motionbed as secret_motionbed_profile
-from .profiles import zinus as zinus_profile
-
 # How every automatic choice reads in setup and Configure.
 AUTOMATIC_LABEL: Final = "Automatic (recommended)"
 DOMAIN: Final = "adjustable_bed"
@@ -3494,11 +3489,11 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_AMADA: (10, 100),
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
-    BED_TYPE_SECRET_MOTIONBED: (2, secret_motionbed_profile.REFRESH_MS),
-    BED_TYPE_ZINUS: (1, zinus_profile.REFRESH_MS),
-    BED_TYPE_SEALY_SMART_LIFE: (2, sealy_smart_life_profile.REFRESH_MS),
+    BED_TYPE_SECRET_MOTIONBED: (2, 300),
+    BED_TYPE_ZINUS: (1, 150),
+    BED_TYPE_SEALY_SMART_LIFE: (2, 400),
     BED_TYPE_VISPRING: (2, 90),
-    BED_TYPE_LANGJUE: (2, langjue_profile.MOTOR_REFRESH_MS),  # HA tap at the app's refresh rate.
+    BED_TYPE_LANGJUE: (2, 500),  # HA tap at the app's refresh rate.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_FLEXISPOT: (5, 200),
     BED_TYPE_MYSIDE: (10, 100),  # Finite HA tap; My Side refreshes directions every 100 ms.
