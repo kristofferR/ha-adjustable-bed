@@ -1573,10 +1573,6 @@ class BedController(GattWriter):
         """Return what the shared ``set_alarm`` action may send, or None without an alarm."""
         return None
 
-    def alarm_options_requiring_live(self, alarm: AlarmRequest) -> frozenset[str]:
-        """Return requested alarm options that need validation on a live link."""
-        return frozenset()
-
     @property
     def alarm_capability_requires_live(self) -> bool:
         """Whether alarm capability validation needs a reply from the current link."""

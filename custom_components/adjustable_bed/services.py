@@ -2884,9 +2884,10 @@ async def handle_set_alarm(call: ServiceCall) -> None:
         capability = controller.alarm_capability
         if capability is None:
             raise invalid("alarm_not_supported", device_name=target.name)
-        live_options = controller.alarm_options_requiring_live(alarm)
-        _check_alarm(target.name, controller, alarm, [name for name in given if name not in live_options])
-        if live_options:
+        needs_live_massage = alarm.massage and capability.massage_requires_live_check
+        options = [name for name in given if name != ATTR_MASSAGE] if needs_live_massage else given
+        _check_alarm(target.name, controller, alarm, options)
+        if needs_live_massage:
             live_capabilities.add(id(target))
         if not alarm.enabled and capability.time_to_turn_off and ATTR_TIME not in call.data:
             raise invalid("alarm_time_required_to_turn_off", device_name=target.name)

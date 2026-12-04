@@ -1196,11 +1196,9 @@ class TalyController(TalyTransport):
             wake_actions=WAKE_ACTIONS,
             weekdays=True,
             massage=self.supports_massage,
+            massage_requires_live_check=True,
             sounds=("none", "alarm"),
         )
-
-    def alarm_options_requiring_live(self, alarm: AlarmRequest) -> frozenset[str]:
-        return frozenset(("massage",)) if self.supports_motor_control and alarm.massage else frozenset()
 
     async def prepare_alarm_capability(self, alarm: AlarmRequest) -> None:
         async with self.transaction() as link:
