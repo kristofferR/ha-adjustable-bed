@@ -201,6 +201,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_RONDURE,
     BED_TYPE_SCOTT_LIVING,
+    BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SHERWOOD,
@@ -508,6 +509,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
 _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_LANGJUE: _BuilderSpec("langjue"),
     BED_TYPE_SECRET_MOTIONBED: _BuilderSpec("secret_motionbed"),
+    BED_TYPE_SEALY_SMART_LIFE: _BuilderSpec("sealy_smart_life"),
     BED_TYPE_CALMA: _BuilderSpec("calma"),
     BED_TYPE_DANDY_HOME: _BuilderSpec("dandy_home"),
     "ar_connect": _BuilderSpec("ar_connect.controller"),

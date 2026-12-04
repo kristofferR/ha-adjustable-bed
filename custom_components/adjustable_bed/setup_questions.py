@@ -182,6 +182,7 @@ from .const import (
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SHERWOOD,
@@ -393,6 +394,7 @@ from .profiles import (
     moteck_tba5,
     okin_gateway_apps,
     okin_remote_bts,
+    sealy_smart_life,
     secret_motionbed,
     softide_335,
     svenson,
@@ -3698,6 +3700,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE, CONF_DISABLE_ANGLE_SENSING: True, CONF_PROTOCOL_VARIANT: "auto", CONF_MOTOR_PULSE_DELAY_MS: 100},
         questions=(Question(CONF_PRODUCT_TYPE, _cheerssleep_models, "45", searchable=True),),
         seed=_cheerssleep_seed, validate=_cheerssleep_errors, derive=_cheerssleep_settings, imports=("beds.cheerssleep.catalog",),
+    ),
+    BED_TYPE_SEALY_SMART_LIFE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: "auto",
+            CONF_MOTOR_PULSE_DELAY_MS: sealy_smart_life.REFRESH_MS,
+        },
+        questions=(Question(CONF_BLE_DEVICE_NAME, text=True),),
+        seed=_discovered_name_seed,
+        validate=lambda data: (
+            {} if sealy_smart_life.receiver_id(data.get(CONF_BLE_DEVICE_NAME)) is not None
+            else {CONF_BLE_DEVICE_NAME: "sealy_smart_life_name"}
+        ),
     ),
     BED_TYPE_AXIS: SetupProfile(
         owns={

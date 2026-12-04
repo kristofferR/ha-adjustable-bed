@@ -5,6 +5,7 @@ from enum import IntFlag
 from typing import Final, overload
 
 from .profiles import langjue as langjue_profile
+from .profiles import sealy_smart_life as sealy_smart_life_profile
 from .profiles import secret_motionbed as secret_motionbed_profile
 
 # How every automatic choice reads in setup and Configure.
@@ -485,6 +486,7 @@ BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
 BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
+BED_TYPE_SEALY_SMART_LIFE: Final = "sealy_smart_life"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
@@ -1050,6 +1052,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SMART_SLEEP,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_OKIN_REMOTE_BTS,
+    BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_VISPRING,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_AXIS,
@@ -3473,6 +3476,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
     BED_TYPE_SECRET_MOTIONBED: (2, secret_motionbed_profile.REFRESH_MS),
+    BED_TYPE_SEALY_SMART_LIFE: (2, sealy_smart_life_profile.REFRESH_MS),
     BED_TYPE_VISPRING: (2, 90),
     BED_TYPE_LANGJUE: (2, langjue_profile.MOTOR_REFRESH_MS),  # HA tap at the app's refresh rate.
     BED_TYPE_GHOSTBED: (5, 200),

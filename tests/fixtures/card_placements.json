@@ -7213,6 +7213,10 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "sensor:sealy_smart_life_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
  "sensor:shuda_alarm_1": {
   "card_section": "utility"
  },

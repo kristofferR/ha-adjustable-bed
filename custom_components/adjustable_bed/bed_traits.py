@@ -165,6 +165,7 @@ from .const import (
     BED_TYPE_RIZE_HOME,
     BED_TYPE_RIZE_REMEDY_II,
     BED_TYPE_RONCO_MOTION,
+    BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
@@ -361,6 +362,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         connection_timeout=5, single_address_native_both=False,
     ),
     BED_TYPE_SLEEP_ASSIST_PRO: _NO_ANGLES_SCOPED,
+    BED_TYPE_SEALY_SMART_LIFE: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_address_native_both=False, scoped_hold_release=True, single_command_target=True,
+        allow_position_estimates=False,
+    ),
     "onlysnore": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "aeroflex": replace(
         _NO_ANGLES, cancellation_only_stop=True, owns_device_info_reads=True,

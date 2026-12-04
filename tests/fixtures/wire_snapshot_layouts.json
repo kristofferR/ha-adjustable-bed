@@ -5489,6 +5489,18 @@
       ]
     }
   },
+  "sealy_smart_life": {
+    "services": {
+      "000000ee-0000-1000-8000-00805f9b34fb": [
+        "0000ff04-0000-1000-8000-00805f9b34fb",
+        "0000ff02-0000-1000-8000-00805f9b34fb"
+      ]
+    },
+    "properties": {
+      "0000ff04-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"],
+      "0000ff02-0000-1000-8000-00805f9b34fb": ["notify"]
+    }
+  },
   "secret_motionbed": {
     "services": {
       "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
