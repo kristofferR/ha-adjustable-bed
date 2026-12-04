@@ -70,6 +70,7 @@ from .const import (
     BED_TYPE_OKIN_64BIT,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_DOT,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_QPLUS_APP,
@@ -172,6 +173,7 @@ from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okin_gateway_apps import LAYOUT_CHOICES as OKIN_GATEWAY_LAYOUT_CHOICES
 from .profiles.okin_legacy_remotes import PROFILES as OKIN_LEGACY_REMOTE_PROFILES
 from .profiles.okin_nframe import HASTENS_LAYOUTS
+from .profiles.okin_remote_bts import LAYOUT_CHOICES as OKIN_SMART_REMOTE_LAYOUTS
 from .profiles.personal_comfort import ROUTES as PERSONAL_COMFORT_ROUTES
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
 from .profiles.relax_motion import ROUTES as RELAX_MOTION_ROUTES
@@ -238,6 +240,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DAUPHIN: dict(DAUPHIN_ROUTES),
     BED_TYPE_DEWERT_SMART_REMOTE: dict(DEWERT_SMART_REMOTE_CHOICES),
     **OKIN_GATEWAY_LAYOUT_CHOICES,
+    BED_TYPE_OKIN_REMOTE_BTS: OKIN_SMART_REMOTE_LAYOUTS,
     **{
         bed_type: {key: layout.label for key, layout in profile.layouts.items()}
         for bed_type, profile in OKIN_LEGACY_REMOTE_PROFILES.items()

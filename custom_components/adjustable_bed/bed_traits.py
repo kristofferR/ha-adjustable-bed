@@ -142,6 +142,7 @@ from .const import (
     BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_ORE,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_PURELY_SLEEP,
@@ -259,6 +260,8 @@ class BedTraits:
     # STOP requires a completed release for the preempted hold or a reply on
     # the original link. An unconfirmed release survives loss of that link.
     requires_stop_ack: bool = False
+    # A scoped STOP checks its own hold's cleanup even after lease expiry.
+    requires_scoped_stop_ack: bool = False
     # A bounded card press has a generation-scoped release.
     scoped_hold_release: bool = False
     # Queue each command when a replacement could discard an unrelated action.
@@ -351,6 +354,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "sleep_assistant": _NO_ANGLES_SCOPED,
     BED_TYPE_SLEEP_ASSIST_PRO: _NO_ANGLES_SCOPED,
     "onlysnore": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    "aeroflex": replace(
+        _NO_ANGLES, cancellation_only_stop=True, owns_device_info_reads=True,
+        single_address_native_both=False, single_command_target=True,
+        allow_position_estimates=False,
+    ),
     "smart_zone_bed": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         cancellation_only_stop=True, single_address_native_both=False,
@@ -429,6 +437,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     ),
     BED_TYPE_LANGJUE: _NO_ANGLES_SCOPED,
+    BED_TYPE_OKIN_REMOTE_BTS: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True, session_bound_stop=True, allow_position_estimates=False, single_command_target=True,
+        scoped_hold_release=True, requires_scoped_stop_ack=True,
+    ),
     BED_TYPE_SECRET_MOTIONBED: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
         single_address_native_both=False, scoped_hold_release=True,
