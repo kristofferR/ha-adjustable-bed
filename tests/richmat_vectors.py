@@ -14,6 +14,8 @@ from pathlib import Path
 from tests.bedtech_classic_vectors import FROZEN_FRAMES as BEDTECH_CLASSIC_FRAMES
 from tests.bedtech_vectors import FROZEN_FRAMES as BEDTECH_APP_FRAMES
 from tests.jerome_vectors import FROZEN_FRAMES as JEROME_FROZEN_FRAMES
+from tests.richmat_axisdrive_vectors import CATALOG as AXISDRIVE_CATALOG
+from tests.richmat_axisdrive_vectors import VECTORS as AXISDRIVE_VECTORS
 from tests.richmat_rise_vectors import FROZEN_FRAMES as RISE_FROZEN_FRAMES
 
 
@@ -31,6 +33,25 @@ def _tss_remote_frames() -> frozenset[str]:
             frames.update(literal[i:i + 10] for i in range(0, len(literal), 10))
         else:
             frames.add(literal)
+    return frozenset(frames)
+
+
+def _axisdrive_frames() -> frozenset[str]:
+    # The report also freezes the alarm/LED probes and the two cancellation writes.
+    frames = {"6e08010178", "6e0a000179", "6e05000073", "6e06000074"}
+    frames.update(
+        frame for layout in AXISDRIVE_CATALOG.values() for row in layout
+        for frame in row[2:] if frame is not None
+    )
+    for row in AXISDRIVE_VECTORS:
+        if row["id"] == "P1-malformed-Y6RM":
+            # The raw malformed operand uses the app decoder, not a checksummed frame.
+            continue
+        literal = row["expected_bytes"]
+        if "rgb" in row["inputs"]:
+            frames.update(literal[i:i + 10] for i in range(0, len(literal), 10))
+        else:
+            frames.update(literal.split(" then "))
     return frozenset(frames)
 
 
@@ -2419,3 +2440,4 @@ FROZEN_FRAMES["richmat_classic_innova2"] = frozenset({
 
 
 FROZEN_FRAMES["richmat_classic_tss_remote"] = _tss_remote_frames()
+FROZEN_FRAMES["richmat_classic_axisdrive"] = _axisdrive_frames()

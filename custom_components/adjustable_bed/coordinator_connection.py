@@ -23,6 +23,7 @@ from bleak_retry_connector import (
 )
 from habluetooth.wrappers import HaBleakClientWrapper
 from homeassistant.components import bluetooth
+from homeassistant.helpers import device_registry as dr
 
 from .adapter import (
     AdapterSelectionResult,
@@ -67,6 +68,7 @@ from .const import (
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
@@ -117,6 +119,7 @@ from .const import (
     CONNECTION_MODE_ALWAYS,
     CONNECTION_MODE_IDLE,
     CONNECTION_MODE_RELEASE,
+    DOMAIN,
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
     KEESON_VARIANT_SIALIY,
@@ -149,6 +152,7 @@ from .errors import (
 )
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
+from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
@@ -334,8 +338,20 @@ class _ConnectSession:
     def persist_capability_snapshot(self) -> None:
         self._coordinator._persist_capability_snapshot()
 
-    def store_device_info(self, manufacturer: str | None, model: str | None) -> None:
+    def store_device_info(
+        self, manufacturer: str | None, model: str | None, *, update_registry: bool = False,
+    ) -> None:
         self._coordinator._store_ble_device_info(manufacturer, model)
+        if not update_registry:
+            return
+        registry = dr.async_get(self.hass)
+        device = registry.async_get_device_by_identifier((DOMAIN, self.address), self.entry_id)
+        if device is not None:
+            registry.async_update_device(
+                device.id,
+                manufacturer=manufacturer if self._coordinator._is_useful_ble_value(manufacturer) else device.manufacturer,
+                model=model if self._coordinator._is_useful_ble_value(model) else device.model,
+            )
 
 
 class CoordinatorConnectionMixin:
@@ -808,6 +824,9 @@ class CoordinatorConnectionMixin:
         client = self._client
         if client is None or not client.is_connected:
             raise ConnectionError("Bluetooth disconnected before service verification")
+        axisdrive = is_axisdrive(self.entry.data)
+        if axisdrive and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("axisdrive_gatt")
         connection_class = BleakClient
         if power_bob_route is not None:
             power_bob_route.require_connected(self.hass, client)
@@ -822,6 +841,8 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("duroflex_address")
         if self._bed_type == BED_TYPE_TSI_RFP and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("tsi_rfp_receiver")
+        if self._bed_type == BED_TYPE_DEWERT_SMART_REMOTE and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("dewert_smart_remote_receiver_mismatch")
         if self._bed_type == BED_TYPE_DUNLOPILLO_OFFLINE:
             await async_import_modules(self.hass, "beds.furnimove.dunlopillo")
             from .beds.furnimove.dunlopillo import require_peer as require_dunlopillo_peer
@@ -840,11 +861,12 @@ class CoordinatorConnectionMixin:
             )
         source = client_source(client)
         check_cache_features = (
-            self._is_dr_oz_profile()
+            axisdrive
+            or self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
-                BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DUNLOPILLO_OFFLINE,
-                BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
+                BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
+                BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,
             )
         )
@@ -918,6 +940,8 @@ class CoordinatorConnectionMixin:
             raise ConnectionError("Bluetooth proxy changed during service verification")
         if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and refreshed.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("ortho_titan_10_address")
+        if axisdrive and refreshed.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("axisdrive_gatt")
         if self._bed_type == BED_TYPE_DUNLOPILLO_OFFLINE:
             require_dunlopillo_peer(refreshed, self.address)
         if power_bob_route is not None:
@@ -1503,7 +1527,10 @@ class CoordinatorConnectionMixin:
                     # Atlas, Comfort Bed and Harlequin validate roles on the live table.
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
                     dr_oz = self._is_dr_oz_profile()
-                    app_checks_gatt = dr_oz or self._protocol_variant == KEESON_VARIANT_SIALIY
+                    axisdrive = is_axisdrive(self.entry.data)
+                    app_checks_gatt = (
+                        dr_oz or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                    )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
                         "topcare",
                         BED_TYPE_ADJUSTABLE_BED_A136,
@@ -1516,6 +1543,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_COMFORTBASE_A118,
                         BED_TYPE_DANDY_HOME,
+                        BED_TYPE_DEWERT_SMART_REMOTE,
                         BED_TYPE_DUNLOPILLO_OFFLINE,
                         BED_TYPE_LATTOFLEX,
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -1677,7 +1705,8 @@ class CoordinatorConnectionMixin:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif app_checks_gatt or self._bed_type in (
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
-                            BED_TYPE_DANDY_HOME, BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
+                            BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
+                            BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,

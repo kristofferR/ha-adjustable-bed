@@ -30,5 +30,7 @@ MOVEMENT: Final = {
     "combined_up": 0x55, "combined_down": 0xAA,
 }
 ACCESSORIES: Final = {
-    "socket": ("Socket", 0x0200), "lock": ("Lock", 0x08000000), "light": ("Light", 0x00020000),
+    "socket": ("Press socket button", 0x0200),
+    "lock": ("Press lock button", 0x08000000),
+    "light": ("Press light button", 0x00020000),
 }
