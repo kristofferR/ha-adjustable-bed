@@ -7,10 +7,10 @@ from collections.abc import Callable, Iterable
 from custom_components.adjustable_bed.codec import ff_frame as ff_codec
 from custom_components.adjustable_bed.profiles import ff_frame as ff_profiles
 from custom_components.adjustable_bed.profiles.qms_trimix import (
-    QMS_TRIMIX,
     BACKGROUND_TAP,
     LAYOUTS,
     MODEL_CHOICES,
+    QMS_TRIMIX,
 )
 from scripts.codec_docs._common import Block, _block, _hex, _table
 from scripts.codec_docs._flexirest import BLOCKS as FLEXIREST_BLOCKS

@@ -574,7 +574,7 @@ account for every reachable discovery before the task can be called complete.
 - `EXCLUDED` requires the exact evidence and reason. Valid reasons are an out-of-scope transport or product boundary (for example WiFi/cloud behavior in this BLE-only integration), a safety constraint, dead or unreachable artifact code, or behavior unrelated to bed integration. Convenience, uncertain model prevalence, missing maintainer hardware, or lack of an existing entity are not valid exclusions.
 - Static artifact evidence can complete the implementation even without physical hardware. Keep hardware status explicit and defer only physical validation, never the implementation itself, when the behavior is exhaustively proven.
 - The task completion summary must state the ledger totals and list every exclusion and deferral. Any item without a disposition keeps the implementation task incomplete.
-- Before handing back or merging an implementation PR (and after every rebase onto `main`), satisfy the implementer brief contract, verification gate, and rebase discipline in [the coordinator workflow](docs/apk-analysis/phase4-coordinator-workflow.md#implement) and the [Pull Request Quality Checklist](#pull-request-quality-checklist) below.
+- Before handing back or merging an implementation PR, and after every rebase onto `main`, go through the [pull request checklist](#pull-request-checklist) and [rebase rules](docs/apk-analysis/phase4-coordinator-workflow.md#rebasing-parallel-prs).
 - The final and most important step: when the implementation PR opens, and again when it merges, record its link in the #436 queue row, the unit's #443 or #447 evidence row, the regenerated queue view and the live status page, as [the tracker rules](docs/apk-analysis/TRACKERS.md#the-final-step-record-the-pr) describe. The task is not complete until all of them show the PR.
 
 See **[docs/apk-analysis/TOOLING.md](docs/apk-analysis/TOOLING.md)** for decompiler setup and
@@ -604,12 +604,22 @@ copy.
 `disassembly/PROTOCOL_NOTES.md` holds historical protocol and cross-app comparison notes. It is for the
 post-freeze comparison pass only and must never be read during a clean-room run.
 
-## Pull Request Quality Checklist
+## Pull request checklist
 
-Before opening a pull request (especially when adding or changing a bed integration), verify:
+CI checks the mechanical rules, and each failure says what to change: doc
+links, tables and leaks (`tests/test_docs.py`), translations and setup exits
+(`tests/test_translations.py`), imports and packaging
+(`tests/test_package_layout.py`), discovery matchers, card placements and the
+wire snapshot. Check by hand what CI cannot:
 
-- **Safety and privacy:** Destructive actions and buttons enforce confirmation before command admission, destructive commands stay out of held controls, confirmed buttons never publish a held gesture, movement releases settle on the starting link, and PINs, typed names, and raw health or physiological samples stay redacted from diagnostics, logs, and raw-address captures.
-- **v5 architecture and packaging:** Multi-module families live in `beds/<family>/` with an empty `__init__.py`; packaged data catalogs use `.json.gz` via `catalog_json`; keep `const.py` free of top-level `profiles/` or `beds/` imports and `profiles/` / `discovery_hints/` free of top-level Bluetooth client imports; publish non-position state via typed `StateKey`; put bed-specific behavior in controller hooks, traits, setup questions, and per-bed modules rather than adding branches to shared core files.
-- **Discovery, setup, and translations:** Regenerate `manifest.json` with `scripts/generate_bluetooth_matchers.py --check`, keep `strings.json` and `translations/en.json` byte-identical, mirror shared field descriptions into options steps, and give every retry step an exit route.
-- **Entities, services, and card:** Use user-facing sentence-case entity names with every `translation_key` present in `strings.json`, keep diagnostic maintenance buttons hidden from the card, keep `services.yaml` aligned with registered schemas without top-level `response:` blocks (Hassfest rejects them), and keep `tests/fixtures/card_placements.json` and `tests/test_wire_snapshot.py` green.
-- **Documentation:** Run `scripts/generate_codec_docs.py --check` and `scripts/check_docs_hygiene.py`. Keep `README.md` alphabetical without emojis or hardware-testing notes, and keep tracker IDs, artifact hashes, audit wording, and local disassembly paths out of `docs/`.
+- **Released identities:** a bed type, entity key or setting that shipped in a
+  release keeps its name, or gets a migration. Renaming before the first release
+  is free.
+- **No lost entities:** a released entity is never removed, and a type change
+  gets a `Retype` row.
+- **Safety:** destructive actions and buttons ask for confirmation before the
+  command is admitted, and movement releases settle on the starting link.
+- **Privacy:** PINs, typed names and raw health samples stay redacted in
+  diagnostics, logs and raw-address captures.
+- **Names:** every entity name passes rule 12 of
+  [Adding a New Bed Type](#adding-a-new-bed-type).

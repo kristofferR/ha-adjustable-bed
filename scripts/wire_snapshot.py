@@ -3918,12 +3918,14 @@ def build_scenarios() -> list[Scenario]:
         RICHMAT_MH_APP_CATALOGS,
         SUPPORTED_BED_TYPES,
     )
+    from custom_components.adjustable_bed.profiles.comfortbase_ore import (
+        MODELS as COMFORTBASE_ORE_MODELS,
+    )
+    from custom_components.adjustable_bed.profiles.langjue import ALYA_VARIANT
+    from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
     from custom_components.adjustable_bed.profiles.qms_trimix import (
         MODEL_CHOICES as QMS_TRIMIX_MODELS,
     )
-    from custom_components.adjustable_bed.profiles.comfortbase_ore import MODELS as COMFORTBASE_ORE_MODELS
-    from custom_components.adjustable_bed.profiles.langjue import ALYA_VARIANT
-    from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
     from custom_components.adjustable_bed.profiles.richmat import GARVEE_VARIANT
     from custom_components.adjustable_bed.profiles.shus import Layout as ShusLayout
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
