@@ -1208,6 +1208,16 @@ class BedController(GattWriter):
         return False
 
     @property
+    def has_dynamic_light_color_modes(self) -> bool:
+        """Keep one light entity while receiver reports change its color modes."""
+        return False
+
+    @property
+    def uses_native_rgb_power(self) -> bool:
+        """Send explicit RGB settings separately from ordinary power requests."""
+        return False
+
+    @property
     def supported_color_mode(self) -> str | None:
         """Return the color mode supported by the light.
 

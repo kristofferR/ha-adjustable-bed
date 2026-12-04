@@ -4961,6 +4961,9 @@
       "ergobq_motor_4_down": {
         "name": "Waist down"
       },
+      "axisdrive_query": {
+        "name": "Read bed settings"
+      },
       "dynasty_query": {
         "name": "Query settings"
       },
@@ -15899,6 +15902,15 @@
     "richmat_classic_control": {
       "message": "This button does something else on this bed's Bluetooth connection, so nothing was sent. The bed's own buttons are listed now."
     },
+    "axisdrive_gatt": {
+      "message": "The receiver does not expose both command and receive characteristics on the selected AxisDrive Bluetooth route."
+    },
+    "axisdrive_control": {
+      "message": "Choose a control offered by this AxisDrive layout. For LED settings, read the bed settings first."
+    },
+    "axisdrive_alarm_reply": {
+      "message": "The receiver did not acknowledge the alarm change."
+    },
     "baseremote_control": {
       "message": "Choose a control available on this bed layout and Bluetooth connection."
     },
@@ -17022,6 +17034,7 @@
         "maxprime": "Maxprime app",
         "dreamlab2": "Dreamlab Control app",
         "tss_remote": "TSS Remote app",
+        "axisdrive": "AxisDrive Bed Control app",
         "sleepfunction": "SleepFunction Bed Control app",
         "super_colchones": "Super Colchones app",
         "dynasty": "Dynasty DM9000 app"

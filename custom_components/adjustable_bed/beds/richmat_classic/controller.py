@@ -233,6 +233,9 @@ class RichmatClassicController(BedController):
         """Whether this connection lists the control under its Nordic name."""
         return self._nordic_label(self._button(node)) is not None
 
+    def _control_label(self, button: Control) -> str:
+        return self._nordic_label(button) or resource_label(button.label)
+
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
         self._restore_wire(state)
         minutes = state.get("lamp_minutes", 0)
@@ -471,7 +474,7 @@ class RichmatClassicController(BedController):
                 return
 
     @staticmethod
-    async def _wait(milliseconds: int, cancel: asyncio.Event) -> bool:
+    async def _wait(milliseconds: float, cancel: asyncio.Event) -> bool:
         if cancel.is_set():
             return False
         try:
@@ -702,7 +705,7 @@ class RichmatClassicController(BedController):
             # A control a Nordic bed gives another function is another entity.
             legacy = self._nordic_label(button)
             key = f"richmat_classic_{button.node}" + ("_raw" if legacy else "")
-            label = legacy or resource_label(button.label)
+            label = self._control_label(button)
             press = partial(_press, node=button.node, raw=legacy is not None)
             control = classify(label)
             if not button.excluded_short:
@@ -1035,9 +1038,19 @@ class RichmatClassicController(BedController):
 
 async def build_controller(ctx: BuildContext) -> RichmatClassicController:
     """Build the controller after loading the app's gzip catalog off the event loop."""
+    from ...profiles import axisdrive
     from .profiles import load_catalog
 
     await ctx.coordinator.hass.async_add_executor_job(load_catalog, ctx.variant)
+    if ctx.variant == axisdrive.APP:
+        await ctx.preload("richmat_classic.axisdrive")
+        from .axisdrive import AxisDriveController
+
+        return AxisDriveController(
+            ctx.coordinator,
+            app=axisdrive.APP,
+            device_name=ctx.advertisement_local_name or ctx.live_device_name,
+        )
     if ctx.variant == "innova2":
         await ctx.preload("richmat_classic.innova_control")
         from .innova_control import InnovaControlController

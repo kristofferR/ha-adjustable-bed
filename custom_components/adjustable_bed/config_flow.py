@@ -508,6 +508,7 @@ from .profile_migration import (
     async_control_changes,
     reconfigure_family,
 )
+from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.langjue import ALYA_VARIANT as LANGJUE_ALYA_VARIANT
@@ -3080,6 +3081,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 client, data[CONF_ADDRESS], data, base=data[CONF_BED_TYPE] == BED_TYPE_BEYOND_SLEEP,
             )
             return
+        if is_axisdrive(data):
+            from .beds.richmat_classic.axisdrive import select_axisdrive
+
+            select_axisdrive(
+                client, address=data[CONF_ADDRESS],
+                third_service=data.get(CONF_RICHMAT_CLASSIC_THIRD_SERVICE) is True,
+            )
+            return
         if _is_sialiy(data):
             from .beds.keeson.sialiy import select_writer
 
@@ -3180,6 +3189,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if data.get(CONF_BED_TYPE) in BEYOND_SLEEP_BED_TYPES:
             await async_import_modules(self.hass, "beds.beyond_sleep")
             return
+        if is_axisdrive(data):
+            await async_import_modules(self.hass, "beds.richmat_classic.axisdrive")
+            return
         if _is_sialiy(data):
             await async_import_modules(self.hass, "beds.keeson.sialiy")
             return
@@ -3232,6 +3244,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
             )
             and not _is_dr_oz(self._pending_entry)
+            and not is_axisdrive(self._pending_entry)
             and not _is_sialiy(self._pending_entry)
         ):
             return None
@@ -7724,7 +7737,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_LATTOFLEX else {}
             ),
             migration_check=self._migration_probe_check(),
-            require_fresh_gatt=_is_dr_oz(self._pending_entry),
+            require_fresh_gatt=_is_dr_oz(self._pending_entry) or is_axisdrive(self._pending_entry),
             **(
                 {"a136_selection": self._pending_entry}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136 else {}

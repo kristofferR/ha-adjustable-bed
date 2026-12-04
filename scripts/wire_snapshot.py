@@ -3038,6 +3038,17 @@ def route_scenarios() -> list[Scenario]:
     # Classic Richmat apps: each app's own catalog, a desk, memory-arm and Hold
     # layouts, and the bare-byte Nordic UART route.
     if const.BED_TYPE_RICHMAT_CLASSIC_APPS in const.SUPPORTED_BED_TYPES:
+        for layout, route in (("B6RM", "w1"), ("B6RM", "w2"), ("6BRM", "n1"),
+                              ("A3RM", "n1"), ("WLRM", "w4"), ("YGRM", "w1")):
+            scenarios.append(Scenario(
+                id=f"richmat_classic_apps:axisdrive:{layout}:{route}",
+                bed_type=const.BED_TYPE_RICHMAT_CLASSIC_APPS,
+                protocol_variant="axisdrive",
+                entry_data={const.CONF_PRODUCT_TYPE: layout},
+                factory_kwargs={"advertisement_local_name": layout},
+                layout_id=f"tss_remote:{route}",
+                replies={"write:6e0a000179": "6e0e00037f"},
+            ))
         for app, layout, layout_id in CLASSIC_ROUTES:
             scenarios.append(
                 Scenario(

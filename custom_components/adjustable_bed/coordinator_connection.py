@@ -148,6 +148,7 @@ from .errors import (
 )
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
+from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
@@ -807,6 +808,9 @@ class CoordinatorConnectionMixin:
         client = self._client
         if client is None or not client.is_connected:
             raise ConnectionError("Bluetooth disconnected before service verification")
+        axisdrive = is_axisdrive(self.entry.data)
+        if axisdrive and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("axisdrive_gatt")
         connection_class = BleakClient
         if power_bob_route is not None:
             power_bob_route.require_connected(self.hass, client)
@@ -839,7 +843,8 @@ class CoordinatorConnectionMixin:
             )
         source = client_source(client)
         check_cache_features = (
-            self._is_dr_oz_profile()
+            axisdrive
+            or self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -917,6 +922,8 @@ class CoordinatorConnectionMixin:
             raise ConnectionError("Bluetooth proxy changed during service verification")
         if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and refreshed.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("ortho_titan_10_address")
+        if axisdrive and refreshed.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("axisdrive_gatt")
         if self._bed_type == BED_TYPE_DUNLOPILLO_OFFLINE:
             require_dunlopillo_peer(refreshed, self.address)
         if power_bob_route is not None:
@@ -1502,7 +1509,10 @@ class CoordinatorConnectionMixin:
                     # Atlas, Comfort Bed and Harlequin validate roles on the live table.
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
                     dr_oz = self._is_dr_oz_profile()
-                    app_checks_gatt = dr_oz or self._protocol_variant == KEESON_VARIANT_SIALIY
+                    axisdrive = is_axisdrive(self.entry.data)
+                    app_checks_gatt = (
+                        dr_oz or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                    )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
                         "topcare",
                         BED_TYPE_ADJUSTABLE_BED_A136,
