@@ -372,6 +372,11 @@ async def _create_controller_for_bed_type(
         return await create_controller(coordinator, bed_type, variant or "nordic", client)
     if bed_type == const.BED_TYPE_SEALY_SMART_LIFE:
         coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = "KSPSBEDDEMO"
+    if bed_type == const.BED_TYPE_AXIS:
+        coordinator.entry.data.update({
+            const.CONF_PRODUCT_TYPE: "rio_5",
+            const.CONF_BLE_DEVICE_NAME: "",
+        })
     if bed_type == const.BED_TYPE_SLEEP_ASSIST_PRO:
         coordinator.entry.data.update({
             const.CONF_BLE_DEVICE_NAME: "KSBT012345678",
