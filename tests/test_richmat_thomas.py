@@ -9,6 +9,7 @@ import pytest
 from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
 from bleak.exc import BleakError
 from dbus_fast import MessageType
+from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
@@ -22,6 +23,7 @@ from custom_components.adjustable_bed.beds.richmat_mh.thomas_sleep import Thomas
 from custom_components.adjustable_bed.const import BED_TYPE_RICHMAT_THOMAS
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.light import AdjustableBedLight, _light_entities_for
 from tests.hold_lease_wire import _tool, virtual_clock
 from tests.state_helpers import state_writer
 
@@ -123,6 +125,19 @@ def frames(client) -> list[str]:
     return [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
 
 
+def rgb_light(hass: HomeAssistant, coordinator, controller: ThomasController) -> AdjustableBedLight:
+    runtime = MagicMock(
+        capability_controller=controller,
+        controller_state=coordinator.controller_state,
+        async_execute_controller_command=coordinator.async_execute_controller_command,
+        entity_side=None,
+    )
+    (light,) = _light_entities_for(hass, runtime)
+    assert isinstance(light, AdjustableBedLight)
+    light.async_write_ha_state = MagicMock()
+    return light
+
+
 async def connect(controller):
     await controller.async_discover_capabilities()
     with virtual_clock():
@@ -222,7 +237,7 @@ async def test_garm_separates_pillow_lumbar_and_child_lock():
     ]
 
 
-async def test_garm_public_accessories_require_stock_page_flags():
+async def test_garm_public_accessories_require_stock_page_flags(hass: HomeAssistant):
     client = receiver()
     coordinator, controller = await build(client, model="garm")
     await connect(controller)
@@ -237,6 +252,7 @@ async def test_garm_public_accessories_require_stock_page_flags():
     notify(client, "6e09010078")
     assert controller.supports_light_color_control
     assert controller.richmat_mh_alarm_positions == ("memory_1",)
+    light = rgb_light(hass, coordinator, controller)
     buttons = {spec.key: spec for spec in controller.controller_button_specs}
     assert not any("light_lock" in key for key in buttons)
     timer = next(
@@ -248,7 +264,7 @@ async def test_garm_public_accessories_require_stock_page_flags():
     with virtual_clock():
         for code in ("d4", "d5", "d6", "d8"):
             await buttons[f"richmat_mh_{code}"].press_fn(controller)
-        await buttons["richmat_thomas_light_off"].press_fn(controller)
+        await light.async_turn_off()
         await controller.set_light_color((0x12, 0x34, 0x56))
         await timer.set_fn(controller, 15)
         await timer.set_fn(controller, 0)
@@ -294,9 +310,9 @@ async def test_garm_public_accessories_require_stock_page_flags():
     assert coordinator.controller_state[ALARM_STATUS_KEY] == "set"
 
 
-async def test_garm_does_not_reuse_an_offline_capability_on_a_fresh_link():
+async def test_garm_does_not_reuse_an_offline_capability_on_a_fresh_link(hass: HomeAssistant):
     client = receiver()
-    _, controller = await build(
+    coordinator, controller = await build(
         client,
         model="garm",
         snapshot={
@@ -307,9 +323,13 @@ async def test_garm_does_not_reuse_an_offline_capability_on_a_fresh_link():
         },
     )
     assert controller.supports_light_color_control and controller.alarm_capability
+    light = rgb_light(hass, coordinator, controller)
     await connect(controller)
     assert not controller.supports_light_color_control
     assert controller.alarm_capability is None
+    with pytest.raises(ServiceValidationError) as exc:
+        await light.async_turn_off()
+    assert exc.value.translation_key == "richmat_thomas_control"
     assert frames(client) == LEGACY_INIT
 
 

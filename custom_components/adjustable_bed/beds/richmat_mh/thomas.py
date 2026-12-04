@@ -123,10 +123,6 @@ async def _toggle_child_lock(controller: BedController) -> None:
     await require_controller(controller, ThomasController).toggle_child_lock()
 
 
-async def _light_off(controller: BedController) -> None:
-    await require_controller(controller, ThomasController).turn_button_light_off()
-
-
 async def _raise_head_and_foot(controller: BedController) -> None:
     await require_controller(controller, ThomasController).raise_head_and_foot()
 
@@ -240,17 +236,6 @@ class ThomasController(RichmatMhController):
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs = super().controller_button_specs
-        if self._light_page():
-            specs = (
-                *specs,
-                ControllerButtonSpec(
-                    "richmat_thomas_light_off",
-                    "Turn under-bed light off",
-                    _light_off,
-                    translation_key="richmat_thomas_light_off",
-                    icon="mdi:lightbulb-off",
-                ),
-            )
         if self.route == "D" and (layout := self._layout) and layout.combined_up is not None:
             specs = (
                 *specs,
@@ -299,7 +284,12 @@ class ThomasController(RichmatMhController):
         count, _ = self.motor_pulse_settings()
         await self._run_control(control, repeat_count=count)
 
-    async def turn_button_light_off(self) -> None:
+    @property
+    def supports_explicit_light_off_control(self) -> bool:
+        # Keep off routed here across reconnects. The write requires a fresh LED reply.
+        return bool(self._layout and self._layout.color_page)
+
+    async def lights_off(self) -> None:
         await self._run_control(
             Control(
                 "L", "press", "motor_btn", "UBL", "Under-bed light off", wire.BTN_LED_OFF_CODE, 0

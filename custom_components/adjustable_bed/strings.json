@@ -4352,9 +4352,6 @@
       "richmat_thomas_combined_up": {
         "name": "Raise head and foot"
       },
-      "richmat_thomas_light_off": {
-        "name": "Turn under-bed light off"
-      },
       "richmat_mh_toggle_smart_light_lock": {
         "name": "Toggle smart light lock"
       },

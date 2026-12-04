@@ -625,8 +625,9 @@ The integration tries its notification subscription up to three times.
 6BRM has head, foot and combined movement. Y5RM has head, foot, Flat and two
 memory positions. GARM adds pillow, lumbar, lumbar 2, the under-bed light,
 child lock, massage, audio volume and vibration controls, and anti-snore
-position selection. With the light capability reply, GARM adds color, an
-off button and a 0–15 minute timer. Zero leaves the light on indefinitely.
+position selection. When GARM reports color support, its light entity offers
+color and direct power off. The 0–15 minute timer leaves the light on indefinitely
+when set to zero.
 UZRM has combined movement, Flat, three memory positions, Zero gravity, TV,
 Lounge and massage. EARm has head and foot movement, Flat, two memories,
 Zero gravity, Anti-snore, Movie mode, massage and the under-bed light. The

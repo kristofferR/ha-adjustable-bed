@@ -138,7 +138,7 @@ ACTION_FLAGS: dict[str, str] = {
     "preset_relaxing_bedtime": "supports_relaxing_bedtime",
     "lights_toggle": "supports_light_toggle_control",
     "lights_on": "supports_discrete_light_control",
-    "lights_off": "supports_discrete_light_control",
+    "lights_off": "supports_explicit_light_off_control",
     "underbed_lights_on": "supports_under_bed_lights",
     "underbed_lights_off": "supports_under_bed_lights",
     "underbed_lights_toggle": "supports_under_bed_lights",
