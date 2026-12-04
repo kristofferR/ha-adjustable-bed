@@ -58,6 +58,7 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
@@ -221,6 +222,7 @@ from .const import (
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
+    BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
@@ -391,10 +393,12 @@ from .profiles import (
     okin_remote_bts,
     secret_motionbed,
     svenson,
+    vispring,
 )
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
+from .profiles import axis as axis_app
 from .profiles import banville as banville_app
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles import enso2 as enso2_profiles
@@ -2982,6 +2986,40 @@ def _smart_sleep_models(data: Mapping[str, Any]) -> Mapping[str, str]:
             if data.get(CONF_PROTOCOL_VARIANT) != "p2" or model == 80}
 
 
+def _axis_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    if discovered is not None and axis_app.valid_id(discovered.name or ""):
+        return {CONF_BLE_DEVICE_NAME: discovered.name, **data}
+    return dict(data)
+
+
+def _axis_normalize(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
+    data = {**previous, **answers}
+    if isinstance(name := data.get(CONF_BLE_DEVICE_NAME), str):
+        data[CONF_BLE_DEVICE_NAME] = name.strip()
+    return data
+
+
+def _axis_validate(data: Mapping[str, Any]) -> dict[str, str]:
+    try:
+        axis_app.selected(data)
+    except ValueError as err:
+        key = str(err)
+        return {key: "axis_invalid_model" if key == CONF_PRODUCT_TYPE else "axis_invalid_device_id"}
+    return {}
+
+
+def _axis_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    model = axis_app.selected(data)
+    return {
+        CONF_MOTOR_COUNT: len(model.motors),
+        CONF_HAS_MASSAGE: model.massage_light,
+        CONF_HAS_LIGHT: model.massage_light,
+        CONF_MOTOR_PULSE_DELAY_MS: model.repeat_ms,
+    }
+
+
 def _sleep_assist_pro_validate(data: Mapping[str, Any]) -> dict[str, str]:
     try:
         sleep_assist_pro_app.selected(data)
@@ -3656,6 +3694,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE, CONF_DISABLE_ANGLE_SENSING: True, CONF_PROTOCOL_VARIANT: "auto", CONF_MOTOR_PULSE_DELAY_MS: 100},
         questions=(Question(CONF_PRODUCT_TYPE, _cheerssleep_models, "45", searchable=True),),
         seed=_cheerssleep_seed, validate=_cheerssleep_errors, derive=_cheerssleep_settings, imports=("beds.cheerssleep.catalog",),
+    ),
+    BED_TYPE_AXIS: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: "auto",
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        questions=(
+            Question(CONF_PRODUCT_TYPE, {key: model.label for key, model in axis_app.MODELS.items()}),
+            Question(CONF_BLE_DEVICE_NAME, default="", text=True),
+        ),
+        seed=_axis_seed,
+        normalize=_axis_normalize,
+        validate=_axis_validate,
+        derive=_axis_derive,
     ),
     BED_TYPE_SLEEP_ASSIST_PRO: SetupProfile(
         owns={
@@ -5448,6 +5503,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_leva_errors, derive=_leva_settings,
         title=lambda _data: "Leva Bed Remote",
         imports=("profiles.leva",),
+    ),
+    BED_TYPE_VISPRING: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: vispring.REFRESH_MS,
+        },
     ),
     BED_TYPE_SECRET_MOTIONBED: SetupProfile(
         owns={
