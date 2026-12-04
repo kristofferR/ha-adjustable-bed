@@ -29,6 +29,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -272,6 +273,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_AMINACH_BASIC: SideProfile("AMINACH Basic"),
     BED_TYPE_AMINACH_CONTROL: SideProfile("Aminach Control (SJRN)"),
     BED_TYPE_AEROFLEX: SideProfile("Aeroflex"),
+    BED_TYPE_AEROFLEX_BED: SideProfile("Aeroflex Bed"),
     BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5"),
     "ifit": SideProfile("iFit"),
     BED_TYPE_RIZE_AVIADA: SideProfile(

@@ -48,6 +48,7 @@ from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.codec import richmat as richmat_codec
 from custom_components.adjustable_bed.profiles import (
     aeroflex,
+    aeroflex_bed,
     dreamsense,
     mlily_classic,
     muuegm,
@@ -2584,6 +2585,62 @@ BLOCKS.append((GUIDE, "flexx-motion", _flexx_motion.render))
 from scripts.codec_docs import _flexx_link  # noqa: E402
 
 BLOCKS.append((GUIDE, "flexx-link", _flexx_link.render))
+
+
+def render_aeroflex_bed() -> str:
+    def role_rows():
+        for key in aeroflex_bed.ROUTES:
+            route = codec.TRANSPORTS[key]
+            yield (
+                aeroflex_bed.ROUTE_LABELS[key],
+                f"`{route.service_uuid}`",
+                f"`{route.write_uuid}`",
+                f"`{route.notify_uuid}`",
+            )
+
+    def frames(code: aeroflex_bed.Code) -> tuple[str, str]:
+        return (
+            _hex(codec.encode("wilinke", code.framed)),
+            _hex(codec.encode("nordic", code.operand(raw=True))),
+        )
+
+    rows = []
+    for name, layout in aeroflex_bed.LAYOUTS.items():
+        rows.extend((name, key, *frames(code)) for key, code in layout.movement.items())
+        for key, preset in (
+            *layout.presets.items(),
+            *((f"memory {slot}", preset) for slot, preset in enumerate(layout.memory, 1)),
+        ):
+            rows.append((name, f"{key} recall", *frames(preset.recall)))
+            if preset.save is not None:
+                rows.append((name, f"{key} save", *frames(preset.save)))
+        if layout.massage:
+            raw_actions = layout.massage_for(raw=True)
+            for key in dict.fromkeys((*layout.massage, *raw_actions)):
+                framed, raw = layout.massage.get(key), raw_actions.get(key)
+                rows.append((
+                    name, key,
+                    frames(framed)[0] if framed is not None else "Unavailable",
+                    frames(raw)[1] if raw is not None else "Unavailable",
+                ))
+            rows.extend((name, f"massage {minutes} min", *frames(code))
+                        for minutes, code in aeroflex_bed.MASSAGE_MINUTES.items())
+        if layout.light is not None:
+            rows.append((
+                name, "Under-bed light toggle", frames(layout.light)[0],
+                frames(layout.light)[1] if layout.raw_light else "Unavailable",
+            ))
+    rows.extend((
+        ("All", "Startup", _hex(classic_frames.INITIALIZE), "None"),
+        ("All", "Touch release", *frames(aeroflex_bed.Code(codec.STOP))),
+    ))
+    return _block(
+        _table(("Receiver priority", "Service", "Write", "Receive"), role_rows()),
+        _table(("Layout", "Control", "WiLinke", "Nordic UART"), rows),
+    )
+
+
+BLOCKS.append((GUIDE, "aeroflex-bed", render_aeroflex_bed))
 
 
 def render_axisdrive_motion() -> str:

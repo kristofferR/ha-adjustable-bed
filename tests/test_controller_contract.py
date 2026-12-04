@@ -256,6 +256,12 @@ async def _create_controller_for_bed_type(
             const.CONF_AEROFLEX_CONFIRMED_ADDRESS: coordinator.address,
         })
         return await create_controller(coordinator, bed_type, variant, client=None)
+    if bed_type == const.BED_TYPE_AEROFLEX_BED:
+        coordinator.entry.data.update({
+            const.CONF_AEROFLEX_RECEIVER: coordinator.address,
+            const.CONF_AEROFLEX_TRANSPORT: "w1",
+            const.CONF_PRODUCT_TYPE: "6BRM",
+        })
     if bed_type == const.BED_TYPE_TALY:
         from custom_components.adjustable_bed.profiles import taly
 

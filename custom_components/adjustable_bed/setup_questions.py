@@ -53,6 +53,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -238,6 +239,8 @@ from .const import (
     CONF_A136_RECEIVER,
     CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
     CONF_AEROFLEX_CONFIRMED_ADDRESS,
+    CONF_AEROFLEX_RECEIVER,
+    CONF_AEROFLEX_TRANSPORT,
     CONF_AGINGPLACE_BED_MODE,
     CONF_AGINGPLACE_BED_SIDE,
     CONF_AGINGPLACE_SELECTED_SIDE,
@@ -392,6 +395,7 @@ from .const import (
 from .import_executor import async_import_modules
 from .profiles import (
     aeroflex,
+    aeroflex_bed,
     dauphin,
     dewert_smart_remote,
     emons,
@@ -3542,6 +3546,18 @@ def _comfortbase_a118_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return selection_errors(data, data.get(CONF_ADDRESS, ""))
 
 
+def _aeroflex_bed_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    errors = {}
+    if data.get(CONF_PRODUCT_TYPE) not in aeroflex_bed.LAYOUTS:
+        errors[CONF_PRODUCT_TYPE] = "aeroflex_layout"
+    if data.get(CONF_AEROFLEX_TRANSPORT) not in aeroflex_bed.ROUTES:
+        errors[CONF_AEROFLEX_TRANSPORT] = "aeroflex_transport"
+    address, confirmed = data.get(CONF_ADDRESS), data.get(CONF_AEROFLEX_RECEIVER)
+    if not isinstance(address, str) or confirmed != address:
+        errors[CONF_AEROFLEX_RECEIVER] = "aeroflex_confirm_receiver"
+    return errors
+
+
 def _smart_zone_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.smart_zone_bed import MODELS
 
@@ -4646,6 +4662,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_comfortbase_a118_errors,
         derive=_comfortbase_a118_settings,
         imports=("profiles.comfortbase_a118",),
+    ),
+    BED_TYPE_AEROFLEX_BED: _asking(
+        BED_TYPE_AEROFLEX_BED,
+        questions=(
+            Question(CONF_PRODUCT_TYPE, aeroflex_bed.LAYOUT_LABELS),
+            Question(CONF_AEROFLEX_TRANSPORT, aeroflex_bed.ROUTE_LABELS),
+            Question(
+                CONF_AEROFLEX_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: "Yes, Aeroflex Bed controls this receiver"},
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: aeroflex_bed.REFRESH_MS,
+        },
+        derive=lambda data: {CONF_HAS_MASSAGE: data.get(CONF_PRODUCT_TYPE) in ("A3RM", "U3RM")},
+        validate=_aeroflex_bed_errors,
+        title=lambda _data: aeroflex_bed.NAME,
     ),
     BED_TYPE_ZINUS: _asking(
         BED_TYPE_ZINUS,
