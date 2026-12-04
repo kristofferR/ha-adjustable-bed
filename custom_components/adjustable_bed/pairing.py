@@ -29,6 +29,7 @@ from .beds.richmat_app.sleep_profiles import CHOICES as RICHMAT_SLEEP_CHOICES
 from .const import (
     ADJUSTAMATTRESS_VARIANTS,
     BED_TYPE_ADJUSTAMATTRESS,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
     BED_TYPE_BETTERLIVING2,
@@ -784,6 +785,21 @@ def _descriptor_from_single(
     return descriptor
 
 
+def aeroflex_pair_supported(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
+    """The receiver chosen for each side must stay bound to that side."""
+    from .profiles.aeroflex import confirmed_address
+
+    addresses = (left.get(CONF_ADDRESS), right.get(CONF_ADDRESS))
+    return (
+        left.get(CONF_BED_TYPE) == right.get(CONF_BED_TYPE) == BED_TYPE_AEROFLEX
+        and left.get(CONF_PRODUCT_TYPE) == SIDE_LEFT
+        and right.get(CONF_PRODUCT_TYPE) == SIDE_RIGHT
+        and confirmed_address(left, addresses[0])
+        and confirmed_address(right, addresses[1])
+        and str(addresses[0]).upper() != str(addresses[1]).upper()
+    )
+
+
 def truemotion_pair_supported(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
     """The primary has a dual editor and the partner passes the app name filter."""
     return (
@@ -851,6 +867,11 @@ def build_pair_entry_data(
         and not truemotion_pair_supported(left_data, right_data)
     ):
         raise invalid("truemotion_pair")
+    if (
+        BED_TYPE_AEROFLEX in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE))
+        and not aeroflex_pair_supported(left_data, right_data)
+    ):
+        raise invalid("aeroflex_pair")
     left_addr = left_data[CONF_ADDRESS]
     right_addr = right_data[CONF_ADDRESS]
     left_entry_id, left_unique_id = left_origin or (None, None)

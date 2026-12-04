@@ -42,6 +42,7 @@ from .beds.reverie.pairlink_local_setup import (
 from .beta_feedback import async_setup_beta_feedback, async_setup_upgrade_notice
 from .combine_suggestion import async_load_dismissal
 from .const import (
+    BED_TYPE_AEROFLEX,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_KEESON,
@@ -90,10 +91,13 @@ from .const import (
     IDLE_DISCONNECT_KEEP_CONNECTED,
     KEESON_VARIANT_SINO,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
+    PAIR_MODE_SEPARATE_ADDRESS,
     PAIR_MODE_SINGLE_ADDRESS,
     PAIR_SIDES,
     RETIRED_BED_TYPES,
     RUNTIME_BOND_KEYS,
+    SIDE_LEFT,
+    SIDE_RIGHT,
     VARIANT_AUTO,
     connection_gated_by_bond,
     requires_pairing,
@@ -121,6 +125,7 @@ from .pairing import (
     KEY_ABSORBED_ENTRY_ID,
     KEY_ORIGIN_DATA,
     KEY_ORIGIN_OPTIONS,
+    aeroflex_pair_supported,
     effective_child_data,
     get_child,
     inheritable_child_fields,
@@ -2103,6 +2108,21 @@ async def _async_setup_paired_entry(hass: HomeAssistant, entry: ConfigEntry) -> 
         if (app := standalone_only_app(data.get(CONF_BED_TYPE))) is not None:
             raise setup_stopped("paired_member_requires_standalone", app=app)
 
+    is_aeroflex_pair = any(
+        data.get(CONF_BED_TYPE) == BED_TYPE_AEROFLEX
+        for data in (entry.data, entry.options, *iter_children(entry.data))
+    )
+    if is_aeroflex_pair and (
+        entry.data.get(CONF_PAIR_MODE) != PAIR_MODE_SEPARATE_ADDRESS
+        or get_child(entry.data, SIDE_LEFT) is None
+        or get_child(entry.data, SIDE_RIGHT) is None
+        or not aeroflex_pair_supported(
+            effective_child_data(entry.data, SIDE_LEFT, entry.options),
+            effective_child_data(entry.data, SIDE_RIGHT, entry.options),
+        )
+    ):
+        raise setup_stopped("aeroflex_pair")
+
     # HA only clears pending flows matching the new entry's unique_id. A pair's
     # synthetic ID does not match its members' existing Bluetooth discovery cards.
     members = set(pair_member_addresses(entry.data))
@@ -2159,7 +2179,10 @@ async def _async_setup_paired_entry(hass: HomeAssistant, entry: ConfigEntry) -> 
     ) = await async_preflight_paired_pairlink_local_roles(hass, entry, children)
 
     try:
-        coordinator = PairedBedCoordinator(hass, entry, children)
+        coordinator = PairedBedCoordinator(
+            hass, entry, children,
+            connection_mode=PAIR_CONNECTION_MODE_SEQUENTIAL if is_aeroflex_pair else None,
+        )
         _async_ensure_paired_device_registry(hass, entry, coordinator)
     except BaseException:
         release_pairlink_local_reservations(hass, pairlink_local_roles, pairlink_transfers)
