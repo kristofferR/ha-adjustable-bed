@@ -41,6 +41,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [BedJet PowerLayer](beds/bedjet-powerlayer.md) | The BedJet PowerLayer adjustable frame | |
 | [SILVERmotion Android](beds/silvermotion.md) | SILVERmotion Android SimplicityFrame beds | |
 | [Casper Base](beds/casper-base.md) | The Casper Base app, sleep sensors and remote finder | |
+| [CHEERS Smart Bed](beds/cheers-smart-bed.md) | 芝华仕智能床 storage bed | |
 | [CheersSleep / EasyCtrl](beds/cheerssleep.md) | CheersSleep and EasyCtrl apps on the P1 carrier | |
 | [Solace and related apps](beds/ff_frame.md) | Solace remotes and apps, Sophie, Sealy FlexiRest, Woosa Sleep, BedSense, Adjustable bed 8.0, Motion Bed and ELECTROBED S3-4 | Shared |
 | [FurniMove / OKIN Smart Remote](beds/furnimove.md) | The FurniMove app, OKIN handset codes and the Dunlopillo app's offline controls | Shared |
@@ -106,6 +107,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Beyond Sleep](beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress | |
 | [Relax Motion](beds/relax-motion.md) | Relax Motion numeric models and app-page routes |
 | [CHEERS Smart Butler](beds/cheers-smart-butler.md) | Adjustable mattress and numbered motor receivers |
+| [Smart Zone Bed](beds/smart-zone-bed.md) | 2ZONE, iZONE and 6ZONE mattress pressure controls | Shared |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards |
 | [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex | Shared |
 
