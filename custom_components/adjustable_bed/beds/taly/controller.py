@@ -15,11 +15,13 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType
 
 from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_CLIMATE, memory_card
 from ...codec import taly as wire
 from ...command_scheduler import note_frame_skipped
 from ...controller_state import StateKey, sided
 from ...errors import BedGattAccessDeniedError, BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
+from ...labels import display_label
 from ...profiles import taly
 from ...state_keys import (
     LIGHT_LEVEL,
@@ -30,12 +32,14 @@ from ...state_keys import (
 )
 from ..base import BedController, require_controller
 from ..cancellation import settled
+from ..catalog_buttons import EXTRA_KEY
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
 )
 from .temperature import TemperatureAction
@@ -107,6 +111,11 @@ TEMPERATURE = StateKey[float | None]("taly_water_temperature")
 LEFT_TEMPERATURE = StateKey[float | None]("taly_left_water_temperature")
 RIGHT_TEMPERATURE = StateKey[float | None]("taly_right_water_temperature")
 TEMPERATURE_KEYS = {"": TEMPERATURE, "left": LEFT_TEMPERATURE, "right": RIGHT_TEMPERATURE}
+TEMPERATURE_POWER_KEYS = {
+    "": StateKey[bool | None]("taly_temperature_power"),
+    "left": StateKey[bool | None]("taly_left_temperature_power"),
+    "right": StateKey[bool | None]("taly_right_temperature_power"),
+}
 BED_LOCK = StateKey[bool | None]("taly_child_lock")
 AIR_PRESSURES = tuple(StateKey[float | None](f"taly_pressure_{i + 1}") for i in range(12))
 
@@ -305,6 +314,7 @@ class TalyController(TalyTransport):
         await self.send(link, wire.record(self.scope, Family.HUB, 2, 3, b"\0"), preparation=True)
 
     def _update_slots(self) -> None:
+        previous = self._slots
         self._slots = {
             (SLOT_KIND[slot.kind], SLOT_POSITIONS[slot.position]): Target(
                 SLOT_KIND[slot.kind], slot.scope, SLOT_POSITIONS[slot.position]
@@ -328,6 +338,10 @@ class TalyController(TalyTransport):
                 == 1
             )
         }
+        for side, key in TEMPERATURE_POWER_KEYS.items():
+            slot = (Family.TEMPERATURE, side)
+            if slot in previous and previous[slot] != self._slots.get(slot):
+                self.forward_controller_state_updates(key(None))
         if self._inventory_ready:
             self.forward_controller_state_updates(HUB_RECEIVER_COUNT(len(self._slots)))
 
@@ -450,7 +464,12 @@ class TalyController(TalyTransport):
                     )
                 measured = float(f"{data[15]}.{data[16]}")
                 reports["water_temperature"] = measured
-                self.forward_controller_state_updates(TEMPERATURE_KEYS[target.side](measured))
+                self.forward_controller_state_updates(
+                    TEMPERATURE_KEYS[target.side](measured),
+                    TEMPERATURE_POWER_KEYS[target.side](
+                        bool(state) if state in (0, 1, 2, 3) else None
+                    ),
+                )
 
     def _record_air_report(self, target: Target, reply: wire.Reply) -> None:
         data = reply.raw
@@ -788,6 +807,14 @@ class TalyController(TalyTransport):
         return self.supports_motor_control
 
     @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return self.supports_memory_programming
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset((1, 2)) if self.supports_memory_programming else frozenset()
+
+    @property
     def supports_single_address_pairing(self) -> bool:
         return False
 
@@ -816,6 +843,10 @@ class TalyController(TalyTransport):
         await self.bed_preset(memory_num + 1)
 
     async def program_memory(self, memory_num: int) -> None:
+        self._check_bed_frame()
+        raise invalid("button_confirmation_required")
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
         self._check_bed_frame()
         if memory_num not in (1, 2):
             raise invalid("taly_invalid_setting")
@@ -1187,14 +1218,12 @@ class TalyController(TalyTransport):
         self,
         alarm: AlarmRequest,
         *,
-        combined: bool = False,
-        side: str = "",
         check_admission: Callable[[], None] | None = None,
     ) -> None:
         if self.profile.family != Family.BED:
             # The app uses a broadcast alarm address, including from hub panels.
             raise invalid("taly_target_unavailable")
-        target = self.target(Family.BED, side)
+        target = self.target(Family.BED)
         days = wire.weekday_mask(alarm.weekdays)
         data = bytes(
             (
@@ -1210,17 +1239,13 @@ class TalyController(TalyTransport):
             )
         )
         async with self.transaction() as link:
-            light_settings = await self._light_settings_to_save(link, target) if combined else None
             await self.request(
                 link,
-                wire.bed_query(wire.BROADCAST, 0x40 if combined else 2, data, length=19),
+                wire.bed_query(wire.BROADCAST, 2, data, length=19),
                 (target.scope, wire.BROADCAST),
                 lambda reply: reply.is_kind(Family.SHORT, 0, 4) and len(reply.raw) >= 17,
                 on_admit=check_admission,
             )
-            if light_settings is not None:
-                await asyncio.sleep(0.1)
-                await self._save_light_memory(link, target, light_settings)
 
     @property
     def entry_id(self) -> str:
@@ -1329,15 +1354,18 @@ class TalyController(TalyTransport):
             save: bool = False,
         ) -> None:
             button_key = target.key(key)
-            label = f"{target.side.title()} {name.lower()}" if target.side else name
+            label = display_label(f"{target.side} {name}")
             buttons.append(
                 ControllerButtonSpec(
                     button_key,
                     label,
                     partial(_press, action),
+                    translation_key=EXTRA_KEY,
+                    translation_placeholders={"action": label},
                     hold=ControllerHoldSpec(button_key) if held else None,
                     combine_sides=False,
                     requires_confirmation=save,
+                    enforce_confirmation=save,
                 )
             )
 
@@ -1379,10 +1407,16 @@ class TalyController(TalyTransport):
                     partial(TalyController.save_comfort_memory, light=False, side=side),
                     save=True,
                 )
-            for index, label in enumerate(
-                ("Television", "Zero gravity", "Memory 1", "Memory 2", "Anti-snore")
+            for index, (key, label) in enumerate(
+                (
+                    ("television", "TV"),
+                    ("zero_gravity", "Zero gravity"),
+                    ("memory_1", "Memory 1"),
+                    ("memory_2", "Memory 2"),
+                    ("anti_snore", "Anti-snore"),
+                )
             ):
-                key = label.lower().replace(" ", "_").replace("-", "_")
+                preset_label = display_label(label, mid_sentence=True)
                 if side:
                     button(
                         target,
@@ -1394,7 +1428,7 @@ class TalyController(TalyTransport):
                     button(
                         target,
                         f"save_{key}",
-                        f"Save {label.lower()}",
+                        f"Save {preset_label}",
                         partial(
                             TalyController.bed_preset, index=index, operation="save", side=side
                         ),
@@ -1403,7 +1437,7 @@ class TalyController(TalyTransport):
                 button(
                     target,
                     f"restore_{key}",
-                    f"Restore {label.lower()}",
+                    f"Restore {preset_label}",
                     partial(TalyController.bed_preset, index=index, operation="restore", side=side),
                     save=True,
                 )
@@ -1440,22 +1474,45 @@ class TalyController(TalyTransport):
                             ),
                             held=True,
                         )
-        for target in self.routes(Family.TEMPERATURE):
-            operations = [("super_cool", "Super cool"), ("stop", "Stop heating or cooling")]
-            operations.insert(
-                0,
-                ("run", "Resume heating or cooling")
-                if self.profile.key == taly.MONO_V1
-                else ("start", "Start heating or cooling"),
-            )
-            for operation, label in operations:
-                button(
-                    target,
-                    f"temperature_{operation}",
-                    label,
-                    TemperatureAction(operation, side=target.side).execute,
+        if self.supports_memory_programming:
+            buttons.extend(
+                ControllerButtonSpec(
+                    f"program_memory_{slot}",
+                    f"Save memory {slot}",
+                    partial(_press, partial(TalyController.program_memory, memory_num=slot)),
+                    translation_key=f"program_memory_{slot}",
+                    confirmed_press_fn=partial(
+                        _press, partial(TalyController.program_memory_confirmed, memory_num=slot)
+                    ),
+                    card=memory_card(slot, save=True),
+                    combine_sides=False,
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
                 )
+                for slot in sorted(self.memory_slots_programmed_by_presets)
+            )
+        for target in self.routes(Family.TEMPERATURE):
+            button(
+                target,
+                "temperature_super_cool",
+                "Super cool",
+                TemperatureAction("super_cool", side=target.side).execute,
+            )
         return tuple(buttons)
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        return tuple(
+            ControllerSwitchSpec(
+                target.key("temperature_power"),
+                f"taly_{target.key('temperature_power')}",
+                partial(_set_temperature_power, side=target.side),
+                state_key=TEMPERATURE_POWER_KEYS[target.side],
+                icon="mdi:thermometer",
+                card=CARD_CLIMATE,
+            )
+            for target in self.routes(Family.TEMPERATURE)
+        )
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
@@ -1503,3 +1560,9 @@ type ButtonAction = Callable[[TalyController], Coroutine[object, object, None]]
 
 async def _press(action: ButtonAction, controller: BedController) -> None:
     await action(require_controller(controller, TalyController))
+
+
+async def _set_temperature_power(controller: BedController, on: bool, *, side: str) -> None:
+    taly_controller = require_controller(controller, TalyController)
+    operation = "run" if taly_controller.profile.key == taly.MONO_V1 else "start"
+    await TemperatureAction(operation if on else "stop", side=side).execute(taly_controller)

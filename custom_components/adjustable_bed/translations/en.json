@@ -7517,6 +7517,9 @@
       }
     },
     "switch": {
+      "taly_temperature_power": {"name": "Heating and cooling"},
+      "taly_left_temperature_power": {"name": "Left heating and cooling"},
+      "taly_right_temperature_power": {"name": "Right heating and cooling"},
       "luffabenzpro3_regular_sleep": {"name": "Regular sleep"},
       "vivasleep_sync_enabled": {
         "name": "Base synchronization"
@@ -10118,23 +10121,9 @@
         "timer": {
           "name": "Timer choice"
         },
-        "hour": {
-          "name": "Alarm hour"
-        },
-        "minute": {
-          "name": "Alarm minute"
-        },
-        "weekdays": {
-          "name": "Weekdays"
-        },
-        "mode": {
-          "name": "Wake action"
-        },
-        "massage": {
-          "name": "Massage"
-        },
-        "ring": {
-          "name": "Alarm sound"
+        "confirmed": {
+          "name": "Confirm save",
+          "description": "Confirm that you want to overwrite the saved settings."
         }
       }
     },
@@ -16830,6 +16819,75 @@
     }
   },
   "selector": {
+    "taly_comfort_operation": {
+      "options": {
+        "light_power": "Set light power",
+        "light_level": "Set light level",
+        "light_timer": "Set light timer",
+        "massage_power": "Set massage power",
+        "massage_timer": "Set massage timer",
+        "massage_back_up": "Increase back massage",
+        "massage_back_down": "Decrease back massage",
+        "massage_legs_up": "Increase leg massage",
+        "massage_legs_down": "Decrease leg massage",
+        "massage_frequency_up": "Increase massage frequency",
+        "massage_frequency_down": "Decrease massage frequency",
+        "save_light": "Save light settings",
+        "save_massage": "Save massage settings"
+      }
+    },
+    "taly_airbag_operation": {
+      "options": {
+        "refresh": "Refresh settings",
+        "pumps": "Set pump count",
+        "read_massage": "Read massage settings",
+        "massage": "Set massage",
+        "pressure": "Set chamber pressure",
+        "target_pressure": "Set target pressure",
+        "save_pressures": "Save autofit pressures",
+        "reset": "Reset autofit",
+        "interval": "Set autofit interval",
+        "tolerance": "Set autofit tolerance",
+        "timer": "Set autofit timer",
+        "autofit_now": "Run autofit",
+        "read_sequence": "Read sequence",
+        "save_sequence": "Save sequence",
+        "run_sequence": "Run sequence"
+      }
+    },
+    "taly_temperature_operation": {
+      "options": {
+        "refresh": "Refresh settings",
+        "save_schedule": "Save schedule",
+        "save_alarm": "Save temperature alarm",
+        "run": "Resume heating or cooling",
+        "super_cool": "Super cool",
+        "start": "Start heating or cooling",
+        "stop": "Stop heating or cooling",
+        "subordinate": "Set subordinate power"
+      }
+    },
+    "taly_temperature_mode": {
+      "options": {
+        "heat": "Heat",
+        "cool": "Cool"
+      }
+    },
+    "taly_timer_choice": {
+      "options": {
+        "0": "Off",
+        "1": "10 minutes",
+        "2": "8 hours (light) / 20 minutes (massage)",
+        "3": "10 hours (light) / 30 minutes (massage)"
+      }
+    },
+    "taly_temperature_duration": {
+      "options": {
+        "0": "8 hours",
+        "1": "10 hours",
+        "2": "12 hours"
+      }
+    },
     "verify_action": {
       "options": {
         "finish": "Finish setup anyway",

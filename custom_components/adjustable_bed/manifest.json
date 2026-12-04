@@ -701,11 +701,11 @@
       "local_name": "C0RM*"
     },
     {
-      "local_name": "C1-1-**",
+      "local_name": "C1-1-*",
       "connectable": true
     },
     {
-      "local_name": "C1-2-**",
+      "local_name": "C1-2-*",
       "connectable": true
     },
     {
@@ -3415,19 +3415,19 @@
       "local_name": "THRM*"
     },
     {
-      "local_name": "TL-[aA]-**",
+      "local_name": "TL-[aA]-*",
       "connectable": true
     },
     {
-      "local_name": "TL-[bB]-**",
+      "local_name": "TL-[bB]-*",
       "connectable": true
     },
     {
-      "local_name": "TL-[qQ]-**",
+      "local_name": "TL-[qQ]-*",
       "connectable": true
     },
     {
-      "local_name": "TL-[wW]-**",
+      "local_name": "TL-[wW]-*",
       "connectable": true
     },
     {
@@ -3452,19 +3452,19 @@
       "local_name": "TZRM*"
     },
     {
-      "local_name": "Tl-[aA]-**",
+      "local_name": "Tl-[aA]-*",
       "connectable": true
     },
     {
-      "local_name": "Tl-[bB]-**",
+      "local_name": "Tl-[bB]-*",
       "connectable": true
     },
     {
-      "local_name": "Tl-[qQ]-**",
+      "local_name": "Tl-[qQ]-*",
       "connectable": true
     },
     {
-      "local_name": "Tl-[wW]-**",
+      "local_name": "Tl-[wW]-*",
       "connectable": true
     },
     {
@@ -4231,11 +4231,11 @@
       "connectable": true
     },
     {
-      "local_name": "c1-1-**",
+      "local_name": "c1-1-*",
       "connectable": true
     },
     {
-      "local_name": "c1-2-**",
+      "local_name": "c1-2-*",
       "connectable": true
     },
     {
@@ -4493,19 +4493,19 @@
       "local_name": "star*"
     },
     {
-      "local_name": "tL-[aA]-**",
+      "local_name": "tL-[aA]-*",
       "connectable": true
     },
     {
-      "local_name": "tL-[bB]-**",
+      "local_name": "tL-[bB]-*",
       "connectable": true
     },
     {
-      "local_name": "tL-[qQ]-**",
+      "local_name": "tL-[qQ]-*",
       "connectable": true
     },
     {
-      "local_name": "tL-[wW]-**",
+      "local_name": "tL-[wW]-*",
       "connectable": true
     },
     {
@@ -4515,19 +4515,19 @@
       "local_name": "tWr[mM]*"
     },
     {
-      "local_name": "tl-[aA]-**",
+      "local_name": "tl-[aA]-*",
       "connectable": true
     },
     {
-      "local_name": "tl-[bB]-**",
+      "local_name": "tl-[bB]-*",
       "connectable": true
     },
     {
-      "local_name": "tl-[qQ]-**",
+      "local_name": "tl-[qQ]-*",
       "connectable": true
     },
     {
-      "local_name": "tl-[wW]-**",
+      "local_name": "tl-[wW]-*",
       "connectable": true
     },
     {

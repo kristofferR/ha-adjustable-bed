@@ -7821,6 +7821,9 @@
  "switch:synchronization": {
   "card_section": "utility"
  },
+ "switch:taly_temperature_power": {
+  "card_section": "climate"
+ },
  "switch:thrivesleep_anti_snore": {
   "card_section": "utility"
  },

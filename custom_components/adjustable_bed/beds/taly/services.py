@@ -10,10 +10,8 @@ from typing import TYPE_CHECKING, Protocol
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType
 
-from ...alarm import AlarmRequest
 from ...codec import taly as wire
 from ...const import DOMAIN
 from ...errors import invalid
@@ -40,12 +38,7 @@ class BedAction:
     enabled: bool = True
     light_level: int = 0
     timer: int = 0
-    hour: int = 0
-    minute: int = 0
-    weekdays: tuple[int, ...] = ()
-    mode: str = "none"
-    massage: bool = False
-    ring: bool = False
+    confirmed: bool = False
 
     @property
     def requires_massage(self) -> bool:
@@ -53,8 +46,6 @@ class BedAction:
 
     def validate(self, controller: TalyController) -> None:
         controller.target(wire.Family.BED, self.side)
-        if self.operation == "save_all" and self.side:
-            raise invalid("taly_target_unavailable")
 
     async def execute(self, controller: TalyController) -> None:
         self.validate(controller)
@@ -73,18 +64,6 @@ class BedAction:
                 await controller.save_comfort_memory(
                     light=self.operation == "save_light", side=self.side
                 )
-            case "save_all":
-                alarm = AlarmRequest(
-                    enabled=self.enabled,
-                    hour=self.hour,
-                    minute=self.minute,
-                    weekdays=self.weekdays,
-                    wake_action=self.mode,
-                    massage=self.massage,
-                    sound="alarm" if self.ring else "none",
-                    reference_time=dt_util.now(),
-                )
-                await controller.bed_alarm(alarm, combined=True)
             case _:
                 opcode = {
                     "massage_back_up": 0x10,
@@ -160,13 +139,18 @@ def register_services(hass: HomeAssistant) -> None:
                 "tolerance": ("upper", "lower"),
                 "timer": ("hour", "minute", "end_hour", "end_minute"),
                 "save_schedule": ("hour", "minute"),
-                "save_all": ("hour", "minute"),
             }.get(operation, ())
             if operation == "save_alarm" and data.get("enabled", True):
                 required = ("hour", "minute")
             if any(field not in data for field in required):
                 raise invalid("taly_invalid_setting")
             action = create(**data)
+            if (
+                isinstance(action, BedAction)
+                and action.operation in ("save_light", "save_massage")
+                and not action.confirmed
+            ):
+                raise invalid("button_confirmation_required")
             requires_massage = isinstance(action, BedAction) and action.requires_massage
             response: JsonObjectType = {}
 
@@ -254,16 +238,12 @@ def register_services(hass: HomeAssistant) -> None:
                     "massage_frequency_down",
                     "save_light",
                     "save_massage",
-                    "save_all",
                 )
             ),
             vol.Optional("light_level"): _number(0, 10),
             vol.Optional("timer"): _number(0, 3),
-            vol.Optional("mode"): vol.In(("none", "zero_g", "memory_1")),
-            vol.Optional("massage"): bool,
-            vol.Optional("ring"): bool,
-            vol.Optional("weekdays"): vol.All([day], vol.Length(max=7), vol.Coerce(tuple)),
-            **enable_fields,
+            vol.Optional("enabled"): bool,
+            vol.Optional("confirmed"): bool,
         },
     )
     action_step = vol.Schema(
@@ -284,6 +264,10 @@ def register_services(hass: HomeAssistant) -> None:
             for row in rows
         )
 
+    pressure = _number(0, 50, float)
+    pressure_row = vol.All(
+        vol.Schema({vol.Required("pressure"): pressure}), lambda row: row["pressure"]
+    )
     register(
         "taly_airbag",
         wire.Family.AIRBAG,
@@ -309,9 +293,9 @@ def register_services(hass: HomeAssistant) -> None:
                 )
             ),
             vol.Optional("chamber"): _number(1, 12),
-            vol.Optional("pressure"): _number(0, 50, float),
+            vol.Optional("pressure"): pressure,
             vol.Optional("pressures"): vol.All(
-                [_number(0, 50, float)], vol.Length(max=12), vol.Coerce(tuple)
+                [vol.Any(pressure, pressure_row)], vol.Length(max=12), vol.Coerce(tuple)
             ),
             vol.Optional("mode"): _number(0, 255),
             vol.Optional("strength"): _number(0, 50, float),

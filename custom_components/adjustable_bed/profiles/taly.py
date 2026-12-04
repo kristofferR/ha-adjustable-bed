@@ -1,4 +1,4 @@
-"""Ordinary A75 profiles from TALY SLEEP 0.2.84 (2084)."""
+"""Ordinary Taly profiles from TALY SLEEP 0.2.84 (2084)."""
 
 from __future__ import annotations
 

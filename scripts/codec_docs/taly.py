@@ -1,4 +1,4 @@
-"""Generate the Taly Sleep A75 profile, transport and frame examples."""
+"""Generate the Taly Sleep profile, transport and frame examples."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def commands() -> str:
                     ("STOP", codec.bed_move(SCOPE, 0)),
                     ("Flat", codec.bed_move(SCOPE, 8)),
                     ("Cradle", codec.bed_move(SCOPE, 0x6A)),
-                    ("Recall saved television preset", codec.bed_move(SCOPE, 5, 0x51)),
+                    ("Recall saved TV preset", codec.bed_move(SCOPE, 5, 0x51)),
                     ("Save first memory", codec.bed_move(SCOPE, 0x0A, 0xA0)),
                     ("Query frame features", codec.bed_query(SCOPE, 0x2A)),
                     ("Query light memory", codec.bed_query(SCOPE, 0x1C, b"\x02")),

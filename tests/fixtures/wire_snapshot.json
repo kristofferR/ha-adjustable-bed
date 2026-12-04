@@ -120316,7 +120316,9 @@
 "button:restore_memory_1": {"status":"ok","writes":[[0,"0000ffe3",false,"a1234567050000af0a904e",1,0]]},
 "button:restore_memory_2": {"status":"ok","writes":[[0,"0000ffe3",false,"a1234567050000bf0b5c4e",1,0]]},
 "button:save_anti_snore": {"status":"ok","writes":[[0,"0000ffe3",false,"a1234567050000ff0f6c4d",1,0],[7,"0000ffe3",false,"a1234567050000f00f69bd",1,0]]},
-"button:restore_anti_snore": {"status":"ok","writes":[[0,"0000ffe3",false,"a1234567050000ff0f6c4d",1,0]]}
+"button:restore_anti_snore": {"status":"ok","writes":[[0,"0000ffe3",false,"a1234567050000ff0f6c4d",1,0]]},
+"button:program_memory_1": {"status":"ok","writes":[[0,"0000ffe3",false,"a1234567050000a00a95be",1,0]]},
+"button:program_memory_2": {"status":"ok","writes":[[0,"0000ffe3",false,"a1234567050000b00b59be",1,0]]}
 }},
 "taly:airbag-a12": {
 "info": {"bed_type": "taly", "controller": "TalyController", "module": "taly.controller", "pulse": [10, 100]},
@@ -120430,9 +120432,9 @@
 "button:left_leg_massage": {"status":"ok","writes":[[0,"0000ffe3",false,"a1234569ff0b011500e9f7",1,0]]},
 "button:left_sleep_mode": {"status":"ok","writes":[[0,"0000ffe3",false,"a1234569ff0b010900e137",1,0]]},
 "button:left_stop_air_massage": {"status":"ok","writes":[[0,"0000ffe3",false,"a1234569ff0b010600e4c7",1,0]]},
-"button:right_temperature_start": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe14001300000100000000000000eb92",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]},
 "button:right_temperature_super_cool": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe1400110000000000000000000021e6",1,0],[107,"0000ffe3",false,"fffffffffe10000500010a010000f72c",1,0]]},
-"button:right_temperature_stop": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe140013000000000000000000002a5e",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]}
+"switch:right_temperature_power=on": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe14001300000100000000000000eb92",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]},
+"switch:right_temperature_power=off": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe140013000000000000000000002a5e",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]}
 }},
 "taly:mono-v1": {
 "info": {"bed_type": "taly", "controller": "TalyController", "module": "taly.controller", "pulse": [10, 100]},
@@ -120442,9 +120444,9 @@
 "taly:cool": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe10000500000a010000caec",1,0]]},
 "taly:refresh": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0],[7,"0000ffe3",false,"fffffffffe10000a00000000000067f4",1,0]]},
 "sync_clock": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe14000700002601020304050500aedf",1,0]]},
-"button:temperature_run": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe10000a00000000000067f4",1,0],[7,"0000ffe3",false,"fffffffffe10000500000a010000caec",1,0]]},
 "button:temperature_super_cool": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe10000a00000000000067f4",1,0],[7,"0000ffe3",false,"fffffffffe10000500010a010000f72c",1,0]]},
-"button:temperature_stop": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe100006000000010000fa34",1,0]]}
+"switch:temperature_power=on": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe10000a00000000000067f4",1,0],[7,"0000ffe3",false,"fffffffffe10000500000a010000caec",1,0]]},
+"switch:temperature_power=off": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe100006000000010000fa34",1,0]]}
 }},
 "taly:mono-v2": {
 "info": {"bed_type": "taly", "controller": "TalyController", "module": "taly.controller", "pulse": [10, 100]},
@@ -120455,9 +120457,9 @@
 "taly:super_cool": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe1400110000000000000000000021e6",1,0],[107,"0000ffe3",false,"fffffffffe10000500010a010000f72c",1,0]]},
 "taly:refresh": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0],[7,"0000ffe3",false,"fffffffffe1400110000000000000000000021e6",1,0]]},
 "sync_clock": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe14000700002601020304050500aedf",1,0]]},
-"button:temperature_start": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe14001300000100000000000000eb92",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]},
 "button:temperature_super_cool": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe1400110000000000000000000021e6",1,0],[107,"0000ffe3",false,"fffffffffe10000500010a010000f72c",1,0]]},
-"button:temperature_stop": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe140013000000000000000000002a5e",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]}
+"switch:temperature_power=on": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe14001300000100000000000000eb92",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]},
+"switch:temperature_power=off": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe140013000000000000000000002a5e",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]}
 }},
 "taly:sealy-trial": {
 "info": {"bed_type": "taly", "controller": "TalyController", "module": "taly.controller", "pulse": [10, 100]},
@@ -120527,9 +120529,9 @@
 "taly:super_cool": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe1400110000000000000000000021e6",1,0],[107,"0000ffe3",false,"fffffffffe10000500010a010000f72c",1,0]]},
 "taly:refresh": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0],[7,"0000ffe3",false,"fffffffffe100010000000000000dc35",1,0],[14,"0000ffe3",false,"fffffffffe1400110000000000000000000021e6",1,0]]},
 "sync_clock": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe14000700002601020304050500aedf",1,0]]},
-"button:temperature_start": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe14001300001100000000000000ea9e",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]},
 "button:temperature_super_cool": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe1400110000000000000000000021e6",1,0],[107,"0000ffe3",false,"fffffffffe10000500010a010000f72c",1,0]]},
-"button:temperature_stop": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe140013000000000000000000002a5e",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]}
+"switch:temperature_power=on": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe14001300001100000000000000ea9e",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]},
+"switch:temperature_power=off": {"status":"ok","writes":[[0,"0000ffe3",false,"fffffffffe140013000000000000000000002a5e",1,0],[107,"0000ffe3",false,"fffffffffe100000000000000000cdf4",1,0]]}
 }},
 "tempur_au": {
 "info": {"bed_type": "tempur_au", "controller": "TempurAUController", "module": "tempur_au", "pulse": [10, 100]},

@@ -1,4 +1,4 @@
-"""Taly Sleep A75 addressed records with CRC-16/MODBUS or fixed-width ADD16."""
+"""Taly Sleep addressed records with CRC-16/MODBUS or fixed-width ADD16."""
 
 from __future__ import annotations
 

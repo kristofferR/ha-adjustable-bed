@@ -1,4 +1,4 @@
-"""A75 fixtures and Home Assistant's public Taly command paths."""
+"""Taly fixtures and Home Assistant's public Taly command paths."""
 
 from __future__ import annotations
 
@@ -36,6 +36,7 @@ from custom_components.adjustable_bed.state_keys import (
     MASSAGE_TIMER_MINUTES,
     UNDER_BED_LIGHTS_ON,
 )
+from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -336,10 +337,18 @@ async def test_home_assistant_entrypoints(
                 blocking=True,
             )
             assert frames(client)[-1] == wire.bed_move(SCOPE, 0x0A, 0xA1)
+            with raises_key("button_confirmation_required"):
+                await hass.services.async_call(
+                    DOMAIN,
+                    "save_preset",
+                    {"device_id": device.id, "preset": 1},
+                    blocking=True,
+                )
+            assert frames(client)[-1] == wire.bed_move(SCOPE, 0x0A, 0xA1)
             await hass.services.async_call(
                 DOMAIN,
                 "save_preset",
-                {"device_id": device.id, "preset": 1},
+                {"device_id": device.id, "preset": 1, "confirmed": True},
                 blocking=True,
             )
             assert frames(client)[-2:] == [wire.bed_move(SCOPE, 0x0A, 0xAF), TX["memory1-save"]]
@@ -793,7 +802,11 @@ async def test_save_massage_preflights_every_target(
             await hass.services.async_call(
                 DOMAIN,
                 "taly_bed_comfort",
-                {"device_id": [first_device.id, second_id], "operation": "save_massage"},
+                {
+                    "device_id": [first_device.id, second_id],
+                    "operation": "save_massage",
+                    "confirmed": True,
+                },
                 blocking=True,
             )
         assert not frames(first)
@@ -832,12 +845,15 @@ async def test_massage_action_reconnects_and_reads_delayed_capability(
             "button", DOMAIN, f"{ADDRESS}_save_massage_memory"
         )
         assert button is not None
+        with raises_key("button_confirmation_required"):
+            await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+        assert not frames(client)
         with virtual_clock():
             await hass.services.async_call(
                 DOMAIN, "press_confirmed", {"entity_id": button, "confirmed": True}, blocking=True
             )
     elif operation == "save_massage":
-        await call("taly_bed_comfort", "save_massage")
+        await call("taly_bed_comfort", "save_massage", confirmed=True)
     else:
         await call("taly_bed_comfort", "massage_power", enabled=True)
     mock_establish_connection.assert_awaited_once()
@@ -1236,7 +1252,7 @@ async def test_stop_cancels_massage_save_preflight_without_bed_changed(hass, tal
         result = await hass.services.async_call(
             DOMAIN,
             "taly_bed_comfort",
-            {"device_id": device.id, "operation": "save_massage"},
+            {"device_id": device.id, "operation": "save_massage", "confirmed": True},
             blocking=True,
             return_response=True,
         )
@@ -1261,7 +1277,7 @@ async def test_save_massage_reports_link_loss_while_waiting_for_reply(hass, taly
 
     client.write_gatt_char.side_effect = disconnect
     with pytest.raises(BedNotConnectedError):
-        await call("taly_bed_comfort", "save_massage")
+        await call("taly_bed_comfort", "save_massage", confirmed=True)
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
@@ -1314,7 +1330,7 @@ async def test_massage_timer_entity_survives_delayed_features_on_reconnect(hass,
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
-@pytest.mark.parametrize("operation", ["save_all", "save_light", "save_massage"])
+@pytest.mark.parametrize("operation", ["save_light", "save_massage"])
 async def test_comfort_save_uses_memory_values_and_stock_ack(taly_action_device, operation):
     client, scope, call = taly_action_device
     light_reply = bytes.fromhex("01001C14020007020000000000000000")
@@ -1327,28 +1343,22 @@ async def test_comfort_save_uses_memory_values_and_stock_ack(taly_action_device,
                 emit(client, scope + bytes.fromhex("01001C14030007020000000000000000"))
             case b"\x01\x00\x1c\x14\x01":
                 emit(client, scope + bytes.fromhex("01001C1401"))
-        if data[4:8] == b"\x01\x00\x40\x13":
-            emit(client, scope + bytes.fromhex("010004130F0715008200010000000000"))
-
     client.write_gatt_char.side_effect = reply
-    settings = {"hour": 7, "minute": 15, "weekdays": [0, 0, 6]} if operation == "save_all" else {}
-    result = await call("taly_bed_comfort", operation, **settings)
+    with raises_key("button_confirmation_required"):
+        await call("taly_bed_comfort", operation)
+    assert not frames(client)
+    result = await call("taly_bed_comfort", operation, confirmed=True)
     writes = frames(client)
     if operation == "save_massage":
         assert [data[4:9] for data in writes] == [bytes.fromhex("01001C1401")]
         return
     assert result["light_memory"] == [7, 2]
-    expected = [bytes.fromhex("01001C1402")]
-    if operation == "save_all":
-        expected.append(bytes.fromhex("0100401301"))
-        assert writes[1][12] == 0x82
-    expected.append(bytes.fromhex("01001C1403"))
-    assert [data[4:9] for data in writes] == expected
+    assert [data[4:9] for data in writes] == [bytes.fromhex("01001C1402"), bytes.fromhex("01001C1403")]
     assert writes[-1][10:12] == bytes((7, 2))
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-A-3-A1312345"], indirect=True)
-@pytest.mark.parametrize("operation", ["timer", "save_pressures"])
+@pytest.mark.parametrize("operation", ["timer", "save_pressures", "save_pressure_rows"])
 async def test_airbag_action_accepts_json_lists(taly_action_device, operation):
     client, scope, call = taly_action_device
 
@@ -1367,12 +1377,48 @@ async def test_airbag_action_accepts_json_lists(taly_action_device, operation):
             minute=45,
             end_hour=6,
             end_minute=0,
-            weekdays=[0, 0, 6],
+            weekdays=["0", "0", "6"],
         )
         assert frames(client)[0][4:16] == bytes.fromhex("FF1403100001234506008201")
     else:
-        await call("taly_airbag", operation, pressures=[1, 2, 3])
+        pressures = [1, 2, 3] if operation == "save_pressures" else [
+            {"pressure": 1}, {"pressure": 2}, {"pressure": 3}
+        ]
+        await call("taly_airbag", "save_pressures", pressures=pressures)
         assert frames(client) == [wire.airbag_pressures(scope, (1, 2, 3))]
+
+
+@pytest.mark.parametrize("taly_action_device", ["C1-1-B0112345"], indirect=True)
+async def test_temperature_switch_uses_stock_start_stop_and_live_feedback(hass, taly_action_device):
+    client, scope, _ = taly_action_device
+    power = er.async_get(hass).async_get_entity_id(
+        "switch", DOMAIN, f"{ADDRESS}_controller_switch_temperature_power"
+    )
+    assert power is not None
+    running = False
+
+    async def write(_uuid, data, **_kwargs):
+        nonlocal running
+        if data[7] == 0x13:
+            running = bool(data[10] & 1)
+        if data[7] == 0:
+            report = bytearray(scope + RX["temp-info-reply"][4:])
+            report[9] = 2 if running else 0
+            emit(client, report)
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        for enabled in (True, False):
+            await hass.services.async_call(
+                "switch", "turn_on" if enabled else "turn_off", {"entity_id": power}, blocking=True
+            )
+            assert hass.states.get(power).state == ("on" if enabled else "off")
+    assert frames(client) == [
+        wire.temperature(0x13, b"\0\0\1", length=20),
+        wire.temperature(0),
+        wire.temperature(0x13, b"\0\0\0", length=20),
+        wire.temperature(0),
+    ]
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-W-B0112345"], indirect=True)
@@ -1499,7 +1545,7 @@ async def test_temperature_refresh_requires_current_alarm_info(taly_action_devic
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-B-A1234567"], indirect=True)
-async def test_light_readback_rejects_other_scope_before_combined_save(taly_action_device):
+async def test_light_save_rejects_readback_from_another_receiver(taly_action_device):
     client, scope, call = taly_action_device
 
     async def reply(_uuid, data, **_kwargs):
@@ -1508,7 +1554,7 @@ async def test_light_readback_rejects_other_scope_before_combined_save(taly_acti
 
     client.write_gatt_char.side_effect = reply
     with pytest.raises(TimeoutError):
-        await call("taly_bed_comfort", "save_all", hour=7, minute=15, weekdays=[])
+        await call("taly_bed_comfort", "save_light", confirmed=True)
     assert frames(client) == [wire.bed_query(scope, 0x1C, b"\x02")] * 3
 
 
@@ -1524,7 +1570,7 @@ async def test_light_save_preserves_reported_zero_and_reads_missing_timer(taly_a
             emit(client, scope + bytes.fromhex("01001C14030000020000000000000000"))
 
     client.write_gatt_char.side_effect = reply
-    result = await call("taly_bed_comfort", "save_light")
+    result = await call("taly_bed_comfort", "save_light", confirmed=True)
     assert frames(client)[1][10:12] == bytes((0, 2))
     assert result["light_memory"] == [0, 2]
 
@@ -1556,7 +1602,7 @@ async def test_light_power_survives_memory_reply_and_preserves_newer_report(
     power = await call("taly_bed_comfort", "light_power", enabled=enabled)
     assert power["light_on"] is expected
     assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is expected
-    saved = await call("taly_bed_comfort", "save_light")
+    saved = await call("taly_bed_comfort", "save_light", confirmed=True)
     assert saved["light_memory"] == [7, 2]
     assert saved["light_on"] is expected
     assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is expected
@@ -1581,7 +1627,7 @@ async def test_light_save_uses_accepted_level_and_prefers_current_report(
 
     client.write_gatt_char.side_effect = reply
     await call("taly_bed_comfort", "light_level", light_level=level)
-    result = await call("taly_bed_comfort", "save_light")
+    result = await call("taly_bed_comfort", "save_light", confirmed=True)
     applied = level if report is None else report
     assert frames(client) == [
         wire.bed_move(scope, 0x23, wire.bcd(level)),

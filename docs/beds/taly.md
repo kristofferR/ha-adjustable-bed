@@ -1,4 +1,4 @@
-# Taly Sleep A75
+# Taly Sleep
 
 **Status:** Not yet tested on hardware.
 
@@ -22,7 +22,7 @@ Taly Sleep to select the receiver.
 |---|---|
 | Motor control | Back and legs, with addressed release and STOP |
 | Position feedback | Unavailable |
-| Presets | Flat, cradle, television, zero gravity, anti-snore and two memories |
+| Presets | Flat, cradle, TV, zero gravity, anti-snore and two memories |
 | Bed comfort | Light power, brightness, timer, memory, and alarm. Massage controls appear when the frame reports massage support. |
 | Trimix airbag | Profile-specific massage programs, pump count and autofit |
 | Sealy Trial A12 | Autofit, massage settings, chamber pressure, inflate and deflate, and a saved action sequence |
@@ -101,7 +101,7 @@ write mode.
 | STOP | `A1 23 45 67 05 00 00 00 00 6D B9` |
 | Flat | `A1 23 45 67 05 00 00 00 08 6C 7F` |
 | Cradle | `A1 23 45 67 05 00 00 00 6A ED 96` |
-| Recall saved television preset | `A1 23 45 67 05 00 00 51 05 90 2A` |
+| Recall saved TV preset | `A1 23 45 67 05 00 00 51 05 90 2A` |
 | Save first memory | `A1 23 45 67 05 00 00 A0 0A 95 BE` |
 | Query frame features | `A1 23 45 67 01 00 2A 14 00 00 00 00 00 00 00 00 00 00 AF 01` |
 | Query light memory | `A1 23 45 67 01 00 1C 14 02 00 00 00 00 00 00 00 00 00 A3 01` |
@@ -175,13 +175,17 @@ temperature slot.
   `adjustable_bed.set_alarm` to schedule no movement, zero gravity or memory 1.
   `adjustable_bed.taly_bed_comfort` covers the light and massage settings
   and accepts `slot: left` or `slot: right` for hub accessories.
+  Saving or restoring a preset from a button requires confirmation.
 - `adjustable_bed.taly_airbag` configures pump count, massage and autofit.
   Chamber numbers start at 1 in Home Assistant. For an A3, chambers 1–3
   correspond to the app's displayed chambers 4–6. Autofit Save takes pressures
-  in chamber order for the selected device. Sealy Trial adds direct pressure
+  in chamber order for the selected device. In YAML, `pressures` can be a list
+  of numbers or a list of rows with a `pressure` value. Sealy Trial adds direct pressure
   up to 50 kPa and a sequence of up to 12 steps. Each step specifies
   `chamber`, `inflate` and `deflate` in seconds.
-- `adjustable_bed.taly_temperature` supports `run` and `save_alarm` on v1.
+- The **Heating and cooling** switch resumes the last setting on v1 and
+  starts the stored schedule on v2. The **Super cool** button starts a cooling boost.
+  `adjustable_bed.taly_temperature` supports `run` and `save_alarm` on v1.
   Use `start`, `stop` and `save_schedule` on v2. Heating settings are
   28–45 °C and cooling settings are 10–22 °C. Duration indices 0, 1 and 2
   mean 8, 10 and 12 hours. The stereo subordinate uses gears 1–3.
@@ -193,7 +197,7 @@ temperature slot.
 | Action | Operation and fields |
 |---|---|
 | `taly_bed_comfort` | `light_power` or `massage_power` with `enabled`. `light_level` with `light_level` (0–10). `light_timer` or `massage_timer` with `timer` (0 off, 1–3 app timer choices). |
-| `taly_bed_comfort` | `save_light`, `save_massage`, or `save_all`. Combined Save also takes `enabled`, `hour`, `minute`, `weekdays`, `mode`, `massage`, and `ring`. |
+| `taly_bed_comfort` | `save_light` or `save_massage` with `confirmed: true`. |
 | `taly_airbag` | `refresh`, `pumps` with `pumps`, `read_massage` with `mode`, or `massage` with `mode`, `strength` and `duration`. |
 | `taly_airbag` | `pressure` with `chamber` and `pressure`, `save_pressures` with `pressures`, or `timer` with `enabled`, `hour`, `minute`, `end_hour`, `end_minute` and `weekdays`. |
 | `taly_airbag` | Sealy Trial adds `target_pressure`, `reset`, `interval` (seconds), `tolerance` with `upper` and `lower`, `autofit_now`, `read_sequence`, `save_sequence` with `steps` and `run_sequence`. |
@@ -203,8 +207,7 @@ temperature slot.
 Light memory saves use the current strength and timer for the selected frame.
 Home Assistant also remembers a successful strength change on the active
 connection, where a new device report can update it. When either value is
-unknown, Home Assistant reads the stored settings before saving. Combined Save
-checks those settings before changing the alarm.
+unknown, Home Assistant reads the stored settings before saving.
 A massage memory save confirms the write and does not report the saved levels.
 
 Temperature refresh waits for the alarm settings report. Separate status
