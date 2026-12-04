@@ -323,7 +323,8 @@ For the name-selected mattress use [Adjustable mattress](cheers-smart-butler.md)
 
 P1 offers back and legs, optional lumbar, or one combined movement control.
 Presets, memory, massage and the light appear on the models that expose them
-in the app. P1 models 33 and 45 have a Stop massage button for both zones.
+in the app. Each supported zone offers Off and three massage modes. P1 models
+33 and 45 have a Stop massage button for both zones.
 P2 model 500 has one memory recall. Models 623 and 725 add a second
 recall and the zero-gravity and anti-snore presets. Model 725 adds lumbar.
 P2 memory programming needs receiver confirmation of how the shared save

@@ -9,6 +9,7 @@ from typing import Final, Literal
 from ..beds.relax_motion.catalog import CHEERS, Model
 from ..codec.relax_motion import SERVICE as MOTOR_SERVICE
 from ..execution import LATCHED_HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
+from .cheers_receivers import MATTRESS_EXACT_NAME, MATTRESS_NAME_PREFIXES
 from .relax_motion import axes
 
 MOTOR_WRITE: Final = "6e403588-b5a3-f393-e0a9-e50e24dcca9e"
@@ -19,7 +20,7 @@ MATTRESS_NOTIFY: Final = "0000fff1-0000-1000-8000-00805f9b34fb"
 CCCD: Final = "00002902-0000-1000-8000-00805f9b34fb"
 
 MATTRESS: Final = "mattress"
-MATTRESS_NAMES: Final = ("MW-ZNC", "E104-B", "MANWAH", "012")
+MATTRESS_NAME_PATTERNS: Final = (*MATTRESS_NAME_PREFIXES, "MANWAH")
 _SOFA_NAME = re.compile(r"MANWAH(?:_PMD.*|_(?:B|A[123])(?:_[0-9A-F]{4})?)")
 _MANAGED_NAME = re.compile(r"MANWAH_(?:[A-Z0-9]+|[^_]+_[0-9A-F]{4})")
 _ADDRESS = re.compile(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
@@ -120,5 +121,5 @@ def mattress_name(name: object) -> bool:
     return (
         not sofa_name(name)
         and _MANAGED_NAME.fullmatch(name) is None
-        and (name == "012" or name.startswith(("MW-ZNC", "E104-B", "MANWAH")))
+        and (name == MATTRESS_EXACT_NAME or name.startswith(MATTRESS_NAME_PATTERNS))
     )

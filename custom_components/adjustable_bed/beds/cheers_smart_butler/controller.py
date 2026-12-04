@@ -15,10 +15,11 @@ from ...command_scheduler import (
     note_frame_skipped,
 )
 from ...const import CONF_PRODUCT_TYPE
+from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles import cheers_smart_butler as app
-from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON, massage_intensity
+from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON
 from ..base import BedController
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
@@ -26,7 +27,7 @@ from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
-    ControllerNumberSpec,
+    ControllerSelectSpec,
     MotorControlSpec,
 )
 from .transport import Link, qualify_receiver
@@ -42,6 +43,11 @@ if TYPE_CHECKING:
 
 _WRITE_TIMEOUT_S: Final = 3.0
 _LIGHT_TIMERS: Final = {f"{seconds} s": seconds for seconds in range(10, 6001, 10)}
+_MASSAGE_MODES: Final = ("off", "1", "2", "3")
+_MASSAGE_MODE_KEYS: Final = {
+    "head": StateKey[str | None]("cheers_smart_butler_head_massage_mode"),
+    "foot": StateKey[str | None]("cheers_smart_butler_foot_massage_mode"),
+}
 
 
 class _PressEnded(Exception):
@@ -592,47 +598,43 @@ class CheersSmartButlerController(BedController):
                 self._coordinator.cancel_command,
             )
 
-    async def _massage(self, zone: str, level: float) -> None:
+    async def _massage(self, zone: str, mode: str) -> None:
         model = self._profile.model if self._profile and self._profile.route == "p1" else None
         if (
             model is None
             or zone not in app.MASSAGE
             or not getattr(model, f"{zone}_massage")
-            or not 0 <= level <= 3
-            or level % 1
+            or mode not in _MASSAGE_MODES
         ):
             raise self.not_supported("massage")
         command = (
-            app.MASSAGE[zone][int(level) - 1]
-            if level
+            app.MASSAGE[zone][_MASSAGE_MODES.index(mode) - 1]
+            if mode != "off"
             else app.MASSAGE_STOP[zone]
             if model.separate_massage_stop
             else app.MASSAGE_ALL_OFF
         )
         link = self._connection()
         await self._prepare_tap(link)
-        zones = (zone,) if level or model.separate_massage_stop else tuple(app.MASSAGE)
+        zones = (zone,) if mode != "off" or model.separate_massage_stop else app.MASSAGE
         with self.sent_state(
-            *(massage_intensity(item)(int(level)) for item in zones),
+            *(_MASSAGE_MODE_KEYS[item](mode) for item in zones),
             is_current=partial(self._is_current, link),
         ):
             await self._send(link, self._p1(command), self._coordinator.cancel_command)
 
     @property
-    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
         model = self._profile.model if self._profile and self._profile.route == "p1" else None
         if model is None:
             return ()
         return tuple(
-            ControllerNumberSpec(
+            ControllerSelectSpec(
                 key=f"cheers_smart_butler_{zone}_massage",
                 translation_key=f"cheers_smart_butler_{zone}_massage",
-                state_key=massage_intensity(zone),
-                set_fn=partial(_massage, zone),
-                native_min_value=0,
-                native_max_value=3,
-                native_step=1,
-                assumed_state=True,
+                state_key=_MASSAGE_MODE_KEYS[zone],
+                options=_MASSAGE_MODES,
+                select_fn=partial(_massage, zone),
                 card=CARD_MASSAGE,
             )
             for zone in app.MASSAGE
@@ -662,8 +664,8 @@ class CheersSmartButlerController(BedController):
             )
             if model.rhythm
         )
-        # On these models lowering a zone's mode to zero stops only that
-        # zone. The grouped app also has a separate whole-bed massage STOP.
+        # On these models selecting Off stops only that zone. The grouped app
+        # also has a separate whole-bed massage STOP.
         stop_massage = (
             catalog_button(
                 "cheers_smart_butler_massage_off",
@@ -686,18 +688,18 @@ async def _recall(command: int, controller: BedController) -> None:
     await controller._recall(command)
 
 
-async def _massage(zone: str, controller: BedController, level: float) -> None:
+async def _massage(zone: str, controller: BedController, mode: str) -> None:
     assert isinstance(controller, CheersSmartButlerController)
-    await controller._massage(zone, level)
+    await controller._massage(zone, mode)
 
 
 async def _rhythm(command: int, controller: BedController) -> None:
     assert isinstance(controller, CheersSmartButlerController)
     link = controller._connection()
     await controller._prepare_tap(link)
-    level = 0 if command == app.MASSAGE_ALL_OFF else None
+    mode = "off" if command == app.MASSAGE_ALL_OFF else None
     with controller.sent_state(
-        *(massage_intensity(zone)(level) for zone in app.MASSAGE),
+        *(key(mode) for key in _MASSAGE_MODE_KEYS.values()),
         is_current=partial(controller._is_current, link),
     ):
         await controller._send(

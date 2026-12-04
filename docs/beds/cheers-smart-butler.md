@@ -53,10 +53,13 @@ expose one subscription mode and a CCCD.
 ## Detection / Setup
 
 Select **CHEERS Smart Butler** and then **Adjustable mattress**. Confirm the
-Bluetooth address of the exact receiver in the app. The live Bluetooth name
-must match the mattress route. Managed MANWAH sofa names are outside this
-profile. Setup checks the GATT roles before accepting the receiver. It
-refreshes the receiver's service table on Bluetooth proxies with remote caching.
+Bluetooth address of the exact receiver in the app. CHEERS Smart Bed can
+share the same advertised names. Select the app you use with the bed. For
+a receiver named `012`, enter the Bluetooth address if it isn't discovered.
+The live name must match the mattress route. Managed MANWAH sofa names are
+outside this profile. Setup checks the GATT roles before accepting the
+receiver and refreshes its service table on Bluetooth proxies with remote
+caching.
 
 ## Commands
 

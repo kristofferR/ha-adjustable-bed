@@ -626,6 +626,44 @@ async def test_registered_global_massage_stop_is_independent_of_rhythm(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_registered_massage_select_addresses_each_zone(
+    hass, enable_custom_integrations, mock_bleak_client, mock_coordinator_connected
+):
+    mock_bleak_client.services = services("33")
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, data=entry_data("33"), version=5, unique_id=TEST_ADDRESS
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    registry = er.async_get(hass)
+    runtime = entry_runtime(hass, entry.entry_id)
+    head, foot = (
+        registry.async_get_entity_id(
+            "select",
+            const.DOMAIN,
+            runtime.entity_unique_id(f"controller_select_cheers_smart_butler_{zone}_massage"),
+        )
+        for zone in ("head", "foot")
+    )
+    assert head is not None and foot is not None
+
+    with virtual_clock():
+        for entity_id, option in ((head, "2"), (foot, "1"), (head, "off")):
+            await hass.services.async_call(
+                "select", "select_option", {"entity_id": entity_id, "option": option}, blocking=True
+            )
+    assert wire(mock_bleak_client) == [
+        QUERY,
+        "0201010000000000", "0301020200000000",
+        "0401010000000000", "0501040200000000",
+        "0601010000000000", "0701230100000000",
+    ]
+    head_state, foot_state = hass.states.get(head), hass.states.get(foot)
+    assert head_state is not None and head_state.state == "off"
+    assert foot_state is not None and foot_state.state == "1"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_registered_light_starts_unknown_and_reports_commanded_state_as_assumed(
     hass, enable_custom_integrations, mock_bleak_client, mock_coordinator_connected, monkeypatch
 ):

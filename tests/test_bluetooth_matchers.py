@@ -106,6 +106,14 @@ def test_simmons_blue_gate_admits_mixed_case_without_other_evidence() -> None:
     assert not first_pass(unrelated).name(const.BED_TYPE_SIMMONS_BLUE)
 
 
+def test_cheers_mattress_discovery_requires_more_than_a_numeric_prefix() -> None:
+    gate = _gate()
+    assert DOMAIN not in gate.match_domains(_info(name="0123"))
+    assert DOMAIN not in gate.match_domains(_info(name="012"))
+    for name in ("E104-BT01", "mW-ZnC021"):
+        assert DOMAIN in gate.match_domains(_info(name=name))
+
+
 def test_every_manifest_matcher_maps_to_a_declared_hint() -> None:
     declared = {_key(matcher) for _, hint in HINTS for matcher in hint.matchers()}
     assert [m for m in _manifest_matchers() if _key(m) not in declared] == []

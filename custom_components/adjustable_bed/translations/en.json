@@ -8608,8 +8608,6 @@
       "jerome_massage_intensity": {
         "name": "Massage intensity"
       },
-      "cheers_smart_butler_head_massage": {"name": "Head massage mode"},
-      "cheers_smart_butler_foot_massage": {"name": "Foot massage mode"},
       "relax_motion_light_time": {
         "name": "Sensed-light automatic-off time"
       },
@@ -8765,6 +8763,14 @@
       }
     },
     "select": {
+      "cheers_smart_butler_head_massage": {
+        "name": "Head massage mode",
+        "state": {"off": "Off", "1": "Mode 1", "2": "Mode 2", "3": "Mode 3"}
+      },
+      "cheers_smart_butler_foot_massage": {
+        "name": "Foot massage mode",
+        "state": {"off": "Off", "1": "Mode 1", "2": "Mode 2", "3": "Mode 3"}
+      },
       "lp_comfort_massage_mode": {
         "name": "Massage mode",
         "state": {
