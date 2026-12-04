@@ -64,6 +64,7 @@ from .const import (
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CASPER_SLEEP_MM,
     BED_TYPE_CASPER_SLEEP_SXB,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -240,6 +241,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOLACE,
@@ -417,6 +419,7 @@ from .discovery_hints import (
 from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, TOPCARE_NAME_HINT
+from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -748,6 +751,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AXIS: "Axis Adjustable Base",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     "onlysnore": "Snore Monitor app",
+    "smart_zone_bed": "Smart Zone Bed app",
     "tsi_rfp": "TSI RFP 1.0.3 app (hardware unverified)",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
     "smart_comfort_synergy": "Smart Comfort app",
@@ -866,6 +870,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_BICOFLEX: "BicoFlex (OKIN smart remote)",
     BED_TYPE_FROLI_REMOTE: "Froli remote 1.0 (DewertOkin)",
     BED_TYPE_ROEWA_LEGACY: "RÖWA remote 1.0 (legacy)",
+    BED_TYPE_CHEERS_SMART_BED: cheers_smart_bed_app.APP_NAME,
     BED_TYPE_EMONS: "Emons Motion Bed app",
     BED_TYPE_LANGJUE: "Comfort Smart Bed app (Langjue)",
     BED_TYPE_LINX: "Linx app",
@@ -1999,6 +2004,17 @@ def _detect_with_first_pass(
     # existing protocol detection and ask the user to identify the app.
     device_name = getattr(getattr(service_info, "device", None), "name", None)
     platform_name = device_name if isinstance(device_name, str) and device_name else service_info.name
+    if first.name(BED_TYPE_SMART_ZONE_BED) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        hint = "name:smart_zone_bed_app_candidate"
+        if result.bed_type is None or (result.bed_type == BED_TYPE_OCTO and result.confidence == 0.5):
+            result = DetectionResult(BED_TYPE_SMART_ZONE_BED, 0.3, [hint, *result.signals])
+        elif result.bed_type != BED_TYPE_SMART_ZONE_BED and result.confidence < 0.8:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_SMART_ZONE_BED,
+            ]))
+            result.signals.append(hint)
     # This app checks the first manufacturer VALUE, without a company-id gate.
     # Its shared name/UART route offers an explicit app choice, never an ORE alias.
     manufacturer_value = next(iter((service_info.manufacturer_data or {}).values()), b"")
@@ -2623,16 +2639,22 @@ def _detect_bed_type_with_app_candidates(
     # The five classic apps' scan names are package-local layout codes, wider
     # than any manifest matcher, so they only add an app candidate.
     name = service_info.name
-    if name and richmat_classic_matching_apps(
+    classic_apps = richmat_classic_matching_apps(
         name, tuple(uuid.lower() for uuid in service_info.service_uuids or ())
-    ) and name.upper()[:4] not in ("TEST", "RMCS"):
-        from .profiles import maxprime
+    )
+    if name and classic_apps and name.upper()[:4] not in ("TEST", "RMCS"):
+        from .profiles import maxprime, svenson
 
         if (
             result.bed_type is None
             and not any(signal.startswith("excluded:") for signal in result.signals)
-            and maxprime.scan_matches(name)
-            and any(uuid.lower() in maxprime.RECEIVER_SERVICES for uuid in service_info.service_uuids)
+            and (
+                (first.name(BED_TYPE_RICHMAT_CLASSIC_APPS) and svenson.APP in classic_apps)
+                or (
+                    maxprime.scan_matches(name)
+                    and any(uuid.lower() in maxprime.RECEIVER_SERVICES for uuid in service_info.service_uuids)
+                )
+            )
         ):
             result = DetectionResult(
                 BED_TYPE_RICHMAT_CLASSIC_APPS, 0.3, result.signals,
@@ -2827,6 +2849,21 @@ def _detect_bed_type_with_app_candidates(
             result = DetectionResult("sven", 0.3, [*result.signals, signal])
         elif result.bed_type != "sven":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "sven"]))
+            result.signals.append(signal)
+    if (
+        cheers_smart_bed_app.picker_name(service_info.name or "")
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        signal = "app_hint:cheers_smart_bed"
+        if result.bed_type is None:
+            return DetectionResult(
+                BED_TYPE_CHEERS_SMART_BED, 0.3, [*result.signals, signal],
+                ambiguous_types=result.ambiguous_types,
+            )
+        if result.bed_type != BED_TYPE_CHEERS_SMART_BED:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_CHEERS_SMART_BED,
+            ]))
             result.signals.append(signal)
     return result
 
