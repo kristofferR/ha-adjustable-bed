@@ -26,8 +26,9 @@ receiver controls both sides.
 | Pump ID, movement count and pump time | When reported | When reported | When reported |
 
 The pressure sensors use the same percentage scale as the app. Pump activity
-and memory pressure targets show what the mattress is doing. Use the pump's
-own controls for other bed functions.
+shows what the mattress is doing. Enable the optional memory target sensors
+to see the target reported for a chamber during memory adjustment. Use the
+pump's own controls for other bed functions.
 
 ## Choosing a profile
 
@@ -167,10 +168,9 @@ Choose **Stay connected** for continuous pressure readings.
 
 Use **Increase** and **Decrease** for each supported pressure zone. A tap
 adjusts for 400 ms. The dashboard card also supports holding an adjustment
-until you release it, up to ten seconds. Enable the optional **Select
-pressure** buttons to select a chamber as in the app. Auto-fill and recall
-act on the named side. Use the card's confirmation to save that side's
-pressure memory.
+until you release it, up to ten seconds. Each adjustment targets the named
+chamber. Auto-fill and recall act on the named side. Use the card's
+confirmation to save that side's pressure memory.
 
 #### Notifications
 

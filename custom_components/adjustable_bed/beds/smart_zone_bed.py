@@ -210,14 +210,6 @@ class SmartZoneBedController(BedController):
             for zone in self.model.zones
             for direction, label in (("increase", "Increase"), ("decrease", "Decrease"))
         )
-        selections = (
-            catalog_button(
-                f"smart_zone_bed_select_{zone.key}", f"Select {zone.label.lower()} pressure",
-                _send_frame(codec.channel_frame(codec.ChannelCommand.SELECT, zone.channel)),
-                kind=Kind.EXTRA, enabled=False, combine_sides=False,
-            )
-            for zone in self.model.zones
-        )
         side_buttons = []
         for side, selector in zip(("left", "right"), self.model.side_selectors, strict=True):
             auto_fill = _send_frame(codec.side_frame(codec.SideCommand.AUTO_FILL, selector))
@@ -241,7 +233,7 @@ class SmartZoneBedController(BedController):
             replace(button, entity_registry_enabled_default=True)
             for button in channel_buttons if button is not None
         )
-        return unique_buttons((*pressure_buttons, *selections, *side_buttons, release_button))
+        return unique_buttons((*pressure_buttons, *side_buttons, release_button))
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
@@ -255,7 +247,7 @@ class SmartZoneBedController(BedController):
         targets = (
             ControllerStateSensorSpec(
                 str(key), str(key), key, "mdi:target", native_unit_of_measurement=PERCENTAGE,
-                entity_registry_enabled_default=True, entity_category=None,
+                entity_registry_enabled_default=False, entity_category=None,
             )
             for key in (TARGET_KEYS[zone.key] for zone in self.model.zones)
         )

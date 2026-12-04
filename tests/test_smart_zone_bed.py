@@ -336,6 +336,10 @@ async def test_home_assistant_exposes_the_selected_zones_and_side_actions(
     assert pressure.disabled_by is None and increase.disabled_by is None
     assert hass.states.get(increase.entity_id).attributes["held_control"] == "increase_right_lumbar_pressure"
     assert "release_held_control" in entries
+    for zone in app.MODELS["6ZONE"].zones:
+        assert f"smart_zone_bed_select_{zone.key}" not in entries
+        target = entries[str(runtime.TARGET_KEYS[zone.key])]
+        assert target.disabled_by is er.RegistryEntryDisabler.INTEGRATION
 
     _notify(client, RBD)
     await hass.async_block_till_done()
