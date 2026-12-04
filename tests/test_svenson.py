@@ -1,0 +1,732 @@
+"""SVEN & SON 2.0.1 layout, wire and runtime admission."""
+
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
+
+import pytest
+import voluptuous as vol
+
+from custom_components.adjustable_bed.beds.richmat.svenson import SvenSonController, select_link
+from custom_components.adjustable_bed.beds.richmat_classic.discovery import matching_apps
+from custom_components.adjustable_bed.beds.richmat_classic.transport import ROUTES
+from custom_components.adjustable_bed.const import BED_TYPE_RICHMAT_CLASSIC_APPS
+from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.profiles import svenson
+from tests.test_richmat_classic_transport import Service, Services, channel, route
+from tests.test_richmat_family_flow import answer, fields, setup_flow
+
+ADDRESS = "11:22:33:44:55:66"
+
+# APK 198 follow-up, A8RM signed XML and inert dispatch vectors. A8RM has
+# no legacy motor operands and no mode selector.
+A8RM = {
+    "back": ("24", "25", "6e01002493", "6e01002594"),
+    "legs": ("26", "27", "6e01002695", "6e01002796"),
+    "flat": ("31", "6e010031a0"),
+    "zero_g": ("45", "6e010045b4"),
+    "save_zero_g": ("66", "6e010066d5"),
+    "light_toggle": ("3c", "6e01003cab"),
+    "end": ("6e", "6e01006edd"),
+}
+
+
+def client_for(*services):
+    return SimpleNamespace(
+        address=ADDRESS,
+        is_connected=True,
+        services=Services(services),
+        start_notify=AsyncMock(),
+        stop_notify=AsyncMock(),
+        write_gatt_char=AsyncMock(),
+    )
+
+
+def controller_for(client, *, layout="A8RM", name="200IV2"):
+    coordinator = SimpleNamespace(
+        entry=SimpleNamespace(data={"product_type": layout}),
+        client=client,
+        cancel_command=asyncio.Event(),
+        motor_pulse_count=2,
+        motor_count=2,
+        name="Bed",
+        address=ADDRESS,
+        record_command_trace=Mock(),
+        mark_position_estimate_untrusted=Mock(),
+    )
+    controller = SvenSonController(coordinator, device_name=name)
+    return controller, SimpleNamespace(
+        client=client,
+        address=ADDRESS,
+        is_current=lambda: coordinator.client is client,
+        async_start_notify=controller.start_notify,
+    )
+
+
+@pytest.mark.parametrize(
+    ("name", "layouts"),
+    [
+        ("200IV2-bed", ("A8RM",)),
+        ("a8rm", ("A8RM",)),
+        (" 200IV2", ()),
+        ("208A14", ("A8RM",)),
+        ("FC200", ("A8RM",)),
+        ("400I", ("A0RM",)),
+        ("MPE_HJ002", ("TWRM",)),
+        ("MPE_HJ006-1", ("BNRM",)),
+        ("ZRS3-101", ("APRM", "AQRM")),
+        ("B6RU", ()),
+        ("L&P ADJBED", ()),
+        ("COOL", ()),
+    ],
+)
+def test_ordinary_name_and_picker_cases(name, layouts):
+    assert svenson.layouts_for_name(name) == layouts
+    assert ("svenson" in matching_apps(name, (ROUTES[0][0],))) == bool(layouts)
+
+
+def test_code_entry_needs_the_concrete_saved_layout():
+    for name in ("209A05", "Cool Touch", "QRRM"):
+        assert "A8RM" in svenson.layouts_for_name(name)
+        assert "QRRM" not in svenson.layouts_for_name(name)
+    assert "svenson" not in matching_apps("A8RM")
+
+
+async def test_richmat_family_requires_explicit_svenson_layout(hass):
+    flow = setup_flow(hass, "200IV2")
+    result, finish = await answer(flow, "svenson")
+    assert result["step_id"] == "profile_questions"
+    schema = fields(result)
+    assert set(schema) == {"product_type"}
+    assert isinstance(schema["product_type"], vol.Required)
+    with pytest.raises(vol.Invalid):
+        result["data_schema"]({})
+    finish.assert_not_called()
+
+    with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
+        await flow.async_step_profile_questions({"product_type": "A8RM"})
+    saved = finish.call_args.args[0]
+    assert saved["bed_type"] == BED_TYPE_RICHMAT_CLASSIC_APPS
+    assert saved["protocol_variant"] == "svenson"
+    assert saved["product_type"] == "A8RM"
+
+
+@pytest.mark.parametrize("index", range(4))
+async def test_connect_and_a8rm_toggle_use_qualified_roles(index, monkeypatch):
+    monkeypatch.setattr(svenson, "STARTUP_MS", 0)
+    monkeypatch.setattr(svenson, "TAP_RELEASE_MS", 0)
+    client = client_for(route(index))
+    controller, session = controller_for(client)
+    await controller.async_on_connect(session)
+    link = select_link(client, ADDRESS)
+    client.start_notify.assert_awaited_once()
+    assert client.start_notify.await_args.args[0] is link.notify
+    await controller.lights_toggle()
+    raw = index == 2
+    expected = ("3c", "6e") if raw else ("6e02010071", "6e01003cab", "6e01006edd")
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == list(expected)
+    assert all(call.args[0] is link.tx for call in client.write_gatt_char.await_args_list)
+    assert not controller.exposes_assumed_toggle_light
+
+
+@pytest.mark.parametrize("index", (0, 2))
+def test_exact_a8rm_opcode_vectors(index):
+    raw = index == 2
+    client = client_for(route(index))
+    controller, _ = controller_for(client)
+    link = select_link(client, ADDRESS)
+    for key, up, down in controller.panel.motors:
+        codes = A8RM[key]
+        assert controller._encode(link, up).hex() == codes[0 if raw else 2]
+        assert controller._encode(link, down).hex() == codes[1 if raw else 3]
+    for key, code in {**controller.profile.codes, "end": controller.profile.stop}.items():
+        if key in A8RM:
+            assert controller._encode(link, code).hex() == A8RM[key][0 if raw else 1]
+
+
+def test_precedence_never_borrows_or_falls_through_a_partial_service():
+    s1, tx1, rx1, _ = ROUTES[0]
+    assert select_link(client_for(route(2), route(0)), ADDRESS).tx.uuid == tx1
+    unusable = Service(s1, [channel(tx1, "write"), channel(rx1, "read")])
+    duplicate = Service(s1, [channel(tx1, "write"), channel(tx1, "write"), channel(rx1, "notify")])
+    for services in ((unusable, route(2)), (duplicate, route(2)), (route(0), route(0)), ()):
+        with pytest.raises(BedNotConnectedError):
+            select_link(client_for(*services), ADDRESS)
+
+
+async def test_wrong_name_or_failed_subscription_sends_nothing():
+    client = client_for(route(0))
+    controller, session = controller_for(client, layout="A8RM", name="400I")
+    with pytest.raises(BedNotConnectedError):
+        await controller.async_on_connect(session)
+    client.start_notify.assert_not_awaited()
+
+    controller, session = controller_for(client)
+    client.start_notify.side_effect = OSError("subscription failed")
+    with pytest.raises(OSError, match="subscription failed"):
+        await controller.async_on_connect(session)
+    client.write_gatt_char.assert_not_awaited()
+    assert controller.control_characteristic_uuid == ""
+
+
+async def test_light_tail_cannot_write_to_replacement_session(monkeypatch):
+    monkeypatch.setattr(svenson, "TAP_RELEASE_MS", 0)
+    original = client_for(route(2))
+    replacement = client_for(route(2))
+    controller, session = controller_for(original)
+    await controller.async_on_connect(session)
+
+    async def replace_connection(*args, **kwargs):
+        controller.on_disconnect()
+        controller._coordinator.client = replacement
+        controller._link = select_link(replacement, ADDRESS)
+
+    original.write_gatt_char.side_effect = replace_connection
+    with pytest.raises(BedNotConnectedError):
+        await controller.lights_toggle()
+    assert original.write_gatt_char.await_args.args[1] == b"\x3c"
+    replacement.write_gatt_char.assert_not_awaited()
+
+
+async def test_ha_cover_and_timed_move_service_use_the_connected_app(
+    hass,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    mock_async_ble_device_from_address,
+):
+    from homeassistant.const import CONF_ADDRESS, CONF_NAME
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.adjustable_bed.const import DOMAIN
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+    from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
+    from custom_components.adjustable_bed.services import async_register_services
+    from tests.hold_lease_wire import virtual_clock
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Bed",
+        data={
+            CONF_ADDRESS: ADDRESS,
+            CONF_NAME: "Bed",
+            "bed_type": BED_TYPE_RICHMAT_CLASSIC_APPS,
+            "protocol_variant": "svenson",
+            "product_type": "A8RM",
+            "disable_angle_sensing": True,
+        },
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    mock_async_ble_device_from_address.return_value.name = "200IV2"
+    mock_bleak_client.address = ADDRESS
+    service = route(0)
+    for handle, characteristic in enumerate(service.characteristics, 1):
+        characteristic.descriptors = []
+        characteristic.handle = handle
+    mock_bleak_client.services = Services([service])
+    mock_bleak_client.write_gatt_char = AsyncMock()
+    mock_bleak_client.start_notify = AsyncMock()
+    try:
+        await coordinator.async_prime_offline_controller()
+        with virtual_clock():
+            assert await coordinator.async_connect()
+        assert isinstance(controller := coordinator.controller, SvenSonController)
+        assert mock_bleak_client.write_gatt_char.await_args.args[1] == bytes.fromhex("6e02010071")
+
+        cover = AdjustableBedCover(
+            coordinator, _build_cover_description(controller.motor_control_specs[0])
+        )
+        cover.hass = hass
+        cover.async_write_ha_state = Mock()
+        with virtual_clock():
+            await cover.async_open_cover()
+        assert mock_bleak_client.write_gatt_char.await_args_list[1].args[1] == bytes.fromhex(
+            "6e01002493"
+        )
+        assert mock_bleak_client.write_gatt_char.await_args.args[1] == bytes.fromhex("6e01006edd")
+
+        mock_bleak_client.write_gatt_char.reset_mock()
+        await async_register_services(hass)
+        with (
+            patch(
+                "custom_components.adjustable_bed.services._resolve_sided_targets",
+                return_value=([(coordinator, "both")], []),
+            ),
+            virtual_clock(),
+        ):
+            await hass.services.async_call(
+                DOMAIN,
+                "timed_move",
+                {"device_id": ["bed"], "motor": "legs", "direction": "down", "duration_ms": 200},
+                blocking=True,
+            )
+        assert [
+            call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list
+        ] == [
+            "6e01002796",
+            "6e01002796",
+            "6e01006edd",
+        ]
+    finally:
+        await coordinator.async_shutdown()
+
+
+def _entry_data(layout="A8RM"):
+    return {
+        "address": ADDRESS,
+        "name": "Bed",
+        "bed_type": BED_TYPE_RICHMAT_CLASSIC_APPS,
+        "protocol_variant": "svenson",
+        "product_type": layout,
+        "disable_angle_sensing": True,
+    }
+
+
+def _set_gatt(client, complete=True, *, index=0):
+    service = route(index)
+    for handle, characteristic in enumerate(service.characteristics, 1):
+        characteristic.descriptors = []
+        characteristic.handle = handle
+    if not complete:
+        service.characteristics.pop()
+    client.services = Services([service])
+    client.address = ADDRESS
+    client.start_notify = AsyncMock()
+    client.stop_notify = AsyncMock()
+    client.write_gatt_char = AsyncMock()
+
+
+@pytest.mark.parametrize("phase", ("setup", "runtime"))
+@pytest.mark.parametrize("gatt", ("uncached", "fresh", "stale_roles", "rerouted", "unclearable"))
+async def test_exact_gatt_admission_requires_a_fresh_connection(
+    hass,
+    monkeypatch,
+    mock_establish_connection,
+    mock_async_ble_device_from_address,
+    phase,
+    gatt,
+):
+    from aioesphomeapi import BluetoothProxyFeature
+    from bleak_esphome.backend.client import ESPHomeClient
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.adjustable_bed import config_flow
+    from custom_components.adjustable_bed.const import DOMAIN
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+    from tests.hold_lease_wire import virtual_clock
+    from tests.test_config_flow import _fresh_gate
+
+    source = "svenson-proxy"
+    initial, refreshed = client_for(), client_for()
+    for client in (initial, refreshed):
+        _set_gatt(client, complete=(client is initial or gatt != "stale_roles"))
+        client._connected_scanner = SimpleNamespace(source=source)
+        client._backend = Mock(spec=ESPHomeClient)
+        client._backend._feature_flags = BluetoothProxyFeature.REMOTE_CACHING
+        if gatt != "unclearable":
+            client._backend._feature_flags |= BluetoothProxyFeature.CACHE_CLEARING
+        if gatt == "uncached":
+            client._backend._feature_flags = 0
+        client.clear_cache = AsyncMock(return_value=True)
+        client.disconnect = AsyncMock(
+            side_effect=lambda owner=client: setattr(owner, "is_connected", False)
+        )
+        client.read_gatt_char = AsyncMock(return_value=b"")
+    if gatt == "rerouted":
+        refreshed._connected_scanner.source = "other-proxy"
+    cycles = [initial, refreshed] if gatt not in {"uncached", "unclearable"} else [initial]
+    mock_establish_connection.side_effect = cycles
+    expect_ok = gatt in {"uncached", "fresh"}
+    if phase == "setup":
+        flow = config_flow.AdjustableBedConfigFlow()
+        flow.hass = hass
+        evidence, device = _fresh_gate(source, -55)
+        device.name, device.address = "200IV2", ADDRESS
+        monkeypatch.setattr(
+            config_flow, "async_gate_connection", lambda *_a, **_kw: (evidence, device)
+        )
+        monkeypatch.setattr("bleak_retry_connector.establish_connection", mock_establish_connection)
+        report = await flow._probe_capabilities(
+            ADDRESS,
+            "auto",
+            BED_TYPE_RICHMAT_CLASSIC_APPS,
+            "svenson",
+            svenson_layout="A8RM",
+        )
+        assert report.connected is expect_ok
+        assert report.sven_transport_valid is expect_ok
+        assert all(not client.is_connected for client in cycles)
+        assert not initial.write_gatt_char.await_count and not refreshed.write_gatt_char.await_count
+    else:
+        mock_device = mock_async_ble_device_from_address.return_value
+        mock_device.name, mock_device.address = "200IV2", ADDRESS
+        entry = MockConfigEntry(domain=DOMAIN, data=_entry_data())
+        entry.add_to_hass(hass)
+        coordinator = AdjustableBedCoordinator(hass, entry)
+        coordinator._max_retries = 1
+        try:
+            with virtual_clock():
+                assert await coordinator.async_connect() is expect_ok
+            if expect_ok:
+                authority = refreshed if gatt == "fresh" else initial
+                assert [c.args[1].hex() for c in authority.write_gatt_char.await_args_list] == [
+                    "6e02010071"
+                ]
+            else:
+                initial.write_gatt_char.assert_not_awaited()
+                refreshed.write_gatt_char.assert_not_awaited()
+        finally:
+            await coordinator.async_shutdown()
+    assert initial.clear_cache.await_count == (
+        1 if gatt in {"fresh", "stale_roles", "rerouted"} else 0
+    )
+    assert mock_establish_connection.await_count == len(cycles)
+    assert all(
+        call.kwargs["use_services_cache"] is False
+        for call in mock_establish_connection.await_args_list
+    )
+
+
+@pytest.mark.parametrize("phase", ("setup", "reconfigure"))
+@pytest.mark.parametrize("released", (True, False))
+async def test_flow_accepts_the_exact_roles_only_after_the_probe_link_closes(
+    hass,
+    enable_custom_integrations,
+    phase,
+    released,
+):
+    from contextlib import ExitStack
+
+    from custom_components.adjustable_bed import config_flow
+    from custom_components.adjustable_bed.address_lock import async_get_connect_lock
+    from custom_components.adjustable_bed.const import BED_TYPE_RICHMAT
+    from tests.form_helpers import finish_new_bed, start_new_bed
+    from tests.test_config_flow import _fresh_gate
+    from tests.test_sleepys_family_flow import entry_for, finish_check, reconfigure
+    from tests.test_vibradorm_family_flow import bluetooth_patches
+
+    client = client_for()
+    _set_gatt(client)
+    client.disconnect = AsyncMock(side_effect=lambda: setattr(client, "is_connected", not released))
+    client.read_gatt_char = AsyncMock(return_value=b"")
+    evidence, device = _fresh_gate("local", -55)
+    device.name, device.address = "200IV2", ADDRESS
+    with ExitStack() as stack:
+        connect = bluetooth_patches(stack, client)
+        stack.enter_context(
+            patch.object(config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)))
+        )
+        try:
+            if phase == "setup":
+                flow = config_flow.AdjustableBedConfigFlow()
+                flow.hass, flow.context = hass, {"source": "user"}
+                result = await start_new_bed(flow, "typed", "richmat_classic_apps:svenson", ADDRESS)
+                assert result["step_id"] == "profile_questions"
+                result = await flow.async_step_profile_questions({"product_type": "A8RM"})
+                result = await finish_new_bed(flow, result)
+                await result["progress_task"]
+                result = await flow.async_step_setup_progress()
+                assert result["step_id"] == "verify_connection"
+                result = await flow.async_step_verify_connection()
+                if not released:
+                    assert result["step_id"] == "verify_connection"
+                    result = await flow.async_step_verify_connection({"action": "finish"})
+                    assert result["type"] != "create_entry"
+                else:
+                    if result["type"] == "form":
+                        result = await flow.async_step_verify_connection({})
+                    assert result["type"] == "create_entry"
+            else:
+                entry = entry_for(hass, {"address": ADDRESS, "bed_type": BED_TYPE_RICHMAT})
+                original = dict(entry.data)
+                result = await reconfigure(hass, entry)
+                manager = hass.config_entries.flow
+                if result["step_id"] == "reconfigure_bed_type":
+                    result = await manager.async_configure(
+                        result["flow_id"],
+                        {"bed_type": "richmat_classic_apps:svenson"},
+                    )
+                else:
+                    result = await manager.async_configure(result["flow_id"], {"choice": "svenson"})
+                result = await manager.async_configure(result["flow_id"], {"product_type": "A8RM"})
+                result = await finish_check(hass, result)
+                assert entry.data == original
+                if released:
+                    assert result["step_id"] == "migration_confirm"
+                    applied = await manager.async_configure(result["flow_id"], {"action": "apply"})
+                    assert applied["reason"] == "migration_applied"
+                    assert entry.data["protocol_variant"] == "svenson"
+                else:
+                    assert result["step_id"] == "migration_check_failed"
+            assert connect.await_args.kwargs["use_services_cache"] is False
+            client.write_gatt_char.assert_not_awaited()
+            assert (async_get_connect_lock(hass, ADDRESS).retained_setup_client is None) is released
+        finally:
+            client.is_connected = False
+
+
+@pytest.fixture
+def load_svenson(
+    hass,
+    enable_custom_integrations,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    mock_async_ble_device_from_address,
+):
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.adjustable_bed.const import DOMAIN
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+    from custom_components.adjustable_bed.runtime_data import loaded_runtime
+    from tests.hold_lease_wire import virtual_clock
+
+    async def load(layout, name, *, gatt_index=0):
+        _set_gatt(mock_bleak_client, index=gatt_index)
+        mock_device = mock_async_ble_device_from_address.return_value
+        mock_device.name, mock_device.address = name, ADDRESS
+        entry = MockConfigEntry(domain=DOMAIN, unique_id=ADDRESS, data=_entry_data(layout))
+        entry.add_to_hass(hass)
+        registry = er.async_get(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        target = loaded_runtime(hass, entry.entry_id)
+        assert isinstance(target, AdjustableBedCoordinator)
+        with virtual_clock():
+            assert await target.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
+        device = next(
+            item.device_id
+            for item in registry.entities.values()
+            if item.config_entry_id == entry.entry_id and item.device_id
+        )
+        return target, mock_bleak_client, device, registry
+
+    return load
+
+
+@pytest.mark.parametrize("layout", ("A8RM", "BNRM"))
+async def test_registered_saves_require_confirmed_actions(hass, load_svenson, layout):
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.adjustable_bed.const import DOMAIN
+    from tests.hold_lease_wire import virtual_clock
+
+    numbered = layout == "BNRM"
+    key = "program_memory_3" if numbered else "svenson_save_zero_g"
+    target, client, device, registry = await load_svenson(layout, layout)
+    entity = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}_{key}")
+    assert entity is not None
+    assert (state := hass.states.get(entity)) is not None
+    assert state.attributes["requires_confirmation"] is True
+
+    async def preset(action, slot, **options):
+        await hass.services.async_call(
+            DOMAIN,
+            action,
+            {"device_id": device, "preset": slot, **options},
+            blocking=True,
+        )
+
+    def frames():
+        return [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+
+    try:
+        with virtual_clock():
+            with pytest.raises(ServiceValidationError) as error:
+                await hass.services.async_call(
+                    "button", "press", {"entity_id": entity}, blocking=True
+                )
+            assert error.value.translation_key == "button_confirmation_required"
+            if numbered:
+                assert (
+                    registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}_program_memory_2")
+                    is None
+                )
+                assert (
+                    registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}_preset_memory_2")
+                    is None
+                )
+                with pytest.raises(ServiceValidationError) as error:
+                    await preset("save_preset", 3)
+                assert error.value.translation_key == "button_confirmation_required"
+                with pytest.raises(ServiceValidationError):
+                    await preset("save_preset", 2, confirmed=True)
+                with pytest.raises(ServiceValidationError):
+                    await preset("goto_preset", 2)
+            assert frames() == []
+            await hass.services.async_call(
+                DOMAIN,
+                "press_confirmed",
+                {"entity_id": entity, "confirmed": True},
+                blocking=True,
+            )
+            assert frames() == ["6e01002d9c" if numbered else "6e010066d5", "6e01006edd"]
+            if numbered:
+                await preset("goto_preset", 3)
+                await preset("save_preset", 3, confirmed=True)
+                assert frames()[-4:] == ["6e0100309f", "6e01006edd", "6e01002d9c", "6e01006edd"]
+    finally:
+        assert await hass.config_entries.async_unload(target.entry.entry_id)
+
+
+async def test_d7rm_one_way_raise_via_hold_control(hass, load_svenson):
+    from custom_components.adjustable_bed.const import DOMAIN
+    from tests.hold_lease_wire import virtual_clock
+
+    target, client, device, registry = await load_svenson("D7RM", "ZRS1")
+    try:
+        entity = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}_svenson_combined_raise")
+        assert (state := hass.states.get(entity)) is not None
+        assert state.attributes["held_control"] == "svenson_combined_raise"
+        assert registry.async_get_entity_id("cover", DOMAIN, f"{ADDRESS}_head_feet") is None
+        with virtual_clock():
+            await hass.services.async_call(
+                DOMAIN,
+                "hold_control",
+                {"device_id": device, "control": "svenson_combined_raise", "duration": 0.2},
+                blocking=True,
+            )
+        assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+            "6e01002998",
+            "6e01002998",
+            "6e01006edd",
+        ]
+    finally:
+        assert await hass.config_entries.async_unload(target.entry.entry_id)
+
+
+@pytest.mark.parametrize("action", ("bed", "cover"))
+async def test_registered_stop_stays_bound_to_the_admitted_session(
+    hass,
+    load_svenson,
+    mock_establish_connection,
+    monkeypatch,
+    action,
+):
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.adjustable_bed.const import DOMAIN
+
+    target, original, device, registry = await load_svenson("A8RM", "A8RM")
+    replacement = client_for()
+    _set_gatt(replacement)
+    replacement.disconnect = AsyncMock(
+        side_effect=lambda: setattr(replacement, "is_connected", False)
+    )
+    queued = asyncio.Event()
+    send_stop = target._async_send_stop_command
+
+    async def wait_to_send(*args, **kwargs):
+        queued.set()
+        await send_stop(*args, **kwargs)
+
+    monkeypatch.setattr(target, "_async_send_stop_command", wait_to_send)
+    if action == "bed":
+        domain, service, data = DOMAIN, "stop_all", {"device_id": device}
+    else:
+        entity = registry.async_get_entity_id("cover", DOMAIN, f"{ADDRESS}_back")
+        assert entity is not None
+        domain, service, data = "cover", "stop_cover", {"entity_id": entity}
+
+    try:
+        async with target._command_lock:
+            stop = asyncio.create_task(
+                hass.services.async_call(domain, service, data, blocking=True)
+            )
+            await asyncio.wait_for(queued.wait(), 2)
+            original.is_connected = False
+            target._client = replacement
+            target._controller = SvenSonController(target, device_name="A8RM")
+            target._controller._link = select_link(replacement, ADDRESS)
+            target._position_connection_generation += 1
+        with pytest.raises(HomeAssistantError):
+            await stop
+        original.write_gatt_char.assert_not_awaited()
+        replacement.write_gatt_char.assert_not_awaited()
+        assert mock_establish_connection.await_count == 1
+    finally:
+        assert await hass.config_entries.async_unload(target.entry.entry_id)
+
+
+async def test_change_app_requires_release_before_another_app_can_finish(
+    hass,
+    enable_custom_integrations,
+    monkeypatch,
+):
+    from contextlib import ExitStack
+
+    from custom_components.adjustable_bed import config_flow
+    from custom_components.adjustable_bed.address_lock import async_get_connect_lock
+    from tests.form_helpers import finish_new_bed, start_new_bed
+    from tests.test_config_flow import _fresh_gate
+    from tests.test_vibradorm_family_flow import bluetooth_patches
+
+    client = client_for()
+    _set_gatt(client)
+    client.disconnect = AsyncMock()
+    client.read_gatt_char = AsyncMock(return_value=b"")
+    evidence, device = _fresh_gate("local", -55)
+    device.name, device.address = "200IV2", ADDRESS
+    flow = config_flow.AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {"source": "user"}
+    with ExitStack() as stack:
+        connect = bluetooth_patches(stack, client)
+        stack.enter_context(
+            patch.object(config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)))
+        )
+        try:
+            result = await start_new_bed(flow, "typed", "richmat_classic_apps:svenson", ADDRESS)
+            result = await flow.async_step_profile_questions({"product_type": "A8RM"})
+            result = await finish_new_bed(flow, result)
+            await result["progress_task"]
+            await flow.async_step_setup_progress()
+            await flow.async_step_verify_connection()
+            owner = async_get_connect_lock(hass, ADDRESS)
+            assert owner.retained_setup_client is client
+
+            result = await flow.async_step_verify_connection({"action": "change_app"})
+            assert result["step_id"] == "select_app"
+
+            # Maxprime can otherwise finish with no usable connection to probe.
+            monkeypatch.setattr(flow, "_verification_possible", lambda: False)
+            alt = {"bed_type": "richmat_classic_apps:maxprime"}
+            blocked = await flow.async_step_select_app(alt)
+            assert blocked["step_id"] == "select_app"
+            assert blocked["errors"] == {"base": "svenson_probe_release"}
+            assert owner.retained_setup_client is client
+
+            client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
+            result = await flow.async_step_select_app(alt)
+            assert result["step_id"] == "profile_questions"
+            result = await flow.async_step_profile_questions({"product_type": "A8RM"})
+            result = await finish_new_bed(flow, result)
+            assert result["type"] == "create_entry"
+            assert result["data"]["address"] == ADDRESS
+            assert result["data"]["protocol_variant"] == "maxprime"
+            assert owner.retained_setup_client is None
+            connect.assert_awaited_once()
+            client.write_gatt_char.assert_not_awaited()
+        finally:
+            client.is_connected = False
+
+
+@pytest.mark.parametrize(
+    ("index", "expected"),
+    [(0, ["6e01002f9e", "6e01006edd"]), (2, ["2f", "6e"])],
+)
+async def test_registered_bnrm_flat_uses_the_signed_one_shot(hass, load_svenson, index, expected):
+    from custom_components.adjustable_bed.const import DOMAIN
+    from tests.hold_lease_wire import virtual_clock
+
+    target, client, _device, registry = await load_svenson("BNRM", "MPE_HJ006", gatt_index=index)
+    try:
+        entity_id = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}_preset_flat")
+        assert entity_id is not None
+        with virtual_clock():
+            await hass.services.async_call(
+                "button", "press", {"entity_id": entity_id}, blocking=True
+            )
+        assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == expected
+    finally:
+        assert await hass.config_entries.async_unload(target.entry.entry_id)
