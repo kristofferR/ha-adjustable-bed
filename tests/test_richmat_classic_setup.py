@@ -54,6 +54,7 @@ def test_all_app_choices_are_findable_and_model_inventories_are_distinct():
         suffix = ' (newer version)' if app == 'lp2' else ''
         assert rows['richmat_classic_apps:' + app] == f'{name} app{suffix}'
     assert {app: len(models) for app, models in MODEL_CHOICES.items()} == {
+        'axisdrive': 10,
         'avocadoecobase': 704, 'coastersleep': 715, 'fortywinks': 725, 'milemont': 700, 'superior': 725, 'dynasty': 558,
         'luunarise2': 604, 'powercool': 586, 'sleepfunction': 558, 'lp2': 559,
         'bedsmart': 558,
@@ -172,7 +173,7 @@ def test_factory_test_layouts_are_never_offered(app):
 def test_name_admission_is_only_an_app_hint_and_excludes_diagnostic_names():
     from custom_components.adjustable_bed.beds.richmat_classic.discovery import matching_apps
     from custom_components.adjustable_bed.detection import detect_bed_type_detailed
-    assert set(matching_apps('6BRM-123')) == set(APP_NAMES) - {'dreamlab2', 'svenson', 'tss_remote'}
+    assert set(matching_apps('6BRM-123')) == set(APP_NAMES) - {'axisdrive', 'dreamlab2', 'svenson', 'tss_remote'}
     assert matching_apps(' B6RU') == ()
     assert matching_apps(None) == ()
     raw = SimpleNamespace(name='6BRM-123',service_uuids=[],manufacturer_data={},address='AA:BB:CC:DD:EE:FF')

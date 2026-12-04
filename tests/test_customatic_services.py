@@ -39,6 +39,7 @@ MOTOR_SELECTIONS = [{axis: direction for axis, direction in selection.items()
 def target(profile=BED_TYPE_CUSTOMATIC_REMEDY):
     controller = SimpleNamespace(
         supports_held_control=True,
+        held_control_options_require_live=False,
         held_control_options=tuple("+".join(selection) for selection in MEMORY_SELECTIONS) + tuple(
             "+".join(f"{axis}_{direction}" for axis, direction in selection.items())
             for selection in MOTOR_SELECTIONS

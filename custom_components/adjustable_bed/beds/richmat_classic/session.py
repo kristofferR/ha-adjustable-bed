@@ -49,6 +49,7 @@ class SessionController(RichmatClassicController):
         characteristic: BleakGATTCharacteristic | None = None,
         cancel: asyncio.Event | None = None,
         before_write: Callable[[], bool] | None = None,
+        on_written: Callable[[], None] | None = None,
     ) -> None:
         session = self._captured_session()
         if (
@@ -59,7 +60,7 @@ class SessionController(RichmatClassicController):
         ):
             raise ConnectionError("The captured bed session has ended")
         destination = characteristic if characteristic is not None else session.write
-        response = "write" in destination.properties
+        response = session.response if destination is session.write else "write" in destination.properties
 
         async def write() -> None:
             # The checks run under the GATT lock: a STOP or a new session that
@@ -82,6 +83,9 @@ class SessionController(RichmatClassicController):
                 )
                 await session.client.write_gatt_char(destination, packet, response=response)
             note_frame_written(cancel)
+            if on_written is not None:
+                # Publish the delivered effect before settled() propagates cancellation.
+                on_written()
 
         await settled(write())
 
