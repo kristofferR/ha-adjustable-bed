@@ -596,3 +596,69 @@ async def test_repeated_light_off_is_not_sent_again():
     await ctrl.set_light_color((255, 0, 0))
     await ctrl.lights_off()
     assert frames(c).count("6e010075e4") == 2
+
+
+async def test_light_level_is_published_and_restores_after_off():
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from custom_components.adjustable_bed.state_keys import LIGHT_LEVEL
+
+    ctrl, c = make("caspermax")
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    # The light entity sends its colour with every brightness change.
+    assert ctrl.light_color_carries_level
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.set_light_color_with_level((255, 0, 0), 40)
+    assert c.controller_state[LIGHT_LEVEL] == 40
+    await ctrl.set_light_level(0)
+    # The same level again turns the light back on.
+    await ctrl.set_light_level(40)
+    assert frames(c) == [codec.rgb(102, 0, 0).hex(), "6e010075e4", codec.rgb(102, 0, 0).hex()]
+
+
+async def test_light_off_after_the_light_rgb_action_is_sent():
+    ctrl, c = make("caspermax")
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.lights_off()
+    await ctrl.async_execute_casper_base_request(Request("light_rgb", rgb=(255, 0, 0)))
+    await ctrl.lights_off()
+    assert frames(c).count("6e010075e4") == 2
+
+
+async def test_light_off_held_back_by_stop_is_sent_on_retry():
+    from custom_components.adjustable_bed.command_scheduler import (
+        _CURRENT_COMMAND_CONTEXT,
+        CommandContext,
+        CommandKind,
+    )
+
+    ctrl, c = make("caspermax")
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    c.client.write_gatt_char.reset_mock()
+    context = CommandContext(
+        object(), c.cancel_command, 0, "light", CommandKind.COMMAND, None, frozenset({"light"})
+    )
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        c.cancel_command.set()
+        await ctrl.lights_off()
+        c.cancel_command.clear()
+        await ctrl.lights_off()
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    assert frames(c) == ["6e010075e4"]
+
+
+async def test_light_errors_are_translated():
+    from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+
+    ctrl, _ = make("casperpro")
+    with pytest.raises(HomeAssistantError) as err:
+        await ctrl.lights_off()
+    assert err.value.translation_key == "casper_base_light_unavailable"
+    with pytest.raises(ServiceValidationError) as err:
+        await ctrl.set_light_timer("16 min")
+    assert err.value.translation_key == "casper_base_light_timer"

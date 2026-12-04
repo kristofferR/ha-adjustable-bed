@@ -11,7 +11,9 @@ from typing import TYPE_CHECKING, ClassVar, Final, Protocol
 from homeassistant.util import dt as dt_util
 
 from ...codec import richmat as codec
+from ...command_scheduler import Delivery, delivered
 from ...controller_state import StateKey
+from ...errors import failed, invalid
 from ...execution import ExecutionProfile
 from ...profiles.casper import (
     ACTIONS,
@@ -25,7 +27,7 @@ from ...profiles.casper import (
     ProductRow,
     light_duration,
 )
-from ...state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES
+from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..catalog_buttons import Kind, catalog_button, massage_timer_minutes, unique_buttons
@@ -267,6 +269,10 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
     def light_level_max(self) -> int:
         return 100
 
+    @property
+    def light_color_carries_level(self) -> bool:
+        return True
+
     def _light_colour_frame(self) -> bytes:
         return light_colour_frame(*self._scaled_rgb())
 
@@ -288,7 +294,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         await self._require_light_page()
         self._light_rgb = rgb_color
         self._light_level = min(level, 100)
-        await self._send_light(self._light_colour_frame())
+        await self._send_light_colour()
 
     async def set_light_level(self, level: int) -> None:
         if level <= 0:
@@ -296,10 +302,14 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             return
         await self._require_light_page()
         level = min(level, 100)
-        if level == self._light_level and self._light_frame_sent:
+        if level == self._light_level and self._last_light_packet == self._light_colour_frame():
             return  # The colour frame just sent already carried this level.
         self._light_level = level
-        await self._send_light(self._light_colour_frame())
+        await self._send_light_colour()
+
+    async def _send_light_colour(self) -> None:
+        with self.sent_state(LIGHT_LEVEL(self._light_level)):
+            await self._send_light(self._light_colour_frame())
 
     async def _send_light(self, packet: bytes) -> None:
         """Space light frames out; the bed drops one that follows another too closely."""
@@ -307,21 +317,28 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         wait = self._light_frame_at + LIGHT_FRAME_GAP_S - loop.time()
         if self._light_frame_sent and wait > 0:
             await asyncio.sleep(wait)
-        await self._send(packet)
-        self._light_frame_at = loop.time()
-        self._light_frame_sent = True
-        self._last_light_packet = packet
+
+        def record(delivery: Delivery) -> None:
+            # Only a frame that reached the bed counts: one STOP held back must
+            # not make a retry look like a repeat.
+            if delivery is Delivery.SENT:
+                self._light_frame_at = loop.time()
+                self._light_frame_sent = True
+                self._last_light_packet = packet
+
+        with delivered(record):
+            await self._send(packet)
 
     async def _require_light_page(self) -> None:
         """Wait briefly for this connection's light reply, which follows the startup query."""
         if not self._has_light_page:
-            raise NotImplementedError("This bed has no light page")
+            raise failed("casper_base_light_unavailable")
         loop = asyncio.get_running_loop()
         deadline = loop.time() + LIGHT_PAGE_WAIT_S
         while not self._light_page_open and loop.time() < deadline:
             await asyncio.sleep(0.05)
         if not self._light_page_open:
-            raise NotImplementedError("This bed has not opened its light page")
+            raise failed("casper_base_light_unavailable")
 
     async def lights_off(self) -> None:
         await self._require_light_page()
@@ -338,7 +355,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         # The colour frame also switches the light on.
         await self._require_light_page()
         self._light_rgb = rgb_color
-        await self._send_light(self._light_colour_frame())
+        await self._send_light_colour()
 
     @property
     def supports_light_timer(self) -> bool:
@@ -358,7 +375,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
 
     async def set_light_timer(self, timer_option: str) -> None:
         if timer_option not in LIGHT_TIMER_OPTIONS:
-            raise ValueError("Choose a light timer this bed offers")
+            raise invalid("casper_base_light_timer")
         await self._require_light_page()
         seconds = 0 if timer_option == LIGHT_ALWAYS_ON else int(timer_option.split()[0]) * 60
         with self.sent_state(LIGHT_TIMER_OPTION(timer_option)):
@@ -746,7 +763,11 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         else:
             raise ValueError("Unknown Casper Base operation")
         for packet in packets:
-            await self._send(packet)
+            if op in ("light_rgb", "light_off"):
+                # Shared with the light entity, so its repeat check sees these too.
+                await self._send_light(packet)
+            else:
+                await self._send(packet)
 
     async def _poll_snore(self, source: str) -> None:
         try:
