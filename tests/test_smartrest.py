@@ -286,8 +286,7 @@ async def test_management_backend_is_rejected_before_any_command(runtime):
 @pytest.mark.parametrize("phase", ["setup", "runtime"])
 @pytest.mark.parametrize("qualification", ["fresh", "cached-only", "rerouted", "wrong-peer"])
 async def test_proxy_admits_only_the_rediscovered_link(
-    hass, runtime, monkeypatch, mock_async_ble_device_from_address, mock_establish_connection,
-    phase, qualification,
+    hass, runtime, monkeypatch, mock_async_ble_device_from_address, phase, qualification,
 ):
     coordinator, initial = runtime
     replacement = Mock(
@@ -316,13 +315,13 @@ async def test_proxy_admits_only_the_rediscovered_link(
 
     initial.disconnect.side_effect = disconnect(initial)
     replacement.disconnect.side_effect = disconnect(replacement)
-    mock_establish_connection.side_effect = (initial, replacement)
+    establish = AsyncMock(side_effect=(initial, replacement))
     fresh = qualification == "fresh"
     if phase == "setup":
         freshness, device = _fresh_gate("proxy", -55)
         device.address = ADDRESS
         monkeypatch.setattr(config_flow, "async_gate_connection", lambda *a, **kw: (freshness, device))
-        monkeypatch.setattr("bleak_retry_connector.establish_connection", mock_establish_connection)
+        monkeypatch.setattr("bleak_retry_connector.establish_connection", establish)
         flow = config_flow.AdjustableBedConfigFlow()
         flow.hass = hass
         report = await flow._probe_capabilities(
@@ -332,11 +331,12 @@ async def test_proxy_admits_only_the_rediscovered_link(
     else:
         mock_async_ble_device_from_address.return_value.details = {"source": "proxy"}
         monkeypatch.setattr(coordinator, "_max_retries", 1)
+        monkeypatch.setattr(
+            "custom_components.adjustable_bed.coordinator_connection.establish_connection", establish,
+        )
         assert await coordinator.async_connect() is fresh
     initial.clear_cache.assert_awaited_once()
-    assert [
-        call.kwargs["use_services_cache"] for call in mock_establish_connection.await_args_list
-    ] == [False, False]
+    assert [call.kwargs["use_services_cache"] for call in establish.await_args_list] == [False, False]
     initial.write_gatt_char.assert_not_awaited()
     replacement.write_gatt_char.assert_not_awaited()
 

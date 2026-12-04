@@ -377,7 +377,7 @@ async def test_queued_move_keeps_refreshes_100_ms_apart(runtime):
 @pytest.mark.parametrize("qualification", ["fresh", "cached-only", "rerouted", "host-only"])
 async def test_proxy_uses_only_the_fresh_discovery(
     mock_coordinator_connected, mock_async_ble_device_from_address, mock_bleak_client,
-    mock_establish_connection, monkeypatch, hass, phase, qualification, bed_type,
+    monkeypatch, hass, phase, qualification, bed_type,
 ):
     target, initial = _coordinator(hass, bed_type=bed_type), mock_bleak_client
     _advertise(monkeypatch, "base-demo")
@@ -409,7 +409,7 @@ async def test_proxy_uses_only_the_fresh_discovery(
 
     for client in clients:
         client.disconnect.side_effect = disconnect(client)
-    mock_establish_connection.side_effect = clients
+    establish = AsyncMock(side_effect=clients)
     plausible_fresh = qualification == "fresh"
     if phase == "setup":
         flow = config_flow.AdjustableBedConfigFlow()
@@ -417,18 +417,18 @@ async def test_proxy_uses_only_the_fresh_discovery(
         freshness, device = _fresh_gate("proxy", -55)
         device.address = ADDRESS
         monkeypatch.setattr(config_flow, "async_gate_connection", lambda *a, **kw: (freshness, device))
-        monkeypatch.setattr("bleak_retry_connector.establish_connection", mock_establish_connection)
+        monkeypatch.setattr("bleak_retry_connector.establish_connection", establish)
         report = await flow._probe_capabilities(
             ADDRESS, "auto", bed_type, qualified_keeson_confirmed=True,
         )
         assert report.qualified_keeson_receiver_valid is plausible_fresh
         replacement.write_gatt_char.assert_not_awaited()
     else:
+        monkeypatch.setattr(
+            "custom_components.adjustable_bed.coordinator_connection.establish_connection", establish,
+        )
         assert await target.async_connect() is plausible_fresh
         assert replacement.write_gatt_char.await_count == int(plausible_fresh)
     assert initial.clear_cache.await_count == (0 if qualification == "host-only" else 1)
-    assert all(
-        call.kwargs["use_services_cache"] is False
-        for call in mock_establish_connection.await_args_list
-    )
+    assert all(call.kwargs["use_services_cache"] is False for call in establish.await_args_list)
     initial.write_gatt_char.assert_not_awaited()
