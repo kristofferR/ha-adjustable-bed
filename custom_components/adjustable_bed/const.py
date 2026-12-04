@@ -487,6 +487,8 @@ BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
+BED_TYPE_AEROFLEX: Final = "aeroflex"
+CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
 CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
@@ -1040,6 +1042,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_TSI_RFP,
     BED_TYPE_BEYOND_SLEEP,
@@ -3373,6 +3376,7 @@ OCTO_STAR2_PULSE_DEFAULTS: Final = (3, 50)
 # Per-bed-type motor pulse defaults based on app disassembly analysis
 # Target: ~1.0 second total motor movement duration (repeat_count = 1000ms / delay_ms)
 BED_MOTOR_PULSE_DEFAULTS: Final = {
+    BED_TYPE_AEROFLEX: (1, 70),
     **dict.fromkeys(ORTHO_APP_BED_TYPES, (10, 100)),
     BED_TYPE_MEISE_MOTION: (1, 200),
     BED_TYPE_STARCODE_ABM5_4: (10, 100),

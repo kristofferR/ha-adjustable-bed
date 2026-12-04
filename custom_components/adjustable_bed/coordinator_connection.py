@@ -63,6 +63,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEYOSA,
@@ -1612,6 +1613,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_DUROFLEX_WAVE,
                         BED_TYPE_ORTHO_TITAN,
                         BED_TYPE_ORTHO_TITAN_10,
+                        BED_TYPE_AEROFLEX,
                         BED_TYPE_SMART_ZONE_BED,
                         BED_TYPE_TSI_RFP,
                     )

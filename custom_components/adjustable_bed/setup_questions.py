@@ -52,6 +52,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -227,6 +228,7 @@ from .const import (
     CB24_BED_SELECTION_DEFAULT,
     CONF_A136_RECEIVER,
     CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
+    CONF_AEROFLEX_CONFIRMED_ADDRESS,
     CONF_AGINGPLACE_BED_MODE,
     CONF_AGINGPLACE_BED_SIDE,
     CONF_AGINGPLACE_SELECTED_SIDE,
@@ -376,12 +378,8 @@ from .const import (
     VMATBASIC_PROFILES,
 )
 from .import_executor import async_import_modules
-from .profiles import aminach as aminach_app
-from .profiles import ar_connect as ar_connect_profiles
-from .profiles import askona as askona_profiles
-from .profiles import banville as banville_app
-from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles import (
+    aeroflex,
     dauphin,
     dewert_smart_remote,
     emons,
@@ -390,6 +388,11 @@ from .profiles import (
     secret_motionbed,
     svenson,
 )
+from .profiles import aminach as aminach_app
+from .profiles import ar_connect as ar_connect_profiles
+from .profiles import askona as askona_profiles
+from .profiles import banville as banville_app
+from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -913,6 +916,15 @@ def _mattress1st_errors(data: Mapping[str, Any]) -> dict[str, str]:
     if confirmed_address(data, data.get(CONF_ADDRESS)):
         return {}
     return {CONF_MATTRESS1ST_CONFIRMED_ADDRESS: "mattress1st_address_confirmation"}
+
+
+def _aeroflex_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    errors = {}
+    if not aeroflex.valid_layout(data):
+        errors[CONF_PRODUCT_TYPE] = "aeroflex_layout_required"
+    if not aeroflex.confirmed_address(data, data.get(CONF_ADDRESS)):
+        errors[CONF_AEROFLEX_CONFIRMED_ADDRESS] = "aeroflex_address_confirmation"
+    return errors
 
 
 def _emons_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -4520,6 +4532,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_DELAY_MS: moteck_tba5.TBA5.refresh_ms,
         },
+    ),
+    BED_TYPE_AEROFLEX: _asking(
+        BED_TYPE_AEROFLEX,
+        questions=(
+            Question(CONF_PRODUCT_TYPE, choices=aeroflex.layout_choices),
+            Question(CONF_AEROFLEX_CONFIRMED_ADDRESS, text=True),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: aeroflex.REFRESH_MS,
+        },
+        validate=_aeroflex_errors,
     ),
     BED_TYPE_TSI_RFP: _asking(
         BED_TYPE_TSI_RFP,

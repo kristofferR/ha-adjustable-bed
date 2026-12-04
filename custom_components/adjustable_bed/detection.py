@@ -39,6 +39,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -422,6 +423,7 @@ from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, TOPCARE_NAME_HINT
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
+from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -752,6 +754,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     "onlysnore": "Snore Monitor app",
+    BED_TYPE_AEROFLEX: "Aeroflex 1.1.0 app",
     "smart_zone_bed": "Smart Zone Bed app",
     "tsi_rfp": "TSI RFP 1.0.3 app (hardware unverified)",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
@@ -2159,8 +2162,12 @@ def _detect_with_first_pass(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "motionflex"]))
             result.signals.append("name:motionflex_app_candidate")
     if not any(signal.startswith("excluded:") for signal in result.signals):
-        for app in (BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC):
-            if not first.name(app):
+        for app, matches in (
+            (BED_TYPE_AEROFLEX, first.service(BED_TYPE_AEROFLEX) and AEROFLEX_SCAN_NAME in (platform_name or "")),
+            (BED_TYPE_MLILY0, first.name(BED_TYPE_MLILY0)),
+            (BED_TYPE_MLILY_CLASSIC, first.name(BED_TYPE_MLILY_CLASSIC)),
+        ):
+            if not matches:
                 continue
             signal = f"name:{app}_app_candidate"
             if result.bed_type is None:
