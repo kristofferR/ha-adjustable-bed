@@ -315,6 +315,52 @@ def parse_status(data: bytes) -> tuple[int, int] | None:
     return led_mask & 0xFFFFFFFF, status
 
 
+@dataclass(frozen=True, slots=True)
+class SmartRemoteLed:
+    """The OKIN smart remote's accumulated LED word and optional status byte."""
+
+    mask: int = 0
+    status: int | None = None
+
+    def update(self, data: bytes, *, compact: bool) -> SmartRemoteLed | None:
+        """Apply one complete LED record using the link's selected format."""
+        if len(data) < 4:
+            return None
+        offset = 2 if compact else 3
+        size = data[0] if compact else (data[0] & 0x0F) - 1
+        if not 0 <= size <= min(len(data) - offset, 0x7F):
+            return None
+        opcode = data[offset - 1]
+        payload = data[offset : offset + size]
+        if opcode == 0x0B:
+            half = size // 2
+            mask = int.from_bytes(payload[:half], "big") & int.from_bytes(payload[half : 2 * half], "big")
+            return SmartRemoteLed(mask & 0xFFFFFFFFFFFFFFFF, payload[-1] if size % 2 else self.status)
+        word = int.from_bytes(payload[-8:], "big")
+        if opcode == 0x06:
+            return SmartRemoteLed(self.mask | word, self.status)
+        if opcode in (0x07, 0x09):
+            return SmartRemoteLed(self.mask & ~word, self.status)
+        if opcode == 0x08 and size != 6:
+            return SmartRemoteLed(self.mask ^ word, self.status)
+        return self
+
+
+def parse_smart_remote_range(data: bytes) -> int | None:
+    """Read the Smart Remote's signed CSS Range display byte."""
+    if len(data) < 3 or not 1 <= data[0] <= 0x7F or data[1] != 0x03:
+        return None
+    return int.from_bytes(data[2:3], "big", signed=True)
+
+
+def smart_remote_name(name: str, *, css: bool) -> bytes:
+    """Encode a local Bluetooth name for the selected Smart Remote name role."""
+    value = name.encode("utf-8")
+    if not 1 <= len(value) <= (18 if css else 20):
+        raise ValueError("Bluetooth name length")
+    return parameter_record(0x04, value) if css else value
+
+
 def parse_receipt(data: bytes) -> int | None:
     """Return the status mask of a CU170 ``09 0B`` receipt, which repeats it twice."""
     if len(data) != 20 or data[:2] != b"\x09\x0b" or data[2:6] != data[6:10]:

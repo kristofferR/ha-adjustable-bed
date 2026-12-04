@@ -391,6 +391,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 |---|---|---|---|
 | 1500 Tilt Base (Rondure) | `rondure` | 25 | 50 ms |
 | AdjustaMattress app | `adjustamattress` | 5 | 200 ms |
+| Aeroflex 1.1.0 app | `aeroflex` | 1 | 70 ms |
 | Aging in Place / Dawn House app | `agingplace` | 5 | 200 ms |
 | Alya Smart Furnishing app (choose BLE type and motor layout) | `alya` | 10 | 300 ms |
 | AMINACH Basic | `aminach_basic` | 10 | 170 ms |
@@ -449,6 +450,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Okin receiver (13 and 15 series) | `okin_ffe` | 7 | 150 ms |
 | Okin receiver (older ORE remotes) | `okin_ore` | 1 | 300 ms |
 | Okin receiver (Sealy Posturematic and DewertOkin Star beds) | `okin_cb35` | 3 | 300 ms |
+| OKIN smart remote 2.1 app (DewertOkin) | `okin_remote_bts` | 1 | 90 ms |
 | Power Bob Ultra app (iFlex) | `power_bob_ultra` | 3 | 200 ms |
 | Progressive Sleep (Drift A80) | `progressive_sleep` | 4 | 200 ms |
 | Resident Adjustable Base app | `resident` | 4 | 300 ms |
