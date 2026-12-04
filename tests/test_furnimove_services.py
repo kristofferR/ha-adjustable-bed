@@ -51,6 +51,15 @@ async def test_action_service_emits_selected_row_and_its_proven_release(hass):
     assert kwargs["cancel_running"] is True and kwargs["resource"] == "*"
 
 
+async def test_simultaneous_movement_keeps_the_catalog_handsets_release(hass):
+    coordinator, controller = await target()
+    await invoke(hass, [coordinator], "furnimove_move_simultaneously", {
+        "first_motor": "back", "second_motor": "legs",
+        "first_direction": "up", "second_direction": "up", "duration_ms": 100,
+    })
+    assert written(controller) == ["040200000005", "040200000000", "040200000000"]
+
+
 @pytest.mark.parametrize("invalid", ["different_protocol", "different_row_layout"])
 async def test_later_target_is_validated_before_first_target_moves(hass, invalid):
     first, controller = await target("12234")
