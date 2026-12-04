@@ -8,6 +8,8 @@ from ...const import AUTOMATIC_LABEL, VARIANT_AUTO
 from ...profiles.richmat_mh_apps import APPS as MH_APP_POLICIES
 from ...profiles.richmat_mh_apps import models as mh_app_models
 from ...profiles.richmat_mh_apps import variants as mh_app_variants
+from ...profiles.richmat_thomas import APP as THOMAS_APP
+from ...profiles.richmat_thomas import LAYOUTS as THOMAS_LAYOUTS
 from ..ruf_richmat.models import MODEL_IDS as _RUF_MODEL_IDS
 from . import catalog as _catalog
 
@@ -33,6 +35,7 @@ RICHMAT_MH_MODEL_CHOICES: Final[dict[str, tuple[tuple[str, str], ...]]] = {
        for app, models in _RUF_MODEL_IDS.items()},
     **{app: tuple((model, model.upper()) for model in mh_app_models(app))
        for app in MH_APP_POLICIES},
+    THOMAS_APP: tuple((key, layout.label) for key, layout in THOMAS_LAYOUTS.items()),
 }
 RICHMAT_MH_VARIANTS_BY_APP: Final[dict[str, dict[str, str]]] = {
     app: {
@@ -57,3 +60,6 @@ for _app in MH_APP_POLICIES:
             else "Separate HJ_Bed sleep and intervention receiver"
         ),
     }
+RICHMAT_MH_VARIANTS_BY_APP[THOMAS_APP] = {
+    f"model_{key}": layout.label for key, layout in THOMAS_LAYOUTS.items()
+}
