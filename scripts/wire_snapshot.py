@@ -1909,6 +1909,12 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_SMART_ZONE_BED:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_PRODUCT_TYPE: "2ZONE"},
+            factory_kwargs={"device_name": "2ZONE-123"},
+        )
     if bed_type == const.BED_TYPE_TALY:
         return taly_scenarios()[0]
     if bed_type in const.BEYOND_SLEEP_BED_TYPES:
@@ -3642,6 +3648,15 @@ def build_scenarios() -> list[Scenario]:
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
     scenarios.extend(taly_scenarios()[1:])
+    scenarios.extend(
+        Scenario(
+            id=f"smart_zone_bed:{model}", bed_type=const.BED_TYPE_SMART_ZONE_BED,
+            layout_id="smart_zone_bed",
+            entry_data={CONF_PRODUCT_TYPE: model},
+            factory_kwargs={"device_name": f"{model}-123"},
+        )
+        for model in ("iZONE", "6ZONE")
+    )
     scenarios.extend(
         Scenario(
             f"garvee:{route}", const.BED_TYPE_RICHMAT_APP, GARVEE_VARIANT,

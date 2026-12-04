@@ -197,6 +197,7 @@ bed has been tested on real hardware.
 | [Sleep Assist Pro](docs/beds/sleep-assist-pro.md) | [Sleep Assist Pro](docs/beds/sleep-assist-pro.md) | Base-i4/i5, KSBT, KSWF, KSPSBED and KSSLBED receivers selected in the app |
 | [SHUS](docs/beds/shus.md) | SHUS Android app, mattress heat and firmness | SHUS receivers |
 | [Smart Comfort seats](docs/beds/smart-comfort.md) | [Smart Comfort by SYNARGY](docs/beds/smart-comfort.md#synargy), [Smart Comfort (SYNERGY)](docs/beds/smart-comfort.md#synergy) | SYNARGY, Smart Comfort reclining seats |
+| [Smart Zone Bed](docs/beds/smart-zone-bed.md) | Smart Zone Bed pressure controls and readings | 2ZONE, iZONE, 6ZONE |
 | [SmartBed](docs/beds/smartbed.md) | SmartBed app: CB, Standard, Dacheng, CB24, CB27, CB24AB, CB1221 and CB27New receivers, and the 126 and 265 headboards | OKIN, Amada, Lucid L600 |
 | [Snore Monitor](docs/beds/onlysnore.md) | Snore Monitor | OKIN |
 | [Solace](docs/beds/ff_frame.md) | [Solace remotes and the HomeKobo, Sealy MotionFlex and Sweet Night apps](docs/beds/ff_frame.md#solace-name-routes), [Woosa Sleep app](docs/beds/ff_frame.md#woosa-sleep), [Sophie app](docs/beds/ff_frame.md#sophie), [Sealy FlexiRest app](docs/beds/ff_frame.md#sealy-flexirest), [BedSense app](docs/beds/ff_frame.md#bedsense), [Adjustable bed 8.0 app (QMS / Tri-mix)](docs/beds/ff_frame.md#adjustable-bed-80), [Motion Bed app](docs/beds/ff_frame.md#motion-bed), [ELECTROBED app (S3-4)](docs/beds/ff_frame.md#electrobed-s3-4) | Solace, Sealy, Woosa |

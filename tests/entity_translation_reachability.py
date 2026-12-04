@@ -191,6 +191,14 @@ async def factory_controllers() -> list[BedController]:
                         device_name=coordinator.entry.data.get(CONF_BLE_DEVICE_NAME),
                     )
                 )
+    from custom_components.adjustable_bed.beds.smart_zone_bed import SmartZoneBedController
+    from custom_components.adjustable_bed.profiles.smart_zone_bed import MODELS as SMART_ZONE_MODELS
+
+    controllers.extend(
+        SmartZoneBedController(_FactoryCoordinator(), SMART_ZONE_MODELS[name])
+        for name in ("2ZONE", "iZONE")
+    )
+
     from custom_components.adjustable_bed.profiles.meise_motion import LAYOUTS as MEISE_LAYOUTS
 
     for layout in MEISE_LAYOUTS:
