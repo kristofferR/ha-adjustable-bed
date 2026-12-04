@@ -36,6 +36,7 @@ from .bond_verification import (
 )
 from .command_scheduler import ALL_COMMAND_RESOURCES, CommandOutcome, current_command_context
 from .const import (
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_OKIN_CST,
     BED_TYPE_SLEEP_NUMBER,
@@ -1700,7 +1701,7 @@ class CoordinatorBondsMixin:
         connections skip the request so control is not lost to it on every
         connect (#633).
         """
-        if self._bed_type != BED_TYPE_FURNIMOVE:
+        if self._bed_type not in {BED_TYPE_FURNIMOVE, BED_TYPE_DUNLOPILLO_OFFLINE}:
             return
         client = self._client
         if client is None:
