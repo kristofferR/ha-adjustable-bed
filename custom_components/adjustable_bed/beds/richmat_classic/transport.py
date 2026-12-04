@@ -31,6 +31,7 @@ class Transport:
     write: BleakGATTCharacteristic
     notify: BleakGATTCharacteristic
     wire: Wire
+    prefer_write_without_response: bool = False
 
     @property
     def has_notifications(self) -> bool:
@@ -38,7 +39,8 @@ class Transport:
 
     @property
     def response(self) -> bool:
-        # Bleak requires an explicit ATT choice. The app did not set writeType.
+        if self.prefer_write_without_response and "write-without-response" in self.write.properties:
+            return False
         return "write" in self.write.properties
 
 

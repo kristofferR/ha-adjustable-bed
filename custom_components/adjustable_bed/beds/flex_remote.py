@@ -698,8 +698,8 @@ class FlexRemoteController(BedController):
                 icon=icon, combine_sides=False, card=CARD_LIGHTING if key == "light" else CARD_UTILITY,
             )
             for key, name, icon in (
-                ("outlet", "Power outlet", "mdi:power-socket"),
-                ("lock", "Lock", "mdi:lock"),
-                ("light", "Light", "mdi:lightbulb"),
+                ("outlet", "Toggle power outlet", "mdi:power-socket"),
+                ("lock", "Toggle lock", "mdi:lock"),
+                ("light", "Toggle light", "mdi:lightbulb"),
             )
         )
