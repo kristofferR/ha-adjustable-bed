@@ -1183,6 +1183,11 @@ class BedController(GattWriter):
         return self.supports_discrete_light_control
 
     @property
+    def supports_explicit_light_off_control(self) -> bool:
+        """Return True if the bed has a dedicated light-off command."""
+        return self.supports_discrete_light_control
+
+    @property
     def supports_light_color_control(self) -> bool:
         """Return True if bed supports setting light RGB color directly."""
         return False

@@ -73,6 +73,7 @@ class OkinUartController(OkinNFrameController):
     refresh_ms = 300
     release_ms = 100
     stop_repeat_ms: int | None = None
+    allow_failed_stop_repeat = False
     notify_retry_ms = 1000
     stop_frame = codec.frame40(0)
     gatt_error_key = "sleeptime_gatt"
@@ -269,11 +270,15 @@ class OkinUartController(OkinNFrameController):
     ) -> None:
         release = asyncio.Event()
         loop = asyncio.get_running_loop()
-        submitted_at = loop.time()
+        repeat_ms = self.stop_repeat_ms
+        next_stop = loop.time()
+        if repeat_ms is not None and not self.allow_failed_stop_repeat:
+            next_stop += repeat_ms / 1000
 
         def submitted() -> None:
-            nonlocal submitted_at
-            submitted_at = loop.time()
+            nonlocal next_stop
+            if repeat_ms is not None:
+                next_stop = loop.time() + repeat_ms / 1000
             if on_submit is not None:
                 on_submit()
 
@@ -288,14 +293,21 @@ class OkinUartController(OkinNFrameController):
                     return
                 delay = self._stop_delay(loop.time())
 
+        first_sent = False
         try:
             await attempt(self._stop_delay(loop.time()))
         except (BleakError, ConnectionError, TimeoutError):
-            if self.stop_repeat_ms is None:
+            if repeat_ms is None or (self.allow_failed_stop_repeat and not self._is_current(link)):
                 raise
             # A failed submission still leaves the scheduled safety repeat.
-        if self.stop_repeat_ms is not None:
-            await attempt(submitted_at + self.stop_repeat_ms / 1000 - loop.time())
+        else:
+            first_sent = True
+        if repeat_ms is not None:
+            try:
+                await attempt(next_stop - loop.time())
+            except (BleakError, ConnectionError, TimeoutError):
+                if not (self.allow_failed_stop_repeat and first_sent and self._is_current(link)):
+                    raise
         if self._pending_stop is link:
             self._pending_stop = None
 

@@ -90,6 +90,7 @@ OPTIONAL_FIELDS: Final = (
     "mattress_side",
     "sound",
     "light",
+    "gentle_wake",
     "confirm_custom_position",
 )
 
@@ -128,6 +129,7 @@ class AlarmCapability:
     mattress_sides: tuple[str, ...] = ()
     sounds: tuple[str, ...] = ()
     light: bool = False
+    gentle_wake: bool = False
     # The bed refuses to turn an alarm on without an explicit wake action.
     requires_wake_action: bool = False
     # Wake actions that move to a user-saved position need explicit consent.
@@ -169,6 +171,7 @@ class AlarmCapability:
             "mattress_side": bool(self.mattress_sides),
             "sound": bool(self.sounds),
             "light": self.light,
+            "gentle_wake": self.gentle_wake,
             "confirm_custom_position": bool(self.confirm_actions),
         }[name]
 
@@ -196,6 +199,7 @@ class AlarmRequest:
     mattress_side: str | None = None
     sound: str = "none"
     light: bool = False
+    gentle_wake: bool = False
     confirm_custom_position: bool = False
     # Internal, captured by live preflight; never accepted from service input.
     record_identity: tuple[int, int] | None = None
