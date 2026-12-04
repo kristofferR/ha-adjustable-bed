@@ -81,6 +81,7 @@ from .const import (
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_ERGOMOTION,
+    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_JENSEN,
@@ -3090,8 +3091,10 @@ class AdjustableBedCoordinator(
             and capability.releases_hold_after_prepare is True
         ):
             controller = capability
+        require_stop_ack = (
+            traits.requires_stop_ack or traits.requires_scoped_stop_ack or self._bed_type == BED_TYPE_FLEX_REMOTE
+        )
         on_release = None
-        require_stop_ack = traits.requires_stop_ack or traits.requires_scoped_stop_ack
         if controller is not None and not require_stop_ack:
             on_release = controller.on_gesture_cancel if cancelled else controller.on_gesture_release
         await self._command_scheduler.async_release_hold(

@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.command_scheduler import (
     StreamMember,
     command_resources,
 )
+from custom_components.adjustable_bed.errors import BedNotConnectedError
 from tests.hold_lease_wire import virtual_clock
 
 CONCURRENT = command_resources("motor:back", "motor:legs", "motor:head")
@@ -610,3 +611,52 @@ async def test_a_write_failing_after_a_stop_preemption_reports_the_failure(clock
         await asyncio.wait_for(back, 1)
     scheduler.finish_stop(epoch)
     assert reported == [None]
+
+
+@pytest.mark.parametrize("movement_failed", [False, True])
+async def test_late_scoped_stop_waits_for_superseded_stream_cleanup(
+    clock: Any, movement_failed: bool,
+) -> None:
+    scheduler = DeviceCommandScheduler("expired-stream-release")
+    driver = FakeDriver()
+    releasing = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def release_stream() -> None:
+        releasing.set()
+        await finish.wait()
+        raise BedNotConnectedError("bed_stop_unconfirmed")
+
+    async def fail_tick(_members: tuple[StreamMember, ...]) -> None:
+        raise ConnectionError("movement failed")
+
+    if movement_failed:
+        driver.write_stream_tick = fail_tick
+    driver.release_stream = release_stream
+    old = join(scheduler, driver, member("back", lease=HoldLease("card", 1, "up", 0.02)))
+    stop = None
+    try:
+        await asyncio.wait_for(releasing.wait(), 1)
+        # A newer gesture may reserve this owner and resource while the old
+        # stream still waits for its own release.
+        scope = command_resources("motor:back")
+        assert scheduler.claim_hold(HoldLease("card", 2, "down", 0.7), scope) is HoldClaim.START
+        stop = asyncio.create_task(scheduler.async_release_hold("card", 1, resources=scope))
+        await asyncio.sleep(0)
+        assert not stop.done()
+        finish.set()
+        movement, release = await asyncio.gather(old, stop, return_exceptions=True)
+        assert isinstance(release, BedNotConnectedError)
+        assert release.translation_key == "bed_stop_unconfirmed"
+        if movement_failed:
+            assert isinstance(movement, ConnectionError)
+            assert str(movement) == "movement failed"
+        else:
+            assert movement is release
+        assert scheduler.claim_hold(
+            HoldLease("card", 2, "down", 0.7), scope, reserve=False,
+        ) is HoldClaim.RENEW
+    finally:
+        finish.set()
+        await asyncio.gather(*(task for task in (old, stop) if task is not None), return_exceptions=True)
+        await scheduler.async_shutdown()

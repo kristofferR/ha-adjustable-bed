@@ -63,6 +63,7 @@ import functools
 import inspect
 import json
 import logging
+import math
 import os
 import subprocess
 import sys
@@ -338,6 +339,43 @@ def _stopped(call: Call, *, scheduled: bool = False, after_s: float = STOP_AFTER
     return run_scheduled if scheduled else run
 
 
+async def _flex_overlapping_motors(controller: Any) -> None:
+    """Record Flex Remote's back + legs stream and its partial release."""
+    from custom_components.adjustable_bed.command_scheduler import (
+        DeviceCommandScheduler,
+        StreamMember,
+        current_command_context,
+    )
+
+    coordinator = controller._coordinator
+    scheduler = DeviceCommandScheduler("flex-remote-wire")
+    resources = controller.execution.concurrent
+
+    async def run(body: Any) -> None:
+        context = current_command_context()
+        assert context is not None
+        original_cancel = coordinator.cancel_command
+        coordinator.cancel_command = context.cancel_event
+        try:
+            await body(controller)
+        finally:
+            coordinator.cancel_command = original_cancel
+
+    async def press(motor: str, duration: float) -> None:
+        await scheduler.execute_stream_member(
+            StreamMember(
+                motor=motor, resource=f"motor:{motor}", action="up",
+                deadline=math.inf, duration_s=duration,
+            ),
+            resources,
+            run,
+        )
+
+    back = asyncio.create_task(press("back", 0.3))
+    await asyncio.sleep(0.12)
+    await asyncio.gather(back, press("legs", 0.4))
+
+
 def _base_actions() -> list[str]:
     """Public no-argument actions of ``BedController``, in name order."""
     from custom_components.adjustable_bed.beds.base import BedController
@@ -379,6 +417,8 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         for motor in MOTORS:
             for action in ("up", "down", "stop"):
                 plan.append(Command(f"{motor}_{action}", _method(f"move_{motor}_{action}")))
+    if controller._coordinator.bed_type == "flex_remote":
+        plan.append(Command("overlap:back_and_legs", _flex_overlapping_motors, True, movement=True))
     for name in ("stop_all", "preset_flat", "preset_zero_g", "preset_anti_snore", "preset_tv"):
         if mattress1st_without_release and name in {"stop_all", "preset_zero_g"}:
             continue
@@ -2511,6 +2551,19 @@ def default_scenario(bed_type: str) -> Scenario:
         )
     if bed_type == "sealy_posturematic":
         data.update({const.CONF_PRODUCT_TYPE: "0", const.CONF_BED_TYPE: "sealy_posturematic"})
+    if bed_type == const.BED_TYPE_SEALY_SMART_LIFE:
+        from custom_components.adjustable_bed.codec.sealy_smart_life import status
+
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_BLE_DEVICE_NAME: "KSSLBED03DEMO"},
+            replies={
+                f"write:{status('KSSLBED00DEMO').hex()}": (
+                    b'{"id":"KSSLBED00DEMO","type":12,"data_hex":'
+                    b'"21 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 03 01 30 EC 01 00 00 00 03 00 00"}'
+                ).hex(),
+            },
+        )
     if bed_type == const.BED_TYPE_AXIS:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
@@ -4079,6 +4132,7 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(Scenario(id=f"flexispot:{model}", bed_type="flexispot",
         entry_data={"product_type": model}, layout_id="flexispot")
         for model in ("eb703", "eb704", "eb803"))
+    scenarios.append(Scenario(id="flex_remote:k1", bed_type="flex_remote"))
     scenarios.append(_ambient_scenario(split=True))
     for branch in ("box15", "box1220", "box24"):
         for layout in ("prime", "lombar", "infinity"):
@@ -4500,6 +4554,10 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         client._connected_device = BLEDevice(
             client.address, scenario.entry_data["ble_device_name"], {}
         )
+    if scenario.bed_type == "sealy_smart_life":
+        from bleak.backends.device import BLEDevice
+
+        client._connected_device = BLEDevice(client.address, "KSSLBED00DEMO", {})
     if scenario.bed_type in {"bedtech_bed_control", "richmat_easy_rest", "ergoguest", "konfurt", "movita", "roewa"} or (
         scenario.bed_type == "solace" and scenario.protocol_variant == "flexirest"
     ):
@@ -4511,7 +4569,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             coordinator.controller_state.update((update.key, update.value) for update in updates)
 
         coordinator.handle_controller_state_updates = receive
-    if scenario.bed_type in {"askona", "ar_connect", "axis", "lp_comfort"} or (
+    if scenario.bed_type in {"askona", "ar_connect", "axis", "lp_comfort", "sealy_smart_life"} or (
         scenario.bed_type == "richmat_sleep_receiver" and scenario.protocol_variant == "thomas"
     ):
         # These commands require the state published by their notification handlers.
@@ -4839,7 +4897,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         )
 
         if controller._coordinator.bed_type in {
-            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote", "vispring",
+            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote", "flex_remote", "vispring",
             *OKIN_GATEWAY_APP_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
         }:
             session = SimpleNamespace(
