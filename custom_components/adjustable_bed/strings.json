@@ -615,6 +615,7 @@
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
           "adjustable_lift_bed_receiver": "Bluetooth address controlled by Adjustable Lift Bed",
+          "aeroflex_confirmed_address": "Bluetooth address used in the Aeroflex app",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
@@ -627,6 +628,7 @@
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
+          "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_layout": "Malouf/Lucid motor layout",
@@ -711,6 +713,7 @@
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
+          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
           "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
@@ -724,6 +727,7 @@
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
+          "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
@@ -1128,6 +1132,7 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "aeroflex_receiver": "Home Assistant could not verify the selected Aeroflex receiver.",
       "dewert_smart_remote_receiver_mismatch": "The selected receiver does not offer the expected DEWERT write and notification channels.",
       "secret_motionbed_gatt": "The selected receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed.",
       "already_configured": "This Bluetooth address already belongs to an Adjustable Bed entry. Check both active and ignored Adjustable Bed entries under Settings > Devices & services, then reload or reconfigure that entry instead of adding it again.",
@@ -1204,6 +1209,7 @@
       "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
       "comfortbase_a118_choose_model": "Choose the model shown in ComfortBase.",
       "dewert_smart_remote_confirmation_required": "Enter the address of the same receiver you selected from DEWERT smart remote.",
+      "okin_remote_bts_receiver": "Confirm this exact Bluetooth address in OKIN smart remote 2.1.",
       "secret_motionbed_confirm_receiver": "Enter the address of this exact receiver from the Secret Motion Bed app.",
       "dr_oz_confirm_receiver": "Confirm the selected Bluetooth address in the Dr Oz Base app.",
       "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
@@ -1212,6 +1218,8 @@
       "beyond_sleep_receiver": "Confirm the address you selected in Beyond Sleep.",
       "tsi_rfp_confirmation_required": "Confirm the exact Bluetooth receiver controlled by TSI RFP 1.0.3.",
       "soflier_receiver_confirmation_required": "Confirm that Soflier controls the selected Bluetooth address.",
+      "aeroflex_address_confirmation": "Enter the address of the selected Aeroflex receiver.",
+      "aeroflex_layout_required": "Choose Single, Double left, or Double right.",
       "mattress1st_address_confirmation": "Enter the selected Bluetooth address to confirm that Mattress1st Remote controls this bed.",
       "titan_enso_address_confirmation": "Enter the selected Bluetooth address to confirm that Titan by Enso controls this bed.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
@@ -1295,6 +1303,7 @@
       "ergobed_profile": "Enter the exact Bluetooth name shown in ErgoBed Control, including uppercase HHC and a supported model selector.",
       "moodbase_profile": "Enter the exact 14-character Bluetooth name shown in MoodBase, including uppercase HHC.",
       "l2motion_profile": "Enter the bed's Bluetooth name exactly as L2 Motion shows it.",
+      "aeroflex_pair": "Choose the two Aeroflex Double receivers in their configured Left and Right order.",
       "pair_bed_missing": "One of the chosen beds is no longer set up. Choose two beds from the list.",
       "octo_tv_lift_pairing_unsupported": "A one-motor Octo TV or bed lift cannot have Left and Right controls. Keep it as a single bed.",
       "invalid_angle": "Enter an angle greater than 0 and up to 180 degrees.",
@@ -1404,6 +1413,7 @@
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
+          "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_transport": "Bluetooth connection",
           "malouf_app_primary": "Primary bed in the app",
@@ -1433,6 +1443,7 @@
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
+          "aeroflex_confirmed_address": "Bluetooth address used in the Aeroflex app",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
@@ -1526,6 +1537,7 @@
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
+          "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
@@ -1568,6 +1580,7 @@
           "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
           "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
@@ -1648,6 +1661,7 @@
           "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "adjustable_lift_bed_receiver": "Bluetooth address controlled by Adjustable Lift Bed",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "aeroflex_confirmed_address": "Bluetooth address used in the Aeroflex app",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
@@ -1714,6 +1728,7 @@
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
+          "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_app_transport": "Bluetooth connection",
@@ -1806,6 +1821,7 @@
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
+          "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
@@ -1874,6 +1890,7 @@
           "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
           "adjustable_lift_bed_receiver": "Bluetooth address controlled by Adjustable Lift Bed",
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "aeroflex_confirmed_address": "Bluetooth address used in the Aeroflex app",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
@@ -1940,6 +1957,7 @@
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
+          "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
           "malouf_app_transport": "Bluetooth connection",
@@ -2032,6 +2050,7 @@
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
+          "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
@@ -2320,6 +2339,22 @@
       "combined_movement_up": {"name": "Raise sections together"},
       "chair_position_up": {"name": "Raise chair position"},
       "chair_position_down": {"name": "Lower chair position"},
+      "okin_remote_bts_massage_mode_1": {"name": "Massage mode 1"},
+      "okin_remote_bts_massage_mode_2": {"name": "Massage mode 2"},
+      "okin_remote_bts_massage_mode_3": {"name": "Massage mode 3"},
+      "okin_remote_bts_massage_off": {"name": "Massage off"},
+      "okin_remote_bts_massage_head_up": {"name": "Increase head massage"},
+      "okin_remote_bts_massage_head_down": {"name": "Decrease head massage"},
+      "okin_remote_bts_massage_foot_up": {"name": "Increase foot massage"},
+      "okin_remote_bts_massage_foot_down": {"name": "Decrease foot massage"},
+      "okin_remote_bts_massage_toggle": {"name": "Toggle massage"},
+      "okin_remote_bts_massage_wave": {"name": "Wave massage"},
+      "okin_remote_bts_sync": {"name": "Toggle synchronization"},
+      "okin_remote_bts_outlet": {"name": "Toggle outlet"},
+      "okin_remote_bts_lock": {"name": "Toggle control lock"},
+      "okin_remote_bts_save_memory": {"name": "Save memory"},
+      "rise_up": {"name": "Raise seat lift"},
+      "rise_down": {"name": "Lower seat lift"},
       "combined_movement_down": {"name": "Lower sections together"},
       "shus_left_traction_start": {
         "name": "Start left traction"
@@ -5449,6 +5484,7 @@
       "pillow": {
         "name": "Pillow"
       },
+      "rise": {"name": "Seat lift"},
       "neck": {
         "name": "Neck"
       },
@@ -14668,6 +14704,12 @@
     "ergo_wellness_name_mismatch": {
       "message": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID."
     },
+    "aeroflex_receiver": {
+      "message": "Aeroflex requires the confirmed receiver with a Bluetooth name containing 6BR and a compatible write-without-response characteristic."
+    },
+    "aeroflex_pair": {
+      "message": "Choose the two Aeroflex Double receivers in their configured Left and Right order."
+    },
     "smart_zone_bed_receiver": {
       "message": "Choose the receiver used by Smart Zone Bed and the same model as in the app."
     },
@@ -15714,6 +15756,14 @@
     "comfortbase_a118_gatt": {
       "message": "The ComfortBase receiver must expose one FFE9 characteristic with a single write mode."
     },
+    "okin_remote_bts_receiver": {"message": "Confirm this exact Bluetooth receiver and choose its handset layout in setup."},
+    "okin_remote_bts_gatt": {"message": "This receiver does not offer the Bluetooth channels used by OKIN smart remote 2.1."},
+    "okin_remote_bts_hold": {"message": "Choose a control available on the configured handset."},
+    "okin_remote_bts_write_unconfirmed": {"message": "The Bluetooth proxy did not confirm the write. Reconnect after the original connection closes."},
+    "okin_remote_bts_stop_unconfirmed": {"message": "Bluetooth could not confirm the stop on the connection that moved the bed. Use the physical remote to stop movement if needed."},
+    "okin_remote_bts_release_pending": {"message": "Stop the current handset command before sending another control."},
+    "okin_remote_bts_rename_failed": {"message": "The receiver did not complete the Bluetooth name write."},
+    "okin_remote_bts_name": {"message": "Enter a Bluetooth name with 1 to {limit} bytes in UTF-8."},
     "secret_motionbed_selection": {"message": "Confirm this receiver’s Bluetooth address in the Secret Motion Bed app."},
     "dewert_smart_remote_receiver_mismatch": {"message": "This receiver does not offer the expected DEWERT write and notification channels."},
     "secret_motionbed_gatt": {"message": "This receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed."},
@@ -17275,6 +17325,7 @@
       "options": {
         "furnimove": "FurniMove / OKIN Smart Remote app",
         "dunlopillo_offline": "Dunlopillo app (offline controls)",
+        "okin_remote_bts": "OKIN smart remote 2.1 app (DewertOkin)",
         "okin_uuid": "No app: Okimat or OKIN handset code (requires pairing)",
         "okin_dot": "No app: DOT remote (RF34 or RF6707)",
         "okin_rf_eco_bt": "No app: single-actuator staircase, RF ECO BT (requires pairing)",
