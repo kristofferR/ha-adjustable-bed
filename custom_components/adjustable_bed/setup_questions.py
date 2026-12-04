@@ -3439,7 +3439,7 @@ def _comfortbase_a118_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return selection_errors(data, data.get(CONF_ADDRESS, ""))
 
 
-def _aeroflex_errors(data: Mapping[str, Any]) -> dict[str, str]:
+def _aeroflex_bed_errors(data: Mapping[str, Any]) -> dict[str, str]:
     errors = {}
     if data.get(CONF_PRODUCT_TYPE) not in aeroflex_bed.LAYOUTS:
         errors[CONF_PRODUCT_TYPE] = "aeroflex_layout"
@@ -4469,7 +4469,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: aeroflex_bed.REFRESH_MS,
         },
         derive=lambda data: {CONF_HAS_MASSAGE: data.get(CONF_PRODUCT_TYPE) in ("A3RM", "U3RM")},
-        validate=_aeroflex_errors,
+        validate=_aeroflex_bed_errors,
         title=lambda _data: aeroflex_bed.NAME,
     ),
     BED_TYPE_MOTECK_TBA5: _asking(

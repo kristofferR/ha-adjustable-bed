@@ -98,6 +98,7 @@ bed has been tested on real hardware.
 | Family | Apps, remotes and receivers | Brands |
 |--------|-----------------------------|--------|
 | Intellibed Sleep Genius | [OLD](docs/beds/keeson.md#intellibed-sleep-genius-old), [HHC](docs/beds/motomotion.md#intellibed-sleep-genius-hhc), massage and lights only | Intellibed |
+| [Aeroflex Bed](docs/beds/richmat.md#aeroflex-bed) | Aeroflex Bed app (6BRM, A3RM, U3RM, hardware unverified) | Aeroflex |
 | [Aging in Place / Dawn House](docs/beds/keeson.md#aging-in-place--dawn-house) | [Aging in Place / Dawn House](docs/beds/keeson.md#aging-in-place--dawn-house) | Dawn House |
 | [Ergo Wellness](docs/beds/keeson.md#ergo-wellness) | Ergo Wellness app, Bluetooth bed controls | Ergo Wellness |
 | [AI Bed](docs/beds/ai_bed.md) | Limos, QRRM, HJ001 and shared controls for 305, 307 and 309 | AI Bed app |
@@ -105,7 +106,6 @@ bed has been tested on real hardware.
 | [M3 Ambient](docs/beds/ambient.md) | M3 Ambient app, one-piece and split | M3 Ambient |
 | [Bedgear](docs/beds/motomotion.md#bedgear) | [Bedgear](docs/beds/motomotion.md#bedgear) | Bedgear |
 | [BedJet PowerLayer](docs/beds/bedjet-powerlayer.md) | [BedJet PowerLayer adjustable frame](docs/beds/bedjet-powerlayer.md) | BedJet (the frame, not the BedJet climate unit) |
-| [Aeroflex Bed](docs/beds/richmat.md#aeroflex-bed) | Aeroflex Bed app (6BRM, A3RM, U3RM, hardware unverified) | Aeroflex |
 | [BedTech, newer app](docs/beds/richmat.md#bedtech) | [BedTech app](docs/beds/richmat.md#bedtech), [Older BedTech controls](docs/beds/richmat.md#bedtech) | BedTech |
 | [Bed Tech, older app](docs/beds/richmat.md#bed-tech) | [Bed Tech app](docs/beds/richmat.md#bed-tech), [separate sleep and intervention receiver](docs/beds/richmat.md#bed-tech) | BedTech |
 | [BetterLiving2](docs/beds/keeson.md#betterliving2) | [BetterLiving / BetterLiving2 app](docs/beds/keeson.md#betterliving2) | BetterLiving |

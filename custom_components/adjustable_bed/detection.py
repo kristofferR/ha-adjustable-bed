@@ -415,6 +415,7 @@ from .discovery_hints import (
 from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, TOPCARE_NAME_HINT
+from .profiles import aeroflex_bed
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -2594,8 +2595,10 @@ def _detect_bed_type_with_app_candidates(
                 *(result.ambiguous_types or ()), BED_TYPE_ESHINE_OKIN,
             ]))
             result.signals.append("name:eshine_okin_app_candidate")
-    if first.name(BED_TYPE_AEROFLEX_BED) and first.service(BED_TYPE_AEROFLEX_BED) and not any(
-        signal.startswith("excluded:") for signal in result.signals
+    if (
+        first.service(BED_TYPE_AEROFLEX_BED)
+        and any(aeroflex_bed.layout_matches(layout, service_info.name) for layout in aeroflex_bed.LAYOUTS)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
     ):
         if result.bed_type is None:
             result = DetectionResult(BED_TYPE_AEROFLEX_BED, 0.3, result.signals)

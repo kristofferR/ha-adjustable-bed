@@ -20,11 +20,12 @@ from ...command_scheduler import current_command_context, note_frame_skipped, no
 from ...const import CONF_AEROFLEX_RECEIVER, CONF_AEROFLEX_TRANSPORT, CONF_PRODUCT_TYPE
 from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
+from ...labels import display_label
 from ...profiles import aeroflex_bed as app
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
 from ..cancellation import cancellable, settled
-from ..catalog_buttons import Kind, catalog_button
+from ..catalog_buttons import Kind, catalog_button, save_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -501,7 +502,18 @@ class AeroflexBedController(BedController):
 
     @property
     def supports_memory_programming(self) -> bool:
-        return any(preset.save is not None for preset in self.layout.memory)
+        return bool(self.memory_slots_programmed_by_presets)
+
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return True
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset(
+            slot for slot, preset in enumerate(self.layout.memory, start=1)
+            if preset.save is not None
+        )
 
     @property
     def memory_slot_count(self) -> int:
@@ -516,6 +528,9 @@ class AeroflexBedController(BedController):
         await self.send_preset(self._memory(memory_num))
 
     async def program_memory(self, memory_num: int) -> None:
+        raise invalid("button_confirmation_required")
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
         await self.send_preset(self._memory(memory_num), save=True)
 
     @property
@@ -613,14 +628,25 @@ class AeroflexBedController(BedController):
                 )
             if preset.save is not None:
                 specs.append(
-                    catalog_button(
+                    save_button(
                         "aeroflex_save_" + key,
-                        "Save " + labels[key],
+                        "Save " + display_label(labels[key], mid_sentence=True),
                         partial(_preset_button, key=key, save=True),
-                        kind=Kind.SAVE,
-                        enforce_confirmation=key == "tilt",
+                        enforce_confirmation=True,
                     )
                 )
+        for slot in sorted(self.memory_slots_programmed_by_presets):
+            specs.append(
+                save_button(
+                    f"program_memory_{slot}",
+                    f"Save memory {slot}",
+                    lambda ctrl, n=slot: ctrl.program_memory(n),
+                    confirmed_press_fn=lambda ctrl, n=slot: ctrl.program_memory_confirmed(n),
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    cancel_movement=False,
+                )
+            )
         massage_labels = {
             "massage_start": "Start massage",
             "massage_mode": "Cycle massage mode",

@@ -217,12 +217,24 @@ async def test_prewrite_gate_rejects_unqualified_connections(fault):
     assert not writes(target)
 
 
-def test_shared_name_and_service_only_offer_the_app():
-    detected = detect_bed_type_detailed(advertisement())
-    assert detected.bed_type != const.BED_TYPE_AEROFLEX_BED
-    assert const.BED_TYPE_AEROFLEX_BED in detected.ambiguous_types
-    generic = detect_bed_type_detailed(advertisement("Other bed"))
-    assert const.BED_TYPE_AEROFLEX_BED not in (generic.ambiguous_types or ())
+@pytest.mark.parametrize(
+    ("name", "service", "candidate"),
+    (
+        ("6BRM-bed", W[0], True),
+        ("6brm-bed", N[0], True),
+        ("QRRM", W2[0], True),
+        ("6BR-device", N[0], False),
+        ("6BRM-bed", "0000180a-0000-1000-8000-00805f9b34fb", False),
+        ("Other bed", W[0], False),
+    ),
+)
+def test_shared_name_and_service_only_offer_the_app(name, service, candidate):
+    detected = detect_bed_type_detailed(advertisement(name, service))
+    assert (
+        const.BED_TYPE_AEROFLEX_BED in {detected.bed_type, *(detected.ambiguous_types or ())}
+    ) is candidate
+    if detected.bed_type == const.BED_TYPE_AEROFLEX_BED:
+        assert detected.confidence < 0.5
 
 
 @pytest.mark.parametrize(
@@ -387,6 +399,7 @@ async def test_registered_save_preset_uses_the_layouts_writable_slots(
     operand,
 ):
     from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
 
     target = client(N)
     mock_async_ble_device_from_address.return_value.address = ADDRESS
@@ -407,9 +420,12 @@ async def test_registered_save_preset_uses_the_layouts_writable_slots(
     await hass.async_block_till_done()
     [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
 
-    async def save() -> None:
+    async def save(*, confirmed: bool = False) -> None:
         await hass.services.async_call(
-            const.DOMAIN, "save_preset", {"device_id": device.id, "preset": slot}, blocking=True
+            const.DOMAIN,
+            "save_preset",
+            {"device_id": device.id, "preset": slot, "confirmed": confirmed},
+            blocking=True,
         )
 
     with virtual_clock():
@@ -418,10 +434,35 @@ async def test_registered_save_preset_uses_the_layouts_writable_slots(
                 await save()
             assert error.value.translation_key == "memory_programming_not_supported"
         else:
-            await save()
+            with pytest.raises(ServiceValidationError) as error:
+                await save()
+            assert error.value.translation_key == "button_confirmation_required"
+            assert not writes(target)
+            await save(confirmed=True)
 
     expected = [(N[1], operand, False), (N[1], "6e", False)] if operand is not None else []
     assert writes(target) == expected
+    if operand is not None:
+        target.write_gatt_char.reset_mock()
+        [button] = [
+            entity
+            for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            if entity.translation_key == f"program_memory_{slot}"
+        ]
+        state = hass.states.get(button.entity_id)
+        assert state is not None and state.attributes["requires_confirmation"] is True
+        with pytest.raises(ServiceValidationError) as error:
+            await hass.services.async_call("button", "press", {"entity_id": button.entity_id}, blocking=True)
+        assert error.value.translation_key == "button_confirmation_required"
+        assert not writes(target)
+        with virtual_clock():
+            await hass.services.async_call(
+                const.DOMAIN,
+                "press_confirmed",
+                {"entity_id": button.entity_id, "confirmed": True},
+                blocking=True,
+            )
+        assert writes(target) == expected
 
 
 @pytest.mark.parametrize("accepted", (True, False))
@@ -733,9 +774,18 @@ async def test_u3rm_tilt_buttons_follow_artwork_and_require_save_confirmation(
     assert not controller.supports_preset_tv
     specs = {spec.key: spec for spec in controller.controller_button_specs}
     assert specs["aeroflex_tilt"].name == "Tilt"
+    saves = {
+        "aeroflex_save_zero_gravity": "Save zero gravity",
+        "aeroflex_save_tilt": "Save tilt",
+        "aeroflex_save_lounge": "Save lounge",
+        "aeroflex_save_head_lumbar": "Save head and lumbar",
+        "aeroflex_save_anti_snore": "Save anti-snore",
+        "program_memory_1": "Save memory 1",
+    }
+    assert {key: spec.name for key, spec in specs.items() if spec.requires_confirmation} == saves
+    for key in saves:
+        assert specs[key].enforce_confirmation and specs[key].hold is None
     saver = specs["aeroflex_save_tilt"]
-    assert saver.name == "Save Tilt"
-    assert saver.requires_confirmation and saver.enforce_confirmation and saver.hold is None
 
     with (
         patch.object(bluetooth, "async_last_service_info", return_value=advertisement("U3RM")),

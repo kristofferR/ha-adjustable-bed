@@ -9967,10 +9967,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         aminach_control_unverified = bed_type == BED_TYPE_AMINACH_CONTROL and (
             result is None or not result.succeeded or not report.aminach_control_route_valid
         )
-        aeroflex_unverified = bed_type == BED_TYPE_AEROFLEX_BED and (result is None or not result.succeeded)
+        aeroflex_bed_unverified = bed_type == BED_TYPE_AEROFLEX_BED and (
+            result is None or not result.succeeded
+        )
         transport_mismatch = (
             (bed_type == BED_TYPE_DUNLOPILLO_OFFLINE and report.writable_count != 1)
-            or aeroflex_unverified or aminach_control_unverified or a136_unverified or mattress1st_unverified or okin_gateway_unverified
+            or aeroflex_bed_unverified or aminach_control_unverified or a136_unverified or mattress1st_unverified or okin_gateway_unverified
             or iflex_unverified or emons_unverified
             or dr_oz_unverified or sialiy_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or comfortbase_a118_unverified or dandy_home_unverified or lattoflex_unverified
@@ -10138,7 +10140,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         elif qualified_keeson_unverified and self._pending_entry[CONF_BED_TYPE] == BED_TYPE_TITAN_ENSO:
             capabilities = report.error or await self._format_capabilities(report)
         elif (
-            aeroflex_unverified or a136_unverified or a8rm_unverified or comfortbase_a118_unverified
+            aeroflex_bed_unverified or a136_unverified or a8rm_unverified or comfortbase_a118_unverified
             or lattoflex_unverified or legacy_remote_unverified
         ):
             if report.freshness is FreshnessStatus.FRESH:

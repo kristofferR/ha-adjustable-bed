@@ -14,10 +14,9 @@ from ..const import (
     RICHMAT_NORDIC_SERVICE_UUID,
     RICHMAT_WILINKE_W4_SERVICE_UUID,
 )
-from ..profiles import aeroflex_bed
 from ..profiles.jerome_adjustable_base import SCAN_TERMS
 from ..profiles.richmat import ATLAS_LIFT_SCAN_KEYWORD, TOPCARE_SCAN_KEYWORD
-from ._hints import Case, Hint, names, services
+from ._hints import Hint, names, services
 
 ATLAS_LIFT_NAME_HINT = names(
     ATLAS_LIFT_SCAN_KEYWORD, bed_types={BED_TYPE_ATLAS_LIFT}, anywhere=True
@@ -40,7 +39,6 @@ HINTS: tuple[Hint, ...] = (
         "0000fee9-0000-1000-8000-00805f9b34bb",  # WiLinke W2
         bed_types={BED_TYPE_RICHMAT, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_AEROFLEX_BED},
     ),
-    names(*aeroflex_bed.LAYOUTS, "QRRM", bed_types={BED_TYPE_AEROFLEX_BED}, case=Case.IGNORE_CASE),
     # W4 is a generic short UUID; detection requires a Richmat name with it.
     *services(RICHMAT_WILINKE_W4_SERVICE_UUID, bed_types={BED_TYPE_RICHMAT, BED_TYPE_RICHMAT_CLASSIC_APPS}),
     *services(
