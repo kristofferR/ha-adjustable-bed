@@ -2125,6 +2125,12 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "softide":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="3", layout_id="softide",
                         entry_data={"protocol_variant": "3", "product_type": "primary", "ble_device_name": "KSWF16S182"})
+    if bed_type == const.BED_TYPE_SOFTIDE_335:
+        name = "Softide test receiver"
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="sfd1_p1",
+            entry_data={"ble_device_name": name},
+        )
     if bed_type == "ergosportive":
         from custom_components.adjustable_bed.profiles.ergosportive import CONTROLS
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="remote",
@@ -2379,6 +2385,16 @@ def default_scenario(bed_type: str) -> Scenario:
             entry_data={const.CONF_BED_TYPE: bed_type, const.CONF_PROTOCOL_VARIANT: "ABM10"},
             layout_id="dreamsense:gatt:1",
             replies={"write:6e0a000179": "6e0e00037f"},
+        )
+    if bed_type == const.BED_TYPE_NEOMOTION:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="standard_2",
+            layout_id="duroflex_wave:g1",
+            entry_data={
+                const.CONF_MOTOR_COUNT: 2, const.CONF_HAS_MASSAGE: True,
+                const.CONF_JIECANG_APP_TRANSPORT: "auto",
+            },
+            replies={"write:f1f100024000427e": "f2f20f0100007e,f2f20e0106007e"},
         )
     if bed_type == "duroflex_wave":
         return Scenario(
@@ -3808,6 +3824,11 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(_banville_scenario(f"banville:{variant}", variant)
                      for variant in ("p1_3", "p2_4", "p2_5"))
     scenarios.extend(taly_scenarios()[1:])
+    scenarios.append(Scenario(
+        id="softide_335:sfd1_p2", bed_type=const.BED_TYPE_SOFTIDE_335,
+        protocol_variant="sfd1_p2",
+        entry_data={"ble_device_name": "Softide test 14S"},
+    ))
     scenarios.extend((
         okin_smart_remote_scenario("okin_remote_bts:legacy", "bedding-all", "legacy"),
         okin_smart_remote_scenario("okin_remote_bts:seating", "84582", "compact_css"),
@@ -3998,6 +4019,22 @@ def build_scenarios() -> list[Scenario]:
                 "before:lights_on": "000006000300020000",
                 "before:lights_off": "f2f20500ff00ff0040",
             },
+        ),
+    ))
+    neomotion = default_scenario(const.BED_TYPE_NEOMOTION)
+    scenarios.extend((
+        replace(
+            neomotion, id="neomotion:g3", layout_id="duroflex_wave:g3",
+            protocol_variant="standard_4_bilateral",
+            entry_data={**neomotion.entry_data, const.CONF_MOTOR_COUNT: 4, const.CONF_HAS_LIGHT: True},
+        ),
+        replace(
+            neomotion, id="neomotion:g2", layout_id="neomotion:g2",
+            replies={"88121427-11e2-52a2-4615-ff00dec16801": "f2f20f0100007e"},
+        ),
+        replace(
+            neomotion, id="neomotion:legacy_split_divided", protocol_variant="split_after_bilateral",
+            entry_data={**neomotion.entry_data, const.CONF_MOTOR_COUNT: 4},
         ),
     ))
     jingzao = default_scenario("jd_jingzao")
@@ -4730,8 +4767,32 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 persist_capability_snapshot=lambda: None,
             ))
             return
+        if controller._coordinator.bed_type == "softide_335":
+            from custom_components.adjustable_bed.bluetooth_freshness import (
+                advertisement_time_marker,
+            )
+
+            coordinator = controller._coordinator
+            client = controller.client
+            address = coordinator.address
+            name = coordinator.entry.data["ble_device_name"].encode()
+            scanner = SimpleNamespace(
+                source="wire-snapshot", connectable=True,
+                serialize_discovered_devices=lambda: SimpleNamespace(
+                    discovered_device_advertisement_datas={address: (client, SimpleNamespace(rssi=-53))},
+                    discovered_device_timestamps={address: advertisement_time_marker()},
+                    discovered_device_raw={address: bytes((len(name) + 1, 0x09)) + name},
+                ),
+            )
+            client._connected_scanner = scanner
+            coordinator.hass.bluetooth_scanners[scanner.source] = scanner
+            await controller.async_on_connect(SimpleNamespace(
+                hass=coordinator.hass, client=client, address=address, is_current=lambda: True,
+            ))
+            return
         if controller._coordinator.bed_type in (
-            "softide", "soflier", "gardaflex", "hugel", "sherwood", "smartrest", "luffabenzpro3",
+            "softide", "soflier", "gardaflex", "hugel", "sherwood", "smartrest",
+            "luffabenzpro3",
             "cheers_smart_butler",
             *ORTHO_APP_BED_TYPES,
         ):
@@ -4773,6 +4834,11 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             )
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
+            return
+        if controller._coordinator.bed_type == "neomotion":
+            session = SimpleNamespace(async_start_notify=controller.start_notify)
+            await controller.async_on_connect(session)
+            await controller.async_after_connect(session)
             return
         if controller._coordinator.bed_type in {"banville", "beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
