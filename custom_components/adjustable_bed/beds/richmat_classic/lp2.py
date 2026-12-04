@@ -625,7 +625,7 @@ class Lp2Controller(RichmatClassicController):
                     label,
                     partial(_press, key=key, expected=gesture),
                     hold=ControllerHoldSpec(key, release_button_key="richmat_classic_release")
-                    if gesture.status == 1 and not gesture.once
+                    if gesture.status == 1 and not gesture.once and not gesture.long
                     else None,
                     requires_confirmation=gesture.once or gesture.long,
                 )

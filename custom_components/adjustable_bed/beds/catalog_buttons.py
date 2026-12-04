@@ -342,8 +342,11 @@ def catalog_button(
             else {"action": name}
         )
         control = CatalogControl(control.kind, control.translation_key, control.card, name, placeholders)
-    if control.card == CARD_PRESET_SAVE:
-        # The card confirms a tap; a held gesture would send the save unasked.
+    requires_confirmation = (
+        kwargs.pop("requires_confirmation", False) or control.card == CARD_PRESET_SAVE
+    )
+    if requires_confirmation:
+        # A button that asks for confirmation never publishes a held gesture.
         kwargs.pop("hold", None)
     if control.kind is Kind.EXTRA and _CLOCK.search(control.name):
         # Setting the clock is maintenance until the shared sync_clock action covers it.
@@ -356,8 +359,7 @@ def catalog_button(
         translation_placeholders=control.placeholders,
         card=control.card,
         # The card's Set mode guards a memory save; a preset save asks first.
-        requires_confirmation=kwargs.pop("requires_confirmation", False)
-        or control.card == CARD_PRESET_SAVE,
+        requires_confirmation=requires_confirmation,
         entity_registry_enabled_default=kwargs.pop("enabled", True) and control.enabled,
         **kwargs,
     )

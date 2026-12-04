@@ -173,8 +173,8 @@ class SoftideController(ProfileExecution[app.SoftideProfile], BedController):
             "hardware_verified": False,
             "moon_shown_samples": self._state.moon.shown,
             "moon_zero_samples": self._state.moon.zero,
-            "last_moon_rates": self._state.last_moon,
-            "last_relax_rates": self._state.last_relax,
+            "has_moon_rates": self._state.last_moon is not None,
+            "has_relax_rates": self._state.last_relax is not None,
             "frequency_preparation_pending": self._frequency_pending,
         }
 

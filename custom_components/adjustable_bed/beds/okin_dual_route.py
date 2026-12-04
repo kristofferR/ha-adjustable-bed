@@ -6,6 +6,8 @@ import asyncio
 from collections.abc import Awaitable, Callable, Iterable
 from typing import TYPE_CHECKING, Final
 
+from .cancellation import settled
+
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
     from bleak.backends.service import BleakGATTService
@@ -70,18 +72,4 @@ async def timed_release(
         if failure is not None:
             raise failure
 
-    task = asyncio.create_task(release())
-    cancelled = False
-    while not task.done():
-        try:
-            await asyncio.shield(task)
-        except asyncio.CancelledError:
-            cancelled = True
-        except Exception:
-            break
-    if cancelled:
-        # The caller's cancellation wins; still retrieve a STOP failure.
-        if not task.cancelled():
-            task.exception()
-        raise asyncio.CancelledError
-    task.result()
+    await settled(release())

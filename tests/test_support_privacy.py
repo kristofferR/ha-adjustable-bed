@@ -93,6 +93,8 @@ def test_health_readings_keep_only_their_type() -> None:
         "bed_presence": True,
         "inbedDuration": 420,
         "sleep_report": {"score": 80},
+        "recent_movement_samples": (True, False),
+        "mline_motion_window": (False, True),
         # Settings that only look similar stay readable.
         "anti_snore": 2,
         "rgb_breathe": True,
@@ -105,6 +107,8 @@ def test_health_readings_keep_only_their_type() -> None:
         "bed_presence": "<bool>",
         "inbedDuration": "<int>",
         "sleep_report": "<dict>",
+        "recent_movement_samples": "<tuple>",
+        "mline_motion_window": "<tuple>",
         "anti_snore": 2,
         "rgb_breathe": True,
         "motion_bed_variant": "hub",
@@ -310,3 +314,90 @@ async def test_masking_names_leaves_the_shared_log_buffer_intact(hass: HomeAssis
         await generate_support_bundle(hass, address=TARGET, capture_duration=0, include_logs=True)
 
     assert any(entry["message"] == "Kris side moved" for entry in logs.snapshot())
+
+
+def test_octo_pin_enrollment_packet_is_redacted_in_command_trace() -> None:
+    """Enrolling a 4-digit Octo PIN never writes plaintext PIN bytes to traces."""
+    from custom_components.adjustable_bed.beds.octo.controller import (
+        OCTO_SYSTEM_PIN_SET,
+        OctoController,
+    )
+
+    controller = OctoController(MagicMock())
+    packet = controller._build_packet([0x20, OCTO_SYSTEM_PIN_SET], [1, 2, 3, 4])
+
+    payload = controller._format_command_trace_payload(packet)
+
+    assert payload is not None
+    assert payload["hex"] == "**REDACTED**"
+
+
+def test_softide_protocol_diagnostics_omits_raw_vital_rates() -> None:
+    """Softide protocol_diagnostics reports presence booleans, never raw HR/BR tuples."""
+    from custom_components.adjustable_bed.beds.sleep_assistant.softide import SoftideController
+    from custom_components.adjustable_bed.profiles.softide import selected
+
+    coordinator = MagicMock()
+    coordinator.address = TARGET
+    controller = SoftideController(coordinator, selected({}))
+    controller._state.last_moon = (64, 15)
+    controller._state.last_relax = (58, 12)
+
+    diag = controller.protocol_diagnostics
+
+    assert diag["has_moon_rates"] is True
+    assert diag["has_relax_rates"] is True
+    assert "last_moon_rates" not in diag
+    assert "last_relax_rates" not in diag
+
+
+async def test_raw_address_capture_redacts_mline_physiological_frames_and_continuations(
+    hass: HomeAssistant,
+) -> None:
+    """Raw-address support captures hide M Line, meise.motion, and DoubleSleep live/history frames."""
+    from custom_components.adjustable_bed.codec import mline as mline_codec
+
+    runner = BLEDiagnosticRunner(hass, TARGET, capture_duration=0)
+    live = bytes.fromhex("a61003420e06")
+    legacy_live = bytes.fromhex("a611064b0e060102")
+    binary_live = bytes.fromhex("ea000007020a4b0e060001500f060002")
+    binary_history = bytes.fromhex("2a000007840002001f8b080000000000")
+    json_header = bytes([0, 0, 1, 0, 0, 0, 0, 17, 3, 89, 68, 89, 0, 0])
+    json_live = json_header + json.dumps(
+        {"cmd": "q_realtime", "val": {"L": [0, -3, 75, 14, 0, 0, 5], "R": [1, 1, 90, 19, 0, 0, 9]}},
+        separators=(",", ":"),
+    ).encode()
+    p3_history_chunk = bytes([0, 0, 2, 0, 0, 0, 0, 17, 3, 89, 68, 89, 0, 0, 0x1F, 0x8B, 0x08])
+    history = bytes.fromhex("a6300102030405060708090a")
+    split_head = bytes.fromhex("a6fe16") + bytes(range(17))
+    split_tail = bytes.fromhex("420e060102")
+    settings_frame = bytes.fromhex("a50b010203040506")
+    non_private_json = json_header + b'{"cmd":"q_time","val":{}}'
+
+    nordic_private = (
+        live,
+        legacy_live,
+        binary_live,
+        binary_history,
+        json_live,
+        p3_history_chunk,
+        split_head,
+        split_tail,
+    )
+    for frame in nordic_private:
+        await runner._handle_notification(mline_codec.NORDIC_NOTIFY, frame)
+    await runner._handle_notification(mline_codec.FFE_NOTIFY, history)
+    await runner._handle_notification(mline_codec.NORDIC_NOTIFY, settings_frame)
+    await runner._handle_notification(mline_codec.NORDIC_NOTIFY, non_private_json)
+
+    assert [captured.data_hex for captured in runner._notifications] == [
+        *["**REDACTED**"] * (len(nordic_private) + 1),
+        settings_frame.hex(),
+        non_private_json.hex(),
+    ]
+    assert list(runner._notification_payloads[mline_codec.NORDIC_NOTIFY]) == [
+        *(bytes(len(frame)) for frame in nordic_private),
+        settings_frame,
+        non_private_json,
+    ]
+    assert list(runner._notification_payloads[mline_codec.FFE_NOTIFY]) == [bytes(len(history))]

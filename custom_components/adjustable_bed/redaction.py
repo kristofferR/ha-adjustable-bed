@@ -111,6 +111,7 @@ _HEALTH_KEY = re.compile(
     r"_(?:heart|heartbeat|breath|breathing|respiration|respiratory|apnea|hrv|occupancy"
     r"|occupied|presence|inbed|onbed|outbed|awake|awakening|snoring|in_bed|on_bed|out_bed"
     r"|bed_exit|leave_bed|body_move|body_movement|body_revolve|snore_duration"
+    r"|movement_samples|motion_window"
     r"|sleep_(?:report|data|stage|score|history|status|quality)|report_cache)_"
 )
 

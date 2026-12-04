@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from ...command_scheduler import note_frame_skipped
 from ...const import KEESON_BASE_NOTIFY_CHAR_UUID, KEESON_VARIANT_SIALIY
 from ...errors import BedNotConnectedError
+from ..cancellation import settled
 from ..ore_comfort_bed import OreComfortBedController, resolve_roles
 from .qualified import WRITE_TIMEOUT
 
@@ -140,13 +141,11 @@ class SialiyController(OreComfortBedController):
                     raise BedNotConnectedError("bed_stop_unconfirmed")
 
     async def _send_release(self) -> None:
-        await self._release_link(self._require_link(), explicit_stop=True)
+        await settled(self._release_link(self._require_link(), explicit_stop=True))
 
     async def _hold(self, word: int) -> None:
         link = self._require_link()
         repeat_count, repeat_delay_ms = self.motor_pulse_settings()
         repeat_count = self.leased_hold_refreshes(repeat_delay_ms) or repeat_count
-        try:
+        async with self.releasing(lambda: self._release_link(link)):
             await self._write_on_link(link, self._frame(word), repeat_count, repeat_delay_ms)
-        finally:
-            await self._release_link(link)

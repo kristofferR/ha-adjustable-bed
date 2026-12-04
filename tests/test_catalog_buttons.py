@@ -83,6 +83,21 @@ def test_a_preset_save_asks_first_and_a_memory_save_uses_set_mode() -> None:
     assert (memory.card, memory.requires_confirmation) == (memory_card(1, save=True), False)
 
 
+def test_confirmed_catalog_button_never_keeps_a_held_gesture() -> None:
+    from custom_components.adjustable_bed.beds.entity_specs import ControllerHoldSpec
+
+    spec = catalog_button(
+        "reset",
+        "Reset",
+        _press,
+        requires_confirmation=True,
+        hold=ControllerHoldSpec("reset"),
+    )
+    assert spec is not None
+    assert spec.requires_confirmation is True
+    assert spec.hold is None
+
+
 def test_a_terse_screen_label_keeps_its_name_but_takes_the_enum_shape() -> None:
     spec = catalog_button("p", "Gravedad Cero", _press, meaning="Zero gravity 2")
     assert spec is not None

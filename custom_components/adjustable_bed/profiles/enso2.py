@@ -78,7 +78,11 @@ class Control(NamedTuple):
 
     @property
     def can_hold(self) -> bool:
-        return not self.is_save and (self.status == 1 or self.behavior in ("armed", "selectable"))
+        return (
+            not self.is_save
+            and self.label != "Reset"
+            and (self.status == 1 or self.behavior in ("armed", "selectable"))
+        )
 
     def key(self, raw: bool) -> int | None:
         return self.raw if raw else self.framed

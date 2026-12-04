@@ -264,7 +264,10 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
             or sender.handle != link.notify.handle
         ):
             return
-        self.forward_raw_notification(sender.uuid, raw, log_payload=not raw.startswith(b"\xa6\x10\x03"))
+        if raw[:1] != b"\xa6" and (
+            self._assembler.pending is None or self._assembler.pending[:1] != b"\xa6"
+        ):
+            self.forward_raw_notification(sender.uuid, raw)
         if (data := self._assembler.feed(raw)) is None:
             return
         if self.sleep_settings and data[:2] == b"\xa5\x0b" and len(data) >= 17:

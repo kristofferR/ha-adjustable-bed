@@ -746,3 +746,19 @@ async def test_history_reads_full_rows_with_elapsed_cutoff_and_never_confirms(be
         result = await request
     assert result.has_reply and [record.raw for record in result.rows] == [row]
     assert [data.hex() for data in frames(client)] == ["01b101", "01b101"]
+
+
+async def test_physiological_a6_frames_are_not_forwarded_to_raw_diagnostics(bed):
+    c, _, client = bed
+    await c.async_discover_capabilities()
+    await c.start_notify()
+    forwarded: list[bytes] = []
+    c.set_raw_notify_callback(lambda _uuid, data: forwarded.append(data))
+    sender, callback = client.start_notify.call_args.args
+
+    callback(sender, bytes.fromhex("a61003481006"))
+    callback(sender, bytes((0xA6, 0x31, 0, 73, 14, 3, 1, 125, 2, 8, 11, 30)))
+    settings_reply = bytes.fromhex("a50b0000000000000000000000000000000000")
+    callback(sender, settings_reply)
+
+    assert forwarded == [settings_reply]

@@ -678,7 +678,7 @@ async def test_hold_ends_at_its_deadline_then_releases():
     assert written(controller) == [OKIN_ROWS["flat"], OKIN_ROWS["stop"], OKIN_ROWS["stop"]]
 
 
-async def test_cancelled_release_reraises_cancellation_after_a_stop_failure():
+async def test_cancelled_release_surfaces_stop_failure():
     controller = make_controller()
     await controller.async_discover_capabilities()
     gate = asyncio.Event()
@@ -695,7 +695,7 @@ async def test_cancelled_release_reraises_cancellation_after_a_stop_failure():
             await real_sleep(0)
         task.cancel()
         gate.set()
-        with pytest.raises(asyncio.CancelledError):
+        with pytest.raises(BleakError, match="stop failed"):
             await task
     assert len(written(controller)) == 2  # Both STOPs were still attempted.
 

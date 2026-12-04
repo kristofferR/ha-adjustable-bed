@@ -564,16 +564,18 @@ class CosyworldController(OctoController):
 
     async def _octo_move_with_stop(self, motor_bits: int, direction: str) -> None:
         client, generation = self.client, self._session_generation
-        try:
+
+        async def release() -> None:
+            if self._current(client, generation):
+                await self._stop_motors()
+
+        async with self.releasing(release):
             await self._write_octo_command(
                 [2, 0x70 if direction == "up" else 0x71],
                 [motor_bits],
                 repeat_count=max(1, self._coordinator.motor_pulse_count),
                 repeat_delay_ms=max(1, self._coordinator.motor_pulse_delay_ms),
             )
-        finally:
-            if self._current(client, generation):
-                await self._stop_motors()
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
@@ -598,22 +600,24 @@ class CosyworldController(OctoController):
                 note_frame_skipped()
                 raise _HoldExpired
 
-        try:
-            while loop.time() < deadline and not cancel.is_set():
-                await self._write_octo_command(
-                    command, data, cancel_event=cancel, before_write=admit
-                )
-                remaining = min(deadline, sent_at + self.profile.refresh_ms / 1000) - loop.time()
-                if remaining > 0 and not cancel.is_set():
-                    try:
-                        await asyncio.wait_for(cancel.wait(), remaining)
-                    except TimeoutError:
-                        pass
-        except _HoldExpired:
-            pass
-        finally:
+        async def release() -> None:
             if self._current(client, generation):
                 await self._stop_motors()
+
+        async with self.releasing(release):
+            try:
+                while loop.time() < deadline and not cancel.is_set():
+                    await self._write_octo_command(
+                        command, data, cancel_event=cancel, before_write=admit
+                    )
+                    remaining = min(deadline, sent_at + self.profile.refresh_ms / 1000) - loop.time()
+                    if remaining > 0 and not cancel.is_set():
+                        try:
+                            await asyncio.wait_for(cancel.wait(), remaining)
+                        except TimeoutError:
+                            pass
+            except _HoldExpired:
+                pass
 
     async def enroll_pin(self, pin: str) -> None:
         if len(pin) != 4 or not pin.isascii() or not pin.isdecimal():

@@ -456,12 +456,10 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
 
     async def _move(self, action: str) -> None:
         count, delay = self.motor_pulse_settings()
-        try:
+        async with self.releasing(self._release):
             await self.write_command(
                 control_frame(self._protocol, action), repeat_count=count, repeat_delay_ms=delay
             )
-        finally:
-            await self._release()
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         """Repeat a control every 300 ms for the hold, then release it."""
@@ -475,7 +473,7 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
             raise ValueError("Duration must be a positive integer, at most 60000 ms")
         deadline = asyncio.timeout(duration_ms / 1000)
         write_timeout = False
-        try:
+        async with self.releasing(self._release):
             try:
                 async with deadline:
                     try:
@@ -492,18 +490,14 @@ class SimmonsController(ProfileExecution[OkinNFrameProfile], BedController):
             except TimeoutError:
                 if write_timeout or not deadline.expired():
                     raise
-        finally:
-            await self._release()
 
     async def tap(self, control: str) -> None:
         """Press and release at once, as an app tap: the button-down write, no
         300 ms refresh (the pressed flag is already clear), then release STOPs."""
         if control not in self.held_control_options:
             raise ValueError("This bed model does not offer that control")
-        try:
+        async with self.releasing(self._release):
             await self.write_command(control_frame(self._protocol, control))
-        finally:
-            await self._release()
 
     async def move_head_up(self) -> None:
         await self._move("head_up")
