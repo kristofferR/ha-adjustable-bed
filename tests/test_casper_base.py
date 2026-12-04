@@ -745,3 +745,16 @@ async def test_light_seconds_action_updates_the_timer_select():
     await ctrl.async_execute_casper_base_request(Request("light_seconds", value=0))
     assert c.controller_state[LIGHT_TIMER_OPTION] == "Always On"
     assert ctrl.light_auto_off_seconds is None
+
+
+async def test_same_level_is_resent_after_the_light_timer_could_have_ended(monkeypatch):
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    ctrl, c = make("caspermax")
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.set_light_level(40)
+    ctrl._light_frame_at -= 60  # a minute later the bed's timer may have switched it off
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.set_light_level(40)
+    assert frames(c) == [codec.rgb(102, 102, 102).hex()]

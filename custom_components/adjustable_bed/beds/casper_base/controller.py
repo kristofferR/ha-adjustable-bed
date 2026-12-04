@@ -334,7 +334,11 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             return
         await self._require_light_page()
         level = min(level, 100)
-        if level == self._light_level and self._last_light_packet == self._light_colour_frame():
+        if (
+            level == self._light_level
+            and self._last_light_packet == self._light_colour_frame()
+            and asyncio.get_running_loop().time() - self._light_frame_at < LIGHT_REPEAT_WINDOW_S
+        ):
             return  # The colour frame just sent already carried this level.
         self._light_level = level
         await self._send_light_colour()
