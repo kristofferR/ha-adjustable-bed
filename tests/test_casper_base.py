@@ -672,3 +672,21 @@ def test_subclasses_keep_their_own_light():
     hush._consume(Event("light_available", {}))
     # Hush drives its strip through its own records, not the ordinary light page.
     assert not hush.supports_light_color_control and not hush.supports_light_timer
+
+
+async def test_light_power_follows_the_level_number_and_bed_light_button():
+    from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
+
+    ctrl, c = make("caspermax")
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.set_light_level(40)  # the colour frame also lights it
+    assert c.controller_state[UNDER_BED_LIGHTS_ON] is True
+    assert c.controller_state[UNDER_BED_LIGHTS_RGB] == (255, 255, 255)
+    await ctrl.lights_off()
+    assert c.controller_state[UNDER_BED_LIGHTS_ON] is False
+    # The bed light button turns it back on outside the light history.
+    await ctrl.async_perform_casper_base_action("BedLight")
+    await ctrl.lights_off()
+    assert frames(c).count("6e010075e4") == 2

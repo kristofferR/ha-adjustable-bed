@@ -27,7 +27,13 @@ from ...profiles.casper import (
     ProductRow,
     light_duration,
 )
-from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES
+from ...state_keys import (
+    LIGHT_LEVEL,
+    LIGHT_TIMER_OPTION,
+    MASSAGE_TIMER_MINUTES,
+    UNDER_BED_LIGHTS_ON,
+    UNDER_BED_LIGHTS_RGB,
+)
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..catalog_buttons import Kind, catalog_button, massage_timer_minutes, unique_buttons
@@ -274,7 +280,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
 
     @property
     def light_color_carries_level(self) -> bool:
-        return True
+        return self._has_light_page
 
     def _light_colour_frame(self) -> bytes:
         return light_colour_frame(*self._scaled_rgb())
@@ -311,7 +317,12 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         await self._send_light_colour()
 
     async def _send_light_colour(self) -> None:
-        with self.sent_state(LIGHT_LEVEL(self._light_level)):
+        # The colour frame also switches the light on.
+        with self.sent_state(
+            LIGHT_LEVEL(self._light_level),
+            UNDER_BED_LIGHTS_ON(True),
+            UNDER_BED_LIGHTS_RGB(self._light_rgb),
+        ):
             await self._send_light(self._light_colour_frame())
 
     async def _send_light(self, packet: bytes) -> None:
@@ -352,7 +363,8 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         loop = asyncio.get_running_loop()
         if self._last_light_packet == packet and loop.time() - self._light_frame_at < LIGHT_REPEAT_WINDOW_S:
             return
-        await self._send_light(packet)
+        with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
+            await self._send_light(packet)
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         # The colour frame also switches the light on.
@@ -484,6 +496,10 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 self._publish()
             await self._send(codec.function(opcode, single=self._single))
             return
+        if action in ("BedLight", "BedLightClose"):
+            # The bed light button switches the light outside the light history,
+            # so the next off must not be dropped as a repeat.
+            self._last_light_packet = b""
         moving = action.endswith(("Up", "Down")) and not action.startswith("Music")
         release = moving or action in (
             "MassageHeadInstensityStrengthen",
@@ -768,7 +784,10 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         for packet in packets:
             if op in ("light_rgb", "light_off"):
                 # Shared with the light entity, so its repeat check sees these too.
-                await self._send_light(packet)
+                on = op == "light_rgb"
+                shown = (UNDER_BED_LIGHTS_ON(on), *((UNDER_BED_LIGHTS_RGB(r.rgb),) if on else ()))
+                with self.sent_state(*shown):
+                    await self._send_light(packet)
             else:
                 await self._send(packet)
 
