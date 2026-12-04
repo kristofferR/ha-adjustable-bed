@@ -735,9 +735,9 @@ uses the existing link.
 #### Notifications
 
 Mancini and Rio 5.0 use bytes 3–4 of each notification as unsigned big-endian
-massage time in seconds. The app displays this as a 10, 20 or 30 minute
-indicator, or clears it below one minute. Home Assistant keeps the reported
-seconds in diagnostics. Byte 12 bit 0 updates the light when present. The light action
+massage time in seconds. The **Current massage timer** sensor follows the app's
+rounded display of 10, 20 or 30 minutes and reads zero below one minute.
+Diagnostics include the reported seconds. Byte 12 bit 0 updates the light when present. The light action
 sends the same toggle key in either direction, using status to decide when to
 send it for an explicit on or off request.
 

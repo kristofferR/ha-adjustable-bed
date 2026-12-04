@@ -20,7 +20,7 @@ from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 import custom_components.adjustable_bed as integration
-from custom_components.adjustable_bed import config_flow, const
+from custom_components.adjustable_bed import config_flow, const, sensor
 from custom_components.adjustable_bed.beds.builder import BuildContext
 from custom_components.adjustable_bed.beds.keeson.axis import AxisController, build_controller
 from custom_components.adjustable_bed.bluetooth_freshness import (
@@ -153,6 +153,38 @@ async def test_frozen_notifications_reach_state_or_diagnostics(row):
     assert controller.protocol_diagnostics["massage_timer_seconds"] == expected.get("timer_seconds")
     if "raw_hex" in expected:
         assert raw.call_args.args[1].hex(" ") == expected["raw_hex"]
+
+
+@pytest.mark.parametrize("row", FIXTURE["notifications"][:2], ids=lambda row: row["id"])
+async def test_massage_timer_sensor_uses_receiver_feedback(hass, row):
+    controller, coordinator, client, state = connected(MODELS[row["variant"]])
+    coordinator.motor_count = 2
+    coordinator.get_max_angle = lambda _axis: 68.0
+    runtime = Mock(
+        entry=SimpleNamespace(data={const.CONF_BED_TYPE: const.BED_TYPE_AXIS}),
+        capability_controller=controller,
+        controller=controller,
+        controller_state=state,
+        disable_angle_sensing=True,
+        device_info=None,
+        entity_side=None,
+        entity_unique_id=str,
+    )
+    (timer,) = sensor._sensor_entities_for(hass, runtime)
+    assert isinstance(timer, sensor.AdjustableBedControllerStateSensor)
+    assert timer.translation_key == "massage_timer"
+    assert timer.entity_registry_enabled_default
+    assert timer.native_unit_of_measurement == "min"
+    assert timer.native_value is None
+
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    characteristic, callback = client.start_notify.await_args.args
+    callback(characteristic, bytearray.fromhex(row["input_hex"]))
+    assert timer.native_value == row["expected"]["timer_indicator_minutes"]
+
+    controller.on_disconnect()
+    assert timer.native_value is None
 
 
 async def test_light_on_after_reconnect_uses_current_feedback():

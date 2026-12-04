@@ -27,8 +27,10 @@ from ..entity_specs import (
     POSITION_AXIS_COMMANDS,
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
+    ControllerStateSensorSpec,
     MotorCommandCallable,
     MotorControlSpec,
+    massage_timer_sensor_spec,
 )
 from ..gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
 
@@ -443,6 +445,16 @@ class AxisController(ProfileExecution[app.Model], BedController):
         if not self.supports_lights:
             raise invalid("axis_control_unavailable")
         await self.write_command(keeson.p2(app.LIGHT_WORD))
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        if not self.supports_massage:
+            return ()
+        return (
+            massage_timer_sensor_spec(
+                "massage_timer", "massage_timer", MASSAGE_TIMER_MINUTES, card=CARD_MASSAGE_TIMER
+            ),
+        )
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
