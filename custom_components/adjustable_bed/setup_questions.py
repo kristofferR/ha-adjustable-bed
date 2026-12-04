@@ -75,9 +75,11 @@ from .const import (
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DAUPHIN,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EASY_REST,
@@ -201,6 +203,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TALY,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
@@ -232,6 +235,7 @@ from .const import (
     CONF_CB24_BED_SELECTION,
     CONF_COMFORTBASE_A118_RECEIVER,
     CONF_DANDY_HOME_CONFIRMED_ADDRESS,
+    CONF_DEWERT_SMART_REMOTE_RECEIVER,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_DR_OZ_RECEIVER,
     CONF_EMONS_CONFIRMED_ADDRESS,
@@ -368,7 +372,15 @@ from .const import (
     VMATBASIC_PROFILES,
 )
 from .import_executor import async_import_modules
-from .profiles import aeroflex, dauphin, emons, moteck_tba5, okin_gateway_apps, secret_motionbed
+from .profiles import (
+    aeroflex,
+    dauphin,
+    dewert_smart_remote,
+    emons,
+    moteck_tba5,
+    okin_gateway_apps,
+    secret_motionbed,
+)
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
@@ -386,6 +398,7 @@ from .profiles import roewa as roewa_app
 from .profiles import sleep_assist_pro as sleep_assist_pro_app
 from .profiles import sleep_assistant as sleep_assistant_app
 from .profiles import softide as softide_app
+from .profiles import taly as taly_app
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.awmotion import CHOICES as AWMOTION_CHOICES
 from .profiles.baseremote import SIDE_LAYOUTS as BASEREMOTE_SIDE_LAYOUTS
@@ -487,6 +500,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "instant_comfort": frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     "personal_comfort": frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     "mline": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_HAS_MASSAGE, CONF_MOTOR_PULSE_COUNT},
+    "meise_motion": GENERIC_FIELDS - {CONF_HAS_MASSAGE, CONF_HAS_LIGHT, CONF_MOTOR_PULSE_COUNT},
     "sinca_comfort": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT},
     "luniosmart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "sleep_evolution": GENERIC_FIELDS,
@@ -2221,6 +2235,22 @@ def _mline_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.mline import LAYOUT_LABELS
 
     return LAYOUT_LABELS
+
+
+def _meise_motion_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.meise_motion import LAYOUT_LABELS
+
+    return LAYOUT_LABELS
+
+
+def _meise_motion_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    from .profiles.meise_motion import MOTOR_REFRESH_MS
+
+    return {
+        CONF_MOTOR_COUNT: 2 if data.get(CONF_PRODUCT_TYPE) == "two" else 4,
+        CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_MOTOR_PULSE_DELAY_MS: MOTOR_REFRESH_MS,
+    }
 
 
 def _mline_protocols(_data: Mapping[str, Any]) -> Mapping[str, str]:
@@ -4303,6 +4333,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=_kingkoil_settings,
     ),
     BED_TYPE_DUNLOPILLO: _asking(BED_TYPE_DUNLOPILLO, questions=(Question(CONF_PROTOCOL_VARIANT, _dunlopillo_choices, "b2"),), derive=_dunlopillo_settings),
+    BED_TYPE_DUNLOPILLO_OFFLINE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+    ),
     BED_TYPE_DYNASTY_BASE_A: _asking(
         BED_TYPE_DYNASTY_BASE_A,
         questions=(Question(CONF_PROTOCOL_VARIANT, _dynasty_base_a_choices),),
@@ -4758,6 +4797,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             Question(CONF_HAS_MASSAGE, default=False),
             Question("mline_child_mode", default=False)),
         derive=_mline_settings, imports=("profiles.mline",),
+    ),
+    "meise_motion": _asking(
+        "meise_motion",
+        questions=(
+            Question(CONF_PRODUCT_TYPE, _meise_motion_layouts),
+            Question(
+                CONF_HAS_LIGHT, default=False,
+                when={"field": CONF_PRODUCT_TYPE, "operator": ConditionOperator.IN,
+                      "value": ["two", "four", "lift"]},
+            ),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question("mline_child_mode", default=False),
+        ),
+        derive=_meise_motion_settings, imports=("profiles.meise_motion",),
     ),
     "instant_comfort": _asking(
         "instant_comfort",
@@ -5358,6 +5411,30 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             if (motors := dauphin.MOTOR_COUNTS.get(data.get(CONF_PRODUCT_TYPE))) is not None else {}
         ),
     ),
+    BED_TYPE_DEWERT_SMART_REMOTE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: dewert_smart_remote.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, dewert_smart_remote.LAYOUT_CHOICES),
+            Question(CONF_DEWERT_SMART_REMOTE_RECEIVER, text=True),
+        ),
+        validate=lambda data: (
+            {CONF_PROTOCOL_VARIANT: "invalid_variant_for_bed_type"}
+            if data.get(CONF_PROTOCOL_VARIANT) not in dewert_smart_remote.LAYOUTS
+            else {} if dewert_smart_remote.confirmed_receiver(
+                data.get(CONF_ADDRESS), data.get(CONF_DEWERT_SMART_REMOTE_RECEIVER),
+            )
+            else {CONF_DEWERT_SMART_REMOTE_RECEIVER: "dewert_smart_remote_confirmation_required"}
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: dewert_smart_remote.MOTOR_COUNTS[data[CONF_PROTOCOL_VARIANT]],
+        } if data.get(CONF_PROTOCOL_VARIANT) in dewert_smart_remote.MOTOR_COUNTS else {},
+    ),
     BED_TYPE_HILDING_ANDERS: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
         questions=(Question(CONF_HILDING_ANDERS_RECEIVER_ADDRESS, text=True),),
@@ -5371,6 +5448,28 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PROTOCOL_VARIANT: "auto",
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
+    ),
+    BED_TYPE_TALY: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2, CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_HAS_MASSAGE: False,
+            CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
+        },
+        questions=(
+            Question(CONF_BLE_DEVICE_NAME, text=True),
+            Question(taly_app.CONF_TALY_PIN, default="", text=True, advanced=True),
+        ),
+        validate=lambda data: {
+            **({CONF_BLE_DEVICE_NAME: "taly_invalid_name"}
+               if taly_app.identify(data.get(CONF_BLE_DEVICE_NAME)) is None else {}),
+            **({taly_app.CONF_TALY_PIN: "taly_invalid_pin"}
+               if not taly_app.valid_pin(data.get(taly_app.CONF_TALY_PIN, "")) else {}),
+        },
+        derive=lambda data: {
+            CONF_PROTOCOL_VARIANT: route[0].key
+        } if (route := taly_app.identify(data.get(CONF_BLE_DEVICE_NAME))) else {},
+        seed=_discovered_name_seed,
+        title=lambda _data: "Taly Sleep",
     ),
     BED_TYPE_GHOSTBED: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,

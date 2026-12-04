@@ -211,6 +211,7 @@ CONF_MALOUF_APP_PRIMARY: Final = "malouf_app_primary"
 APP_PROFILE_DR_OZ: Final = "dr_oz"
 CONF_DR_OZ_RECEIVER: Final = "dr_oz_receiver"
 CONF_SECRET_MOTIONBED_RECEIVER: Final = "secret_motionbed_receiver"
+CONF_DEWERT_SMART_REMOTE_RECEIVER: Final = "dewert_smart_remote_receiver"
 MALOUF_APP_PROFILES: Final = {
     "malouf": "Malouf Base", "lucid": "Lucid Base", APP_PROFILE_DR_OZ: "Dr Oz Base",
 }
@@ -662,6 +663,7 @@ BED_TYPE_ERGOSPORTIVE: Final = "ergosportive"
 BED_TYPE_SOFTIDE: Final = "softide"
 BED_TYPE_KINGKOIL: Final = "kingkoil"
 BED_TYPE_DUNLOPILLO: Final = "dunlopillo"
+BED_TYPE_DUNLOPILLO_OFFLINE: Final = "dunlopillo_offline"
 BED_TYPE_JUNASLEEP: Final = "junasleep"
 BED_TYPE_MOVITA: Final = "movita"
 BED_TYPE_SOFLIER: Final = "soflier"
@@ -686,6 +688,7 @@ CONF_COMFORTBASE_A118_RECEIVER: Final = "comfortbase_a118_receiver"
 BED_TYPE_LEVA: Final = "leva"
 BED_TYPE_HASTENS: Final = "hastens"
 BED_TYPE_DAUPHIN: Final = "dauphin"
+BED_TYPE_DEWERT_SMART_REMOTE: Final = "dewert_smart_remote"
 BED_TYPE_HILDING_ANDERS: Final = "hilding_anders"
 CONF_HILDING_ANDERS_RECEIVER_ADDRESS: Final = "hilding_anders_receiver_address"
 BED_TYPE_SWISSFLEX: Final = "swissflex"
@@ -702,6 +705,7 @@ CONF_POWER_BOB_ULTRA_RECEIVER: Final = "power_bob_ultra_receiver"
 CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
 BED_TYPE_LANGJUE: Final = "langjue"
 BED_TYPE_LINX: Final = "linx"
+BED_TYPE_TALY: Final = "taly"
 BED_TYPE_GHOSTBED: Final = "ghostbed"
 BED_TYPE_FLEXISPOT: Final = "flexispot"
 BED_TYPE_COMFORT_ENHANCEMENTS: Final = "comfort_enhancements"
@@ -732,6 +736,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_HASTENS,
         BED_TYPE_DAUPHIN,
+        BED_TYPE_DEWERT_SMART_REMOTE,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         BED_TYPE_EMONS,
@@ -796,6 +801,7 @@ BED_TYPE_PERSONAL_COMFORT: Final = "personal_comfort"
 BED_TYPE_INSTANT_COMFORT: Final = "instant_comfort"
 BED_TYPE_LUUNA: Final = "luuna"
 BED_TYPE_MLINE: Final = "mline"
+BED_TYPE_MEISE_MOTION: Final = "meise_motion"
 BED_TYPE_SINCA_COMFORT: Final = "sinca_comfort"
 CONF_MLINE_CHILD_MODE: Final = "mline_child_mode"
 BED_TYPE_SLEEP_EVOLUTION: Final = "sleep_evolution"
@@ -1080,10 +1086,12 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_LEVA,
     BED_TYPE_HASTENS,
     BED_TYPE_DAUPHIN,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_HILDING_ANDERS,
     *OKIN_GATEWAY_APP_TYPES,
     BED_TYPE_LANGJUE,
     BED_TYPE_LINX,
+    BED_TYPE_TALY,
     BED_TYPE_GHOSTBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_SYMPHONY_SLEEP,
@@ -1097,6 +1105,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_PERSONAL_COMFORT,
     BED_TYPE_INSTANT_COMFORT,
     BED_TYPE_MLINE,
+    BED_TYPE_MEISE_MOTION,
     BED_TYPE_SINCA_COMFORT,
     BED_TYPE_SLEEP_EVOLUTION,
     BED_TYPE_WSILVER_LEGACY,
@@ -1190,6 +1199,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SOFTIDE,
     BED_TYPE_KINGKOIL,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_JUNASLEEP,
     BED_TYPE_MOVITA,
     BED_TYPE_GARDAFLEX,
@@ -1361,6 +1371,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_BEDSENSE,
         BED_TYPE_FURNIMOVE,
+        BED_TYPE_DUNLOPILLO_OFFLINE,
         BED_TYPE_OKIN_HANDLE,
         BED_TYPE_OKIN_ORE,
         BED_TYPE_LEGGETT_GEN2,
@@ -3352,6 +3363,7 @@ OCTO_STAR2_PULSE_DEFAULTS: Final = (3, 50)
 BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_AEROFLEX: (1, 70),
     **dict.fromkeys(ORTHO_APP_BED_TYPES, (10, 100)),
+    BED_TYPE_MEISE_MOTION: (1, 200),
     BED_TYPE_STARCODE_ABM5_4: (10, 100),
     # SleepSpa S9000AI: all transparent StarCode traffic uses the app's
     # 100 ms BLE sender cadence.

@@ -21,6 +21,7 @@ from .const import (
     CONF_A136_RECEIVER,
     CONF_AEROFLEX_CONFIRMED_ADDRESS,
     CONF_BLE_DEVICE_NAME,
+    CONF_DEWERT_SMART_REMOTE_RECEIVER,
     CONF_ERGO_WELLNESS_BED_ID,
     CONF_FSM_RELAX_MEMORY_NAMES,
     CONF_JD_JINGZAO_RECEIVER,
@@ -52,6 +53,7 @@ _CREDENTIAL_KEYS = {
     "active_sleep_auth_id",
     "ergobq_stamp",
     "ergobq_serial",
+    "taly_pin",
     "octo_pin_confirmation",
     "authcode",
     "authtoken",
@@ -62,6 +64,7 @@ _CREDENTIAL_KEYS = {
 _USER_TEXT_KEYS = {
     CONF_A136_RECEIVER,
     CONF_OKIN_GATEWAY_RECEIVER,
+    CONF_DEWERT_SMART_REMOTE_RECEIVER,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_RIZE_AVIADA_RECEIVER,
     CONF_TSI_RFP_RECEIVER,

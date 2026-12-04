@@ -419,6 +419,30 @@ def _census(key: str) -> set[str]:
             classic.release("RAW"), classic.release("FRAMED"),
             classic.INITIALIZE, classic.ALARM_QUERY, classic.LAMP_QUERY,
         )}
+    if key == "richmat_classic_axisdrive":
+        from custom_components.adjustable_bed.beds.richmat_classic.caller import (
+            Selection,
+            selected_operand,
+        )
+        from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
+        from custom_components.adjustable_bed.beds.richmat_classic.resource_protocol import (
+            lamp_timeout,
+        )
+
+        frames = {
+            classic.control(operand, wire)
+            for model in load_catalog("axisdrive").models.values()
+            for button in model.controls
+            for wire in ("RAW", "FRAMED")
+            for gesture in ((2, 3) if button.status == 3 else (button.status,))
+            if isinstance(operand := selected_operand(button, wire, gesture, Selection()), bytes)
+        }
+        frames.update((
+            classic.release("RAW"), classic.release("FRAMED"),
+            classic.INITIALIZE, classic.ALARM_QUERY, classic.LAMP_QUERY,
+            *classic.alarm(0, 0), lamp_timeout(300),
+        ))
+        return {frame.hex() for frame in frames}
     if key == "richmat_classic_baseremote":
         # Base Remote has no desk, manufacturing or TEST command path.
         return {frame.hex() for frame in (
