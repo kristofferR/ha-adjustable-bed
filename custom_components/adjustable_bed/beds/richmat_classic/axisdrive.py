@@ -1,0 +1,542 @@
+"""AxisDrive's qualified remote layouts on the Classic Richmat worker."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from contextlib import suppress
+from dataclasses import replace
+from functools import partial
+from typing import Final
+
+from bleak import BleakClient
+from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.exc import BleakError
+
+from ...alarm import AlarmCapability, AlarmRequest
+from ...command_scheduler import (
+    CommandContext,
+    command_frames_not_counted,
+    current_command_context,
+    note_frame_skipped,
+)
+from ...const import CONF_MOTOR_PULSE_COUNT, CONF_RICHMAT_CLASSIC_THIRD_SERVICE
+from ...errors import invalid
+from ...profiles.axisdrive import LONG_PRESS_TICKS
+from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
+from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
+from ..cancellation import cancellable, settled
+from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec
+from . import protocol as p
+from .caller import Selection, effective_status
+from .controller import BEFORE_SETTINGS_WRITE, control_node
+from .profiles import Control
+from .receive import MalformedFrame, ReceiveState
+from .requests import Request
+from .resource_protocol import lamp_timeout
+from .session import SessionController
+from .transport import Transport, select
+
+_HOLD_MODE_BY_BUTTON: Final = {"btnRelease": "release", "btnHold": "hold"}
+_LIGHT_RESOURCE: Final = "@string/com_ubl_on_off"
+
+
+def select_axisdrive(client: BleakClient, *, address: str, third_service: bool) -> Transport:
+    """Verify both roles within the winning service, before any subscription or writes."""
+    if not client.is_connected or client.address.casefold() != address.casefold():
+        raise invalid("axisdrive_gatt")
+    try:
+        session = select(client, third_service=third_service)
+    except ValueError as err:
+        raise invalid("axisdrive_gatt") from err
+    if not {"read", "notify", "indicate"}.intersection(session.notify.properties):
+        raise invalid("axisdrive_gatt")
+    # AxisDrive uses Android's default write type, which prefers write without response.
+    return replace(session, prefer_write_without_response=True)
+
+
+async def _select_hold(controller: BedController, value: str) -> None:
+    await require_controller(controller, AxisDriveController).select_hold(value)
+
+
+class AxisDriveController(SessionController):
+    """One explicit remote layout and a fresh pair of endpoints per connection."""
+
+    _alarm_reply_expected: str | None = None
+    _alarm_reply: asyncio.Event | None = None
+    _release_owner: tuple[CommandContext, Transport] | None = None
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        client = self.client
+        if client is None or not client.is_connected:
+            raise ConnectionError("The bed is disconnected")
+        self._session = None
+        self._reset_session_state()
+        session = select_axisdrive(
+            client,
+            address=self._coordinator.address,
+            third_service=self._coordinator.entry.data.get(CONF_RICHMAT_CLASSIC_THIRD_SERVICE)
+            is True,
+        )
+
+        name = (self._device_name or "").strip().upper()
+        self._worker.set_interval(
+            170 if session.wire == "RAW" and name.startswith("6BRM") else p.TICK_MS
+        )
+        self._session = session
+        try:
+            with self._transaction():
+                if session.has_notifications:
+
+                    async def subscribe() -> None:
+                        result = await client.start_notify(
+                            session.notify, partial(self._notification, session)
+                        )
+                        if self._session is session:
+                            self._notifications_started = result is not False
+
+                    try:
+                        await settled(subscribe())
+                    except BleakError:
+                        if self._session is session:
+                            self._rejection = "Notification registration failed"
+                if self.settings_transport is not session:
+                    raise ConnectionError("The bed session ended during notification setup")
+                if session.wire == "FRAMED" and self._notifications_started:
+                    await asyncio.sleep(p.STARTUP_MS / 1000)
+                    await self._send(p.INITIALIZE)
+        except BaseException:
+            if self._session is session:
+                with suppress(BleakError):
+                    await settled(self.stop_notify())
+            raise
+        self._wire = session.wire
+        self._publish()
+
+    def _reset_session_state(self) -> None:
+        self._worker.cancel()
+        self._receive = ReceiveState()
+        self._pending_alarm = None
+        if self._alarm_reply is not None:
+            self._alarm_reply.set()
+        self._alarm_reply = None
+        self._alarm_reply_expected = None
+        self._release_owner = None
+        self._notifications_started = False
+        self._rejection = None
+        self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None), UNDER_BED_LIGHTS_RGB(None))
+
+    def on_disconnect(self) -> None:
+        self._reset_session_state()
+        super().on_disconnect()
+
+    def _notification(
+        self, session: Transport, sender: BleakGATTCharacteristic, data: bytearray, /
+    ) -> None:
+        if self.settings_transport is not session:
+            return
+        self.forward_raw_notification(session.notify.uuid, bytes(data))
+        try:
+            self._receive.feed(
+                bytes(data),
+                app=self.app,
+                layout=self.layout,
+                desk_bound=False,
+                table_controls_bound=False,
+            )
+            self._rejection = None
+            event = self._receive.value_event
+            if event in ("6e0e00017d", "6e0e00037f"):
+                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(event == "6e0e00037f"))
+            if (
+                event is not None
+                and event == self._alarm_reply_expected
+                and self._alarm_reply is not None
+            ):
+                self._preferences["alarm_selection"] = self._pending_alarm
+                self._alarm_reply.set()
+        except MalformedFrame as err:
+            self._rejection = str(err)
+        self._publish()
+
+    def _apply(self, button: Control, event: str, selection: Selection) -> Selection:
+        selection = super()._apply(button, event, selection)
+        if event == "DOWN" and self._worker.mode == 3:
+            # setTheme sets the worker count after the interval-based startup calculation.
+            self._worker.count = LONG_PRESS_TICKS.get(self.layout, 20)
+        return selection
+
+    async def execute_action(
+        self, node: int, *, long: bool = False, hold_ms: int | None = None
+    ) -> None:
+        button = self._button(node)
+        selection = self._selection
+        status = effective_status(button, self.layout, selection)
+        if (
+            status not in (1, 2, 3)
+            or self._hidden(button)
+            and not (button.hold_affected and selection.hold is True)
+            or long
+            and status != 3
+            or (button.excluded_long if long else button.excluded_short)
+        ):
+            raise invalid("axisdrive_control")
+        context = current_command_context()
+        leased = context is not None and context.lease is not None
+        if leased and not self._keeps(button, selection):
+            raise invalid("control_hold_renewal_not_supported")
+
+        cancel = self._coordinator.cancel_command
+        tick = self._worker.tick_ms
+        clock = asyncio.get_running_loop().time
+        deadline = None
+        if status == 1 and not leased:
+            duration = (
+                hold_ms
+                if hold_ms is not None
+                else int(self._coordinator.entry.data.get(CONF_MOTOR_PULSE_COUNT, 10)) * tick
+            )
+            deadline = clock() + duration / 1000
+
+        def can_write() -> bool:
+            return deadline is None or clock() < deadline
+
+        with self._transaction() as session:
+            hold_mode = _HOLD_MODE_BY_BUTTON.get(button.view_id)
+
+            def selected() -> None:
+                if hold_mode is not None and self.settings_transport is session:
+                    self._select("hold", hold_mode)
+
+            self._worker.cancel()
+            selection = self._apply(button, "DOWN", selection)
+            if status == 3 and not long:
+                self._apply(button, "UP", selection)
+            try:
+                while not cancel.is_set() and can_write():
+                    for emission in self._worker.tick():
+                        if emission.payload in (None, p.RELEASE):
+                            continue
+                        await self._send_at(
+                            p.control(emission.payload, session.wire),
+                            cancel=cancel,
+                            before_write=can_write,
+                            on_written=selected if hold_mode is not None else None,
+                        )
+                    if self._worker.mode == -1:
+                        break
+                    wait_ms = tick if deadline is None else min(tick, (deadline - clock()) * 1000)
+                    if wait_ms <= 0 or not await self._wait(wait_ms, cancel):
+                        break
+                if status == 3 and long and not cancel.is_set():
+                    self._apply(button, "UP", selection)
+            finally:
+                if self.settings_transport is session:
+                    self._worker.cancel()
+                    # All gestures own exactly one END, including cancellation while it is in flight.
+                    delay = p.HELD_RELEASE_MS if status == 1 else p.TAP_RELEASE_MS
+                    try:
+                        await self._release_gesture(session, delay, context)
+                    finally:
+                        if self.settings_transport is session:
+                            self._publish()
+
+    async def _release_gesture(
+        self, session: Transport, delay: int, context: CommandContext | None
+    ) -> None:
+        if context is not None:
+            self._release_owner = (context, session)
+
+        async def cleanup() -> None:
+            await asyncio.sleep(delay / 1000)
+            if self.settings_transport is session:
+                await self._send_at(p.release(session.wire))
+                if context is not None:
+                    context.cleanup_stop_sent = True
+
+        await settled(cleanup())
+
+    async def stop_all(self) -> None:
+        if CONTROLLER_GESTURE_RELEASE.get():
+            return
+        context, owner = current_command_context(), self._release_owner
+        self._release_owner = None
+        if context is not None and owner is not None:
+            previous, session = owner
+            if (
+                self.settings_transport is session
+                and any(interrupted is previous for interrupted in context.preempted_contexts)
+                and previous.cleanup_stop_sent
+            ):
+                return
+        await super().stop_all()
+
+    move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
+
+    def _control_label(self, button: Control) -> str:
+        if button.short == "23" and self.layout in ("YFRM", "YGRM"):
+            return "Sync bed movement"
+        label = super()._control_label(button)
+        for source, part in (
+            ("Motor 1+2 ", "Head and foot "),
+            ("Motor 1 ", "Head "),
+            ("Motor 2 ", "Foot "),
+        ):
+            if label.startswith(source):
+                return part + label.removeprefix(source)
+        return label
+
+    def _light_button(self) -> Control | None:
+        return next(
+            (
+                button
+                for button in self._controls
+                if button.resource_keys.get("press_short") == _LIGHT_RESOURCE
+                and (button.short_old is None or self._resolved_wire == "FRAMED")
+            ),
+            None,
+        )
+
+    @property
+    def supports_lights(self) -> bool:
+        return self._light_button() is not None
+
+    @property
+    def supports_light_toggle_control(self) -> bool:
+        return self.supports_lights
+
+    @property
+    def supports_discrete_light_control(self) -> bool:
+        return False
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        return self.supports_lights
+
+    @property
+    def supports_light_color_control(self) -> bool:
+        return self.supports_lights and self._receive.light_capable
+
+    @property
+    def has_dynamic_light_color_modes(self) -> bool:
+        return True
+
+    @property
+    def uses_native_rgb_power(self) -> bool:
+        return True
+
+    @property
+    def publishes_rgb_light_state(self) -> bool:
+        return True
+
+    @property
+    def preserves_unknown_rgb_power(self) -> bool:
+        return True
+
+    @property
+    def supported_color_mode(self) -> str | None:
+        if not self.supports_lights:
+            return None
+        return "rgb" if self.supports_light_color_control else "onoff"
+
+    @property
+    def supported_color_modes(self) -> frozenset[str]:
+        return frozenset((mode,)) if (mode := self.supported_color_mode) is not None else frozenset()
+
+    @property
+    def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
+        return () if self.supports_lights else ("under_bed_lights",)
+
+    async def lights_toggle(self) -> None:
+        if (button := self._light_button()) is None:
+            raise invalid("axisdrive_control")
+        await self.execute_action(button.node)
+        # The app has a toggle but no guaranteed unsolicited post-toggle reply.
+        self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
+
+    async def set_light_color(
+        self, rgb_color: tuple[int, int, int], *, before_write: Callable[[], bool] | None = None
+    ) -> None:
+        self.validate_richmat_classic_request(Request("rgb", color=rgb_color))
+        with (
+            self._transaction() as session,
+            self.sent_state(
+                UNDER_BED_LIGHTS_RGB(rgb_color),
+                is_current=lambda: self.settings_transport is session,
+            ),
+        ):
+            await self._send_at(
+                p.rgb(*rgb_color),
+                cancel=self._coordinator.cancel_command,
+                before_write=before_write or BEFORE_SETTINGS_WRITE.get(),
+            )
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        excluded = {
+            str(button.node)
+            for button in self._controls
+            if button.view_id in _HOLD_MODE_BY_BUTTON
+            or button.resource_keys.get("press_short") == _LIGHT_RESOURCE
+            and not self._nordic_label(button)
+        }
+        return (
+            *(
+                spec
+                for spec in super().controller_button_specs
+                if spec.key.removeprefix("richmat_classic_") not in excluded
+            ),
+            ControllerButtonSpec(
+                "axisdrive_query",
+                "Read bed settings",
+                lambda ctrl: ctrl.async_refresh_diagnostics(),
+                translation_key="axisdrive_query",
+                diagnostic=True,
+                cancel_movement=False,
+                scheduler_resource="configuration",
+            ),
+        )
+
+    def controller_button_available(self, key: str) -> bool:
+        if key in ("axisdrive_query", "richmat_classic_release"):
+            return True
+        try:
+            button = self._button(control_node(key))
+        except ValueError:
+            return False
+        if button.view_id.endswith("Long") and self._selection.hold is None:
+            # Before either selector is pressed, Android uses XML visibility.
+            return not self._hidden(button)
+        return super().controller_button_available(key)
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        return tuple(
+            replace(spec, select_fn=_select_hold, local_select_fn=None)
+            if spec.key == "richmat_classic_hold"
+            else spec
+            for spec in super().controller_select_specs
+        )
+
+    async def select_hold(self, value: str) -> None:
+        button = next(
+            (b for b in self._controls if _HOLD_MODE_BY_BUTTON.get(b.view_id) == value), None
+        )
+        if button is None:
+            raise invalid("axisdrive_control")
+        await self.execute_action(button.node)
+
+    async def async_refresh_diagnostics(self) -> None:
+        with self._transaction():
+            if self._alarm_actions():
+                await self.write_command(p.ALARM_QUERY)
+                if not await self._wait(p.QUERY_SPACING_MS, self._coordinator.cancel_command):
+                    note_frame_skipped()
+                    return
+            await self.write_command(p.LAMP_QUERY)
+
+    def validate_richmat_classic_request(self, request: Request) -> None:
+        if request.operation == "query":
+            return
+        if self._receive.light_capable:
+            if (
+                request.operation == "rgb"
+                and request.color is not None
+                and len(request.color) == 3
+                and all(0 <= value <= 255 for value in request.color)
+            ):
+                return
+            if request.operation == "lamp_timeout" and request.seconds is not None:
+                try:
+                    lamp_timeout(request.seconds)
+                except ValueError as err:
+                    raise invalid("axisdrive_control") from err
+                return
+        raise invalid("axisdrive_control")
+
+    async def async_execute_richmat_classic_request(self, request: Request) -> None:
+        self.validate_richmat_classic_request(request)
+        with self._transaction():
+            if request.operation == "query":
+                await self.async_refresh_diagnostics()
+            elif request.operation == "rgb":
+                assert request.color is not None
+                await self.set_light_color(request.color)
+            else:
+                assert request.seconds is not None
+                await self.write_command(lamp_timeout(request.seconds))
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        capability = p.alarm_capability(self._alarm_actions())
+        return replace(capability, live_check=True) if capability else None
+
+    def _alarm_operation(self, alarm: AlarmRequest) -> tuple[str | None, tuple[bytes, bytes]]:
+        available = self._alarm_actions()
+        if not available:
+            raise invalid("alarm_not_supported", device_name=self._coordinator.name)
+        if not alarm.enabled:
+            return None, p.alarm(0, 0)
+        try:
+            (action,) = p.alarm_choices(available, alarm)
+        except ValueError as err:
+            capability = p.alarm_capability(available)
+            raise invalid(
+                "alarm_wake_action_not_supported",
+                device_name=self._coordinator.name,
+                wake_action=alarm.wake_action,
+                wake_actions=", ".join(capability.wake_actions) if capability else "",
+            ) from err
+        return action, p.alarm(alarm.minutes_until(), available[action])
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        self._alarm_operation(alarm)
+
+    async def check_alarm(self, alarm: AlarmRequest) -> None:
+        self.validate_alarm(alarm)
+        with self._transaction() as session:
+            if self._receive.alarm_capable:
+                return
+            cancel = self._coordinator.cancel_command
+
+            async def probe() -> None:
+                with command_frames_not_counted():
+                    await self.write_command(p.ALARM_QUERY)
+                while self.settings_transport is session and not self._receive.alarm_capable:
+                    await asyncio.sleep(0.05)
+
+            try:
+                async with asyncio.timeout(2):
+                    await cancellable(probe(), cancel)
+            except TimeoutError as err:
+                raise invalid("alarm_not_supported", device_name=self._coordinator.name) from err
+            if self.settings_transport is not session:
+                raise ConnectionError("The alarm probe's session has ended")
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        action, (first, second) = self._alarm_operation(alarm)
+        with self._transaction() as session:
+            await self.check_alarm(alarm)
+            cancel = self._coordinator.cancel_command
+            await self.write_command(first)
+            if not await self._wait(p.ALARM_SPACING_MS, cancel):
+                note_frame_skipped()
+                return
+            reply = asyncio.Event()
+            self._pending_alarm = action
+            self._alarm_reply = reply
+            self._alarm_reply_expected = "6e07010177" if alarm.enabled else "6e07010278"
+            try:
+                await self.write_command(second)
+                try:
+                    async with asyncio.timeout(2):
+                        await cancellable(reply.wait(), cancel)
+                except TimeoutError as err:
+                    raise invalid("axisdrive_alarm_reply") from err
+                if self.settings_transport is not session:
+                    raise ConnectionError("The alarm write's session has ended")
+            finally:
+                if self._alarm_reply is reply:
+                    self._pending_alarm = None
+                    self._alarm_reply = None
+                    self._alarm_reply_expected = None

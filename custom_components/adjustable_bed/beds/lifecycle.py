@@ -56,8 +56,10 @@ class ControllerSession(Protocol):
     def persist_capability_snapshot(self) -> None:
         """Persist ``capability_snapshot()`` as ``capability_snapshot_policy`` declares."""
 
-    def store_device_info(self, manufacturer: str | None, model: str | None) -> None:
-        """Store Device Information read by the controller itself."""
+    def store_device_info(
+        self, manufacturer: str | None, model: str | None, *, update_registry: bool = False,
+    ) -> None:
+        """Store the controller's device information and optionally update a registered device."""
 
 
 @dataclass(frozen=True, slots=True)
