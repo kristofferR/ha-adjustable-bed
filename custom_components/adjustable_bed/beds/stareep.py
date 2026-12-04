@@ -9,8 +9,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
-from homeassistant.components.sensor import SensorDeviceClass
-from homeassistant.const import UnitOfTemperature, UnitOfTime
+from homeassistant.const import UnitOfTime
 
 from ..card import CARD_MASSAGE
 from ..codec import stareep_mi as codec
@@ -32,7 +31,6 @@ from ..state_keys import (
     LIGHT_LEVEL,
     LIGHT_TIMER_OPTION,
     MASSAGE_ACTIVE,
-    MASSAGE_TIMER_MINUTES,
     UNDER_BED_LIGHTS_ON,
     massage_active,
     massage_intensity,
@@ -47,6 +45,7 @@ from .entity_specs import (
     ControllerSelectSpec,
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
+    ControllerTemperatureSpec,
     MotorCommandCallable,
     MotorControlSpec,
 )
@@ -69,9 +68,15 @@ _FI_PRESETS: Final = frozenset({app.FI_FLAT, app.FI_ZERO_G})
 _CHILD_LOCK: Final = StateKey[bool | None]("stareep_child_lock")
 _SNORE_MODE: Final = StateKey[str | None]("stareep_snore_mode")
 _SNORE_SENSITIVITY: Final = StateKey[str | None]("stareep_snore_sensitivity")
-_MASSAGE_FREQUENCY: Final = StateKey[int | None]("stareep_massage_frequency")
-_MASSAGE_ZONE: Final = StateKey[str | None]("stareep_massage_zone")
-_MASSAGE_ZONES: Final = {"back": "head", "legs": "foot"}
+_MASSAGE_ZONES: Final = {"head": "back", "foot": "leg"}
+_MASSAGE_FREQUENCY: Final = {
+    zone: StateKey[int | None](f"stareep_{name}_massage_frequency")
+    for zone, name in _MASSAGE_ZONES.items()
+}
+_MASSAGE_TIMER: Final = {
+    zone: StateKey[str | None](f"stareep_{name}_massage_timer")
+    for zone, name in _MASSAGE_ZONES.items()
+}
 _NIGHT_REMAINING: Final = StateKey[int | None]("stareep_night_light_remaining")
 _THERMAL_POWER: Final = tuple(
     StateKey[bool | None](f"stareep_{side}_temperature_power") for side in ("left", "right")
@@ -283,9 +288,8 @@ class StareepController(BedController):
         self._link: _Link | None = None
         self._light_timer = "15 min" if variant == app.MI_NIGHT_MODEL else "10 min"
         self._mi_night_level = 0
-        self._massage_zone: str | None = None
-        self._massage_programs = dict.fromkeys(_MASSAGE_ZONES.values(), (1, 10))
-        self._massage_levels = dict.fromkeys(_MASSAGE_ZONES.values(), 2)
+        self._massage_programs = dict.fromkeys(_MASSAGE_ZONES, (1, 10))
+        self._massage_levels = dict.fromkeys(_MASSAGE_ZONES, 2)
 
     @property
     def persisted_app_state(self) -> Mapping[str, object] | None:
@@ -295,7 +299,6 @@ class StareepController(BedController):
         if self._mi:
             state["night_level"] = self._mi_night_level
         if self.supports_massage:
-            state["massage_zone"] = self._massage_zone
             for zone, (frequency, minutes) in self._massage_programs.items():
                 state[f"{zone}_massage_frequency"] = frequency
                 state[f"{zone}_massage_timer"] = minutes
@@ -308,9 +311,7 @@ class StareepController(BedController):
         if type(level := state.get("night_level")) is int and 1 <= level <= 100:
             self._mi_night_level = level
         if self.supports_massage:
-            if isinstance(part := state.get("massage_zone"), str) and part in _MASSAGE_ZONES:
-                self._massage_zone = part
-            for zone in _MASSAGE_ZONES.values():
+            for zone in _MASSAGE_ZONES:
                 frequency = state.get(f"{zone}_massage_frequency")
                 minutes = state.get(f"{zone}_massage_timer")
                 level = state.get(f"{zone}_massage_level")
@@ -408,6 +409,8 @@ class StareepController(BedController):
             )
             if self.supports_light_timer:
                 self.forward_controller_state_updates(LIGHT_TIMER_OPTION(self._light_timer))
+            if self.supports_massage:
+                self._publish_massage_programs()
             if not self._mi:
                 queries = [app.FI_LIGHT_QUERY, app.FI_CHILD_LOCK_QUERY]
                 if self._variant in app.FI_SNORE_MODELS:
@@ -467,8 +470,6 @@ class StareepController(BedController):
                         self._massage_levels[zone] = level
                 if bool(back) != bool(legs):
                     self._massage_programs["head" if back else "foot"] = (frequency, timer)
-                if self._massage_zone is None:
-                    self._massage_zone = "legs" if legs or not back else "back"
                 self.forward_controller_state_updates(
                     massage_intensity("head")(back),
                     massage_intensity("foot")(legs),
@@ -476,7 +477,7 @@ class StareepController(BedController):
                     massage_active("foot")(legs > 0),
                     MASSAGE_ACTIVE(back > 0 or legs > 0),
                 )
-                self._publish_massage_program()
+                self._publish_massage_programs()
 
     def _receive_mi(self, link: _Link, elements: codec.Elements) -> None:
         if self._thermal:
@@ -966,32 +967,12 @@ class StareepController(BedController):
     def auto_enable_massage(self) -> bool:
         return self.supports_massage
 
-    @property
-    def supports_massage_timer(self) -> bool:
-        return self.supports_massage
-
-    @property
-    def massage_timer_options(self) -> list[int]:
-        return list(app.FI_MASSAGE_TIMERS) if self.supports_massage else []
-
-    @property
-    def massage_timer_can_turn_off(self) -> bool:
-        return False
-
-    def _publish_massage_program(self) -> None:
-        part = self._massage_zone or "legs"
-        frequency, minutes = self._massage_programs[_MASSAGE_ZONES[part]]
-        self.forward_controller_state_updates(
-            _MASSAGE_ZONE(part),
-            _MASSAGE_FREQUENCY(frequency),
-            MASSAGE_TIMER_MINUTES(minutes),
-        )
-
-    def select_massage_zone(self, part: str) -> None:
-        if not self.supports_massage or part not in _MASSAGE_ZONES:
-            raise self.not_supported("this massage zone")
-        self._massage_zone = part
-        self._publish_massage_program()
+    def _publish_massage_programs(self) -> None:
+        for zone, (frequency, minutes) in self._massage_programs.items():
+            self.forward_controller_state_updates(
+                _MASSAGE_FREQUENCY[zone](frequency),
+                _MASSAGE_TIMER[zone](str(minutes)),
+            )
 
     def _massage_start_frames(self, zone: str, level: int) -> tuple[bytes, ...]:
         frequency, minutes = self._massage_programs[zone]
@@ -1052,14 +1033,13 @@ class StareepController(BedController):
         await self._refresh_massage(link)
 
     async def _set_massage_program(
-        self, *, frequency: int | None = None, minutes: int | None = None
+        self, zone: str, *, frequency: int | None = None, minutes: int | None = None
     ) -> None:
         link = self._live()
-        zone = _MASSAGE_ZONES[self._massage_zone or "legs"]
         current_frequency, current_minutes = self._massage_programs[zone]
         frequency, minutes = frequency or current_frequency, minutes or current_minutes
         self._massage_programs[zone] = (frequency, minutes)
-        updates = (_MASSAGE_FREQUENCY(frequency), MASSAGE_TIMER_MINUTES(minutes))
+        updates = (_MASSAGE_FREQUENCY[zone](frequency), _MASSAGE_TIMER[zone](str(minutes)))
         if self._coordinator.controller_state.get(massage_active(zone)) is True:
             with self.sent_state(*updates, is_current=lambda: self._is_current(link)):
                 await self._massage_write(
@@ -1069,20 +1049,18 @@ class StareepController(BedController):
         else:
             self.forward_controller_state_updates(*updates)
 
-    async def set_massage_timer(self, minutes: int) -> None:
-        if minutes not in self.massage_timer_options:
+    async def set_zone_massage_timer(self, zone: str, minutes: int) -> None:
+        if not self.supports_massage or minutes not in app.FI_MASSAGE_TIMERS:
             raise self.not_supported("this massage duration")
-        await self._set_massage_program(minutes=minutes)
+        await self._set_massage_program(zone, minutes=minutes)
 
-    async def set_massage_frequency(self, frequency: int) -> None:
+    async def set_zone_massage_frequency(self, zone: str, frequency: int) -> None:
         if not self.supports_massage or not 1 <= frequency <= 4:
             raise self.not_supported("this massage frequency")
-        await self._set_massage_program(frequency=frequency)
+        await self._set_massage_program(zone, frequency=frequency)
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
-        if self._thermal:
-            return tuple(_thermal_power_spec(side) for side in codec.ThermalSide)
         if self._mi:
             return ()
         child_lock = (
@@ -1112,19 +1090,12 @@ class StareepController(BedController):
             tuple(app.SNORE_MODES),
             _set_snore_mode,
         )
-        zone = ControllerSelectSpec(
-            str(_MASSAGE_ZONE),
-            str(_MASSAGE_ZONE),
-            _MASSAGE_ZONE,
-            tuple(_MASSAGE_ZONES),
-            _select_massage_zone,
-            local_select_fn=self.select_massage_zone,
-            card=CARD_MASSAGE,
-        )
+        timers = tuple(_massage_timer_spec(zone) for zone in _MASSAGE_ZONES)
         if self._variant not in app.FI_SNORE_SENSITIVITY_MODELS:
-            return (mode, zone)
+            return (mode, *timers)
         return (
             mode,
+            *timers,
             ControllerSelectSpec(
                 "stareep_snore_sensitivity",
                 "stareep_snore_sensitivity",
@@ -1133,7 +1104,6 @@ class StareepController(BedController):
                 _set_snore_sensitivity,
                 available_fn=_snore_sensitivity_available,
             ),
-            zone,
         )
 
     async def set_sensor_light(self, on: bool) -> None:
@@ -1237,22 +1207,11 @@ class StareepController(BedController):
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
-        if self._thermal:
-            return tuple(_thermal_target_spec(side) for side in codec.ThermalSide)
         if self.supports_massage:
             return (
                 _massage_force_spec("head", "stareep_back_massage_intensity"),
                 _massage_force_spec("foot", "stareep_leg_massage_intensity"),
-                ControllerNumberSpec(
-                    str(_MASSAGE_FREQUENCY),
-                    str(_MASSAGE_FREQUENCY),
-                    _MASSAGE_FREQUENCY,
-                    1,
-                    4,
-                    1,
-                    _set_massage_frequency,
-                    card=CARD_MASSAGE,
-                ),
+                *(_massage_frequency_spec(zone) for zone in _MASSAGE_ZONES),
             )
         return ()
 
@@ -1270,29 +1229,29 @@ class StareepController(BedController):
                     entity_category=None,
                 ),
             )
+        return ()
+
+    @property
+    def controller_temperature_specs(self) -> tuple[ControllerTemperatureSpec, ...]:
         if not self._thermal:
             return ()
-        return tuple(
-            ControllerStateSensorSpec(
-                str(key),
-                str(key),
-                key,
-                "mdi:thermometer",
-                native_unit_of_measurement=UnitOfTemperature.CELSIUS,
-                suggested_display_precision=1,
-                entity_registry_enabled_default=True,
-                entity_category=None,
-                device_class=SensorDeviceClass.TEMPERATURE,
-            )
-            for key in _THERMAL_ACTUAL
-        )
+        return tuple(_temperature_spec(side) for side in codec.ThermalSide)
 
-    async def _set_thermal(self, frame: bytes) -> None:
+    async def set_temperature(
+        self, side: codec.ThermalSide, power: bool | None, target: float | None
+    ) -> None:
         if not self._thermal:
             raise self.not_supported("temperature control")
         link = self._live()
         cancel = self._coordinator.cancel_command
-        await self._write(link, frame, cancel)
+        target_frame = codec.thermal_target(side, target) if target is not None else None
+        # Set the requested target before turning on, or turn off before a change.
+        if power is False:
+            await self._write(link, codec.thermal_power(side, False), cancel)
+        if target_frame is not None:
+            await self._write(link, target_frame, cancel)
+        if power is True:
+            await self._write(link, codec.thermal_power(side, True), cancel)
         if not cancel.is_set():
             await self._write(link, codec.THERMAL_QUERY, cancel, probe=True)
 
@@ -1307,25 +1266,21 @@ async def _recall_cradle_sleep(controller: BedController) -> None:
     await controller.write_command(codec.recall(codec.Preset.CRADLE_SLEEP))
 
 
-def _thermal_power_spec(side: codec.ThermalSide) -> ControllerSwitchSpec:
-    async def set_power(controller: BedController, on: bool) -> None:
-        await require_controller(controller, StareepController)._set_thermal(
-            codec.thermal_power(side, on)
-        )
+def _temperature_spec(side: codec.ThermalSide) -> ControllerTemperatureSpec:
+    async def set_temperature(
+        controller: BedController, power: bool | None, target: float | None
+    ) -> None:
+        await require_controller(controller, StareepController).set_temperature(side, power, target)
 
-    key = _THERMAL_POWER[side]
-    return ControllerSwitchSpec(str(key), str(key), set_power, key)
-
-
-def _thermal_target_spec(side: codec.ThermalSide) -> ControllerNumberSpec:
-    async def set_target(controller: BedController, value: float) -> None:
-        await require_controller(controller, StareepController)._set_thermal(
-            codec.thermal_target(side, value)
-        )
-
-    key = _THERMAL_TARGET[side]
-    return ControllerNumberSpec(
-        str(key), str(key), key, 16, 40, 0.1, set_target, UnitOfTemperature.CELSIUS
+    return ControllerTemperatureSpec(
+        key=f"stareep_{side.name.lower()}_temperature",
+        power_key=_THERMAL_POWER[side],
+        current_temperature_key=_THERMAL_ACTUAL[side],
+        target_temperature_key=_THERMAL_TARGET[side],
+        min_temperature=16,
+        max_temperature=40,
+        step=0.1,
+        set_fn=set_temperature,
     )
 
 
@@ -1366,12 +1321,31 @@ def _massage_force_spec(zone: str, key: str) -> ControllerNumberSpec:
     )
 
 
-async def _set_massage_frequency(controller: BedController, value: float) -> None:
-    await require_controller(controller, StareepController).set_massage_frequency(int(value))
+def _massage_frequency_spec(zone: str) -> ControllerNumberSpec:
+    async def set_frequency(controller: BedController, value: float) -> None:
+        await require_controller(controller, StareepController).set_zone_massage_frequency(
+            zone, int(value)
+        )
+
+    key = _MASSAGE_FREQUENCY[zone]
+    return ControllerNumberSpec(str(key), str(key), key, 1, 4, 1, set_frequency, card=CARD_MASSAGE)
 
 
-async def _select_massage_zone(controller: BedController, part: str) -> None:
-    require_controller(controller, StareepController).select_massage_zone(part)
+def _massage_timer_spec(zone: str) -> ControllerSelectSpec:
+    async def select_timer(controller: BedController, option: str) -> None:
+        await require_controller(controller, StareepController).set_zone_massage_timer(
+            zone, int(option)
+        )
+
+    key = _MASSAGE_TIMER[zone]
+    return ControllerSelectSpec(
+        str(key),
+        str(key),
+        key,
+        tuple(map(str, app.FI_MASSAGE_TIMERS)),
+        select_timer,
+        card=CARD_MASSAGE,
+    )
 
 
 def _snore_sensitivity_available(controller: BedController) -> bool:

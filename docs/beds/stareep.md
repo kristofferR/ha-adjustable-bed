@@ -237,10 +237,9 @@ Detection is manual. Choose the FI model that appears in the Stareep app.
 
 Every FI model has back and leg covers, Flat, Zero gravity, Stretch, night
 light and child lock. R3 Ultra and R3 XT also have head and waist covers.
-On Pro, Plus, Ultra and XT, the **Massage settings zone** selects which zone
-the frequency and 10-, 20- or 30-minute timer adjust. Back and leg power and
-intensity have their own controls. Disabling the motion-activated light also
-switches off the current night light.
+On Pro, Plus, Ultra and XT, the back and leg massage controls each have their
+own power, intensity, frequency and 10-, 20- or 30-minute timer. Disabling the
+motion-activated light also switches off the current night light.
 
 #### Timing
 
@@ -302,10 +301,11 @@ address. Setup waits for a two-zone temperature report on that connection.
 
 #### Controls
 
-Each zone has a temperature control switch, a target from 16 to 40 °C in
-0.1 °C steps and a current-temperature sensor. `E0` writes power with `FF`
-for the other zone. `E1` writes the side code followed by the target in
-big-endian tenths of a degree. Home Assistant reads state from `E7`.
+The left and right climate controls each show the current temperature and
+let you switch the zone on or off and set a target from 16 to 40 °C in 0.1 °C
+steps. `E0` writes power with `FF` for the other zone. `E1` writes the side
+code followed by the target in big-endian tenths of a degree. Home Assistant
+reads state from `E7`.
 
 #### Timing
 

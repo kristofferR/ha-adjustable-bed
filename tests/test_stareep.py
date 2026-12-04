@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from bleak.exc import BleakError
+from homeassistant.components.climate.const import HVACMode
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, CONF_DEVICE_ID, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
@@ -27,6 +28,7 @@ from custom_components.adjustable_bed.button import (
     AdjustableBedButton,
     ControllerActionButton,
 )
+from custom_components.adjustable_bed.climate import _climate_entities_for
 from custom_components.adjustable_bed.codec import ff_frame
 from custom_components.adjustable_bed.codec import stareep_mi as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
@@ -42,7 +44,6 @@ from custom_components.adjustable_bed.state_keys import (
     AUTOMATIC_LIGHT,
     LIGHT_LEVEL,
     LIGHT_TIMER_OPTION,
-    MASSAGE_TIMER_MINUTES,
     UNDER_BED_LIGHTS_ON,
     massage_intensity,
 )
@@ -886,7 +887,14 @@ async def test_fi_massage_state_and_start_sequence(hass):
         _notify(client, ff_frame.summed(1, 0x1C, bytes((4, 0, 1, 2, 1)) + bytes(5)))
         assert coordinator.controller_state.get(massage_intensity("head")) == 0
         assert coordinator.controller_state.get(massage_intensity("foot")) == 1
-        assert coordinator.controller_state.get(MASSAGE_TIMER_MINUTES) == 20
+        timers = {
+            spec.key: spec for spec in controller.controller_select_specs
+            if spec.key.endswith("_massage_timer")
+        }
+        assert set(timers) == {"stareep_back_massage_timer", "stareep_leg_massage_timer"}
+        assert coordinator.controller_state.get(timers["stareep_back_massage_timer"].state_key) == "10"
+        leg_timer = timers["stareep_leg_massage_timer"]
+        assert coordinator.controller_state.get(leg_timer.state_key) == "20"
         client.write_gatt_char.reset_mock()
         loop = asyncio.get_running_loop()
         start = loop.time()
@@ -898,6 +906,37 @@ async def test_fi_massage_state_and_start_sequence(hass):
         vectors.FI_MASSAGE_FORCE[0][2],
         vectors.FI_MASSAGE_FREQUENCY[0],
         vectors.FI_MASSAGE_TIMERS[0],
+        vectors.FI_MASSAGE_QUERY,
+    ]
+
+
+async def test_fi_zone_program_changes_only_the_addressed_massage_setting(hass):
+    client = _client()
+    coordinator, controller = await _controller(hass, "fi21", client)
+    timers = {spec.key: spec for spec in controller.controller_select_specs}
+    assert "stareep_massage_zone" not in timers
+    back = timers["stareep_back_massage_timer"]
+    legs = timers["stareep_leg_massage_timer"]
+    leg_frequency = next(
+        spec for spec in controller.controller_number_specs
+        if spec.key == "stareep_leg_massage_frequency"
+    )
+    with virtual_clock():
+        await controller.start_notify()
+        _notify(client, ff_frame.summed(1, 0x1C, bytes((4, 0, 1, 2, 1)) + bytes(5)))
+        client.write_gatt_char.reset_mock()
+        await coordinator.async_execute_controller_command(lambda ctrl: back.select_fn(ctrl, "30"))
+        assert not _writes(client)
+        assert coordinator.controller_state.get(back.state_key) == "30"
+        assert coordinator.controller_state.get(legs.state_key) == "20"
+
+        await coordinator.async_execute_controller_command(lambda ctrl: leg_frequency.set_fn(ctrl, 4))
+        assert coordinator.controller_state.get(leg_frequency.state_key) == 4
+        assert coordinator.controller_state.get(back.state_key) == "30"
+    assert _writes(client) == [
+        vectors.FI_MASSAGE_FORCE[1][1],
+        vectors.FI_MASSAGE_FREQUENCY[3],
+        vectors.FI_MASSAGE_TIMERS[1],
         vectors.FI_MASSAGE_QUERY,
     ]
 
@@ -917,27 +956,27 @@ async def test_mi70_requires_thermal_reply_and_exposes_only_temperature(hass):
         assert not controller.held_control_options
         assert not controller.supports_preset_flat
         assert not controller.supports_stop_all
-        left, right = controller.controller_switch_specs
-        assert left.state_key is not None and right.state_key is not None
-        assert coordinator.controller_state.get(left.state_key) is True
-        assert coordinator.controller_state.get(right.state_key) is False
-        assert [
-            coordinator.controller_state[spec.state_key]
-            for spec in controller.controller_state_sensor_specs
-        ] == [26.6, 27.7]
-        assert [
-            coordinator.controller_state[spec.state_key]
-            for spec in controller.controller_number_specs
-        ] == [27, None]
+        assert not controller.controller_switch_specs
+        assert not controller.controller_state_sensor_specs
+        assert not controller.controller_number_specs
+        left, right = _climate_entities_for(hass, coordinator)
+        assert (left.hvac_mode, right.hvac_mode) == (HVACMode.HEAT_COOL, HVACMode.OFF)
+        assert (left.native_current_temperature, right.native_current_temperature) == (26.6, 27.7)
+        assert (left.native_target_temperature, right.native_target_temperature) == (27, None)
+        assert (right.min_temp, right.max_temp, right.target_temperature_step) == (16, 40, 0.1)
         with pytest.raises(ServiceValidationError):
             await controller.preset_flat()
         client.write_gatt_char.reset_mock()
-        await right.set_fn(controller, False)
-        await controller.controller_number_specs[1].set_fn(controller, 32.9)
+        await right.async_turn_off()
+        await right.async_set_temperature(temperature=32.9)
+        await left.async_set_temperature(temperature=16, hvac_mode=HVACMode.HEAT_COOL)
     assert _writes(client) == [
         vectors.MI70_RIGHT_OFF,
         vectors.MI70_QUERY,
         vectors.MI70_RIGHT_32_9,
+        vectors.MI70_QUERY,
+        vectors.MI70_LEFT_16,
+        vectors.MI70_LEFT_ON,
         vectors.MI70_QUERY,
     ]
 

@@ -201,7 +201,7 @@ bed has been tested on real hardware.
 | [Snore Monitor](docs/beds/onlysnore.md) | Snore Monitor | OKIN |
 | [Solace](docs/beds/ff_frame.md) | [Solace remotes and the HomeKobo, Sealy MotionFlex and Sweet Night apps](docs/beds/ff_frame.md#solace-name-routes), [Woosa Sleep app](docs/beds/ff_frame.md#woosa-sleep), [Sophie app](docs/beds/ff_frame.md#sophie), [Sealy FlexiRest app](docs/beds/ff_frame.md#sealy-flexirest), [BedSense app](docs/beds/ff_frame.md#bedsense), [Adjustable bed 8.0 app (QMS / Tri-mix)](docs/beds/ff_frame.md#adjustable-bed-80), [Motion Bed app](docs/beds/ff_frame.md#motion-bed), [ELECTROBED app (S3-4)](docs/beds/ff_frame.md#electrobed-s3-4) | Solace, Sealy, Woosa |
 | [StarCode](docs/beds/okin-nframe.md#adjustablem5x4) | [AdjustableM5X4](docs/beds/okin-nframe.md#adjustablem5x4), [AdjustableM5X5](docs/beds/starcode-m5x5.md), [Adjustable Comfort M1X12](docs/beds/starcode-m1x12.md) | StarCode |
-| [Stareep](docs/beds/stareep.md) | Stareep app (manual setup) | Standalone R3 and S3 motor bases, MI 70 temperature control |
+| [Stareep](docs/beds/stareep.md) | Stareep app, standalone R3 and S3 motor bases and MI 70 temperature control (manual setup, not yet tested) | Stareep |
 | [ErgoBQ BED](docs/beds/ergobq.md) | [ErgoBQ](docs/beds/ergobq.md) | ErgoBQ |
 | [SUTA](docs/beds/suta.md) | [SUTA Smart Home](docs/beds/suta.md), [trueMotion](docs/beds/suta.md#truemotion), [King Koil (SUTA)](docs/beds/suta.md#king-koil-suta) | SUTA |
 | [Tempur Sleeptracker-AI](docs/beds/sleeptracker.md) | [Tempur Sleeptracker-AI processor (TEMPUR-Ergo ProSmart / ProSmart Air, ActiveBreeze)](docs/beds/sleeptracker.md) | Tempur |

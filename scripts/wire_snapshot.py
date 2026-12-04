@@ -536,6 +536,23 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                     True,
                 )
             )
+    for spec in _value(controller, "controller_temperature_specs", ()):
+        for value in (True, False):
+            plan.append(
+                Command(
+                    f"climate:{spec.key}={'on' if value else 'off'}",
+                    lambda ctrl, fn=spec.set_fn, power=value: fn(ctrl, power, None),
+                    True,
+                )
+            )
+        for target in (spec.min_temperature, spec.max_temperature):
+            plan.append(
+                Command(
+                    f"climate:{spec.key}={target:g}",
+                    lambda ctrl, fn=spec.set_fn, temp=target: fn(ctrl, None, temp),
+                    True,
+                )
+            )
     if _value(_value(controller, "_coordinator", None), "bed_type", None) == "betterliving2":
         plan = _betterliving2_historical_actions(plan, _value(controller, "wire", ""))
     if controller._coordinator.bed_type == "nordic_ergo" and controller.alarm_capability:

@@ -334,6 +334,9 @@ def _spec_keys(controllers: Iterable[BedController]) -> dict[str, set[str]]:
 
 
 def _add_spec_keys(keys: dict[str, set[str]], controller: BedController) -> None:
+    keys.setdefault("climate", set()).update(
+        spec.key for spec in controller.controller_temperature_specs
+    )
     for platform, specs in (
         ("cover", controller.motor_control_specs),
         ("button", controller.controller_button_specs),
