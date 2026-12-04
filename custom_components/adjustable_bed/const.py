@@ -663,6 +663,7 @@ BED_TYPE_ERGOSPORTIVE: Final = "ergosportive"
 BED_TYPE_SOFTIDE: Final = "softide"
 BED_TYPE_KINGKOIL: Final = "kingkoil"
 BED_TYPE_DUNLOPILLO: Final = "dunlopillo"
+BED_TYPE_DUNLOPILLO_OFFLINE: Final = "dunlopillo_offline"
 BED_TYPE_JUNASLEEP: Final = "junasleep"
 BED_TYPE_MOVITA: Final = "movita"
 BED_TYPE_SOFLIER: Final = "soflier"
@@ -798,6 +799,7 @@ BED_TYPE_PERSONAL_COMFORT: Final = "personal_comfort"
 BED_TYPE_INSTANT_COMFORT: Final = "instant_comfort"
 BED_TYPE_LUUNA: Final = "luuna"
 BED_TYPE_MLINE: Final = "mline"
+BED_TYPE_MEISE_MOTION: Final = "meise_motion"
 BED_TYPE_SINCA_COMFORT: Final = "sinca_comfort"
 CONF_MLINE_CHILD_MODE: Final = "mline_child_mode"
 BED_TYPE_SLEEP_EVOLUTION: Final = "sleep_evolution"
@@ -1099,6 +1101,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_PERSONAL_COMFORT,
     BED_TYPE_INSTANT_COMFORT,
     BED_TYPE_MLINE,
+    BED_TYPE_MEISE_MOTION,
     BED_TYPE_SINCA_COMFORT,
     BED_TYPE_SLEEP_EVOLUTION,
     BED_TYPE_WSILVER_LEGACY,
@@ -1192,6 +1195,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SOFTIDE,
     BED_TYPE_KINGKOIL,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_JUNASLEEP,
     BED_TYPE_MOVITA,
     BED_TYPE_GARDAFLEX,
@@ -1363,6 +1367,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_BEDSENSE,
         BED_TYPE_FURNIMOVE,
+        BED_TYPE_DUNLOPILLO_OFFLINE,
         BED_TYPE_OKIN_HANDLE,
         BED_TYPE_OKIN_ORE,
         BED_TYPE_LEGGETT_GEN2,
@@ -3353,6 +3358,7 @@ OCTO_STAR2_PULSE_DEFAULTS: Final = (3, 50)
 # Target: ~1.0 second total motor movement duration (repeat_count = 1000ms / delay_ms)
 BED_MOTOR_PULSE_DEFAULTS: Final = {
     **dict.fromkeys(ORTHO_APP_BED_TYPES, (10, 100)),
+    BED_TYPE_MEISE_MOTION: (1, 200),
     BED_TYPE_STARCODE_ABM5_4: (10, 100),
     # SleepSpa S9000AI: all transparent StarCode traffic uses the app's
     # 100 ms BLE sender cadence.
