@@ -1,0 +1,307 @@
+{
+  "writes": [
+    {
+      "id": "A-v_flat",
+      "action": "Flat",
+      "frame": "040208000000"
+    },
+    {
+      "id": "A-v_zerog",
+      "action": "Zero gravity",
+      "frame": "040200001000"
+    },
+    {
+      "id": "A-v_head_massage_up",
+      "action": "Head massage up",
+      "frame": "040200000800"
+    },
+    {
+      "id": "A-v_head_massage_down",
+      "action": "Head massage down",
+      "frame": "040200800000"
+    },
+    {
+      "id": "A-v_foot_massage_up",
+      "action": "Foot massage up",
+      "frame": "040200000400"
+    },
+    {
+      "id": "A-v_foot_massage_down",
+      "action": "Foot massage down",
+      "frame": "040201000000"
+    },
+    {
+      "id": "A-v_snore_up",
+      "action": "Clock (upper control)",
+      "frame": "040200000200"
+    },
+    {
+      "id": "A-v_snore_down",
+      "action": "Snore (lower control)",
+      "frame": "040200008000"
+    },
+    {
+      "id": "A-iv_m1",
+      "action": "Memory I click",
+      "frame": "040200010000"
+    },
+    {
+      "id": "A-iv_m2",
+      "action": "Memory II click",
+      "frame": "040200002000"
+    },
+    {
+      "id": "A-iv_m3",
+      "action": "Memory III click",
+      "frame": "040200004000"
+    },
+    {
+      "id": "A-iv_light",
+      "action": "Underbed light button",
+      "frame": "040200020000"
+    },
+    {
+      "id": "A-v_head_up",
+      "action": "Head up",
+      "frame": "040200000001"
+    },
+    {
+      "id": "A-v_head_down",
+      "action": "Head down",
+      "frame": "040200000002"
+    },
+    {
+      "id": "A-v_foot_up",
+      "action": "Foot up",
+      "frame": "040200000004"
+    },
+    {
+      "id": "A-v_foot_down",
+      "action": "Foot down",
+      "frame": "040200000008"
+    },
+    {
+      "id": "A-bed_type",
+      "action": "Set receiver bed-type flag",
+      "frame": "030610b701"
+    },
+    {
+      "id": "A-query_status",
+      "action": "Query receiver status",
+      "frame": "00b0"
+    },
+    {
+      "id": "B-iv_flat",
+      "action": "Flat",
+      "frame": "040208000000"
+    },
+    {
+      "id": "B-iv_zerog",
+      "action": "Zero gravity",
+      "frame": "040200001000"
+    },
+    {
+      "id": "B-v_head_massage_up",
+      "action": "Head massage up",
+      "frame": "040200000800"
+    },
+    {
+      "id": "B-v_head_massage_down",
+      "action": "Head massage down",
+      "frame": "040200800000"
+    },
+    {
+      "id": "B-v_foot_massage_up",
+      "action": "Foot massage up",
+      "frame": "040200000400"
+    },
+    {
+      "id": "B-v_foot_massage_down",
+      "action": "Foot massage down",
+      "frame": "040201000000"
+    },
+    {
+      "id": "B-v_snore_up",
+      "action": "Clock (upper control)",
+      "frame": "040200000200"
+    },
+    {
+      "id": "B-v_snore_down",
+      "action": "Snore (lower control)",
+      "frame": "040200008000"
+    },
+    {
+      "id": "B-iv_m1",
+      "action": "Memory I click",
+      "frame": "040200010000"
+    },
+    {
+      "id": "B-iv_light",
+      "action": "Underbed light button",
+      "frame": "040200020000"
+    },
+    {
+      "id": "B-v_head_up",
+      "action": "Head up",
+      "frame": "040200000001"
+    },
+    {
+      "id": "B-v_head_down",
+      "action": "Head down",
+      "frame": "040200000002"
+    },
+    {
+      "id": "B-v_lumb_up",
+      "action": "Lumbar up",
+      "frame": "040200000010"
+    },
+    {
+      "id": "B-v_lumb_down",
+      "action": "Lumbar down",
+      "frame": "040200000020"
+    },
+    {
+      "id": "B-v_foot_up",
+      "action": "Foot up",
+      "frame": "040200000004"
+    },
+    {
+      "id": "B-v_foot_down",
+      "action": "Foot down",
+      "frame": "040200000008"
+    },
+    {
+      "id": "B-bed_type",
+      "action": "Set receiver bed-type flag",
+      "frame": "030610b700"
+    },
+    {
+      "id": "B-query_status",
+      "action": "Query receiver status",
+      "frame": "00b0"
+    },
+    {
+      "id": "C-iv_zerog",
+      "action": "Zero gravity",
+      "frame": "040200001000"
+    },
+    {
+      "id": "C-iv_m1",
+      "action": "Memory I click",
+      "frame": "040200010000"
+    },
+    {
+      "id": "C-iv_m2",
+      "action": "Memory II click",
+      "frame": "040200002000"
+    },
+    {
+      "id": "C-iv_m3",
+      "action": "Memory III click",
+      "frame": "040200004000"
+    },
+    {
+      "id": "C-iv_flat",
+      "action": "Flat",
+      "frame": "040208000000"
+    },
+    {
+      "id": "C-v_head_up",
+      "action": "Head up",
+      "frame": "040200000010"
+    },
+    {
+      "id": "C-v_head_down",
+      "action": "Head down",
+      "frame": "040200000020"
+    },
+    {
+      "id": "C-v_foot_up",
+      "action": "Foot up",
+      "frame": "040200000004"
+    },
+    {
+      "id": "C-v_foot_down",
+      "action": "Foot down",
+      "frame": "040200000008"
+    },
+    {
+      "id": "C-bed_type",
+      "action": "Set receiver bed-type flag",
+      "frame": "030610b700"
+    },
+    {
+      "id": "C-query_status",
+      "action": "Query receiver status",
+      "frame": "00b0"
+    }
+  ],
+  "notifications": [
+    {
+      "id": "A-600s-light-on",
+      "variant": "A",
+      "input_hex": "00 00 00 02 58 00 00 00 00 00 00 00 03",
+      "expected": {
+        "timer_seconds": 600,
+        "timer_indicator_minutes": 10,
+        "light_icon_update": true
+      }
+    },
+    {
+      "id": "B-1200s-light-off",
+      "variant": "B",
+      "input_hex": "00 00 00 04 b0 00 00 00 00 00 00 00 02",
+      "expected": {
+        "timer_seconds": 1200,
+        "timer_indicator_minutes": 20,
+        "light_icon_update": false
+      }
+    },
+    {
+      "id": "B-1260s-no-light-field",
+      "variant": "B",
+      "input_hex": "00 00 00 04 ec",
+      "expected": {
+        "timer_seconds": 1260,
+        "timer_indicator_minutes": 30,
+        "light_icon_update": null
+      }
+    },
+    {
+      "id": "A-59s-no-light-field",
+      "variant": "A",
+      "input_hex": "00 00 00 00 3b",
+      "expected": {
+        "timer_seconds": 59,
+        "timer_indicator_minutes": 0,
+        "light_icon_update": null
+      }
+    },
+    {
+      "id": "A-659s-still-10m",
+      "variant": "A",
+      "input_hex": "00 00 00 02 93",
+      "expected": {
+        "timer_seconds": 659,
+        "timer_indicator_minutes": 10,
+        "light_icon_update": null
+      }
+    },
+    {
+      "id": "C-log-only",
+      "variant": "C",
+      "input_hex": "ff a0",
+      "expected": {
+        "raw_hex": "ff a0"
+      }
+    },
+    {
+      "id": "A-short-input",
+      "variant": "A",
+      "input_hex": "00 00 00 02",
+      "expected": {
+        "error": "index out of bounds"
+      }
+    }
+  ]
+}

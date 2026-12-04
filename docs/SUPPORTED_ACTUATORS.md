@@ -135,6 +135,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | TL | [Solace](beds/ff_frame.md) |
 | Ultra Series | [Leggett & Platt](beds/leggett-platt.md) |
 | Vibradorm | [Vibradorm](beds/vibradorm.md) |
+| Vispring | [Vispring Remote](beds/okin-nframe.md#vispring-remote) |
 | Werkmeister | [Vibradorm](beds/vibradorm.md) |
 | Woosa | [Solace](beds/ff_frame.md) |
 

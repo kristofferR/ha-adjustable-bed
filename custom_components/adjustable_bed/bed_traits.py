@@ -25,6 +25,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
@@ -202,6 +203,7 @@ from .const import (
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
+    BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
@@ -355,6 +357,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "cheerssleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "smart_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleep_assistant": _NO_ANGLES_SCOPED,
+    BED_TYPE_AXIS: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
+        connection_timeout=5, single_address_native_both=False,
+    ),
     BED_TYPE_SLEEP_ASSIST_PRO: _NO_ANGLES_SCOPED,
     "onlysnore": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "aeroflex": replace(
@@ -547,6 +553,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_CUSTOMATIC_REMEDY: _NO_ANGLES,
     # Realtime sensor reports and report continuation use the live RX stream.
     BED_TYPE_DOUBLESLEEP: _NO_ANGLES_PERSISTENT,
+    BED_TYPE_VISPRING: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_address_native_both=False, single_command_target=True, requires_scoped_stop_ack=True,
+        allow_position_estimates=False,
+    ),
     BED_TYPE_HARLEQUIN: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
         single_command_target=True,
