@@ -28,9 +28,14 @@ export function pointerTrace(attributes: HassEntityAttributes, releaseAt: number
   }
   const events: Array<{ at: number; domain: string; service: string; data?: Record<string, unknown> }> = [];
   const hass: HomeAssistant = {
-    states: { "button.action": {
-      entity_id: "button.action", state: "unknown", attributes, last_changed: "", last_updated: "",
-    } },
+    states: {
+      "button.action": {
+        entity_id: "button.action", state: "unknown", attributes, last_changed: "", last_updated: "",
+      },
+      "button.release": {
+        entity_id: "button.release", state: "unknown", attributes: {}, last_changed: "", last_updated: "",
+      },
+    },
     devices: {}, locale: { language: "en" }, language: "en", themes: null,
     formatEntityName: (state) => state.entity_id,
     entities: {
