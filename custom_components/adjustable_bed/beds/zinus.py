@@ -201,8 +201,16 @@ class ZinusController(BedController):
         return not self.profile.response
 
     @property
-    def light_state_is_assumed(self) -> bool:
+    def supports_discrete_light_control(self) -> bool:
         return self.supports_lights
+
+    @property
+    def supports_light_toggle_control(self) -> bool:
+        return self.profile.response
+
+    @property
+    def light_state_is_assumed(self) -> bool:
+        return self.supports_discrete_light_control
 
     @property
     def supports_massage(self) -> bool:
@@ -255,8 +263,6 @@ class ZinusController(BedController):
         memories = tuple(save(slot) for slot in sorted(self.memory_slots_programmed_by_presets))
         if self.profile.response:
             return memories + unique_buttons((
-                catalog_button("zinus_light", "Toggle under-bed light",
-                               partial(_press, action="light_toggle"), kind=Kind.LIGHT),
                 massage_button("zinus_massage_timer", "Cycle massage timer",
                                partial(_press, action="massage_timer")),
                 massage_button("zinus_head_massage", "Cycle head massage",
@@ -275,7 +281,7 @@ class ZinusController(BedController):
                 "zinus_pilates", "Pilates", partial(_press, action="pilates"),
                 kind=Kind.PRESET, invalidates_position=True,
             ),
-            catalog_button("zinus_beep", "Enable beep", partial(_press, action="beep")),
+            catalog_button("zinus_beep", "Enable bed beeps", partial(_press, action="beep")),
             massage_button("zinus_head_timer", "Cycle head massage timer",
                            partial(_cycle_timer, zone="HEAD")),
             massage_button("zinus_foot_timer", "Cycle foot massage timer",
@@ -623,6 +629,9 @@ class ZinusController(BedController):
 
     async def lights_off(self) -> None:
         await self._light(False)
+
+    async def lights_toggle(self) -> None:
+        await self._press("light_toggle")
 
     async def cycle_timer(self, zone: str) -> None:
         link, cancel = self._live(), self._coordinator.cancel_command

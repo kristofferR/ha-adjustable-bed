@@ -31,6 +31,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_OCTO,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RONDURE,
+    BED_TYPE_TALY,
     BED_TYPE_ZINUS,
     CONF_BED_TYPE,
     CONF_BLE_DEVICE_NAME,
@@ -78,6 +79,8 @@ from custom_components.adjustable_bed.profile_id import (
     with_profile_ids,
 )
 from custom_components.adjustable_bed.profile_review import v5_profile_review_mark
+from custom_components.adjustable_bed.profiles import taly
+from custom_components.adjustable_bed.setup_questions import setup_profile_for
 from custom_components.adjustable_bed.validators import VARIANTS_BY_BED_TYPE
 
 ADDRESS = "AA:BB:CC:DD:EE:01"
@@ -483,3 +486,32 @@ async def test_wire_snapshot_routes_build_identically_from_their_profile_ids() -
 def test_simple_controllers_are_reachable_through_their_profile_ids() -> None:
     for bed_type in _SIMPLE_CONTROLLERS:
         assert profile_route(resolve_profile_id({CONF_BED_TYPE: bed_type})).bed_type == bed_type
+
+
+def test_taly_setup_saves_all_admitted_layouts() -> None:
+    names = {
+        "TL-B-A1234567": "bedstead",
+        "TL-A-:0123456": "sealy-trial",
+        "TL-W-B0112345": "mono-v1",
+        "C1-1-B0112345": "mono-v2",
+        "c1-2-b0212345": "stereo-v2",
+    }
+    for address_part, trimix_selector, identifier in (
+        ("3", "3", "13"), ("3-3", "33", "13"), ("3-6", "36", "13"),
+        ("3-9", "39", "13"), ("3-12", "3C", "13"), ("6", "6", "16"),
+        ("6-6", "66", "16"), ("6-12", "6C", "16"), ("12", "12", "01"),
+    ):
+        names[f"TL-A-{trimix_selector}-A{identifier}12345"] = f"airbag-a{address_part}"
+        names[f"TL-Q-{trimix_selector}-?{identifier}12345"] = f"hub-a{address_part}"
+    assert set(names.values()) == set(taly.PROFILES)
+    for advertised, variant in names.items():
+        data = {CONF_BED_TYPE: BED_TYPE_TALY, CONF_BLE_DEVICE_NAME: advertised}
+        questions = setup_profile_for(data)
+        assert questions is not None
+        saved = with_profile_ids({**data, **questions.settled(data)})
+        assert saved[CONF_PROTOCOL_VARIANT] == variant
+        assert profile_route(saved[CONF_PROFILE_ID]) == ProfileRoute(BED_TYPE_TALY, variant)
+        assert (identified := taly.identify(advertised)) is not None
+        assert identified[0].key == variant
+    assert taly.identify("TL-A-11-A0112345") is None
+    assert taly.identify("TL-B-longA1234567") is None

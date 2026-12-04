@@ -704,6 +704,14 @@
       "local_name": "C0RM*"
     },
     {
+      "local_name": "C1-1-*",
+      "connectable": true
+    },
+    {
+      "local_name": "C1-2-*",
+      "connectable": true
+    },
+    {
       "local_name": "C1RM*"
     },
     {
@@ -3410,6 +3418,22 @@
       "local_name": "THRM*"
     },
     {
+      "local_name": "TL-[aA]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "TL-[bB]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "TL-[qQ]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "TL-[wW]-*",
+      "connectable": true
+    },
+    {
       "local_name": "TLRM*"
     },
     {
@@ -3429,6 +3453,22 @@
     },
     {
       "local_name": "TZRM*"
+    },
+    {
+      "local_name": "Tl-[aA]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "Tl-[bB]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "Tl-[qQ]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "Tl-[wW]-*",
+      "connectable": true
     },
     {
       "local_name": "TwR[mM]*"
@@ -4194,6 +4234,14 @@
       "connectable": true
     },
     {
+      "local_name": "c1-1-*",
+      "connectable": true
+    },
+    {
+      "local_name": "c1-2-*",
+      "connectable": true
+    },
+    {
       "local_name": "cON[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
@@ -4448,10 +4496,42 @@
       "local_name": "star*"
     },
     {
+      "local_name": "tL-[aA]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "tL-[bB]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "tL-[qQ]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "tL-[wW]-*",
+      "connectable": true
+    },
+    {
       "local_name": "tWR[mM]*"
     },
     {
       "local_name": "tWr[mM]*"
+    },
+    {
+      "local_name": "tl-[aA]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "tl-[bB]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "tl-[qQ]-*",
+      "connectable": true
+    },
+    {
+      "local_name": "tl-[wW]-*",
+      "connectable": true
     },
     {
       "local_name": "twR[mM]*"

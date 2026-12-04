@@ -116,6 +116,11 @@ require confirmation before sending a single frame.
 
 Use the bed as a standalone entry. The B800 / B900 panel controls one receiver.
 
+Use **Toggle light** to flip the under-bed light. The receiver reports no light
+state. You can optionally enable the **Under-bed lights** entity, which
+estimates state from Home Assistant commands. The estimate can drift when the
+light is toggled outside that entity.
+
 ### Analysis provenance
 
 Based on Zinus智能 1.0.5 (5), `com.suta.zinus`.

@@ -26,7 +26,7 @@ from custom_components.adjustable_bed.bluetooth_freshness import (
     AdvertisementEvidence,
     FreshnessStatus,
 )
-from custom_components.adjustable_bed.button import ControllerActionButton
+from custom_components.adjustable_bed.button import ControllerActionButton, _button_entities_for
 from custom_components.adjustable_bed.codec import suta, zinus_p2
 from custom_components.adjustable_bed.command_scheduler import (
     CommandIntent,
@@ -46,6 +46,11 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.light import (
+    AdjustableBedAssumedLight,
+    AdjustableBedOnOffLight,
+    _light_entities_for,
+)
 from custom_components.adjustable_bed.profiles import zinus as app
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
@@ -471,6 +476,51 @@ async def test_public_timed_move_ends_with_the_matching_release(hass, monkeypatc
             assert coordinator.command_scheduler.recent_records[-1].outcome is CommandOutcome.EXPIRED
             offsets = [timestamp - started_at for timestamp in timestamps]
             assert offsets == ([150, 300, 400, 500, 600, 700] if variant == app.M666 else [0, 200])
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("variant", [app.M666, app.B800])
+async def test_lighting_entities_follow_the_receiver_commands(hass, monkeypatch, variant):
+    entry = MockConfigEntry(domain=DOMAIN, data={**_data(variant), CONF_NAME: "Zinus"})
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    client, _, _ = _client(variant)
+    client.disconnect = AsyncMock(side_effect=lambda: setattr(client, "is_connected", False))
+    coordinator._client = client
+    controller = await create_controller(coordinator, BED_TYPE_ZINUS, variant, None)
+    coordinator._controller, coordinator._link_ready = controller, True
+    monkeypatch.setattr(coordinator, "async_ensure_connected", AsyncMock(return_value=True))
+    light, = _light_entities_for(hass, coordinator)
+    light.hass = hass
+    monkeypatch.setattr(light, "async_write_ha_state", Mock())
+    buttons = {button.unique_id: button for button in _button_entities_for(hass, coordinator)}
+    toggle = buttons.get(coordinator.entity_unique_id("toggle_light"))
+
+    try:
+        assert light.assumed_state
+        with wire_snapshot.virtual_time(wire_snapshot.FakeClock()):
+            await controller.start_notify()
+            if variant == app.M666:
+                assert isinstance(light, AdjustableBedOnOffLight)
+                assert light.entity_registry_enabled_default
+                assert light.is_on is None
+                assert toggle is None
+                await light.async_turn_on()
+                assert light.is_on is True
+                await light.async_turn_off()
+                assert light.is_on is False
+                expected = [b"AT+ENABLE=LIGHT\r\n"] * 2 + [b"AT+DISABLE=LIGHT\r\n"] * 2
+            else:
+                assert isinstance(light, AdjustableBedAssumedLight)
+                assert not light.entity_registry_enabled_default
+                assert toggle is not None
+                assert toggle.entity_registry_enabled_default
+                toggle.hass = hass
+                await toggle.async_press()
+                await light.async_toggle()
+                expected = [bytes.fromhex("01 00 04 00 00")] * 2
+        assert [call.args[1] for call in client.write_gatt_char.await_args_list] == expected
     finally:
         await coordinator.async_shutdown()
 
