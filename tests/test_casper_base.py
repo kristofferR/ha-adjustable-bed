@@ -920,3 +920,13 @@ async def test_held_light_is_rewatched_when_a_newer_recall_holds_it_again():
     assert frames(c) == [codec.rgb(255, 0, 0).hex()]
     assert c.controller_state[UNDER_BED_LIGHTS_ON] is True
     assert c.controller_state[UNDER_BED_LIGHTS_RGB] == (255, 0, 0)
+
+
+async def test_bed_light_button_waits_for_a_recall():
+    ctrl, c, _ = _held_light_controller()
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.async_perform_casper_base_action("LoungePosition")
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.async_perform_casper_base_action("BedLight")
+    assert frames(c) == []

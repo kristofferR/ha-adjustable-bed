@@ -599,11 +599,12 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             await self._send(codec.function(opcode, single=self._single))
             return
         if action in ("BedLight", "BedLightClose") and self._has_light_page:
-            # The bed light button switches the light outside the light history,
-            # so the next off must not be dropped as a repeat.
-            self._last_light_packet = b""
-            with self.sent_state(UNDER_BED_LIGHTS_ON(action == "BedLight")):
-                await self._opcode(opcode)
+            # A light frame like any other: held during a recall, spaced, and in
+            # the light history, so the next off is not dropped as a repeat.
+            await self._send_light(
+                codec.function(opcode, single=self._single),
+                UNDER_BED_LIGHTS_ON(action == "BedLight"),
+            )
             return
         moving = action.endswith(("Up", "Down")) and not action.startswith("Music")
         # The bed ignores a command that arrives right after a light frame (a
