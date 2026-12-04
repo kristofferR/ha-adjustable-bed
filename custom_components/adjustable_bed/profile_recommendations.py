@@ -61,6 +61,7 @@ from .const import (
     BED_TYPE_RICHMAT_APP_SLEEP,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
+    BED_TYPE_RICHMAT_THOMAS,
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SIMMONS_BLUE,
@@ -374,6 +375,9 @@ def recommend_profile(
             _keeson_observed_variant(info.name, detected.signals) or KEESON_VARIANT_BASE
         )
     apps = related_app_choices(detected.bed_type, observed_variant)
+    # Thomas Cole Sleep requires an explicit layout. A generic Richmat match
+    # does not establish which layout or receiver the user has.
+    receiver_apps = set(apps) - {BED_TYPE_RICHMAT_THOMAS}
     if current in apps or (current != bed_type and bed_type in matches):
         # An explicitly selected app already resolves this generic identity.
         return None
@@ -399,7 +403,7 @@ def recommend_profile(
     choices = tuple(
         sorted(
             choice
-            for choice in {*matches, *apps, *remote_choices}
+            for choice in {*matches, *receiver_apps, *remote_choices}
             if choice != current
             and choice != bed_type
             and (

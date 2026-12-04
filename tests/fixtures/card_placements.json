@@ -23,6 +23,9 @@
  "binary_sensor:aminach_control_light_available": {
   "card_section": "hidden"
  },
+ "binary_sensor:banville_massage_active": {
+  "card_section": "hidden"
+ },
  "binary_sensor:bed_presence": {
   "card_section": "utility"
  },
@@ -757,6 +760,9 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "back"
+ },
+ "button:banville_refresh": {
+  "card_section": "utility"
  },
  "button:baseremote_m0_motor_3_and_4_tilt_down": {
   "card_section": "motors",
@@ -3035,6 +3041,12 @@
   "card_section": "utility"
  },
  "button:richmat_mh_toggle_smart_set_lock": {
+  "card_section": "utility"
+ },
+ "button:richmat_thomas_child_lock": {
+  "card_section": "utility"
+ },
+ "button:richmat_thomas_combined_up": {
   "card_section": "utility"
  },
  "button:right_back_down": {
@@ -6267,6 +6279,12 @@
  "sensor:back_angle": {
   "card_section": "motors",
   "card_motor": "back"
+ },
+ "sensor:banville_alarm_time": {
+  "card_section": "hidden"
+ },
+ "sensor:banville_massage_pattern": {
+  "card_section": "hidden"
  },
  "sensor:bedgear_alarm": {
   "card_section": "hidden"

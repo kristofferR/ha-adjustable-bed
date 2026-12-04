@@ -46,6 +46,7 @@ APPS = [
     "blvd_home",
     "harmony",
     "idealbed",
+    "thomas",
     "ruf",
     "wsilver2",
     "americanstar",
@@ -167,6 +168,27 @@ async def test_jerome_model_picker_requires_one_of_the_four_products(hass):
     assert chosen["type"] is FlowResultType.CREATE_ENTRY
     assert chosen["data"][const.CONF_BED_TYPE] == const.BED_TYPE_JEROME_ADJUSTABLE_BASE
     assert chosen["data"][const.CONF_PROTOCOL_VARIANT] == "JERN"
+
+
+@pytest.mark.parametrize("layout", ["y5rm", "earm", "4i"])
+async def test_thomas_requires_an_explicit_layout_even_with_a_known_name(hass, layout):
+    flow = setup_flow(hass, "6BRM0001")
+    flow._discovery_info = None
+    with patch.object(flow, "_verification_possible", return_value=False):
+        result = await flow.async_step_richmat_family({"choice": "thomas"})
+        assert result["step_id"] == "profile_questions"
+        schema = result["data_schema"]
+        assert schema is not None
+        for invalid in ({}, {const.CONF_PROTOCOL_VARIANT: "auto"}):
+            with pytest.raises(vol.Invalid):
+                schema(invalid)
+        chosen = await flow.async_step_profile_questions(
+            schema({const.CONF_PROTOCOL_VARIANT: f"model_{layout}"})
+        )
+    assert chosen["type"] is FlowResultType.CREATE_ENTRY
+    assert chosen["data"][const.CONF_BED_TYPE] == const.BED_TYPE_RICHMAT_THOMAS
+    assert chosen["data"][const.CONF_PROTOCOL_VARIANT] == f"model_{layout}"
+    assert chosen["data"][CONF_ADDRESS] == ADDRESS
 
 
 def test_configure_accepts_the_hidden_apps_by_id():
