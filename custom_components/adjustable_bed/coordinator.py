@@ -81,6 +81,7 @@ from .const import (
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_ERGOMOTION,
+    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_JENSEN,
@@ -3070,6 +3071,7 @@ class AdjustableBedCoordinator(
             controller = capability
         require_cleanup = (
             traits.requires_stop_ack or traits.requires_scoped_stop_ack or traits.scoped_hold_requires_cleanup
+            or self._bed_type == BED_TYPE_FLEX_REMOTE
         )
         on_release = None
         if controller is not None and not require_cleanup:

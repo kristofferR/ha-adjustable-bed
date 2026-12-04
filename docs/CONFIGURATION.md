@@ -414,6 +414,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Easy Rest app (ER-800) | `easy_rest` | 2 | 100 ms |
 | Ergo Wellness app | `ergo_wellness` | 5 | 200 ms |
 | eShine app (E2000 to E5000) | `eshine_okin` | 10 | 300 ms |
+| Flex Remote (DewertOkin) app | `flex_remote` | 2 | 90 ms |
 | Flexispot app | `flexispot` | 5 | 200 ms |
 | Froli remote 1.0 (DewertOkin) | `froli_remote` | 1 | 90 ms |
 | FSM Relax app | `fsm_relax` | 10 | 60 ms |
@@ -464,6 +465,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | rummel remote | `rummel_remote` | 4 | 90 ms |
 | RÖWA Fernbedienung | `roewa` | 10 | 80 ms |
 | RÖWA remote 1.0 (legacy) | `roewa_legacy` | 1 | 90 ms |
+| Sealy Smart Life China (direct Bluetooth) | `sealy_smart_life` | 2 | 400 ms |
 | Secret Motion Bed (시크릿 모션베드) app | `secret_motionbed` | 2 | 300 ms |
 | Sherwood Bedding app | `sherwood` | 1 | 100 ms |
 | Shuda app | `shuda` | 5 | 200 ms |
