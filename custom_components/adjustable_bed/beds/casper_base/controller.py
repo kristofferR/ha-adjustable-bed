@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from functools import partial
@@ -11,8 +12,8 @@ from typing import TYPE_CHECKING, ClassVar, Final, Protocol
 from homeassistant.util import dt as dt_util
 
 from ...codec import richmat as codec
-from ...command_scheduler import Delivery, delivered
-from ...controller_state import StateKey
+from ...command_scheduler import Delivery, delivered, note_frame_skipped
+from ...controller_state import StateKey, StateUpdate
 from ...errors import failed, invalid
 from ...execution import ExecutionProfile
 from ...profiles.casper import (
@@ -94,7 +95,6 @@ RECALL_ACTIONS: Final = frozenset(
 """Positions the base moves to on its own after one frame."""
 PRESET_SETTLE_S = 45.0
 """Light frames wait this long after a recall: any frame stops a preset still moving."""
-"""A light-off repeating the last frame within this window is not sent again."""
 """Minimum spacing between light frames; the bed ignores a second one sent 100 ms after the first."""
 """A command right after connecting waits this long for the light capability reply."""
 SNORE_POLL_S = 3
@@ -178,7 +178,10 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         self._light_frame_sent = False
         self._last_light_packet = b""
         self._preset_until = 0.0
-        self._pending_light: bytes | None = None
+        # The latest held light frame of each kind ("state" or "timer"), with
+        # the values it publishes once sent.
+        self._pending_light: dict[str, tuple[bytes, tuple[StateUpdate, ...]]] = {}
+        self._hold_ended = asyncio.Event()
         self._light_flush: asyncio.Task[None] | None = None
         self._light_timer_seconds = 0
 
@@ -363,26 +366,35 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         await self._send_light_colour()
 
     async def _send_light_colour(self) -> None:
-        # The colour frame also switches the light on.
-        with self.sent_state(
+        await self._send_light(
+            self._light_colour_frame(),
             LIGHT_LEVEL(self._light_level),
             UNDER_BED_LIGHTS_ON(True),
             UNDER_BED_LIGHTS_RGB(self._light_rgb),
-        ):
-            await self._send_light(self._light_colour_frame())
+        )
 
-    async def _send_light(self, packet: bytes) -> None:
-        """Space light frames out; the bed drops one that follows another too closely."""
+    async def _send_light(
+        self, packet: bytes, *updates: StateUpdate, slot: str = "state"
+    ) -> None:
+        """Send a light frame, spaced out: the bed drops one that follows another too closely.
+
+        While a recall is moving, any frame would stop it, so the frame is held
+        and sent once the recall has finished; only the latest of each kind is
+        kept. ``updates`` are published once the frame reaches the bed.
+        """
         loop = asyncio.get_running_loop()
         if loop.time() < self._preset_until:
-            # Held until the recall has finished; only the latest light state is sent.
-            self._pending_light = packet
-            self._last_light_packet = packet
+            self._pending_light[slot] = (packet, updates)
+            if slot == "state":
+                self._last_light_packet = packet
+            note_frame_skipped()
             if self._light_flush is None or self._light_flush.done():
                 self._light_flush = self._coordinator.hass.async_create_background_task(
                     self._flush_light_after_preset(), "Casper Base light after a recall"
                 )
             return
+        # A newer frame of this kind replaces one still held.
+        self._pending_light.pop(slot, None)
         wait = self._light_frame_at + LIGHT_FRAME_GAP_S - loop.time()
         if self._light_frame_sent and wait > 0:
             await asyncio.sleep(wait)
@@ -393,27 +405,37 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             if delivery is Delivery.SENT:
                 self._light_frame_at = loop.time()
                 self._light_frame_sent = True
-                self._last_light_packet = packet
+                if slot == "state":
+                    self._last_light_packet = packet
 
-        with delivered(record):
+        with self.sent_state(*updates), delivered(record):
             await self._send(packet)
 
     async def _flush_light_after_preset(self) -> None:
-        loop = asyncio.get_running_loop()
-        while (wait := self._preset_until - loop.time()) > 0:
-            await asyncio.sleep(wait)
-        await self._coordinator.async_execute_controller_command(
-            lambda _: self._send_pending_light(), cancel_running=False
-        )
+        # Keep the link up meanwhile, or the idle disconnect drops the held frames.
+        with self._coordinator.hold_command_connection():
+            loop = asyncio.get_running_loop()
+            while self._pending_light and (wait := self._preset_until - loop.time()) > 0:
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(self._hold_ended.wait(), wait)
+            if self._pending_light:
+                await self._coordinator.async_execute_controller_command(
+                    lambda _: self._send_pending_light(), cancel_running=False
+                )
 
     async def _send_pending_light(self) -> None:
-        packet, self._pending_light = self._pending_light, None
-        if packet is not None:
-            await self._send_light(packet)
+        pending, self._pending_light = self._pending_light, {}
+        for slot, (packet, updates) in pending.items():
+            await self._send_light(packet, *updates, slot=slot)
+
+    def _start_preset_hold(self) -> None:
+        self._preset_until = asyncio.get_running_loop().time() + PRESET_SETTLE_S
+        self._hold_ended.clear()
 
     def _end_preset_hold(self) -> None:
         """A move or STOP ends the recall: held light frames may go now."""
         self._preset_until = 0.0
+        self._hold_ended.set()
 
     async def _require_light_page(self) -> None:
         """Wait briefly for this connection's light reply, which follows the startup query."""
@@ -435,8 +457,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         loop = asyncio.get_running_loop()
         if self._last_light_packet == packet and loop.time() - self._light_frame_at < LIGHT_REPEAT_WINDOW_S:
             return
-        with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
-            await self._send_light(packet)
+        await self._send_light(packet, UNDER_BED_LIGHTS_ON(False))
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         # The colour frame also switches the light on.
@@ -465,8 +486,9 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             raise invalid("casper_base_light_timer")
         await self._require_light_page()
         seconds = 0 if timer_option == LIGHT_ALWAYS_ON else int(timer_option.split()[0]) * 60
-        with self.sent_state(LIGHT_TIMER_OPTION(timer_option)):
-            await self._send_light(codec.light_timer(*light_duration(seconds)))
+        await self._send_light(
+            codec.light_timer(*light_duration(seconds)), LIGHT_TIMER_OPTION(timer_option), slot="timer"
+        )
         self._light_timer_seconds = seconds
 
     @property
@@ -585,7 +607,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         if moving:
             self._end_preset_hold()
         elif not save and action in RECALL_ACTIONS:
-            self._preset_until = asyncio.get_running_loop().time() + PRESET_SETTLE_S
+            self._start_preset_hold()
         release = moving or action in (
             "MassageHeadInstensityStrengthen",
             "MassageFootInstensityStrengthen",
@@ -870,18 +892,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         else:
             raise ValueError("Unknown Casper Base operation")
         for packet in packets:
-            if op == "light_rgb":
-                # Shared with the light entity, so its brightness and repeat
-                # check follow this colour too.
-                self._light_rgb, self._light_level = r.rgb, 100
-                with self.sent_state(
-                    LIGHT_LEVEL(100), UNDER_BED_LIGHTS_ON(True), UNDER_BED_LIGHTS_RGB(r.rgb)
-                ):
-                    await self._send_light(packet)
-            elif op == "light_off":
-                with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
-                    await self._send_light(packet)
-            elif op == "light_seconds":
+            if op == "light_seconds":
                 minutes, rest = divmod(r.value, 60)
                 option = (
                     LIGHT_ALWAYS_ON
@@ -890,9 +901,17 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                     if not rest and f"{minutes} min" in LIGHT_TIMER_OPTIONS
                     else None
                 )
-                with self.sent_state(LIGHT_TIMER_OPTION(option)):
-                    await self._send_light(packet)
+                await self._send_light(packet, LIGHT_TIMER_OPTION(option), slot="timer")
                 self._light_timer_seconds = r.value
+            elif op == "light_rgb":
+                # Shared with the light entity, so its brightness and repeat
+                # check follow this colour too.
+                self._light_rgb, self._light_level = r.rgb, 100
+                await self._send_light(
+                    packet, LIGHT_LEVEL(100), UNDER_BED_LIGHTS_ON(True), UNDER_BED_LIGHTS_RGB(r.rgb)
+                )
+            elif op == "light_off":
+                await self._send_light(packet, UNDER_BED_LIGHTS_ON(False))
             else:
                 await self._send(packet)
 
@@ -956,7 +975,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
     async def stop_all(self) -> None:
         self._end_preset_hold()
         await self._opcode(codec.STOP, cleanup=True)
-        if self._pending_light is not None:
+        if self._pending_light:
             await self._send_pending_light()
 
     move_head_stop = stop_all

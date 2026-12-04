@@ -794,3 +794,82 @@ async def test_a_recall_right_after_a_light_frame_waits_for_the_gap(fast_sleep):
     await ctrl.async_perform_casper_base_action("LoungePosition")
     assert any(0.3 < d <= 0.4 for d in fast_sleep)
     assert frames(c)[-1] == "6e010059c8"
+
+
+def _held_light_controller():
+    ctrl, c = make("caspermax")
+    tasks = []
+
+    def create(coro, name):
+        tasks.append(coro)
+        return MagicMock(done=MagicMock(return_value=False))
+
+    async def execute(fn, **kwargs):
+        await fn(ctrl)
+
+    c.hass.async_create_background_task.side_effect = create
+    c.async_execute_controller_command = AsyncMock(side_effect=execute)
+    return ctrl, c, tasks
+
+
+async def test_held_light_change_is_not_shown_until_it_is_sent():
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from custom_components.adjustable_bed.command_scheduler import (
+        _CURRENT_COMMAND_CONTEXT,
+        CommandContext,
+        CommandKind,
+    )
+    from custom_components.adjustable_bed.profiles.casper import light_duration
+    from custom_components.adjustable_bed.state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION
+
+    ctrl, c, tasks = _held_light_controller()
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.async_perform_casper_base_action("LoungePosition")
+    c.client.write_gatt_char.reset_mock()
+    context = CommandContext(
+        object(), c.cancel_command, 0, "light", CommandKind.COMMAND, None, frozenset({"light"})
+    )
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        await ctrl.set_light_color_with_level((255, 0, 0), 40)
+        await ctrl.set_light_timer("5 min")
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    # Both are held: marked skipped, nothing shown, nothing sent.
+    assert context.frames_skipped == 2 and frames(c) == []
+    assert LIGHT_LEVEL not in c.controller_state and LIGHT_TIMER_OPTION not in c.controller_state
+    # The recall ends on its own; the flush keeps the link up and sends both.
+    ctrl._preset_until = 0.0
+    await tasks[0]
+    c.hold_command_connection.assert_called_once()
+    timer = codec.light_timer(*light_duration(300)).hex()
+    assert frames(c) == [codec.rgb(102, 0, 0).hex(), timer]
+    assert c.controller_state[LIGHT_LEVEL] == 40
+    assert c.controller_state[LIGHT_TIMER_OPTION] == "5 min"
+
+
+async def test_a_newer_light_change_replaces_a_held_one():
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    ctrl, c, tasks = _held_light_controller()
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.async_perform_casper_base_action("LoungePosition")
+    await ctrl.set_light_color((255, 0, 0))  # held
+    await ctrl.async_perform_casper_base_action("HeadUp")  # a move ends the hold
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.set_light_color((0, 0, 255))
+    await tasks[0]  # wakes on the ended hold; nothing older is left to send
+    assert frames(c) == [codec.rgb(0, 0, 255).hex()]
+
+
+async def test_light_action_during_a_recall_is_held():
+    ctrl, c, _ = _held_light_controller()
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.async_perform_casper_base_action("LoungePosition")
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.async_execute_casper_base_request(Request("light_off"))
+    await ctrl.async_execute_casper_base_request(Request("light_seconds", value=60))
+    assert frames(c) == []
