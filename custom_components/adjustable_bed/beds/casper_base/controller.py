@@ -177,6 +177,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         self._light_rgb: tuple[int, int, int] = (255, 255, 255)
         self._light_level = 100
         self._light_frame_at = 0.0
+        self._light_state_at = 0.0  # when the last colour or off frame reached the bed
         self._light_frame_sent = False
         self._last_light_packet = b""
         self._preset_until = 0.0
@@ -361,7 +362,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         if (
             level == self._light_level
             and self._last_light_packet == self._light_colour_frame()
-            and asyncio.get_running_loop().time() - self._light_frame_at < LIGHT_REPEAT_WINDOW_S
+            and asyncio.get_running_loop().time() - self._light_state_at < LIGHT_REPEAT_WINDOW_S
             and "state" not in self._pending_light  # a held change still needs replacing
         ):
             return  # The colour frame just sent already carried this level.
@@ -406,6 +407,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 self._light_frame_at = loop.time()
                 self._light_frame_sent = True
                 if slot == "state":
+                    self._light_state_at = self._light_frame_at
                     self._last_light_packet = packet
                 if held and self._pending_light.get(slot) == entry:
                     del self._pending_light[slot]
@@ -475,7 +477,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         loop = asyncio.get_running_loop()
         if (
             self._last_light_packet == packet
-            and loop.time() - self._light_frame_at < LIGHT_REPEAT_WINDOW_S
+            and loop.time() - self._light_state_at < LIGHT_REPEAT_WINDOW_S
             and "state" not in self._pending_light  # a held change still needs replacing
         ):
             return

@@ -758,6 +758,7 @@ async def test_same_level_is_resent_after_the_light_timer_could_have_ended(monke
     ctrl._consume(Event("light_available", {}))
     await ctrl.set_light_level(40)
     ctrl._light_frame_at -= 60  # a minute later the bed's timer may have switched it off
+    ctrl._light_state_at -= 60
     c.client.write_gatt_char.reset_mock()
     await ctrl.set_light_level(40)
     assert frames(c) == [codec.rgb(102, 102, 102).hex()]
@@ -1003,3 +1004,18 @@ async def test_a_level_replaces_a_held_off():
     await ctrl.set_light_level(0)  # held off
     await ctrl.set_light_level(40)  # must replace it, not be skipped
     assert ctrl._pending_light["state"][0] == codec.rgb(102, 102, 102)
+
+
+async def test_a_timer_frame_does_not_make_an_old_colour_look_recent():
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    ctrl, c = make("caspermax")
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.set_light_level(40)
+    ctrl._light_frame_at -= 60  # the bed's timer has since switched it off
+    ctrl._light_state_at -= 60
+    await ctrl.set_light_timer("Always On")  # a fresh frame, but not a colour
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.set_light_level(40)  # must switch it back on
+    assert frames(c) == [codec.rgb(102, 102, 102).hex()]
