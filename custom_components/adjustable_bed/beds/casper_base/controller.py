@@ -279,6 +279,27 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         return 100
 
     @property
+    def persisted_app_state(self) -> Mapping[str, object] | None:
+        # The bed reports neither, so a new connection starts from the last ones
+        # sent, and the brightness number dims the light's own colour.
+        if not self._has_light_page:
+            return None
+        return {"light_rgb": list(self._light_rgb), "light_level": self._light_level}
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        rgb, level = state.get("light_rgb"), state.get("light_level")
+        if not (
+            isinstance(rgb, list)
+            and len(rgb) == 3
+            and all(type(c) is int and 0 <= c <= 255 for c in rgb)
+        ):
+            raise ValueError("Invalid saved light colour")
+        if type(level) is not int or not 1 <= level <= 100:
+            raise ValueError("Invalid saved light level")
+        self._light_rgb = (rgb[0], rgb[1], rgb[2])
+        self._light_level = level
+
+    @property
     def light_color_carries_level(self) -> bool:
         return self._has_light_page
 

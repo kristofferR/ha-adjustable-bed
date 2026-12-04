@@ -709,3 +709,21 @@ async def test_light_actions_keep_colour_power_and_spacing(fast_sleep):
     await ctrl.lights_off()
     await ctrl.async_perform_casper_base_action("BedLight")
     assert c.controller_state[UNDER_BED_LIGHTS_ON] is True
+
+
+async def test_a_new_connection_dims_the_last_colour():
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    old, _ = make("caspermax")
+    old._consume(Event("light_available", {}))
+    await old.set_light_color_with_level((255, 0, 0), 60)
+    saved = old.persisted_app_state
+    ctrl, c = make("caspermax")
+    ctrl.restore_persisted_app_state(saved)
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.set_light_level(40)
+    assert frames(c) == [codec.rgb(102, 0, 0).hex()]
+    with pytest.raises(ValueError):
+        ctrl.restore_persisted_app_state({"light_rgb": [1, 2], "light_level": 40})
