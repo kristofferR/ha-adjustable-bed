@@ -9066,5 +9066,37 @@
         "0000fff1-0000-1000-8000-00805f9b34fb"
       ]
     }
+  },
+  "zinus": {
+    "properties": {
+      "68880010-04bd-4e92-b291-ace42cae55fd": [
+        "notify"
+      ],
+      "68880011-04bd-4e92-b291-ace42cae55fd": [
+        "write-without-response"
+      ]
+    },
+    "services": {
+      "0000fff0-0000-1000-8000-00805f9b34fb": [
+        "68880010-04bd-4e92-b291-ace42cae55fd",
+        "68880011-04bd-4e92-b291-ace42cae55fd"
+      ]
+    }
+  },
+  "zinus:b800_b900": {
+    "properties": {
+      "68880020-04bd-4e92-b291-ace42cae55fd": [
+        "write"
+      ],
+      "68880021-04bd-4e92-b291-ace42cae55fd": [
+        "indicate"
+      ]
+    },
+    "services": {
+      "0000ff00-0000-1000-8000-00805f9b34fb": [
+        "68880020-04bd-4e92-b291-ace42cae55fd",
+        "68880021-04bd-4e92-b291-ace42cae55fd"
+      ]
+    }
   }
 }

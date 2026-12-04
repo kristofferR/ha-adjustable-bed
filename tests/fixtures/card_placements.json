@@ -7711,6 +7711,9 @@
  "sensor:yamada_alarm_2": {
   "card_section": "utility"
  },
+ "sensor:zinus_massage_timer": {
+  "card_section": "massage"
+ },
  "switch:active_sleep_fukatto": {
   "card_section": "utility"
  },

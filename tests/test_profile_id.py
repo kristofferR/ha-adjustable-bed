@@ -18,6 +18,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import _async_sync_profile_ids, async_migrate_entry
+from custom_components.adjustable_bed.beds.zinus import ZinusController
 from custom_components.adjustable_bed.const import (
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_JIECANG_APP,
@@ -31,6 +32,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RONDURE,
     BED_TYPE_TALY,
+    BED_TYPE_ZINUS,
     CONF_BED_TYPE,
     CONF_BLE_DEVICE_NAME,
     CONF_CONNECTION_MODE,
@@ -475,9 +477,10 @@ async def test_wire_snapshot_routes_build_identically_from_their_profile_ids() -
             assert route.app_profile == data.get(key), scenario.id
         layout = layouts[scenario.layout_id or scenario.id]
         rebuilt = replace(scenario, bed_type=route.bed_type, protocol_variant=route.variant)
-        assert await _build_or_error(tool, rebuilt, layout) is await _build_or_error(
-            tool, scenario, layout
-        ), scenario.id
+        rebuilt_type = await _build_or_error(tool, rebuilt, layout)
+        assert rebuilt_type is await _build_or_error(tool, scenario, layout), scenario.id
+        if scenario.bed_type == BED_TYPE_ZINUS:
+            assert rebuilt_type is ZinusController, scenario.id
 
 
 def test_simple_controllers_are_reachable_through_their_profile_ids() -> None:
