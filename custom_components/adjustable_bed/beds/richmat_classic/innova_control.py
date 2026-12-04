@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.exceptions import ServiceValidationError
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_UTILITY
+from ...card import CARD_MASSAGE, CARD_UTILITY
 from ...codec import richmat as codec
 from ...const import CONF_RICHMAT_CLASSIC_THIRD_SERVICE
 from ...controller_state import StateKey
@@ -211,7 +211,7 @@ class InnovaControlController(HomeZoneController):
                 TIMER_PROGRESS,
                 tuple(str(i) for i in range(6)),
                 select_progress,
-                card=CARD_UTILITY,
+                card=CARD_MASSAGE,
             ),
         )
 

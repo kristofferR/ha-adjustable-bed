@@ -262,7 +262,7 @@ async def test_panel_timings_and_qualified_settings(hass, verified_app):
             (Path(__file__).parents[1] / "custom_components/adjustable_bed/translations/en.json").read_text()
         )
         assert translations["entity"]["number"][timeout.translation_key]["name"] == (
-            "Light timeout" if verified_app is app.EASY_REST else "Light timeout (0 keeps on)"
+            "Light timeout" if verified_app is app.EASY_REST else "Under-bed light timeout"
         )
         await timeout.set_fn(controller, 0)
         await timeout.set_fn(controller, 300)

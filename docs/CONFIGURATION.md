@@ -393,7 +393,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | AdjustaMattress app | `adjustamattress` | 5 | 200 ms |
 | Aeroflex 1.1.0 app | `aeroflex` | 1 | 70 ms |
 | Aging in Place / Dawn House app | `agingplace` | 5 | 200 ms |
-| Alya Smart Furnishing app (choose BLE type and motor layout) | `alya` | 10 | 300 ms |
+| Alya Smart Furnishing app | `alya` | 10 | 300 ms |
 | AMINACH Basic | `aminach_basic` | 10 | 170 ms |
 | AMINACH Platinum | `aminach` | 10 | 170 ms |
 | AVEK Ergo System | `avek` | 10 | 90 ms |
@@ -402,7 +402,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Calma / 까르마 app | `calma` | 4 | 100 ms |
 | Comfort Enhancements app | `comfort_enhancements` | 5 | 200 ms |
 | Comfort Smart Bed app (Langjue) | `langjue` | 2 | 500 ms |
-| ComfortBase app (Elevation, Ascend, Triton, Regal, KD400, SS500) | `comfortbase_a118` | 1 | 100 ms |
+| ComfortBase app (Elevation, Ascend, Triton, Regal, KD400, SS500) | `comfortbase_ore` | 1 | 100 ms |
 | Cosyworld Smart Control | `cosyworld` | 3 | 350 ms |
 | Customatic Clarity app (Rize Clarity) | `customatic_clarity` | 8 | 120 ms |
 | Customatic Jerome's C app | `customatic_jeromes` | 8 | 120 ms |
@@ -421,7 +421,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Gardaflex app | `gardaflex` | 1 | 100 ms |
 | GhostBed app | `ghostbed` | 5 | 200 ms |
 | Hugel / Motion Plus | `hugel` | 1 | 300 ms |
-| iFit app (manual selection) | `ifit` | 10 | 220 ms |
+| iFit app | `ifit` | 10 | 220 ms |
 | Jensen Adjustable Sleep app, JMC400 bed | `jensen` | 4 | 300 ms |
 | Jerome's C3 app (iFlex) | `jerome_c3` | 3 | 200 ms |
 | JobsAI智能助眠床 / Jobs AI app | `jobs` | 10 | 200 ms |
@@ -463,7 +463,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Rize Clarity II app (iFlex) | `rize_clarity_ii` | 3 | 200 ms |
 | Rize Contempo III app (iFlex) | `rize_contempo_iii` | 3 | 200 ms |
 | Rize Home app | `rize_home` | 3 | 200 ms |
-| rummel remote | `rummel_remote` | 4 | 90 ms |
+| Rummel remote | `rummel_remote` | 4 | 90 ms |
 | RÖWA Fernbedienung | `roewa` | 10 | 80 ms |
 | RÖWA remote 1.0 (legacy) | `roewa_legacy` | 1 | 90 ms |
 | Sealy Smart Life China (direct Bluetooth) | `sealy_smart_life` | 2 | 400 ms |
@@ -481,7 +481,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Somos / SomosBeds app | `somos` | 10 | 300 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |
 | Sven & Son (Classic, Harmony, Bliss, Platinum) | `sven` | 1 | 50 ms |
-| swissflex | `swissflex` | 4 | 90 ms |
+| Swissflex | `swissflex` | 4 | 90 ms |
 | Symphony Sleep app | `symphony_sleep` | 4 | 300 ms |
 | Tempur China app | `tempur_china` | 1 | 100 ms |
 | Titan by Enso | `titan_enso` | 1 | 100 ms |

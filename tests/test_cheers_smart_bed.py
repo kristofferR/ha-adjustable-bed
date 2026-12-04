@@ -18,7 +18,7 @@ from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.cheers_smart_bed import CheersSmartBedController
-from custom_components.adjustable_bed.codec import cheers_smart_bed as codec
+from custom_components.adjustable_bed.codec import ascii_io as codec
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
     BED_TYPE_CHEERS_SMART_BED,
@@ -54,8 +54,8 @@ ADDRESS = "AA:BB:CC:DD:EE:86"
 def test_frozen_edge(row):
     direction = "up" if row["action"].startswith("raise") else "down"
     pressed = row["action"].endswith("_press")
-    assert codec.movement(direction, pressed=pressed) == bytes.fromhex(row["expected_bytes"])
-    assert codec.WRITE_UUID[4:8].upper() == row["characteristic_short"]
+    assert codec.output(direction, active=pressed) == bytes.fromhex(row["expected_bytes"])
+    assert app.WRITE_UUID[4:8].upper() == row["characteristic_short"]
     delay = app.PRESS_DELAY_MS[direction] if pressed else app.RELEASE_DELAY_MS
     assert [delay] == row["delays_ms"]
 
@@ -135,9 +135,9 @@ async def test_setup_probe_validates_gatt_without_traffic(hass, writable):
 
 
 def make_client(
-    properties=("write-without-response",), *, address=ADDRESS, service=codec.SERVICE_UUID
+    properties=("write-without-response",), *, address=ADDRESS, service=app.SERVICE_UUID
 ):
-    writer = SimpleNamespace(uuid=codec.WRITE_UUID, handle=3, properties=properties)
+    writer = SimpleNamespace(uuid=app.WRITE_UUID, handle=3, properties=properties)
     client = MagicMock(
         address=address,
         is_connected=True,

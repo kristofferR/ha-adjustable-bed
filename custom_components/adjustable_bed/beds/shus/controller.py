@@ -19,6 +19,7 @@ from bleak.exc import (
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_CLIMATE
 from ...codec import shus as codec
 from ...command_scheduler import note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
@@ -31,6 +32,7 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
 )
 
@@ -158,10 +160,6 @@ async def _mode(controller: BedController, value: str) -> None:
 
 async def _firmness(index: int, controller: BedController, value: float) -> None:
     await require_controller(controller, ShusController).set_firmness(index, value)
-
-
-async def _traction(side: int, start: bool, controller: BedController) -> None:
-    await require_controller(controller, ShusController).set_traction(side, start=start)
 
 
 class ShusController(BedController):
@@ -797,6 +795,7 @@ class ShusController(BedController):
             levels[-1],
             levels.step,
             _heat,
+            card=CARD_CLIMATE,
         )
         if self.layout is app.Layout.HEAT:
             return (heat,)
@@ -816,24 +815,24 @@ class ShusController(BedController):
         return (ControllerSelectSpec(MODE, MODE, MODE, tuple(app.MODES), _mode),)
 
     @property
-    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
         if self.layout is not app.Layout.THREE:
             return ()
-        buttons = []
-        for index, side in enumerate(("left", "right")):
-            for action, start in (("Start", True), ("End", False)):
-                key = f"shus_{side}_traction_{action.lower()}"
-                buttons.append(
-                    ControllerButtonSpec(
-                        key,
-                        f"{action} {side} traction",
-                        partial(_traction, index, start),
-                        translation_key=key,
-                        cancel_movement=False,
-                        combine_sides=False,
-                    )
-                )
-        return tuple(buttons)
+        return tuple(
+            ControllerSwitchSpec(
+                f"shus_{side}_traction",
+                f"shus_{side}_traction",
+                lambda ctrl, on, index=index: require_controller(
+                    ctrl, ShusController
+                ).set_traction(index, start=on),
+                combine_sides=False,
+            )
+            for index, side in enumerate(("left", "right"))
+        )
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return ()
 
 
 async def build_controller(ctx: BuildContext) -> BedController:

@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from ..alarm import AlarmCapability, AlarmRequest
 from ..app_session import app_session
-from ..card import CARD_MASSAGE, CARD_PRESETS
+from ..card import CARD_MASSAGE, CARD_PRESET_SAVE, CARD_PRESETS
 from ..command_scheduler import (
     command_frames_counted,
     copy_context_without_command,
@@ -318,7 +318,7 @@ class OkimattMotionController(ProfileExecution[KeesonProfile], BedController):
                 lambda ctrl, name=name: cast(OkimattMotionController, ctrl)._program(name),
                 translation_key=f"okimattmotion_save_{name}",
                 requires_confirmation=True,
-                card=CARD_PRESETS,
+                card=CARD_PRESET_SAVE,
             )
             for name, label in (
                 ("zero_g", "Save zero gravity"),

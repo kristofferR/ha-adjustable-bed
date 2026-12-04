@@ -10,33 +10,33 @@ from weakref import WeakSet
 
 from bleak.exc import BleakError
 
-from ..address_lock import ReentrantAddressLock, async_get_connect_lock
-from ..bluetooth_transport import esphome_backend
-from ..card import CARD_LIGHTING, CARD_UTILITY
-from ..codec.okin_nframe import parse_flex_range, parse_flex_status
-from ..command_scheduler import (
+from ...address_lock import ReentrantAddressLock, async_get_connect_lock
+from ...bluetooth_transport import esphome_backend
+from ...card import CARD_LIGHTING, CARD_UTILITY
+from ...codec.okin_nframe import parse_flex_range, parse_flex_status
+from ...command_scheduler import (
     StreamCleanupDeferred,
     StreamReleaseRequired,
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
 )
-from ..const import DEVICE_INFO_SERVICE_UUID
-from ..errors import BedNotConnectedError, invalid
-from ..execution import HOLD_CEILING_MS, ExecutionCapabilities
-from ..profiles import flex_remote as app
-from .base import BedController, require_controller
-from .bluez_write import native_bluez_backend, write_bluez_with_admission
-from .entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
-from .flex_remote_transport import PROXY_WRITE_TIMEOUT, write_proxy_response, write_rejected
+from ...const import DEVICE_INFO_SERVICE_UUID
+from ...errors import BedNotConnectedError, invalid
+from ...execution import HOLD_CEILING_MS, ExecutionCapabilities
+from ...profiles import flex_remote as app
+from ..base import BedController, require_controller
+from ..bluez_write import native_bluez_backend, write_bluez_with_admission
+from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
+from .transport import PROXY_WRITE_TIMEOUT, write_proxy_response, write_rejected
 
 if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
     from bleak.backends.service import BleakGATTService
 
-    from ..command_scheduler import StreamMember
-    from .lifecycle import ControllerSession
+    from ...command_scheduler import StreamMember
+    from ..lifecycle import ControllerSession
 
 _INTERVAL = app.REFRESH_MS / 1000
 _IO_TIMEOUT = 1.0

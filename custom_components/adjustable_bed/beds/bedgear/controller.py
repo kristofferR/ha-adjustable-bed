@@ -882,7 +882,9 @@ class BedgearController(
                     translation_key="bedgear_massage"
                     if c.key.startswith("massage_")
                     else "bedgear_light_toggle",
-                    translation_placeholders={"action": self._control_label(c.key)},
+                    translation_placeholders={"action": self._control_label(c.key)}
+                    if c.key.startswith("massage_")
+                    else None,
                     hold=ControllerHoldSpec(
                         self.profile.key + "_" + c.key,
                         release_button_key="bedgear_release",

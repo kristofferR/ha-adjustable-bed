@@ -8,10 +8,10 @@ from typing import Final
 
 from homeassistant.const import CONF_ADDRESS
 
-from ..const import BED_TYPE_COMFORTBASE_A118, CONF_COMFORTBASE_A118_RECEIVER, CONF_PRODUCT_TYPE
+from ..const import BED_TYPE_COMFORTBASE_ORE, CONF_COMFORTBASE_ORE_RECEIVER, CONF_PRODUCT_TYPE
 from . import hestia
 
-PROFILE: Final = replace(hestia.PROFILE, key=BED_TYPE_COMFORTBASE_A118, hold=(1, 100))
+PROFILE: Final = replace(hestia.PROFILE, key=BED_TYPE_COMFORTBASE_ORE, hold=(1, 100))
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +41,7 @@ def selection_errors(data: Mapping[str, object], address: str) -> dict[str, str]
     """Bind the owner's explicit app confirmation to the exact selected address."""
     errors: dict[str, str] = {}
     stored = data.get(CONF_ADDRESS)
-    receiver = data.get(CONF_COMFORTBASE_A118_RECEIVER)
+    receiver = data.get(CONF_COMFORTBASE_ORE_RECEIVER)
     if (
         not address
         or not isinstance(stored, str)
@@ -49,17 +49,17 @@ def selection_errors(data: Mapping[str, object], address: str) -> dict[str, str]
         or not isinstance(receiver, str)
         or receiver.casefold() != address.casefold()
     ):
-        errors[CONF_COMFORTBASE_A118_RECEIVER] = "comfortbase_a118_confirm_receiver"
+        errors[CONF_COMFORTBASE_ORE_RECEIVER] = "comfortbase_ore_confirm_receiver"
     model = data.get(CONF_PRODUCT_TYPE)
     if not isinstance(model, str) or model not in MODELS:
-        errors[CONF_PRODUCT_TYPE] = "comfortbase_a118_choose_model"
+        errors[CONF_PRODUCT_TYPE] = "comfortbase_ore_choose_model"
     return errors
 
 
 def alarm(
     now: datetime, target: time | None, *, intensity: int, wave: int, timer: int, memory: str,
 ) -> bytes:
-    """A118 gates all three massage bytes on the selected intensity."""
+    """ComfortBase ORE gates all three massage bytes on the selected intensity."""
     return hestia.alarm(
         now, target, enhancement=intensity > 0,
         intensity=intensity, wave=wave, timer=timer, memory=memory,

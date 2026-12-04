@@ -281,6 +281,7 @@ class JobsController(SessionBeddingAppController):
                     action.replace("_", " "),
                     _callback(action),
                     translation_key=f"jobs_{action}",
+                    diagnostic=action.startswith("query_"),
                     card=CARD_MASSAGE
                     if action.startswith(("massage", "wave", "smb"))
                     else CARD_UTILITY,

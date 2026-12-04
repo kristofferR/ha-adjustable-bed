@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any, Final, cast
 from bleak.exc import BleakError
 from homeassistant.const import EntityCategory
 
+from ...card import CARD_LIGHTING
 from ...codec import sleepiq as codec
 from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
 from ...const import (
@@ -632,6 +633,7 @@ class SleepNumberController(BedController, SleepNumberActions):
                 lambda ctrl, level: require_controller(
                     ctrl, SleepNumberController
                 ).set_sleepiq_auto_light_level(level),
+                card=CARD_LIGHTING,
             ),
         )
 
@@ -685,6 +687,7 @@ class SleepNumberController(BedController, SleepNumberActions):
                         ctrl, SleepNumberController
                     ).set_sleepiq_auto_light(enabled),
                     AUTO_LIGHT,
+                    card=CARD_LIGHTING,
                 )
             )
         return tuple(specs)

@@ -76,7 +76,7 @@ from .command_target import (
 )
 from .const import (
     BED_TYPE_ASKONA,
-    BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_EASY_REST,
     BED_TYPE_ERGOMOTION,
@@ -2909,12 +2909,12 @@ async def handle_set_alarm(call: ServiceCall) -> None:
     ) > 1:
         # Minamoto checks the sibling slot and receiver on the link that writes.
         raise invalid("single_command_target_required")
-    # A118 uses intensity alone. Even an explicit false would conflict with an
+    # ComfortBase ORE uses intensity alone. Even an explicit false would conflict with an
     # intensity supplied to this call. Reject it before preparing any target.
     if ATTR_MASSAGE in call.data:
         for group in selection.children:
             for child in group:
-                if child.bed_type == BED_TYPE_COMFORTBASE_A118:
+                if child.bed_type == BED_TYPE_COMFORTBASE_ORE:
                     raise invalid("alarm_option_not_supported", device_name=child.name, option=ATTR_MASSAGE)
     # Each physical side's scheduling and any options that need a live read.
     plans: dict[int, AlarmCapability] = {}

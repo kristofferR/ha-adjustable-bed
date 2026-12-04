@@ -1141,7 +1141,7 @@ class SleepysEliteAppController(BedController):
                             start_delay_ms=_APP_HOLD_MIN_MS,
                             release_delay_ms=_APP_REFRESH_MS,
                         )
-                        if key in _REPEATABLE_BUTTONS
+                        if key in _REPEATABLE_BUTTONS and key not in _SAVE_BUTTONS
                         else None
                     ),
                 ))

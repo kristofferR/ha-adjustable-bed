@@ -17,7 +17,7 @@ from ..bluetooth_freshness import (
     RSSI_INVALIDATED,
     advertisement_time_marker,
 )
-from ..card import CARD_PRESETS
+from ..card import CARD_UTILITY
 from ..codec import emons as codec
 from ..command_scheduler import (
     capture_caller_cancellation,
@@ -403,7 +403,7 @@ class EmonsController(BedController):
         cancel = ControllerButtonSpec(
             "emons_cancel_preset", "Cancel preset",
             lambda ctrl: ctrl.write_command(codec.command(codec.CANCEL_PRESET)),
-            translation_key="emons_cancel_preset", card=CARD_PRESETS, icon="mdi:stop",
+            translation_key="emons_cancel_preset", card=CARD_UTILITY, icon="mdi:stop",
         )
         preset_saves = tuple(
             save_button(

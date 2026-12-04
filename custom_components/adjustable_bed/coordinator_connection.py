@@ -61,7 +61,6 @@ from .command_scheduler import ALL_COMMAND_RESOURCES, CommandOutcome, command_fr
 from .const import (
     ADAPTER_AUTO,
     APP_PROFILE_DR_OZ,
-    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_AEROFLEX,
@@ -72,7 +71,7 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_COMFORT_BED,
-    BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -109,6 +108,7 @@ from .const import (
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
     BED_TYPE_POWER_BOB_ULTRA,
+    BED_TYPE_QMS_TRIMIX,
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_RIZE_AVIADA,
     BED_TYPE_SHUS,
@@ -180,7 +180,7 @@ if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
     from .beds.bedgear.adjustable_lift_bed import LiftBedRoute
-    from .beds.moteck_tba5_connection import MoteckTba5ConnectOptions
+    from .beds.moteck_tba5.connection import MoteckTba5ConnectOptions
     from .beds.power_bob_ultra_connection import PowerBobConnectOptions, PowerBobRoute
     from .beds.reverie.pairlink_runtime import PairlinkRuntime
     from .beds.sleep_assistant.softide_335_link import ScannerRoute
@@ -1335,8 +1335,8 @@ class CoordinatorConnectionMixin:
                         )
                         connection_class = softide_335_link.Softide335BleakClient
                 elif self._bed_type == BED_TYPE_MOTECK_TBA5:
-                    await async_import_modules(self.hass, "beds.moteck_tba5_connection")
-                    from .beds.moteck_tba5_connection import (
+                    await async_import_modules(self.hass, "beds.moteck_tba5.connection")
+                    from .beds.moteck_tba5.connection import (
                         MoteckTba5BleakClient,
                         MoteckTba5Routing,
                     )
@@ -1685,7 +1685,7 @@ class CoordinatorConnectionMixin:
                         "topcare",
                         BED_TYPE_AEROFLEX_BED,
                         BED_TYPE_SOFTIDE_335,
-                        BED_TYPE_ADJUSTABLE_BED_A136,
+                        BED_TYPE_QMS_TRIMIX,
                         BED_TYPE_ADJUSTABLE_LIFT_BED,
                         BED_TYPE_AMINACH_CONTROL,
                         BED_TYPE_ATLAS_LIFT,
@@ -1696,7 +1696,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_BEYOSA,
                         BED_TYPE_CHEERS_SMART_BUTLER,
                         BED_TYPE_COMFORT_BED,
-                        BED_TYPE_COMFORTBASE_A118,
+                        BED_TYPE_COMFORTBASE_ORE,
                         BED_TYPE_DANDY_HOME,
                         BED_TYPE_DEWERT_SMART_REMOTE,
                         BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -1785,16 +1785,16 @@ class CoordinatorConnectionMixin:
                                     and device.address.upper() != self._address.upper()
                                 ):
                                     raise BedNotConnectedError
-                            if self._bed_type == BED_TYPE_ADJUSTABLE_BED_A136:
-                                await async_import_modules(self.hass, "beds.adjustable_bed_a136")
-                                from .beds.adjustable_bed_a136 import require_selection
+                            if self._bed_type == BED_TYPE_QMS_TRIMIX:
+                                await async_import_modules(self.hass, "beds.qms_trimix")
+                                from .beds.qms_trimix import require_selection
 
                                 require_selection(self.entry.data, self._address)
                                 if device.address.casefold() != self._address.casefold():
-                                    raise BedNotConnectedError("a136_receiver")
-                            if self._bed_type == BED_TYPE_COMFORTBASE_A118:
-                                await async_import_modules(self.hass, "beds.hestia.comfortbase_a118")
-                                from .beds.hestia.comfortbase_a118 import (
+                                    raise BedNotConnectedError("qms_trimix_receiver")
+                            if self._bed_type == BED_TYPE_COMFORTBASE_ORE:
+                                await async_import_modules(self.hass, "beds.hestia.comfortbase_ore")
+                                from .beds.hestia.comfortbase_ore import (
                                     require_peer,
                                     require_selection,
                                 )
@@ -1831,14 +1831,14 @@ class CoordinatorConnectionMixin:
                             )
                         if lift_bed_route is not None:
                             lift_bed_route.require_connected(self._client)
-                        if self._bed_type == BED_TYPE_ADJUSTABLE_BED_A136 and (
+                        if self._bed_type == BED_TYPE_QMS_TRIMIX and (
                             self._client.address.casefold() != self._address.casefold()
                         ):
-                            raise BedNotConnectedError("a136_receiver")
-                        if self._bed_type == BED_TYPE_COMFORTBASE_A118 and (
+                            raise BedNotConnectedError("qms_trimix_receiver")
+                        if self._bed_type == BED_TYPE_COMFORTBASE_ORE and (
                             self._client.address.casefold() != self._address.casefold()
                         ):
-                            raise BedNotConnectedError("comfortbase_a118_peer")
+                            raise BedNotConnectedError("comfortbase_ore_peer")
                         if self._bed_type == BED_TYPE_JD_JINGZAO and (
                             self._client.address.casefold() != self._address.casefold()
                         ):
@@ -1872,9 +1872,9 @@ class CoordinatorConnectionMixin:
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif app_checks_gatt or self._bed_type in (
-                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AEROFLEX_BED, BED_TYPE_ADJUSTABLE_LIFT_BED,
+                            BED_TYPE_QMS_TRIMIX, BED_TYPE_AEROFLEX_BED, BED_TYPE_ADJUSTABLE_LIFT_BED,
                             BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_CHEERS_SMART_BUTLER,
-                            BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
+                            BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE, BED_TYPE_NEOMOTION,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,

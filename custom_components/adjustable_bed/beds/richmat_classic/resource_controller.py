@@ -15,7 +15,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_UTILITY
+from ...card import CARD_LIGHTING
 from ...command_scheduler import current_command_context
 from ...const import CONF_MOTOR_PULSE_COUNT, CONF_RICHMAT_CLASSIC_THIRD_SERVICE
 from ...controller_state import StateKey
@@ -295,7 +295,7 @@ class ResourceBedController(SessionController):
                     1,
                     timeout,
                     "s",
-                    card=CARD_UTILITY,
+                    card=CARD_LIGHTING,
                 )
             )
         return tuple(specs)

@@ -6,8 +6,8 @@ from collections.abc import Callable, Iterable
 
 from custom_components.adjustable_bed.codec import ff_frame as ff_codec
 from custom_components.adjustable_bed.profiles import ff_frame as ff_profiles
-from custom_components.adjustable_bed.profiles.adjustable_bed_a136 import (
-    A136,
+from custom_components.adjustable_bed.profiles.qms_trimix import (
+    QMS_TRIMIX,
     BACKGROUND_TAP,
     LAYOUTS,
     MODEL_CHOICES,
@@ -143,8 +143,8 @@ def render_ff_frame_profiles() -> str:
             ),
             (
                 "Adjustable bed 8.0",
-                f"subscribe, read FFE1 after {A136.read_delay_ms} ms, query at +{A136.query_start_ms} ms",
-                f"five memory queries, {A136.query_spacing_ms} ms apart",
+                f"subscribe, read FFE1 after {QMS_TRIMIX.read_delay_ms} ms, query at +{QMS_TRIMIX.query_start_ms} ms",
+                f"five memory queries, {QMS_TRIMIX.query_spacing_ms} ms apart",
             ),
             (
                 "ELECTROBED S3-4",
@@ -460,25 +460,25 @@ def render_ff_frame_bedsense() -> str:
     )
 
 
-def render_ff_frame_a136_layouts() -> str:
+def render_ff_frame_qms_trimix_layouts() -> str:
     return _block(
         _table(
             ("Model", "Type", "Layout", "Movement axes"),
             (
-                (MODEL_CHOICES[variant], str(layout), f"`{variant}`", ", ".join(A136.layouts[layout]))
+                (MODEL_CHOICES[variant], str(layout), f"`{variant}`", ", ".join(QMS_TRIMIX.layouts[layout]))
                 for variant, layout in LAYOUTS.items()
             ),
         )
     )
 
 
-def render_ff_frame_a136() -> str:
+def render_ff_frame_qms_trimix() -> str:
     return _block(
         _table(
             ("Action", "Bytes (hex)", "Types"),
             (
                 (key, _hex(action.frame), ", ".join(map(str, sorted(action.variants))))
-                for key, action in A136.actions.items()
+                for key, action in QMS_TRIMIX.actions.items()
             ),
         ),
         f"Signed panel background click: `{_hex(BACKGROUND_TAP.frame)}`. "
@@ -532,8 +532,8 @@ BLOCKS: list[Block] = [
     (GUIDE, "ff-frame-audio", render_ff_frame_audio),
     (GUIDE, "ff-frame-queries", render_ff_frame_queries),
     (GUIDE, "ff-frame-bedsense", render_ff_frame_bedsense),
-    (GUIDE, "ff-frame-a136-layouts", render_ff_frame_a136_layouts),
-    (GUIDE, "ff-frame-a136", render_ff_frame_a136),
+    (GUIDE, "ff-frame-qms-trimix-layouts", render_ff_frame_qms_trimix_layouts),
+    (GUIDE, "ff-frame-qms-trimix", render_ff_frame_qms_trimix),
     (GUIDE, "ff-frame-motion-bed", render_ff_frame_motion_bed),
     (GUIDE, "ff-frame-electrobed", render_ff_frame_electrobed),
 ]

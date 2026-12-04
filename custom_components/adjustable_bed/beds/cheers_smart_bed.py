@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
-from ..codec import cheers_smart_bed as codec
+from ..codec import ascii_io as codec
 from ..command_scheduler import current_command_context, note_frame_skipped
 from ..const import CONF_PRODUCT_TYPE
 from ..errors import BedNotConnectedError, failed, invalid
@@ -42,9 +42,9 @@ def resolve_writer(client: BleakClient, address: str) -> BleakGATTCharacteristic
     writers = [
         characteristic
         for service in client.services
-        if service.uuid == codec.SERVICE_UUID
+        if service.uuid == app.SERVICE_UUID
         for characteristic in service.characteristics
-        if characteristic.uuid == codec.WRITE_UUID
+        if characteristic.uuid == app.WRITE_UUID
     ]
     if len(writers) != 1 or not {"write", "write-without-response"}.intersection(
         writers[0].properties,
@@ -63,7 +63,7 @@ class CheersSmartBedController(BedController):
 
     @property
     def control_characteristic_uuid(self) -> str:
-        return codec.WRITE_UUID
+        return app.WRITE_UUID
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -147,8 +147,8 @@ class CheersSmartBedController(BedController):
         deadline = asyncio.get_running_loop().time() + _WRITE_TIMEOUT
         async with asyncio.timeout_at(deadline):
             await self._write_gatt_with_retry(
-                codec.WRITE_UUID,
-                codec.movement(direction, pressed=pressed),
+                app.WRITE_UUID,
+                codec.output(direction, active=pressed),
                 cancel_event=cancel,
                 response=link.response,
                 characteristic=link.writer,

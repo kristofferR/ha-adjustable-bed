@@ -1,12 +1,26 @@
 """The app catalog is discovery vocabulary, never a physical capability table."""
 
-import json
 from pathlib import Path
-from typing import Final
+from typing import Final, TypedDict
 
+from ... import catalog_json
 from ...profiles.luniosmart import KEYWORDS
 
-ALIASES: Final = json.loads(Path(__file__).with_name("aliases.json").read_text())
+
+class AliasRow(TypedDict):
+    id: str
+    code: str
+    eligible: bool
+
+
+ALIASES: Final[tuple[AliasRow, ...]] = tuple(
+    AliasRow(
+        id=fields["id"].text(),
+        code=fields["code"].text(),
+        eligible=fields["eligible"].flag(),
+    )
+    for fields in (item.entries() for item in catalog_json.load(Path(__file__).parent, "aliases").items())
+)
 SCAN_CODES: Final = tuple(row["code"] for row in ALIASES if row["eligible"])
 
 

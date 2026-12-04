@@ -660,7 +660,7 @@ class VindoController(BedController):
             ),
             ControllerButtonSpec(
                 "vindo_identify",
-                "Identify Vindö bed",
+                "Identify bed",
                 lambda ctrl: require_controller(ctrl, VindoController)._identify(),
                 "mdi:lightbulb-on-outline",
                 "vindo_identify",

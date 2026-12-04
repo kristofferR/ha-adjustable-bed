@@ -37,6 +37,7 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
+    ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorControlSpec,
     PositionNumberSpec,
@@ -502,11 +503,24 @@ class AmadaController(Okin64BitController):
         )
 
     @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return (
+            ControllerStateBinarySensorSpec(
+                str(s.MASSAGE_ON), str(s.MASSAGE_ON), s.MASSAGE_ON, "mdi:vibrate"
+            ),
+            ControllerStateBinarySensorSpec(
+                str(s.LIGHT), str(s.LIGHT), s.LIGHT, "mdi:lightbulb"
+            ),
+            ControllerStateBinarySensorSpec(
+                str(s.ALARM_ENABLED), str(s.ALARM_ENABLED), s.ALARM_ENABLED, "mdi:alarm"
+            ),
+        )
+
+    @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         return tuple(ControllerStateSensorSpec(str(key), str(key), key, "mdi:bed") for key in (
             s.MASSAGE_TIME, s.MASSAGE_HEAD, s.MASSAGE_FOOT, s.MASSAGE_MODE,
-            s.MASSAGE_ON, s.LIGHT, s.ALARM_TIME, s.ALARM_ENABLED,
-            s.ALARM_REPEAT, s.ALARM_KIND,
+            s.ALARM_TIME, s.ALARM_REPEAT, s.ALARM_KIND,
         ))
 
 

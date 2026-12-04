@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
 
-from ..card import memory_card
+from ..card import CARD_LIGHTING, memory_card
 from ..codec import okin_nframe as codec
 from ..command_scheduler import (
     capture_caller_cancellation,
@@ -674,6 +674,7 @@ class OkinGatewayAppController(BedController):
                     key="pocket_light", name="Pocket light",
                     press_fn=lambda c: require_controller(c, OkinGatewayAppController)._press_key(profile.BICOFLEX_POCKET_LIGHT),
                     translation_key="pocket_light", cancel_movement=False, combine_sides=False,
+                    card=CARD_LIGHTING,
                 ),
             )
         memory_saves = tuple(

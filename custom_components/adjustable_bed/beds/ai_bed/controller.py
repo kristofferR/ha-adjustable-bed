@@ -13,7 +13,7 @@ from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_MASSAGE, CARD_PRESET_SAVE, CARD_PRESETS, CARD_UTILITY
+from ...card import CARD_CLIMATE, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_PRESETS, CARD_UTILITY
 from ...codec import ai_bed as codec
 from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
 from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME
@@ -207,7 +207,7 @@ class AiBedController(BedController):
                 high,
                 step,
                 partial(set_level, name=key),
-                card=CARD_UTILITY,
+                card=CARD_CLIMATE if key == "heat" else CARD_UTILITY,
             )
             for key, state, low, high, step in (
                 ("heat", HEAT, 0, 4, 1),

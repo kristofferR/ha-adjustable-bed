@@ -9,23 +9,23 @@ from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
 
-from ..bluetooth_bond import async_read_local_bonds
-from ..bluetooth_transport import TransportClass, async_path_for_source, client_source
-from ..codec.aminach import ADDRESS_REQUEST, adapter_response
-from ..command_scheduler import (
+from ...bluetooth_bond import async_read_local_bonds
+from ...bluetooth_transport import TransportClass, async_path_for_source, client_source
+from ...codec.aminach import ADDRESS_REQUEST, adapter_response
+from ...command_scheduler import (
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
 )
-from ..errors import BedNotConnectedError
-from ..execution import HOLD_CEILING_MS
-from ..profiles import moteck_tba5 as app
-from ..validators import is_valid_mac_address
-from .base import BedController, ProfileExecution, require_controller
-from .bluez_write import native_bluez_backend, write_bluez_with_admission
-from .cancellation import cancellable
-from .entity_specs import ControllerMotorHoldSpec, MotorControlSpec
-from .moteck_tba5_connection import usable_adapter_address
+from ...errors import BedNotConnectedError
+from ...execution import HOLD_CEILING_MS
+from ...profiles import moteck_tba5 as app
+from ...validators import is_valid_mac_address
+from ..base import BedController, ProfileExecution, require_controller
+from ..bluez_write import native_bluez_backend, write_bluez_with_admission
+from ..cancellation import cancellable
+from ..entity_specs import ControllerMotorHoldSpec, MotorControlSpec
+from .connection import usable_adapter_address
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -33,8 +33,8 @@ if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
     from homeassistant.core import HomeAssistant
 
-    from ..coordinator import AdjustableBedCoordinator
-    from .lifecycle import ControllerSession
+    from ...coordinator import AdjustableBedCoordinator
+    from ..lifecycle import ControllerSession
 
 _IDENTITY_TIMEOUT = 10
 

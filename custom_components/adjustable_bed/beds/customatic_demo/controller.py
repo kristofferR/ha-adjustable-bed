@@ -472,8 +472,7 @@ class CustomaticDemoController(ProfileExecution[OkinNFrameProfile], BedControlle
                 DEMO_MODE,
                 DEMO_MODE,
                 "mdi:play-circle-outline",
-                entity_registry_enabled_default=True,
-                entity_category=None,
+                entity_registry_enabled_default=False,
             ),
             ControllerStateBinarySensorSpec(
                 BED_PROBLEM,

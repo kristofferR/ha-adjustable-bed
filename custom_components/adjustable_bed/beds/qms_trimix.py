@@ -20,7 +20,7 @@ from ..command_scheduler import (
 )
 from ..const import CONF_PROTOCOL_VARIANT
 from ..errors import BedNotConnectedError, invalid
-from ..profiles.adjustable_bed_a136 import A136, APP_PACKAGE, APP_VERSION, LAYOUTS, selection_errors
+from ..profiles.qms_trimix import APP_PACKAGE, APP_VERSION, LAYOUTS, QMS_TRIMIX, selection_errors
 from .bedsense import CHARACTERISTIC, BedSenseController, BedSenseSession
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .catalog_buttons import PRESET_KEY
@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 _WRITE_TIMEOUT: Final = 1.0
 _PRESET_FRAMES: Final = frozenset(
     action.frame
-    for key, action in A136.actions.items()
+    for key, action in QMS_TRIMIX.actions.items()
     if key in {"flat", "leg_relax", "music", "lumbar"} or key.startswith(("recall_", "builtin_"))
 )
 
@@ -53,13 +53,13 @@ class Roles:
 
 def require_selection(data: Mapping[str, object], address: str) -> None:
     if selection_errors(data, address):
-        raise BedNotConnectedError("a136_selection")
+        raise BedNotConnectedError("qms_trimix_selection")
 
 
 def select_roles(client: BleakClient, address: str) -> Roles:
     """Resolve exact live FFE1 object roles on the confirmed peer."""
     if not client.is_connected or client.address.casefold() != address.casefold():
-        raise BedNotConnectedError("a136_receiver")
+        raise BedNotConnectedError("qms_trimix_receiver")
     table = client.services
     matches = [
         char
@@ -72,12 +72,12 @@ def select_roles(client: BleakClient, address: str) -> Roles:
         or len({char.handle for char in matches}) != len(matches)
         or any(table.get_characteristic(char.handle) is not char for char in matches)
     ):
-        raise BedNotConnectedError("a136_receiver")
+        raise BedNotConnectedError("qms_trimix_receiver")
     write = matches[-1]
     read = tuple(char for char in matches if "read" in char.properties)
     notify = tuple(char for char in matches if "notify" in char.properties)
     if not read or not notify or not {"write", "write-without-response"}.intersection(write.properties):
-        raise BedNotConnectedError("a136_receiver")
+        raise BedNotConnectedError("qms_trimix_receiver")
     # The Android wrapper leaves the mode to its stack. Prefer an acknowledged
     # write here. On BlueZ we fence native retries, while ESPHome sends a command
     # RPC immediately. HA's management backend can wait/retry past admission.
@@ -85,7 +85,7 @@ def select_roles(client: BleakClient, address: str) -> Roles:
     if client_uses_hci_management(client) or (
         not response and native_bluez_backend(client) is None and not client_uses_esphome_proxy(client)
     ):
-        raise BedNotConnectedError("a136_write_mode")
+        raise BedNotConnectedError("qms_trimix_write_mode")
     return Roles(write, read, notify, response)
 
 
@@ -102,10 +102,10 @@ class _WriteEnded(Exception):
     """A cancelled or expired operation reached the dispatch boundary."""
 
 
-class AdjustableBedA136Controller(BedSenseController):
+class QmsTrimixController(BedSenseController):
     """The signed app layouts with a fenced receiver session."""
 
-    profile = A136
+    profile = QMS_TRIMIX
 
     def __init__(
         self,
@@ -163,7 +163,7 @@ class AdjustableBedA136Controller(BedSenseController):
 
     def validate_memory_recall(self, memory_num: int) -> None:
         if memory_num == 1:
-            raise invalid("a136_m1_recall")
+            raise invalid("qms_trimix_m1_recall")
         super().validate_memory_recall(memory_num)
 
     def _is_current(self, link: _Link) -> bool:
@@ -177,7 +177,7 @@ class AdjustableBedA136Controller(BedSenseController):
     def _live(self, *, startup: bool = False) -> _Link:
         link = self._link
         if link is None or not self._is_current(link) or not (startup or link.ready):
-            raise BedNotConnectedError("a136_receiver")
+            raise BedNotConnectedError("qms_trimix_receiver")
         return link
 
     async def async_validate_linked_readiness(self) -> None:
@@ -187,7 +187,7 @@ class AdjustableBedA136Controller(BedSenseController):
         self.on_disconnect()
         client = session.client
         if client is None or not session.is_current():
-            raise BedNotConnectedError("a136_receiver")
+            raise BedNotConnectedError("qms_trimix_receiver")
         self._link = _Link(client, select_roles(client, session.address), session.is_current)
         await session.async_start_notify()
 
@@ -207,22 +207,22 @@ class AdjustableBedA136Controller(BedSenseController):
         try:
             for characteristic in link.roles.notify:
                 if not self._is_current(link):
-                    raise BedNotConnectedError("a136_receiver")
+                    raise BedNotConnectedError("qms_trimix_receiver")
                 await link.client.start_notify(characteristic, receive)
                 link.subscribed.append(characteristic)
             await asyncio.sleep(self.profile.read_delay_ms / 1000)
             for characteristic in link.roles.read:
                 if not self._is_current(link):
-                    raise BedNotConnectedError("a136_receiver")
+                    raise BedNotConnectedError("qms_trimix_receiver")
                 async with self._ble_lock:
                     data = await link.client.read_gatt_char(characteristic)
                 if not self._is_current(link):
-                    raise BedNotConnectedError("a136_receiver")
+                    raise BedNotConnectedError("qms_trimix_receiver")
                 self._parse(bytes(data), "read")
             await asyncio.sleep((self.profile.query_start_ms - self.profile.read_delay_ms) / 1000)
             await self._query_memory(initial_delay=False, send=query)
             if not self._is_current(link):
-                raise BedNotConnectedError("a136_receiver")
+                raise BedNotConnectedError("qms_trimix_receiver")
             link.ready = True
         except BaseException:
             await self._stop_notifications(link)
@@ -269,7 +269,7 @@ class AdjustableBedA136Controller(BedSenseController):
                 or link.client.services.get_characteristic(link.roles.write.handle)
                 is not link.roles.write
             ):
-                raise BedNotConnectedError("a136_receiver")
+                raise BedNotConnectedError("qms_trimix_receiver")
             if (
                 cancel.is_set()
                 or cancelling()
@@ -304,7 +304,7 @@ class AdjustableBedA136Controller(BedSenseController):
             await write_bluez_with_admission(
                 link.client, backend, roles.write, outbound, response=roles.response,
                 admit=admit, on_submit=on_submit, on_rejected=on_rejected,
-                disconnected_key="a136_receiver", track_command_write=False,
+                disconnected_key="qms_trimix_receiver", track_command_write=False,
             )
 
         try:
@@ -329,7 +329,7 @@ class AdjustableBedA136Controller(BedSenseController):
         if not written:
             raise asyncio.CancelledError
         if not self._is_current(link):
-            raise BedNotConnectedError("a136_receiver")
+            raise BedNotConnectedError("qms_trimix_receiver")
 
     async def write_command(
         self,
@@ -407,14 +407,14 @@ class AdjustableBedA136Controller(BedSenseController):
     move_back_stop = move_head_stop = move_legs_stop = move_feet_stop = stop_all
 
 
-async def build_controller(ctx: BuildContext) -> AdjustableBedA136Controller:
+async def build_controller(ctx: BuildContext) -> QmsTrimixController:
     address = ctx.coordinator.address
     require_selection(ctx.data, address)
     variant = ctx.data[CONF_PROTOCOL_VARIANT]
     if ctx.variant != variant:
-        raise BedNotConnectedError("a136_selection")
-    return AdjustableBedA136Controller(
+        raise BedNotConnectedError("qms_trimix_selection")
+    return QmsTrimixController(
         ctx.coordinator,
         variant=variant,
-        session=app_session(ctx.coordinator.hass, address, A136.key, BedSenseSession),
+        session=app_session(ctx.coordinator.hass, address, QMS_TRIMIX.key, BedSenseSession),
     )

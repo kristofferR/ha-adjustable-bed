@@ -444,9 +444,8 @@ class SleeptimeController(ProfileExecution[OkinNFrameProfile], OkinUartControlle
                     RAW_ALARM_DAYS,
                     RAW_ALARM_OPEN,
                 ),
-                entity_registry_enabled_default=True,
-                card=CARD_UTILITY,
-                entity_category=None,
+                entity_registry_enabled_default=False,
+                card=CARD_HIDDEN,
             ),
         )
 

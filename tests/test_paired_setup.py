@@ -32,7 +32,6 @@ from custom_components.adjustable_bed import (
 )
 from custom_components.adjustable_bed.beds.lifecycle import CapabilitySnapshotPolicy
 from custom_components.adjustable_bed.const import (
-    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_AMADA,
     BED_TYPE_BEDTECH,
     BED_TYPE_DAUPHIN,
@@ -50,6 +49,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIN_REMOTE_BTS,
+    BED_TYPE_QMS_TRIMIX,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RICHMAT,
     BED_TYPE_RIZE_AVIADA,
@@ -60,7 +60,6 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
     BEYOND_SLEEP_BED_TYPES,
-    CONF_A136_RECEIVER,
     CONF_BED_TYPE,
     CONF_BEYOND_SLEEP_RECEIVER,
     CONF_BLE_BOND_ESTABLISHED,
@@ -89,6 +88,7 @@ from custom_components.adjustable_bed.const import (
     CONF_PROFILE_ID,
     CONF_PROFILE_MIGRATION,
     CONF_PROTOCOL_VARIANT,
+    CONF_QMS_TRIMIX_RECEIVER,
     CONF_RIZE_AVIADA_RECEIVER,
     CONF_SIDE,
     CONF_SLEEPYS_ELITE_SELECTOR,
@@ -4744,9 +4744,9 @@ class TestOfflineSafeBedTypes:
                 )
             elif bed_type in IFLEX_RECEIVER_KEYS:
                 child[IFLEX_RECEIVER_KEYS[bed_type]] = child[CONF_ADDRESS]
-            elif bed_type == BED_TYPE_ADJUSTABLE_BED_A136:
-                child[CONF_A136_RECEIVER] = child[CONF_ADDRESS]
-                child[CONF_PROTOCOL_VARIANT] = "a136_4"
+            elif bed_type == BED_TYPE_QMS_TRIMIX:
+                child[CONF_QMS_TRIMIX_RECEIVER] = child[CONF_ADDRESS]
+                child[CONF_PROTOCOL_VARIANT] = "qms_trimix_4"
             elif bed_type == "truemotion":
                 child[CONF_BLE_DEVICE_NAME] = (
                     "SUTA-B604-left" if child[CONF_SIDE] == SIDE_LEFT else "SUTA-B202D-right"

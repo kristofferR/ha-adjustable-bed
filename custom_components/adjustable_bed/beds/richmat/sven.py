@@ -157,8 +157,7 @@ class SvenController(FixedRichmatAppController):
                 "sven_last_preset",
                 FOUNDATION_PRESET,
                 "mdi:bed",
-                entity_registry_enabled_default=True,
-                entity_category=None,
+                entity_registry_enabled_default=False,
             ),
         )
 

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from homeassistant.components.sensor import SensorStateClass
 
 from ...card import CARD_LIGHTING
 from ...codec import sleep_assistant as codec
@@ -578,6 +579,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     "ergosportive_twitch",
                     TWITCH,
                     "mdi:motion-sensor",
+                    state_class=SensorStateClass.MEASUREMENT,
                     entity_registry_enabled_default=True,
                     entity_category=None,
                 ),

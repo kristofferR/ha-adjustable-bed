@@ -2,11 +2,13 @@
 
 from typing import Final
 
-from ..codec.cheers_smart_bed import Direction
+from ..codec.ascii_io import Direction
 from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from .cheers_receivers import MATTRESS_EXACT_NAME, MATTRESS_NAME_PREFIXES
 
 APP_NAME: Final = "CHEERS Smart Bed (芝华仕智能床)"
+SERVICE_UUID: Final = "0000fff0-0000-1000-8000-00805f9b34fb"
+WRITE_UUID: Final = "0000fff3-0000-1000-8000-00805f9b34fb"
 
 STORAGE_PLATFORM: Final = "storage_platform"
 BED_MOVEMENT: Final = "bed_movement"

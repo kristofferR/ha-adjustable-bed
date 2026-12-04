@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Final, cast
 
 from bleak.exc import BleakError
 
-from ...card import CARD_MASSAGE, CARD_PRESETS, CARD_UTILITY, CardPlacement
+from ...card import CARD_CLIMATE, CARD_MASSAGE, CARD_PRESETS, CARD_UTILITY, CardPlacement
 from ...codec import ambient as p1
 from ...codec import ambient_climate as p2
 from ...codec.ambient import Coordinates, MassageZone, Side
@@ -585,9 +585,17 @@ class AmbientController(BedController):
                 _number(key, 3, partial(_massage_number, zone), card=CARD_MASSAGE)
                 for zone, key in _MASSAGE.items()
             ),
-            *(_number(_FAN_STATE[code], 10, partial(_fan_number, code)) for code in _FANS.values()),
             *(
-                _number(key, app.HEAT_LEVEL_MAX, partial(_heat_number, side, index))
+                _number(_FAN_STATE[code], 10, partial(_fan_number, code), card=CARD_CLIMATE)
+                for code in _FANS.values()
+            ),
+            *(
+                _number(
+                    key,
+                    app.HEAT_LEVEL_MAX,
+                    partial(_heat_number, side, index),
+                    card=CARD_CLIMATE,
+                )
                 for side, keys in ((Side.RIGHT, _HEAT[:3]), (Side.LEFT, _HEAT[3:]))
                 for index, key in enumerate(keys)
             ),

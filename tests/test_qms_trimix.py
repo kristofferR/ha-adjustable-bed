@@ -20,8 +20,8 @@ from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
-from custom_components.adjustable_bed.beds.adjustable_bed_a136 import (
-    AdjustableBedA136Controller,
+from custom_components.adjustable_bed.beds.qms_trimix import (
+    QmsTrimixController,
     select_roles,
 )
 from custom_components.adjustable_bed.binary_sensor import AdjustableBedControllerStateBinarySensor
@@ -48,11 +48,11 @@ from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordin
 from custom_components.adjustable_bed.paired_topology import PairedSideError
 from custom_components.adjustable_bed.pairing import build_pair_entry_data
 from custom_components.adjustable_bed.profile_migration import async_control_changes
-from custom_components.adjustable_bed.profiles.adjustable_bed_a136 import (
-    A136,
+from custom_components.adjustable_bed.profiles.qms_trimix import (
     BACKGROUND_TAP,
     DEFAULT_Q3_MARKER,
     LAYOUTS,
+    QMS_TRIMIX,
 )
 from custom_components.adjustable_bed.services import async_register_services
 from scripts.wire_snapshot import FakeServices
@@ -60,15 +60,15 @@ from tests.hold_lease_wire import virtual_clock
 from tests.test_okin_family_flow import ADDRESS, finish_check
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
-BED = const.BED_TYPE_ADJUSTABLE_BED_A136
+BED = const.BED_TYPE_QMS_TRIMIX
 APP_LABEL = "Adjustable bed app (8.0, QMS / Tri-mix)"
 OTHER = "11:22:33:44:55:67"
 FFE1 = codec.CHARACTERISTIC_UUID
 SERVICE1 = "10000001-2222-3333-4444-555555555555"
 SERVICE2 = "10000002-2222-3333-4444-555555555555"
 OTHER_CHAR = "10000003-2222-3333-4444-555555555555"
-VECTORS = json.loads((Path(__file__).parent / "fixtures/adjustable_bed_a136_vectors.json").read_text())
-ACTIONS = A136.actions
+VECTORS = json.loads((Path(__file__).parent / "fixtures/qms_trimix_vectors.json").read_text())
+ACTIONS = QMS_TRIMIX.actions
 SIGNED_ACTIONS = {**ACTIONS, "background_tap": BACKGROUND_TAP}
 
 
@@ -94,8 +94,8 @@ def selection(layout=1, *, address=ADDRESS):
     return {
         CONF_ADDRESS: address,
         const.CONF_BED_TYPE: BED,
-        const.CONF_A136_RECEIVER: address,
-        const.CONF_PROTOCOL_VARIANT: f"a136_{layout}",
+        const.CONF_QMS_TRIMIX_RECEIVER: address,
+        const.CONF_PROTOCOL_VARIANT: f"qms_trimix_{layout}",
     }
 
 
@@ -108,7 +108,7 @@ def make_controller(layout=1, client=None):
     coordinator.motor_pulse_count = 1
     coordinator.motor_pulse_delay_ms = 50
     coordinator.client = client if client is not None else receiver()
-    controller = AdjustableBedA136Controller(coordinator, variant=f"a136_{layout}")
+    controller = QmsTrimixController(coordinator, variant=f"qms_trimix_{layout}")
     coordinator.controller = controller
     return controller
 
@@ -164,7 +164,7 @@ def test_exact_signed_variants_and_wire_set():
         if layout in SIGNED_ACTIONS[key].variants
     }
     assert from_rows == {(key, layout) for key, action in SIGNED_ACTIONS.items() for layout in action.variants}
-    assert set(A136.layouts) == {1, 2, 4, 5, 6, 7, 8}
+    assert set(QMS_TRIMIX.layouts) == {1, 2, 4, 5, 6, 7, 8}
     assert "background_tap" not in ACTIONS
     assert "recall_m1" not in ACTIONS
     assert "circulation_default" not in ACTIONS
@@ -174,7 +174,7 @@ def test_exact_signed_variants_and_wire_set():
 def test_primary_observer_vectors(row):
     name, frame, initial, expected = row
     controller = make_controller()
-    key = A136.key
+    key = QMS_TRIMIX.key
     controller._n = initial
     controller._state.update({f"{key}_head_bar": 40, f"{key}_wave_bar": 60})
     controller._parse(bytes.fromhex(frame), "local_write")
@@ -200,7 +200,7 @@ def test_independent_observer_vectors(row):
         else "local_write"
     )
     controller._parse(bytes.fromhex(frame), source)
-    key = A136.key
+    key = QMS_TRIMIX.key
     assert controller.protocol_diagnostics[f"{key}_state_source"] == source
     if expected.startswith(("M1", "n=1")) and "M4" not in expected:
         assert controller.persisted_app_state["m1"] is expected.endswith("red")
@@ -299,11 +299,11 @@ def test_no_response_admitted_only_on_known_backends(backend):
         # Management can queue even a write with response.
         client.services.get_characteristic(FFE1).properties.append("write")
     with (
-        patch("custom_components.adjustable_bed.beds.adjustable_bed_a136.client_uses_hci_management",
+        patch("custom_components.adjustable_bed.beds.qms_trimix.client_uses_hci_management",
               return_value=backend == "management"),
-        patch("custom_components.adjustable_bed.beds.adjustable_bed_a136.client_uses_esphome_proxy",
+        patch("custom_components.adjustable_bed.beds.qms_trimix.client_uses_esphome_proxy",
               return_value=backend == "esphome"),
-        patch("custom_components.adjustable_bed.beds.adjustable_bed_a136.native_bluez_backend",
+        patch("custom_components.adjustable_bed.beds.qms_trimix.native_bluez_backend",
               return_value=object() if backend == "bluez" else None),
     ):
         if backend in {"esphome", "bluez"}:
@@ -376,7 +376,7 @@ async def test_bluez_rejected_start_cannot_retry_after_admission_ends(end):
         loop = asyncio.get_running_loop()
         context = CommandContext(
             scheduler_token=object(), cancel_event=cancel, admitted_stop_epoch=0,
-            intent_id="a136-native", kind=CommandKind.HOLD, group_id=None,
+            intent_id="qms-trimix-native", kind=CommandKind.HOLD, group_id=None,
             resources=frozenset({"*"}),
             hold_deadline=loop.time() + (0.035 if end == "lease_expiry" else 1),
         )
@@ -467,15 +467,15 @@ async def test_setup_asks_for_model_and_address_before_read_only_probe(
         if result["step_id"] == "finish_settings":
             result = await manager.async_configure(flow_id, {CONF_NAME: "Bed"})
         assert result["step_id"] == "profile_questions"
-        assert set(result["data_schema"].schema) == {const.CONF_PROTOCOL_VARIANT, const.CONF_A136_RECEIVER}
-        for answers in ({const.CONF_A136_RECEIVER: ADDRESS}, {
-            const.CONF_PROTOCOL_VARIANT: "a136_4", const.CONF_A136_RECEIVER: OTHER,
+        assert set(result["data_schema"].schema) == {const.CONF_PROTOCOL_VARIANT, const.CONF_QMS_TRIMIX_RECEIVER}
+        for answers in ({const.CONF_QMS_TRIMIX_RECEIVER: ADDRESS}, {
+            const.CONF_PROTOCOL_VARIANT: "qms_trimix_4", const.CONF_QMS_TRIMIX_RECEIVER: OTHER,
         }):
             with pytest.raises(InvalidData):
                 await manager.async_configure(flow_id, answers)
         establish.assert_not_called()
         result = await manager.async_configure(flow_id, {
-            const.CONF_PROTOCOL_VARIANT: "a136_4", const.CONF_A136_RECEIVER: ADDRESS,
+            const.CONF_PROTOCOL_VARIANT: "qms_trimix_4", const.CONF_QMS_TRIMIX_RECEIVER: ADDRESS,
         })
         if result["step_id"] == "finish_settings":
             result = await manager.async_configure(flow_id, {CONF_NAME: "Bed"})
@@ -489,14 +489,14 @@ async def test_setup_asks_for_model_and_address_before_read_only_probe(
             assert result["step_id"] == "verify_connection"
             result = await manager.async_configure(flow_id, {})
             assert result["type"] is FlowResultType.CREATE_ENTRY
-            assert result["data"][const.CONF_A136_RECEIVER] == ADDRESS
+            assert result["data"][const.CONF_QMS_TRIMIX_RECEIVER] == ADDRESS
             assert result["data"][const.CONF_PROTOCOL_VARIANT] in LAYOUTS
         else:
-            assert result["step_id"] == "retry_a136_receiver"
+            assert result["step_id"] == "retry_qms_trimix_receiver"
 
 
 @pytest.fixture
-def a136_runtime(
+def qms_trimix_runtime(
     hass, monkeypatch, mock_coordinator_connected, mock_establish_connection,
     mock_async_ble_device_from_address,
 ):
@@ -514,8 +514,8 @@ def a136_runtime(
     return coordinator, client, mock_establish_connection
 
 
-async def test_coordinator_runs_latched_motion_and_cold_stop_stays_offline(a136_runtime):
-    coordinator, client, establish = a136_runtime
+async def test_coordinator_runs_latched_motion_and_cold_stop_stays_offline(qms_trimix_runtime):
+    coordinator, client, establish = qms_trimix_runtime
     with virtual_clock():
         try:
             assert await coordinator.async_connect()
@@ -560,7 +560,7 @@ async def test_linked_preset_aborts_on_original_receivers(hass, monkeypatch, lay
         child = children[side] = AdjustableBedCoordinator(hass, entry)
         client = clients[side] = receiver(address=address)
         child._client = client
-        child._controller = await create_controller(child, BED, f"a136_{layout}", client)
+        child._controller = await create_controller(child, BED, f"qms_trimix_{layout}", client)
         child._link_ready = True
         await connect(child.controller)
         client.write_gatt_char.reset_mock()
@@ -613,13 +613,13 @@ async def test_migration_preview_requires_real_address_confirmation(hass, enable
     changes = await async_control_changes(hass, entry, staged)
     assert changes.known
     assert changes.added or changes.removed
-    assert staged[const.CONF_A136_RECEIVER] == ADDRESS
-    stale = await async_control_changes(hass, entry, {**staged, const.CONF_A136_RECEIVER: OTHER})
+    assert staged[const.CONF_QMS_TRIMIX_RECEIVER] == ADDRESS
+    stale = await async_control_changes(hass, entry, {**staged, const.CONF_QMS_TRIMIX_RECEIVER: OTHER})
     assert not stale.known
 
 
-async def test_m1_services_and_indicators_follow_the_confirmed_app_session(hass, a136_runtime):
-    coordinator, client, establish = a136_runtime
+async def test_m1_services_and_indicators_follow_the_confirmed_app_session(hass, qms_trimix_runtime):
+    coordinator, client, establish = qms_trimix_runtime
     entry = coordinator.entry
     domain = const.DOMAIN
     hass.data.setdefault(domain, {})[entry.entry_id] = coordinator
@@ -637,7 +637,7 @@ async def test_m1_services_and_indicators_follow_the_confirmed_app_session(hass,
         spec for spec in offline.controller_button_specs if spec.key.endswith("_clear_m1")
     ))
     clear.hass = hass
-    state_source = f"{A136.key}_state_source"
+    state_source = f"{QMS_TRIMIX.key}_state_source"
     payload = {"device_id": device.id, "preset": 1}
 
     with virtual_clock():
@@ -645,7 +645,7 @@ async def test_m1_services_and_indicators_follow_the_confirmed_app_session(hass,
             assert clear.available and saved.available and saved.is_on is False
             with pytest.raises(ServiceValidationError) as refused:
                 await hass.services.async_call(domain, "goto_preset", payload, blocking=True)
-            assert refused.value.translation_key == "a136_m1_recall"
+            assert refused.value.translation_key == "qms_trimix_m1_recall"
             establish.assert_not_awaited()
             assert not written(client)
 
@@ -677,6 +677,6 @@ async def test_factory_rejects_a_confirmation_from_another_address():
     controller = make_controller()
     coordinator = controller._coordinator
     coordinator.hass.async_add_import_executor_job = AsyncMock(side_effect=lambda fn, *args: fn(*args))
-    coordinator.entry.data[const.CONF_A136_RECEIVER] = OTHER
+    coordinator.entry.data[const.CONF_QMS_TRIMIX_RECEIVER] = OTHER
     with pytest.raises(BedNotConnectedError, match="confirm the receiver address"):
-        await create_controller(coordinator, BED, "a136_1", None, "IQ")
+        await create_controller(coordinator, BED, "qms_trimix_1", None, "IQ")

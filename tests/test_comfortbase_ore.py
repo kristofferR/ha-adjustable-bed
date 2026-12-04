@@ -17,8 +17,8 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const
-from custom_components.adjustable_bed.beds.hestia.comfortbase_a118 import (
-    ComfortBaseA118Controller,
+from custom_components.adjustable_bed.beds.hestia.comfortbase_ore import (
+    ComfortBaseOreController,
     select_link,
 )
 from custom_components.adjustable_bed.command_scheduler import (
@@ -34,7 +34,7 @@ from custom_components.adjustable_bed.errors import (
 )
 from custom_components.adjustable_bed.pairing import standalone_only_app
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
-from custom_components.adjustable_bed.profiles import comfortbase_a118 as app
+from custom_components.adjustable_bed.profiles import comfortbase_ore as app
 from custom_components.adjustable_bed.profiles import hestia as keys
 from custom_components.adjustable_bed.profiles.keeson import encode
 from custom_components.adjustable_bed.runtime_data import entry_runtime
@@ -47,13 +47,13 @@ from tests.test_jd_jingzao import bluez_transport as bluez_transport
 from tests.test_setup_routes import ADDRESS, _typed
 from tests.test_somos import gatt
 
-BED = const.BED_TYPE_COMFORTBASE_A118
-CONFIRM = const.CONF_COMFORTBASE_A118_RECEIVER
+BED = const.BED_TYPE_COMFORTBASE_ORE
+CONFIRM = const.CONF_COMFORTBASE_ORE_RECEIVER
 OTHER = "11:22:33:44:55:77"
 MOVE = "e5fe160000000105"
 RELEASE = "e5fe160000000006"
 VECTORS = json.loads(
-    (Path(__file__).parent / "fixtures/comfortbase_a118/vectors.json").read_text()
+    (Path(__file__).parent / "fixtures/comfortbase_ore/vectors.json").read_text()
 )
 
 
@@ -98,7 +98,7 @@ async def controller_for(client, *, model="0", coordinator=None):
         coordinator.entry.data.update(selection(model, client.address))
         coordinator.record_command_trace = Mock()
     coordinator.client = client
-    bed = ComfortBaseA118Controller(coordinator)
+    bed = ComfortBaseOreController(coordinator)
     coordinator.controller = bed
     await bed.async_discover_capabilities()
     return coordinator, bed
@@ -221,7 +221,7 @@ async def test_management_backend_is_refused_before_runtime_endpoint_qualificati
     with pytest.raises(BedNotConnectedError) as error:
         await controller_for(client)
 
-    assert error.value.translation_key == "comfortbase_a118_management_backend"
+    assert error.value.translation_key == "comfortbase_ore_management_backend"
     client.services.get_characteristic.assert_not_called()
     client.write_gatt_char.assert_not_awaited()
     client.start_notify.assert_not_awaited()
@@ -262,7 +262,7 @@ async def test_explicit_stop_reconnects_and_cancels_pending_preset(
     try:
         assert await runtime.async_connect()
         controller = runtime.controller
-        assert isinstance(controller, ComfortBaseA118Controller)
+        assert isinstance(controller, ComfortBaseOreController)
         with virtual_clock():
             await runtime.async_execute_controller_command(lambda bed: bed.preset_zero_g())
         assert await runtime.async_disconnect(serialize_with_commands=True)
@@ -270,7 +270,7 @@ async def test_explicit_stop_reconnects_and_cancels_pending_preset(
         with virtual_clock():
             await runtime.async_stop_command()
             await runtime.async_stop_command()
-        assert isinstance(runtime.controller, ComfortBaseA118Controller)
+        assert isinstance(runtime.controller, ComfortBaseOreController)
         assert runtime.controller is not controller
         assert mock_establish_connection.await_count == 2
         assert frames(original) == ["e5fe1621000001e4"]
@@ -299,7 +299,7 @@ async def test_command_preparation_reports_management_backend_guidance(
     try:
         with pytest.raises(ComfortBaseManagementBackendError) as error:
             await runtime.async_execute_controller_command(operation)
-        assert error.value.translation_key == "comfortbase_a118_management_backend"
+        assert error.value.translation_key == "comfortbase_ore_management_backend"
         assert "Use a Bluetooth adapter with BlueZ or a compatible ESPHome proxy." in str(error.value)
         operation.assert_not_awaited()
         client.start_notify.assert_not_awaited()
@@ -371,7 +371,7 @@ async def test_bluez_busy_retry_is_guarded(end, bluez_transport):
     assert not frames(replacement)
 
 
-async def test_bluez_lost_bus_keeps_a118_error_and_counts_only_unsent_motion(bluez_transport):
+async def test_bluez_lost_bus_keeps_comfortbase_ore_error_and_counts_only_unsent_motion(bluez_transport):
     client, tx, _ = receiver()
     coordinator, bed = await controller_for(client)
     cancel = coordinator.cancel_command
@@ -389,7 +389,7 @@ async def test_bluez_lost_bus_keeps_a118_error_and_counts_only_unsent_motion(blu
     finally:
         _CURRENT_COMMAND_CONTEXT.reset(token)
 
-    assert error.value.translation_key == "comfortbase_a118_gatt"
+    assert error.value.translation_key == "comfortbase_ore_gatt"
     call.assert_not_awaited()
     assert (context.frames_written, context.frames_skipped, context.cleanup_stop_sent) == (0, 1, False)
 
@@ -512,7 +512,7 @@ async def test_real_flow_requires_qualified_live_receiver(
     result = await _advance_progress(hass, result)
     if receiver_state == "management":
         field = "detail" if reconfigure else "capabilities"
-        assert str(BedNotConnectedError("comfortbase_a118_management_backend")) in (
+        assert str(BedNotConnectedError("comfortbase_ore_management_backend")) in (
             result["description_placeholders"][field]
         )
     if entry is not None:
@@ -527,7 +527,7 @@ async def test_real_flow_requires_qualified_live_receiver(
         assert result["data"][const.CONF_HAS_LIGHT] is False
         assert result["data"][CONFIRM] == ADDRESS
     else:
-        assert result["step_id"] == "retry_comfortbase_a118_receiver"
+        assert result["step_id"] == "retry_comfortbase_ore_receiver"
         with pytest.raises(InvalidData):
             await manager.async_configure(flow_id, {"action": "finish"})
         manager.async_abort(flow_id)
@@ -556,7 +556,7 @@ async def test_native_controls_and_shared_alarm(
     await hass.async_block_till_done()
     runtime = entry_runtime(hass, entry.entry_id)
     assert isinstance(runtime, AdjustableBedCoordinator)
-    assert isinstance(runtime.controller, ComfortBaseA118Controller)
+    assert isinstance(runtime.controller, ComfortBaseOreController)
     assert mock_establish_connection.await_args.kwargs["pair"] is False
     assert mock_establish_connection.await_args.kwargs["use_services_cache"] is False
     assert not frames(mock_bleak_client)
@@ -580,7 +580,7 @@ async def test_native_controls_and_shared_alarm(
         }, blocking=True)
 
     with virtual_clock():
-        await call("number", "set_value", "controller_number_comfortbase_a118_wave", value=3)
+        await call("number", "set_value", "controller_number_comfortbase_ore_wave", value=3)
         await call("button", "press", "massage_wave_next")
         await call("button", "press", "massage_all_down")
         assert frames(mock_bleak_client) == ["e5fe1610000023d3"] * 2 + ["e5fe1610000010e6"]

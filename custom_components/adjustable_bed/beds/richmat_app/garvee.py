@@ -187,8 +187,7 @@ class GarveeController(RichmatAppController):
             ),
             ControllerStateSensorSpec(
                 ALARM_COUNT, "garvee_alarms", ALARM_COUNT, "mdi:alarm",
-                attribute_keys=(REPORTED_ALARMS,), entity_registry_enabled_default=True,
-                entity_category=None,
+                attribute_keys=(REPORTED_ALARMS,), entity_registry_enabled_default=False,
             ),
         )
 

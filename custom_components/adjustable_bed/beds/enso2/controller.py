@@ -837,7 +837,7 @@ class Enso2Controller(BedController):
                 _ALARM_STATUS,
                 _ALARM_STATUS,
                 "mdi:alarm",
-                entity_registry_enabled_default=bool(self.layout.alarm_tags),
+                entity_registry_enabled_default=False,
             ),
             ControllerStateSensorSpec(
                 _AROMA_STATUS,

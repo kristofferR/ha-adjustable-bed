@@ -1,4 +1,4 @@
-"""Ronco Motion 1.2 (com.richmat.ronco_motion), accepted row175 evidence.
+"""Ronco Motion 1.2 (com.richmat.ronco_motion) profiles.
 
 The two user-selected layouts are independent of name and transport. No
 checked-in generator: this small table is transcribed from the accepted audit.

@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from homeassistant.components.sensor import SensorStateClass
 
-from ...card import CARD_MASSAGE_TIMER, CARD_PRESETS, CARD_UTILITY
+from ...card import CARD_MASSAGE_TIMER, CARD_UTILITY
 from ...codec import sleep_assistant as codec
 from ...command_scheduler import CommandIntent, current_command_context, note_frame_skipped
 from ...controller_state import StateKey
@@ -853,6 +854,7 @@ class SoftideController(ProfileExecution[app.SoftideProfile], BedController):
                 "softide_movement",
                 TWITCH,
                 "mdi:motion-sensor",
+                state_class=SensorStateClass.MEASUREMENT,
                 entity_category=None,
                 card=CARD_UTILITY,
                 entity_registry_enabled_default=True,
@@ -865,7 +867,7 @@ class SoftideController(ProfileExecution[app.SoftideProfile], BedController):
                         PROGRAM,
                         "mdi:bed",
                         entity_category=None,
-                        card=CARD_PRESETS,
+                        card=CARD_UTILITY,
                         entity_registry_enabled_default=True,
                     ),
                 )

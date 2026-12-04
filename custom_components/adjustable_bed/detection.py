@@ -35,7 +35,6 @@ from .bluetooth_transport import advertised_local_name
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
-    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
@@ -76,7 +75,7 @@ from .const import (
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COMFORTBASE,
-    BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_COMFYDS,
     BED_TYPE_COOLBASE,
     BED_TYPE_COSYWORLD,
@@ -202,6 +201,7 @@ from .const import (
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
+    BED_TYPE_QMS_TRIMIX,
     BED_TYPE_REMACRO,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
@@ -811,7 +811,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     'row_control': 'ROW Control app',
     'ergo_slim': 'Ergo Slim app',
     'tempur_au': 'TEMPUR AU app',
-    BED_TYPE_ADJUSTABLE_BED_A136: "Adjustable bed app (8.0, QMS / Tri-mix)",
+    BED_TYPE_QMS_TRIMIX: "Adjustable bed app (8.0, QMS / Tri-mix)",
     BED_TYPE_BEDSENSE: "BedSense app",
     BED_TYPE_BF: "BF app",
     BED_TYPE_CHERISH: "Cherish app",
@@ -952,7 +952,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "mattresspoint": "MattressPoint app (BOX2422 / BOX2442)",
     "powersbedding": "PowersBedding app",
     "hestia_motion": "Hestia Motion app",
-    BED_TYPE_COMFORTBASE_A118: "ComfortBase app (Elevation, Ascend, Triton, Regal, KD400, SS500)",
+    BED_TYPE_COMFORTBASE_ORE: "ComfortBase app (Elevation, Ascend, Triton, Regal, KD400, SS500)",
     BED_TYPE_OKIN_ORE: "Okin receiver (older ORE remotes)",
     BED_TYPE_GALAXY: "Galaxy Bed Control app",
     BED_TYPE_GOODVIBE: "Good Vibe Sleep app",
@@ -1277,7 +1277,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_SOFTIDE_335,
-        BED_TYPE_ADJUSTABLE_BED_A136,
+        BED_TYPE_QMS_TRIMIX,
         BED_TYPE_BANVILLE,
         BED_TYPE_FLEXX_LINK,
         BED_TYPE_HASTENS,
