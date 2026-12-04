@@ -604,23 +604,34 @@ async def async_clear_proxy_gatt_cache(
 
 
 async def async_prepare_fresh_proxy_gatt(
-    client: BleakClient, path: ConnectionPath | None,
+    client: BleakClient, path: ConnectionPath | None, *,
+    expected_peer: str | None = None, expected_source: str | None = None,
 ) -> str | None:
     """Clear affected ESPHome caches and return the proxy a reconnect must use.
 
     Callers disable the connector cache on every attempt. ESPHome clients
     with remote caching may still serve their GATT table with that option off.
+    An expected peer or source qualifies the connection before its cache is cleared.
     """
+    if expected_peer is not None and (
+        not client.is_connected or client.address.casefold() != expected_peer.casefold()
+    ):
+        raise BedNotConnectedError("fresh_gatt_proxy_cache")
+    source = client_source(client)
+    if expected_source is not None and source != expected_source:
+        raise BedNotConnectedError("fresh_gatt_proxy_cache")
+
     backend = client_uses_esphome_proxy(client)
     if not backend and not is_esphome_proxy_path(path):
         return None
 
     from aioesphomeapi.model import BluetoothProxyFeature
 
+    if expected_peer is not None and (not backend or source is None):
+        raise BedNotConnectedError("fresh_gatt_proxy_cache")
     flags = getattr(getattr(client, "_backend", None), "_feature_flags", None)
     if backend and isinstance(flags, int) and not flags & BluetoothProxyFeature.REMOTE_CACHING:
         return None
-    source = client_source(client)
     if source is None or not await async_clear_proxy_gatt_cache(
         client, path, require_device_clear=True,
     ):
@@ -638,7 +649,7 @@ def require_fresh_proxy_device(hass: HomeAssistant, address: str, source: str) -
 
 
 def require_fresh_proxy_reconnect(
-    client: BleakClient, previous: BleakClient, source: str,
+    client: BleakClient, previous: BleakClient, source: str, *, expected_peer: str | None = None,
 ) -> None:
     """Require a different live client through the proxy whose cache was cleared."""
     if (
@@ -646,6 +657,7 @@ def require_fresh_proxy_reconnect(
         or not client.is_connected
         or client_source(client) != source
         or not client_uses_esphome_proxy(client)
+        or (expected_peer is not None and client.address.casefold() != expected_peer.casefold())
     ):
         raise BedNotConnectedError("fresh_gatt_proxy_cache")
 

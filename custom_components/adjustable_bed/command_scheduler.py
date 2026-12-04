@@ -232,6 +232,8 @@ class StreamMember:
     """Event-loop time no renewal can extend the member past."""
     outcome: CommandOutcome | None = None
     error: BaseException | None = None
+    cleanup_error: BaseException | None = None
+    """The release result for scoped STOP, independent of the movement result."""
     done: asyncio.Event = field(default_factory=asyncio.Event)
     on_wire: Callable[[], None] | None = None
     """Called once, as the first write carrying this member starts."""
@@ -256,6 +258,18 @@ class StreamMember:
             _LOGGER.exception("Stream member timing observer failed")
 
 
+class StreamReleaseRequired(Exception):
+    """A member's cleanup could not send a reduced frame and needs a full release."""
+
+
+class StreamCleanupDeferred(Exception):
+    """Defer cleanup to a survivor mask or full release.
+
+    A driver using this must count the survivor mask as a command frame
+    only after its write succeeds.
+    """
+
+
 class StreamDriver(Protocol):
     """What a merged stream needs from a controller that composes members."""
 
@@ -271,7 +285,7 @@ class StreamDriver(Protocol):
     async def end_stream_member(
         self, member: StreamMember, remaining: tuple[StreamMember, ...]
     ) -> None:
-        """Run one ending member's own cleanup while ``remaining`` keep moving."""
+        """Clean up one member, defer to a survivor write, or require full release."""
         ...
 
     async def release_stream(self) -> None:
@@ -295,7 +309,7 @@ class _MergedStream:
         self.membership_changed = False
         self.wake = asyncio.Event()
         self.closing = False
-        self.awaiting_release: list[StreamMember] = []
+        self.awaiting_cleanup: list[StreamMember] = []
         self.cleaning: StreamMember | None = None
 
     @property
@@ -344,7 +358,7 @@ class _MergedStream:
     def abandon(self, outcome: CommandOutcome, error: BaseException | None = None) -> None:
         """Resolve every member still waiting, with the stream's failure if any."""
         cleaning = (self.cleaning,) if self.cleaning is not None else ()
-        for member in (*self.members.values(), *self.ending, *cleaning, *self.awaiting_release):
+        for member in (*self.members.values(), *self.ending, *cleaning, *self.awaiting_cleanup):
             if member.done.is_set():
                 continue
             member.outcome = member.outcome or outcome
@@ -465,13 +479,13 @@ class _MergedStream:
             if outcome is CommandOutcome.FAILED and failure is not None:
                 # Members retired just before the failure have not settled yet;
                 # the failure is theirs too.
-                for member in (*self.ending, *self.awaiting_release):
+                for member in (*self.ending, *self.awaiting_cleanup):
                     if not member.done.is_set():
                         member.outcome = CommandOutcome.FAILED
                         member.error = member.error or failure
             # A STOP arriving now cancels this task; the cleanup and release
             # still finish before the wire lane is handed on.
-            await _settled(self._close(driver))
+            await _settled(self._close(driver, context))
 
     async def _write_tick(
         self,
@@ -486,6 +500,7 @@ class _MergedStream:
         meanwhile, is cancelled as the serial path's timeout cancels its write.
         """
         loop = asyncio.get_running_loop()
+        frames_before = context.frames_written
         tick = asyncio.ensure_future(driver.write_stream_tick(members))
         ours = False
         stopping = False
@@ -540,26 +555,41 @@ class _MergedStream:
                 raise error
             if interrupted:
                 raise asyncio.CancelledError
-        if tick.cancelled() and not ours:
+        if not tick.cancelled():
+            self._settle_survivor_cleanup(context, frames_before)
+        elif not ours:
             # Something under the write cancelled it: the frame's fate is
             # unknown, so the stream fails and every member is cleaned up.
             raise RuntimeError("A stream write was cancelled")
 
-    async def _close(self, driver: StreamDriver) -> None:
+    def _settle_survivor_cleanup(self, context: CommandContext, frames_before: int) -> None:
+        # An admission skip may return normally. Require a completed write
+        # before treating the survivor mask as a receipt for a scoped STOP.
+        if not self.closing and context.frames_written > frames_before:
+            for member in self.awaiting_cleanup:
+                member.settle()
+            self.awaiting_cleanup.clear()
+
+    async def _close(self, driver: StreamDriver, context: CommandContext) -> None:
         try:
             await self._clean_up(driver)
         finally:
+            release_error: BaseException | None = None
             try:
                 await driver.release_stream()
             except BaseException as err:
-                for member in self.awaiting_release:
+                release_error = err
+                for member in self.awaiting_cleanup:
                     member.error = member.error or err
                     member.outcome = CommandOutcome.FAILED
                 raise
             finally:
                 # The last members out return after the release, as a
                 # serial move returns after its STOP.
-                for member in self.awaiting_release:
+                for member in self.awaiting_cleanup:
+                    member.cleanup_error = (
+                        None if context.cleanup_stop_sent else release_error or member.cleanup_error
+                    )
                     member.settle()
 
     async def _clean_up(self, driver: StreamDriver) -> None:
@@ -567,11 +597,12 @@ class _MergedStream:
         first_error: BaseException | None = None
         while self.ending:
             handle = self.handle
-            if handle is not None and handle.context.cancel_event.is_set():
+            context = handle.context if handle is not None else None
+            if context is not None and context.cancel_event.is_set():
                 # STOP, replacement or shutdown ends every member: no reduced
                 # frame may carry a motor that is about to stop.
                 for live in tuple(self.members.values()):
-                    self.retire(live, handle.context.cancel_reason or CommandOutcome.STOPPED)
+                    self.retire(live, context.cancel_reason or CommandOutcome.STOPPED)
             if not self.members:
                 # Last ones out: newcomers queue behind this release instead
                 # of joining while it is under way.
@@ -580,8 +611,22 @@ class _MergedStream:
             # Held until finalized, so no exit path can lose its caller.
             self.cleaning = member
             cancelled = False
+            deferred = False
+            frames_before = context.frames_written if context is not None else 0
             try:
                 await driver.end_stream_member(member, tuple(self.members.values()))
+            except StreamCleanupDeferred:
+                deferred = True
+            except StreamReleaseRequired:
+                # The reduced frame never reached the wire. Retire survivors
+                # and settle every pending STOP from the full release.
+                now = asyncio.get_running_loop().time()
+                cancel_reason = context.cancel_reason if context is not None else None
+                for live in tuple(self.members.values()):
+                    outcome = CommandOutcome.EXPIRED if live.deadline <= now else (
+                        cancel_reason or CommandOutcome.STOPPED
+                    )
+                    self.retire(live, outcome)
             except asyncio.CancelledError as err:
                 # An awaited write was cancelled under the cleanup: the cleanup
                 # did not complete, which is a failure for this member.
@@ -589,21 +634,27 @@ class _MergedStream:
                 cancelled = task is not None and task.cancelling() > 0
                 failure = RuntimeError(f"{member.motor} cleanup was cancelled")
                 failure.__cause__ = err
+                member.cleanup_error = failure
                 member.error = failure
                 member.outcome = CommandOutcome.FAILED
                 first_error = first_error or failure
             except Exception as err:
+                member.cleanup_error = err
                 member.error = err
                 member.outcome = CommandOutcome.FAILED
                 first_error = first_error or err
+            else:
+                if context is not None:
+                    self._settle_survivor_cleanup(context, frames_before)
             finally:
                 self.cleaning = None
-                if self.members:
-                    member.settle()
-                else:
-                    # The last members out settle after the release runs.
+                needs_release = not self.members or first_error is not None
+                if needs_release:
                     self.closing = True
-                    self.awaiting_release.append(member)
+                if needs_release or deferred:
+                    self.awaiting_cleanup.append(member)
+                else:
+                    member.settle()
             if cancelled:
                 raise asyncio.CancelledError
         if first_error is not None:
@@ -1754,16 +1805,25 @@ class DeviceCommandScheduler:
             for (record_owner, _resources), record in self._leases.items()
             if (record_owner, record.generation) == (owner, generation)
         ]
-        if require_stop_ack:
-            records.extend(
-                record
-                for (record_owner, record_generation, _scope), record in self._superseded_leases.items()
-                if (record_owner, record_generation) == (owner, generation)
-            )
+        records.extend(
+            record
+            for (record_owner, record_generation, _scope), record in self._superseded_leases.items()
+            if (record_owner, record_generation) == (owner, generation)
+            and (require_stop_ack or record.member is not None)
+        )
         for record in records:
             if resources is not None and not _resources_overlap(record.resources, resources):
                 continue
-            if record.ended or record.deadline <= asyncio.get_running_loop().time():
+            expired = record.deadline <= asyncio.get_running_loop().time()
+            if record.member is not None:
+                if not record.ended:
+                    self._expire_record(
+                        record, CommandOutcome.EXPIRED if expired else CommandOutcome.STOPPED,
+                    )
+                # Expiry retires the member before its original cleanup settles.
+                members.append(record.member)
+                continue
+            if record.ended or expired:
                 if not record.ended:
                     self._expire_record(record, CommandOutcome.EXPIRED)
                 if require_stop_ack and record.handle is not None:
@@ -1783,9 +1843,7 @@ class DeviceCommandScheduler:
                 if release is True:
                     outcome = CommandOutcome.RELEASED
             self._expire_record(record, outcome)
-            if record.member is not None:
-                members.append(record.member)
-            elif record.handle is not None:
+            if record.handle is not None:
                 handles.append(record.handle)
         for handle in handles:
             if require_stop_ack:
@@ -1801,6 +1859,11 @@ class DeviceCommandScheduler:
                 await _await_command_completion(handle.future)
         for member in members:
             await member.done.wait()
+            error = member.cleanup_error
+            if isinstance(error, BedNotConnectedError) and error.translation_key == "bed_stop_unconfirmed":
+                raise error
+            if require_stop_ack and error is not None:
+                raise BedNotConnectedError("bed_stop_unconfirmed") from error
 
     def _classify_lease(self, record: _LeaseRecord | None, lease: HoldLease) -> HoldClaim:
         if (
@@ -1828,9 +1891,11 @@ class DeviceCommandScheduler:
         if previous is not None:
             if (handle := previous.handle) is None:
                 self._end_lease(previous)
-            elif not handle.future.done() or handle.context.hold_owns_release:
-                # Admission of a newer press can overtake the old press's
-                # scoped STOP. Retain that handle and its original cleanup.
+            if previous.member is not None or (
+                handle is not None and (not handle.future.done() or handle.context.hold_owns_release)
+            ):
+                # A newer press can overtake the old scoped STOP. Keep its
+                # original handle or stream member and cleanup receipt.
                 self._superseded_leases[lease.owner, previous.generation, previous.resources] = previous
         record = _LeaseRecord(
             generation=lease.generation,
@@ -1848,7 +1913,9 @@ class DeviceCommandScheduler:
         if excess > 0:
             settled = [
                 key for key, record in self._leases.items()
-                if record.ended and (record.handle is None or record.handle.future.done())
+                if record.ended
+                and (record.handle is None or record.handle.future.done())
+                and (record.member is None or record.member.done.is_set())
             ]
             for key in settled[:excess]:
                 del self._leases[key]
@@ -1856,7 +1923,8 @@ class DeviceCommandScheduler:
         if excess > 0:
             settled_superseded = [
                 key for key, record in self._superseded_leases.items()
-                if record.handle is not None and record.handle.future.done()
+                if (record.handle is not None and record.handle.future.done())
+                or (record.member is not None and record.member.done.is_set())
             ]
             for key in settled_superseded[:excess]:
                 del self._superseded_leases[key]

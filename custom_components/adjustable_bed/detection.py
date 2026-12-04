@@ -102,6 +102,7 @@ from .const import (
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
+    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FROLI_REMOTE,
@@ -228,6 +229,7 @@ from .const import (
     BED_TYPE_RONDURE,
     BED_TYPE_RUMMEL_REMOTE,
     BED_TYPE_SCOTT_LIVING,
+    BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
     BED_TYPE_SERTA_MP_REMOTE,
@@ -761,6 +763,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_AXIS: "Axis Adjustable Base",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
+    BED_TYPE_SEALY_SMART_LIFE: "Sealy Smart Life China (direct Bluetooth)",
     "onlysnore": "Snore Monitor app",
     BED_TYPE_AEROFLEX: "Aeroflex 1.1.0 app",
     "smart_zone_bed": "Smart Zone Bed app",
@@ -857,6 +860,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RIZE_CLARITY_II: "Rize Clarity II app (iFlex)",
     BED_TYPE_JEROME_C3: "Jerome's C3 app (iFlex)",
     BED_TYPE_POWER_BOB_ULTRA: "Power Bob Ultra app (iFlex)",
+    BED_TYPE_FLEX_REMOTE: "Flex Remote (DewertOkin) app",
     BED_TYPE_OKIN_MOTIONBED: "OKIN Motion Bed app",
     BED_TYPE_OKIMATTMOTION: "OkimattMotion app",
     BED_TYPE_COMFORT_ENHANCEMENT3: "Comfort Enhancement 3 / Comfort Plus3 app",
@@ -1917,6 +1921,12 @@ def _detect_with_first_pass(
                 *(result.ambiguous_types or ()), BED_TYPE_SLEEP_ASSIST_PRO
             ]
             result.signals.append(signal)
+    if first.name(BED_TYPE_SEALY_SMART_LIFE) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        # Sleep Assist Pro P5 uses the same prefixes and GATT roles.
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_SEALY_SMART_LIFE]
+        result.signals.append("app_hint:sealy_smart_life")
     if first.name(BED_TYPE_AXIS) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):
