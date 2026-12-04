@@ -172,6 +172,121 @@ codec with its own vectors. New app support then lands as a profile over that
 codec ([design](../design/protocol-codecs.md)). The analyst prompt, schema and
 clean-room analysis do not change; the comparison stays in the post-freeze pass.
 
+### Implementer brief contract
+
+When launching an implementation worker (`delegate_task`), the coordinator must
+include integration quality requirements alongside the frozen packet path and
+wire-fidelity rules. Never add these integration rules to clean-room analyst
+inputs (`input/ANALYST-BRIEF.txt`, `phase4-analyst-prompt.md`, or
+`analysis.schema.json`). Every implementer brief must require:
+
+- **v5 architecture and packaging:** Reuse an existing codec whenever its vector
+  harness matches byte for byte. Put multi-module families in `beds/<family>/`
+  with an empty `__init__.py` (no flat sibling files). Compress packaged data
+  catalogs to `.json.gz` loaded through `catalog_json`. Keep `const.py` free of
+  top-level `profiles/` or `beds/` imports and `profiles/` / `discovery_hints/`
+  free of top-level `bleak` imports. Publish non-position state via typed
+  `StateKey`. Put bed-specific behavior in controller hooks, `bed_traits.py`,
+  `setup_questions.py`, `app_profiles.py`, and per-bed `beds/<family>/services.py`
+  — never add new `BED_TYPE_` branches or `retry_*` / `*_confirm` handlers to
+  `coordinator.py`, `coordinator_connection.py`, `config_flow.py`, or `services.py`.
+- **Safety, privacy, and service schemas:** Gate destructive actions on
+  `confirmed: true` before command admission, and destructive reset or
+  calibration buttons on `requires_confirmation=True`,
+  `enforce_confirmation=True`, and `entity_registry_enabled_default=False`.
+  Exclude destructive commands from `held_control_options` and never combine
+  confirmation with a held gesture. Keep movement releases on the starting link.
+  Redact PINs, typed names, and raw physiological samples or frames in
+  `redaction.py`, `protocol_diagnostics`, and raw-address captures in
+  `ble_diagnostics.py`. Use `cv.boolean` and whole-number validators (never raw
+  `bool`, `int`, or `vol.Coerce(int)`). Keep `services.yaml` aligned with
+  schemas, `side`, and selector `translation_key`s, and never add top-level
+  `response:` blocks (Hassfest rejects them).
+- **Discovery, setup, and translations:** Declare discovery hints in
+  `discovery_hints/` and regenerate `manifest.json` with
+  `scripts/generate_bluetooth_matchers.py` (no standard SIG services or overly
+  broad prefixes). Gate shared-signal candidate rules on `excluded:` and
+  register explicit app hints in `_EXPLICIT_APP_HINTS`. Keep `strings.json` and
+  `translations/en.json` byte-identical, put full `verify_connection` check
+  prose in `data_description`, mirror `profile_questions` descriptions into
+  `options.step.{settings,left_settings,right_settings}`, give every retry step
+  an exit option, and keep `(hardware unverified)` and protocol jargon out of
+  UI labels.
+- **Entities, card, and tests:** Name entities in user-facing sentence case and
+  ensure every static and dynamic `translation_key` exists in `strings.json`.
+  Mark diagnostic refresh buttons `diagnostic=True` so they stay hidden from the
+  card, model on/off pairs as `ControllerSwitchSpec`, and model boolean states
+  as `binary_sensor`. Regenerate `tests/fixtures/card_placements.json`
+  (`python -m tests.card_placements`) and update `tests/fixtures/wire_snapshot.json`.
+  Name tests after behavior or domain, never review rounds (`*_review_r*.py`).
+- **Documentation hygiene:** Follow [BED_GUIDE_FORMAT.md](../BED_GUIDE_FORMAT.md)
+  (`**Status:**` starts with `Tested`, `Partly tested`, or `Not yet tested`, no
+  emojis). Never write tracker IDs (`row090`, `A63`, `Row A12`, `unitA27`),
+  artifact SHA-256 hashes, audit wording, or local `disassembly/output/` paths
+  into committed docs or UI strings, and never commit ledgers under `docs/`.
+  Fold single-profile apps into their parent family row in `README.md`
+  (alphabetical, no emojis or hardware-testing notes), and insert new entries
+  alphabetically in `docs/README.md`, `docs/SERVICES.md` (both Action Index and
+  `# Bed-specific actions`), `docs/CONFIGURATION.md` (above `## Next Steps`,
+  which stays last), and `docs/SUPPORTED_ACTUATORS.md`.
+
+### Mandatory pre-PR and post-rebase verification gate
+
+Every implementer must pass this gate before handing back its patch, and the
+coordinator must re-run it after rebasing a PR onto current `origin/main`
+before pushing or merging:
+
+```sh
+uvx ruff@0.15.16 check custom_components tests
+uv run --no-sync ty check
+uv run --no-sync python scripts/generate_bluetooth_matchers.py --check
+uv run --no-sync python scripts/generate_codec_docs.py --check
+uv run --no-sync python scripts/check_docs_hygiene.py
+uv run --no-sync pytest -q \
+  tests/test_v5_architecture_guard.py \
+  tests/test_entity_naming.py \
+  tests/test_entity_surface.py \
+  tests/test_bluetooth_matchers.py \
+  tests/test_service_schema_parity.py \
+  tests/test_config_translation_parity.py \
+  tests/test_cleanroom_guard.py \
+  tests/test_card_placements.py
+```
+
+Also run the unit's own vector and runtime tests, scoped two-seed
+`tests/test_wire_snapshot.py` checks, and `bun run check && bun test` inside
+`custom_components/adjustable_bed/frontend` whenever entity placements or
+frontend code change.
+
+### Parallel worktree rebase discipline
+
+Parallel implementers branch from `origin/main` and collide on shared index and
+generated files (`README.md`, `docs/README.md`, `docs/SERVICES.md`,
+`docs/CONFIGURATION.md`, `docs/SUPPORTED_ACTUATORS.md`, `manifest.json`,
+`strings.json`, `translations/en.json`, `tests/fixtures/card_placements.json`,
+and `tests/fixtures/wire_snapshot.json`). When rebasing a parallel PR onto
+current `origin/main`:
+
+- Never hand-merge generated files or blindly keep both sides of a conflict.
+  Regenerate `manifest.json` (`scripts/generate_bluetooth_matchers.py`), codec
+  docs (`scripts/generate_codec_docs.py`), `card_placements.json`
+  (`python -m tests.card_placements`), and `wire_snapshot.json` via their
+  scripts, and copy `strings.json` to `translations/en.json`. Compare the
+  regenerated `wire_snapshot.json` against `origin/main` and verify every wire
+  delta is intentional rather than masking an unintended regression on an
+  existing route.
+- Re-insert shared doc rows in alphabetical order, keep single-profile apps
+  folded under their parent family row in `README.md`, keep `## Next Steps`
+  last in `docs/CONFIGURATION.md`, and re-run the verification gate above.
+
+### Pre-push review scope
+
+The coordinator's independent `sol-loop` review before opening or merging each
+PR must inspect both protocol/wire fidelity and the full
+[PR quality checklist](../../AGENTS.md#pull-request-quality-checklist)
+(safety/privacy, v5 architecture ratchets, setup/entity/service UX, and
+documentation hygiene), not only isolated wire questions.
+
 ## Publish milestones
 
 After acceptance, reopening or implementation changes, update the trackers and

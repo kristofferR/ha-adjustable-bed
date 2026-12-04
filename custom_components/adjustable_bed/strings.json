@@ -2005,7 +2005,14 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
-          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
+          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
+          "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
+          "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
+          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
+          "aeroflex_receiver": "Confirm that Aeroflex Bed 1.0.7 controls this exact Bluetooth device.",
+          "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
+          "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
+          "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving."
         }
       },
       "right_settings": {
@@ -2265,7 +2272,14 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
-          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
+          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
+          "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
+          "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
+          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
+          "aeroflex_receiver": "Confirm that Aeroflex Bed 1.0.7 controls this exact Bluetooth device.",
+          "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
+          "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
+          "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving."
         }
       },
       "estimated_positions": {

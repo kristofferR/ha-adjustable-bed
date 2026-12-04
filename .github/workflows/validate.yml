@@ -64,6 +64,10 @@ jobs:
         run: uv run --no-sync ty check
       - name: Bluetooth matchers match the discovery hints
         run: uv run --no-sync python scripts/generate_bluetooth_matchers.py --check
+      - name: Generated codec docs are current
+        run: uv run --no-sync python scripts/generate_codec_docs.py --check
+      - name: Documentation hygiene and link integrity
+        run: uv run --no-sync python scripts/check_docs_hygiene.py
 
   frontend:
     runs-on: ubuntu-latest
