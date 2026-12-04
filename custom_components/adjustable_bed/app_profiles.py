@@ -51,6 +51,7 @@ from .const import (
     BED_TYPE_DAUPHIN,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_ELECTROBED,
@@ -348,6 +349,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "instant_comfort": SideProfile("Instant Comfort", variant_owned=True),
     "personal_comfort": SideProfile("Personal Comfort", variant_owned=True),
     "mline": SideProfile("M Line protocol and layout", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
+    "meise_motion": SideProfile("meise.motion", frozenset({CONF_MOTOR_COUNT})),
     "sinca_comfort": SideProfile(
         "Sinca Comfort Bed", frozenset({CONF_BLE_DEVICE_NAME, CONF_MOTOR_COUNT}), variant_owned=True
     ),
@@ -421,6 +423,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "softide": SideProfile("Softide", frozenset({CONF_MOTOR_COUNT}), variant_owned=True),
     "kingkoil": SideProfile("King Koil Bed", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     BED_TYPE_DUNLOPILLO: SideProfile("Dunlopillo Remote", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
+    BED_TYPE_DUNLOPILLO_OFFLINE: SideProfile(
+        "Dunlopillo offline", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
+    ),
     BED_TYPE_COSYWORLD: SideProfile("Cosyworld Smart Control", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_JUNASLEEP: SideProfile("JunaSleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_BLE_DEVICE_NAME}), variant_owned=True),
     BED_TYPE_MOVITA: SideProfile("Movita AI-1000", frozenset({CONF_MOTOR_COUNT}), variant_owned=True),
