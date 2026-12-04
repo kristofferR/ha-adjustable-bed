@@ -460,7 +460,7 @@ LAYOUT_PICKER_CHOICES[homezone.APP] = {
 }
 
 
-# Dynasty DM9000 1.0.4 (row189), accepted E4/E19; catalog converted from
+# Dynasty DM9000 1.0.4; catalog converted from
 # all 558 pinned resource XML files. No generator is checked in.
 # fmt: off
 MODEL_CHOICES["dynasty"] = (

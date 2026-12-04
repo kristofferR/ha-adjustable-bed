@@ -35,7 +35,6 @@ from .bluetooth_transport import advertised_local_name
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
-    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
@@ -76,7 +75,7 @@ from .const import (
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COMFORTBASE,
-    BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_COMFYDS,
     BED_TYPE_COOLBASE,
     BED_TYPE_COSYWORLD,
@@ -202,6 +201,7 @@ from .const import (
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
+    BED_TYPE_QMS_TRIMIX,
     BED_TYPE_REMACRO,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
@@ -753,7 +753,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AMINACH_CONTROL: "Aminach Control (SJRN)",
     BED_TYPE_AEROFLEX_BED: "Aeroflex Bed app",
     BED_TYPE_MOTECK_TBA5: "MOTECK TBA5",
-    "ifit": "iFit app (manual selection)",
+    "ifit": "iFit app",
     "topcare": "TOP CARE app",
     "dorsal": "Dorsal app / Roomi",
     "berun": "BERUN app",
@@ -774,7 +774,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "onlysnore": "Snore Monitor app",
     BED_TYPE_AEROFLEX: "Aeroflex 1.1.0 app",
     "smart_zone_bed": "Smart Zone Bed app",
-    "tsi_rfp": "TSI RFP 1.0.3 app (hardware unverified)",
+    "tsi_rfp": "TSI RFP 1.0.3 app",
     BED_TYPE_ZINUS: "Zinus智能 app",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
     "smart_comfort_synergy": "Smart Comfort app",
@@ -811,7 +811,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     'row_control': 'ROW Control app',
     'ergo_slim': 'Ergo Slim app',
     'tempur_au': 'TEMPUR AU app',
-    BED_TYPE_ADJUSTABLE_BED_A136: "Adjustable bed app (8.0, QMS / Tri-mix)",
+    BED_TYPE_QMS_TRIMIX: "Adjustable bed app (8.0, QMS / Tri-mix)",
     BED_TYPE_BEDSENSE: "BedSense app",
     BED_TYPE_BF: "BF app",
     BED_TYPE_CHERISH: "Cherish app",
@@ -854,7 +854,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RESTFUL: "Jordan's Restful app",
     BED_TYPE_RIZE_REMEDY_II: "Rize Remedy II app",
     BED_TYPE_ZSERIES: "Customatic Z-Series app",
-    "meisemobell": "Meisemobell / 마이저모벨 app (manual route)",
+    "meisemobell": "Meisemobell / 마이저모벨 app",
     BED_TYPE_MINAMOTO: "Minamoto Bed",
     BED_TYPE_SIMMONS: "SIMMONS app",
     BED_TYPE_ADJUSTAMATTRESS: "AdjustaMattress app",
@@ -892,8 +892,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_DAUPHIN: "DAUPHIN SMART CONTROL app (FJORA)",
     BED_TYPE_DEWERT_SMART_REMOTE: "DEWERT smart remote",
     BED_TYPE_HILDING_ANDERS: "HILDING ANDERS app",
-    BED_TYPE_SWISSFLEX: "swissflex",
-    BED_TYPE_RUMMEL_REMOTE: "rummel remote",
+    BED_TYPE_SWISSFLEX: "Swissflex",
+    BED_TYPE_RUMMEL_REMOTE: "Rummel remote",
     BED_TYPE_BICOFLEX: "BicoFlex (OKIN smart remote)",
     BED_TYPE_FROLI_REMOTE: "Froli remote 1.0 (DewertOkin)",
     BED_TYPE_ROEWA_LEGACY: "RÖWA remote 1.0 (legacy)",
@@ -905,7 +905,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_FLEXISPOT: "Flexispot app",
     "konfurt": "KONFURT app",
     "ergoguest": "ErgoGuest app",
-    "ergosportive": "ErgoSportive app (selected remote subset)",
+    "ergosportive": "ErgoSportive app",
     "softide": "Softide app",
     BED_TYPE_SOFTIDE_335: "Softide (舒福德) 3.3.5 app",
     BED_TYPE_TALY: "Taly Sleep (Taly, Trimix and Sealy Trial)",
@@ -927,7 +927,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SOMOS: "Somos / SomosBeds app",
     BED_TYPE_COMFORTBASE: "ComfortBaseForBluetooth app",
     BED_TYPE_COMFORT_ENHANCEMENTS: "Comfort Enhancements app",
-    BED_TYPE_ALYA: "Alya Smart Furnishing app (choose BLE type and motor layout)",
+    BED_TYPE_ALYA: "Alya Smart Furnishing app",
     BED_TYPE_ESHINE_OKIN: "eShine app (E2000 to E5000)",
     BED_TYPE_ESHINE: "eShine app (E6000)",
     "motionflex": "MotionFlex app (SN300, SN500, HC800)",
@@ -952,7 +952,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "mattresspoint": "MattressPoint app (BOX2422 / BOX2442)",
     "powersbedding": "PowersBedding app",
     "hestia_motion": "Hestia Motion app",
-    BED_TYPE_COMFORTBASE_A118: "ComfortBase app (Elevation, Ascend, Triton, Regal, KD400, SS500)",
+    BED_TYPE_COMFORTBASE_ORE: "ComfortBase app (Elevation, Ascend, Triton, Regal, KD400, SS500)",
     BED_TYPE_OKIN_ORE: "Okin receiver (older ORE remotes)",
     BED_TYPE_GALAXY: "Galaxy Bed Control app",
     BED_TYPE_GOODVIBE: "Good Vibe Sleep app",
@@ -1277,7 +1277,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_SOFTIDE_335,
-        BED_TYPE_ADJUSTABLE_BED_A136,
+        BED_TYPE_QMS_TRIMIX,
         BED_TYPE_BANVILLE,
         BED_TYPE_FLEXX_LINK,
         BED_TYPE_HASTENS,
@@ -1954,18 +1954,20 @@ def _detect_with_first_pass(
         elif result.bed_type != "intellibed":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "intellibed"]))
             result.signals.append(signal)
-    if first.name(BED_TYPE_GHOSTBED):
+    if first.name(BED_TYPE_GHOSTBED) and not any(s.startswith("excluded:") for s in result.signals):
+        signal = "name:ghostbed_app_candidate"
         if result.bed_type is None:
-            result = DetectionResult(BED_TYPE_GHOSTBED, 0.3, ["name:ghostbed_app_candidate"])
+            result = DetectionResult(BED_TYPE_GHOSTBED, 0.3, [*result.signals, signal])
         elif result.bed_type != BED_TYPE_GHOSTBED:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_GHOSTBED]))
-            result.signals.append("name:ghostbed_app_candidate")
-    if first.name(BED_TYPE_FLEXISPOT):
+            result.signals.append(signal)
+    if first.name(BED_TYPE_FLEXISPOT) and not any(s.startswith("excluded:") for s in result.signals):
+        signal = "name:flexispot_app_candidate"
         if result.bed_type is None:
-            result = DetectionResult(BED_TYPE_FLEXISPOT, 0.3, ["name:flexispot_app_candidate"])
+            result = DetectionResult(BED_TYPE_FLEXISPOT, 0.3, [*result.signals, signal])
         elif result.bed_type != BED_TYPE_FLEXISPOT:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_FLEXISPOT]))
-            result.signals.append("name:flexispot_app_candidate")
+            result.signals.append(signal)
     # The current Linx scan filter is a case-sensitive substring, not a model
     # or service selector. Preserve existing receiver detection as an alternative.
     if isinstance(service_info.name, str) and "KSWF07D" in service_info.name:
@@ -2591,7 +2593,7 @@ def _detect_bed_type_with_app_candidates(
 ) -> DetectionResult:
     """Keep existing receiver detection while offering an explicit app candidate."""
     result = _detect_bed_type_detailed(service_info, first=first)
-    if first.service(BED_TYPE_EMONS):
+    if first.service(BED_TYPE_EMONS) and not any(s.startswith("excluded:") for s in result.signals):
         if result.bed_type is None:
             result.bed_type, result.confidence = BED_TYPE_EMONS, 0.3
         else:
@@ -2921,20 +2923,24 @@ def _detect_bed_type_with_app_candidates(
 
     # Device Information and the company ID are shared. Offer an app choice
     # for known bed candidates. The standard service alone cannot discover a bed.
+    uuids = service_info.service_uuids or ()
+    mfr = service_info.manufacturer_data or {}
     if result.bed_type is not None and (
-        (
-            first.service(BED_TYPE_DUNLOPILLO_OFFLINE)
-            and str(service_info.service_uuids[0]).lower() == SCAN_SERVICE
-        )
-        or (
-            first.manufacturer(BED_TYPE_DUNLOPILLO_OFFLINE)
-            and min(service_info.manufacturer_data) == SCAN_COMPANY
-        )
+        (bool(uuids) and str(uuids[0]).lower() == SCAN_SERVICE)
+        or (SCAN_COMPANY in mfr and min(mfr) == SCAN_COMPANY)
     ):
         result.ambiguous_types = list(dict.fromkeys(
             [*(result.ambiguous_types or ()), BED_TYPE_DUNLOPILLO_OFFLINE]
         ))
         result.signals.append("advertisement:dunlopillo_offline_candidate")
+
+    if first.name("active_sleep") and not any(signal.startswith("excluded:") for signal in result.signals):
+        signal = "app_hint:active_sleep"
+        if result.bed_type is None:
+            result = DetectionResult("active_sleep", 0.3, [*result.signals, signal])
+        elif result.bed_type != "active_sleep":
+            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "active_sleep"]))
+            result.signals.append(signal)
 
     from .profiles.sven import admits as sven_admits
 
@@ -2981,8 +2987,6 @@ def _detect_bed_type_detailed(
     service_uuids = [str(uuid).lower() for uuid in raw_uuids] if raw_uuids else []
     if first is None:
         first = first_pass(service_info)
-    if first.name("active_sleep"):
-        return DetectionResult("active_sleep", 0.3, ["app_hint:active_sleep"])
     if first.service("paramount"):
         return DetectionResult("paramount", 1.0, ["service:paramount_session"])
     device_name = (service_info.name or "").lower()

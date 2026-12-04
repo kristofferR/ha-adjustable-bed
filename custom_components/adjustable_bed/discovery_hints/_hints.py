@@ -20,7 +20,17 @@ _LITERAL_PREFIX_LENGTH = 3
 # "SLEEPACE", "1520 printer"). They get no manifest matcher, so they never start
 # discovery on their own; detection still reads them for a device another
 # matcher admitted, and the apps stay selectable by hand.
-TOO_BROAD: frozenset[str] = frozenset({"TEST", "SLEEP", "1320", "1520"})
+TOO_BROAD: frozenset[str] = frozenset({"TEST", "SLEEP", "1320", "1520", "ACTIVE", "LW-"})
+
+# Standard Bluetooth SIG services advertised by unrelated consumer hardware.
+_STANDARD_NON_BED_SERVICES: frozenset[str] = frozenset(
+    {
+        "00001800-0000-1000-8000-00805f9b34fb",  # Generic Access
+        "00001801-0000-1000-8000-00805f9b34fb",  # Generic Attribute
+        "0000180a-0000-1000-8000-00805f9b34fb",  # Device Information
+        "0000180f-0000-1000-8000-00805f9b34fb",  # Battery Service
+    }
+)
 
 
 class Advertisement(NamedTuple):
@@ -55,6 +65,8 @@ class ServiceHint:
     def __post_init__(self) -> None:
         if self.uuid != self.uuid.lower():
             raise ValueError(f"service UUID hints are lowercase: {self.uuid}")
+        if self.uuid in _STANDARD_NON_BED_SERVICES:
+            raise ValueError(f"standard Bluetooth service cannot be a discovery hint: {self.uuid}")
 
     def matchers(self) -> tuple[Matcher, ...]:
         return (_connectable({"service_uuid": self.uuid}, self.connectable),)
@@ -166,8 +178,12 @@ class NameHint:
         """The manifest matchers, leaving out the ``TOO_BROAD`` patterns."""
         return tuple(
             _connectable({"local_name": glob}, self.connectable)
-            for glob in self.globs
-            if glob.removesuffix("*").upper() not in TOO_BROAD
+            for glob in dict.fromkeys(
+                spelling + "*"
+                for pattern in self.patterns
+                if pattern.upper() not in TOO_BROAD
+                for spelling in _spellings(pattern, self.case)
+            )
         )
 
     def matches(self, advertisement: Advertisement) -> bool:

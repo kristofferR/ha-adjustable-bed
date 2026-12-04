@@ -1,6 +1,6 @@
 """Alya Smart Furnishing 1.0.2's explicit layouts over ORE, Keeson and N-frame.
 
-Evidence: accepted APK Protocol Audit row090, E-SELECT/E-BUILDERS/E-RELEASE.
+Derived from the Alya Smart Furnishing app.
 The advertised DeviceType and app motor picker select these twelve layouts.
 Shared UUIDs cannot select an app. No model-to-physical-bed mapping is known.
 """

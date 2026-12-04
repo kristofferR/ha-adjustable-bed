@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
 
 from ...codec import ergobq as codec
 from ...const import DOMAIN
@@ -19,16 +20,28 @@ def register_services(hass: HomeAssistant) -> None:
         SIDE_FIELD,
         _call_targets,
         _capture_command_admission,
+        _command_targets,
         _preflight_and_execute,
+        _whole_number,
     )
 
     async def handle(call: ServiceCall) -> None:
+        data = call.data
+        if call.service == "ergobq_unlink" and data.get("confirmed") is not True:
+            raise invalid("confirmation_required", action="unlink the ErgoBQ receiver")
+        if (
+            call.service == "ergobq_scene"
+            and data["operation"] in ("save", "restore")
+            and data.get("confirmed") is not True
+        ):
+            raise invalid("confirmation_required", action=f"{data['operation']} the ErgoBQ scene")
         targets = _call_targets(call)
+        if call.service == "ergobq_unlink" and sum(len(_command_targets(p, s)) for p, s in targets) != 1:
+            raise invalid("one_bed_only")
         admissions = [
             _capture_command_admission(c, side, ALL_COMMAND_RESOURCES) for c, side in targets
         ]
         # Build and validate every byte before connecting or touching any bed.
-        data = call.data
         weekdays = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
         repeat = sum(1 << (weekdays.index(day) + 1) for day in set(data.get("weekdays", ())))
         entries: tuple[codec.DP, ...] = ()
@@ -90,16 +103,16 @@ def register_services(hass: HomeAssistant) -> None:
         )
 
     def integer(low: int, high: int):
-        return vol.All(vol.Coerce(int), vol.Range(min=low, max=high))
+        return vol.All(_whole_number, vol.Range(min=low, max=high))
 
     massage = {
-        vol.Optional("on", default=False): bool,
+        vol.Optional("on", default=False): cv.boolean,
         vol.Optional("intensity", default=0): integer(0, 5),
         vol.Optional("mode", default="wave"): vol.In(MODES),
         vol.Optional("minutes", default=0): integer(0, 60),
     }
     light = {
-        vol.Optional("on", default=False): bool,
+        vol.Optional("on", default=False): cv.boolean,
         vol.Optional("brightness", default=0): integer(0, 100),
         vol.Optional("red", default=0): integer(0, 255),
         vol.Optional("green", default=0): integer(0, 255),
@@ -118,10 +131,10 @@ def register_services(hass: HomeAssistant) -> None:
             vol.Required("hour"): integer(0, 23),
             vol.Required("minute"): integer(0, 59),
             vol.Optional("kind", default="custom"): vol.In(("custom", "diy")),
-            vol.Optional("position", default=False): bool,
+            vol.Optional("position", default=False): cv.boolean,
             vol.Optional("scene", default="flat"): vol.In(SCENES),
-            vol.Optional("massage", default=False): bool,
-            vol.Optional("sync_massage", default=False): bool,
+            vol.Optional("massage", default=False): cv.boolean,
+            vol.Optional("sync_massage", default=False): cv.boolean,
             vol.Optional("head", default=dict): vol.Schema(massage),
             vol.Optional("legs", default=dict): vol.Schema(massage),
             vol.Optional("light", default=dict): vol.Schema(light),
@@ -133,8 +146,12 @@ def register_services(hass: HomeAssistant) -> None:
         "ergobq_scene": {
             vol.Required("operation"): vol.In(("recall", "save", "restore")),
             vol.Required("scene"): vol.In(SCENES),
+            vol.Optional("confirmed", default=False): cv.boolean,
         },
-        "ergobq_unlink": {vol.Required("phase"): integer(2, 3)},
+        "ergobq_unlink": {
+            vol.Required("phase"): integer(2, 3),
+            vol.Required("confirmed"): cv.boolean,
+        },
     }
     for name, fields in schemas.items():
         hass.services.async_register(

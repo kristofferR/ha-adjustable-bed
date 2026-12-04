@@ -1,6 +1,6 @@
 # Alya Smart Furnishing
 
-**Status:** ❓ Needs testing (APK verified, hardware unverified)
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -43,7 +43,7 @@ A single app spans the [ORE codec](../../custom_components/adjustable_bed/codec/
 
 ### Write Mode
 
-The APK retains Android's characteristic default. HA selects the ATT mode from the actual characteristic properties; no inferred write mode or alternate characteristic is forced. Notifications require the exact notify role, not an indication-only characteristic. There is no proprietary authentication or connect-time query.
+The app retains Android's characteristic default. HA selects the ATT mode from the actual characteristic properties; no inferred write mode or alternate characteristic is forced. Notifications require the exact notify role, not an indication-only characteristic. There is no proprietary authentication or connect-time query.
 
 ## Commands
 
@@ -608,5 +608,5 @@ Hardware acceptance, actual GATT properties, side orientation, HPS semantics and
 
 ### Analysis provenance
 
-- `com.okin.bedding.alya` 1.0.2 (3), accepted APK Protocol Audit row090, artifact-set SHA-256 `3ef91fc03379e99da18903fcee8d2c4e445d3bca8c4d3ee46f5e1a227b2f2e65`.
-- Frozen command and parser examples are in `tests/fixtures/alya_vectors.json` and `tests/fixtures/alya_parsers.json`, exercised by `tests/test_alya.py`.
+- Based on Alya Smart Furnishing 1.0.2 (3), `com.okin.bedding.alya`.
+- Command and parser test fixtures are in `tests/fixtures/alya_vectors.json` and `tests/fixtures/alya_parsers.json`, exercised by `tests/test_alya.py`.

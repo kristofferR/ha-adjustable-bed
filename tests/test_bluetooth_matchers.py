@@ -181,11 +181,24 @@ def test_unrelated_names_do_not_reach_discovery(name: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "name", ["TEST-ESP32", "TESTER", "SLEEPACE", "SLEEP SOUND", "1520X", "1320 printer"]
+    "name",
+    [
+        "TEST-ESP32", "TESTER", "SLEEPACE", "SLEEP SOUND", "1520X", "1320 printer",
+        "Active Watch", "LW-LED-01",
+    ],
 )
 def test_too_broad_app_prefixes_do_not_start_discovery(name: str) -> None:
     """These apps stay selectable by hand; their prefixes alone never offer a bed."""
     assert DOMAIN not in _gate().match_domains(_info(name=name))
+
+
+def test_standard_ble_services_never_enter_manifest_or_hints() -> None:
+    """Standard SIG services like Device Information 0x180A never wake bed discovery."""
+    matchers = _manifest_matchers()
+    assert {"service_uuid": "0000180a-0000-1000-8000-00805f9b34fb"} not in matchers
+    assert {"manufacturer_id": 1643} not in matchers
+    with pytest.raises(ValueError, match="standard Bluetooth service"):
+        ServiceHint(uuid="0000180a-0000-1000-8000-00805f9b34fb", bed_types=frozenset({"intellibed"}))
 
 
 @pytest.mark.parametrize(
@@ -218,3 +231,45 @@ def test_nisco_and_mlily_supreme_models_are_discovered_as_advertised(model: str)
     info = _info(name=f"{model.upper()}0001")
     assert DOMAIN in _gate().match_domains(info)
     assert detect_bed_type_detailed(info).bed_type is not None
+
+
+@pytest.mark.parametrize(
+    "uuid",
+    [
+        "00001800-0000-1000-8000-00805f9b34fb",
+        "00001801-0000-1000-8000-00805f9b34fb",
+        "0000180a-0000-1000-8000-00805f9b34fb",
+        "0000180f-0000-1000-8000-00805f9b34fb",
+    ],
+)
+def test_standard_sig_services_rejected_in_service_hints(uuid: str) -> None:
+    """Standard SIG services (GAP, GATT, DIS, BAS) must never enter hints or manifest matchers."""
+    assert {"service_uuid": uuid} not in _manifest_matchers()
+    with pytest.raises(ValueError, match="standard Bluetooth service"):
+        ServiceHint(uuid=uuid, bed_types=frozenset({"keeson"}))
+
+
+def test_no_double_wildcard_local_name_matchers() -> None:
+    """Manifest local_name patterns must not contain redundant double wildcards."""
+    bad = [
+        matcher
+        for matcher in _manifest_matchers()
+        if isinstance(matcher.get("local_name"), str) and "**" in matcher["local_name"]
+    ]
+    assert not bad, f"Manifest contains double-wildcard local_name matchers: {bad}"
+
+
+@pytest.mark.parametrize("prefix", ["active", "lw-"])
+def test_too_broad_checked_before_case_expansion(prefix: str) -> None:
+    """Broad prefixes must stay suppressed even with Case.IGNORE_CASE expansion."""
+    hint = NameHint(patterns=(prefix,), case=Case.IGNORE_CASE, bed_types=frozenset({"keeson"}))
+    assert hint.matchers() == ()
+
+
+def test_explicit_app_hints_reference_supported_bed_types() -> None:
+    """Every entry in _EXPLICIT_APP_HINTS must correspond to a supported bed type."""
+    from custom_components.adjustable_bed.config_flow import _EXPLICIT_APP_HINTS
+
+    supported = set(const.SUPPORTED_BED_TYPES)
+    unknown = sorted(set(_EXPLICIT_APP_HINTS) - supported)
+    assert not unknown, f"_EXPLICIT_APP_HINTS contains unknown bed types: {unknown}"

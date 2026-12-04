@@ -295,7 +295,8 @@ async def test_native_specs_and_gatt_admission(bed):
     with pytest.raises(ValueError):
         await c.preset_memory(3)
     for spec in c.controller_button_specs:
-        assert spec.card.section.value in ("lighting", "massage", "presets", "utility")
+        expected = ("hidden",) if spec.diagnostic else ("lighting", "massage", "presets", "utility")
+        assert spec.card.section.value in expected
     bed.client.services = FakeServices(
         {
             "services": {app.SERVICE: [app.WRITE, app.NOTIFY]},

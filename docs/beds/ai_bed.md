@@ -1,6 +1,6 @@
 # AI Bed and MPE Smart Bedding
 
-**Status:** Hardware unverified. AI Bed and MPE Smart Bedding support the bed routes listed below.
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 

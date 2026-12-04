@@ -15,9 +15,9 @@ Branch = Literal["box15", "box1220", "box24"]
 REFRESH_MS: Final = 200
 STOP_COUNT: Final = 2
 BRANCH_CHOICES: Final = {
-    "box15": "BOX15 (other nonempty Bluetooth names)",
-    "box1220": "BOX1220 (BLE prefix, case sensitive)",
-    "box24": "BOX24 (Smartbed prefix, case sensitive)",
+    "box15": "BOX15 (other Bluetooth names)",
+    "box1220": "BOX1220 (name starts with BLE)",
+    "box24": "BOX24 (name starts with Smartbed)",
 }
 LAYOUT_CHOICES: Final = {"prime": "Prime", "lombar": "Lombar", "infinity": "Infinity"}
 

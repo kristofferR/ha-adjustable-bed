@@ -28,9 +28,6 @@
       "service_uuid": "00001527-9f03-0de5-96c5-b8f4f3081186"
     },
     {
-      "service_uuid": "0000180a-0000-1000-8000-00805f9b34fb"
-    },
-    {
       "service_uuid": "0000a00a-0000-1000-8000-00805f9b34fb",
       "connectable": true
     },
@@ -151,9 +148,6 @@
       "manufacturer_data_start": [
         192
       ]
-    },
-    {
-      "manufacturer_id": 1643
     },
     {
       "manufacturer_id": 2349,
@@ -460,9 +454,6 @@
     },
     {
       "local_name": "AZRN*"
-    },
-    {
-      "local_name": "Active*"
     },
     {
       "local_name": "B0RM*"
@@ -2640,9 +2631,6 @@
     },
     {
       "local_name": "LVRN*"
-    },
-    {
-      "local_name": "LW-*"
     },
     {
       "local_name": "LWRM*"

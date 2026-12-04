@@ -2,6 +2,16 @@
 
 Describe the problem and the change.
 
+## Checklist
+
+CI checks docs, translations, packaging, discovery and card placement. Confirm
+the rest:
+
+- [ ] Released bed types, entity keys and settings keep their names or get a migration.
+- [ ] No released entity is removed; a type change has a `Retype` row.
+- [ ] Destructive actions and buttons ask for confirmation first.
+- [ ] PINs, typed names and health samples stay out of diagnostics and logs.
+
 ## AI models used
 
 <!-- Required for contributors other than the repository owner. Write None if

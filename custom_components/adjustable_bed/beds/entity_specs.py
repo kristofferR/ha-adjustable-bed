@@ -12,7 +12,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory, UnitOfLength
 
-from ..card import CARD_HIDDEN, CARD_UTILITY, CardPlacement
+from ..card import CARD_HIDDEN, CARD_UTILITY, CardPlacement, CardSection
 from ..controller_state import AnyStateKey, StateKey
 from ..state_keys import DESK_HEIGHT
 
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from .base import BedController
 
 MotorCommandCallable = Callable[["BedController"], Coroutine[Any, Any, None]]
+_DEFAULT_BUTTON_CARD: Final = CardPlacement(CardSection.UTILITY)
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,7 +62,18 @@ class ControllerButtonSpec:
     entity_registry_enabled_default: bool = field(default=True, kw_only=True)
     # Fills a translated name template, e.g. ``{action}``, with an app label.
     translation_placeholders: Mapping[str, str] | None = field(default=None, kw_only=True)
-    card: CardPlacement = field(default=CARD_UTILITY, kw_only=True)
+    card: CardPlacement = field(default=_DEFAULT_BUTTON_CARD, kw_only=True)
+
+    def __post_init__(self) -> None:
+        if self.card is _DEFAULT_BUTTON_CARD:
+            if self.diagnostic and self.translation_key not in (
+                None,
+                "catalog_action",
+                "remote_action",
+            ):
+                object.__setattr__(self, "card", CARD_HIDDEN)
+            else:
+                object.__setattr__(self, "card", CARD_UTILITY)
 
 
 @dataclass(frozen=True, slots=True)

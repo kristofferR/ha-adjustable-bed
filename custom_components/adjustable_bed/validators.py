@@ -24,7 +24,6 @@ from .const import (
     ALYA_LAYOUTS,
     AUTOMATIC_LABEL,
     BED_TYPE_ADJUSTABLE_BED,
-    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
@@ -74,6 +73,7 @@ from .const import (
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_PURELY_SLEEP,
+    BED_TYPE_QMS_TRIMIX,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_REMACRO,
     BED_TYPE_RESTONIC,
@@ -132,7 +132,6 @@ from .const import (
     VARIANT_REQUIRED_BED_TYPES,
     ZSERIES_VARIANTS,
 )
-from .profiles.adjustable_bed_a136 import MODEL_CHOICES as A136_VARIANTS
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_VARIANTS
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.askona import MODEL_CHOICES as ASKONA_MODELS
@@ -180,6 +179,7 @@ from .profiles.okin_nframe import HASTENS_LAYOUTS
 from .profiles.okin_remote_bts import LAYOUT_CHOICES as OKIN_SMART_REMOTE_LAYOUTS
 from .profiles.personal_comfort import ROUTES as PERSONAL_COMFORT_ROUTES
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
+from .profiles.qms_trimix import MODEL_CHOICES as QMS_TRIMIX_VARIANTS
 from .profiles.relax_motion import ROUTES as RELAX_MOTION_ROUTES
 from .profiles.restonic import BRANCH_CHOICES as RESTONIC_BRANCHES
 from .profiles.richmat import BEDTECH_VARIANTS, GARVEE_LABEL, GARVEE_VARIANT
@@ -296,7 +296,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_STAREEP: STAREEP_VARIANTS,
     "symphony": {"auto": AUTOMATIC_LABEL, **SYMPHONY_SELECTORS},
     BED_TYPE_GLIDEAWAY_MOTION: GLIDEAWAY_MOTION_MODELS,
-    BED_TYPE_ADJUSTABLE_BED_A136: A136_VARIANTS,
+    BED_TYPE_QMS_TRIMIX: QMS_TRIMIX_VARIANTS,
     BED_TYPE_BEDSENSE: BEDSENSE_VARIANTS,
     BED_TYPE_CASPER_BASE: CASPER_BASE_VARIANTS,
     "hush_base": HUSH_BASE_VARIANTS,
@@ -325,7 +325,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "smartbed": SMARTBED_VARIANTS,
     BED_TYPE_OKIN_CST: OKIN_CST_VARIANTS,
     BED_TYPE_KEESON: KEESON_VARIANTS,
-    "ar_connect": {"auto": "Adjustable bed", "native": "Adjustable bed", "headboard": "Headboard"},
+    "ar_connect": {"auto": AUTOMATIC_LABEL, "native": "Adjustable bed", "headboard": "Headboard"},
     BED_TYPE_LINAK: LINAK_VARIANTS,
     BED_TYPE_REMACRO: REMACRO_VARIANTS,
     BED_TYPE_RICHMAT: RICHMAT_VARIANTS,

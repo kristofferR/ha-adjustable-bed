@@ -12,6 +12,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_LIGHTING
 from ...codec import richmat
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import CONF_RICHMAT_CLASSIC_THIRD_SERVICE
@@ -551,6 +552,7 @@ class MlilyClassicController(BedController):
             "s",
             assumed_state=True,
             entity_registry_enabled_default=False,
+            card=CARD_LIGHTING,
         ),)
 
     async def _set_led_timeout(self, value: float) -> None:

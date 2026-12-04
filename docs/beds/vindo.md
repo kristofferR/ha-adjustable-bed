@@ -1,6 +1,6 @@
 # Vindö
 
-**Status:** ❓ Needs testing (Vindö 1.0.18 verified offline)
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -63,7 +63,7 @@ the generic Linak receiver suggestion. You can also select Vindö manually.
 When setup reaches a receiver, it checks the required GATT roles and rejects an
 observed mismatch. Setup can continue while the receiver is offline.
 
-To identify a connected bed, enable and press the **Identify Vindö bed**
+To identify a connected bed, enable and press the **Identify bed**
 diagnostic button. Home Assistant blinks that bed's light twice and sends OFF
 before releasing the command.
 
@@ -173,5 +173,4 @@ ownership. Lighting and massage states have no hardware readback.
 
 ### Analysis provenance
 
-- APK Protocol Audit A63, `se.carpediem.vindo` 1.0.18 (108), delivery-set
-  SHA-256 `df66cd910ca7ccb7530e08791c41d58a919aa90201e675624526741e68e91edd`.
+- Based on Vindö 1.0.18 (108), `se.carpediem.vindo`.

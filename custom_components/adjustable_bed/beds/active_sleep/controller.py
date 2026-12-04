@@ -14,7 +14,7 @@ from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.const import EntityCategory
 
-from ...card import CARD_HIDDEN, CARD_UTILITY
+from ...card import CARD_CLIMATE, CARD_HIDDEN, CARD_UTILITY
 from ...codec import active_sleep as codec
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid, keyed
@@ -423,7 +423,7 @@ class ActiveSleepController(ProfileExecution, BedController):
                             "active_sleep_motor_lock",
                             partial(self._set_lock, axis=axis),
                             LOCK_KEYS[axis],
-                            translation_placeholders={"motor": axis},
+                            translation_placeholders={"motor": axis.capitalize()},
                         )
                     )
         if self._spec and self._spec.mattress:
@@ -434,6 +434,7 @@ class ActiveSleepController(ProfileExecution, BedController):
                         "active_sleep_ventilation",
                         partial(self._set_mattress_flag, flag="ventilation"),
                         VENTILATION,
+                        card=CARD_CLIMATE,
                     ),
                     ControllerSwitchSpec(
                         "active_sleep_fukatto",
@@ -474,7 +475,7 @@ class ActiveSleepController(ProfileExecution, BedController):
                 native_unit_of_measurement=unit,
                 entity_registry_enabled_default=user,
                 entity_category=None if user else EntityCategory.DIAGNOSTIC,
-                card=CARD_UTILITY if user else CARD_HIDDEN,
+                card=CARD_CLIMATE if key == REMAINING else CARD_UTILITY if user else CARD_HIDDEN,
             )
             for key, icon, unit, user in (
                 (MODEL, "mdi:bed", None, False),

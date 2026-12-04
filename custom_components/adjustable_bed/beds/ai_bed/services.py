@@ -5,9 +5,11 @@ from __future__ import annotations
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
 
+from ...alarm import WEEKDAYS as MONDAY_FIRST_WEEKDAYS
 from ...const import DOMAIN
-from ...errors import rejected
+from ...errors import invalid, rejected
 from ...import_executor import async_import_modules
 from ...services import (
     DEVICE_IDS,
@@ -19,18 +21,34 @@ from ...services import (
     _family_command,
     _release_preflighted,
     _validation_controller,
+    _whole_number,
 )
 from ..base import require_controller
 from .requests import Request
 
 
+def _weekday_monday_zero(value: object) -> int:
+    if isinstance(value, str) and value.lower() in MONDAY_FIRST_WEEKDAYS:
+        return MONDAY_FIRST_WEEKDAYS.index(value.lower())
+    number = _whole_number(value)
+    if not 0 <= number <= 6:
+        raise vol.Invalid("weekday must be 0..6 or a weekday name")
+    return number
+
+
 async def handle_request(call: ServiceCall) -> None:
+    if call.data["action"] == "privacy_pin" and call.data.get("confirmed") is not True:
+        raise invalid("confirmation_required", action="change the AI Bed privacy PIN")
     targets = _call_targets(call)
     admissions = [_capture_command_admission(parent, side) for parent, side in targets]
     await async_import_modules(call.hass, "beds.ai_bed.controller")
     from .controller import AiBedController
 
-    fields = {key: value for key, value in call.data.items() if key not in (CONF_DEVICE_ID, "side")}
+    fields = {
+        key: value
+        for key, value in call.data.items()
+        if key not in (CONF_DEVICE_ID, "side", "confirmed")
+    }
     fields["weekdays"] = tuple(fields.get("weekdays", ()))
     request = Request(**fields)
     preflighted = []
@@ -74,21 +92,20 @@ def register_services(hass: HomeAssistant) -> None:
                         "settings_query",
                     )
                 ),
-                vol.Optional("enabled", default=True): bool,
-                vol.Optional("hour", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=23)),
+                vol.Optional("enabled", default=True): cv.boolean,
+                vol.Optional("hour", default=0): vol.All(_whole_number, vol.Range(min=0, max=23)),
                 vol.Optional("minute", default=0): vol.All(
-                    vol.Coerce(int), vol.Range(min=0, max=59)
+                    _whole_number, vol.Range(min=0, max=59)
                 ),
-                vol.Optional("weekdays", default=[]): [
-                    vol.All(vol.Coerce(int), vol.Range(min=0, max=6))
-                ],
-                vol.Optional("mode", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=2)),
-                vol.Optional("head", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=15)),
-                vol.Optional("foot", default=1): vol.All(vol.Coerce(int), vol.Range(min=1, max=15)),
+                vol.Optional("weekdays", default=[]): [_weekday_monday_zero],
+                vol.Optional("mode", default=0): vol.All(_whole_number, vol.Range(min=0, max=2)),
+                vol.Optional("head", default=1): vol.All(_whole_number, vol.Range(min=1, max=15)),
+                vol.Optional("foot", default=1): vol.All(_whole_number, vol.Range(min=1, max=15)),
                 vol.Optional("seconds", default=5): vol.All(
-                    vol.Coerce(int), vol.In((3, 5, 10, 15, 30))
+                    _whole_number, vol.In((3, 5, 10, 15, 30))
                 ),
                 vol.Optional("pin", default=""): str,
+                vol.Optional("confirmed", default=False): cv.boolean,
                 **SIDE_FIELD,
             }
         ),

@@ -836,7 +836,7 @@ address; independent paired beds retain HA's normal physical-side routing.
 
 #### Evidence
 
-Row A12's accepted Bedgear 2.0.1 frames match the shared HHC codec byte for byte,
+Bedgear 2.0.1 frames match the shared HHC codec byte for byte,
 including six-plus-four-digit alarm fields. All selected layouts have their own
 Bedgear profile rules. The app does not confirm physical movement,
 STOP completion or firmware compatibility. External owners can

@@ -37,6 +37,7 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
+    ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorControlSpec,
     PositionNumberSpec,
@@ -479,9 +480,16 @@ class AmadaController(Okin64BitController):
                 translation_key="catalog_save", translation_placeholders={"preset": key.replace("_", " ")},
                 card=CARD_PRESET_SAVE, requires_confirmation=True,
             ) for key in SAVES if key != "memory_1"),
-            ControllerButtonSpec("amada_reset", "Reset saved positions",
+            ControllerButtonSpec(
+                "amada_reset",
+                "Reset saved positions",
                 lambda c: require_controller(c, AmadaController).reset_memory(),
-                translation_key="amada_reset", requires_confirmation=True, card=CARD_UTILITY),
+                translation_key="amada_reset",
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                entity_registry_enabled_default=False,
+                card=CARD_UTILITY,
+            ),
             *(ControllerButtonSpec("amada_" + key, key.replace("_", " "),
                 lambda c, key=key: require_controller(c, AmadaController).utility(key),
                 translation_key="amada_" + key, card=CARD_MASSAGE,
@@ -495,11 +503,24 @@ class AmadaController(Okin64BitController):
         )
 
     @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return (
+            ControllerStateBinarySensorSpec(
+                str(s.MASSAGE_ON), str(s.MASSAGE_ON), s.MASSAGE_ON, "mdi:vibrate"
+            ),
+            ControllerStateBinarySensorSpec(
+                str(s.LIGHT), str(s.LIGHT), s.LIGHT, "mdi:lightbulb"
+            ),
+            ControllerStateBinarySensorSpec(
+                str(s.ALARM_ENABLED), str(s.ALARM_ENABLED), s.ALARM_ENABLED, "mdi:alarm"
+            ),
+        )
+
+    @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         return tuple(ControllerStateSensorSpec(str(key), str(key), key, "mdi:bed") for key in (
             s.MASSAGE_TIME, s.MASSAGE_HEAD, s.MASSAGE_FOOT, s.MASSAGE_MODE,
-            s.MASSAGE_ON, s.LIGHT, s.ALARM_TIME, s.ALARM_ENABLED,
-            s.ALARM_REPEAT, s.ALARM_KIND,
+            s.ALARM_TIME, s.ALARM_REPEAT, s.ALARM_KIND,
         ))
 
 

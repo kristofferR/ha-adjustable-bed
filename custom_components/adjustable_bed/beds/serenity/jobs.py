@@ -15,7 +15,7 @@ from bleak import BleakClient
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
-from ...card import CARD_MASSAGE, CARD_UTILITY
+from ...card import CARD_HIDDEN, CARD_MASSAGE, CARD_UTILITY
 from ...codec import okin_nframe as codec
 from ...controller_state import StateKey
 from ...profiles.okin_nframe import JOBS_ACTIONS, JOBS_PROFILES, JOBS_SAVE_CODES
@@ -281,8 +281,11 @@ class JobsController(SessionBeddingAppController):
                     action.replace("_", " "),
                     _callback(action),
                     translation_key=f"jobs_{action}",
+                    diagnostic=action.startswith("query_"),
                     card=CARD_MASSAGE
                     if action.startswith(("massage", "wave", "smb"))
+                    else CARD_HIDDEN
+                    if action.startswith("query_")
                     else CARD_UTILITY,
                 )
                 for action in actions

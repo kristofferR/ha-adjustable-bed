@@ -224,12 +224,24 @@ async def test_unlink_native_number_selector_accepts_its_integral_float(hass):
         "custom_components.adjustable_bed.services._resolve_sided_targets",
         return_value=([(child, SIDE_BOTH)], []),
     ):
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(
+                DOMAIN,
+                "ergobq_unlink",
+                {
+                    "device_id": ["bed"],
+                    "phase": 2.0,
+                    "confirmed": False,
+                },
+                blocking=True,
+            )
         await hass.services.async_call(
             DOMAIN,
             "ergobq_unlink",
             {
                 "device_id": ["bed"],
                 "phase": 2.0,
+                "confirmed": True,
             },
             blocking=True,
         )

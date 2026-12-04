@@ -262,7 +262,7 @@ async def test_panel_timings_and_qualified_settings(hass, verified_app):
             (Path(__file__).parents[1] / "custom_components/adjustable_bed/translations/en.json").read_text()
         )
         assert translations["entity"]["number"][timeout.translation_key]["name"] == (
-            "Light timeout" if verified_app is app.EASY_REST else "Light timeout (0 keeps on)"
+            "Light timeout" if verified_app is app.EASY_REST else "Under-bed light timeout"
         )
         await timeout.set_fn(controller, 0)
         await timeout.set_fn(controller, 300)
@@ -379,7 +379,7 @@ async def test_new_setup_requires_explicit_product_and_successful_verification(h
         assert result["type"] is FlowResultType.FORM
         assert form["step_id"] == retry_step(verified_app)
         capabilities = form["description_placeholders"]["capabilities"]
-        assert ("FEE9" if live == "wrong_gatt" else verified_app.receiver_name) in capabilities
+        assert ("command channel" if live == "wrong_gatt" else verified_app.receiver_name) in capabilities
     if live in ("stale_name", *UNPROVEN_NAMES):
         connect.assert_not_awaited()
     else:

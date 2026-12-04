@@ -303,7 +303,7 @@ async def test_setup_verifies_exact_uart_without_blocking_offline_setup(
     )
     if incompatible:
         assert (
-            "lacks the write and status channels"
+            "lacks the command and status channels"
             in verify["description_placeholders"]["capabilities"]
         )
         assert result["step_id"] == "profile_questions"

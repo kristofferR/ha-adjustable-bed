@@ -18,7 +18,6 @@ from .beds.reverie.pairlink_protocol import (
 from .const import (
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_SLEEP_NUMBER,
-    CONF_A136_RECEIVER,
     CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
     CONF_AEROFLEX_CONFIRMED_ADDRESS,
     CONF_BLE_DEVICE_NAME,
@@ -34,6 +33,7 @@ from .const import (
     CONF_OKIN_REMOTE_BTS_RECEIVER,
     CONF_PAIRLINK_PASSWORD_HEX,
     CONF_PAIRLINK_PASSWORD_TEXT,
+    CONF_QMS_TRIMIX_RECEIVER,
     CONF_RIZE_AVIADA_RECEIVER,
     CONF_STAREEP_RECEIVER,
     CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
@@ -67,7 +67,7 @@ _CREDENTIAL_KEYS = {
 }
 # User text and device identifiers that should stay out of shared reports.
 _USER_TEXT_KEYS = {
-    CONF_A136_RECEIVER,
+    CONF_QMS_TRIMIX_RECEIVER,
     CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
     CONF_CHEERS_SMART_BUTLER_RECEIVER,
     CONF_OKIN_GATEWAY_RECEIVER,
@@ -111,6 +111,7 @@ _HEALTH_KEY = re.compile(
     r"_(?:heart|heartbeat|breath|breathing|respiration|respiratory|apnea|hrv|occupancy"
     r"|occupied|presence|inbed|onbed|outbed|awake|awakening|snoring|in_bed|on_bed|out_bed"
     r"|bed_exit|leave_bed|body_move|body_movement|body_revolve|snore_duration"
+    r"|movement_samples|motion_window"
     r"|sleep_(?:report|data|stage|score|history|status|quality)|report_cache)_"
 )
 

@@ -1,4 +1,4 @@
-"""Alya's GATT roles, clock/alarm fields and bounded report parsing (row090)."""
+"""Alya's GATT roles, clock/alarm fields and bounded report parsing."""
 
 from __future__ import annotations
 

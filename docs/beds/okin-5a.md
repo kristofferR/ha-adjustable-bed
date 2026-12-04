@@ -514,9 +514,7 @@ See [Responses](#responses).
 #### Evidence
 
 The profile sends the frames the pre-v5 controller sent, from the `com.okin.sealy` v1.1.1 analysis in
-[#310](https://github.com/kristofferR/ha-adjustable-bed/issues/310). Complete
-protocol definition at
-`disassembly/output/com.okin.sealy/extracted/assets/flutter_assets/assets/protocol/35_22_01.json`.
+[#310](https://github.com/kristofferR/ha-adjustable-bed/issues/310).
 
 ### Sealy Posturematic app
 
@@ -1249,7 +1247,7 @@ mode and tandem operation still need hardware testing.
 
 **App** Power Bob Ultra 1.1 (5), `com.customatic.milea`
 
-**Status:** Derived from the Android app. Hardware validation is pending.
+**Status:** Not yet tested (derived from the Android app)
 
 #### Setup
 
@@ -1425,9 +1423,10 @@ using an explicit Stop.
 
 #### Home Assistant
 
-Use the Head, Foot and Legs covers or the `adjustable_bed.move_motor` action for
-movement. Use `adjustable_bed.stop_all` for an explicit lift stop and the
-confirmed buttons to save named presets or reset lift presets.
+Use the Head, Foot and Legs covers or the `adjustable_bed.timed_move` and
+`adjustable_bed.hold_control` actions for movement. Use `adjustable_bed.stop_all`
+for an explicit lift stop and the confirmed buttons to save named presets or
+reset lift presets.
 
 #### Evidence
 

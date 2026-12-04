@@ -4,11 +4,6 @@ from dataclasses import dataclass, field
 from enum import IntFlag
 from typing import Final, overload
 
-from .profiles import langjue as langjue_profile
-from .profiles import sealy_smart_life as sealy_smart_life_profile
-from .profiles import secret_motionbed as secret_motionbed_profile
-from .profiles import zinus as zinus_profile
-
 # How every automatic choice reads in setup and Configure.
 AUTOMATIC_LABEL: Final = "Automatic (recommended)"
 DOMAIN: Final = "adjustable_bed"
@@ -701,8 +696,8 @@ CONF_SHERWOOD_CONFIRMED_ADDRESS: Final = "sherwood_confirmed_address"
 BED_TYPE_DYNASTY_BASE_A: Final = "dynasty_base_a"
 BED_TYPE_SOMOS: Final = "somos"
 BED_TYPE_COMFORTBASE: Final = "comfortbase"
-BED_TYPE_COMFORTBASE_A118: Final = "comfortbase_a118"
-CONF_COMFORTBASE_A118_RECEIVER: Final = "comfortbase_a118_receiver"
+BED_TYPE_COMFORTBASE_ORE: Final = "comfortbase_ore"
+CONF_COMFORTBASE_ORE_RECEIVER: Final = "comfortbase_ore_receiver"
 BED_TYPE_LEVA: Final = "leva"
 BED_TYPE_HASTENS: Final = "hastens"
 BED_TYPE_DAUPHIN: Final = "dauphin"
@@ -745,8 +740,8 @@ BED_TYPE_HARLEQUIN: Final = "harlequin"
 BED_TYPE_STAREEP: Final = "stareep"
 CONF_STAREEP_RECEIVER: Final = "stareep_receiver"
 BED_TYPE_VISPRING: Final = "vispring"
-BED_TYPE_ADJUSTABLE_BED_A136: Final = "adjustable_bed_a136"
-CONF_A136_RECEIVER: Final = "a136_receiver"
+BED_TYPE_QMS_TRIMIX: Final = "qms_trimix"
+CONF_QMS_TRIMIX_RECEIVER: Final = "qms_trimix_receiver"
 BED_TYPE_FROLI_REMOTE: Final = "froli_remote"
 BED_TYPE_ROEWA_LEGACY: Final = "roewa_legacy"
 OKIN_LEGACY_REMOTE_BED_TYPES: Final = (BED_TYPE_FROLI_REMOTE, BED_TYPE_ROEWA_LEGACY)
@@ -758,7 +753,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_ZINUS,
         BED_TYPE_RICHMAT_THOMAS,
         "intellibed",
-        BED_TYPE_ADJUSTABLE_BED_A136,
+        BED_TYPE_QMS_TRIMIX,
         BED_TYPE_HASTENS,
         BED_TYPE_DAUPHIN,
         BED_TYPE_DEWERT_SMART_REMOTE,
@@ -1124,7 +1119,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
     BED_TYPE_GLIDEAWAY_MOTION,
-    BED_TYPE_ADJUSTABLE_BED_A136,
+    BED_TYPE_QMS_TRIMIX,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BF,
     BED_TYPE_JALON_BED,
@@ -1262,7 +1257,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_SOMOS,
     BED_TYPE_COMFORTBASE,
-    BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_ESHINE,
     BED_TYPE_MOTIONFLEX,
     BED_TYPE_ALYA,
@@ -1423,7 +1418,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_RICHMAT_CLASSIC_APPS,
         BED_TYPE_ERGOMOTION_4,
         *KEESON_LAYOUT_APP_BED_TYPES,
-        BED_TYPE_ADJUSTABLE_BED_A136,
+        BED_TYPE_QMS_TRIMIX,
         BED_TYPE_BEDSENSE,
         BED_TYPE_FURNIMOVE,
         BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -3464,7 +3459,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_COMFORTBASE: (10, 100),
     BED_TYPE_AGINGPLACE: (5, 200),
     BED_TYPE_ERGO_WELLNESS: (5, 200),  # App refresh cadence, bounded HA tap.
-    BED_TYPE_COMFORTBASE_A118: (1, 100),
+    BED_TYPE_COMFORTBASE_ORE: (1, 100),
     BED_TYPE_TITAN_ENSO: (1, 100),
     BED_TYPE_SOFLIER: (1, 100),  # One frame on tap, 100 ms between held refreshes.
     BED_TYPE_GARDAFLEX: (1, 100),
@@ -3494,11 +3489,11 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_AMADA: (10, 100),
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
-    BED_TYPE_SECRET_MOTIONBED: (2, secret_motionbed_profile.REFRESH_MS),
-    BED_TYPE_ZINUS: (1, zinus_profile.REFRESH_MS),
-    BED_TYPE_SEALY_SMART_LIFE: (2, sealy_smart_life_profile.REFRESH_MS),
+    BED_TYPE_SECRET_MOTIONBED: (2, 300),
+    BED_TYPE_ZINUS: (1, 150),
+    BED_TYPE_SEALY_SMART_LIFE: (2, 400),
     BED_TYPE_VISPRING: (2, 90),
-    BED_TYPE_LANGJUE: (2, langjue_profile.MOTOR_REFRESH_MS),  # HA tap at the app's refresh rate.
+    BED_TYPE_LANGJUE: (2, 500),  # HA tap at the app's refresh rate.
     BED_TYPE_GHOSTBED: (5, 200),
     BED_TYPE_FLEXISPOT: (5, 200),
     BED_TYPE_MYSIDE: (10, 100),  # Finite HA tap; My Side refreshes directions every 100 ms.

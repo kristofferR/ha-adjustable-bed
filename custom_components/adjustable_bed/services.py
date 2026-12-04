@@ -76,7 +76,7 @@ from .command_target import (
 )
 from .const import (
     BED_TYPE_ASKONA,
-    BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_EASY_REST,
     BED_TYPE_ERGOMOTION,
@@ -2909,12 +2909,12 @@ async def handle_set_alarm(call: ServiceCall) -> None:
     ) > 1:
         # Minamoto checks the sibling slot and receiver on the link that writes.
         raise invalid("single_command_target_required")
-    # A118 uses intensity alone. Even an explicit false would conflict with an
+    # ComfortBase ORE uses intensity alone. Even an explicit false would conflict with an
     # intensity supplied to this call. Reject it before preparing any target.
     if ATTR_MASSAGE in call.data:
         for group in selection.children:
             for child in group:
-                if child.bed_type == BED_TYPE_COMFORTBASE_A118:
+                if child.bed_type == BED_TYPE_COMFORTBASE_ORE:
                     raise invalid("alarm_option_not_supported", device_name=child.name, option=ATTR_MASSAGE)
     # Each physical side's scheduling and any options that need a live read.
     plans: dict[int, AlarmCapability] = {}
@@ -3872,7 +3872,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         DOMAIN, "name_memory", handle_name_memory,
         schema=vol.Schema({
             vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
-            vol.Required(ATTR_PRESET): vol.All(vol.Coerce(int), vol.Range(min=1, max=255)),
+            vol.Required(ATTR_PRESET): vol.All(_whole_number, vol.Range(min=1, max=255)),
             vol.Required(ATTR_NAME): cv.string,
             **SIDE_FIELD,
         }),
@@ -3881,7 +3881,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         DOMAIN, "forget_memory", handle_name_memory,
         schema=vol.Schema({
             vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
-            vol.Required(ATTR_PRESET): vol.All(vol.Coerce(int), vol.Range(min=1, max=255)),
+            vol.Required(ATTR_PRESET): vol.All(_whole_number, vol.Range(min=1, max=255)),
             **SIDE_FIELD,
         }),
     )
@@ -3947,7 +3947,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         handle_generate_support_bundle,
         schema=vol.Schema(
             {
-                vol.Exclusive(CONF_DEVICE_ID, "target"): cv.ensure_list,
+                vol.Exclusive(CONF_DEVICE_ID, "target"): vol.All(cv.ensure_list, vol.Length(min=1)),
                 vol.Exclusive(ATTR_TARGET_ADDRESS, "target"): cv.string,
                 vol.Optional(ATTR_CAPTURE_DURATION, default=DEFAULT_CAPTURE_DURATION): vol.All(
                     vol.Coerce(int),

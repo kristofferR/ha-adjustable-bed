@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Protocol
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.util.json import JsonObjectType
 
 from ...codec import taly as wire
@@ -216,7 +217,7 @@ def register_services(hass: HomeAssistant) -> None:
     enable_fields = {
         vol.Optional("hour"): hour,
         vol.Optional("minute"): minute,
-        vol.Optional("enabled"): bool,
+        vol.Optional("enabled"): cv.boolean,
     }
     register(
         "taly_bed_comfort",
@@ -242,8 +243,8 @@ def register_services(hass: HomeAssistant) -> None:
             ),
             vol.Optional("light_level"): _number(0, 10),
             vol.Optional("timer"): _number(0, 3),
-            vol.Optional("enabled"): bool,
-            vol.Optional("confirmed"): bool,
+            vol.Optional("enabled"): cv.boolean,
+            vol.Optional("confirmed"): cv.boolean,
         },
     )
     action_step = vol.Schema(
@@ -333,7 +334,7 @@ def register_services(hass: HomeAssistant) -> None:
             ),
             vol.Optional("gear"): _number(10, 45),
             vol.Optional("duration"): duration,
-            vol.Optional("subordinate"): bool,
+            vol.Optional("subordinate"): cv.boolean,
             vol.Optional("cold_gear"): _number(10, 22),
             vol.Optional("hot_gear"): _number(28, 45),
             vol.Optional("cold_slave"): _number(0, 3),

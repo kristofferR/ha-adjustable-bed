@@ -7,6 +7,7 @@ from collections import Counter
 
 import pytest
 
+from tests.card_placements import runtime_variants
 from tests.entity_surface import devices as build
 from tests.entity_translation_reachability import (
     entity_strings,
@@ -41,4 +42,6 @@ def test_a_button_that_asks_first_offers_no_held_gesture(devices) -> None:
 
 async def test_every_key_an_entity_can_be_given_is_translated() -> None:
     """A missing key names the entity after its device alone, such as "Bed Left" (#711)."""
-    assert missing_translations(entity_strings(), await factory_controllers()) == {}
+    assert (
+        missing_translations(entity_strings(), runtime_variants(await factory_controllers())) == {}
+    )

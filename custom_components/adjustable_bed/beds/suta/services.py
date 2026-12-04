@@ -5,6 +5,7 @@ from __future__ import annotations
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
 
 from ...const import DOMAIN
 from ...errors import invalid, rejected
@@ -15,6 +16,8 @@ _LOGICAL_SIDES = {"left": 1, "right": 2}
 
 
 async def handle_request(call: ServiceCall) -> None:
+    if call.data["action"] == "reset_on" and call.data.get("confirmed") is not True:
+        raise invalid("confirmation_required", action="reset the SUTA bed")
     from ...services import (
         _call_targets,
         _capture_command_admission,
@@ -76,6 +79,7 @@ def register_services(hass: HomeAssistant) -> None:
             vol.Optional("suffix", default=""): str,
             vol.Optional("logical_side"): vol.In(tuple(_LOGICAL_SIDES)),
             vol.Optional("value"): vol.Coerce(int),
+            vol.Optional("confirmed", default=False): cv.boolean,
             **SIDE_FIELD,
         }),
     )

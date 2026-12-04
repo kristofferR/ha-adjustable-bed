@@ -4,11 +4,11 @@ The original preset subsets remain useful reference data. The complete profiles
 below distinguish the current picker from other products restored by the app.
 """
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal
 
+from .. import catalog_json
 from ..codec.richmat import TransportKey
 from ..execution import ExecutionCapabilities
 from .dreamsense import Action, DreamSenseProfile
@@ -149,11 +149,34 @@ class FlexxProfile(DreamSenseProfile):
 
 def _profiles() -> dict[str, FlexxProfile]:
     profiles = {}
-    for row in json.loads(Path(__file__).with_suffix(".json").read_text()):
-        controls = tuple(FlexxAction(*action) for action in row.pop("controls"))
-        row["omitted"] = tuple(row["omitted"])
-        profiles[row["product"]] = FlexxProfile(
-            **row,
+    for row_node in catalog_json.load(Path(__file__).parent, "flexx_motion").items():
+        row = row_node.entries()
+        controls = tuple(
+            FlexxAction(
+                action=cells[0].text(),
+                code=cells[1].integer(),
+                save=None if cells[2].value is None else cells[2].integer(),
+                held=cells[3].flag(),
+                release=cells[4].flag(),
+                save_delay_ms=cells[5].integer(),
+            )
+            for cells in (item.row(6) for item in row["controls"].items())
+        )
+        product = row["product"].text()
+        profiles[product] = FlexxProfile(
+            label=row["label"].text(),
+            product=product,
+            remote=row["remote"].text(),
+            normal=row["normal"].flag(),
+            alarm={k: v.integer() for k, v in row["alarm"].entries().items()},
+            clock=row["clock"].flag(),
+            repeat=row["repeat"].flag(),
+            light=row["light"].flag(),
+            vibration=row["vibration"].flag(),
+            side=row["side"].flag(),
+            split=row["split"].flag(),
+            box_query=row["box_query"].flag(),
+            omitted=tuple(item.text() for item in row["omitted"].items()),
             controls=controls,
             execution=ExecutionCapabilities(
                 hold="stream", hold_controls=frozenset(a.action for a in controls if a.held)

@@ -644,11 +644,11 @@ async def test_roomi_s655_requires_a_successful_setup_probe(hass, monkeypatch, e
         create.assert_not_awaited()
         return
     assert form["step_id"] == "retry_roomi_receiver"
-    assert form["data_schema"] is None
+    assert form["data_schema"] is not None
     forged = await flow.async_step_retry_roomi_receiver({"action": "finish"})
     assert forged["step_id"] == "retry_roomi_receiver"
     create.assert_not_awaited()
-    assert await flow.async_step_retry_roomi_receiver({}) is progress
+    assert await flow.async_step_retry_roomi_receiver({"action": "retry"}) is progress
 
     flow.operation.result = OperationResult(
         outcome=OperationOutcome.SUCCESS,

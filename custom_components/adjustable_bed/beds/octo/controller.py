@@ -405,8 +405,9 @@ class OctoController(BedController, OctoPacketCodec):
         return OCTO_CHAR_UUID
 
     def _format_command_trace_payload(self, command: bytes) -> dict[str, object] | None:
-        """Redact PIN authentication packets from logs and support bundles."""
+        """Redact PIN authentication and enrollment packets from logs and support bundles."""
         if command[:3] in {
+            bytes((OCTO_PACKET_CHAR, 0x20, OCTO_SYSTEM_PIN_SET)),
             bytes((OCTO_PACKET_CHAR, 0x20, OCTO_SYSTEM_PIN_STATE)),
         } or command[:4] == bytes((OCTO_PACKET_CHAR, 0x20, 0x3C, 0x04)):
             return {

@@ -4,6 +4,7 @@ from typing import cast
 
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
 
 from ...codec.richmat import local_group
 from ...const import DOMAIN
@@ -33,16 +34,19 @@ FIELDS[vol.Required("operation")] = vol.In(
     )
 )
 FIELDS[vol.Optional("group")] = vol.All(str, vol.Length(min=4, max=4))
+FIELDS[vol.Optional("confirmed", default=False)] = cv.boolean
 
 
 async def handle_innova_control(call: ServiceCall) -> None:
+    operation = call.data["operation"]
+    grouping = operation in ("join_group", "leave_group")
+    if grouping and call.data.get("confirmed") is not True:
+        raise invalid("confirmation_required", action=f"{operation.replace('_', ' ')} on the receiver")
     targets = _call_targets(call)
     admissions = [_capture_command_admission(c, side, ("configuration",)) for c, side in targets]
     await async_import_modules(call.hass, "beds.richmat_classic.innova_control")
     from .innova_control import InnovaControlController
 
-    operation = call.data["operation"]
-    grouping = operation in ("join_group", "leave_group")
     name = call.data.get("group") if operation == "join_group" else None
     if operation == "join_group" and name is None:
         raise invalid("richmat_classic_control")

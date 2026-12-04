@@ -71,7 +71,7 @@ class ComfortBaseManagementBackendError(BedNotConnectedError):
     """The selected backend cannot fence ComfortBase writes before submission."""
 
     def __init__(self) -> None:
-        super().__init__("comfortbase_a118_management_backend")
+        super().__init__("comfortbase_ore_management_backend")
 
 
 class SmartrestManagementBackendError(BedNotConnectedError):

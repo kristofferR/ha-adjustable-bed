@@ -19,8 +19,8 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, coordinator_connection
-from custom_components.adjustable_bed.beds import moteck_tba5 as runtime
-from custom_components.adjustable_bed.beds.moteck_tba5_connection import (
+from custom_components.adjustable_bed.beds.moteck_tba5 import controller as runtime
+from custom_components.adjustable_bed.beds.moteck_tba5.connection import (
     MoteckTba5BleakClient,
     MoteckTba5Routing,
 )

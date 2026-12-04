@@ -1825,7 +1825,7 @@ settings are available in diagnostics when it sends a complete reply.
 
 #### Evidence
 
-Based on the frozen APK analysis for Duroflex Wave 1.0.2 (3), with synthetic
+Based on Duroflex Wave 1.0.2 (3), with synthetic
 callback and gesture tests. Peilin-only and mixed receiver tables still need a
 live route verification. Physical STOP behavior, accessory reporting and
 memory persistence still need receiver testing.

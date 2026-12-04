@@ -30,7 +30,7 @@ from homeassistant.setup import async_setup_component
 from custom_components.adjustable_bed import config_flow, const, coordinator_connection
 from custom_components.adjustable_bed.adapter import AdapterSelectionResult
 from custom_components.adjustable_bed.address_lock import async_get_connect_lock
-from custom_components.adjustable_bed.beds.flex_remote import FlexRemoteController
+from custom_components.adjustable_bed.beds.flex_remote.controller import FlexRemoteController
 from custom_components.adjustable_bed.bluetooth_transport import TransportClass, client_source
 from custom_components.adjustable_bed.codec.okin_nframe import parse_flex_range, parse_flex_status
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow

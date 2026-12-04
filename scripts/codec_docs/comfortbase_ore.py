@@ -2,7 +2,7 @@
 
 from datetime import datetime, time
 
-from custom_components.adjustable_bed.profiles import comfortbase_a118 as app
+from custom_components.adjustable_bed.profiles import comfortbase_ore as app
 from custom_components.adjustable_bed.profiles import hestia as keys
 from custom_components.adjustable_bed.profiles.keeson import encode
 from scripts.codec_docs._common import _block, _hex, _table
@@ -75,4 +75,4 @@ def render() -> str:
     )
 
 
-BLOCKS = [("docs/beds/keeson.md", "keeson-comfortbase-a118", render)]
+BLOCKS = [("docs/beds/keeson.md", "keeson-comfortbase-ore", render)]

@@ -364,6 +364,9 @@ async def test_actual_pin_enrollment_is_numeric_and_cancel_does_not_save(runtime
     await c.enroll_pin("0123")
     assert writes(client) == [bytes.fromhex("40 20 3c 04 00 04 15 00 01 02 03 40")]
     assert c._pin == "0123"
+    assert c._format_command_trace_payload(
+        c._build_packet([0x20, 0x41], [0, 1, 2, 3])
+    )["hex"] == "**REDACTED**"
     co.cancel_command.set()
     with raises_key("action_stopped"):
         await c.enroll_pin("4567")

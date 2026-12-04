@@ -48,7 +48,6 @@ from .const import (
     APP_PROFILE_DR_OZ,
     AUTOMATIC_LABEL,
     BED_TYPE_ADJUSTABLE_BED,
-    BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
@@ -75,7 +74,7 @@ from .const import (
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORTBASE,
-    BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_COMFYDS,
     BED_TYPE_COSYWORLD,
     BED_TYPE_CUSTOMATIC_DEMO,
@@ -168,6 +167,7 @@ from .const import (
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
+    BED_TYPE_QMS_TRIMIX,
     BED_TYPE_RESIDENT,
     BED_TYPE_RESTFUL,
     BED_TYPE_RESTONIC,
@@ -238,7 +238,6 @@ from .const import (
     CB24_BED_SELECTION_A,
     CB24_BED_SELECTION_B,
     CB24_BED_SELECTION_DEFAULT,
-    CONF_A136_RECEIVER,
     CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
     CONF_AEROFLEX_CONFIRMED_ADDRESS,
     CONF_AEROFLEX_RECEIVER,
@@ -254,7 +253,7 @@ from .const import (
     CONF_BLE_DEVICE_NAME,
     CONF_CB24_BED_SELECTION,
     CONF_CHEERS_SMART_BUTLER_RECEIVER,
-    CONF_COMFORTBASE_A118_RECEIVER,
+    CONF_COMFORTBASE_ORE_RECEIVER,
     CONF_DANDY_HOME_CONFIRMED_ADDRESS,
     CONF_DEWERT_SMART_REMOTE_RECEIVER,
     CONF_DISABLE_ANGLE_SENSING,
@@ -309,6 +308,7 @@ from .const import (
     CONF_PAIR_MODE,
     CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
+    CONF_QMS_TRIMIX_RECEIVER,
     CONF_REVERSE_MOTORS,
     CONF_RICHMAT_CLASSIC_THIRD_SERVICE,
     CONF_RICHMAT_REMOTE,
@@ -576,7 +576,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "kingkoil": _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_JUNASLEEP: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_SOMOS: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
-    BED_TYPE_COMFORTBASE_A118: GENERIC_FIELDS,
+    BED_TYPE_COMFORTBASE_ORE: GENERIC_FIELDS,
     BED_TYPE_LATTOFLEX: GENERIC_FIELDS,
     **dict.fromkeys(OKIN_LEGACY_REMOTE_BED_TYPES, GENERIC_FIELDS),
     BED_TYPE_OKIN_REMOTE_BTS: GENERIC_FIELDS,
@@ -623,7 +623,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "smart_comfort_synargy": _APP_DEFINED - {CONF_DISABLE_ANGLE_SENSING},
     "smart_comfort_synergy": _APP_DEFINED - {CONF_DISABLE_ANGLE_SENSING},
     BED_TYPE_RIZE: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
-    BED_TYPE_ADJUSTABLE_BED_A136: frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
+    BED_TYPE_QMS_TRIMIX: frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     BED_TYPE_BEDSENSE: frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     BED_TYPE_SERENITY: _FIXED_LAYOUT,
     BED_TYPE_JOBS: _FIXED_LAYOUT | _ALWAYS_MASSAGE,
@@ -3492,14 +3492,14 @@ def _simmons_blue_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return {key: layout.label for key, layout in LAYOUTS.items()}
 
 
-def _a136_model_choices(_data: Mapping[str, Any]) -> Mapping[str, str]:
-    from .profiles.adjustable_bed_a136 import MODEL_CHOICES
+def _qms_trimix_model_choices(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.qms_trimix import MODEL_CHOICES
 
     return MODEL_CHOICES
 
 
-def _a136_selection_errors(data: Mapping[str, Any]) -> dict[str, str]:
-    from .profiles.adjustable_bed_a136 import selection_errors
+def _qms_trimix_selection_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.qms_trimix import selection_errors
 
     return selection_errors(data, data.get(CONF_ADDRESS, ""))
 
@@ -3549,14 +3549,14 @@ def _lattoflex_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {CONF_LATTOFLEX_RECEIVER: "lattoflex_confirm_receiver"}
 
 
-def _comfortbase_a118_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
-    from .profiles.comfortbase_a118 import MODEL_CHOICES
+def _comfortbase_ore_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.comfortbase_ore import MODEL_CHOICES
 
     return MODEL_CHOICES
 
 
-def _comfortbase_a118_errors(data: Mapping[str, Any]) -> dict[str, str]:
-    from .profiles.comfortbase_a118 import selection_errors
+def _comfortbase_ore_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.comfortbase_ore import selection_errors
 
     return selection_errors(data, data.get(CONF_ADDRESS, ""))
 
@@ -3646,8 +3646,8 @@ def _beyond_sleep_profile(bed_type: str) -> SetupProfile:
     )
 
 
-def _comfortbase_a118_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
-    from .profiles.comfortbase_a118 import MODELS
+def _comfortbase_ore_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    from .profiles.comfortbase_ore import MODELS
 
     key = data.get(CONF_PRODUCT_TYPE)
     model = MODELS.get(key) if isinstance(key, str) else None
@@ -4664,14 +4664,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_lattoflex_errors,
         imports=("profiles.lattoflex",),
     ),
-    BED_TYPE_COMFORTBASE_A118: _asking(
-        BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_COMFORTBASE_ORE: _asking(
+        BED_TYPE_COMFORTBASE_ORE,
         questions=(
             Question(
-                CONF_COMFORTBASE_A118_RECEIVER,
+                CONF_COMFORTBASE_ORE_RECEIVER,
                 lambda data: {data[CONF_ADDRESS]: "Yes, ComfortBase controls this receiver"},
             ),
-            Question(CONF_PRODUCT_TYPE, _comfortbase_a118_models),
+            Question(CONF_PRODUCT_TYPE, _comfortbase_ore_models),
         ),
         owns={
             CONF_MOTOR_COUNT: 2,
@@ -4680,9 +4680,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
-        validate=_comfortbase_a118_errors,
-        derive=_comfortbase_a118_settings,
-        imports=("profiles.comfortbase_a118",),
+        validate=_comfortbase_ore_errors,
+        derive=_comfortbase_ore_settings,
+        imports=("profiles.comfortbase_ore",),
     ),
     BED_TYPE_AEROFLEX_BED: _asking(
         BED_TYPE_AEROFLEX_BED,
@@ -5200,17 +5200,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         title=lambda _data: "SonicSleep IQRM",
         imports=("profiles.sonicsleep",),
     ),
-    BED_TYPE_ADJUSTABLE_BED_A136: _asking(
-        BED_TYPE_ADJUSTABLE_BED_A136,
+    BED_TYPE_QMS_TRIMIX: _asking(
+        BED_TYPE_QMS_TRIMIX,
         questions=(
-            Question(CONF_PROTOCOL_VARIANT, _a136_model_choices),
+            Question(CONF_PROTOCOL_VARIANT, _qms_trimix_model_choices),
             Question(
-                CONF_A136_RECEIVER,
+                CONF_QMS_TRIMIX_RECEIVER,
                 lambda data: {data[CONF_ADDRESS]: data[CONF_ADDRESS]},
             ),
         ),
-        validate=_a136_selection_errors,
-        imports=("profiles.adjustable_bed_a136",),
+        validate=_qms_trimix_selection_errors,
+        imports=("profiles.qms_trimix",),
     ),
     # The layout owns the motion controls; Auto reads it from the Bluetooth name.
     BED_TYPE_BEDSENSE: _asking(
@@ -5377,7 +5377,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 150,
               CONF_PROTOCOL_VARIANT: "auto"},
-        questions=(Question(CONF_PRODUCT_TYPE, {"200iv2_a8rm": "200IV2 / A8RM (FEE9)"}, "200iv2_a8rm"),),
+        questions=(Question(CONF_PRODUCT_TYPE, {"200iv2_a8rm": "200IV2 / A8RM"}, "200iv2_a8rm"),),
     ),
     **{
         app.key: SetupProfile(
@@ -5414,8 +5414,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 300},
         questions=(Question(CONF_PROTOCOL_VARIANT, {
-            "15_22_15a": "15_22_15A (FFE5 / FFE9)",
-            "24_xx_xx": "24_XX_XX (Nordic UART)",
+            "15_22_15a": "15_22_15A",
+            "24_xx_xx": "24_XX_XX",
         }, "15_22_15a"),),
         title=lambda _data: "Meisemobell / 마이저모벨",
     ),

@@ -176,7 +176,7 @@ def _verify_flow_client(monkeypatch, client, *, role="write"):
 def _assert_management_guidance(result, key, actions):
     detail = result["description_placeholders"][key]
     assert detail == str(SmartrestManagementBackendError())
-    assert "HCI management backend" in detail and "BlueZ" in detail and "ESPHome" in detail
+    assert "local Bluetooth adapter" in detail and "Bluetooth proxy" in detail
     assert "finish" not in detail.lower()
     selector = result["data_schema"].schema["action"]
     assert set(selector.config["options"]) == actions

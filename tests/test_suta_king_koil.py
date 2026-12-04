@@ -274,7 +274,7 @@ async def test_actual_entities_clock_and_alarm_services(hass, runtime):
         await hass.services.async_call(
             const.DOMAIN,
             "suta_king_koil_confirm_alarm",
-            {"device_id": "bed", "weekdays": [6], "hour": 23, "minute": 59},
+            {"device_id": "bed", "weekdays": [6], "hour": 23, "minute": 59, "confirmed": True},
             blocking=True,
         )
         assert frames(client) == [text("AT+DA=06235901")] * 3 + [text("AT+GA")] * 3

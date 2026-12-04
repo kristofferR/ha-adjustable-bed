@@ -131,6 +131,17 @@ RETYPES: Final[tuple[Retype, ...]] = (
             ),
         ),
     ),
+    # Boolean states that were text sensors.
+    *_same_key(
+        "sensor",
+        "binary_sensor",
+        (
+            "amada_light",
+            "amada_massage_on",
+            "amada_alarm_enabled",
+            "konfurt_alarm_on",
+        ),
+    ),
     # A massage state that was a text sensor.
     Retype(
         "sensor", "starcode_abm5_4_massage_on", "binary_sensor", "starcode_abm5_4_massage_active"

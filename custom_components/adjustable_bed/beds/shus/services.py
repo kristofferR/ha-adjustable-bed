@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
 
 from ...alarm import WEEKDAYS
 from ...const import BED_TYPE_SHUS, DOMAIN
@@ -15,10 +16,12 @@ from ...import_executor import async_import_modules
 from ...profiles import shus as app
 from ...services import (
     DEVICE_IDS,
+    SIDE_FIELD,
     _call_targets,
     _capture_command_admission,
     _command_targets,
     _preflight_and_execute,
+    _whole_number,
 )
 
 if TYPE_CHECKING:
@@ -68,6 +71,8 @@ async def _set_inflation(call: ServiceCall) -> None:
 
 
 async def _run_gauge(call: ServiceCall) -> None:
+    if call.data.get("confirmed") is not True:
+        raise invalid("confirmation_required", action="run the SHUS firmness gauge")
     target, _receiver = _target(call)
     admission = _capture_command_admission(*target, ("configuration",))
     await async_import_modules(call.hass, "beds.shus.controller")
@@ -108,10 +113,11 @@ def register_services(hass: HomeAssistant) -> None:
         schema=vol.Schema(
             {
                 vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
-                vol.Required("enabled"): bool,
-                vol.Optional("hour"): vol.All(int, vol.Range(min=0, max=23)),
-                vol.Optional("minute"): vol.All(int, vol.Range(min=0, max=59)),
+                vol.Required("enabled"): cv.boolean,
+                vol.Optional("hour"): vol.All(_whole_number, vol.Range(min=0, max=23)),
+                vol.Optional("minute"): vol.All(_whole_number, vol.Range(min=0, max=59)),
                 vol.Optional("weekdays"): [vol.In(WEEKDAYS)],
+                **SIDE_FIELD,
             }
         ),
     )
@@ -123,7 +129,9 @@ def register_services(hass: HomeAssistant) -> None:
             {
                 vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
                 vol.Required("mattress_side"): vol.In(_MATTRESS_SIDES),
-                vol.Required("level"): vol.All(int, vol.In(app.GAUGE_TARGETS)),
+                vol.Required("level"): vol.All(_whole_number, vol.In(app.GAUGE_TARGETS)),
+                vol.Required("confirmed"): cv.boolean,
+                **SIDE_FIELD,
             }
         ),
     )
@@ -131,5 +139,5 @@ def register_services(hass: HomeAssistant) -> None:
         DOMAIN,
         _CANCEL_GAUGE,
         _cancel_gauge,
-        schema=vol.Schema({vol.Required(CONF_DEVICE_ID): DEVICE_IDS}),
+        schema=vol.Schema({vol.Required(CONF_DEVICE_ID): DEVICE_IDS, **SIDE_FIELD}),
     )

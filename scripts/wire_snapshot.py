@@ -2292,21 +2292,21 @@ def default_scenario(bed_type: str) -> Scenario:
                         entry_data={"motor_count": 4, "disable_angle_sensing": True,
                                     "motor_pulse_count": 1},
                         replies={"write:e180039b": "a50c0e061ebe0d"})
-    if bed_type == const.BED_TYPE_ADJUSTABLE_BED_A136:
+    if bed_type == const.BED_TYPE_QMS_TRIMIX:
         return Scenario(
-            id=bed_type, bed_type=bed_type, protocol_variant="a136_1",
+            id=bed_type, bed_type=bed_type, protocol_variant="qms_trimix_1",
             entry_data={
                 "address": FakeClient.address,
-                const.CONF_A136_RECEIVER: FakeClient.address,
-                const.CONF_PROTOCOL_VARIANT: "a136_1",
+                const.CONF_QMS_TRIMIX_RECEIVER: FakeClient.address,
+                const.CONF_PROTOCOL_VARIANT: "qms_trimix_1",
             },
         )
-    if bed_type == const.BED_TYPE_COMFORTBASE_A118:
+    if bed_type == const.BED_TYPE_COMFORTBASE_ORE:
         return Scenario(
             id=bed_type, bed_type=bed_type,
             entry_data={
                 "address": FakeClient.address,
-                const.CONF_COMFORTBASE_A118_RECEIVER: FakeClient.address,
+                const.CONF_COMFORTBASE_ORE_RECEIVER: FakeClient.address,
                 const.CONF_PRODUCT_TYPE: "0",
             },
         )
@@ -3906,7 +3906,7 @@ def build_scenarios() -> list[Scenario]:
     from custom_components.adjustable_bed.const import (
         APP_PROFILE_DR_OZ,
         BED_TYPE_BICOFLEX,
-        BED_TYPE_COMFORTBASE_A118,
+        BED_TYPE_COMFORTBASE_ORE,
         BED_TYPE_FROLI_REMOTE,
         BED_TYPE_MALOUF_APP,
         BED_TYPE_ROEWA_LEGACY,
@@ -3918,12 +3918,14 @@ def build_scenarios() -> list[Scenario]:
         RICHMAT_MH_APP_CATALOGS,
         SUPPORTED_BED_TYPES,
     )
-    from custom_components.adjustable_bed.profiles.adjustable_bed_a136 import (
-        MODEL_CHOICES as A136_MODELS,
+    from custom_components.adjustable_bed.profiles.comfortbase_ore import (
+        MODELS as COMFORTBASE_ORE_MODELS,
     )
-    from custom_components.adjustable_bed.profiles.comfortbase_a118 import MODELS as A118_MODELS
     from custom_components.adjustable_bed.profiles.langjue import ALYA_VARIANT
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
+    from custom_components.adjustable_bed.profiles.qms_trimix import (
+        MODEL_CHOICES as QMS_TRIMIX_MODELS,
+    )
     from custom_components.adjustable_bed.profiles.richmat import GARVEE_VARIANT
     from custom_components.adjustable_bed.profiles.shus import Layout as ShusLayout
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
@@ -4140,22 +4142,22 @@ def build_scenarios() -> list[Scenario]:
         for layout in ("b1", "b2", "c1", "d1")
     )
     scenarios.extend(Scenario(id=f"ai_bed:{route}", bed_type="ai_bed", protocol_variant=route, layout_id=f"ai_bed:{route}") for route in ("limos", "hj001", "qrrm"))
-    a136 = default_scenario(const.BED_TYPE_ADJUSTABLE_BED_A136)
+    qms_trimix = default_scenario(const.BED_TYPE_QMS_TRIMIX)
     scenarios.extend(
         replace(
-            a136, id=f"{a136.id}:{model}", protocol_variant=model, layout_id=a136.id,
-            entry_data={**a136.entry_data, const.CONF_PROTOCOL_VARIANT: model},
+            qms_trimix, id=f"{qms_trimix.id}:{model}", protocol_variant=model, layout_id=qms_trimix.id,
+            entry_data={**qms_trimix.entry_data, const.CONF_PROTOCOL_VARIANT: model},
         )
-        for model in A136_MODELS if model != a136.protocol_variant
+        for model in QMS_TRIMIX_MODELS if model != qms_trimix.protocol_variant
     )
-    a118 = default_scenario(BED_TYPE_COMFORTBASE_A118)
+    comfortbase_ore = default_scenario(BED_TYPE_COMFORTBASE_ORE)
     scenarios.extend(
         replace(
-            a118, id=f"{a118.id}:{model}",
-            layout_id=a118.id if model != "1" else f"{a118.id}:tx_only",
-            entry_data={**a118.entry_data, CONF_PRODUCT_TYPE: model},
+            comfortbase_ore, id=f"{comfortbase_ore.id}:{model}",
+            layout_id=comfortbase_ore.id if model != "1" else f"{comfortbase_ore.id}:tx_only",
+            entry_data={**comfortbase_ore.entry_data, CONF_PRODUCT_TYPE: model},
         )
-        for model in A118_MODELS if model != "0"
+        for model in COMFORTBASE_ORE_MODELS if model != "0"
     )
     duroflex = default_scenario("duroflex_wave")
     scenarios.extend((
@@ -4981,7 +4983,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
             return
-        if controller._coordinator.bed_type in {"dandy_home", "easyctrl", "smart_sleep", "cheerssleep", "enso2", "relax_motion", "comfortbase_a118"}:
+        if controller._coordinator.bed_type in {"dandy_home", "easyctrl", "smart_sleep", "cheerssleep", "enso2", "relax_motion", "comfortbase_ore"}:
             # These v5 profiles own startup in their hook, without session helpers.
             await controller.async_on_connect(None)
             return
@@ -5027,7 +5029,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             controller._coordinator.connection_generation += 1
             await controller.async_on_connect(SimpleNamespace(client=client, is_current=lambda: True))
             return
-        if bed_type == "adjustable_bed_a136":
+        if bed_type == "qms_trimix":
             await controller.async_on_connect(SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=controller.start_notify,

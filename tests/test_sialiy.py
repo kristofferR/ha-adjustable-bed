@@ -149,3 +149,32 @@ async def test_delayed_release_cannot_write_to_a_replacement_link(
     with pytest.raises(BedNotConnectedError):
         await controller.preset_flat()
     mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+
+async def test_cancelled_hold_still_delivers_release_stop(
+    hass, mock_coordinator_connected, mock_bleak_client,
+):
+    controller = await _controller(hass, mock_bleak_client, APP, motor_count=4)
+    assert isinstance(controller, SialiyController)
+    services = _split_services(last_properties=["write"])
+    mock_bleak_client.services = services
+    await controller.async_on_connect(SimpleNamespace(
+        client=mock_bleak_client, address=ADDRESS, is_current=lambda: True,
+    ))
+    gate = asyncio.Event()
+    writes: list[bytes] = []
+
+    async def write(_char, data: bytes, *, response: bool) -> None:
+        writes.append(bytes(data))
+        if len(writes) == 1:
+            await gate.wait()
+
+    mock_bleak_client.write_gatt_char.side_effect = write
+    task = asyncio.create_task(controller.move_back_up())
+    for _ in range(5):
+        await asyncio.sleep(0)
+    task.cancel()
+    gate.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert writes[-1] == bytes.fromhex("e5fe160000000006")

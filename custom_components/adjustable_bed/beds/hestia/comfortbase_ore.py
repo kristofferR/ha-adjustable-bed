@@ -23,7 +23,7 @@ from ...command_scheduler import (
 )
 from ...const import CONF_PRODUCT_TYPE, KEESON_BASE_NOTIFY_CHAR_UUID, KEESON_BASE_WRITE_CHAR_UUID
 from ...errors import BedNotConnectedError, ComfortBaseManagementBackendError
-from ...profiles import comfortbase_a118 as app
+from ...profiles import comfortbase_ore as app
 from ...profiles import hestia as keys
 from ...profiles.keeson import encode
 from ...state_keys import StateKey
@@ -48,20 +48,20 @@ if TYPE_CHECKING:
     from ..lifecycle import ControllerSession
 
 _LOGGER = logging.getLogger(__name__)
-_GATT_ERROR: Final = "comfortbase_a118_gatt"
+_GATT_ERROR: Final = "comfortbase_ore_gatt"
 _LEVEL_WORDS: Final = {"wave": keys.WAVE, "intensity": keys.INTENSITY}
-_LEVEL_STATE: Final = {key: StateKey[int | None](f"comfortbase_a118_{key}") for key in _LEVEL_WORDS}
+_LEVEL_STATE: Final = {key: StateKey[int | None](f"comfortbase_ore_{key}") for key in _LEVEL_WORDS}
 type Level = Literal["wave", "intensity"]
 
 
 def require_selection(data: Mapping[str, object], address: str) -> None:
     if app.selection_errors(data, address):
-        raise BedNotConnectedError("comfortbase_a118_selection")
+        raise BedNotConnectedError("comfortbase_ore_selection")
 
 
 def require_peer(address: str, peer: str) -> None:
     if address.casefold() != peer.casefold():
-        raise BedNotConnectedError("comfortbase_a118_peer")
+        raise BedNotConnectedError("comfortbase_ore_peer")
 
 
 def select_link(client: BleakClient, address: str, data: Mapping[str, object]) -> Link:
@@ -120,8 +120,8 @@ class _PresetState:
     pending_cancel: bool = False
 
 
-class ComfortBaseA118Controller(HestiaController):
-    """Use common K1 gestures with A118 admission and app-local options."""
+class ComfortBaseOreController(HestiaController):
+    """Use common K1 gestures with ComfortBase ORE admission and app-local options."""
 
     _choice_defaults = app.DEFAULTS
 
@@ -434,12 +434,12 @@ class ComfortBaseA118Controller(HestiaController):
             async def set_value(controller: BedController, value: float) -> None:
                 if value not in range(4):
                     raise ValueError("Choose a massage level from 0 to 3")
-                await require_controller(controller, ComfortBaseA118Controller)._set_level(
+                await require_controller(controller, ComfortBaseOreController)._set_level(
                     key, int(value)
                 )
 
             return ControllerNumberSpec(
-                f"comfortbase_a118_{key}", f"comfortbase_a118_{key}",
+                f"comfortbase_ore_{key}", f"comfortbase_ore_{key}",
                 _LEVEL_STATE[key], 0, 3, 1, set_value, card=CARD_MASSAGE, assumed_state=True,
             )
 

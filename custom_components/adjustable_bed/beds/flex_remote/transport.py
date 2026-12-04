@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING
 
 from bleak.exc import BleakDBusError, BleakError, BleakGATTProtocolError
 
-from ..bluetooth_transport import client_source, esphome_backend
-from ..command_scheduler import note_write_not_counted
-from ..errors import BedNotConnectedError
+from ...bluetooth_transport import client_source, esphome_backend
+from ...command_scheduler import note_write_not_counted
+from ...errors import BedNotConnectedError
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
     from bleak_esphome.backend.client import ESPHomeClient
 
-    from ..address_lock import ReentrantAddressLock
+    from ...address_lock import ReentrantAddressLock
 
 PROXY_WRITE_TIMEOUT = 2.0
 _PROXY_DISCONNECT_TIMEOUT = 5.0

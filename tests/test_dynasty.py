@@ -157,7 +157,7 @@ async def test_native_labels_selectors_card_and_timeout_are_not_inferred_readbac
     assert ctrl.controller_button_available("dynasty_query")
     assert (
         next(s for s in ctrl.controller_button_specs if s.key == "dynasty_query").card.section
-        == "utility"
+        == "hidden"
     )
     assert next(s for s in ctrl.controller_button_specs if s.key == "dynasty_query").diagnostic
     assert ctrl.controller_number_specs == ()

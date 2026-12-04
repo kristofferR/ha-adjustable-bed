@@ -1283,7 +1283,7 @@ test("Restonic BT remote B maps its combined cover, light and ZZZ button", () =>
   expect(bed.memory).toEqual([]);
 });
 
-test("SIMMONS inclined controls join presets and the alarm refresh lands in utility", () => {
+test("SIMMONS inclined controls join presets and diagnostic alarm refresh stays hidden", () => {
   const hass = hassWith([
     entry("button.s_flat", "preset_flat"),
     entry("button.s_right", "simmons_inclined_right"),
@@ -1293,7 +1293,7 @@ test("SIMMONS inclined controls join presets and the alarm refresh lands in util
   ]);
   const bed = bedEntitiesForDevice(hass, "dev1");
   expect(bed.presets).toEqual(["button.s_flat", "button.s_left", "button.s_middle", "button.s_right"]);
-  expect(bed.utility).toEqual(["button.s_alarms"]);
+  expect(bed.utility).toEqual([]);
 });
 
 test("Svane lamp intensity is exposed with its under-bed-light switch", () => {
@@ -1446,7 +1446,7 @@ test("Sleeptracker local controls appear in their existing card sections", () =>
   expect(bed.climate.numbers).toEqual(["number.level"]);
   expect(bed.lights.toggle).toBe("button.light");
   expect(bed.lights.state).toBe("binary_sensor.light");
-  expect(bed.utility).toEqual(["button.refresh"]);
+  expect(bed.utility).toEqual([]);
 });
 
 test("a Sleeptracker reported-state-only registry surface is not empty", () => {
@@ -1527,7 +1527,7 @@ test("Eshine named saves and literal massage controls join their card sections",
   expect(bed.motors.map((motor) => motor.key)).toEqual(["pillow"]);
 });
 
-test("Glideaway exposes its reported massage timer and alarm refresh", () => {
+test("Glideaway exposes its reported massage timer and keeps diagnostic alarm refresh hidden", () => {
   const bed = bedEntitiesForDevice(hassWith([
     entry("sensor.motion_timer", "glideaway_motion_massage_timer"),
     entry("button.motion_alarm", "glideaway_motion_query_alarm"),
@@ -1535,7 +1535,7 @@ test("Glideaway exposes its reported massage timer and alarm refresh", () => {
     entry("cover.motion_height", "bed_height"),
   ]), "dev1");
   expect(bed.massage.timer).toBe("sensor.motion_timer");
-  expect(bed.utility).toContain("button.motion_alarm");
+  expect(bed.utility).toEqual([]);
   expect(bed.motors.map(m => m.key)).toEqual(["tilt", "bed_height"]);
 });
 
@@ -1605,7 +1605,7 @@ test("BF and Cherish expose their exact app controls in the native card", () => 
   ]), "dev1");
   expect(bed.massage.numbers).toEqual(["number.cherish_intensity", "number.cherish_wave"]);
   expect(bed.massage.timer).toBe("select.cherish_timer");
-  expect(bed.utility).toEqual(["button.bf_query"]);
+  expect(bed.utility).toEqual([]);
   expect(bed.motors.map((motor) => [motor.key, motor.up, motor.down])).toEqual([
     ["back_legs", "button.cherish_both_up", "button.cherish_both_down"],
   ]);

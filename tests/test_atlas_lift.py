@@ -314,7 +314,7 @@ async def test_discovered_atlas_checks_the_live_gatt_table_before_finish(
         assert created["data"][const.CONF_BED_TYPE] == const.BED_TYPE_ATLAS_LIFT
     else:
         assert (
-            "Atlas Lift needs exactly one supported Bluetooth service"
+            "Atlas Lift needs a single supported Bluetooth service"
             in (result["description_placeholders"]["capabilities"])
         )
         (selector,) = result["data_schema"].schema.values()

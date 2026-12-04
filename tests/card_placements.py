@@ -659,16 +659,35 @@ def literal_spec_placements() -> dict[str, dict[str, str | int]]:
                 continue
             else:
                 expressions = [kw.value for kw in node.keywords if kw.arg == "card"]
-                try:
-                    placement = (
-                        eval(ast.unparse(expressions[0]), dict(namespace))
-                        if expressions
-                        else next(
-                            f.default for f in fields(getattr(base, name)) if f.name == "card"
+                if not expressions and name == "ControllerButtonSpec":
+                    diag_exprs = [kw.value for kw in node.keywords if kw.arg == "diagnostic"]
+                    if diag_exprs:
+                        if isinstance(diag_exprs[0], ast.Constant) and diag_exprs[0].value is True:
+                            placement = (
+                                card.CARD_HIDDEN
+                                if key not in ("catalog_action", "remote_action")
+                                else card.CARD_UTILITY
+                            )
+                        elif (
+                            isinstance(diag_exprs[0], ast.Constant)
+                            and diag_exprs[0].value is False
+                        ):
+                            placement = card.CARD_UTILITY
+                        else:
+                            continue
+                    else:
+                        placement = card.CARD_UTILITY
+                else:
+                    try:
+                        placement = (
+                            eval(ast.unparse(expressions[0]), dict(namespace))
+                            if expressions
+                            else next(
+                                f.default for f in fields(getattr(base, name)) if f.name == "card"
+                            )
                         )
-                    )
-                except NameError:
-                    continue
+                    except NameError:
+                        continue
             result[f"{platform}:{key}"] = placement.attributes
     return result
 

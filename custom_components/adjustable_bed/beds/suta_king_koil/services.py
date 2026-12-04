@@ -5,12 +5,30 @@ from __future__ import annotations
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
 
 from ...errors import invalid
 from ...import_executor import async_import_modules
 
+_SUNDAY_FIRST_WEEKDAYS = (
+    "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+)
+
+
+def _weekday_sunday_zero(value: object) -> int:
+    from ...services import _whole_number
+
+    if isinstance(value, str) and value.lower() in _SUNDAY_FIRST_WEEKDAYS:
+        return _SUNDAY_FIRST_WEEKDAYS.index(value.lower())
+    number = _whole_number(value)
+    if not 0 <= number <= 6:
+        raise vol.Invalid("weekday must be 0..6 or a weekday name")
+    return number
+
 
 async def handle_confirm(call: ServiceCall) -> None:
+    if call.data.get("confirmed") is not True:
+        raise invalid("confirmation_required", action="confirm the King Koil alarm")
     from ...services import (
         _call_targets,
         _capture_command_admission,
@@ -55,7 +73,7 @@ async def handle_confirm(call: ServiceCall) -> None:
 
 def register_services(hass: HomeAssistant) -> None:
     from ...const import DOMAIN
-    from ...services import DEVICE_IDS, SIDE_FIELD
+    from ...services import DEVICE_IDS, SIDE_FIELD, _whole_number
 
     hass.services.async_register(
         DOMAIN,
@@ -65,10 +83,11 @@ def register_services(hass: HomeAssistant) -> None:
             {
                 vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
                 vol.Required("weekdays"): vol.All(
-                    [vol.All(vol.Coerce(int), vol.Range(min=0, max=6))], vol.Length(min=1, max=7)
+                    [_weekday_sunday_zero], vol.Length(min=1, max=7)
                 ),
-                vol.Required("hour"): vol.All(vol.Coerce(int), vol.Range(min=0, max=23)),
-                vol.Required("minute"): vol.All(vol.Coerce(int), vol.Range(min=0, max=59)),
+                vol.Required("hour"): vol.All(_whole_number, vol.Range(min=0, max=23)),
+                vol.Required("minute"): vol.All(_whole_number, vol.Range(min=0, max=59)),
+                vol.Required("confirmed"): cv.boolean,
                 **SIDE_FIELD,
             }
         ),

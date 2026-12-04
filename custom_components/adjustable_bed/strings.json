@@ -196,7 +196,7 @@
           "action": "What next"
         }
       },
-      "retry_a136_receiver": {
+      "retry_qms_trimix_receiver": {
         "title": "Check the Adjustable bed 8.0 receiver",
         "description": "Wake **{name}**, close Adjustable bed and check the selected address. Home Assistant needs a live Bluetooth read, notification and write channel.\n\n{capabilities}",
         "submit": "Continue",
@@ -211,9 +211,9 @@
           "action": "What next"
         }
       },
-      "retry_comfortbase_a118_receiver": {
+      "retry_comfortbase_ore_receiver": {
         "title": "Check the ComfortBase receiver",
-        "description": "Wake **{name}**, close ComfortBase and try again. Home Assistant checks the selected Bluetooth address and requires one FFE9 characteristic with an unambiguous write mode.\n\n{capabilities}",
+        "description": "Wake **{name}**, close ComfortBase and try again. Home Assistant checks the selected Bluetooth address and its command channel.\n\n{capabilities}",
         "submit": "Continue",
         "data": {
           "action": "What next"
@@ -229,12 +229,14 @@
       },
       "retry_mattress1st_receiver": {
         "title": "Verify your Mattress1st receiver",
-        "description": "Wake **{name}** and disconnect Mattress1st Remote. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements. Home Assistant needs the exact complete name `Reverie` and the app's control channel.\n\n{capabilities}",
-        "data": {"action": "What would you like to do?"}
+        "description": "Wake **{name}** and disconnect Mattress1st Remote. Select a compatible ESPHome Bluetooth proxy that forwards Bluetooth advertisements. Home Assistant needs the exact complete name `Reverie` and the app's control channel.\n\n{capabilities}",
+        "data": {
+          "action": "What would you like to do?"
+        }
       },
       "retry_titan_enso_receiver": {
         "title": "Check the Titan by Enso receiver",
-        "description": "Wake **{name}** and close Titan by Enso before trying again. Home Assistant needs a recent Bluetooth advertisement from the selected address and compatible Bluetooth command and feedback characteristics.\n\n{capabilities}",
+        "description": "Wake **{name}** and close Titan by Enso before trying again. Home Assistant needs a recent Bluetooth advertisement from the selected address and compatible command and status channels.\n\n{capabilities}",
         "submit": "Continue",
         "data": {
           "action": "What next"
@@ -274,7 +276,7 @@
       },
       "retry_smartrest_receiver": {
         "title": "Check the Smartrest Motion Bed receiver",
-        "description": "Wake **{name}** and close Smartrest Motion Bed before trying again. Home Assistant needs a fresh Bluetooth advertisement with a name containing `FWH` and exactly one FFE9 characteristic with one usable write mode.\n\n{capabilities}",
+        "description": "Wake **{name}** and close Smartrest Motion Bed before trying again. Home Assistant needs a fresh Bluetooth advertisement with a name containing `FWH` and the bed's command channel.\n\n{capabilities}",
         "submit": "Continue",
         "data": {
           "action": "What next"
@@ -282,22 +284,22 @@
       },
       "retry_sherwood_receiver": {
         "title": "Check the Sherwood Bedding receiver",
-        "description": "Wake **{name}** and close Sherwood Bedding before trying again. Home Assistant checks the selected Bluetooth address and the receiver's write and timer characteristics.\n\n{capabilities}",
+        "description": "Wake **{name}** and close Sherwood Bedding before trying again. Home Assistant checks the selected Bluetooth address and the bed's command and timer channels.\n\n{capabilities}",
         "submit": "Continue",
         "data": {
           "action": "What next"
         }
       },
       "retry_smartrest_backend": {
-        "title": "Change the Bluetooth route for Smartrest",
-        "description": "**{name}** needs a different Bluetooth route.\n\n{capabilities}",
+        "title": "Change the Bluetooth adapter for Smartrest",
+        "description": "**{name}** needs a different Bluetooth adapter or proxy.\n\n{capabilities}",
         "data": {
           "action": "What next"
         }
       },
       "retry_bedtech_receiver": {
         "title": "Check the Bedtech receiver",
-        "description": "**{name}** must send its complete Bluetooth name, 200IV2, in a raw advertisement and pass the receiver check. Wake the bed, close its app and try again.\n\n{capabilities}",
+        "description": "**{name}** must advertise its complete Bluetooth name, 200IV2, and pass the receiver check. Wake the bed, close its app and try again.\n\n{capabilities}",
         "submit": "Continue",
         "data": {
           "action": "What next"
@@ -305,7 +307,7 @@
       },
       "retry_richmat_easy_rest_receiver": {
         "title": "Check the Richmat Easy Rest receiver",
-        "description": "**{name}** must send its complete Bluetooth name, A8RM, in a raw advertisement and pass the receiver check. Wake the bed, close its app and try again.\n\n{capabilities}",
+        "description": "**{name}** must advertise its complete Bluetooth name, A8RM, and pass the receiver check. Wake the bed, close its app and try again.\n\n{capabilities}",
         "submit": "Continue",
         "data": {
           "action": "What next"
@@ -320,8 +322,11 @@
       },
       "retry_roomi_receiver": {
         "title": "Check the Roomi receiver",
-        "description": "Setup needs a Bluetooth connection to the QRRM receiver. Close the Roomi app, wake the bed with its remote, and check again.",
-        "submit": "Check again"
+        "description": "Setup needs a Bluetooth connection to the QRRM receiver. Close the Roomi app, wake the bed with its remote, and try again.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
       },
       "retry_ergo_wellness": {
         "title": "Check the Ergo Wellness receiver",
@@ -362,18 +367,18 @@
           "check_no_commands": "Check: no commands",
           "check_emons_receiver": "Check: Emons receiver",
           "check_easy_rest_receiver": "Check: Easy Rest receiver",
-          "check_topcare_transport_missing": "❌ TOP CARE needs exactly one supported Bluetooth service with its writable command characteristic.",
-          "check_comfort_bed_transport_missing": "❌ Comfort Bed needs exactly one supported Bluetooth service with its writable command characteristic and a notification channel.",
-          "check_atlas_lift_transport_missing": "❌ Atlas Lift needs exactly one supported Bluetooth service with its writable command characteristic.",
-          "check_sleeptime_uart_missing": "❌ The Bluetooth device lacks the write and status channels Sleeptime needs.",
-          "check_truemotion_transport_missing": "⚠️ The receiver does not expose the trueMotion write and notification channels.",
+          "check_topcare_transport_missing": "Check: TOP CARE command channel missing",
+          "check_comfort_bed_transport_missing": "Check: Comfort Bed channels missing",
+          "check_atlas_lift_transport_missing": "Check: Atlas Lift command channel missing",
+          "check_sleeptime_uart_missing": "Check: Sleeptime channels missing",
+          "check_truemotion_transport_missing": "Check: trueMotion channels missing",
           "check_nordic_ergo_transport_missing": "Check: Nordic-Ergo command characteristic missing",
           "check_transport_missing": "Check: connection type missing",
           "check_transport_ok": "Check: connection type available",
           "check_device_info": "Check: device information",
           "check_positions": "Check: positions",
           "check_connected_via_proxy": "Check: connected through a proxy",
-          "check_mattresspoint_uart_missing": "❌ The Bluetooth device lacks the write-without-response and status channels MattressPoint needs. Check the device and selected app."
+          "check_mattresspoint_uart_missing": "Check: MattressPoint channels missing"
         },
         "data_description": {
           "action": "**Check again** checks the bed again without losing the settings you just entered.",
@@ -381,7 +386,7 @@
           "check_ergo_wellness_unverified": "❌ Ergo Wellness requires a Bluetooth connection check before setup can finish. Wake the bed, close its app, then select **Check again**.",
           "check_smart_zone_bed_qualified": "✅ The selected receiver has the required Bluetooth characteristics.",
           "check_smart_zone_bed_unverified": "❌ The Smart Zone Bed receiver could not be verified. Wake it, close the app, and check again.",
-          "check_tsi_rfp_qualified": "✅ The receiver’s Bluetooth service has the required write and notification characteristics. Status replies and light operation still need hardware verification.",
+          "check_tsi_rfp_qualified": "✅ The receiver’s Bluetooth service has the required command and status channels.",
           "check_tsi_rfp_unverified": "❌ The TSI RFP receiver could not be verified. Wake it, close the app, and check again.",
           "check_unresolved": "⚠️ The bed is advertising, but Home Assistant couldn't open a connection just now. Select **Check again**.",
           "check_not_advertising": "❌ The bed isn't advertising, so no connection was attempted. Wake it with its remote, or move it closer to a Bluetooth adapter or proxy, then select **Check again**.",
@@ -399,7 +404,13 @@
           "check_transport_ok": "✅ The app's connection type is available",
           "check_device_info": "ℹ️ The bed reports: {details}",
           "check_positions": "✅ This bed type can report its position",
-          "check_connected_via_proxy": "✅ Connected through Bluetooth proxy {source}"
+          "check_connected_via_proxy": "✅ Connected through Bluetooth proxy {source}",
+          "check_topcare_transport_missing": "❌ TOP CARE needs a single supported Bluetooth service with a writable command channel.",
+          "check_comfort_bed_transport_missing": "❌ Comfort Bed needs a single supported Bluetooth service with command and status channels.",
+          "check_atlas_lift_transport_missing": "❌ Atlas Lift needs a single supported Bluetooth service with a writable command channel.",
+          "check_sleeptime_uart_missing": "❌ The Bluetooth device lacks the command and status channels Sleeptime needs.",
+          "check_truemotion_transport_missing": "⚠️ The receiver does not expose the trueMotion command and status channels.",
+          "check_mattresspoint_uart_missing": "❌ The Bluetooth device lacks the command and status channels MattressPoint needs. Check the device and selected app."
         }
       },
       "diagnostic": {
@@ -513,72 +524,100 @@
       "rize_aviada_confirm": {
         "title": "Confirm your Rize Aviada receiver",
         "description": "Confirm that **Rize Aviada 2.5** already controls your bed at Bluetooth address `{address}`. This setup is for one physical receiver. Close the app after checking the address so Home Assistant can connect.",
-        "data": {"confirm": "I confirmed this address in the Rize Aviada 2.5 app"}
+        "data": {
+          "confirm": "I confirmed this address in the Rize Aviada 2.5 app"
+        }
       },
       "retry_rize_aviada_receiver": {
         "title": "Verify your Rize Aviada receiver",
         "description": "Home Assistant needs a recent raw Bluetooth advertisement for **{name}** and a compatible connection with a Nordic UART control channel. Wake the bed and try again. Select an adapter or proxy that reports raw advertisements if needed.\n\n{capabilities}",
-        "data": {"action": "What would you like to do?"}
+        "data": {
+          "action": "What would you like to do?"
+        }
       },
       "rize_contempo_iii_confirm": {
         "title": "Confirm your Rize Contempo III receiver",
         "description": "Confirm that the **Rize Contempo III** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
-        "data": {"confirm": "I confirmed this address in the Rize Contempo III app"}
+        "data": {
+          "confirm": "I confirmed this address in the Rize Contempo III app"
+        }
       },
       "retry_rize_contempo_iii_receiver": {
         "title": "Verify your Rize Contempo III receiver",
         "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
-        "data": {"action": "What would you like to do?"}
+        "data": {
+          "action": "What would you like to do?"
+        }
       },
       "m_firm_900_confirm": {
         "title": "Confirm your M-Firm 900 receiver",
         "description": "Confirm that the **M-Firm 900** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
-        "data": {"confirm": "I confirmed this address in the M-Firm 900 app"}
+        "data": {
+          "confirm": "I confirmed this address in the M-Firm 900 app"
+        }
       },
       "retry_m_firm_900_receiver": {
         "title": "Verify your M-Firm 900 receiver",
         "description": "Home Assistant needs a recent iFlex Bluetooth packet from the scanner that connects and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
-        "data": {"action": "What would you like to do?"}
+        "data": {
+          "action": "What would you like to do?"
+        }
       },
       "rize_clarity_ii_confirm": {
         "title": "Confirm your Rize Clarity II receiver",
         "description": "Confirm that the **Rize Clarity II** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
-        "data": {"confirm": "I confirmed this address in the Rize Clarity II app"}
+        "data": {
+          "confirm": "I confirmed this address in the Rize Clarity II app"
+        }
       },
       "retry_rize_clarity_ii_receiver": {
         "title": "Verify your Rize Clarity II receiver",
         "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
-        "data": {"action": "What would you like to do?"}
+        "data": {
+          "action": "What would you like to do?"
+        }
       },
       "jerome_c3_confirm": {
         "title": "Confirm your Jerome's C3 receiver",
         "description": "Confirm that the **Jerome's C3** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
-        "data": {"confirm": "I confirmed this address in the Jerome's C3 app"}
+        "data": {
+          "confirm": "I confirmed this address in the Jerome's C3 app"
+        }
       },
       "retry_jerome_c3_receiver": {
         "title": "Verify your Jerome's C3 receiver",
         "description": "Home Assistant needs a recent Bluetooth packet with an iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
-        "data": {"action": "What would you like to do?"}
+        "data": {
+          "action": "What would you like to do?"
+        }
       },
       "okin_gateway_confirm": {
         "title": "Confirm your receiver",
         "description": "Confirm that {app} controls the receiver at {address} and that its app layout is {layout}.",
-        "data": {"confirm": "I use this app and layout with this receiver"}
+        "data": {
+          "confirm": "I use this app and layout with this receiver"
+        }
       },
       "power_bob_ultra_confirm": {
         "title": "Confirm your Power Bob Ultra receiver",
         "description": "Confirm that the **Power Bob Ultra** app controls your bed at Bluetooth address `{address}`. Other adjustable beds can also advertise an iFlex name.",
-        "data": {"confirm": "I confirmed this address in the Power Bob Ultra app"}
+        "data": {
+          "confirm": "I confirmed this address in the Power Bob Ultra app"
+        }
       },
       "retry_power_bob_ultra_receiver": {
         "title": "Verify your Power Bob Ultra receiver",
         "description": "The Bluetooth adapter needs a recent packet with a complete iFlex name and a compatible control channel for **{name}**. Disconnect the app to free the Bluetooth connection, wake the bed, and try again.\n\n{capabilities}",
-        "data": {"action": "What would you like to do?"}
+        "data": {
+          "action": "What would you like to do?"
+        }
       },
       "hastens_confirm": {
         "title": "Confirm your Hästens receiver",
         "description": "Use this setup only for the receiver at `{address}` that you already control with **Hästens remote 2.0** using the **{model}** layout. Confirm that the app's head, foot and combined controls move the intended sections on this receiver.",
-        "data": {"confirm": "I confirmed all three movement controls on this receiver"}
+        "data": {
+          "confirm": "I confirmed all three movement controls on this receiver"
+        }
       },
       "profile_questions": {
         "title": "{profile} settings",
@@ -610,8 +649,8 @@
           "vmatbasic_profile": "V-MAT Basic product profile",
           "vmatbasic_floor_level": "Saved floor brightness",
           "vmatbasic_floor_minutes": "Saved floor timer (minutes)",
-          "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
-          "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "qms_trimix_receiver": "Adjustable bed 8.0 Bluetooth address",
+          "comfortbase_ore_receiver": "ComfortBase Bluetooth receiver",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
           "stareep_receiver": "Standalone Stareep receiver",
@@ -714,8 +753,8 @@
           "vmatbasic_profile": "The product the V-MAT Basic app shows.",
           "vmatbasic_floor_level": "Optional. CBI accepts 0 to 255; XT-Box accepts 1 to 6.",
           "vmatbasic_floor_minutes": "CBI accepts 0 to 1439 minutes; XT-Box accepts 0 to 255.",
-          "a136_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
-          "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
+          "qms_trimix_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
+          "comfortbase_ore_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
@@ -788,7 +827,7 @@
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
-          "ergobq_serial": "The first six bytes of manufacturer 0xFFFF data. Byte 4 selects the four-motor layout; blank uses the app’s two-motor default.",
+          "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
         },
@@ -1166,7 +1205,7 @@
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
-      "a136_receiver": "Home Assistant could not verify the selected Adjustable bed 8.0 receiver.",
+      "qms_trimix_receiver": "Home Assistant could not verify the selected Adjustable bed 8.0 receiver.",
       "softide_335_receiver_mismatch": "Home Assistant could not verify the connected Softide receiver's Bluetooth name and control channels.",
       "hilding_anders_receiver": "Home Assistant could not verify the selected HILDING ANDERS receiver.",
       "dauphin_receiver": "Home Assistant could not verify the selected DAUPHIN receiver.",
@@ -1222,11 +1261,11 @@
       "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
-      "a136_confirm_receiver": "Select the exact Bluetooth address you control with Adjustable bed 8.0.",
-      "comfortbase_a118_confirm_receiver": "Confirm the exact Bluetooth receiver you use in ComfortBase.",
+      "qms_trimix_confirm_receiver": "Select the exact Bluetooth address you control with Adjustable bed 8.0.",
+      "comfortbase_ore_confirm_receiver": "Confirm the exact Bluetooth receiver you use in ComfortBase.",
       "okin_legacy_confirm_receiver": "Confirm that the selected app moves this receiver at the displayed Bluetooth address.",
       "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
-      "comfortbase_a118_choose_model": "Choose the model shown in ComfortBase.",
+      "comfortbase_ore_choose_model": "Choose the model shown in ComfortBase.",
       "cheers_smart_butler_confirm_receiver": "Enter the address of the selected Bluetooth receiver.",
       "cheers_smart_butler_model": "Choose the receiver model or adjustable mattress you use in CHEERS Smart Butler.",
       "dewert_smart_remote_confirmation_required": "Enter the address of the same receiver you selected from DEWERT smart remote.",
@@ -1353,7 +1392,7 @@
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
       "alya_layout_invalid": "The selected Alya layout is missing its required Bluetooth write/notify roles. Choose the layout shown in your app.",
-      "ergobq_identity": "Select an ErgoBQ BED product, a valid six-byte serial (or blank), and a channel stamp of at most 510 UTF-8 bytes.",
+      "ergobq_identity": "Select an ErgoBQ BED product, a valid six-byte serial (or leave blank), and a valid channel stamp.",
       "mattresspoint_gatt": "The Bluetooth device lacks the write-without-response and status channels MattressPoint needs. Check the device and selected app.",
       "tempur_product_not_in_app": "This advertised SDK product is excluded by the Tempur Relax Control app. Choose the app for your device.",
       "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed."
@@ -1468,9 +1507,9 @@
           "motion_bed_restored": "Use a profile restored by the app",
           "starcode_lift_entries": "Independently addressed lifts",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
-          "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
+          "qms_trimix_receiver": "Adjustable bed 8.0 Bluetooth address",
           "adjustable_lift_bed_receiver": "Bluetooth address controlled by Adjustable Lift Bed",
-          "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "comfortbase_ore_receiver": "ComfortBase Bluetooth receiver",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
           "zinus_receiver": "Zinus智能 Bluetooth receiver",
@@ -1611,9 +1650,9 @@
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "starcode_abm5_4_command_selector": "Automatic works for most beds. Choose the control box type only if the bed responds wrongly.",
           "starcode_abm5_4_transport_selector": "Automatic follows the bed's Bluetooth name. Change it only if the bed doesn't respond.",
-          "a136_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
+          "qms_trimix_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
           "adjustable_lift_bed_receiver": "Confirm that the Adjustable Lift Bed app controls this exact address.",
-          "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
+          "comfortbase_ore_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -1625,7 +1664,7 @@
           "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
-          "jd_jingzao_receiver": "Confirm this receiver in Reconfigure.",
+          "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
@@ -1648,7 +1687,21 @@
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
-          "sleep_assistant_parameters": "Optional local JSON with calibration, gain, out_of_bed, anti_snore and anti_snore_levels values from your selected model. Leave empty if unknown. No account or login data."
+          "sleep_assistant_parameters": "Optional local JSON with calibration, gain, out_of_bed, anti_snore and anti_snore_levels values from your selected model. Leave empty if unknown. No account or login data.",
+          "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
+          "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
+          "titan_enso_confirmed_address": "Enter the selected Bluetooth address after verifying that the Titan by Enso app moves this bed.",
+          "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
+          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
+          "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
+          "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
+          "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
+          "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
+          "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
+          "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
+          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
         }
       },
       "remove_bond": {
@@ -1699,9 +1752,9 @@
         "title": "Left side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
-          "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
+          "qms_trimix_receiver": "Adjustable bed 8.0 Bluetooth address",
           "adjustable_lift_bed_receiver": "Bluetooth address controlled by Adjustable Lift Bed",
-          "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "comfortbase_ore_receiver": "ComfortBase Bluetooth receiver",
           "zinus_receiver": "Zinus智能 Bluetooth receiver",
           "aeroflex_confirmed_address": "Bluetooth address used in the Aeroflex app",
           "aeroflex_receiver": "Aeroflex Bed Bluetooth receiver",
@@ -1928,16 +1981,47 @@
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
-          "sleep_assistant_parameters": "Optional local JSON with calibration, gain, out_of_bed, anti_snore and anti_snore_levels values from your selected model. Leave empty if unknown. No account or login data."
+          "sleep_assistant_parameters": "Optional local JSON with calibration, gain, out_of_bed, anti_snore and anti_snore_levels values from your selected model. Leave empty if unknown. No account or login data.",
+          "beyosa_confirmed_address": "Enter the address of the receiver that the Beyosa app already controls. Choose the same motor layout as in the app.",
+          "beyosa_receiver": "Choose the service shown for this address in a Bluetooth scanner. Close the scanner and the Beyosa app before continuing.",
+          "qms_trimix_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
+          "comfortbase_ore_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
+          "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
+          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
+          "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
+          "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
+          "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
+          "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
+          "titan_enso_confirmed_address": "Enter the selected Bluetooth address after verifying that the Titan by Enso app moves this bed.",
+          "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
+          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
+          "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
+          "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
+          "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
+          "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
+          "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
+          "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
+          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
+          "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
+          "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
+          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
+          "aeroflex_receiver": "Confirm that Aeroflex Bed 1.0.7 controls this exact Bluetooth device.",
+          "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
+          "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
+          "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving."
         }
       },
       "right_settings": {
         "title": "Right side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
-          "a136_receiver": "Adjustable bed 8.0 Bluetooth address",
+          "qms_trimix_receiver": "Adjustable bed 8.0 Bluetooth address",
           "adjustable_lift_bed_receiver": "Bluetooth address controlled by Adjustable Lift Bed",
-          "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
+          "comfortbase_ore_receiver": "ComfortBase Bluetooth receiver",
           "zinus_receiver": "Zinus智能 Bluetooth receiver",
           "aeroflex_confirmed_address": "Bluetooth address used in the Aeroflex app",
           "aeroflex_receiver": "Aeroflex Bed Bluetooth receiver",
@@ -2164,7 +2248,38 @@
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
-          "sleep_assistant_parameters": "Optional local JSON with calibration, gain, out_of_bed, anti_snore and anti_snore_levels values from your selected model. Leave empty if unknown. No account or login data."
+          "sleep_assistant_parameters": "Optional local JSON with calibration, gain, out_of_bed, anti_snore and anti_snore_levels values from your selected model. Leave empty if unknown. No account or login data.",
+          "beyosa_confirmed_address": "Enter the address of the receiver that the Beyosa app already controls. Choose the same motor layout as in the app.",
+          "beyosa_receiver": "Choose the service shown for this address in a Bluetooth scanner. Close the scanner and the Beyosa app before continuing.",
+          "qms_trimix_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
+          "comfortbase_ore_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
+          "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
+          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
+          "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
+          "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
+          "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
+          "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
+          "titan_enso_confirmed_address": "Enter the selected Bluetooth address after verifying that the Titan by Enso app moves this bed.",
+          "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
+          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
+          "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
+          "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
+          "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
+          "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
+          "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
+          "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
+          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
+          "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
+          "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
+          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
+          "aeroflex_receiver": "Confirm that Aeroflex Bed 1.0.7 controls this exact Bluetooth device.",
+          "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
+          "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
+          "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving."
         }
       },
       "estimated_positions": {
@@ -2397,56 +2512,120 @@
   },
   "entity": {
     "button": {
-      "dauphin_refresh": {"name": "Refresh bed state"},
-      "combined_movement_up": {"name": "Raise sections together"},
-      "chair_position_up": {"name": "Raise chair position"},
-      "chair_position_down": {"name": "Lower chair position"},
-      "okin_remote_bts_massage_mode_1": {"name": "Massage mode 1"},
-      "okin_remote_bts_massage_mode_2": {"name": "Massage mode 2"},
-      "okin_remote_bts_massage_mode_3": {"name": "Massage mode 3"},
-      "okin_remote_bts_massage_off": {"name": "Massage off"},
-      "okin_remote_bts_massage_head_up": {"name": "Increase head massage"},
-      "okin_remote_bts_massage_head_down": {"name": "Decrease head massage"},
-      "okin_remote_bts_massage_foot_up": {"name": "Increase foot massage"},
-      "okin_remote_bts_massage_foot_down": {"name": "Decrease foot massage"},
-      "okin_remote_bts_massage_toggle": {"name": "Toggle massage"},
-      "okin_remote_bts_massage_wave": {"name": "Wave massage"},
-      "okin_remote_bts_sync": {"name": "Toggle synchronization"},
-      "okin_remote_bts_outlet": {"name": "Toggle outlet"},
-      "okin_remote_bts_lock": {"name": "Toggle control lock"},
-      "okin_remote_bts_save_memory": {"name": "Save memory"},
-      "rise_up": {"name": "Raise seat lift"},
-      "rise_down": {"name": "Lower seat lift"},
-      "combined_movement_down": {"name": "Lower sections together"},
-      "shus_left_traction_start": {
-        "name": "Start left traction"
+      "dauphin_refresh": {
+        "name": "Refresh bed state"
       },
-      "shus_left_traction_end": {
-        "name": "End left traction"
+      "combined_movement_up": {
+        "name": "Raise sections together"
       },
-      "shus_right_traction_start": {
-        "name": "Start right traction"
+      "chair_position_up": {
+        "name": "Raise chair position"
       },
-      "shus_right_traction_end": {
-        "name": "End right traction"
+      "chair_position_down": {
+        "name": "Lower chair position"
       },
-      "falcon_refresh_alarm": {"name": "Refresh alarm"},
-      "tsi_rfp_status_refresh": {"name": "Refresh receiver status"},
-      "morpheus_refresh_alarm": {"name": "Refresh alarm"},
-      "morpheus_refresh_massage": {"name": "Refresh massage"},
-      "morpheus_reset_memory": {"name": "Reset saved positions"},
-      "release_held_control": {"name": "Release held control"},
-      "tss_refresh": {"name": "Refresh bed features"},
-      "softide_section_a_up": {"name": "A section up"},
-      "softide_section_a_down": {"name": "A section down"},
-      "softide_section_b_up": {"name": "B section up"},
-      "softide_section_b_down": {"name": "B section down"},
-      "konfurt_massage": {"name": "Toggle massage"},
-      "konfurt_massage_head": {"name": "Cycle head massage"},
-      "konfurt_massage_foot": {"name": "Cycle feet massage"},
-      "konfurt_massage_wave": {"name": "Cycle massage wave"},
-      "konfurt_massage_timer": {"name": "Cycle massage timer"},
-      "konfurt_query_alarm": {"name": "Refresh bed alarm"},
+      "okin_remote_bts_massage_mode_1": {
+        "name": "Massage mode 1"
+      },
+      "okin_remote_bts_massage_mode_2": {
+        "name": "Massage mode 2"
+      },
+      "okin_remote_bts_massage_mode_3": {
+        "name": "Massage mode 3"
+      },
+      "okin_remote_bts_massage_off": {
+        "name": "Massage off"
+      },
+      "okin_remote_bts_massage_head_up": {
+        "name": "Increase head massage"
+      },
+      "okin_remote_bts_massage_head_down": {
+        "name": "Decrease head massage"
+      },
+      "okin_remote_bts_massage_foot_up": {
+        "name": "Increase foot massage"
+      },
+      "okin_remote_bts_massage_foot_down": {
+        "name": "Decrease foot massage"
+      },
+      "okin_remote_bts_massage_toggle": {
+        "name": "Toggle massage"
+      },
+      "okin_remote_bts_massage_wave": {
+        "name": "Wave massage"
+      },
+      "okin_remote_bts_sync": {
+        "name": "Toggle synchronization"
+      },
+      "okin_remote_bts_outlet": {
+        "name": "Toggle outlet"
+      },
+      "okin_remote_bts_lock": {
+        "name": "Toggle control lock"
+      },
+      "okin_remote_bts_save_memory": {
+        "name": "Save memory"
+      },
+      "rise_up": {
+        "name": "Raise seat lift"
+      },
+      "rise_down": {
+        "name": "Lower seat lift"
+      },
+      "combined_movement_down": {
+        "name": "Lower sections together"
+      },
+      "falcon_refresh_alarm": {
+        "name": "Refresh alarm"
+      },
+      "tsi_rfp_status_refresh": {
+        "name": "Refresh receiver status"
+      },
+      "morpheus_refresh_alarm": {
+        "name": "Refresh alarm"
+      },
+      "morpheus_refresh_massage": {
+        "name": "Refresh massage"
+      },
+      "morpheus_reset_memory": {
+        "name": "Reset saved positions"
+      },
+      "release_held_control": {
+        "name": "Release held control"
+      },
+      "tss_refresh": {
+        "name": "Refresh bed features"
+      },
+      "softide_section_a_up": {
+        "name": "A section up"
+      },
+      "softide_section_a_down": {
+        "name": "A section down"
+      },
+      "softide_section_b_up": {
+        "name": "B section up"
+      },
+      "softide_section_b_down": {
+        "name": "B section down"
+      },
+      "konfurt_massage": {
+        "name": "Toggle massage"
+      },
+      "konfurt_massage_head": {
+        "name": "Cycle head massage"
+      },
+      "konfurt_massage_foot": {
+        "name": "Cycle feet massage"
+      },
+      "konfurt_massage_wave": {
+        "name": "Cycle massage wave"
+      },
+      "konfurt_massage_timer": {
+        "name": "Cycle massage timer"
+      },
+      "konfurt_query_alarm": {
+        "name": "Refresh bed alarm"
+      },
       "dynasty_base_a_head_massage": {
         "name": "Head massage"
       },
@@ -2465,26 +2644,54 @@
       "dynasty_base_a_flat_zero_g": {
         "name": "Flat and zero gravity"
       },
-      "vibradorm_app_massage_off": {"name": "Stop massage"},
-      "smart_base_query": {"name": "Refresh bed settings"},
-      "smart_base_cancel_alarm": {"name": "Cancel alarm"},
+      "vibradorm_app_massage_off": {
+        "name": "Stop massage"
+      },
+      "smart_base_query": {
+        "name": "Refresh bed settings"
+      },
+      "smart_base_cancel_alarm": {
+        "name": "Cancel alarm"
+      },
       "active_sleep_refresh": {
         "name": "Refresh state"
       },
       "active_sleep_height_ack": {
         "name": "Acknowledge bed height warning"
       },
-      "powersbedding_save_zero_g": {"name": "Save zero gravity"},
-      "powersbedding_start": {"name": "Start massage"},
-      "powersbedding_stop": {"name": "Stop massage"},
-      "powersbedding_toggle": {"name": "Toggle massage"},
-      "powersbedding_head_up": {"name": "Increase head massage"},
-      "powersbedding_head_down": {"name": "Decrease head massage"},
-      "powersbedding_foot_up": {"name": "Increase foot massage"},
-      "powersbedding_foot_down": {"name": "Decrease foot massage"},
-      "powersbedding_wave": {"name": "Next massage wave"},
-      "powersbedding_timer": {"name": "Next massage timer"},
-      "powersbedding_query_alarm": {"name": "Refresh bed alarm"},
+      "powersbedding_save_zero_g": {
+        "name": "Save zero gravity"
+      },
+      "powersbedding_start": {
+        "name": "Start massage"
+      },
+      "powersbedding_stop": {
+        "name": "Stop massage"
+      },
+      "powersbedding_toggle": {
+        "name": "Toggle massage"
+      },
+      "powersbedding_head_up": {
+        "name": "Increase head massage"
+      },
+      "powersbedding_head_down": {
+        "name": "Decrease head massage"
+      },
+      "powersbedding_foot_up": {
+        "name": "Increase foot massage"
+      },
+      "powersbedding_foot_down": {
+        "name": "Decrease foot massage"
+      },
+      "powersbedding_wave": {
+        "name": "Next massage wave"
+      },
+      "powersbedding_timer": {
+        "name": "Next massage timer"
+      },
+      "powersbedding_query_alarm": {
+        "name": "Refresh bed alarm"
+      },
       "meisemobell_refresh_alarms": {
         "name": "Refresh alarms"
       },
@@ -2512,67 +2719,135 @@
       "suta_king_koil_clock": {
         "name": "Read bed clock"
       },
-      "ai_bed_sleep_recall": {"name": "Sleep recall"},
-      "ai_bed_decomp_recall": {"name": "Decompression recall"},
-      "ai_bed_decomp_program": {"name": "Decompression program"},
-      "ai_bed_deep_recall": {"name": "Deep recall"},
-      "ai_bed_leisure_recall": {"name": "Leisure recall"},
-      "ai_bed_deep_program": {"name": "Deep program"},
-      "ai_bed_head_up": {"name": "Head up"},
-      "ai_bed_foot_up": {"name": "Foot up"},
-      "ai_bed_head_down": {"name": "Head down"},
-      "ai_bed_foot_down": {"name": "Foot down"},
-      "ai_bed_both_up": {"name": "Both up"},
-      "ai_bed_both_down": {"name": "Both down"},
-      "ai_bed_recall_sleep": {"name": "Recall Sleep"},
-      "ai_bed_recall_leisure": {"name": "Recall Leisure"},
-      "ai_bed_recall_relax": {"name": "Recall Relax"},
-      "ai_bed_recall_deep": {"name": "Recall Deep"},
-      "ai_bed_recall_sleep_aid": {"name": "Recall Sleep Aid"},
-      "ai_bed_recall_decomp": {"name": "Recall Decomp"},
-      "ai_bed_program_leisure": {"name": "Program Leisure (id2)"},
-      "ai_bed_program_relax": {"name": "Program Relax (id3)"},
-      "ai_bed_program_deep": {"name": "Program Deep (id4)"},
-      "ai_bed_program_sleep_aid": {"name": "Program Sleep Aid (id5)"},
-      "ai_bed_program_decomp": {"name": "Program Decomp (id6)"},
-      "ai_bed_both_rise": {"name": "Both Rise (id301)"},
-      "ai_bed_foot_rise": {"name": "Foot Rise (id201)"},
-      "ai_bed_head_rise": {"name": "Head Rise (id101)"},
-      "ai_bed_wake_up_recall": {"name": "Wake-up recall"},
-      "ai_bed_leisure_program": {"name": "Leisure program"},
-      "ai_bed_relax_program": {"name": "Relax program"},
-      "ai_bed_relax_recall": {"name": "Relax recall"},
-      "ai_bed_sleep_aid_program": {"name": "Sleep Aid program"},
-      "ai_bed_sleep_aid_recall": {"name": "Sleep Aid recall"},
-      "ai_bed_status": {"name": "Status"},
-      "ai_bed_capabilities": {"name": "Capabilities"},
-      "ai_bed_firmware": {"name": "Firmware"},
-      "ai_bed_build_target": {"name": "Build target"},
-      "ai_bed_calibrate": {"name": "Calibrate"},
-      "ai_bed_sleep_aid_reset": {"name": "Sleep aid reset"},
-      "ai_bed_qc_sample": {"name": "Qc sample"},
-      "ai_bed_qc_stm32": {"name": "Qc stm32"},
-      "ai_bed_qc_wave": {"name": "Qc wave"},
-      "restonic_underbedlighting": {
-        "name": "Underbed light action"
+      "ai_bed_sleep_recall": {
+        "name": "Sleep recall"
       },
-      "restonic_headstrengthadd": {
-        "name": "Head massage intensity up"
+      "ai_bed_decomp_recall": {
+        "name": "Decompression recall"
       },
-      "restonic_footstrengthadd": {
-        "name": "Foot massage intensity up"
+      "ai_bed_decomp_program": {
+        "name": "Decompression program"
       },
-      "restonic_massagetimer": {
-        "name": "Massage timer cycle"
+      "ai_bed_deep_recall": {
+        "name": "Deep recall"
       },
-      "restonic_waveadd": {
-        "name": "Massage mode next"
+      "ai_bed_leisure_recall": {
+        "name": "Leisure recall"
       },
-      "restonic_massageswitch": {
-        "name": "Massage toggle"
+      "ai_bed_deep_program": {
+        "name": "Deep program"
       },
-      "flexispot_left_back_up": {"name": "Left back up"},
-      "flexispot_left_back_down": {"name": "Left back down"},
+      "ai_bed_head_up": {
+        "name": "Head up"
+      },
+      "ai_bed_foot_up": {
+        "name": "Foot up"
+      },
+      "ai_bed_head_down": {
+        "name": "Head down"
+      },
+      "ai_bed_foot_down": {
+        "name": "Foot down"
+      },
+      "ai_bed_both_up": {
+        "name": "Both up"
+      },
+      "ai_bed_both_down": {
+        "name": "Both down"
+      },
+      "ai_bed_recall_sleep": {
+        "name": "Sleep"
+      },
+      "ai_bed_recall_leisure": {
+        "name": "Leisure"
+      },
+      "ai_bed_recall_relax": {
+        "name": "Relax"
+      },
+      "ai_bed_recall_deep": {
+        "name": "Deep sleep"
+      },
+      "ai_bed_recall_sleep_aid": {
+        "name": "Sleep aid"
+      },
+      "ai_bed_recall_decomp": {
+        "name": "Decompression"
+      },
+      "ai_bed_program_leisure": {
+        "name": "Save leisure"
+      },
+      "ai_bed_program_relax": {
+        "name": "Save relax"
+      },
+      "ai_bed_program_deep": {
+        "name": "Save deep sleep"
+      },
+      "ai_bed_program_sleep_aid": {
+        "name": "Save sleep aid"
+      },
+      "ai_bed_program_decomp": {
+        "name": "Save decompression"
+      },
+      "ai_bed_both_rise": {
+        "name": "Raise head and foot"
+      },
+      "ai_bed_foot_rise": {
+        "name": "Raise foot"
+      },
+      "ai_bed_head_rise": {
+        "name": "Raise head"
+      },
+      "ai_bed_wake_up_recall": {
+        "name": "Wake-up recall"
+      },
+      "ai_bed_leisure_program": {
+        "name": "Leisure program"
+      },
+      "ai_bed_relax_program": {
+        "name": "Relax program"
+      },
+      "ai_bed_relax_recall": {
+        "name": "Relax recall"
+      },
+      "ai_bed_sleep_aid_program": {
+        "name": "Save sleep aid"
+      },
+      "ai_bed_sleep_aid_recall": {
+        "name": "Sleep aid"
+      },
+      "ai_bed_status": {
+        "name": "Status"
+      },
+      "ai_bed_capabilities": {
+        "name": "Capabilities"
+      },
+      "ai_bed_firmware": {
+        "name": "Firmware"
+      },
+      "ai_bed_build_target": {
+        "name": "Build target"
+      },
+      "ai_bed_calibrate": {
+        "name": "Calibrate"
+      },
+      "ai_bed_sleep_aid_reset": {
+        "name": "Sleep aid reset"
+      },
+      "ai_bed_qc_sample": {
+        "name": "Factory sample check"
+      },
+      "ai_bed_qc_stm32": {
+        "name": "Factory controller check"
+      },
+      "ai_bed_qc_wave": {
+        "name": "Factory wave check"
+      },
+      "flexispot_left_back_up": {
+        "name": "Left back up"
+      },
+      "flexispot_left_back_down": {
+        "name": "Left back down"
+      },
       "lights_toggle": {
         "name": "Toggle under-bed light"
       },
@@ -2589,10 +2864,10 @@
         "name": "Side B head down"
       },
       "axis_massage_timer": {
-        "name": "Press massage timer key"
+        "name": "Cycle massage timer"
       },
       "axis_snore": {
-        "name": "Press snore key"
+        "name": "Anti-snore"
       },
       "sleep_assist_pro_massage_timer": {
         "name": "Cycle massage timer"
@@ -2667,7 +2942,7 @@
         "name": "Decrease under-bed light"
       },
       "vindo_identify": {
-        "name": "Identify Vindö bed"
+        "name": "Identify bed"
       },
       "dorsal_lumbar_pillow_up": {
         "name": "Lumbar and pillow up"
@@ -2693,25 +2968,57 @@
       "dorsal_zero_gravity_down": {
         "name": "Zero gravity motor down"
       },
-      "aminach_release": { "name": "Release held control" },
-      "roewa_memory_store": {"name": "Enable memory storage"},
-      "roewa_release": {"name": "Release held control"},
+      "aminach_release": {
+        "name": "Release held control"
+      },
+      "roewa_memory_store": {
+        "name": "Enable memory storage"
+      },
+      "roewa_release": {
+        "name": "Release held control"
+      },
       "avek_release": {
         "name": "Release held control"
       },
-      "ifit_release": { "name": "Release held control" },
-      "leva_release": { "name": "Release motion control" },
-      "leva_massage_head": { "name": "Cycle head massage" },
-      "leva_massage_foot": { "name": "Cycle feet massage" },
-      "leva_massage_timer": { "name": "Cycle massage timer" },
-      "leva_home_flat": { "name": "Home quick flat" },
-      "leva_home_zero_g": { "name": "Home quick zero gravity" },
-      "leva_home_anti_snore": { "name": "Home quick anti-snore" },
-      "leva_home_tv": { "name": "Home quick TV" },
-      "okimattmotion_save_zero_g": { "name": "Save zero gravity" },
-      "okimattmotion_save_flat": { "name": "Save flat" },
-      "okimattmotion_save_anti_snore": { "name": "Save quiet sleep" },
-      "okimattmotion_book": { "name": "Book" },
+      "ifit_release": {
+        "name": "Release held control"
+      },
+      "leva_release": {
+        "name": "Release motion control"
+      },
+      "leva_massage_head": {
+        "name": "Cycle head massage"
+      },
+      "leva_massage_foot": {
+        "name": "Cycle feet massage"
+      },
+      "leva_massage_timer": {
+        "name": "Cycle massage timer"
+      },
+      "leva_home_flat": {
+        "name": "Quick flat"
+      },
+      "leva_home_zero_g": {
+        "name": "Quick zero gravity"
+      },
+      "leva_home_anti_snore": {
+        "name": "Quick anti-snore"
+      },
+      "leva_home_tv": {
+        "name": "Quick TV"
+      },
+      "okimattmotion_save_zero_g": {
+        "name": "Save zero gravity"
+      },
+      "okimattmotion_save_flat": {
+        "name": "Save flat"
+      },
+      "okimattmotion_save_anti_snore": {
+        "name": "Save quiet sleep"
+      },
+      "okimattmotion_book": {
+        "name": "Reading"
+      },
       "comfort_enhancements_quiet_sleep": {
         "name": "Quiet sleep"
       },
@@ -2812,7 +3119,7 @@
         "name": "Save to memory 6"
       },
       "memory_save_key": {
-        "name": "Memory save key"
+        "name": "Save memory"
       },
       "pocket_light": {
         "name": "Pocket light"
@@ -3027,9 +3334,15 @@
       "sleeptime_release": {
         "name": "Release held control"
       },
-      "flex_light": {"name": "Toggle light"},
-      "flex_lock": {"name": "Toggle lock"},
-      "flex_outlet": {"name": "Toggle power outlet"},
+      "flex_light": {
+        "name": "Toggle light"
+      },
+      "flex_lock": {
+        "name": "Toggle lock"
+      },
+      "flex_outlet": {
+        "name": "Toggle power outlet"
+      },
       "remote_action": {
         "name": "Remote action"
       },
@@ -3117,10 +3430,18 @@
       "lower_section_down": {
         "name": "Lower section down"
       },
-      "moteck_single_motor_up": {"name": "Motor up"},
-      "moteck_single_motor_down": {"name": "Motor down"},
-      "moteck_foot_up": {"name": "Foot up"},
-      "moteck_foot_down": {"name": "Foot down"},
+      "moteck_single_motor_up": {
+        "name": "Motor up"
+      },
+      "moteck_single_motor_down": {
+        "name": "Motor down"
+      },
+      "moteck_foot_up": {
+        "name": "Foot up"
+      },
+      "moteck_foot_down": {
+        "name": "Foot down"
+      },
       "lumbar_pillow_up": {
         "name": "Lumbar and pillow up"
       },
@@ -3721,7 +4042,7 @@
       "bedsense_waist_down": {
         "name": "Waist down"
       },
-      "adjustable_bed_a136_waist_down": {
+      "qms_trimix_waist_down": {
         "name": "Waist down"
       },
       "motion_bed_left_legs_up": {
@@ -3733,7 +4054,7 @@
       "bedsense_back_up": {
         "name": "Back up"
       },
-      "adjustable_bed_a136_back_up": {
+      "qms_trimix_back_up": {
         "name": "Back up"
       },
       "motion_bed_right_back_down": {
@@ -3772,7 +4093,7 @@
       "bedsense_head_up": {
         "name": "Head up"
       },
-      "adjustable_bed_a136_head_up": {
+      "qms_trimix_head_up": {
         "name": "Head up"
       },
       "pillow_up": {
@@ -3784,7 +4105,7 @@
       "bedsense_head_down": {
         "name": "Head down"
       },
-      "adjustable_bed_a136_head_down": {
+      "qms_trimix_head_down": {
         "name": "Head down"
       },
       "elevate_actuator_1_down": {
@@ -3793,7 +4114,7 @@
       "bedsense_legs_down": {
         "name": "Legs down"
       },
-      "adjustable_bed_a136_legs_down": {
+      "qms_trimix_legs_down": {
         "name": "Legs down"
       },
       "motion_bed_lift_down": {
@@ -3835,7 +4156,7 @@
       "bedsense_back_down": {
         "name": "Back down"
       },
-      "adjustable_bed_a136_back_down": {
+      "qms_trimix_back_down": {
         "name": "Back down"
       },
       "motion_bed_left_back_up": {
@@ -3859,7 +4180,7 @@
       "bedsense_waist_up": {
         "name": "Waist up"
       },
-      "adjustable_bed_a136_waist_up": {
+      "qms_trimix_waist_up": {
         "name": "Waist up"
       },
       "keeson_legs_down": {
@@ -3928,7 +4249,7 @@
       "bedsense_legs_up": {
         "name": "Legs up"
       },
-      "adjustable_bed_a136_legs_up": {
+      "qms_trimix_legs_up": {
         "name": "Legs up"
       },
       "auxiliary_1_up": {
@@ -3955,7 +4276,7 @@
       "bedsense_hip_down": {
         "name": "Hip down"
       },
-      "adjustable_bed_a136_hip_down": {
+      "qms_trimix_hip_down": {
         "name": "Hip down"
       },
       "limoss_remote_motor_2_up": {
@@ -3964,21 +4285,25 @@
       "bedsense_hip_up": {
         "name": "Hip up"
       },
-      "adjustable_bed_a136_hip_up": {
+      "qms_trimix_hip_up": {
         "name": "Hip up"
       },
       "hjbed_foot_box_down": {
         "name": "Foot box down"
       },
-      "cosyworld_lift_up": {"name": "Lift up"},
-      "cosyworld_lift_down": {"name": "Lift down"},
+      "cosyworld_lift_up": {
+        "name": "Lift up"
+      },
+      "cosyworld_lift_down": {
+        "name": "Lift down"
+      },
       "tv_lift_up": {
         "name": "TV lift up"
       },
       "bedsense_back_and_leg_up": {
         "name": "Back and leg up"
       },
-      "adjustable_bed_a136_back_and_leg_up": {
+      "qms_trimix_back_and_leg_up": {
         "name": "Back and leg up"
       },
       "right_legs_down": {
@@ -4011,7 +4336,7 @@
       "bedsense_rise_and_fall_up": {
         "name": "Rise and fall up"
       },
-      "adjustable_bed_a136_rise_and_fall_up": {
+      "qms_trimix_rise_and_fall_up": {
         "name": "Rise and fall up"
       },
       "auxiliary_down": {
@@ -4035,7 +4360,7 @@
       "bedsense_rise_and_fall_down": {
         "name": "Rise and fall down"
       },
-      "adjustable_bed_a136_rise_and_fall_down": {
+      "qms_trimix_rise_and_fall_down": {
         "name": "Rise and fall down"
       },
       "richmat_mh_motor_5_up": {
@@ -4119,7 +4444,7 @@
       "bedsense_back_and_leg_down": {
         "name": "Back and leg down"
       },
-      "adjustable_bed_a136_back_and_leg_down": {
+      "qms_trimix_back_and_leg_down": {
         "name": "Back and leg down"
       },
       "limoss_remote_motor_1_down": {
@@ -4798,7 +5123,7 @@
         "name": "Leg relaxation"
       },
       "flexirest_reapply_alarm": {
-        "name": "Reapply reported alarm"
+        "name": "Reapply alarm"
       },
       "flexirest_query_fault": {
         "name": "Refresh bed fault"
@@ -4849,7 +5174,7 @@
         "name": "Cycle massage timer"
       },
       "titan_enso_timer_hold": {
-        "name": "Hold massage timer"
+        "name": "Massage timer"
       },
       "enso_massage_mode": {
         "name": "Cycle massage mode"
@@ -5035,22 +5360,22 @@
         "name": "Foot massage timer"
       },
       "kingkoil_light": {
-        "name": "Light button"
+        "name": "Under-bed light"
       },
       "kingkoil_massage_mode": {
-        "name": "Massage mode button"
+        "name": "Massage mode"
       },
       "kingkoil_massage_head": {
-        "name": "Head massage button"
+        "name": "Head massage"
       },
       "kingkoil_massage_foot": {
-        "name": "Foot massage button"
+        "name": "Foot massage"
       },
       "kingkoil_massage_timer": {
-        "name": "Massage timer button"
+        "name": "Massage timer"
       },
       "kingkoil_status_query": {
-        "name": "Refresh reported status"
+        "name": "Refresh status"
       },
       "ambient_flat": {
         "name": "Flat position"
@@ -5089,7 +5414,7 @@
         "name": "Right anti-snore"
       },
       "ambient_home_flat": {
-        "name": "Home flat"
+        "name": "Flat"
       },
       "ambient_refresh": {
         "name": "Refresh bed state"
@@ -5131,19 +5456,10 @@
         "name": "Waist down"
       },
       "axisdrive_query": {
-        "name": "Read bed settings"
+        "name": "Refresh bed settings"
       },
       "dynasty_query": {
         "name": "Query settings"
-      },
-      "jobs_save_lounge": {
-        "name": "Save Lounge"
-      },
-      "jobs_save_zero_g": {
-        "name": "Save Zero Gravity"
-      },
-      "jobs_save_incline": {
-        "name": "Save Incline"
       },
       "jobs_massage_on": {
         "name": "Massage on"
@@ -5161,16 +5477,16 @@
         "name": "Massage mode 4"
       },
       "jobs_smb_on": {
-        "name": "SMB on"
+        "name": "Smart bed massage on"
       },
       "jobs_smb_off": {
-        "name": "SMB off"
+        "name": "Smart bed massage off"
       },
       "jobs_query_sleep": {
-        "name": "Read sleep alarm"
+        "name": "Refresh sleep alarm"
       },
       "jobs_query_wake": {
-        "name": "Read wake alarm"
+        "name": "Refresh wake alarm"
       },
       "kingkoil_head_up": {
         "name": "Head up"
@@ -5441,18 +5757,54 @@
       },
       "easyctrl_save_light": {
         "name": "Save light settings"
+      },
+      "restonic_underbedlighting": {
+        "name": "Under-bed light"
+      },
+      "restonic_headstrengthadd": {
+        "name": "Head massage intensity up"
+      },
+      "restonic_footstrengthadd": {
+        "name": "Foot massage intensity up"
+      },
+      "restonic_massagetimer": {
+        "name": "Cycle massage timer"
+      },
+      "restonic_waveadd": {
+        "name": "Next massage mode"
+      },
+      "restonic_massageswitch": {
+        "name": "Massage toggle"
       }
     },
     "cover": {
-      "moteck_single_motor": {"name": "Motor"},
-      "moteck_foot": {"name": "Foot"},
-      "chair_position": {"name": "Chair position"},
-      "combined_movement": {"name": "Combined movement"},
-      "softide_section_a": {"name": "A section"},
-      "softide_section_b": {"name": "B section"},
-      "head_feet": {"name": "Head and foot"},
-      "lumbar_pillow": {"name": "Lumbar and pillow"},
-      "tilt": {"name": "Tilt"},
+      "moteck_single_motor": {
+        "name": "Motor"
+      },
+      "moteck_foot": {
+        "name": "Foot"
+      },
+      "chair_position": {
+        "name": "Chair position"
+      },
+      "combined_movement": {
+        "name": "Combined movement"
+      },
+      "softide_section_a": {
+        "name": "A section"
+      },
+      "softide_section_b": {
+        "name": "B section"
+      },
+      "head_feet": {
+        "name": "Head + feet"
+      },
+      "lumbar_pillow": {
+        "name": "Lumbar and pillow"
+      },
+      "tilt": {
+        "name": "Tilt"
+      },
       "sleep_assist_pro_side_b": {
         "name": "Side B head"
       },
@@ -5543,21 +5895,17 @@
       "feet": {
         "name": "Feet"
       },
-      "head_feet": {
-        "name": "Head + feet"
-      },
       "lumbar": {
         "name": "Lumbar"
       },
       "pillow": {
         "name": "Pillow"
       },
-      "rise": {"name": "Seat lift"},
+      "rise": {
+        "name": "Seat lift"
+      },
       "neck": {
         "name": "Neck"
-      },
-      "tilt": {
-        "name": "Tilt"
       },
       "auxiliary": {
         "name": "Auxiliary"
@@ -5580,7 +5928,9 @@
       "bed_height": {
         "name": "Bed height"
       },
-      "cosyworld_lift": {"name": "Lift"},
+      "cosyworld_lift": {
+        "name": "Lift"
+      },
       "lift": {
         "name": "Lift"
       },
@@ -5605,10 +5955,18 @@
       "head_right": {
         "name": "Right head"
       },
-      "both_heads": {"name": "Both heads"},
-      "left_tilt": {"name": "Left tilt"},
-      "right_tilt": {"name": "Right tilt"},
-      "both_tilts": {"name": "Both tilts"},
+      "both_heads": {
+        "name": "Both heads"
+      },
+      "left_tilt": {
+        "name": "Left tilt"
+      },
+      "right_tilt": {
+        "name": "Right tilt"
+      },
+      "both_tilts": {
+        "name": "Both tilts"
+      },
       "left_head": {
         "name": "Left head"
       },
@@ -5735,31 +6093,31 @@
       "bedsense_back": {
         "name": "Back"
       },
-      "adjustable_bed_a136_back": {
+      "qms_trimix_back": {
         "name": "Back"
       },
       "bedsense_waist": {
         "name": "Waist"
       },
-      "adjustable_bed_a136_waist": {
+      "qms_trimix_waist": {
         "name": "Waist"
       },
       "bedsense_head": {
         "name": "Head"
       },
-      "adjustable_bed_a136_head": {
+      "qms_trimix_head": {
         "name": "Head"
       },
       "bedsense_hip": {
         "name": "Hip"
       },
-      "adjustable_bed_a136_hip": {
+      "qms_trimix_hip": {
         "name": "Hip"
       },
       "bedsense_legs": {
         "name": "Legs"
       },
-      "adjustable_bed_a136_legs": {
+      "qms_trimix_legs": {
         "name": "Legs"
       },
       "bedsense_lift": {
@@ -5768,13 +6126,13 @@
       "bedsense_rise_and_fall": {
         "name": "Rise and fall"
       },
-      "adjustable_bed_a136_rise_and_fall": {
+      "qms_trimix_rise_and_fall": {
         "name": "Rise and fall"
       },
       "bedsense_back_and_leg": {
         "name": "Back and leg"
       },
-      "adjustable_bed_a136_back_and_leg": {
+      "qms_trimix_back_and_leg": {
         "name": "Back and leg"
       },
       "adjustamattress_lift": {
@@ -6049,7 +6407,9 @@
       }
     },
     "sensor": {
-      "zinus_massage_timer": {"name": "Massage timer setting"},
+      "zinus_massage_timer": {
+        "name": "Massage timer"
+      },
       "taly_water_temperature": {
         "name": "Water temperature"
       },
@@ -6095,20 +6455,42 @@
       "taly_pressure_12": {
         "name": "Chamber 12 pressure"
       },
-      "dauphin_alarm_time": {"name": "Bed alarm time"},
-      "jd_jingzao_head_massage_level": {"name": "Head massage level"},
-      "jd_jingzao_foot_massage_level": {"name": "Foot massage level"},
-      "jd_jingzao_massage_timer": {"name": "Current massage timer"},
-      "stareep_night_light_remaining": {"name": "Night light time remaining"},
+      "dauphin_alarm_time": {
+        "name": "Bed alarm time"
+      },
+      "jd_jingzao_head_massage_level": {
+        "name": "Head massage level"
+      },
+      "jd_jingzao_foot_massage_level": {
+        "name": "Foot massage level"
+      },
+      "jd_jingzao_massage_timer": {
+        "name": "Current massage timer"
+      },
+      "stareep_night_light_remaining": {
+        "name": "Night light time remaining"
+      },
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },
-      "hugel_massage_timer": {"name": "Massage timer"},
-      "falcon_massage_timer": {"name": "Massage timer"},
-      "falcon_massage_wave": {"name": "Massage wave"},
-      "falcon_massage_head_level": {"name": "Head massage intensity"},
-      "falcon_massage_foot_level": {"name": "Foot massage intensity"},
-      "falcon_alarm_time": {"name": "Bed alarm time"},
+      "hugel_massage_timer": {
+        "name": "Massage timer"
+      },
+      "falcon_massage_timer": {
+        "name": "Massage timer"
+      },
+      "falcon_massage_wave": {
+        "name": "Massage wave"
+      },
+      "falcon_massage_head_level": {
+        "name": "Head massage intensity"
+      },
+      "falcon_massage_foot_level": {
+        "name": "Foot massage intensity"
+      },
+      "falcon_alarm_time": {
+        "name": "Bed alarm time"
+      },
       "vivasleep_alarm_strength": {
         "name": "Alarm strength"
       },
@@ -6119,17 +6501,36 @@
           "wired": "Wired"
         }
       },
-      "softide_movement": {"name": "Body movements"},
-      "softide_program": {"name": "Program"},
-      "softide_timer": {"name": "Massage time remaining"},
-      "konfurt_timer": {"name": "Massage timer"},
-      "konfurt_wave": {"name": "Massage wave"},
-      "konfurt_alarm_on": {"name": "Bed alarm enabled"},
-      "konfurt_alarm_hour": {"name": "Bed alarm hour"},
-      "konfurt_alarm_minute": {"name": "Bed alarm minute"},
-      "konfurt_alarm_repeat": {"name": "Bed alarm weekday mask"},
-      "konfurt_alarm_type": {"name": "Bed alarm action code"},
-      "ergosportive_twitch": {"name": "Movement count"},
+      "softide_movement": {
+        "name": "Body movements"
+      },
+      "softide_program": {
+        "name": "Program"
+      },
+      "softide_timer": {
+        "name": "Massage time remaining"
+      },
+      "konfurt_timer": {
+        "name": "Massage timer"
+      },
+      "konfurt_wave": {
+        "name": "Massage wave"
+      },
+      "konfurt_alarm_hour": {
+        "name": "Bed alarm hour"
+      },
+      "konfurt_alarm_minute": {
+        "name": "Bed alarm minute"
+      },
+      "konfurt_alarm_repeat": {
+        "name": "Bed alarm repeat days"
+      },
+      "konfurt_alarm_type": {
+        "name": "Bed alarm action"
+      },
+      "ergosportive_twitch": {
+        "name": "Movement count"
+      },
       "ergoguest_anti_snore_sensitivity": {
         "name": "Anti-snore sensitivity",
         "state": {
@@ -6139,43 +6540,51 @@
           "low": "Low"
         }
       },
-      "dunlopillo_massage_timer": {"name": "Current massage timer"},
+      "dunlopillo_massage_timer": {
+        "name": "Current massage timer"
+      },
       "dynasty_base_a_timer": {
         "name": "Massage timer"
       },
       "purely_sleep_protocol_version": {
         "name": "Protocol version"
       },
-      "purely_sleep_clock_available": {
-        "name": "Clock available"
+      "active_sleep_model": {
+        "name": "Bed model"
       },
-      "purely_sleep_light_available": {
-        "name": "Light available"
+      "active_sleep_serial": {
+        "name": "Bed serial"
       },
-        "active_sleep_model": {
-          "name": "Bed model"
-        },
-        "active_sleep_serial": {
-          "name": "Bed serial"
-        },
-        "active_sleep_height": {
-          "name": "Bed height"
-        },
-        "active_sleep_tilt": {
-          "name": "Bed tilt"
-        },
-        "active_sleep_height_warning": {
-          "name": "Bed height warning"
-        },
-        "active_sleep_ventilation_remaining": {
-          "name": "Ventilation remaining"
-        },
-      "ghostbed_alarms": {"name": "Bed alarms"},
-      "powersbedding_head_report": {"name": "Head massage level"},
-      "powersbedding_foot_report": {"name": "Foot massage level"},
-      "powersbedding_wave_report": {"name": "Massage wave"},
-      "powersbedding_timer": {"name": "Massage timer indicator"},
-      "powersbedding_alarm": {"name": "Bed alarm"},
+      "active_sleep_height": {
+        "name": "Bed height"
+      },
+      "active_sleep_tilt": {
+        "name": "Bed tilt"
+      },
+      "active_sleep_height_warning": {
+        "name": "Bed height warning"
+      },
+      "active_sleep_ventilation_remaining": {
+        "name": "Ventilation remaining"
+      },
+      "ghostbed_alarms": {
+        "name": "Bed alarms"
+      },
+      "powersbedding_head_report": {
+        "name": "Head massage level"
+      },
+      "powersbedding_foot_report": {
+        "name": "Foot massage level"
+      },
+      "powersbedding_wave_report": {
+        "name": "Massage wave"
+      },
+      "powersbedding_timer": {
+        "name": "Massage timer"
+      },
+      "powersbedding_alarm": {
+        "name": "Bed alarm"
+      },
       "meisemobell_alarm_1": {
         "name": "Alarm 1"
       },
@@ -6183,9 +6592,11 @@
         "name": "Alarm 2"
       },
       "meisemobell_massage_time": {
-        "name": "Reported massage timer"
+        "name": "Massage timer"
       },
-      "silksnow": {"name": "Model"},
+      "silksnow": {
+        "name": "Model"
+      },
       "berun_head_massage": {
         "name": "Head massage level"
       },
@@ -6193,7 +6604,7 @@
         "name": "Foot massage level"
       },
       "berun_massage_timer_index": {
-        "name": "Massage timer index"
+        "name": "Massage timer"
       },
       "berun_massage_mode": {
         "name": "Massage mode"
@@ -6202,7 +6613,7 @@
         "name": "Alarm"
       },
       "ronco_motion_alarm": {
-        "name": "Last alarm result",
+        "name": "Alarm status",
         "state": {
           "added": "Added",
           "deleted": "Deleted"
@@ -6211,7 +6622,9 @@
       "sleep_assist_pro_massage_countdown": {
         "name": "Massage countdown"
       },
-      "sealy_smart_life_massage_timer": {"name": "Massage timer"},
+      "sealy_smart_life_massage_timer": {
+        "name": "Massage timer"
+      },
       "sleep_assist_pro_massage_timer": {
         "name": "Massage timer"
       },
@@ -6247,10 +6660,10 @@
         }
       },
       "enso2_alarm_status": {
-        "name": "Alarm response"
+        "name": "Alarm status"
       },
       "enso2_aroma_status": {
-        "name": "Aroma response"
+        "name": "Aroma status"
       },
       "timotion_ahf_status": {
         "name": "Status"
@@ -6673,23 +7086,58 @@
       },
       "smart_zone_bed_pump_activity": {
         "name": "Pump activity",
-        "state": {"idle": "Idle", "inflating": "Inflating", "deflating": "Deflating", "adjusting": "Adjusting"}
+        "state": {
+          "idle": "Idle",
+          "inflating": "Inflating",
+          "deflating": "Deflating",
+          "adjusting": "Adjusting"
+        }
       },
-      "smart_zone_bed_pump_id": {"name": "Pump ID"},
-      "smart_zone_bed_pump_time": {"name": "Pump time"},
-      "smart_zone_bed_movement_count": {"name": "Pump movement count"},
-      "smart_zone_bed_left_memory_target": {"name": "Left memory pressure target"},
-      "smart_zone_bed_right_memory_target": {"name": "Right memory pressure target"},
-      "smart_zone_bed_left_lumbar_memory_target": {"name": "Left lumbar memory pressure target"},
-      "smart_zone_bed_right_lumbar_memory_target": {"name": "Right lumbar memory pressure target"},
-      "smart_zone_bed_left_head_feet_memory_target": {"name": "Left head and foot memory pressure target"},
-      "smart_zone_bed_right_head_feet_memory_target": {"name": "Right head and foot memory pressure target"},
-      "smart_zone_bed_left_pressure": {"name": "Left mattress pressure"},
-      "smart_zone_bed_right_pressure": {"name": "Right mattress pressure"},
-      "smart_zone_bed_left_lumbar_pressure": {"name": "Left lumbar pressure"},
-      "smart_zone_bed_right_lumbar_pressure": {"name": "Right lumbar pressure"},
-      "smart_zone_bed_left_head_feet_pressure": {"name": "Left head and foot pressure"},
-      "smart_zone_bed_right_head_feet_pressure": {"name": "Right head and foot pressure"},
+      "smart_zone_bed_pump_id": {
+        "name": "Pump ID"
+      },
+      "smart_zone_bed_pump_time": {
+        "name": "Pump time"
+      },
+      "smart_zone_bed_movement_count": {
+        "name": "Pump movement count"
+      },
+      "smart_zone_bed_left_memory_target": {
+        "name": "Left memory pressure target"
+      },
+      "smart_zone_bed_right_memory_target": {
+        "name": "Right memory pressure target"
+      },
+      "smart_zone_bed_left_lumbar_memory_target": {
+        "name": "Left lumbar memory pressure target"
+      },
+      "smart_zone_bed_right_lumbar_memory_target": {
+        "name": "Right lumbar memory pressure target"
+      },
+      "smart_zone_bed_left_head_feet_memory_target": {
+        "name": "Left head and foot memory pressure target"
+      },
+      "smart_zone_bed_right_head_feet_memory_target": {
+        "name": "Right head and foot memory pressure target"
+      },
+      "smart_zone_bed_left_pressure": {
+        "name": "Left mattress pressure"
+      },
+      "smart_zone_bed_right_pressure": {
+        "name": "Right mattress pressure"
+      },
+      "smart_zone_bed_left_lumbar_pressure": {
+        "name": "Left lumbar pressure"
+      },
+      "smart_zone_bed_right_lumbar_pressure": {
+        "name": "Right lumbar pressure"
+      },
+      "smart_zone_bed_left_head_feet_pressure": {
+        "name": "Left head and foot pressure"
+      },
+      "smart_zone_bed_right_head_feet_pressure": {
+        "name": "Right head and foot pressure"
+      },
       "logicdata_air_pump_pressure": {
         "name": "Air pressure"
       },
@@ -6881,25 +7329,25 @@
       "bedsense_circulation": {
         "name": "Circulation mode"
       },
-      "adjustable_bed_a136_circulation": {
+      "qms_trimix_circulation": {
         "name": "Circulation mode"
       },
       "bedsense_head_steps": {
         "name": "Head massage level"
       },
-      "adjustable_bed_a136_head_steps": {
+      "qms_trimix_head_steps": {
         "name": "Head massage level"
       },
       "bedsense_foot_steps": {
         "name": "Foot massage level"
       },
-      "adjustable_bed_a136_foot_steps": {
+      "qms_trimix_foot_steps": {
         "name": "Foot massage level"
       },
       "bedsense_wave_steps": {
         "name": "Massage frequency level"
       },
-      "adjustable_bed_a136_wave_steps": {
+      "qms_trimix_wave_steps": {
         "name": "Massage frequency level"
       },
       "casper_sleep": {
@@ -7109,9 +7557,11 @@
         "name": "Status"
       },
       "garvee_alarms": {
-        "name": "Reported alarms",
+        "name": "Alarms",
         "state_attributes": {
-          "alarms": {"name": "Alarms"}
+          "alarms": {
+            "name": "Alarms"
+          }
         }
       },
       "richmat_app_sleep_status": {
@@ -7303,7 +7753,7 @@
         "name": "Massage time remaining"
       },
       "sleeptime_alarm_status": {
-        "name": "Alarm editor time"
+        "name": "Alarm time"
       },
       "ultramatic_a_timer": {
         "name": "Left massage timer"
@@ -7511,7 +7961,7 @@
         "name": "Alarm 2"
       },
       "awmotion_status": {
-        "name": "Bed report"
+        "name": "Bed status"
       },
       "nordic_ergo_alarm_confirmation": {
         "name": "Alarm confirmation",
@@ -7581,10 +8031,10 @@
         "name": "Firmware version"
       },
       "scott_living_timer_indicator": {
-        "name": "Massage timer indicator"
+        "name": "Massage timer"
       },
       "kingkoil_timer_ui": {
-        "name": "Massage timer indicator"
+        "name": "Massage timer"
       },
       "ambient_power_supply": {
         "name": "Power supply"
@@ -7604,7 +8054,7 @@
         "name": "Light remaining"
       },
       "ergobq_diy_remaining": {
-        "name": "DIY program remaining"
+        "name": "Custom program remaining"
       },
       "ergobq_head_remaining": {
         "name": "Head massage remaining"
@@ -7612,20 +8062,8 @@
       "ergobq_legs_remaining": {
         "name": "Legs massage remaining"
       },
-      "jobs_status": {
-        "name": "Jobs status code"
-      },
-      "jobs_save_event": {
-        "name": "Jobs save response code"
-      },
-      "jobs_sleep_alarm": {
-        "name": "Sleep alarm type"
-      },
-      "jobs_wake_alarm": {
-        "name": "Wake alarm type"
-      },
       "junasleep_timer": {
-        "name": "Massage timer indicator"
+        "name": "Massage timer"
       },
       "dreamotion_smart_back": {
         "name": "Back massage intensity"
@@ -7643,7 +8081,7 @@
         "name": "Timed light duration"
       },
       "amada_massage_time_bucket": {
-        "name": "Massage timer bucket"
+        "name": "Massage timer"
       },
       "amada_massage_head": {
         "name": "Head massage intensity"
@@ -7654,16 +8092,12 @@
       "amada_massage_mode": {
         "name": "Massage mode"
       },
-      "amada_massage_on": {
-        "name": "Massage active"
-      },
-      "amada_light": {
-        "name": "Bed light reported"
-      },
       "amada_alarm_time": {
         "name": "Bed alarm time"
       },
-      "banville_massage_pattern": {"name": "Massage pattern"},
+      "banville_massage_pattern": {
+        "name": "Massage pattern"
+      },
       "banville_alarm_time": {
         "name": "Wake alarm",
         "state_attributes": {
@@ -7678,20 +8112,14 @@
       "mattresspoint_alarm_time": {
         "name": "Bed alarm time"
       },
-      "amada_alarm_enabled": {
-        "name": "Bed alarm enabled"
-      },
       "amada_alarm_repeat": {
-        "name": "Bed alarm day mask"
+        "name": "Bed alarm repeat days"
       },
       "amada_alarm_kind": {
         "name": "Bed alarm wake type"
       },
-      "amada_alarm_submitted": {
-        "name": "Last submitted bed alarm frame"
-      },
       "sven_last_preset": {
-        "name": "Last commanded preset"
+        "name": "Last preset"
       },
       "ar_headboard_status": {
         "name": "Headboard activity",
@@ -7725,39 +8153,81 @@
       }
     },
     "switch": {
-      "taly_temperature_power": {"name": "Heating and cooling"},
-      "taly_left_temperature_power": {"name": "Left heating and cooling"},
-      "taly_right_temperature_power": {"name": "Right heating and cooling"},
-      "luffabenzpro3_regular_sleep": {"name": "Regular sleep"},
-      "stareep_back_massage": {"name": "Back massage"},
-      "stareep_leg_massage": {"name": "Leg massage"},
-      "stareep_sensor_light": {"name": "Motion-activated light"},
-      "stareep_child_lock": {"name": "Child lock"},
+      "taly_temperature_power": {
+        "name": "Heating and cooling"
+      },
+      "taly_left_temperature_power": {
+        "name": "Left heating and cooling"
+      },
+      "taly_right_temperature_power": {
+        "name": "Right heating and cooling"
+      },
+      "luffabenzpro3_regular_sleep": {
+        "name": "Regular sleep"
+      },
+      "stareep_back_massage": {
+        "name": "Back massage"
+      },
+      "stareep_leg_massage": {
+        "name": "Leg massage"
+      },
+      "stareep_sensor_light": {
+        "name": "Motion-activated light"
+      },
+      "stareep_child_lock": {
+        "name": "Child lock"
+      },
       "vivasleep_sync_enabled": {
         "name": "Base synchronization"
       },
-      "tss_massage": {"name": "Massage"},
-      "tss_synchronization": {"name": "Synchronization"},
-      "konfurt_massage": {"name": "Massage"},
-      "jerome_c3_massage": {"name": "Massage"},
-      "mattresspoint_massage": { "name": "Massage" },
-      "vibradorm_app_massage_automatic": {"name": "Automatic massage"},
-      "vibradorm_app_massage_individual": {"name": "Individual massage"},
-        "active_sleep_motor_lock": {
-          "name": "{motor} motor lock"
-        },
-        "active_sleep_monitor": {"name": "Realtime sensor monitor"},
+      "tss_massage": {
+        "name": "Massage"
+      },
+      "tss_synchronization": {
+        "name": "Synchronization"
+      },
+      "konfurt_massage": {
+        "name": "Massage"
+      },
+      "jerome_c3_massage": {
+        "name": "Massage"
+      },
+      "mattresspoint_massage": {
+        "name": "Massage"
+      },
+      "vibradorm_app_massage_automatic": {
+        "name": "Automatic massage"
+      },
+      "vibradorm_app_massage_individual": {
+        "name": "Individual massage"
+      },
+      "active_sleep_motor_lock": {
+        "name": "{motor} motor lock"
+      },
+      "active_sleep_monitor": {
+        "name": "Realtime sensor monitor"
+      },
       "active_sleep_ventilation": {
-          "name": "Mattress ventilation"
-        },
-        "active_sleep_fukatto": {
-          "name": "Fukatto"
-        },
-      "ghostbed_snore_home": {"name": "Anti-snore (home)"},
-      "ghostbed_snore_left": {"name": "Anti-snore (left settings)"},
-      "ai_bed_massage_head": {"name": "Head massage"},
-      "ai_bed_massage_foot": {"name": "Foot massage"},
-      "ai_bed_massage_both": {"name": "Head and foot massage"},
+        "name": "Mattress ventilation"
+      },
+      "active_sleep_fukatto": {
+        "name": "Soft lift"
+      },
+      "ghostbed_snore_home": {
+        "name": "Anti-snore"
+      },
+      "ghostbed_snore_left": {
+        "name": "Left anti-snore"
+      },
+      "ai_bed_massage_head": {
+        "name": "Head massage"
+      },
+      "ai_bed_massage_foot": {
+        "name": "Foot massage"
+      },
+      "ai_bed_massage_both": {
+        "name": "Head and foot massage"
+      },
       "hestia_massage": {
         "name": "Massage"
       },
@@ -7765,12 +8235,14 @@
         "name": "Bed alarm"
       },
       "hestia_enhancement": {
-        "name": "Alarm massage enhancement (apply with alarm switch)"
+        "name": "Alarm massage enhancement"
       },
       "thrivesleep_anti_snore": {
         "name": "Anti-snore setting"
       },
-      "okimattmotion_massage_power": { "name": "Massage" },
+      "okimattmotion_massage_power": {
+        "name": "Massage"
+      },
       "langjue_alarm_enabled": {
         "name": "Bed alarm"
       },
@@ -8070,31 +8542,57 @@
       },
       "easyctrl_swing": {
         "name": "Swing"
+      },
+      "shus_left_traction": {
+        "name": "Left traction"
+      },
+      "shus_right_traction": {
+        "name": "Right traction"
       }
     },
     "binary_sensor": {
-      "aminach_control_light_available": {"name": "Bed light available"},
-      "banville_massage_active": {"name": "Massage running"},
+      "aminach_control_light_available": {
+        "name": "Bed light available"
+      },
+      "banville_massage_active": {
+        "name": "Massage running"
+      },
       "taly_child_lock": {
         "name": "Child lock"
       },
       "taly_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
-      "dauphin_alarm_enabled": {"name": "Bed alarm enabled"},
-      "dauphin_massage_active": {"name": "Massage active"},
-      "morpheus_massage_active": {"name": "Massage active"},
-      "morpheus_alarm_enabled": {"name": "Alarm enabled"},
+      "dauphin_alarm_enabled": {
+        "name": "Bed alarm enabled"
+      },
+      "dauphin_massage_active": {
+        "name": "Massage active"
+      },
+      "morpheus_massage_active": {
+        "name": "Massage active"
+      },
+      "morpheus_alarm_enabled": {
+        "name": "Alarm enabled"
+      },
       "movita_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
       "movita_massage_active": {
         "name": "Massage active"
       },
-      "falcon_massage_on": {"name": "Massage running"},
-      "falcon_alarm_enabled": {"name": "Bed alarm enabled"},
-      "roewa_memory_store": {"name": "Memory storage active"},
-      "powersbedding_alarm_enabled": {"name": "Bed alarm enabled"},
+      "falcon_massage_on": {
+        "name": "Massage running"
+      },
+      "falcon_alarm_enabled": {
+        "name": "Bed alarm enabled"
+      },
+      "roewa_memory_store": {
+        "name": "Memory storage active"
+      },
+      "powersbedding_alarm_enabled": {
+        "name": "Bed alarm enabled"
+      },
       "berun_massage_on": {
         "name": "Massage"
       },
@@ -8102,7 +8600,7 @@
         "name": "Alarm enabled"
       },
       "customatic_demo_mode": {
-        "name": "Reported demo mode"
+        "name": "Demo mode"
       },
       "customatic_demo_problem": {
         "name": "Bed problem"
@@ -8227,31 +8725,31 @@
       "bedsense_m1_saved": {
         "name": "Memory 1 saved"
       },
-      "adjustable_bed_a136_m1_saved": {
+      "qms_trimix_m1_saved": {
         "name": "Memory 1 saved"
       },
       "bedsense_m2_saved": {
         "name": "Memory 2 saved"
       },
-      "adjustable_bed_a136_m2_saved": {
+      "qms_trimix_m2_saved": {
         "name": "Memory 2 saved"
       },
       "bedsense_m3_saved": {
         "name": "Memory 3 saved"
       },
-      "adjustable_bed_a136_m3_saved": {
+      "qms_trimix_m3_saved": {
         "name": "Memory 3 saved"
       },
       "bedsense_m4_saved": {
         "name": "Memory 4 saved"
       },
-      "adjustable_bed_a136_m4_saved": {
+      "qms_trimix_m4_saved": {
         "name": "Memory 4 saved"
       },
       "bedsense_m5_saved": {
         "name": "Memory 5 saved"
       },
-      "adjustable_bed_a136_m5_saved": {
+      "qms_trimix_m5_saved": {
         "name": "Memory 5 saved"
       },
       "floyd_battery_mode": {
@@ -8426,27 +8924,61 @@
         "name": "Wake alarm enabled"
       },
       "kingkoil_light_report": {
-        "name": "Reported light"
+        "name": "Under-bed light"
       },
       "mattresspoint_massage": {
-        "name": "Massage active (last command or report)"
+        "name": "Massage active"
       },
       "mattresspoint_alarm": {
-        "name": "Alarm enabled (last command or report)"
+        "name": "Alarm enabled"
+      },
+      "amada_light": {
+        "name": "Under-bed light"
+      },
+      "amada_massage_on": {
+        "name": "Massage active"
+      },
+      "amada_alarm_enabled": {
+        "name": "Bed alarm enabled"
+      },
+      "konfurt_alarm_on": {
+        "name": "Bed alarm enabled"
       }
     },
     "number": {
-      "active_sleep_firmness_head": {"name": "Head firmness"},
-      "active_sleep_firmness_shoulder": {"name": "Shoulder firmness"},
-      "active_sleep_firmness_lower_back": {"name": "Lower back firmness"},
-      "active_sleep_firmness_hip": {"name": "Hip firmness"},
-      "active_sleep_firmness_knee": {"name": "Knee firmness"},
-      "active_sleep_firmness_heel": {"name": "Heel firmness"},
-      "luffabenzpro3_massage_level": {"name": "Massage intensity"},
-      "stareep_back_massage_intensity": {"name": "Back massage intensity"},
-      "stareep_leg_massage_intensity": {"name": "Leg massage intensity"},
-      "stareep_back_massage_frequency": {"name": "Back massage frequency"},
-      "stareep_leg_massage_frequency": {"name": "Leg massage frequency"},
+      "active_sleep_firmness_head": {
+        "name": "Head firmness"
+      },
+      "active_sleep_firmness_shoulder": {
+        "name": "Shoulder firmness"
+      },
+      "active_sleep_firmness_lower_back": {
+        "name": "Lower back firmness"
+      },
+      "active_sleep_firmness_hip": {
+        "name": "Hip firmness"
+      },
+      "active_sleep_firmness_knee": {
+        "name": "Knee firmness"
+      },
+      "active_sleep_firmness_heel": {
+        "name": "Heel firmness"
+      },
+      "luffabenzpro3_massage_level": {
+        "name": "Massage intensity"
+      },
+      "stareep_back_massage_intensity": {
+        "name": "Back massage intensity"
+      },
+      "stareep_leg_massage_intensity": {
+        "name": "Leg massage intensity"
+      },
+      "stareep_back_massage_frequency": {
+        "name": "Back massage frequency"
+      },
+      "stareep_leg_massage_frequency": {
+        "name": "Leg massage frequency"
+      },
       "neomotion_split_left_massage_intensity": {
         "name": "Left back massage intensity"
       },
@@ -8468,11 +9000,21 @@
       "shus_right_waist_firmness": {
         "name": "Right waist firmness"
       },
-      "comfortbase_a118_wave": {"name": "Massage wave"},
-      "comfortbase_a118_intensity": {"name": "Massage intensity"},
-      "ergosportive_brightness": {"name": "Bedside lamp brightness"},
-      "vibradorm_app_massage_zone_1": {"name": "Head massage intensity"},
-      "vibradorm_app_massage_zone_2": {"name": "Foot massage intensity"},
+      "comfortbase_ore_wave": {
+        "name": "Massage wave"
+      },
+      "comfortbase_ore_intensity": {
+        "name": "Massage intensity"
+      },
+      "ergosportive_brightness": {
+        "name": "Bedside lamp brightness"
+      },
+      "vibradorm_app_massage_zone_1": {
+        "name": "Head massage intensity"
+      },
+      "vibradorm_app_massage_zone_2": {
+        "name": "Foot massage intensity"
+      },
       "innova_control_aroma_start_2": {
         "name": "Aroma startup 2"
       },
@@ -8482,22 +9024,36 @@
       "innova_control_aroma_pause_3": {
         "name": "Aroma pause 3"
       },
-      "smart_base_lamp_seconds": {"name": "Light timeout (0 keeps on)"},
-      "richmat_easy_rest_light_timeout": {"name": "Light timeout"},
-      "thrivesleep_light_seconds": {
-        "name": "Light timer (0 keeps on)"
+      "smart_base_lamp_seconds": {
+        "name": "Under-bed light timeout"
       },
-      "ghostbed_upper_massage": {"name": "Head massage intensity"},
-      "ghostbed_feet_massage": {"name": "Feet massage intensity"},
+      "richmat_easy_rest_light_timeout": {
+        "name": "Light timeout"
+      },
+      "thrivesleep_light_seconds": {
+        "name": "Under-bed light timer"
+      },
+      "ghostbed_upper_massage": {
+        "name": "Head massage intensity"
+      },
+      "ghostbed_feet_massage": {
+        "name": "Feet massage intensity"
+      },
       "suta_king_koil_head_step": {
-        "name": "Head massage step"
+        "name": "Head massage level"
       },
       "suta_king_koil_foot_step": {
-        "name": "Foot massage step"
+        "name": "Foot massage level"
       },
-      "ai_bed_heat": {"name": "Constant heat gear"},
-      "ai_bed_waist_left": {"name": "Left waist pump level"},
-      "ai_bed_waist_right": {"name": "Right waist pump level"},
+      "ai_bed_heat": {
+        "name": "Heat level"
+      },
+      "ai_bed_waist_left": {
+        "name": "Left waist pump level"
+      },
+      "ai_bed_waist_right": {
+        "name": "Right waist pump level"
+      },
       "enso2_light_timer": {
         "name": "Light auto-off time"
       },
@@ -9039,11 +9595,21 @@
     "select": {
       "cheers_smart_butler_head_massage": {
         "name": "Head massage mode",
-        "state": {"off": "Off", "1": "Mode 1", "2": "Mode 2", "3": "Mode 3"}
+        "state": {
+          "off": "Off",
+          "1": "Mode 1",
+          "2": "Mode 2",
+          "3": "Mode 3"
+        }
       },
       "cheers_smart_butler_foot_massage": {
         "name": "Foot massage mode",
-        "state": {"off": "Off", "1": "Mode 1", "2": "Mode 2", "3": "Mode 3"}
+        "state": {
+          "off": "Off",
+          "1": "Mode 1",
+          "2": "Mode 2",
+          "3": "Mode 3"
+        }
       },
       "lp_comfort_massage_mode": {
         "name": "Massage mode",
@@ -9062,27 +9628,51 @@
       },
       "luffabenzpro3_massage_type": {
         "name": "Massage type",
-        "state": {"type_1": "Type 1", "type_2": "Type 2", "type_3": "Type 3"}
+        "state": {
+          "type_1": "Type 1",
+          "type_2": "Type 2",
+          "type_3": "Type 3"
+        }
       },
       "luffabenzpro3_sleep_duration": {
         "name": "Regular sleep duration",
-        "state": {"30": "30 minutes", "60": "60 minutes", "90": "90 minutes"}
+        "state": {
+          "30": "30 minutes",
+          "60": "60 minutes",
+          "90": "90 minutes"
+        }
       },
       "stareep_back_massage_timer": {
         "name": "Back massage timer",
-        "state": {"10": "10 minutes", "20": "20 minutes", "30": "30 minutes"}
+        "state": {
+          "10": "10 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
+        }
       },
       "stareep_leg_massage_timer": {
         "name": "Leg massage timer",
-        "state": {"10": "10 minutes", "20": "20 minutes", "30": "30 minutes"}
+        "state": {
+          "10": "10 minutes",
+          "20": "20 minutes",
+          "30": "30 minutes"
+        }
       },
       "stareep_snore_mode": {
         "name": "Anti-snore mode",
-        "state": {"immediate": "Immediate", "after_sleep": "After falling asleep", "off": "Off"}
+        "state": {
+          "immediate": "Immediate",
+          "after_sleep": "After falling asleep",
+          "off": "Off"
+        }
       },
       "stareep_snore_sensitivity": {
         "name": "Anti-snore sensitivity",
-        "state": {"low": "Low", "medium": "Medium", "high": "High"}
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
       },
       "shus_mode": {
         "name": "Bed mode",
@@ -9124,17 +9714,46 @@
           "purple": "Purple"
         }
       },
-        "active_sleep_speed": {
-          "name": "Movement speed",
-          "state": {
-            "normal": "Normal",
-            "fast": "Fast"
-          }
-        },
-      "ghostbed_massage_mode": {"name": "Massage mode", "state": {"basic": "Basic", "cycle": "Cycle", "pulse": "Pulse", "wave": "Wave"}},
-      "ghostbed_sensitivity": {"name": "Anti-snore sensitivity", "state": {"low": "Low", "medium": "Medium", "high": "High"}},
-      "ghostbed_angle": {"name": "Anti-snore target", "state": {"8": "8°", "12": "12°", "15": "15°"}},
-      "ai_bed_massage_mode": {"name": "Massage mode", "state": {"1": "Mode 1", "2": "Mode 2", "3": "Mode 3"}},
+      "active_sleep_speed": {
+        "name": "Movement speed",
+        "state": {
+          "normal": "Normal",
+          "fast": "Fast"
+        }
+      },
+      "ghostbed_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "basic": "Basic",
+          "cycle": "Cycle",
+          "pulse": "Pulse",
+          "wave": "Wave"
+        }
+      },
+      "ghostbed_sensitivity": {
+        "name": "Anti-snore sensitivity",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "ghostbed_angle": {
+        "name": "Anti-snore target",
+        "state": {
+          "8": "8°",
+          "12": "12°",
+          "15": "15°"
+        }
+      },
+      "ai_bed_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "1": "Mode 1",
+          "2": "Mode 2",
+          "3": "Mode 3"
+        }
+      },
       "comfort_bed_side": {
         "name": "Control side",
         "state": {
@@ -9143,7 +9762,7 @@
         }
       },
       "muuegm_color": {
-        "name": "Underbed light color",
+        "name": "Under-bed light color",
         "state": {
           "yellow": "Yellow",
           "green": "Green",
@@ -9156,10 +9775,10 @@
         }
       },
       "hestia_wave": {
-        "name": "Massage wave (apply with On)"
+        "name": "Massage wave"
       },
       "hestia_intensity": {
-        "name": "Massage intensity (apply with On)"
+        "name": "Massage intensity"
       },
       "hestia_hour": {
         "name": "Alarm hour (apply with alarm switch)"
@@ -9176,7 +9795,7 @@
         }
       },
       "innova_control_timer_progress": {
-        "name": "Timer slider position",
+        "name": "Massage timer",
         "state": {
           "0": "0",
           "1": "1",
@@ -9191,7 +9810,11 @@
       },
       "sleep_assist_pro_rgb_intensity": {
         "name": "RGB brightness",
-        "state": {"20": "20%", "60": "60%", "100": "100%"}
+        "state": {
+          "20": "20%",
+          "60": "60%",
+          "100": "100%"
+        }
       },
       "sleepiq_auto_light_level": {
         "name": "Automatic under-bed light level",
@@ -9668,7 +10291,7 @@
         "name": "Preset button mode",
         "state": {
           "release": "Release",
-          "hold": "Hold"
+          "hold": "Long press"
         }
       },
       "dreamlab_axis": {
@@ -10058,7 +10681,7 @@
         }
       },
       "ergobq_side": {
-        "name": "Bed control route",
+        "name": "Controlled side",
         "state": {
           "a": "A",
           "b": "B",
@@ -10222,8 +10845,12 @@
       }
     },
     "climate": {
-      "stareep_left_temperature": {"name": "Left temperature"},
-      "stareep_right_temperature": {"name": "Right temperature"},
+      "stareep_left_temperature": {
+        "name": "Left temperature"
+      },
+      "stareep_right_temperature": {
+        "name": "Right temperature"
+      },
       "sleep_number_thermal_climate": {
         "name": "Climate"
       },
@@ -10419,6 +11046,10 @@
         "weekdays": {
           "name": "Weekdays",
           "description": "Days on which to repeat. Choose at least one when enabling."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -10437,6 +11068,14 @@
         "level": {
           "name": "Final firmness",
           "description": "The final firmness level to request."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm that you want to start the multi-stage firmness gauge routine."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -10447,6 +11086,10 @@
         "device_id": {
           "name": "Bed",
           "description": "The SHUS receiver to control."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -10468,9 +11111,15 @@
       "name": "Set mood light color",
       "description": "Set the mood light color on a Froli Control remote with mood lighting.",
       "fields": {
-        "device_id": {"name": "Bed"},
-        "side": {"name": "Bed side"},
-        "rgb_color": {"name": "Color"}
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Bed side"
+        },
+        "rgb_color": {
+          "name": "Color"
+        }
       }
     },
     "innova_control": {
@@ -10503,7 +11152,7 @@
         },
         "progress": {
           "name": "Timer slider position",
-          "description": "Exact app slider position (0 to 5). Physical durations are unverified."
+          "description": "Massage timer position from 0 to 5."
         },
         "popup": {
           "name": "Massage timer button",
@@ -10512,12 +11161,16 @@
         "group": {
           "name": "Bluetooth group",
           "description": "Four printable ASCII characters. Joining or leaving disconnects the selected receiver after the write."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Required when joining or leaving a receiver group."
         }
       }
     },
     "ifit_save_preset": {
       "name": "Save iFit preset",
-      "description": "Hold Flat and the selected preset together for three seconds, then send its save command. This moves the bed before saving. Hardware save persistence is unverified.",
+      "description": "Save the current position to an iFit preset. This moves the bed before saving.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -10530,12 +11183,16 @@
         "side": {
           "name": "Side",
           "description": "Which side of a paired bed to control."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm that you want to move the bed and save the preset."
         }
       }
     },
     "ai_bed": {
       "name": "AI Bed controls",
-      "description": "Configure the proved direct BLE primary-route controls. Use set_alarm for wake schedules.",
+      "description": "Configure AI Bed controls. Use Set alarm for wake schedules.",
       "fields": {
         "device_id": {
           "name": "Bed"
@@ -10556,7 +11213,8 @@
           "name": "Minute"
         },
         "weekdays": {
-          "name": "Weekdays"
+          "name": "Weekdays",
+          "description": "Days of the week when the schedule repeats."
         },
         "mode": {
           "name": "Vibration mode"
@@ -10571,7 +11229,12 @@
           "name": "Preview seconds"
         },
         "pin": {
-          "name": "New privacy PIN"
+          "name": "New privacy PIN",
+          "description": "Three decimal digits. The bed disconnects after the write."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Required when changing the bed's privacy PIN."
         }
       }
     },
@@ -10579,8 +11242,12 @@
       "name": "My Side repeat alarms and sleep link",
       "description": "Query or change repeat alarms on Coaxing products, or query a Sleep product’s linked sensor name. Query alarms and receive list replies before changing them. Add can only replace an alarm explicitly deleted in this connection. A changed alarm needs fresh readback before another edit or toggle.",
       "fields": {
-        "device_id": {"name": "Bed"},
-        "side": {"name": "Side"},
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
         "operation": {
           "name": "Operation",
           "description": "query, add, edit, delete, enable, or name."
@@ -10600,7 +11267,7 @@
         },
         "weekdays": {
           "name": "Weekdays",
-          "description": "Monday is 0 and Sunday is 6. Leave empty to run once."
+          "description": "Days of the week when the schedule repeats."
         },
         "enabled": {
           "name": "Enabled"
@@ -10619,6 +11286,10 @@
         },
         "enabled": {
           "name": "Enabled"
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -10631,12 +11302,16 @@
         },
         "alarm_number": {
           "name": "Alarm number"
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
     "muuegm_enable_alarm": {
       "name": "Enable MUUEGM alarm",
-      "description": "Enable or disable a reported ABF07 alarm while preserving its time, mode and repeat days. Refresh alarms first.",
+      "description": "Enable or disable a reported alarm on a MUUEGM bed.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -10656,16 +11331,26 @@
       "name": "Thrive Sleep controls",
       "description": "Set a light color, refresh or delete a bed alarm, or refresh Level 5 anti-snore state.",
       "fields": {
-        "device_id": {"name": "Bed"},
-        "operation": {"name": "Action"},
-        "rgb_color": {"name": "RGB color"},
-        "alarm_id": {"name": "App alarm ID"},
-        "side": {"name": "Side"}
+        "device_id": {
+          "name": "Bed"
+        },
+        "operation": {
+          "name": "Action"
+        },
+        "rgb_color": {
+          "name": "RGB color"
+        },
+        "alarm_id": {
+          "name": "App alarm ID"
+        },
+        "side": {
+          "name": "Side"
+        }
       }
     },
     "suta_king_koil_confirm_alarm": {
       "name": "King Koil (SUTA): confirm existing alarm",
-      "description": "Send the King Koil app’s existing-alarm Confirm command (DA). Its firmware edit or delete effect is unverified. Each targeted physical receiver has its own alarms.",
+      "description": "Confirm an existing King Koil alarm on the bed.",
       "fields": {
         "device_id": {
           "name": "Bed"
@@ -10675,13 +11360,17 @@
         },
         "weekdays": {
           "name": "Weekdays",
-          "description": "Sunday is 0, Saturday is 6."
+          "description": "Days of the week when the schedule repeats."
         },
         "hour": {
           "name": "Hour"
         },
         "minute": {
           "name": "Minute"
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm that you want to send the existing-alarm confirmation command."
         }
       }
     },
@@ -10700,6 +11389,10 @@
         },
         "scene": {
           "name": "Scene"
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Required when saving or restoring a scene."
         }
       }
     },
@@ -10784,12 +11477,12 @@
         },
         "program_hex": {
           "name": "Program hex",
-          "description": "Existing app DIY program hex; do not invent a hardware program."
+          "description": "Saved DIY program data in hexadecimal, when using a DIY schedule."
         }
       }
     },
     "ergobq_diy": {
-      "name": "Diy (ErgoBQ BED)",
+      "name": "Run ErgoBQ DIY program",
       "description": "Run a saved mode, optionally using an existing app program.",
       "fields": {
         "device_id": {
@@ -10803,13 +11496,13 @@
         },
         "program_hex": {
           "name": "Program hex",
-          "description": "Existing app DIY program hex; do not invent a hardware program."
+          "description": "Saved DIY program data in hexadecimal."
         }
       }
     },
     "ergobq_unlink": {
       "name": "Unlink (ErgoBQ BED)",
-      "description": "Send an explicit BLE association release and disconnect. Account data is unchanged.",
+      "description": "Unlink the ErgoBQ receiver and disconnect.",
       "fields": {
         "device_id": {
           "name": "Device id"
@@ -10819,6 +11512,10 @@
         },
         "phase": {
           "name": "Phase"
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm that you want to unlink this receiver and disconnect it."
         }
       }
     },
@@ -10844,25 +11541,64 @@
       "name": "Manage Askona saved positions",
       "description": "Save, recall, list or delete positions for an Askona 633 or Element. Positions are stored in Home Assistant.",
       "fields": {
-        "device_id": {"name": "Bed", "description": "Choose one Askona bed or one side of a combined bed."},
-        "side": {"name": "Bed side", "description": "Select one side when targeting a combined bed."},
-        "operation": {"name": "Operation", "description": "Save the reported position, recall a position, list saved positions or delete one."},
-        "name": {"name": "Position name", "description": "Required for save, recall and delete. Saving with an existing name replaces that position."}
+        "device_id": {
+          "name": "Bed",
+          "description": "Choose one Askona bed or one side of a combined bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Select one side when targeting a combined bed."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "Save the reported position, recall a position, list saved positions or delete one."
+        },
+        "name": {
+          "name": "Position name",
+          "description": "Required for save, recall and delete. Saving with an existing name replaces that position."
+        }
       }
     },
     "dorsal_alarm": {
       "name": "Manage Dorsal alarms",
       "description": "Read, create, replace, turn on or off, or delete a Dorsal alarm.",
       "fields": {
-        "device_id": {"name": "Bed", "description": "The Dorsal bed."},
-        "side": {"name": "Bed side", "description": "Select one side of a combined bed."},
-        "operation": {"name": "Operation", "description": "Read alarms, create or replace an alarm, turn it on or off, or delete it."},
-        "slot": {"name": "Alarm slot", "description": "Choose the slot to change. Creating or replacing may overwrite an unreported slot."},
-        "enabled": {"name": "On", "description": "Whether the existing alarm should be on."},
-        "time": {"name": "Wake time", "description": "Time for the new alarm, in whole minutes."},
-        "weekdays": {"name": "Weekdays", "description": "Days to repeat the alarm. Leave empty to run once."},
-        "wake_action": {"name": "Wake action", "description": "Choose an action supported by this Dorsal project."},
-        "confirm_custom_position": {"name": "Confirm saved position", "description": "Confirm the bed can safely move to the selected memory position."}
+        "device_id": {
+          "name": "Bed",
+          "description": "The Dorsal bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Select one side of a combined bed."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "Read alarms, create or replace an alarm, turn it on or off, or delete it."
+        },
+        "slot": {
+          "name": "Alarm slot",
+          "description": "Choose the slot to change. Creating or replacing may overwrite an unreported slot."
+        },
+        "enabled": {
+          "name": "On",
+          "description": "Whether the existing alarm should be on."
+        },
+        "time": {
+          "name": "Wake time",
+          "description": "Time for the new alarm, in whole minutes."
+        },
+        "weekdays": {
+          "name": "Weekdays",
+          "description": "Days to repeat the alarm. Leave empty to run once."
+        },
+        "wake_action": {
+          "name": "Wake action",
+          "description": "Choose an action supported by this Dorsal project."
+        },
+        "confirm_custom_position": {
+          "name": "Confirm saved position",
+          "description": "Confirm the bed can safely move to the selected memory position."
+        }
       }
     },
     "goto_preset": {
@@ -14005,6 +14741,10 @@
         "value": {
           "name": "Value",
           "description": "Needed when a mattress or heating command offers several values."
+        },
+        "confirmed": {
+          "name": "Confirm reset",
+          "description": "Required when running reset_on on an ES204 bed."
         }
       }
     },
@@ -14467,6 +15207,10 @@
         "seconds": {
           "name": "Duration",
           "description": "0 keeps the light on; otherwise up to 900 seconds (15 minutes). On the Blue product: 30, 40 or 50 minutes or 1 to 8 hours, in seconds, or as before up to 300 seconds sent as given."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -14573,8 +15317,8 @@
           "description": "Request all stored history instead of just new records."
         },
         "confirmed": {
-          "name": "Confirm history acknowledgement",
-          "description": "Let the bed mark report-length history as received. Home Assistant does not save a sleep report."
+          "name": "Confirm action",
+          "description": "Required when running the anti-snore demonstration or clearing local history."
         }
       }
     },
@@ -14592,7 +15336,7 @@
         },
         "head": {
           "name": "Head",
-          "description": "Raw head target from 0 to 60."
+          "description": ""
         },
         "feet": {
           "name": "Feet",
@@ -14635,7 +15379,7 @@
       }
     },
     "ambient_set_rgb": {
-      "name": "Set M3 Ambient raw RGB",
+      "name": "Set M3 Ambient light color",
       "description": "Send raw red, green and blue channel values without changing light power.",
       "fields": {
         "device_id": {
@@ -14644,21 +15388,17 @@
         },
         "red": {
           "name": "Red",
-          "description": "Raw red channel byte from 0 to 255."
+          "description": "Red channel level from 0 to 255."
         },
         "green": {
           "name": "Green",
-          "description": "Raw green channel byte from 0 to 255."
+          "description": "Green channel level from 0 to 255."
         },
         "blue": {
           "name": "Blue",
-          "description": "Raw blue channel byte from 0 to 255."
+          "description": "Blue channel level from 0 to 255."
         }
       }
-    },
-    "cancel_hold": {
-      "name": "Cancel held control",
-      "description": "End a cancelled gesture and stop its movement."
     },
     "ar_connect_move_sections": {
       "name": "Move bed sections (AR Connect)",
@@ -14673,6 +15413,10 @@
         },
         "duration_ms": {
           "name": "Duration ms"
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -14693,6 +15437,10 @@
         "colors": {
           "name": "Colors",
           "description": "Five objects with hue (0 to 1), tint (0.5 to 1) and brightness (0 to 1), using the app's color scale."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -14728,6 +15476,10 @@
         },
         "weekdays": {
           "name": "Weekdays"
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     }
@@ -14857,7 +15609,7 @@
       "message": "The receiver is missing a Bluetooth command or notification characteristic required by the selected MPE Smart Bedding model."
     },
     "ortho_falcon_gatt": {
-      "message": "The selected Ortho app requires a writable FFE5/FFE9 characteristic and an FFE0/FFE4 report channel."
+      "message": "This receiver does not expose the expected command and status channels."
     },
     "ortho_titan_10_address": {
       "message": "The Bluetooth connection did not reach the selected Ortho Titan 1.0 address."
@@ -14868,10 +15620,18 @@
     "ergo_wellness_name_mismatch": {
       "message": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID."
     },
-    "morpheus_receiver": {"message": "Choose the address controlled by the Morpheus Bed app in Reconfigure."},
-    "morpheus_gatt": {"message": "The selected Morpheus Bed receiver needs one Bluetooth control channel with write without response and one status channel with notify or indicate."},
-    "morpheus_alarm_unavailable": {"message": "The bed did not report valid alarm settings to preserve. Open the Morpheus Bed app to check the alarm."},
-    "morpheus_preset_hold": {"message": "Use the confirmed Save position action for a long press. Shorten the preset hold to recall it."},
+    "morpheus_receiver": {
+      "message": "Choose the address controlled by the Morpheus Bed app in Reconfigure."
+    },
+    "morpheus_gatt": {
+      "message": "The selected Morpheus Bed receiver needs one Bluetooth control channel with write without response and one status channel with notify or indicate."
+    },
+    "morpheus_alarm_unavailable": {
+      "message": "The bed did not report valid alarm settings to preserve. Open the Morpheus Bed app to check the alarm."
+    },
+    "morpheus_preset_hold": {
+      "message": "Use the confirmed Save position action for a long press. Shorten the preset hold to recall it."
+    },
     "zinus_model": {
       "message": "Select the controls shown for this bed in Zinus智能."
     },
@@ -14992,118 +15752,300 @@
     "easyctrl_gatt": {
       "message": "This Bluetooth device lacks the no-response write and notification channels EasyCtrl needs. Check the device and app selection."
     },
-    "softide_gatt": {"message": "The bed must expose the Softide control and notification characteristics."},
-    "softide_session": {"message": "The Softide connection or selected profile changed. Reconnect and try again."},
-    "softide_control": {"message": "This control is unavailable for the selected Softide model or route."},
-    "softide_memory": {"message": "Softide has no verified memory recall or save command. Use Reading mode for its named preset."},
-    "roewa_setup_required": {"message": "The bed must provide model, firmware, movement and feedback characteristics before RÖWA setup can finish."},
-    "emons_receiver": {"message": "Home Assistant needs the confirmed Emons Bluetooth address, its advertised service, and one live write-without-response characteristic."},
-    "emons_advertisement": {"message": "Home Assistant needs a recent raw Bluetooth advertisement containing the Emons service. Wake the bed and use a scanner that supplies raw advertisements, such as a compatible ESPHome Bluetooth proxy."},
-    "emons_management_backend": {"message": "The Home Assistant Bluetooth management backend cannot safely time Emons movement. Select a compatible ESPHome Bluetooth proxy in Bluetooth adapter settings and try again."},
-    "emons_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
-    "hilding_anders_receiver": {"message": "Home Assistant needs the selected HILDING ANDERS Bluetooth address and one matching control characteristic with a single supported write mode. Close the phone app and check the receiver again."},
-    "dauphin_receiver": {"message": "Check the DAUPHIN Bluetooth address and receiver route, then close the phone app and try again."},
-    "dauphin_route_mismatch": {"message": "The Bluetooth name disagrees with the selected DAUPHIN route. Select P2 for SmartBedd or P1 for the other SmartBed names."},
-    "dauphin_massage_state_unknown": {"message": "Home Assistant has not received the current massage mode. Try again after the bed reports its massage state."},
-    "dauphin_daily_alarm": {"message": "Select all seven weekdays for a daily alarm on this bed."},
-    "hilding_anders_response_backend": {"message": "This HILDING ANDERS receiver requires a write mode that the selected Bluetooth route cannot use to verify release. Choose a direct Bluetooth adapter using BlueZ in Bluetooth settings."},
-    "hilding_anders_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
-    "rize_aviada_backend": {"message": "This Bluetooth connection cannot safely submit Rize Aviada controls. Select a compatible adapter or ESPHome Bluetooth proxy."},
-    "rize_aviada_receiver": {"message": "Home Assistant could not verify the selected address, recent Nordic UART advertisement and Bluetooth control channel for the Rize Aviada receiver."},
-    "rize_aviada_hold_control": {"message": "Choose a head, foot or massage intensity hold."},
-    "rize_aviada_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "softide_gatt": {
+      "message": "The bed must expose the Softide control and notification characteristics."
+    },
+    "softide_session": {
+      "message": "The Softide connection or selected profile changed. Reconnect and try again."
+    },
+    "softide_control": {
+      "message": "This control is unavailable for the selected Softide model or route."
+    },
+    "softide_memory": {
+      "message": "Softide has no verified memory recall or save command. Use Reading mode for its named preset."
+    },
+    "roewa_setup_required": {
+      "message": "The bed must provide model, firmware, movement and feedback characteristics before RÖWA setup can finish."
+    },
+    "emons_receiver": {
+      "message": "Home Assistant needs the confirmed Emons Bluetooth address, its advertised service, and one live write-without-response characteristic."
+    },
+    "emons_advertisement": {
+      "message": "Home Assistant needs a recent raw Bluetooth advertisement containing the Emons service. Wake the bed and use a scanner that supplies raw advertisements, such as a compatible ESPHome Bluetooth proxy."
+    },
+    "emons_management_backend": {
+      "message": "The Home Assistant Bluetooth management backend cannot safely time Emons movement. Select a compatible ESPHome Bluetooth proxy in Bluetooth adapter settings and try again."
+    },
+    "emons_hold_duration": {
+      "message": "Choose a movement duration from 1 to {limit} milliseconds."
+    },
+    "hilding_anders_receiver": {
+      "message": "Home Assistant needs the selected HILDING ANDERS Bluetooth address and one matching control characteristic with a single supported write mode. Close the phone app and check the receiver again."
+    },
+    "dauphin_receiver": {
+      "message": "Check the DAUPHIN Bluetooth address and receiver route, then close the phone app and try again."
+    },
+    "dauphin_route_mismatch": {
+      "message": "The Bluetooth name disagrees with the selected DAUPHIN route. Select P2 for SmartBedd or P1 for the other SmartBed names."
+    },
+    "dauphin_massage_state_unknown": {
+      "message": "Home Assistant has not received the current massage mode. Try again after the bed reports its massage state."
+    },
+    "dauphin_daily_alarm": {
+      "message": "Select all seven weekdays for a daily alarm on this bed."
+    },
+    "hilding_anders_response_backend": {
+      "message": "This HILDING ANDERS receiver requires a write mode that the selected Bluetooth route cannot use to verify release. Choose a direct Bluetooth adapter using BlueZ in Bluetooth settings."
+    },
+    "hilding_anders_hold_duration": {
+      "message": "Choose a movement duration from 1 to {limit} milliseconds."
+    },
+    "rize_aviada_backend": {
+      "message": "This Bluetooth connection cannot safely submit Rize Aviada controls. Select a compatible adapter or ESPHome Bluetooth proxy."
+    },
+    "rize_aviada_receiver": {
+      "message": "Home Assistant could not verify the selected address, recent Nordic UART advertisement and Bluetooth control channel for the Rize Aviada receiver."
+    },
+    "rize_aviada_hold_control": {
+      "message": "Choose a head, foot or massage intensity hold."
+    },
+    "rize_aviada_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
     "rize_contempo_iii_native_backend": {
       "message": "Rize Contempo III cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },
-    "a136_receiver": {"message": "Home Assistant could not verify the Adjustable bed 8.0 Bluetooth address and its FFE1 channels."},
-    "a136_selection": {"message": "Choose the model and confirm the receiver address in Adjustable bed 8.0 setup."},
-    "a136_write_mode": {"message": "This Bluetooth adapter or proxy cannot submit the receiver's write mode within the command's lifetime."},
-    "a136_m1_recall": {"message": "Adjustable bed 8.0 can save and clear Memory 1. It does not send a recall command for this slot."},
-    "mattress1st_receiver": {"message": "Home Assistant could not verify the selected address, recent Reverie name and Mattress1st Bluetooth control channel."},
-    "mattress1st_advertisement": {"message": "Home Assistant needs the exact complete name Reverie in a fresh raw advertisement from the connecting scanner. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements."},
-    "mattress1st_backend": {"message": "The connected backend {backend} cannot safely submit Mattress1st commands. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements."},
-    "mattress1st_route_changed": {"message": "Home Assistant connected through scanner {actual} using {backend} instead of qualified scanner {expected}. Free a connection slot on the qualified proxy, move it closer to the bed, or make it the only scanner that can reach the bed. Then retry."},
-    "mattress1st_bounded_release_required": {"message": "Movement, Zero gravity and relative massage require a compatible ESPHome proxy and a receiver that supports writes without response. Use the bed’s remote for those controls on this connection."},
-    "mattress1st_response_unconfirmed": {"message": "Home Assistant could not confirm the last Bluetooth write. Writes with response are unavailable on this Mattress1st connection."},
-    "mattress1st_stop_unconfirmed": {"message": "Home Assistant could not confirm Stop on the original Mattress1st connection. Use the bed's remote if it is still moving."},
-    "rize_contempo_iii_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Contempo III receiver."},
-    "rize_contempo_iii_hold_control": {"message": "Choose a head, foot, lumbar or massage intensity hold."},
-    "rize_contempo_iii_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "qms_trimix_receiver": {
+      "message": "This receiver does not expose the expected command channel."
+    },
+    "qms_trimix_selection": {
+      "message": "Choose the model and confirm the receiver address in Adjustable bed 8.0 setup."
+    },
+    "qms_trimix_write_mode": {
+      "message": "This Bluetooth adapter or proxy cannot submit the receiver's write mode within the command's lifetime."
+    },
+    "qms_trimix_m1_recall": {
+      "message": "Adjustable bed 8.0 can save and clear Memory 1. It does not send a recall command for this slot."
+    },
+    "mattress1st_receiver": {
+      "message": "Home Assistant could not verify the selected address, recent Reverie name and Mattress1st Bluetooth control channel."
+    },
+    "mattress1st_advertisement": {
+      "message": "Home Assistant needs the exact complete name Reverie in a fresh raw advertisement from the connecting scanner. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements."
+    },
+    "mattress1st_backend": {
+      "message": "Mattress1st cannot use this Bluetooth adapter or proxy. Choose a compatible adapter or proxy."
+    },
+    "mattress1st_route_changed": {
+      "message": "Home Assistant connected through scanner {actual} using {backend} instead of qualified scanner {expected}. Free a connection slot on the qualified proxy, move it closer to the bed, or make it the only scanner that can reach the bed. Then retry."
+    },
+    "mattress1st_bounded_release_required": {
+      "message": "Movement, Zero gravity and relative massage require a compatible ESPHome proxy and a receiver that supports writes without response. Use the bed’s remote for those controls on this connection."
+    },
+    "mattress1st_response_unconfirmed": {
+      "message": "Home Assistant could not confirm the last Bluetooth write. Writes with response are unavailable on this Mattress1st connection."
+    },
+    "mattress1st_stop_unconfirmed": {
+      "message": "Home Assistant could not confirm Stop on the original Mattress1st connection. Use the bed's remote if it is still moving."
+    },
+    "rize_contempo_iii_receiver": {
+      "message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Contempo III receiver."
+    },
+    "rize_contempo_iii_hold_control": {
+      "message": "Choose a head, foot, lumbar or massage intensity hold."
+    },
+    "rize_contempo_iii_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
     "m_firm_900_native_backend": {
       "message": "M-Firm 900 cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },
-    "m_firm_900_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name from the connected scanner and Bluetooth control channel for the M-Firm 900 receiver."},
-    "m_firm_900_hold_control": {"message": "Choose a back, foot, lumbar or massage intensity hold."},
-    "m_firm_900_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "m_firm_900_receiver": {
+      "message": "Home Assistant could not verify the selected address, recent iFlex name from the connected scanner and Bluetooth control channel for the M-Firm 900 receiver."
+    },
+    "m_firm_900_hold_control": {
+      "message": "Choose a back, foot, lumbar or massage intensity hold."
+    },
+    "m_firm_900_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
     "rize_clarity_ii_native_backend": {
       "message": "Rize Clarity II cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },
-    "rize_clarity_ii_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Clarity II receiver."},
-    "rize_clarity_ii_hold_control": {"message": "Choose a back, foot or massage intensity hold."},
-    "rize_clarity_ii_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "rize_clarity_ii_receiver": {
+      "message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Clarity II receiver."
+    },
+    "rize_clarity_ii_hold_control": {
+      "message": "Choose a back, foot or massage intensity hold."
+    },
+    "rize_clarity_ii_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
     "jerome_c3_native_backend": {
       "message": "Jerome's C3 cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },
-    "jerome_c3_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Jerome's C3 receiver."},
-    "jerome_c3_hold_control": {"message": "Choose a head, foot, lumbar or massage intensity hold."},
-    "jerome_c3_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "jerome_c3_receiver": {
+      "message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Jerome's C3 receiver."
+    },
+    "jerome_c3_hold_control": {
+      "message": "Choose a head, foot, lumbar or massage intensity hold."
+    },
+    "jerome_c3_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
     "vispring_receiver_mismatch": {
       "message": "Home Assistant could not verify the selected Vispring receiver's Bluetooth control, notification and device information channels."
     },
     "vispring_release_pending": {
       "message": "The previous Vispring key release did not complete. Stop the bed before trying another control."
     },
-    "okin_gateway_receiver": {"message": "Home Assistant could not verify the receiver's address and Bluetooth control channels."},
-    "okin_gateway_hold_control": {"message": "Choose a movement or memory control available on this layout."},
-    "okin_gateway_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
-    "flex_remote_key_channel": {"message": "Flex Remote needs a writable key channel and a notification channel on this receiver."},
-    "flex_remote_control": {"message": "Choose one of the Flex Remote movement controls."},
-    "okin_gateway_release_pending": {"message": "Stop the bed before sending another command."},
-    "okin_gateway_save_locked": {"message": "The receiver reported the app's lock indicator. Clear it in the app before saving."},
+    "okin_gateway_receiver": {
+      "message": "Home Assistant could not verify the receiver's address and Bluetooth control channels."
+    },
+    "okin_gateway_hold_control": {
+      "message": "Choose a movement or memory control available on this layout."
+    },
+    "okin_gateway_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
+    "flex_remote_key_channel": {
+      "message": "Flex Remote needs a writable key channel and a notification channel on this receiver."
+    },
+    "flex_remote_control": {
+      "message": "Choose one of the Flex Remote movement controls."
+    },
+    "okin_gateway_release_pending": {
+      "message": "Stop the bed before sending another command."
+    },
+    "okin_gateway_save_locked": {
+      "message": "The receiver reported the app's lock indicator. Clear it in the app before saving."
+    },
     "power_bob_ultra_native_backend": {
       "message": "Power Bob Ultra cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },
-    "power_bob_ultra_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Power Bob Ultra receiver."},
-    "power_bob_ultra_hold_control": {"message": "Choose a head or foot movement or massage intensity hold."},
-    "power_bob_ultra_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
-    "hastens_receiver_mismatch": {"message": "Home Assistant could not verify this receiver's address, exact Hästens model and Bluetooth control channels."},
-    "dewert_smart_remote_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
-    "hastens_hold_duration": {"message": "Choose a movement duration from 1 to {limit} milliseconds."},
-    "hastens_motor_only": {"message": "Choose a head, foot or combined movement control."},
-    "hastens_mixed_direction": {"message": "Release the active controls before moving the two sections in opposite directions."},
-    "roewa_rename_unavailable": {"message": "This bed does not expose the RÖWA Bluetooth name control."},
-    "roewa_hold_duration": {"message": "Choose a hold duration from 1 to 60000 milliseconds."},
-    "roewa_layout": {"message": "Choose a RÖWA remote with two, three or four motors."},
-    "roewa_name": {"message": "Use a nonempty Bluetooth name of at most {limit} UTF-8 bytes for this Bluetooth connection."},
-    "tempur_name_readback": {"message": "The name was written, but the device name could not be read back. The saved name is retained."},
-    "tempur_alarm_daily": {"message": "This app programs a daily alarm. Select every day."},
-    "konfurt_gatt": {"message": "KONFURT needs writable FFE9 in FFE5 and notifying FFE4 in FFE0. Check the selected app and Bluetooth device."},
-    "konfurt_layout": {"message": "Choose the 2, 3 or 4 motor layout shown in the KONFURT app."},
-    "konfurt_control": {"message": "Choose a control offered by this KONFURT layout and a hold of 1 to 60000 milliseconds."},
-    "konfurt_alarm": {"message": "KONFURT sets an alarm for today's weekday only. Choose no wake action, massage or Memory 1."},
-    "konfurt_massage_unknown": {"message": "Wait for a massage status report from this connection before turning massage on or off. You can use Toggle massage without a report."},
-    "cosyworld_pin_unset": {"message": "Set the receiver PIN with the Set PIN action before using bed controls."},
-    "cosyworld_transport": {"message": "The receiver needs the Cosyworld Bluetooth service with one writable notification characteristic."},
-    "cosyworld_session": {"message": "The bed connection changed or setup is incomplete. Reconnect and try again."},
-    "cosyworld_locked": {"message": "The bed controls are locked. Unlock the receiver with its PIN before trying again."},
-    "cosyworld_capability": {"message": "The bed must report this feature and its current value on this connection first."},
-    "ergosportive_session": {"message": "The ErgoSportive connection changed. Reconnect before sending another command."},
-    "ergosportive_gatt": {"message": "This receiver is missing the ErgoSportive UART write or notification channel."},
-    "ergosportive_subscription": {"message": "Subscribe to the current ErgoSportive notification channel before sending a command."},
-    "ergosportive_control": {"message": "Choose a control enabled for this ErgoSportive profile and a hold from 0.1 to 30 seconds."},
-    "ergosportive_memory_gesture_unresolved": {"message": "Memory save and held recall are not available for this ErgoSportive profile."},
-    "ergosportive_brightness": {"message": "Enable bedside lamp brightness and choose a whole level from 1 to 13."},
-    "askona_model_required": {"message": "Choose the Askona bed model before connecting"},
-    "askona_session_changed": {"message": "The bed connection changed. Reconnect and try again"},
-    "askona_gatt_missing": {"message": "The Askona write or notification characteristic is missing"},
-    "askona_movement_unavailable": {"message": "This Askona movement has no verified safe stopping behavior"},
-    "askona_feedback_required": {"message": "Wait for a new bed status report before changing this setting"},
-    "askona_target_invalid": {"message": "Choose a whole number within the selected model’s range"},
-    "askona_saved_position_unsupported": {"message": "Choose an Askona 633 or Element to manage saved positions."},
-    "askona_saved_position_store_failed": {"message": "Home Assistant could not update the saved positions. Try again."},
-    "dunlopillo_layout_invalid": {"message": "Choose a Dunlopillo remote layout: B1, B2, C1 or D1."},
-    "dunlopillo_hold_duration": {"message": "Choose a hold duration from 0.1 to 60 seconds."},
-    "dunlopillo_name_invalid": {"message": "Use a device name from 1 to 14 characters."},
+    "power_bob_ultra_receiver": {
+      "message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Power Bob Ultra receiver."
+    },
+    "power_bob_ultra_hold_control": {
+      "message": "Choose a head or foot movement or massage intensity hold."
+    },
+    "power_bob_ultra_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
+    "hastens_receiver_mismatch": {
+      "message": "Home Assistant could not verify this receiver's address, exact Hästens model and Bluetooth control channels."
+    },
+    "dewert_smart_remote_hold_duration": {
+      "message": "Choose a movement duration from 1 to {limit} milliseconds."
+    },
+    "hastens_hold_duration": {
+      "message": "Choose a movement duration from 1 to {limit} milliseconds."
+    },
+    "hastens_motor_only": {
+      "message": "Choose a head, foot or combined movement control."
+    },
+    "hastens_mixed_direction": {
+      "message": "Release the active controls before moving the two sections in opposite directions."
+    },
+    "roewa_rename_unavailable": {
+      "message": "This bed does not expose the RÖWA Bluetooth name control."
+    },
+    "roewa_hold_duration": {
+      "message": "Choose a hold duration from 1 to 60000 milliseconds."
+    },
+    "roewa_layout": {
+      "message": "Choose a RÖWA remote with two, three or four motors."
+    },
+    "roewa_name": {
+      "message": "Choose a name of at most {limit} characters."
+    },
+    "tempur_name_readback": {
+      "message": "The name was written, but the device name could not be read back. The saved name is retained."
+    },
+    "tempur_alarm_daily": {
+      "message": "This app programs a daily alarm. Select every day."
+    },
+    "konfurt_gatt": {
+      "message": "This KONFURT receiver does not expose the expected command and status channels."
+    },
+    "konfurt_layout": {
+      "message": "Choose the 2, 3 or 4 motor layout shown in the KONFURT app."
+    },
+    "konfurt_control": {
+      "message": "Choose a control offered by this KONFURT layout and a hold of 1 to 60000 milliseconds."
+    },
+    "konfurt_alarm": {
+      "message": "KONFURT sets an alarm for today's weekday only. Choose no wake action, massage or Memory 1."
+    },
+    "konfurt_massage_unknown": {
+      "message": "Wait for a massage status report from this connection before turning massage on or off. You can use Toggle massage without a report."
+    },
+    "cosyworld_pin_unset": {
+      "message": "Set the receiver PIN with the Set PIN action before using bed controls."
+    },
+    "cosyworld_transport": {
+      "message": "The receiver needs the Cosyworld Bluetooth service with one writable notification characteristic."
+    },
+    "cosyworld_session": {
+      "message": "The bed connection changed or setup is incomplete. Reconnect and try again."
+    },
+    "cosyworld_locked": {
+      "message": "The bed controls are locked. Unlock the receiver with its PIN before trying again."
+    },
+    "cosyworld_capability": {
+      "message": "The bed must report this feature and its current value on this connection first."
+    },
+    "ergosportive_session": {
+      "message": "The ErgoSportive connection changed. Reconnect before sending another command."
+    },
+    "ergosportive_gatt": {
+      "message": "This receiver is missing the ErgoSportive UART write or notification channel."
+    },
+    "ergosportive_subscription": {
+      "message": "Subscribe to the current ErgoSportive notification channel before sending a command."
+    },
+    "ergosportive_control": {
+      "message": "Choose a control enabled for this ErgoSportive profile and a hold from 0.1 to 30 seconds."
+    },
+    "ergosportive_memory_gesture_unresolved": {
+      "message": "Memory save and held recall are not available for this ErgoSportive profile."
+    },
+    "ergosportive_brightness": {
+      "message": "Enable bedside lamp brightness and choose a whole level from 1 to 13."
+    },
+    "askona_model_required": {
+      "message": "Choose the Askona bed model before connecting."
+    },
+    "askona_session_changed": {
+      "message": "The bed connection changed. Reconnect and try again."
+    },
+    "askona_gatt_missing": {
+      "message": "The Askona write or notification characteristic is missing."
+    },
+    "askona_movement_unavailable": {
+      "message": "This Askona movement has no verified safe stopping behavior."
+    },
+    "askona_feedback_required": {
+      "message": "Wait for a new bed status report before changing this setting."
+    },
+    "askona_target_invalid": {
+      "message": "Choose a whole number within the selected model’s range."
+    },
+    "askona_saved_position_unsupported": {
+      "message": "Choose an Askona 633 or Element to manage saved positions."
+    },
+    "askona_saved_position_store_failed": {
+      "message": "Home Assistant could not update the saved positions. Try again."
+    },
+    "dunlopillo_layout_invalid": {
+      "message": "Choose a Dunlopillo remote layout: B1, B2, C1 or D1."
+    },
+    "dunlopillo_hold_duration": {
+      "message": "Choose a hold duration from 0.1 to 60 seconds."
+    },
+    "dunlopillo_name_invalid": {
+      "message": "Use a device name from 1 to 14 characters."
+    },
     "dreamotion_smart_refresh": {
       "message": "Refresh {setting} settings, then try again."
     },
@@ -15128,15 +16070,33 @@
     "dreamotion_smart_duration": {
       "message": "Choose one of the supported light durations."
     },
-    "bedtech_a8rm_product": {"message": "Choose the Bedtech Bed Control 200IV2 / A8RM receiver in Reconfigure."},
-    "bedtech_a8rm_receiver": {"message": "Home Assistant needs a recent raw advertisement from the selected receiver with the complete Bluetooth name 200IV2. Use an adapter or proxy that provides raw advertisements."},
-    "bedtech_a8rm_gatt": {"message": "Bedtech Bed Control requires a freshly discovered FEE9 service with one matching write characteristic and one matching notification characteristic."},
-    "richmat_easy_rest_product": {"message": "Choose the Richmat Easy Rest A8RM receiver in Reconfigure."},
-    "richmat_easy_rest_receiver": {"message": "Home Assistant needs a recent raw advertisement from the selected receiver with the complete Bluetooth name A8RM. Use an adapter or proxy that provides raw advertisements."},
-    "richmat_easy_rest_gatt": {"message": "Richmat Easy Rest requires a freshly discovered FEE9 service with one matching write characteristic and one matching notification characteristic."},
-    "smart_base_product": {"message": "Choose the Smart Base 200IV2 / A8RM product in Reconfigure."},
-    "smart_base_gatt": {"message": "The Smart Base 200IV2 route requires its FEE9 service and exact write and notification characteristics."},
-    "smart_base_settings": {"message": "Reconnect and refresh bed settings. The bed must report this feature on the current connection; choose a valid color or 0 to 300 seconds."},
+    "bedtech_a8rm_product": {
+      "message": "Choose the Bedtech Bed Control 200IV2 / A8RM receiver in Reconfigure."
+    },
+    "bedtech_a8rm_receiver": {
+      "message": "Home Assistant needs a recent raw advertisement from the selected receiver with the complete Bluetooth name 200IV2. Use an adapter or proxy that provides raw advertisements."
+    },
+    "bedtech_a8rm_gatt": {
+      "message": "This Bedtech receiver does not expose the expected command channel."
+    },
+    "richmat_easy_rest_product": {
+      "message": "Choose the Richmat Easy Rest A8RM receiver in Reconfigure."
+    },
+    "richmat_easy_rest_receiver": {
+      "message": "Home Assistant needs a recent raw advertisement from the selected receiver with the complete Bluetooth name A8RM. Use an adapter or proxy that provides raw advertisements."
+    },
+    "richmat_easy_rest_gatt": {
+      "message": "This Richmat Easy Rest receiver does not expose the expected command channel."
+    },
+    "smart_base_product": {
+      "message": "Choose the Smart Base 200IV2 / A8RM product in Reconfigure."
+    },
+    "smart_base_gatt": {
+      "message": "This Smart Base receiver does not expose the expected command channel."
+    },
+    "smart_base_settings": {
+      "message": "Reconnect and refresh bed settings. The bed must report this feature on the current connection; choose a valid color or 0 to 300 seconds."
+    },
     "purely_sleep_product_required": {
       "message": "Choose NXPS200 (JLRN) or PS200 (VJRM) for Purely Sleep normal mode."
     },
@@ -15215,14 +16175,30 @@
     "active_sleep_flat_unavailable": {
       "message": "Use a supported saved position instead of a dedicated flat command."
     },
-    "ghostbed_control_unavailable": {"message": "This GhostBed control or value is unavailable."},
-    "dynasty_base_a_reconnect_required": {"message": "Reconnect the bed before toggling massage power because the previous status request could not be verified."},
-    "dynasty_base_a_status_required": {"message": "Wait for current massage status before toggling massage power."},
-    "ghostbed_status_required": {"message": "Wait for current bed status before editing this setting."},
-    "ghostbed_alarm_overlap": {"message": "Choose alarms more than 30 minutes apart on shared repeat days."},
-    "powersbedding_name": {"message": "Choose the PowersBedding receiver whose Bluetooth name starts with okin or smartbed."},
-    "powersbedding_control": {"message": "Choose a control and value supported by this PowersBedding receiver."},
-    "powersbedding_alarm": {"message": "Choose a valid PowersBedding alarm time, weekday selection and wake action."},
+    "ghostbed_control_unavailable": {
+      "message": "This GhostBed control or value is unavailable."
+    },
+    "dynasty_base_a_reconnect_required": {
+      "message": "Reconnect the bed before toggling massage power because the previous status request could not be verified."
+    },
+    "dynasty_base_a_status_required": {
+      "message": "Wait for current massage status before toggling massage power."
+    },
+    "ghostbed_status_required": {
+      "message": "Wait for current bed status before editing this setting."
+    },
+    "ghostbed_alarm_overlap": {
+      "message": "Choose alarms more than 30 minutes apart on shared repeat days."
+    },
+    "powersbedding_name": {
+      "message": "Choose the PowersBedding receiver whose Bluetooth name starts with okin or smartbed."
+    },
+    "powersbedding_control": {
+      "message": "Choose a control and value supported by this PowersBedding receiver."
+    },
+    "powersbedding_alarm": {
+      "message": "Choose a valid PowersBedding alarm time, weekday selection and wake action."
+    },
     "meisemobell_gatt": {
       "message": "The selected Meisemobell route needs its matching write-without-response and notification characteristics."
     },
@@ -15236,72 +16212,74 @@
       "message": "The bed did not report both alarm records on this connection. Refresh alarms before changing one slot."
     },
     "meisemobell_route": {
-      "message": "Select the Meisemobell route explicitly: 15_22_15A or 24_XX_XX."
+      "message": "Select a Meisemobell model: 15_22_15A or 24_XX_XX."
     },
     "myside_write_route_missing": {
-      "message": "No supported writable Bluetooth route"
+      "message": "No supported writable Bluetooth route."
     },
     "myside_invalid_product": {
-      "message": "Choose one of My Side's four Deep Relax Smart products"
+      "message": "Choose one of My Side's four Deep Relax Smart products."
     },
     "myside_session_ended": {
-      "message": "The My Side BLE session ended"
+      "message": "The My Side BLE session ended."
     },
     "myside_side_unsupported": {
-      "message": "My Side's current products have no single-address side selector"
+      "message": "My Side's current products have no single-address side selector."
     },
     "myside_disconnected": {
-      "message": "My Side is disconnected"
+      "message": "My Side is disconnected."
     },
     "myside_notify_required": {
-      "message": "My Side requires a notification channel"
+      "message": "My Side requires a notification channel."
     },
     "myside_control_unsupported": {
-      "message": "This My Side product does not offer that control"
+      "message": "This My Side product does not offer that control."
     },
     "myside_save_unsupported": {
-      "message": "This control has no save action"
+      "message": "This control has no save action."
     },
     "myside_hold_invalid": {
-      "message": "Choose a My Side held control and a duration of up to 60 seconds"
+      "message": "Choose a My Side held control and a duration of up to 60 seconds."
     },
     "myside_renewable_hold_unsupported": {
-      "message": "Only directions support renewable holds"
+      "message": "Only directions support renewable holds."
     },
     "myside_massage_timer_invalid": {
-      "message": "Choose 10, 20 or 30 minutes"
+      "message": "Choose 10, 20 or 30 minutes."
     },
     "myside_operation_unknown": {
-      "message": "Unknown My Side operation"
+      "message": "Unknown My Side operation."
     },
     "myside_sleep_unsupported": {
-      "message": "This product has no Sleep link"
+      "message": "This product has no Sleep link."
     },
     "myside_alarms_unsupported": {
-      "message": "This product has no repeat alarms"
+      "message": "This product has no repeat alarms."
     },
     "myside_alarm_query_required": {
-      "message": "Query alarms and receive a list reply in this connection first"
+      "message": "Query alarms and receive a list reply in this connection first."
     },
     "myside_alarm_missing": {
-      "message": "Query this session's alarms before changing an existing alarm"
+      "message": "Query this session's alarms before changing an existing alarm."
     },
     "myside_alarm_invalid": {
-      "message": "Choose an available alarm mode, time and weekdays"
+      "message": "Choose an available alarm mode, time and weekdays."
     },
     "myside_alarm_delete_required": {
-      "message": "Delete a reported alarm in this connection before adding a replacement"
+      "message": "Delete a reported alarm in this connection before adding a replacement."
     },
     "myside_alarm_changed": {
-      "message": "Alarm state changed while this action was waiting; try again"
+      "message": "Alarm state changed while this action was waiting; try again."
     },
     "myside_alarm_connection_changed": {
-      "message": "The alarm connection changed; query alarms again"
+      "message": "The alarm connection changed; query alarms again."
     },
     "suta_king_koil_calibrate": {
       "message": "Set the bed clock, then wait for its clock reply before adding or refreshing alarms."
     },
-    "silksnow_global_control": {"message": "These S&S Base settings apply to the whole receiver. Target the parent bed instead of one side."},
+    "silksnow_global_control": {
+      "message": "These S&S Base settings apply to the whole receiver. Target the parent bed instead of one side."
+    },
     "silksnow_product": {
       "message": "Choose an S&S Base product."
     },
@@ -15759,25 +16737,25 @@
       "message": "Connect the bed once so Home Assistant can discover its bed route, then try again."
     },
     "shuda_gatt_roles": {
-      "message": "Shuda needs a Nordic UART receiver with a write-with-response and notification characteristic"
+      "message": "Shuda needs a Nordic UART receiver with a write-with-response and notification characteristic."
     },
     "shuda_hold_duration": {
-      "message": "Choose a Shuda hold duration from 0.1 to 60 seconds"
+      "message": "Choose a Shuda hold duration from 0.1 to 60 seconds."
     },
     "shuda_recall_duration": {
-      "message": "Hold a Shuda recall for less than five seconds. Use its Save button to store a position"
+      "message": "Hold a Shuda recall for less than five seconds. Use its Save button to store a position."
     },
     "shuda_alarm_slot": {
-      "message": "Choose Shuda alarm 1 or 2"
+      "message": "Choose Shuda alarm 1 or 2."
     },
     "shuda_alarm_mode": {
-      "message": "Choose a Shuda wake action of memory 1, flat or zero gravity"
+      "message": "Choose a Shuda wake action of memory 1, flat or zero gravity."
     },
     "shuda_alarm_conflict": {
-      "message": "Alarm {slot} overlaps another Shuda alarm at the same time"
+      "message": "Alarm {slot} overlaps another Shuda alarm at the same time."
     },
     "shuda_alarm_no_reply": {
-      "message": "Shuda did not report alarm {slot}. Confirm that the bed is in range and try again"
+      "message": "Shuda did not report alarm {slot}. Confirm that the bed is in range and try again."
     },
     "alarm_route_changed": {
       "message": "The bed's controls changed since the alarm was checked. Choose one of: {wake_actions}."
@@ -15930,7 +16908,7 @@
       "message": "Reconfigure the bed and confirm the exact receiver the Lattoflex app controls."
     },
     "lattoflex_backend": {
-      "message": "Lattoflex needs a direct Linux Bluetooth adapter using the BlueZ D-Bus backend."
+      "message": "Lattoflex needs a local Linux Bluetooth adapter."
     },
     "lattoflex_roles": {
       "message": "The selected receiver does not expose the Lattoflex command and notification channels."
@@ -15941,50 +16919,114 @@
     "lattoflex_axis": {
       "message": "The Lattoflex receiver did not report this actuator."
     },
-    "comfortbase_a118_selection": {
+    "comfortbase_ore_selection": {
       "message": "Reconfigure the bed and confirm its Bluetooth address and model in ComfortBase."
     },
-    "comfortbase_a118_management_backend": {
+    "comfortbase_ore_management_backend": {
       "message": "ComfortBase requires a Bluetooth route that can stop queued movement writes. Use a Bluetooth adapter with BlueZ or a compatible ESPHome proxy."
     },
-    "comfortbase_a118_peer": {
+    "comfortbase_ore_peer": {
       "message": "Bluetooth connected to an address other than the confirmed ComfortBase receiver."
     },
-    "comfortbase_a118_gatt": {
-      "message": "The ComfortBase receiver must expose one FFE9 characteristic with a single write mode."
+    "comfortbase_ore_gatt": {
+      "message": "This ComfortBase receiver does not expose the expected command channel."
     },
-    "aeroflex_selection": {"message": "Choose the Aeroflex Bed remote layout and receiver type in Reconfigure."},
-    "aeroflex_peer": {"message": "The Bluetooth device or its advertised remote code does not match the Aeroflex Bed selection."},
-    "aeroflex_write_unconfirmed": {"message": "Home Assistant could not confirm an Aeroflex Bed write on the original Bluetooth connection."},
-    "aeroflex_gatt": {"message": "The selected Aeroflex Bed receiver is missing its expected Bluetooth service or characteristics."},
-    "aeroflex_control": {"message": "The selected Aeroflex Bed remote does not offer this control."},
-    "cheers_smart_butler_receiver": {"message": "Confirm the Bluetooth receiver and model in CHEERS Smart Butler setup."},
-    "cheers_smart_butler_gatt": {"message": "This receiver does not provide an unambiguous Bluetooth command channel for CHEERS Smart Butler."},
-    "cheers_smart_butler_hold": {"message": "Choose an available movement direction and a hold duration within the receiver’s limit."},
-    "okin_remote_bts_receiver": {"message": "Confirm this exact Bluetooth receiver and choose its handset layout in setup."},
-    "okin_remote_bts_gatt": {"message": "This receiver does not offer the Bluetooth channels used by OKIN smart remote 2.1."},
-    "okin_remote_bts_hold": {"message": "Choose a control available on the configured handset."},
-    "okin_remote_bts_write_unconfirmed": {"message": "The Bluetooth proxy did not confirm the write. Reconnect after the original connection closes."},
-    "okin_remote_bts_stop_unconfirmed": {"message": "Bluetooth could not confirm the stop on the connection that moved the bed. Use the physical remote to stop movement if needed."},
-    "okin_remote_bts_release_pending": {"message": "Stop the current handset command before sending another control."},
-    "okin_remote_bts_rename_failed": {"message": "The receiver did not complete the Bluetooth name write."},
-    "okin_remote_bts_name": {"message": "Enter a Bluetooth name with 1 to {limit} bytes in UTF-8."},
-    "secret_motionbed_selection": {"message": "Confirm this receiver’s Bluetooth address in the Secret Motion Bed app."},
-    "dewert_smart_remote_receiver_mismatch": {"message": "This receiver does not offer the expected DEWERT write and notification channels."},
-    "secret_motionbed_gatt": {"message": "This receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed."},
-    "sealy_smart_life_receiver": {"message": "This Bluetooth address and name do not match the selected Sealy Smart Life China receiver."},
-    "sealy_smart_life_gatt": {"message": "This receiver does not offer the Bluetooth write and notification channels used by Sealy Smart Life China."},
-    "sealy_smart_life_mtu": {"message": "The Bluetooth connection cannot carry a complete Sealy Smart Life China command. Try a different Bluetooth adapter or proxy."},
-    "sealy_smart_life_hold": {"message": "Choose a back or leg direction and hold it for up to 30 seconds."},
-    "secret_motionbed_init": {"message": "The receiver did not complete the Secret Motion Bed Bluetooth startup."},
-    "secret_motionbed_hold": {"message": "Choose a back or leg direction and hold it for up to 30 seconds."},
-    "dr_oz_selection": {"message": "Choose the Dr Oz Base app and its exact model, and confirm this Bluetooth address in the app."},
-    "moteck_tba5_endpoint": {"message": "This receiver does not expose the MOTECK TBA5 Bluetooth write and notification channels."},
-    "moteck_tba5_adapter": {"message": "Choose a direct Home Assistant Bluetooth adapter with a verifiable address for MOTECK TBA5."},
-    "moteck_tba5_identity": {"message": "The MOTECK TBA5 address exchange did not complete. Close the phone app, wake the bed and try again."},
-    "dr_oz_advertisement": {"message": "Home Assistant needs a recent raw Bluetooth advertisement with the Dr Oz Base name and service from the adapter that connects to this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."},
-    "dr_oz_backend": {"message": "The Home Assistant management Bluetooth adapter cannot safely control this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."},
-    "dr_oz_gatt": {"message": "Home Assistant could not verify a unique writable Dr Oz Base Bluetooth control channel."},
+    "aeroflex_selection": {
+      "message": "Choose the Aeroflex Bed remote layout and receiver type in Reconfigure."
+    },
+    "aeroflex_peer": {
+      "message": "The Bluetooth device or its advertised remote code does not match the Aeroflex Bed selection."
+    },
+    "aeroflex_write_unconfirmed": {
+      "message": "Home Assistant could not confirm an Aeroflex Bed write on the original Bluetooth connection."
+    },
+    "aeroflex_gatt": {
+      "message": "The selected Aeroflex Bed receiver is missing its expected Bluetooth service or characteristics."
+    },
+    "aeroflex_control": {
+      "message": "The selected Aeroflex Bed remote does not offer this control."
+    },
+    "cheers_smart_butler_receiver": {
+      "message": "Confirm the Bluetooth receiver and model in CHEERS Smart Butler setup."
+    },
+    "cheers_smart_butler_gatt": {
+      "message": "This receiver does not provide an unambiguous Bluetooth command channel for CHEERS Smart Butler."
+    },
+    "cheers_smart_butler_hold": {
+      "message": "Choose an available movement direction and a hold duration within the receiver’s limit."
+    },
+    "okin_remote_bts_receiver": {
+      "message": "Confirm this exact Bluetooth receiver and choose its handset layout in setup."
+    },
+    "okin_remote_bts_gatt": {
+      "message": "This receiver does not offer the Bluetooth channels used by OKIN smart remote 2.1."
+    },
+    "okin_remote_bts_hold": {
+      "message": "Choose a control available on the configured handset."
+    },
+    "okin_remote_bts_write_unconfirmed": {
+      "message": "The Bluetooth proxy did not confirm the write. Reconnect after the original connection closes."
+    },
+    "okin_remote_bts_stop_unconfirmed": {
+      "message": "Bluetooth could not confirm the stop on the connection that moved the bed. Use the physical remote to stop movement if needed."
+    },
+    "okin_remote_bts_release_pending": {
+      "message": "Stop the current handset command before sending another control."
+    },
+    "okin_remote_bts_rename_failed": {
+      "message": "The receiver did not complete the Bluetooth name write."
+    },
+    "okin_remote_bts_name": {
+      "message": "Enter a Bluetooth name with 1 to {limit} bytes in UTF-8."
+    },
+    "secret_motionbed_selection": {
+      "message": "Confirm this receiver’s Bluetooth address in the Secret Motion Bed app."
+    },
+    "dewert_smart_remote_receiver_mismatch": {
+      "message": "This receiver does not offer the expected DEWERT write and notification channels."
+    },
+    "secret_motionbed_gatt": {
+      "message": "This receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed."
+    },
+    "sealy_smart_life_receiver": {
+      "message": "This Bluetooth address and name do not match the selected Sealy Smart Life China receiver."
+    },
+    "sealy_smart_life_gatt": {
+      "message": "This receiver does not offer the Bluetooth write and notification channels used by Sealy Smart Life China."
+    },
+    "sealy_smart_life_mtu": {
+      "message": "The Bluetooth connection cannot carry a complete Sealy Smart Life China command. Try a different Bluetooth adapter or proxy."
+    },
+    "sealy_smart_life_hold": {
+      "message": "Choose a back or leg direction and hold it for up to 30 seconds."
+    },
+    "secret_motionbed_init": {
+      "message": "The receiver did not complete the Secret Motion Bed Bluetooth startup."
+    },
+    "secret_motionbed_hold": {
+      "message": "Choose a back or leg direction and hold it for up to 30 seconds."
+    },
+    "dr_oz_selection": {
+      "message": "Choose the Dr Oz Base app and its exact model, and confirm this Bluetooth address in the app."
+    },
+    "moteck_tba5_endpoint": {
+      "message": "This receiver does not expose the MOTECK TBA5 Bluetooth write and notification channels."
+    },
+    "moteck_tba5_adapter": {
+      "message": "Choose a direct Home Assistant Bluetooth adapter with a verifiable address for MOTECK TBA5."
+    },
+    "moteck_tba5_identity": {
+      "message": "The MOTECK TBA5 address exchange did not complete. Close the phone app, wake the bed and try again."
+    },
+    "dr_oz_advertisement": {
+      "message": "Home Assistant needs a recent raw Bluetooth advertisement with the Dr Oz Base name and service from the adapter that connects to this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
+    },
+    "dr_oz_backend": {
+      "message": "The Home Assistant management Bluetooth adapter cannot safely control this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
+    },
+    "dr_oz_gatt": {
+      "message": "Home Assistant could not verify a unique writable Dr Oz Base Bluetooth control channel."
+    },
     "jd_jingzao_selection": {
       "message": "Reconfigure the bed to confirm the stock JD Jingzao app receiver and its Bluetooth layout."
     },
@@ -16013,7 +17055,7 @@
       "message": "The selected Hugel receiver did not provide the expected Bluetooth write and notification channels."
     },
     "luffabenzpro3_gatt": {
-      "message": "The confirmed LUFFABENZPRO3 receiver needs a writable FFE9 characteristic in service FFE5."
+      "message": "This LUFFABENZPRO3 receiver does not expose the expected command and status channels."
     },
     "tempur_china_receiver": {
       "message": "Confirm the Bluetooth address you already control with Tempur China and wake the receiver. Its Bluetooth device name should contain BASE-I."
@@ -16022,13 +17064,13 @@
       "message": "Tempur China needs a verified connection through a Linux BlueZ adapter or an ESPHome Bluetooth proxy."
     },
     "tempur_china_gatt": {
-      "message": "The confirmed Tempur China receiver needs one FFE9 characteristic in service FFE5 with a single write mode."
+      "message": "This Tempur China receiver does not expose the expected command and status channels."
     },
     "tempur_china_proxy_write": {
       "message": "Try a local Bluetooth adapter. Tempur China needs a write-without-response channel on an ESPHome proxy."
     },
     "luffabenzpro3_management_backend": {
-      "message": "Use a Bluetooth adapter or proxy that submits LUFFABENZPRO3 writes without the Home Assistant HCI management queue."
+      "message": "LUFFABENZPRO3 cannot use this Bluetooth proxy. Use a local Bluetooth adapter or a compatible proxy."
     },
     "luffabenzpro3_proxy_write": {
       "message": "This Bluetooth proxy needs a write-without-response channel for LUFFABENZPRO3. Try a local Bluetooth adapter."
@@ -16049,7 +17091,7 @@
       "message": "Home Assistant could not verify the selected Titan by Enso receiver. Check that the shown Bluetooth address matches the bed you control from Titan by Enso, then wake the bed and try again."
     },
     "titan_enso_gatt": {
-      "message": "The selected Titan by Enso receiver must expose one writable FFE9 characteristic and an FFE4 feedback characteristic."
+      "message": "This Titan by Enso receiver does not expose the expected command and status channels."
     },
     "titan_enso_proxy_write": {
       "message": "Titan by Enso requires write without response on an ESPHome Bluetooth proxy. This receiver does not offer it. Try a direct BlueZ adapter."
@@ -16058,7 +17100,7 @@
       "message": "Titan by Enso requires a Bluetooth adapter or proxy that can stop queued writes on release. Select a BlueZ adapter or compatible ESPHome Bluetooth proxy, then try again."
     },
     "smartrest_management_backend": {
-      "message": "Smartrest Motion Bed cannot use Home Assistant's HCI management backend. Use a BlueZ adapter or an ESPHome Bluetooth proxy that can refresh its GATT cache, then check again. Home Assistant must also receive a fresh raw Bluetooth advertisement for the bed."
+      "message": "Smartrest needs a local Bluetooth adapter or a compatible Bluetooth proxy that forwards advertisements and refreshes services."
     },
     "lp_comfort_receiver": {
       "message": "Choose the Prodigy HF Bluetooth receiver that you normally control in LP Comfort. Home Assistant could not verify its name and product."
@@ -16112,7 +17154,7 @@
       "message": "Home Assistant could not confirm that the bed received Stop on the original Bluetooth connection."
     },
     "electrobed_write_characteristic": {
-      "message": "The ELECTROBED S3-4 profile requires a single writable FFE1 Bluetooth characteristic. Check that you selected the correct bed and app."
+      "message": "This ELECTROBED receiver does not expose a writable command channel."
     },
     "beyosa_receiver": {
       "message": "This connection does not expose the single Beyosa receiver service and roles selected for the confirmed address."
@@ -16787,7 +17829,7 @@
       "message": "Choose the exact Flexispot bed model in Reconfigure before connecting."
     },
     "flexispot_gatt_roles": {
-      "message": "This Flexispot receiver needs writable FFF2 and notifying FFF1 under service FFF0. Check the selected device."
+      "message": "This Flexispot receiver does not expose the expected command and status channels."
     },
     "flexispot_control_unavailable": {
       "message": "Choose a control and value offered by the selected Flexispot model (holds must be 1 to 30,000 milliseconds)."
@@ -16887,9 +17929,6 @@
     },
     "sven_massage_timer": {
       "message": "Choose a massage duration of 10, 20 or 30 minutes."
-    },
-    "held_cancel_unavailable": {
-      "message": "This button does not end a held control."
     },
     "ar_connect_layout": {
       "message": "Choose the bed sections in AR Connect setup."
@@ -17868,7 +18907,9 @@
         "elevate_actuator_1": "Elevate actuator 1",
         "elevate_actuator_2": "Elevate actuator 2",
         "elevate_both": "Elevate both",
-        "pillow": "Pillow"
+        "pillow": "Pillow",
+        "lumbar_pillow": "Lumbar / pillow",
+        "head_feet": "Head and feet"
       }
     },
     "direction": {

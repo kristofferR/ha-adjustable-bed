@@ -631,7 +631,7 @@ class TrueMotionController(ProfileExecution[app.Profile], BedController):
                 "truemotion_firmware",
                 FIRMWARE,
                 "mdi:chip",
-                entity_registry_enabled_default=True,
+                entity_registry_enabled_default=False,
             ),
         )
 

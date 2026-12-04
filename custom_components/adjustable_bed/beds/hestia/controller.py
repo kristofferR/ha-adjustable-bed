@@ -12,7 +12,7 @@ from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_MASSAGE, CARD_PRESETS, CARD_UTILITY
+from ...card import CARD_MASSAGE, CARD_UTILITY
 from ...command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
 from ...const import KEESON_BASE_NOTIFY_CHAR_UUID, KEESON_BASE_WRITE_CHAR_UUID
 from ...errors import BedNotConnectedError
@@ -674,7 +674,7 @@ class HestiaController(ProfileExecution[KeesonProfile], BedController):
                 cancel,
                 translation_key="hestia_cancel_preset",
                 icon="mdi:stop",
-                card=CARD_PRESETS,
+                card=CARD_UTILITY,
             ),
         )
 

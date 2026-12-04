@@ -289,11 +289,11 @@ async def _create_controller_for_bed_type(
             const.CONF_ADJUSTABLE_LIFT_BED_RECEIVER: coordinator.address,
             const.CONF_BLE_DEVICE_NAME: "HHC0000095BE0X",
         })
-    if bed_type == const.BED_TYPE_ADJUSTABLE_BED_A136:
-        variant = variant or "a136_1"
+    if bed_type == const.BED_TYPE_QMS_TRIMIX:
+        variant = variant or "qms_trimix_1"
         coordinator.entry.data.update({
             "address": coordinator.address,
-            const.CONF_A136_RECEIVER: coordinator.address,
+            const.CONF_QMS_TRIMIX_RECEIVER: coordinator.address,
             const.CONF_PROTOCOL_VARIANT: variant,
         })
     if bed_type == const.BED_TYPE_RIZE_AVIADA:

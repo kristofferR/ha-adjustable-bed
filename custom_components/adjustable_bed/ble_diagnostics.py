@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import functools
+import json
 import logging
 import time
 from collections import deque
@@ -28,15 +29,19 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
+from .codec import mline as mline_codec
 from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
     ADAPTER_AUTO,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_ERGO_WELLNESS,
+    BED_TYPE_MEISE_MOTION,
+    BED_TYPE_MLINE,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_SINCA_COMFORT,
     BED_TYPE_SMART_ZONE_BED,
     CONF_BED_TYPE,
     CONF_PREFERRED_ADAPTER,
@@ -91,6 +96,25 @@ def _has_private_json_data(value: object, identifiers: set[str]) -> bool:
     if isinstance(value, list):
         return any(_has_private_json_data(item, identifiers) for item in value)
     return False
+
+def _is_private_doublesleep_notification(payload: bytes) -> bool:
+    """Return True for DoubleSleep binary/JSON live vitals and compressed sleep reports."""
+    if payload.startswith(b"\xea\x00\x00\x07"):
+        return True
+    if len(payload) >= 5 and payload[:4] == b"\x2a\x00\x00\x07" and payload[4] in (132, 133, 134, 135):
+        return True
+    if len(payload) >= 15:
+        if payload[2] > 1:
+            return payload[7:12] == b"\x11\x03YDY"
+        body = payload[14:]
+        if body.lstrip().startswith(b"{"):
+            try:
+                doc = json.loads(body.decode("latin1"))
+            except (ValueError, RecursionError):
+                return b"q_realtime" in body
+            return isinstance(doc, Mapping) and doc.get("cmd") == "q_realtime"
+    return False
+
 
 # Connection settings
 CONNECTION_TIMEOUT = 30.0
@@ -243,6 +267,9 @@ class BLEDiagnosticRunner:
         self._diagnostic_notifications_started: bool = False
         self._notification_payloads: dict[str, deque[bytes]] = {}
         self._pump_id_capture: tuple[BleakClient | None, PumpIdRedactor | None] | None = None
+        self._mline_capture: tuple[BleakClient | None, dict[str, mline_codec.Assembler]] | None = (
+            None
+        )
         self._connection_attempt_details: list[dict[str, Any]] = []
         self._advertisement_snapshots: list[tuple[Any, bool]] = []
         self._selected_source: str | None = None
@@ -1117,6 +1144,8 @@ class BLEDiagnosticRunner:
             )
         )
         async with self._notification_lock:
+            if self._private_mline_notification(uuid, payload):
+                sensitive = True
             if uuid in smart_zone_bed.NOTIFIERS:
                 payload = self._redact_pump_id(uuid, payload)
             if sensitive:
@@ -1136,6 +1165,30 @@ class BLEDiagnosticRunner:
             characteristic_uuid,
             REDACTED if sensitive else payload.hex(),
         )
+
+    def _private_mline_notification(self, uuid: str, payload: bytes) -> bool:
+        """Hide M Line / meise.motion / Sinca physiological 0xA6 frames and continuations."""
+        if uuid not in (mline_codec.NORDIC_NOTIFY, mline_codec.FFE_NOTIFY):
+            return False
+        if self._mline_capture is None or self._mline_capture[0] is not self._client:
+            self._mline_capture = (self._client, {})
+        assemblers = self._mline_capture[1]
+        assembler = assemblers.setdefault(uuid, mline_codec.Assembler())
+        pending_is_a6 = assembler.pending is not None and assembler.pending[:1] == b"\xa6"
+        configured = self.coordinator.bed_type if self.coordinator is not None else None
+        is_private_header = (
+            payload[:2] in (b"\xa6\x30", b"\xa6\x31")
+            or payload[:3] in (b"\xa6\x10\x03", b"\xa6\x11\x06", b"\xa6\x3f\x02", b"\xa6\xfe\x16")
+            or (uuid == mline_codec.NORDIC_NOTIFY and _is_private_doublesleep_notification(payload))
+            or (
+                configured in (BED_TYPE_MLINE, BED_TYPE_MEISE_MOTION, BED_TYPE_SINCA_COMFORT)
+                and payload[:1] == b"\xa6"
+            )
+        )
+        assembler.feed(payload)
+        if pending_is_a6 and len(payload) < 3:
+            assembler.pending = None
+        return pending_is_a6 or is_private_header
 
     def _redact_pump_id(self, uuid: str, payload: bytes | bytearray) -> bytes:
         """Recognize private reply framing on either role before retaining bytes."""

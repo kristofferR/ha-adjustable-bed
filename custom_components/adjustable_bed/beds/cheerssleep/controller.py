@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Final, Literal, cast
 from homeassistant.const import EntityCategory
 
 from ...app_session import app_session
-from ...card import CARD_MASSAGE
+from ...card import CARD_MASSAGE, CARD_UTILITY
 from ...codec import cheerssleep as codec
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey, sided
@@ -627,6 +627,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                     # Connect queries one side, so a split bed's other side
                     # only gets light feedback from this button.
                     diagnostic=not (self.model.split and not self.model.rgb),
+                    card=CARD_UTILITY,
                 )
             )
         if self.model.combined and "all" not in self.model.axes:

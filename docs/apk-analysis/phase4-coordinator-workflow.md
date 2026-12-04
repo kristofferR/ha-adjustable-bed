@@ -172,6 +172,26 @@ codec with its own vectors. New app support then lands as a profile over that
 codec ([design](../design/protocol-codecs.md)). The analyst prompt, schema and
 clean-room analysis do not change; the comparison stays in the post-freeze pass.
 
+### Implementer briefs
+
+Point every implementer at [Adding a New Bed Type](../../AGENTS.md#adding-a-new-bed-type)
+and the [pull request checklist](../../AGENTS.md#pull-request-checklist) instead
+of restating them, and never put them in clean-room analyst inputs
+(`input/ANALYST-BRIEF.txt`, `phase4-analyst-prompt.md`, `analysis.schema.json`).
+
+CI is the gate. Before handing back, an implementer runs ruff, ty and the tests
+for what it changed; the coordinator merges only when CI passes on the PR's
+latest head. A handoff or PR body names only the checks that actually ran.
+
+### Rebasing parallel PRs
+
+Parallel PRs collide on shared tables and generated files. Never hand-merge a
+generated file or keep both sides of a conflict: rerun its generator
+(`scripts/generate_bluetooth_matchers.py`, `scripts/generate_codec_docs.py`,
+`python -m tests.card_placements`, `scripts/wire_snapshot.py`) and copy
+`strings.json` to `translations/en.json`. Then diff `tests/fixtures/wire_snapshot.json`
+against `origin/main`: every changed frame must be one the PR meant to change.
+
 ## Publish milestones
 
 After acceptance, reopening or implementation changes, update the trackers and

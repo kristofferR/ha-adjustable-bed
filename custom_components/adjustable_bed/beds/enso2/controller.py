@@ -695,6 +695,8 @@ class Enso2Controller(BedController):
                             partial(_press, key=key),
                             hold=ControllerHoldSpec(key) if held else None,
                             requires_confirmation=control.is_save or control.label == "Reset",
+                            enforce_confirmation=control.label == "Reset",
+                            enabled=control.label != "Reset",
                             invalidates_position=held or moves,
                             scheduler_resource="*",
                         )
@@ -835,7 +837,7 @@ class Enso2Controller(BedController):
                 _ALARM_STATUS,
                 _ALARM_STATUS,
                 "mdi:alarm",
-                entity_registry_enabled_default=bool(self.layout.alarm_tags),
+                entity_registry_enabled_default=False,
             ),
             ControllerStateSensorSpec(
                 _AROMA_STATUS,

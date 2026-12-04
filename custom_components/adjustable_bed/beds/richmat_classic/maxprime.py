@@ -14,7 +14,14 @@ from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_CONTROLLED_SIDE, CARD_HIDDEN, CARD_MASSAGE, CARD_UTILITY, CardPlacement
+from ...card import (
+    CARD_CONTROLLED_SIDE,
+    CARD_HIDDEN,
+    CARD_LIGHTING,
+    CARD_MASSAGE,
+    CARD_UTILITY,
+    CardPlacement,
+)
 from ...codec import richmat as codec
 from ...command_scheduler import (
     CommandContext,
@@ -760,6 +767,7 @@ class MaxprimeController(SessionController):
                     1,
                     lamp,
                     "s",
+                    card=CARD_LIGHTING,
                 )
             )
         return tuple(specs)

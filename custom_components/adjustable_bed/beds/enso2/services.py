@@ -14,6 +14,7 @@ from ...services import (
     _call_targets,
     _capture_command_admission,
     _preflight_and_execute,
+    _whole_number,
 )
 
 
@@ -49,8 +50,8 @@ async def _accessory(call: ServiceCall) -> None:
 
 
 def register_services(hass: HomeAssistant) -> None:
-    minutes = vol.All(vol.Coerce(int), vol.Range(min=1, max=60))
-    channel = vol.All(vol.Coerce(int), vol.Range(min=0, max=255))
+    minutes = vol.All(_whole_number, vol.Range(min=1, max=60))
+    channel = vol.All(_whole_number, vol.Range(min=0, max=255))
     for name, fields in (
         (
             "enso2_light_color",
@@ -63,7 +64,7 @@ def register_services(hass: HomeAssistant) -> None:
             {
                 vol.Required("mode_2_minutes"): minutes,
                 vol.Required("mode_3_minutes"): minutes,
-                vol.Required("pause_hours"): vol.All(vol.Coerce(int), vol.Range(min=1, max=12)),
+                vol.Required("pause_hours"): vol.All(_whole_number, vol.Range(min=1, max=12)),
             },
         ),
     ):

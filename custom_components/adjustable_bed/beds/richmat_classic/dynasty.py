@@ -1,6 +1,6 @@
 """Dynasty DM9000 1.0.4: catalog behavior on the shared Richmat session.
 
-Accepted row189 E4/E7/E10/E12/E19. No hardware mapping is inferred.
+No unverified hardware mapping is inferred.
 """
 
 from __future__ import annotations

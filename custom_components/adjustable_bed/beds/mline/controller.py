@@ -486,7 +486,10 @@ class MLineController(ProfileExecution[app.MLineProfile], MLineTransportControll
             or sender.handle != link.notify.handle
         ):
             return
-        self.forward_raw_notification(sender.uuid, raw)
+        if raw[:1] != b"\xa6" and (
+            self._assembler.pending is None or self._assembler.pending[:1] != b"\xa6"
+        ):
+            self.forward_raw_notification(sender.uuid, raw)
         data = self._assembler.feed(raw)
         if data is None:
             return

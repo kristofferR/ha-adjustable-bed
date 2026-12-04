@@ -1,6 +1,6 @@
 # Langjue Comfort Smart Bed
 
-**Status:** Not yet tested (offline protocol and Home Assistant tests)
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -246,7 +246,7 @@ Based on Comfort Smart Bed 1.0.6 (`com.sleepthing.langjue_bed`).
 
 **App:** [Alya Smart Bed](https://play.google.com/store/apps/details?id=com.affairs.alyasmartbed) 1.0.1 (2), `com.affairs.alyasmartbed`
 
-**Status:** Not yet tested (offline protocol and Home Assistant tests)
+**Status:** Not yet tested
 
 #### Setup
 

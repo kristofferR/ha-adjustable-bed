@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER, motor_card
+from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER, CARD_UTILITY, motor_card
 from ...codec import ergobq as codec
 from ...profiles import ergobq as app
 from ..base import require_controller
@@ -91,7 +91,7 @@ def buttons(_controller: ErgoBQController) -> tuple[ControllerButtonSpec, ...]:
             ),
             catalog_button(
                 "ergobq_diy_stop",
-                "Stop DIY program",
+                "Stop custom program",
                 lambda c: require_controller(c, ErgoBQController).publish(codec.run_diy(3)),
                 kind=Kind.PRESET,
             ),
@@ -103,13 +103,13 @@ def buttons(_controller: ErgoBQController) -> tuple[ControllerButtonSpec, ...]:
             ),
             ControllerButtonSpec(
                 "ergobq_features",
-                "Query bed features",
+                "Refresh bed features",
                 lambda c: c.write_command(codec.frame(0)),
                 diagnostic=True,
             ),
             ControllerButtonSpec(
                 "ergobq_metadata",
-                "Query hardware metadata",
+                "Refresh hardware metadata",
                 lambda c: require_controller(c, ErgoBQController).metadata(),
                 diagnostic=True,
             ),
@@ -170,6 +170,7 @@ def switches(_controller: ErgoBQController) -> tuple[ControllerSwitchSpec, ...]:
             ),
             state_key=key,
             entity_registry_enabled_default=name != "child_lock",
+            card=CARD_MASSAGE if name == "massage_sync" else CARD_UTILITY,
         )
         for name, dp, key in (("child_lock", 30, CHILD_LOCK), ("massage_sync", 18, MASSAGE_SYNC))
     ]

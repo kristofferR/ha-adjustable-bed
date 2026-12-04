@@ -323,9 +323,9 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
             names["massage-on"] = "Massage toggle (app On)"
             names["massage-off"] = "Massage toggle (app Off)"
         if self._has_massage:
-            names["query-massage"] = "Refresh massage report"
+            names["query-massage"] = "Refresh massage"
         if self.supports_clock_alarm:
-            names["query-alarm"] = "Refresh alarm report"
+            names["query-alarm"] = "Refresh alarm"
         specs: list[ControllerButtonSpec] = []
         for k, name in names.items():
             spec = catalog_button(

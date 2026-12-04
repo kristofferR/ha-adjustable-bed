@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 
+from ...card import CARD_LIGHTING
 from ...codec import sleepiq as codec
 from ...command_scheduler import command_frames_not_counted, note_frame_skipped
 from ...const import (
@@ -313,6 +314,7 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                         "sleepiq_auto_light",
                         lambda ctrl, enabled: action("underbed_auto", {"enabled": enabled})(ctrl),
                         AUTO_LIGHT,
+                        card=CARD_LIGHTING,
                     )
                 )
         if 2 in self._chambers.values():

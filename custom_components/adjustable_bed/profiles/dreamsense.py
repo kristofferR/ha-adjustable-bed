@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from .. import catalog_json
 from ..codec import richmat as codec
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
@@ -101,14 +101,50 @@ ALARM_NAMES: Final = {
 
 
 def _load() -> dict[str, DreamSenseProfile]:
-    return {
-        row["key"]: DreamSenseProfile(
-            **{k: v for k, v in row.items() if k not in ("key", "controls")},
-            product=row["key"],
-            controls=tuple(Action(**a) for a in row["controls"]),
+    root = catalog_json.load(Path(__file__).parent, "dreamsense")
+    profiles: dict[str, DreamSenseProfile] = {}
+    for item in root.items():
+        row = item.record(
+            "key",
+            "remote",
+            "normal",
+            "controls",
+            "alarm",
+            "clock",
+            "repeat",
+            "light",
+            "vibration",
+            "side",
+            "split",
         )
-        for row in json.loads(Path(__file__).with_suffix(".json").read_text())
-    }
+        key = row["key"].text()
+        controls = tuple(
+            Action(
+                action=act["action"].text(),
+                code=act["code"].integer(),
+                save=None if act["save"].value is None else act["save"].integer(),
+                held=act["held"].flag(),
+                release=act["release"].flag(),
+                save_delay_ms=act["save_delay_ms"].integer(),
+            )
+            for ctrl in row["controls"].items()
+            for act in (ctrl.record("action", "code", "save", "held", "release", "save_delay_ms"),)
+        )
+        alarm = {k: v.integer() for k, v in row["alarm"].entries().items()}
+        profiles[key] = DreamSenseProfile(
+            product=key,
+            remote=row["remote"].text(),
+            normal=row["normal"].flag(),
+            controls=controls,
+            alarm=alarm,
+            clock=row["clock"].flag(),
+            repeat=row["repeat"].flag(),
+            light=row["light"].flag(),
+            vibration=row["vibration"].flag(),
+            side=row["side"].flag(),
+            split=row["split"].flag(),
+        )
+    return profiles
 
 
 PROFILES: Final = _load()

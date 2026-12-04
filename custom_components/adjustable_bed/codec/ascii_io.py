@@ -1,8 +1,10 @@
-"""Unterminated ASCII output commands for the CHEERS mattress controller."""
+"""Unterminated ASCII output commands shared by CHEERS storage and mattress controllers."""
 
-from typing import Final
+from typing import Final, Literal
 
-DIRECTION_OUTPUT: Final = {"up": 2, "down": 3}
+type Direction = Literal["up", "down"]
+DIRECTIONS: Final[tuple[Direction, ...]] = ("up", "down")
+DIRECTION_OUTPUT: Final[dict[str, int]] = {"up": 2, "down": 3}
 
 
 def output(direction: str, *, active: bool) -> bytes:

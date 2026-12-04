@@ -6,7 +6,6 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
-from bleak.exc import BleakError
 from bluetooth_data_tools import parse_advertisement_data
 from homeassistant.components import bluetooth
 
@@ -59,6 +58,12 @@ TAP_MS: Final = 100
 CLOCK_SETTLE_S: Final = 0.5
 
 
+def _bleak_error(message: str) -> Exception:
+    from bleak.exc import BleakError
+
+    return BleakError(message)
+
+
 @dataclass(frozen=True, slots=True)
 class Roles:
     writer: BleakGATTCharacteristic
@@ -86,7 +91,7 @@ class Receiver:
 
     def require_confirmation(self, confirmed: bool) -> None:
         if not confirmed:
-            raise BleakError(f"{self.label} owner confirmation is required")
+            raise _bleak_error(f"{self.label} owner confirmation is required")
 
     def require_candidate(self, hass: HomeAssistant, address: str) -> None:
         """Require a fresh, connectable advertisement and any proven app name rule."""
@@ -111,7 +116,7 @@ class Receiver:
                 or not has_fresh_advertisement_timestamp(info)
                 or self.name_fragment not in name
             ):
-                raise BleakError(
+                raise _bleak_error(
                     f"{self.label} requires a fresh Bluetooth name containing {self.name_fragment}"
                 )
             return
@@ -122,20 +127,20 @@ class Receiver:
             or not async_check_advertisement(hass, address, connectable_only=True).is_fresh
             or not name.lower().startswith(self.prefixes)
         ):
-            raise BleakError(
+            raise _bleak_error(
                 f"{self.label} requires a fresh Bluetooth name starting with {' or '.join(self.prefixes)}"
             )
 
     def require_peer(self, client: BleakClient, address: str) -> None:
         """Check the connected peer before accepting its roles or clearing its cache."""
         if not client.is_connected or client.address.upper() != address.upper():
-            raise BleakError(f"{self.label} could not verify the connected Bluetooth address")
+            raise _bleak_error(f"{self.label} could not verify the connected Bluetooth address")
 
     def require_route(self, client: BleakClient, expected_source: str | None) -> None:
         """Reject a known route change during qualification."""
         actual_source = client_source(client)
         if expected_source and actual_source and actual_source != expected_source:
-            raise BleakError(f"{self.label} Bluetooth adapter changed during verification")
+            raise _bleak_error(f"{self.label} Bluetooth adapter changed during verification")
 
     def resolve_roles(self, client: BleakClient, address: str) -> Roles:
         """Resolve exact roles from a fresh table, regardless of their parent services."""
@@ -153,14 +158,14 @@ class Receiver:
                 elif uuid == KEESON_BASE_NOTIFY_CHAR_UUID:
                     receivers.append(characteristic)
         if len(writers) != 1:
-            raise BleakError(f"{self.label} requires exactly one FFE9 characteristic")
+            raise _bleak_error(f"{self.label} requires exactly one FFE9 characteristic")
         if self.notification_role and len(receivers) != 1:
-            raise BleakError(f"{self.label} requires exactly one FFE4 characteristic")
+            raise _bleak_error(f"{self.label} requires exactly one FFE4 characteristic")
         writer = writers[0]
         with_response = "write" in writer.properties
         without_response = "write-without-response" in writer.properties
         if with_response == without_response:
-            raise BleakError(f"{self.label} requires one unambiguous FFE9 write mode")
+            raise _bleak_error(f"{self.label} requires one unambiguous FFE9 write mode")
         return Roles(writer, with_response, receivers[0] if self.notification_role else None)
 
 

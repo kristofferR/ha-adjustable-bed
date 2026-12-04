@@ -14,7 +14,7 @@ import pytest
 from bleak.backends.bluezdbus.utils import assert_gatt_reply
 from bleak.exc import BleakDBusError, BleakGATTProtocolError
 from dbus_fast import Message
-from homeassistant.components import button, number, select
+from homeassistant.components import number, select, switch
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
@@ -22,7 +22,6 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.shus import controller as runtime
-from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.codec import shus as codec
 from custom_components.adjustable_bed.const import (
     BED_TYPE_SHUS,
@@ -39,6 +38,7 @@ from custom_components.adjustable_bed.profiles import shus as app
 from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.setup_questions import REQUIRED, setup_profile_for
+from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
 
 _ADDR = "AA:BB:CC:DD:EE:FF"
 _NOW = datetime(2026, 12, 2, 8, 9, 10)
@@ -526,13 +526,13 @@ async def test_ha_settings_do_not_replace_pending_traction_end(hass, rig, monkey
     owner._controller = bed
     owner._link_ready = True
     monkeypatch.setattr(owner, "async_ensure_connected", AsyncMock(return_value=True))
-    assert await async_setup_component(hass, "button", {})
+    assert await async_setup_component(hass, "switch", {})
     domain, service = ("number", "set_value") if setting == "heat" else ("select", "select_option")
     assert await async_setup_component(hass, domain, {})
     end_spec = next(
-        spec for spec in bed.controller_button_specs if spec.key == "shus_right_traction_end"
+        spec for spec in bed.controller_switch_specs if spec.key == "shus_right_traction"
     )
-    end = ControllerActionButton(owner, end_spec)
+    end = AdjustableBedControllerSwitch(owner, end_spec)
     if setting == "heat":
         entity = AdjustableBedControllerNumber(owner, bed.controller_number_specs[0])
         component = number.DATA_COMPONENT
@@ -543,7 +543,7 @@ async def test_ha_settings_do_not_replace_pending_traction_end(hass, rig, monkey
         component = select.DATA_COMPONENT
         data = {"option": "child"}
         expected = "aa0ad8040000000000"
-    await hass.data[button.DATA_COMPONENT].async_add_entities([end])
+    await hass.data[switch.DATA_COMPONENT].async_add_entities([end])
     await hass.data[component].async_add_entities([entity])
     await bed.start_notify()
     client.report(_body() + _waist(right=160) + _settings())
@@ -552,8 +552,8 @@ async def test_ha_settings_do_not_replace_pending_traction_end(hass, rig, monkey
         async with lock:
             ending = asyncio.create_task(
                 hass.services.async_call(
-                    "button",
-                    "press",
+                    "switch",
+                    "turn_off",
                     {"entity_id": end.entity_id},
                     blocking=True,
                 )

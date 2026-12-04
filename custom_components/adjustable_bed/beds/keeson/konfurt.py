@@ -27,6 +27,7 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
+    ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
     MotorCommandCallable,
@@ -399,12 +400,20 @@ class KonfurtController(KeesonController):
                                      card=CARD_MASSAGE),)
 
     @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return (
+            ControllerStateBinarySensorSpec(
+                str(ALARM_ON), str(ALARM_ON), ALARM_ON, "mdi:alarm"
+            ),
+        )
+
+    @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         return (
             massage_timer_sensor_spec("konfurt_timer", "konfurt_timer", MASSAGE_TIMER_MINUTES,
                                       card=CARD_MASSAGE_TIMER),
             *(ControllerStateSensorSpec(str(key), str(key), key, "mdi:alarm") for key in
-              (WAVE, ALARM_ON, ALARM_HOUR, ALARM_MINUTE)),
+              (WAVE, ALARM_HOUR, ALARM_MINUTE)),
         )
 
     @property
