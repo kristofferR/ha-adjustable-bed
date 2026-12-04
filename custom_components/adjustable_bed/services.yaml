@@ -1899,6 +1899,46 @@ mlily:
       selector:
         object:
 
+meise_motion_sleep:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          options: [anti_snore, history]
+          translation_key: meise_motion_sleep_operation
+    enabled:
+      default: true
+      selector:
+        boolean:
+    position:
+      default: head
+      selector:
+        select:
+          options: [head, elevation]
+          translation_key: sinca_comfort_position
+    level:
+      default: low
+      selector:
+        select:
+          options: [low, medium, high]
+          translation_key: sinca_comfort_level
+    all_records:
+      default: false
+      selector:
+        boolean:
+
 sinca_comfort_command:
   fields:
     device_id:
@@ -5473,3 +5513,307 @@ shus_cancel_firmness_gauge:
       selector:
         device:
           integration: adjustable_bed
+
+taly_bed_comfort:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    operation:
+      required: true
+      selector:
+        select:
+          options: ["light_power","light_level","light_timer","massage_power","massage_timer","massage_back_up","massage_back_down","massage_legs_up","massage_legs_down","massage_frequency_up","massage_frequency_down","save_light","save_massage"]
+          mode: dropdown
+          translation_key: taly_comfort_operation
+    slot:
+      selector:
+        select:
+          options: ["left","right"]
+          mode: dropdown
+          translation_key: side
+    enabled:
+      selector:
+        boolean: {}
+    light_level:
+      selector:
+        number:
+          min: 0
+          max: 10
+          mode: box
+    timer:
+      selector:
+        select:
+          options: ["0","1","2","3"]
+          mode: dropdown
+          translation_key: taly_timer_choice
+    confirmed:
+      selector:
+        boolean: {}
+
+taly_airbag:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    operation:
+      required: true
+      selector:
+        select:
+          options: ["refresh","pumps","read_massage","massage","pressure","target_pressure","save_pressures","reset","interval","tolerance","timer","autofit_now","read_sequence","save_sequence","run_sequence"]
+          mode: dropdown
+          translation_key: taly_airbag_operation
+    slot:
+      selector:
+        select:
+          options: ["left","right"]
+          mode: dropdown
+          translation_key: side
+    chamber:
+      selector:
+        number:
+          min: 1
+          max: 12
+          mode: box
+    pressure:
+      selector:
+        number:
+          min: 0
+          max: 50
+          mode: box
+          step: any
+          unit_of_measurement: "kPa"
+    pressures:
+      selector:
+        object:
+          multiple: true
+          fields:
+            pressure:
+              label: Pressure
+              required: true
+              selector:
+                number:
+                  min: 0
+                  max: 50
+                  mode: box
+                  step: any
+                  unit_of_measurement: "kPa"
+    mode:
+      selector:
+        number:
+          min: 0
+          max: 255
+          mode: box
+    strength:
+      selector:
+        number:
+          min: 0
+          max: 50
+          mode: box
+          step: any
+          unit_of_measurement: "kPa"
+    duration:
+      selector:
+        number:
+          min: 0
+          max: 5
+          mode: box
+    pumps:
+      selector:
+        number:
+          min: 1
+          max: 4
+          mode: box
+    interval:
+      selector:
+        number:
+          min: 10
+          max: 600
+          mode: box
+          unit_of_measurement: "s"
+    upper:
+      selector:
+        number:
+          min: 0
+          max: 6553.5
+          mode: box
+          step: any
+          unit_of_measurement: "kPa"
+    lower:
+      selector:
+        number:
+          min: 0
+          max: 6553.5
+          mode: box
+          step: any
+          unit_of_measurement: "kPa"
+    enabled:
+      selector:
+        boolean: {}
+    hour:
+      selector:
+        number:
+          min: 0
+          max: 23
+          mode: box
+    minute:
+      selector:
+        number:
+          min: 0
+          max: 59
+          mode: box
+    end_hour:
+      selector:
+        number:
+          min: 0
+          max: 23
+          mode: box
+    end_minute:
+      selector:
+        number:
+          min: 0
+          max: 59
+          mode: box
+    weekdays:
+      selector:
+        select:
+          options: ["0","1","2","3","4","5","6"]
+          mode: dropdown
+          multiple: true
+          translation_key: weekday_number
+    steps:
+      selector:
+        object:
+          multiple: true
+          fields:
+            chamber:
+              label: Chamber
+              required: true
+              selector:
+                number:
+                  min: 1
+                  max: 12
+                  mode: box
+            inflate:
+              label: Inflate
+              required: true
+              selector:
+                number:
+                  min: 0
+                  max: 6553.5
+                  mode: box
+                  step: 0.1
+                  unit_of_measurement: "s"
+            deflate:
+              label: Deflate
+              required: true
+              selector:
+                number:
+                  min: 0
+                  max: 6553.5
+                  mode: box
+                  step: 0.1
+                  unit_of_measurement: "s"
+
+taly_temperature:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    operation:
+      required: true
+      selector:
+        select:
+          options: ["refresh","save_schedule","save_alarm","run","super_cool","start","stop","subordinate"]
+          mode: dropdown
+          translation_key: taly_temperature_operation
+    slot:
+      selector:
+        select:
+          options: ["left","right"]
+          mode: dropdown
+          translation_key: side
+    mode:
+      selector:
+        select:
+          options: ["heat","cool"]
+          mode: dropdown
+          translation_key: taly_temperature_mode
+    gear:
+      selector:
+        number:
+          min: 10
+          max: 45
+          mode: box
+          unit_of_measurement: "°C"
+    duration:
+      selector:
+        select:
+          options: ["0","1","2"]
+          mode: dropdown
+          translation_key: taly_temperature_duration
+    enabled:
+      selector:
+        boolean: {}
+    subordinate:
+      selector:
+        boolean: {}
+    hour:
+      selector:
+        number:
+          min: 0
+          max: 23
+          mode: box
+    minute:
+      selector:
+        number:
+          min: 0
+          max: 59
+          mode: box
+    cold_gear:
+      selector:
+        number:
+          min: 10
+          max: 22
+          mode: box
+          unit_of_measurement: "°C"
+    hot_gear:
+      selector:
+        number:
+          min: 28
+          max: 45
+          mode: box
+          unit_of_measurement: "°C"
+    cold_slave:
+      selector:
+        number:
+          min: 0
+          max: 3
+          mode: box
+    hot_slave:
+      selector:
+        number:
+          min: 0
+          max: 3
+          mode: box
+    cold_duration:
+      selector:
+        select:
+          options: ["0","1","2"]
+          mode: dropdown
+          translation_key: taly_temperature_duration
+    hot_duration:
+      selector:
+        select:
+          options: ["0","1","2"]
+          mode: dropdown
+          translation_key: taly_temperature_duration

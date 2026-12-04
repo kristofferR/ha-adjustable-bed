@@ -51,9 +51,11 @@ from .const import (
     BED_TYPE_CUSTOMATIC_REMEDY,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DAUPHIN,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EASY_REST,
@@ -186,6 +188,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TALY,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
@@ -402,6 +405,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     BED_TYPE_BEDSENSE: _NO_ANGLES,
     BED_TYPE_BF: _NO_ANGLES,
+    BED_TYPE_TALY: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+    ),
     BED_TYPE_GHOSTBED: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_FLEXISPOT: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_JALON_BED: _NO_ANGLES_SCOPED,
@@ -463,6 +469,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         cancellation_only_stop=True,
     ),
     BED_TYPE_DUNLOPILLO: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, cancellation_only_stop=True),
+    BED_TYPE_DUNLOPILLO_OFFLINE: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True,
+    ),
     BED_TYPE_JUNASLEEP: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, cancellation_only_stop=True),
     BED_TYPE_MOVITA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     BED_TYPE_SOFLIER: replace(
@@ -587,6 +597,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "ifit": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, connection_timeout=5),
     "leva": replace(_NO_ANGLES_SCOPED, connection_timeout=15.0, owns_device_info_reads=True),
     "mline": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    "meise_motion": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        connection_timeout=8, session_bound_stop=True,
+    ),
     "sinca_comfort": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=8),
     "luniosmart": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleep_evolution": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
@@ -648,6 +662,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_DAUPHIN: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,
+    ),
+    BED_TYPE_DEWERT_SMART_REMOTE: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,
     ),
     BED_TYPE_HILDING_ANDERS: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
@@ -804,6 +822,8 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         return replace(traits, owns_device_info_reads=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "jerome2":
         return replace(traits, single_address_native_both=False)
+    if resolved == BED_TYPE_RICHMAT_CLASSIC_APPS and protocol_variant == "axisdrive":
+        return replace(traits, session_bound_stop=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "tss_remote":
         from .profiles.tss_remote import CONNECTION_TIMEOUT_S
 

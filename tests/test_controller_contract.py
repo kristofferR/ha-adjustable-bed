@@ -243,6 +243,22 @@ async def _create_controller_for_bed_type(
     """Create a controller through the factory for a bed type and optional variant."""
     coordinator = _FactoryCoordinator()
     client = _make_connected_client()
+    if bed_type == const.BED_TYPE_TALY:
+        from custom_components.adjustable_bed.profiles import taly
+
+        names = {
+            taly.BEDSTEAD: "TL-B-A1234567",
+            taly.SEALY: "TL-A-A0123456",
+            taly.MONO_V1: "TL-W-B0112345",
+            taly.MONO_V2: "C1-1-B0112345",
+            taly.STEREO: "C1-2-B0212345",
+        }
+        for layout, selector, chambers in taly.TRIMIX:
+            identifier = "01" if chambers == 12 else f"1{chambers}"
+            names[f"airbag-a{layout}"] = f"TL-A-{selector}-A{identifier}12345"
+            names[f"hub-a{layout}"] = f"TL-Q-{selector}-F{identifier}12345"
+        saved = taly.BEDSTEAD if variant in (None, VARIANT_AUTO) else variant
+        coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = names[saved]
     if bed_type == const.BED_TYPE_TSI_RFP:
         coordinator.entry.data[const.CONF_TSI_RFP_RECEIVER] = coordinator.address
     if bed_type in const.BEYOND_SLEEP_BED_TYPES:
@@ -293,6 +309,9 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_HASTENS:
         coordinator.entry.data[const.CONF_HASTENS_RECEIVER_ADDRESS] = coordinator.address
         variant = variant or "HE150"
+    if bed_type == const.BED_TYPE_DEWERT_SMART_REMOTE:
+        coordinator.entry.data[const.CONF_DEWERT_SMART_REMOTE_RECEIVER] = coordinator.address
+        variant = variant or "bed 4mot 10 buttons"
     if bed_type == const.BED_TYPE_DUROFLEX_WAVE and variant in (None, VARIANT_AUTO):
         from custom_components.adjustable_bed.profiles.jiecang import DUROFLEX_STANDARD
 
@@ -380,6 +399,12 @@ async def _create_controller_for_bed_type(
 
     if bed_type == "mline":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "two"
+    if bed_type == const.BED_TYPE_MEISE_MOTION:
+        coordinator.entry.data.update({
+            const.CONF_PRODUCT_TYPE: "four",
+            const.CONF_HAS_LIGHT: True,
+            const.CONF_HAS_MASSAGE: True,
+        })
     if bed_type == "berun":
         variant = "v6"
         coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant

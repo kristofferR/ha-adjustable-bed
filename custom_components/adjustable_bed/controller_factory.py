@@ -63,10 +63,12 @@ from .const import (
     BED_TYPE_CUSTOMATIC_REMEDY,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DAUPHIN,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EASY_REST,
@@ -226,6 +228,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TALY,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
@@ -359,6 +362,9 @@ class _BuilderSpec:
 # Bed types whose construction is "import this class and pass the coordinator
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
+    BED_TYPE_DUNLOPILLO_OFFLINE: _ControllerSpec(
+        "furnimove.dunlopillo", "DunlopilloOfflineController"
+    ),
     BED_TYPE_HILDING_ANDERS: _ControllerSpec("hilding_anders", "HildingAndersController"),
     "ergoguest": _ControllerSpec("keeson.ergoguest", "ErgoGuestController"),
     BED_TYPE_EASY_REST: _ControllerSpec("easy_rest", "EasyRestController"),
@@ -523,6 +529,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "sleep_assistant": _BuilderSpec("sleep_assistant.controller"),
     BED_TYPE_SLEEP_ASSIST_PRO: _BuilderSpec("keeson.sleep_assist_pro"),
     "onlysnore": _BuilderSpec("onlysnore.controller"),
+    BED_TYPE_TALY: _BuilderSpec("taly.controller"),
     "tsi_rfp": _BuilderSpec("tsi_rfp"),
     BED_TYPE_BEYOND_SLEEP: _BuilderSpec("beyond_sleep"),
     BED_TYPE_VIBRA_SONIC: _BuilderSpec("beyond_sleep"),
@@ -548,6 +555,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_EMONS: _BuilderSpec("emons"),
     BED_TYPE_HASTENS: _BuilderSpec("hastens"),
     BED_TYPE_DAUPHIN: _BuilderSpec("dauphin"),
+    BED_TYPE_DEWERT_SMART_REMOTE: _BuilderSpec("dewert_smart_remote"),
     BED_TYPE_MATTRESS1ST: _BuilderSpec("reverie.mattress1st"),
     BED_TYPE_RIZE_AVIADA: _BuilderSpec("rize_aviada"),
     **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, _BuilderSpec("okin_gateway_apps")),
@@ -622,6 +630,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "personal_comfort": _BuilderSpec("personal_comfort.controller"),
     "instant_comfort": _BuilderSpec("instant_comfort.controller"),
     "mline": _BuilderSpec("mline.controller"),
+    "meise_motion": _BuilderSpec("meise_motion.controller"),
     "sinca_comfort": _BuilderSpec("sinca_comfort.controller"),
     BED_TYPE_JENSEN: _BuilderSpec("jensen.controller"),
     BED_TYPE_DUROFLEX_WAVE: _BuilderSpec("jiecang.duroflex"),
