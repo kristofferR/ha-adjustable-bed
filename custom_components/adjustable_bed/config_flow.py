@@ -7820,9 +7820,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             client_tracker=self.async_track_client,
             octo_pin=self._pending_entry.get(CONF_OCTO_PIN, ""),
             starcode_transport_selector=starcode_transport,
-            **(
-                {"neomotion_transport": self._pending_entry.get(CONF_JIECANG_APP_TRANSPORT, "auto")}
-                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_NEOMOTION else {}
+            neomotion_transport=(
+                self._pending_entry.get(CONF_JIECANG_APP_TRANSPORT, "auto")
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_NEOMOTION else "auto"
             ),
             leva_profile=leva_profile,
             ergo_wellness_bed_id=self._pending_entry.get(CONF_ERGO_WELLNESS_BED_ID),
