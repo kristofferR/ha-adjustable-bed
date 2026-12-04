@@ -919,9 +919,9 @@ OKIN_FAMILY: Final = AppFamily(
     unguided=frozenset({BED_TYPE_OKIN_CST}),
     route_keys=(CONF_FURNIMOVE_REMOTE, CONF_PROTOCOL_VARIANT),
     requires_check=_in(lambda: OKIN_FAMILY.managed),
-    # The question for an Okin CST bed lists its products first, then these
-    # routes. Configure still picks a CST product.
-    asks_for=lambda data: data.get(CONF_BED_TYPE) == BED_TYPE_OKIN_CST,
+    # CST keeps its product settings in Configure. Smart Remote entries use
+    # the same Reconfigure question and keep their own receiver check.
+    asks_for=lambda data: data.get(CONF_BED_TYPE) in (BED_TYPE_OKIN_CST, BED_TYPE_OKIN_REMOTE_BTS),
     endpoint_check=_okin_endpoint,
 )
 

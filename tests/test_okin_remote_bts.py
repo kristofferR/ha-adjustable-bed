@@ -1,4 +1,4 @@
-"""Frozen A112 vectors and Home Assistant paths on a mocked receiver."""
+"""OKIN Smart Remote 2.1 vectors and Home Assistant paths on a mocked receiver."""
 
 from __future__ import annotations
 
@@ -910,7 +910,7 @@ async def test_ha_rename_fences_proxy_until_the_original_peer_confirms_disconnec
         await coordinator.async_shutdown()
 
 
-async def test_ha_a112_options_preserve_the_qualified_handset(hass, enable_custom_integrations):
+async def test_ha_okin_smart_remote_options_preserve_the_qualified_handset(hass, enable_custom_integrations):
     entry = entry_for(hass, selection("bedding-all"))
     options = hass.config_entries.options
     menu = await options.async_init(entry.entry_id)
