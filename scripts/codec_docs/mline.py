@@ -3,7 +3,9 @@
 from datetime import datetime
 
 from custom_components.adjustable_bed.codec import mline as codec
+from custom_components.adjustable_bed.codec import okin_nframe
 from custom_components.adjustable_bed.codec import sinca_comfort as sinca_codec
+from custom_components.adjustable_bed.profiles import meise_motion as meise
 from custom_components.adjustable_bed.profiles import mline as app
 from custom_components.adjustable_bed.profiles import sinca_comfort as sinca
 
@@ -155,6 +157,66 @@ def sinca_settings() -> str:
     return _block(_table(("Setting", "Frame"), ((label, _hex(frame)) for label, frame in settings)))
 
 
+def meise_layouts() -> str:
+    return _block(_table(
+        ("Layout", "Movement", "Memory recall", "Other controls"),
+        (
+            (key, layout.name, str(layout.memory_slots), (
+                "TV, save M1, TV and Zero gravity" if layout.six else
+                "TV, light toggle if fitted" if layout.tv else "Light toggle if fitted"
+            ))
+            for key, layout in meise.LAYOUTS.items()
+        ),
+    ))
+
+
+def meise_controls() -> str:
+    profiles = tuple(meise.Profile(meise.LAYOUTS["six"], key) for key in ("sleep", "smart", "okin"))
+    rows = [
+        (f"{axis} {direction}", *(_hex(profile.motor(axis, up)) for profile in profiles))
+        for axis in profiles[0].layout.axes
+        for direction, up in (("up", True), ("down", False))
+    ]
+    common = (
+        ("Ambient light", "light"),
+        ("Start massage", "massageAll"),
+        ("Stop massage", "massageStopAll"),
+        *((label, action) for _, label, action in meise.MASSAGE),
+        ("Release", "stopCommand"),
+    )
+    rows.extend(
+        (label, *(_hex(codec.control(action, profile.protocol)) for profile in profiles))
+        for label, action in common
+    )
+    return _block(_table(("Control", "Sleep", "Smart", "OKIN"), rows))
+
+
+def meise_settings() -> str:
+    layouts = meise.LAYOUTS["six"]
+    sleep, okin = meise.Profile(layouts, "sleep"), meise.Profile(layouts, "okin")
+    when = datetime(2026, 12, 6, 19, 42, 35)
+    frames = (
+        ("Interrupt an active recall before saving", okin_nframe.frame40(meise.SAVE_INTERRUPT)),
+        *((f"Save {key}", sleep.save(key)) for key in meise.SAVE_WORDS),
+        ("TV recall", sleep.preset("tv")),
+        *((f"{key} clock (example)", codec.clock(key, when)) for key in codec.PROTOCOLS if key != "unknown"),
+        ("Raw alarm query", sleep.alarm_query),
+        ("OKIN alarm query", okin.alarm_query),
+        ("Raw alarm clear", sleep.alarm_clear),
+        ("OKIN alarm clear", okin.alarm_clear),
+        ("Raw alarm set (M1, Monday and Tuesday at 07:42)", sleep.alarm(0x86, "memory_1", 7, 42)),
+        ("OKIN alarm set (M1, Monday and Tuesday at 07:42)", okin.alarm(0x86, "memory_1", 7, 42)),
+        ("Enable automatic anti-snore (head, medium)", sinca_codec.anti_snore(1, 3)),
+        ("Disable automatic anti-snore", codec.anti_snore(False, 0, 0)),
+        ("Settings query", codec.AUXILIARY["checkState"]),
+        ("Turn privacy on", codec.AUXILIARY["openPrivacyMode"]),
+        ("Turn privacy off", codec.AUXILIARY["closePrivacyMode"]),
+        ("Read new history", codec.AUXILIARY["gainNewHistoricalData"]),
+        ("Read all history", codec.AUXILIARY["gainAllHistoricalData"]),
+    )
+    return _block(_table(("Setting", "Frame"), ((label, _hex(frame)) for label, frame in frames)))
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "mline-profiles", profiles),
     (GUIDE, "mline-layouts", layouts),
@@ -165,4 +227,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "sinca-layouts", sinca_layouts),
     (GUIDE, "sinca-commands", sinca_commands),
     (GUIDE, "sinca-settings", sinca_settings),
+    (GUIDE, "meise-layouts", meise_layouts),
+    (GUIDE, "meise-controls", meise_controls),
+    (GUIDE, "meise-settings", meise_settings),
 ]
