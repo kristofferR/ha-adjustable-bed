@@ -1,0 +1,86 @@
+[
+  {
+    "id": "P1-bed/raise_press",
+    "protocol": "P1",
+    "action": "raise_press",
+    "kind": "write",
+    "inputs": {
+      "variant": "P1-bed",
+      "shipped_literal": "AT+IO2=0"
+    },
+    "expected_bytes": "41 54 2b 49 4f 32 3d 30",
+    "characteristic_short": "FFF3",
+    "delays_ms": [
+      100
+    ],
+    "evidence": [
+      "assets/apps/__UNI__3DDC3FA/www/app-service.js module aeb8 [255338,256965), elements 11 and 14; app-view.js forwards touchstart/touchend",
+      "assets/apps/__UNI__3DDC3FA/www/app-service.js module 4814, req2, instruct.vue:341-366",
+      "io/dcloud/weexUniJs.js and io/dcloud/all.js, Bluetooth.writeBLECharacteristicValue / ab2hex / onBLECharacteristicValueChange / string2ArrayBuffer",
+      "work/smali/base/smali_classes2/io/dcloud/feature/bluetooth/BluetoothBaseAdapter.smali:3707-3884 writeBLECharacteristicValue, setValue at 3844 and writeCharacteristic at 3847"
+    ]
+  },
+  {
+    "id": "P1-bed/raise_release",
+    "protocol": "P1",
+    "action": "raise_release",
+    "kind": "write",
+    "inputs": {
+      "variant": "P1-bed",
+      "shipped_literal": "AT+IO2=1"
+    },
+    "expected_bytes": "41 54 2b 49 4f 32 3d 31",
+    "characteristic_short": "FFF3",
+    "delays_ms": [
+      100
+    ],
+    "evidence": [
+      "assets/apps/__UNI__3DDC3FA/www/app-service.js module aeb8 [255338,256965), elements 11 and 14; app-view.js forwards touchstart/touchend",
+      "assets/apps/__UNI__3DDC3FA/www/app-service.js module 4814, req4, instruct.vue:238-254",
+      "io/dcloud/weexUniJs.js and io/dcloud/all.js, Bluetooth.writeBLECharacteristicValue / ab2hex / onBLECharacteristicValueChange / string2ArrayBuffer",
+      "work/smali/base/smali_classes2/io/dcloud/feature/bluetooth/BluetoothBaseAdapter.smali:3707-3884 writeBLECharacteristicValue, setValue at 3844 and writeCharacteristic at 3847"
+    ]
+  },
+  {
+    "id": "P1-bed/lower_press",
+    "protocol": "P1",
+    "action": "lower_press",
+    "kind": "write",
+    "inputs": {
+      "variant": "P1-bed",
+      "shipped_literal": "AT+IO3=0"
+    },
+    "expected_bytes": "41 54 2b 49 4f 33 3d 30",
+    "characteristic_short": "FFF3",
+    "delays_ms": [
+      null
+    ],
+    "evidence": [
+      "assets/apps/__UNI__3DDC3FA/www/app-service.js module aeb8 [255338,256965), elements 11 and 14; app-view.js forwards touchstart/touchend",
+      "assets/apps/__UNI__3DDC3FA/www/app-service.js module 4814, req3, instruct.vue:443-465",
+      "io/dcloud/weexUniJs.js and io/dcloud/all.js, Bluetooth.writeBLECharacteristicValue / ab2hex / onBLECharacteristicValueChange / string2ArrayBuffer",
+      "work/smali/base/smali_classes2/io/dcloud/feature/bluetooth/BluetoothBaseAdapter.smali:3707-3884 writeBLECharacteristicValue, setValue at 3844 and writeCharacteristic at 3847"
+    ]
+  },
+  {
+    "id": "P1-bed/lower_release",
+    "protocol": "P1",
+    "action": "lower_release",
+    "kind": "write",
+    "inputs": {
+      "variant": "P1-bed",
+      "shipped_literal": "AT+IO3=1"
+    },
+    "expected_bytes": "41 54 2b 49 4f 33 3d 31",
+    "characteristic_short": "FFF3",
+    "delays_ms": [
+      100
+    ],
+    "evidence": [
+      "assets/apps/__UNI__3DDC3FA/www/app-service.js module aeb8 [255338,256965), elements 11 and 14; app-view.js forwards touchstart/touchend",
+      "assets/apps/__UNI__3DDC3FA/www/app-service.js module 4814, req5, instruct.vue:313-329",
+      "io/dcloud/weexUniJs.js and io/dcloud/all.js, Bluetooth.writeBLECharacteristicValue / ab2hex / onBLECharacteristicValueChange / string2ArrayBuffer",
+      "work/smali/base/smali_classes2/io/dcloud/feature/bluetooth/BluetoothBaseAdapter.smali:3707-3884 writeBLECharacteristicValue, setValue at 3844 and writeCharacteristic at 3847"
+    ]
+  }
+]
