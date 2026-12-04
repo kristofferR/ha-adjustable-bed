@@ -90,14 +90,20 @@ async def handle_furnimove_action(call: ServiceCall) -> None:
 
 
 async def _rename_furnimove(
-    call: ServiceCall, targets: list[tuple[BedTarget, str]], name: str
+    call: ServiceCall, targets: list[tuple[BedTarget, str]], name: str, *, dunlopillo: bool = False
 ) -> None:
     """Write the original validated name to this app's discovered rename role."""
     await async_import_modules(call.hass, "beds.furnimove.controller")
     from .controller import validate_furnimove_name
 
     try:
-        validate_furnimove_name(name)
+        if dunlopillo:
+            await async_import_modules(call.hass, "beds.furnimove.dunlopillo")
+            from .dunlopillo import validate_dunlopillo_name
+
+            validate_dunlopillo_name(name)
+        else:
+            validate_furnimove_name(name)
     except ValueError as err:
         raise rejected(err) from err
     physical = [

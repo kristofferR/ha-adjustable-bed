@@ -296,6 +296,11 @@ class BedController(GattWriter):
         return None
 
     @property
+    def stop_session_token(self) -> object | None:
+        """Identity of a STOP session that can change while its client stays connected."""
+        return None
+
+    @property
     def paired_abort_requires_registered_stop(self) -> bool:
         """Whether paired failure releases only through the admitted command's hook."""
         return False
