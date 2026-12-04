@@ -4384,6 +4384,12 @@
       "richmat_mh_toggle_smart_set_lock": {
         "name": "Toggle smart set lock"
       },
+      "richmat_thomas_child_lock": {
+        "name": "Toggle child lock"
+      },
+      "richmat_thomas_combined_up": {
+        "name": "Raise head and foot"
+      },
       "richmat_mh_toggle_smart_light_lock": {
         "name": "Toggle smart light lock"
       },
@@ -14658,6 +14664,33 @@
     "tsi_rfp_receiver": {
       "message": "Confirm the Bluetooth address that TSI RFP 1.0.3 controls in Reconfigure."
     },
+    "richmat_thomas_layout": {
+      "message": "Choose the layout shown in the Thomas Cole Sleep app under Reconfigure."
+    },
+    "richmat_thomas_gatt": {
+      "message": "The selected receiver is missing a complete Thomas Cole Sleep Bluetooth service."
+    },
+    "richmat_thomas_version": {
+      "message": "The selected Thomas Cole Sleep controls are unavailable on this receiver's firmware."
+    },
+    "richmat_thomas_waist": {
+      "message": "The receiver has not reported a powered waist mattress on this connection."
+    },
+    "richmat_thomas_control": {
+      "message": "This control is unavailable on the selected Thomas Cole Sleep layout."
+    },
+    "richmat_thomas_backend": {
+      "message": "Choose a BlueZ Bluetooth adapter or a proxy to use adjustable base controls with Thomas Cole Sleep."
+    },
+    "richmat_thomas_sleep": {
+      "message": "Select the separate HJ_Bed receiver that appears in Thomas Cole Sleep Settings."
+    },
+    "richmat_thomas_sleep_attributes": {
+      "message": "Wait for the sleep receiver to report its current settings."
+    },
+    "richmat_thomas_sleep_right": {
+      "message": "Choose two sleepers before changing right-side snoring intervention."
+    },
     "tsi_rfp_gatt": {
       "message": "The TSI RFP receiver must offer its exact Bluetooth service, one ordinary write mode and a notification channel."
     },
@@ -17384,6 +17417,7 @@
         "blvd_home": "Blvd Home app",
         "harmony": "HARMONY app",
         "idealbed": "Idealbed app",
+        "thomas": "Thomas Cole Sleep app",
         "ruf": "RUF Betten app",
         "wsilver2": "W.Silver Products app (newer version)",
         "americanstar": "AMERICANSTAR app",

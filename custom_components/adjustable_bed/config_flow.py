@@ -292,6 +292,7 @@ from .const import (
     BED_TYPE_RICHMAT_APP_SLEEP,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RICHMAT_EASY_REST,
+    BED_TYPE_RICHMAT_THOMAS,
     BED_TYPE_RIZE,
     BED_TYPE_RIZE_AVIADA,
     BED_TYPE_RIZE_CLARITY_II,
@@ -1297,6 +1298,8 @@ def _default_setup_route(bed_type: str) -> str:
 
     A row that asks its app's product starts on none, so nothing is guessed.
     """
+    if bed_type == BED_TYPE_RICHMAT_THOMAS:
+        return VARIANT_AUTO
     if bed_type in VARIANT_REQUIRED_BED_TYPES and bed_type not in PRODUCT_QUESTION_BED_TYPES:
         apps = [variant for app_bed_type, variant in APP_VARIANT_CHOICES if app_bed_type == bed_type]
         if apps:

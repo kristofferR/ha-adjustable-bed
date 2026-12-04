@@ -44,6 +44,8 @@ from ...const import (
 from ...controller_state import StateKey, StateUpdate
 from ...detection import is_mac_like_name
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
+from ...profiles.richmat_thomas import APP as THOMAS_APP
+from ...profiles.richmat_thomas import LAYOUTS as THOMAS_LAYOUTS
 from ...state_keys import HEAT_LEVEL, MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
@@ -251,6 +253,10 @@ class Model:
 
 def load_model(app: str, model_id: str) -> Model | None:
     """Return a catalog model, or None when the app has no such live model."""
+    if app == THOMAS_APP:
+        from .thomas import load_model as load_thomas_model
+
+        return load_thomas_model(model_id)
     if app in RICHMAT_MH_APP_CATALOGS.values():
         from .app_catalog import load_model as load_mh_app_model
 
@@ -278,6 +284,8 @@ def selectable_models(app: str) -> tuple[str, ...]:
 
 def _model_is_known(app: str, model: str) -> bool:
     """Validate new app selectors from static IDs without loading a catalog on HA's loop."""
+    if app == THOMAS_APP:
+        return model in THOMAS_LAYOUTS
     if app in RICHMAT_MH_APP_CATALOGS.values():
         from ...profiles.richmat_mh_apps import APPS, models
 
@@ -306,6 +314,8 @@ def resolve_model(
         return "sleep", None
     if app == "ruf":
         return ("bqrm", None) if protocol_variant in (None, VARIANT_AUTO, "model_bqrm") else (None, "unknown_model")
+    if app == THOMAS_APP and protocol_variant in (None, VARIANT_AUTO):
+        return None, "choose_model"
     if protocol_variant and protocol_variant.startswith(MODEL_VARIANT_PREFIX):
         model = protocol_variant[len(MODEL_VARIANT_PREFIX) :]
         if model.removesuffix("_mattress") in selectable_models(app) and _model_is_known(app, model):
@@ -1109,8 +1119,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         specs: list[ControllerNumberSpec] = []
         page = self._light_page()
-        if page == "btn_led" and self._app == "blvd_home":
-            # Blvd Home's button-light slider counts minutes (0-15) and sends seconds.
+        if page == "btn_led" and self._app in ("blvd_home", "thomas"):
+            # The button-light slider counts minutes (0-15) and sends seconds.
             specs.append(
                 ControllerNumberSpec(
                     LIGHT_TIMER_MINUTES_KEY, LIGHT_TIMER_MINUTES_KEY, LIGHT_TIMER_MINUTES_KEY,
@@ -1933,7 +1943,11 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         if self._light_page() is None:
             raise ValueError("The bed has not reported a light page for this model")
         await self.write_command(light_timer_frame(seconds), cancel_event=asyncio.Event())
-        key = LIGHT_TIMER_MINUTES_KEY if self._app == "blvd_home" and self._light_page() == "btn_led" else LIGHT_TIMER_KEY
+        key = (
+            LIGHT_TIMER_MINUTES_KEY
+            if self._app in ("blvd_home", "thomas") and self._light_page() == "btn_led"
+            else LIGHT_TIMER_KEY
+        )
         self.forward_controller_state_update(key, shown)
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
@@ -1970,8 +1984,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         """WaistMattressModeActivity start (the side's mode) or stop (00)."""
         if not self._waist or option not in WAIST_MODES:
             raise ValueError(f"Unsupported waist mattress mode: {option}")
-        await self.write_command(waist_frame(WAIST_MODE, WAIST_MODES.index(option)), cancel_event=asyncio.Event())
-        self.forward_controller_state_update(WAIST_MODE_KEY, option)
+        with self.sent_state(WAIST_MODE_KEY(option)):
+            await self.write_command(waist_frame(WAIST_MODE, WAIST_MODES.index(option)), cancel_event=asyncio.Event())
 
     async def set_waist_setting(self, side: str, field: str, option: str) -> None:
         """Waist heat, pressure and duration dialogs for the selected side."""
@@ -1979,8 +1993,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         if not self._waist or side not in WAIST_SIDES or options is None or option not in options:
             raise ValueError(f"Unsupported waist mattress {field}: {option}")
         command = WAIST_SIDES[side][("heat", "pressure", "duration").index(field)]
-        await self.write_command(waist_frame(command, options[option]), cancel_event=asyncio.Event())
-        self.forward_controller_state_update(_waist_setting_key(side, field), option)
+        with self.sent_state(_waist_setting_key(side, field)(option)):
+            await self.write_command(waist_frame(command, options[option]), cancel_event=asyncio.Event())
 
     async def toggle_smart_set_lock(self) -> None:
         """MotorFrag's smart-set-lock switch: ``6e 01 M 84`` once, no STOP."""
@@ -2134,6 +2148,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
         from .app_controller import build_controller as build_mh_app_controller
 
         return await build_mh_app_controller(ctx)
+    if RICHMAT_MH_APPS[ctx.bed_type] == THOMAS_APP:
+        await ctx.preload("richmat_mh.thomas")
+        from .thomas import ThomasController
+
+        return ThomasController(ctx.coordinator, protocol_variant=ctx.variant)
     controller_class = RichmatMhController
     if ctx.bed_type in RUF_RICHMAT_APPS:
         await ctx.preload("ruf_richmat.controller")

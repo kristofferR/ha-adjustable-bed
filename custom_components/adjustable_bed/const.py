@@ -731,8 +731,10 @@ BED_TYPE_ROEWA_LEGACY: Final = "roewa_legacy"
 OKIN_LEGACY_REMOTE_BED_TYPES: Final = (BED_TYPE_FROLI_REMOTE, BED_TYPE_ROEWA_LEGACY)
 CONF_FROLI_REMOTE_RECEIVER: Final = "froli_remote_receiver"
 CONF_ROEWA_LEGACY_RECEIVER: Final = "roewa_legacy_receiver"
+BED_TYPE_RICHMAT_THOMAS: Final = "richmat_thomas"  # com.richmat.thomas
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_RICHMAT_THOMAS,
         "intellibed",
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_HASTENS,
@@ -850,6 +852,7 @@ RICHMAT_MH_APPS: Final[dict[str, str]] = {
     BED_TYPE_RICHMAT_BLVD_HOME: "blvd_home",
     BED_TYPE_RICHMAT_HARMONY: "harmony",
     BED_TYPE_RICHMAT_IDEALBED: "idealbed",
+    BED_TYPE_RICHMAT_THOMAS: "thomas",
     **RUF_RICHMAT_APPS,
     **RICHMAT_MH_APP_CATALOGS,
 }
@@ -1227,6 +1230,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RICHMAT_BLVD_HOME,
     BED_TYPE_RICHMAT_HARMONY,
     BED_TYPE_RICHMAT_IDEALBED,
+    BED_TYPE_RICHMAT_THOMAS,
     *RUF_RICHMAT_APPS,
     *RICHMAT_MH_APP_CATALOGS,
     "richmat_sleep_receiver",
@@ -2227,7 +2231,7 @@ NAME_RULE_VARIANTS_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_ADJUSTABLE_BED: frozenset({VARIANT_AUTO}),
     BED_TYPE_ADJUSTABLE_LUMBAR: frozenset({VARIANT_AUTO}),
     BED_TYPE_STARCODE_M1X12: frozenset({VARIANT_AUTO}),
-    **{bed_type: frozenset({VARIANT_AUTO}) for bed_type in RICHMAT_MH_APPS},
+    **{bed_type: frozenset({VARIANT_AUTO}) for bed_type in RICHMAT_MH_APPS if bed_type != BED_TYPE_RICHMAT_THOMAS},
 }
 SOLACE_VARIANT_FLEXIREST: Final = "flexirest"
 SOLACE_VARIANT_SOPHIE: Final = "sophie"
