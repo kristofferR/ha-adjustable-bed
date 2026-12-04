@@ -341,8 +341,8 @@
       },
       "verify_connection": {
         "title": "Check the connection",
-        "description": "Checked the connection to **{name}**:\n\n{capabilities}\n\nSubmitting finishes setup. A failed connection does not block it: the integration keeps trying to connect afterwards.",
-        "submit": "Finish setup",
+        "description": "Connection check for **{name}**.\n\n{capabilities}",
+        "submit": "Continue",
         "data": {
           "action": "What next",
           "check_ergo_wellness_unresolved": "Check: receiver not reachable",
@@ -383,11 +383,11 @@
           "check_smart_zone_bed_unverified": "❌ The Smart Zone Bed receiver could not be verified. Wake it, close the app, and check again.",
           "check_tsi_rfp_qualified": "✅ The receiver’s Bluetooth service has the required write and notification characteristics. Status replies and light operation still need hardware verification.",
           "check_tsi_rfp_unverified": "❌ The TSI RFP receiver could not be verified. Wake it, close the app, and check again.",
-          "check_unresolved": "⚠️ The bed is advertising, but Home Assistant couldn't open a connection just now. This is usually momentary. Select **Check again**, or finish setup and let the integration keep trying.",
+          "check_unresolved": "⚠️ The bed is advertising, but Home Assistant couldn't open a connection just now. Select **Check again**.",
           "check_not_advertising": "❌ The bed isn't advertising, so no connection was attempted. Wake it with its remote, or move it closer to a Bluetooth adapter or proxy, then select **Check again**.",
-          "check_not_found": "❌ The bed wasn't found. It may be out of range or asleep. You can still finish setup; the integration keeps trying to connect.",
+          "check_not_found": "❌ The bed wasn't found. It may be out of range or asleep.",
           "check_found": "✅ Bed found over Bluetooth",
-          "check_not_connected": "❌ Couldn't connect. Beds allow one connection at a time, so close the bed's app and put the remote down, or move the bed closer. You can still finish setup and try again later.",
+          "check_not_connected": "❌ Couldn't connect. Beds allow one connection at a time, so close the bed's app and put the remote down, or move the bed closer.",
           "check_pairing_window": "❌ The bed is advertising but did not accept the connection, which usually means it has not paired with this Bluetooth adapter. It pairs only during the first 3 minutes after power-on: unplug the bed for 60 seconds, plug it back in, then select **Check again** and finish setup within 3 minutes.",
           "check_connected": "✅ Connected",
           "check_connected_via": "✅ Connected through {source}",
@@ -1316,6 +1316,8 @@
       "dorsal_receiver_unavailable": "This receiver did not expose a supported Dorsal Bluetooth writer.",
       "dorsal_roomi_receiver": "Choose a receiver whose Bluetooth name contains QRRM for Roomi controls.",
       "relax_motion_model": "Enter the model number the Relax Motion app shows for your bed.",
+      "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
+      "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
       "choice_not_listed": "Pick a row from the list. Type part of a name to search, then choose the matching row.",
@@ -2307,6 +2309,8 @@
       "suta_name": "Enter the complete case-sensitive SUTA Bluetooth name. Names shorter than nine characters and drawer controllers have no supported bed controls.",
       "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
+      "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
+      "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
       "choice_not_listed": "Pick a row from the list. Type part of a name to search, then choose the matching row.",
@@ -2529,6 +2533,12 @@
       },
       "sleep_assist_pro_side_b_down": {
         "name": "Side B head down"
+      },
+      "axis_massage_timer": {
+        "name": "Press massage timer key"
+      },
+      "axis_snore": {
+        "name": "Press snore key"
       },
       "sleep_assist_pro_massage_timer": {
         "name": "Cycle massage timer"
@@ -14873,6 +14883,12 @@
     "jerome_c3_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Jerome's C3 receiver."},
     "jerome_c3_hold_control": {"message": "Choose a head, foot, lumbar or massage intensity hold."},
     "jerome_c3_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "vispring_receiver_mismatch": {
+      "message": "Home Assistant could not verify the selected Vispring receiver's Bluetooth control, notification and device information channels."
+    },
+    "vispring_release_pending": {
+      "message": "The previous Vispring key release did not complete. Stop the bed before trying another control."
+    },
     "okin_gateway_receiver": {"message": "Home Assistant could not verify the receiver's address and Bluetooth control channels."},
     "okin_gateway_hold_control": {"message": "Choose a movement or memory control available on this layout."},
     "okin_gateway_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
@@ -16280,6 +16296,15 @@
     "sleep_assistant_light_unknown": {
       "message": "Wait for the bed to report the light state. Choose a color before changing brightness after reconnect."
     },
+    "axis_control_unavailable": {
+      "message": "This control is unavailable for the selected Axis model."
+    },
+    "axis_device_id_mismatch": {
+      "message": "The selected receiver's Bluetooth name does not match the Axis Bluetooth ID."
+    },
+    "axis_gatt_roles": {
+      "message": "The selected receiver does not expose the Bluetooth write and notification characteristics required by Axis Adjustable Base."
+    },
     "sleep_assist_pro_control_unavailable": {
       "message": "This control is unavailable for the selected Sleep Assist Pro bed."
     },
@@ -17231,7 +17256,8 @@
       "options": {
         "finish": "Finish setup anyway",
         "retry": "Check again",
-        "change_app": "Choose another app"
+        "change_app": "Choose another app",
+        "change_receiver": "Choose another Bluetooth device"
       }
     },
     "migration_check_action": {
