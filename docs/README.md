@@ -75,6 +75,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Okin and DewertOkin](beds/okin-nframe.md) | Flex Remote, DANDY HOME, HILDING ANDERS, Easy Rest ER-800, BicoFlex, swissflex, rummel remote, RÖWA Fernbedienung, Okimat, DewertOkin, DEWERT smart remote, Okin CST and DOT, Leggett & Platt Okin, Customatic, Jordan's, SIMMONS, Simmons Blue, SleepEase, StarCode AdjustableM5X4, Shuda, Okin 64-Bit, eShine E2000 to E5000, Superior sleep, Leva Bed Remote and other Okin apps | Shared |
 | [Okin SoundWave](beds/okin-soundwave.md) | Symphony Sleep Sense and Secret Motion Bed | Shared |
 | [Harlequin adjustable mattress](beds/okin-nframe.md#harlequin-adjustable-mattress) | Ordinary Okin 24, XiaoBao and XiaoBao Single receivers | Shared |
+| [BANVILLE SMART CONTROL](beds/banville.md) | SmartBed and SmartBedD receivers, with two through five motors | |
 | [OKIN Smart Sleep](beds/smart-sleep.md) | The OKIN Smart Sleep app | |
 | [Paramount](beds/paramount.md) | The Paramount bed operation app | |
 | [Personal Comfort](beds/personal-comfort.md) | Personal Comfort air units with their base | |
@@ -86,7 +87,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [FLEXX LINK](beds/richmat.md#flexx-link) | RFRN, S5RN and QSRN Standard and Split Head | Shared |
 | [Nordic-Ergo](beds/richmat.md#nordic-ergo) | The Nordic-Ergo app, AFEG200 and AFEG300 | Shared |
 | [Dorsal / Roomi](beds/richmat.md#dorsal--roomi) | The Dorsal app, saved Dorsal projects and Roomi controls | Shared |
-| [Richmat](beds/richmat.md) | Sven & Son (Classic, Harmony, Bliss, Platinum), Richmat remotes, RMControl, Smart Base and Bedtech Bed Control (200IV2 / A8RM), Richmat Easy Rest (A8RM), Maxprime, BedTech and Bed Tech, BedSmart / X-Series, L&P MlRM and both L&P Adjustable Base apps, the Richmat MH apps, ENSO Sleep Control, HJBed, eShine E6000, Good Vibe Sleep, Lunio, Luuna, Majestic Home, MLILY, Saatva, Dream Sense Bed, Dreamlab Control, TSS Remote, Super Colchones, SleepEvolution, S&S Base (Silk & Snow) and other Richmat-based apps | Shared |
+| [Richmat](beds/richmat.md) | Sven & Son (Classic, Harmony, Bliss, Platinum), Richmat remotes, RMControl, Smart Base and Bedtech Bed Control (200IV2 / A8RM), Richmat Easy Rest (A8RM), Maxprime, BedTech and Bed Tech, BedSmart / X-Series, L&P MlRM and both L&P Adjustable Base apps, the Richmat MH apps, Thomas Cole Sleep, ENSO Sleep Control, HJBed, eShine E6000, Good Vibe Sleep, Lunio, Luuna, Majestic Home, MLILY, Saatva, Dream Sense Bed, Dreamlab Control, TSS Remote, Super Colchones, SleepEvolution, S&S Base (Silk & Snow) and other Richmat-based apps | Shared |
 | [RUF and related apps](beds/ruf-richmat-apps.md) | RUF Betten, W.Silver Products, AMERICANSTAR, Bailey's Bed Control and TX | |
 | [Sleep Assist](beds/sleep-assistant.md) | The original Sleep Assist app, ErgoSportive and Softide | |
 | [Sleep Assist Pro](beds/sleep-assist-pro.md) | The Sleep Assist Pro app and its five Bluetooth routes | |
