@@ -288,7 +288,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
 
         default_rgb = controller.default_light_rgb_color if controller is not None else None
         self._supports_desired_light_off = controller is not None and (
-            controller.supports_discrete_light_control or controller.supports_light_state_feedback
+            controller.supports_explicit_light_off_control or controller.supports_light_state_feedback
         )
         self._default_rgb_color = _normalize_rgb_color(default_rgb)
         # The native maximum sets the brightness buckets and state readback.
@@ -726,7 +726,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         async def _turn_off(ctrl: BedController) -> None:
             nonlocal controller_publishes_state
             controller_publishes_state = ctrl.publishes_rgb_light_state is True
-            if ctrl.supports_discrete_light_control or ctrl.supports_light_state_feedback:
+            if ctrl.supports_explicit_light_off_control or ctrl.supports_light_state_feedback:
                 await ctrl.lights_off()
                 return
             if ctrl.supports_light_toggle_control:

@@ -54,6 +54,14 @@ class RichmatMHAppSleepController(RufRichmatSleepController):
     def requires_persistent_connection(self) -> bool:
         return True
 
+    @property
+    def _subscription_attempts(self) -> int:
+        return APPS[self.app].sleep_notify_attempts
+
+    @property
+    def _sleep_write_response(self) -> bool:
+        return True
+
     def validate_direct_user_mode(self, option: str) -> None:
         if self.app != "nisco" or option not in ("single", "double"):
             raise ValueError("Only the Nisco model offers this sleep mode")
@@ -104,7 +112,7 @@ class RichmatMHAppSleepController(RufRichmatSleepController):
                 for offset in range(0, len(command), 20):
                     await self._write_gatt_with_retry(
                         characteristic.uuid, command[offset:offset + 20],
-                        cancel_event=cancel_event, response=True,
+                        cancel_event=cancel_event, response=self._sleep_write_response,
                         characteristic=characteristic, expected_client=owner,
                         before_write=validate,
                     )
@@ -143,7 +151,7 @@ class RichmatMHAppSleepController(RufRichmatSleepController):
 
         self._buffer.clear()
         self._attributes = None
-        for attempt in range(APPS[self.app].sleep_notify_attempts):
+        for attempt in range(self._subscription_attempts):
             await asyncio.sleep(1)
             async with self._ble_lock:
                 if self.client is not owner or generation != self._generation:
@@ -151,7 +159,7 @@ class RichmatMHAppSleepController(RufRichmatSleepController):
                 try:
                     await owner.start_notify(self._char, receive)
                 except BleakError:
-                    if attempt + 1 == APPS[self.app].sleep_notify_attempts:
+                    if attempt + 1 == self._subscription_attempts:
                         raise
                 else:
                     break
