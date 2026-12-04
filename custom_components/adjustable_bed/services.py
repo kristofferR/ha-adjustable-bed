@@ -76,6 +76,7 @@ from .command_target import (
 from .const import (
     BED_TYPE_ASKONA,
     BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_EASY_REST,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_FURNIMOVE,
@@ -2305,11 +2306,15 @@ async def handle_rename(call: ServiceCall) -> None:
     targets = _call_targets(call)
     route = _profile_route(
         targets,
-        {BED_TYPE_FURNIMOVE: "furnimove", BED_TYPE_VMATBASIC: "vmatbasic"},
+        {
+            BED_TYPE_DUNLOPILLO_OFFLINE: "dunlopillo",
+            BED_TYPE_FURNIMOVE: "furnimove",
+            BED_TYPE_VMATBASIC: "vmatbasic",
+        },
         SERVICE_RENAME,
     )
-    if route == "furnimove":
-        await _rename_furnimove(call, targets, name)
+    if route in ("dunlopillo", "furnimove"):
+        await _rename_furnimove(call, targets, name, dunlopillo=route == "dunlopillo")
         return
     if route == "vmatbasic":
         await async_import_modules(call.hass, "beds.vmatbasic.controller")
@@ -3513,6 +3518,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.linx.services import register_services as register_linx_services
     from .beds.logicdata.app_services import async_register_logicdata_app_services
     from .beds.majestichome.services import async_register_majestichome_services
+    from .beds.meise_motion.services import register_services as register_meise_motion_services
     from .beds.mlily_remote.services import register_services as register_mlily_remote_services
     from .beds.mline.services import register_services as register_mline_services
     from .beds.motion_bed.services import async_register_motion_bed_services
@@ -3566,6 +3572,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_ambient_services,
         async_register_bedgear_services,
         register_mline_services,
+        register_meise_motion_services,
         register_sinca_comfort_services,
         register_instant_comfort_services,
         register_personal_comfort_services,

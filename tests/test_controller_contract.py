@@ -382,6 +382,12 @@ async def _create_controller_for_bed_type(
 
     if bed_type == "mline":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "two"
+    if bed_type == const.BED_TYPE_MEISE_MOTION:
+        coordinator.entry.data.update({
+            const.CONF_PRODUCT_TYPE: "four",
+            const.CONF_HAS_LIGHT: True,
+            const.CONF_HAS_MASSAGE: True,
+        })
     if bed_type == "berun":
         variant = "v6"
         coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant

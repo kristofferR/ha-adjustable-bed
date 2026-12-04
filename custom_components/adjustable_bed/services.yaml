@@ -1902,6 +1902,46 @@ mlily:
       selector:
         object:
 
+meise_motion_sleep:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          options: [anti_snore, history]
+          translation_key: meise_motion_sleep_operation
+    enabled:
+      default: true
+      selector:
+        boolean:
+    position:
+      default: head
+      selector:
+        select:
+          options: [head, elevation]
+          translation_key: sinca_comfort_position
+    level:
+      default: low
+      selector:
+        select:
+          options: [low, medium, high]
+          translation_key: sinca_comfort_level
+    all_records:
+      default: false
+      selector:
+        boolean:
+
 sinca_comfort_command:
   fields:
     device_id:
