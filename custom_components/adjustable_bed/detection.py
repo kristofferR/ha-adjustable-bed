@@ -250,6 +250,7 @@ from .const import (
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
@@ -892,6 +893,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "ergoguest": "ErgoGuest app",
     "ergosportive": "ErgoSportive app (selected remote subset)",
     "softide": "Softide app",
+    BED_TYPE_SOFTIDE_335: "Softide (舒福德) 3.3.5 app",
     BED_TYPE_TALY: "Taly Sleep (Taly, Trimix and Sealy Trial)",
     BED_TYPE_GHOSTBED: "GhostBed app",
     "kingkoil": "King Koil Bed app",
@@ -1259,6 +1261,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 # Bed types whose one row asks for the product, although each product is an app entry.
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_SOFTIDE_335,
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_BANVILLE,
         BED_TYPE_FLEXX_LINK,

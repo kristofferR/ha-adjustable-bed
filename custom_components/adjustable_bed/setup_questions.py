@@ -202,6 +202,7 @@ from .const import (
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
@@ -392,6 +393,7 @@ from .profiles import (
     okin_gateway_apps,
     okin_remote_bts,
     secret_motionbed,
+    softide_335,
     svenson,
     vispring,
 )
@@ -5511,6 +5513,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_leva_errors, derive=_leva_settings,
         title=lambda _data: "Leva Bed Remote",
         imports=("profiles.leva",),
+    ),
+    BED_TYPE_SOFTIDE_335: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: softide_335.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, softide_335.CHOICES),
+            Question(CONF_BLE_DEVICE_NAME, text=True),
+        ),
+        validate=lambda data: (
+            {} if (route := softide_335.route_for_name(data.get(CONF_BLE_DEVICE_NAME)))
+            is not None and route == data.get(CONF_PROTOCOL_VARIANT)
+            else {CONF_BLE_DEVICE_NAME: "softide_335_name_route"}
+        ),
     ),
     BED_TYPE_VISPRING: SetupProfile(
         owns={

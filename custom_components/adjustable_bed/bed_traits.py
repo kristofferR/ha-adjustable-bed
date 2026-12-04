@@ -183,6 +183,7 @@ from .const import (
     BED_TYPE_SMART_BASE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -496,6 +497,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     "ergosportive": _NO_ANGLES_SCOPED,
     "softide": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, connection_timeout=10, cancellation_only_stop=True),
+    BED_TYPE_SOFTIDE_335: replace(
+        _NO_ANGLES, allow_position_estimates=False, cancellation_only_stop=True,
+        scoped_hold_release=True, owns_device_info_reads=True, single_address_native_both=False,
+        single_command_target=True, requires_scoped_stop_ack=True,
+    ),
     "kingkoil": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5,
         cancellation_only_stop=True,

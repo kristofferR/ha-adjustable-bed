@@ -153,6 +153,7 @@ from .const import (
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
@@ -445,6 +446,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "konfurt": SideProfile("KONFURT", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "ergosportive": SideProfile("ErgoSportive", frozenset({CONF_MOTOR_COUNT}), variant_owned=True),
     "softide": SideProfile("Softide", frozenset({CONF_MOTOR_COUNT}), variant_owned=True),
+    BED_TYPE_SOFTIDE_335: SideProfile("Softide 3.3.5", variant_owned=True),
     "kingkoil": SideProfile("King Koil Bed", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     BED_TYPE_DUNLOPILLO: SideProfile("Dunlopillo Remote", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     BED_TYPE_DUNLOPILLO_OFFLINE: SideProfile(

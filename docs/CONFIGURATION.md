@@ -473,6 +473,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Sleeptime Australia app (SmartBed205, 402, 404, 405) | `sleeptime` | 4 | 300 ms |
 | Smartrest Motion Bed app | `smartrest` | 1 | 100 ms |
 | Soflier app | `soflier` | 1 | 100 ms |
+| Softide (舒福德) 3.3.5 app | `softide_335` | 3 | 300 ms |
 | Softide app | `softide` | 3 | 300 ms |
 | Somos / SomosBeds app | `somos` | 10 | 300 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |
