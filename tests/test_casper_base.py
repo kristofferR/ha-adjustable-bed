@@ -662,3 +662,13 @@ async def test_light_errors_are_translated():
     with pytest.raises(ServiceValidationError) as err:
         await ctrl.set_light_timer("16 min")
     assert err.value.translation_key == "casper_base_light_timer"
+
+
+def test_subclasses_keep_their_own_light():
+    from custom_components.adjustable_bed.beds.hush_base.controller import HushBaseController
+
+    _, c = make("caspermax")
+    hush = HushBaseController(c, product="hushl400")
+    hush._consume(Event("light_available", {}))
+    # Hush drives its strip through its own records, not the ordinary light page.
+    assert not hush.supports_light_color_control and not hush.supports_light_timer

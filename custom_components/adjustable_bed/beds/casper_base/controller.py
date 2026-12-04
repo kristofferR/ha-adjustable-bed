@@ -204,11 +204,14 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
     def controller_button_available(self, key: str) -> bool:
         return not key.startswith("casper_music_page_") or "music_available" in self.events
 
+    offers_ordinary_light: ClassVar[bool] = True
+    """Subclasses give the light flags their own meaning and drive their own light."""
+
     # Ordinary light page: the product's light flag without the RGB-strip flag,
     # opened by the bed's light capability reply. The bed reports no light state.
     @property
     def _has_light_page(self) -> bool:
-        return bool(self.product[6]) and not self.product[7]
+        return self.offers_ordinary_light and bool(self.product[6]) and not self.product[7]
 
     @property
     def _light_page_open(self) -> bool:

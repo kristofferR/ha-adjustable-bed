@@ -50,6 +50,8 @@ def brightness_rgb(rgb: tuple[int, int, int], brightness: float) -> tuple[int, i
 class LuunaController(CasperBaseController):
     """Only Luuna's catalog, startup and notification-gated configuration actions."""
 
+    offers_ordinary_light = False
+
     profiles = PROFILES
     action_catalog = ACTIONS
 

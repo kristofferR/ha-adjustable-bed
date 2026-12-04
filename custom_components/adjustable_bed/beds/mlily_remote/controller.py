@@ -79,6 +79,8 @@ async def invoke(controller: BedController, action: str, *, save: bool = False) 
 class MlilyRemoteController(CasperBaseController):
     """Reuse product actions/memory mapping, with this app's lifecycle and gates."""
 
+    offers_ordinary_light = False
+
     profiles = PROFILES
     action_catalog = ACTIONS
     action_prefix = "mlily_remote_"

@@ -121,6 +121,8 @@ async def refresh(controller) -> None:
 class SilkSnowController(CasperBaseController):
     """Keep the app's catalog, physical session, and live permissions separate."""
 
+    offers_ordinary_light = False
+
     profiles = PROFILES
     action_catalog = ACTIONS
 
