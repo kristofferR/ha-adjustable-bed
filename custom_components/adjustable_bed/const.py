@@ -211,6 +211,7 @@ CONF_MALOUF_APP_PRIMARY: Final = "malouf_app_primary"
 APP_PROFILE_DR_OZ: Final = "dr_oz"
 CONF_DR_OZ_RECEIVER: Final = "dr_oz_receiver"
 CONF_SECRET_MOTIONBED_RECEIVER: Final = "secret_motionbed_receiver"
+CONF_DEWERT_SMART_REMOTE_RECEIVER: Final = "dewert_smart_remote_receiver"
 MALOUF_APP_PROFILES: Final = {
     "malouf": "Malouf Base", "lucid": "Lucid Base", APP_PROFILE_DR_OZ: "Dr Oz Base",
 }
@@ -685,6 +686,7 @@ CONF_COMFORTBASE_A118_RECEIVER: Final = "comfortbase_a118_receiver"
 BED_TYPE_LEVA: Final = "leva"
 BED_TYPE_HASTENS: Final = "hastens"
 BED_TYPE_DAUPHIN: Final = "dauphin"
+BED_TYPE_DEWERT_SMART_REMOTE: Final = "dewert_smart_remote"
 BED_TYPE_HILDING_ANDERS: Final = "hilding_anders"
 CONF_HILDING_ANDERS_RECEIVER_ADDRESS: Final = "hilding_anders_receiver_address"
 BED_TYPE_SWISSFLEX: Final = "swissflex"
@@ -731,6 +733,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_HASTENS,
         BED_TYPE_DAUPHIN,
+        BED_TYPE_DEWERT_SMART_REMOTE,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         BED_TYPE_EMONS,
@@ -1079,6 +1082,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_LEVA,
     BED_TYPE_HASTENS,
     BED_TYPE_DAUPHIN,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_HILDING_ANDERS,
     *OKIN_GATEWAY_APP_TYPES,
     BED_TYPE_LANGJUE,

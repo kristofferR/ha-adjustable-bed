@@ -293,6 +293,9 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_HASTENS:
         coordinator.entry.data[const.CONF_HASTENS_RECEIVER_ADDRESS] = coordinator.address
         variant = variant or "HE150"
+    if bed_type == const.BED_TYPE_DEWERT_SMART_REMOTE:
+        coordinator.entry.data[const.CONF_DEWERT_SMART_REMOTE_RECEIVER] = coordinator.address
+        variant = variant or "bed 4mot 10 buttons"
     if bed_type == const.BED_TYPE_DUROFLEX_WAVE and variant in (None, VARIANT_AUTO):
         from custom_components.adjustable_bed.profiles.jiecang import DUROFLEX_STANDARD
 
