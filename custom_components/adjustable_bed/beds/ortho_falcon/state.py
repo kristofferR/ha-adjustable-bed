@@ -4,7 +4,7 @@ from typing import Final
 
 from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER
 from ...controller_state import StateKey
-from ...state_keys import massage_intensity
+from ...state_keys import ALARM_WAKE_ACTION, ALARM_WEEKDAYS, massage_intensity
 from ..entity_specs import (
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
@@ -18,8 +18,6 @@ MASSAGE_WAVE: Final = StateKey[int | None]("falcon_massage_wave")
 MASSAGE_TIMER: Final = StateKey[int | None]("falcon_massage_timer")
 ALARM_ON: Final = StateKey[bool | None]("falcon_alarm_enabled")
 ALARM_TIME: Final = StateKey[str | None]("falcon_alarm_time")
-ALARM_WEEKDAYS: Final = StateKey[tuple[str, ...] | None]("alarm_weekdays")
-ALARM_WAKE_ACTION: Final = StateKey[str | None]("alarm_wake_action")
 
 CLEARED: Final = (
     MASSAGE_ON(None),

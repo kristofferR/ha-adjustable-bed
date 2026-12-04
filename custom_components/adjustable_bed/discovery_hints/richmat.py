@@ -5,6 +5,7 @@ are wider than a matcher, so detection offers them only beside these hints.
 """
 
 from ..const import (
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_LEGGETT_WILINKE,
@@ -36,13 +37,13 @@ HINTS: tuple[Hint, ...] = (
     *services(
         "0000fee9-0000-1000-8000-00805f9b34fb",  # WiLinke W1
         "0000fee9-0000-1000-8000-00805f9b34bb",  # WiLinke W2
-        bed_types={BED_TYPE_RICHMAT, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_RICHMAT_CLASSIC_APPS},
+        bed_types={BED_TYPE_RICHMAT, BED_TYPE_LEGGETT_WILINKE, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_AEROFLEX_BED},
     ),
     # W4 is a generic short UUID; detection requires a Richmat name with it.
     *services(RICHMAT_WILINKE_W4_SERVICE_UUID, bed_types={BED_TYPE_RICHMAT, BED_TYPE_RICHMAT_CLASSIC_APPS}),
     *services(
         RICHMAT_NORDIC_SERVICE_UUID,
-        bed_types={BED_TYPE_RICHMAT, BED_TYPE_RICHMAT_CLASSIC_APPS},
+        bed_types={BED_TYPE_RICHMAT, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_AEROFLEX_BED},
         connectable=True,
     ),
 )

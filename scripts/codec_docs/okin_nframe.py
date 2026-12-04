@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from custom_components.adjustable_bed.beds.adjustable_lumbar import (
     REFRESH_MS,
     RELEASE_STOP_OFFSETS_S,
@@ -29,6 +31,7 @@ from custom_components.adjustable_bed.profiles import (
     leva,
     mattresspoint,
     minamoto,
+    morpheus,
     okin_gateway_apps,
     okin_remote_bts,
     rize_home,
@@ -1464,6 +1467,45 @@ def render_harlequin_timing() -> str:
     ]))
 
 
+def render_morpheus() -> str:
+    example_time = datetime(2026, 12, 1, 7, 8, 9)
+    return _block(
+        _table(("Role", "UUID", "Mode"), (
+            ("Service", f"`{NORDIC_UART_SERVICE_UUID}`", "exact UUID"),
+            ("Write", f"`{NORDIC_UART_WRITE_CHAR_UUID}`", "without response"),
+            ("Status", f"`{NORDIC_UART_READ_CHAR_UUID}`", "notify or indicate"),
+        )),
+        _table(("Control", "Bytes"), (
+            *((action, _hex(morpheus.control_frame(action))) for action in morpheus.CONTROLS),
+            ("Release", _hex(morpheus.STOP)),
+            ("Query massage", _hex(morpheus.MASSAGE_QUERY)),
+            ("Query alarm", _hex(morpheus.ALARM_QUERY)),
+            ("Clock (2026-12-01 07:08:09)", _hex(morpheus.clock_frame(example_time))),
+            ("Alarm (Monday to Friday, 07:30, Zero gravity)", _hex(
+                morpheus.alarm_frame(
+                    morpheus.alarm_repeat((0, 1, 2, 3, 4)), "zero_g", 7, 30,
+                    enabled=True, now=example_time,
+                )
+            )),
+        )),
+        _table(("Gesture", "App timing"), (
+            ("Positions page press", f"Immediate, refresh every {morpheus.REFRESH_MS} ms"),
+            ("Positions page release", f"Send STOP after {morpheus.RELEASE_MS} ms"),
+            ("Memory hold", f"Show confirmation {morpheus.MEMORY_TOAST_MS} ms after the timer starts"),
+            ("Massage key", "One write, then queries after "
+             + ", ".join(map(str, morpheus.MASSAGE_QUERY_OFFSETS_MS)) + " ms"),
+            ("Connect", f"Clock immediately, massage query after {morpheus.STARTUP_MASSAGE_QUERY_MS} ms"),
+        )),
+        _table(("Status", "Headers"), (
+            ("Massage", _hex(morpheus.MASSAGE_HEADER)),
+            ("Alarm", ", ".join(_hex(header) for header in morpheus.ALARM_HEADERS)),
+        )),
+        _table(("Alarm wake action", "Code"), (
+            (f"`{action}`", str(code)) for action, code in morpheus.WAKE_CODES.items()
+        )),
+    )
+
+
 def render_flex_remote() -> str:
     app = flex_remote
     controls = {
@@ -1569,6 +1611,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "leva-commands", render_leva_commands),
     (GUIDE, "leva-timing", render_leva_timing),
     (GUIDE, "ultramatic-controls", render_ultramatic),
+    (GUIDE, "morpheus-wire-reference", render_morpheus),
     (GUIDE, "mattresspoint-controls", render_mattresspoint),
     (GUIDE, "sleeptime-controls", render_sleeptime),
     (GUIDE, "rize-home", render_rize_home),
@@ -1592,8 +1635,6 @@ BLOCKS: list[Block] = [
 
 
 def render_meisemobell() -> str:
-    from datetime import datetime
-
     from custom_components.adjustable_bed.profiles import meisemobell as p
     rows = []
     for route in p.PROFILES:

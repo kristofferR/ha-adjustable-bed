@@ -443,6 +443,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Malouf remote, older receiver | `malouf_legacy_okin` | 7 | 150 ms |
 | Mattress1st Remote app | `mattress1st` | 1 | 100 ms |
 | meise.motion app | `meise_motion` | 1 | 200 ms |
+| Morpheus Bed app | `morpheus` | 1 | 300 ms |
 | MOTECK TBA5 | `moteck_tba5` | 10 | 80 ms |
 | N32 Motion Bed app | `n32_motion_bed` | 5 | 200 ms |
 | NeomotionF app | `neomotion` | 1 | 100 ms |
