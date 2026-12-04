@@ -480,6 +480,7 @@ BED_TYPE_EASYCTRL: Final = "easyctrl"
 BED_TYPE_EASY_REST: Final = "easy_rest"
 BED_TYPE_EMONS: Final = "emons"
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
+BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
@@ -488,6 +489,7 @@ BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_AEROFLEX: Final = "aeroflex"
 CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
+BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
 CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
 BED_TYPE_BEYOND_SLEEP: Final = "beyond_sleep"
@@ -1024,6 +1026,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_NERUM,
     BED_TYPE_RELAX_MOTION,
     BED_TYPE_SMARTBED,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERSSLEEP,
     BED_TYPE_AGINGPLACE,
     BED_TYPE_ERGO_WELLNESS,
@@ -1033,6 +1036,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
     BED_TYPE_AEROFLEX,
+    BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_TSI_RFP,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_VIBRA_SONIC,

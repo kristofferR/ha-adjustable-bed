@@ -60,7 +60,7 @@ _CREDENTIAL_KEYS = {
     "token",
     "password",
 }
-# Text the user typed or renamed: often a person's name, never needed to debug.
+# User text and device identifiers that should stay out of shared reports.
 _USER_TEXT_KEYS = {
     CONF_A136_RECEIVER,
     CONF_OKIN_GATEWAY_RECEIVER,
@@ -74,6 +74,7 @@ _USER_TEXT_KEYS = {
     CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     "title",
     "origin_title",
+    "smart_zone_bed_pump_id",
     CONF_BLE_DEVICE_NAME,
     CONF_ERGO_WELLNESS_BED_ID,
     CONF_FSM_RELAX_MEMORY_NAMES,
