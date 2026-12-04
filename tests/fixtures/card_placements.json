@@ -1871,10 +1871,10 @@
   "card_section": "massage"
  },
  "button:jobs_query_sleep": {
-  "card_section": "utility"
+  "card_section": "hidden"
  },
  "button:jobs_query_wake": {
-  "card_section": "utility"
+  "card_section": "hidden"
  },
  "button:jobs_smb_off": {
   "card_section": "massage"

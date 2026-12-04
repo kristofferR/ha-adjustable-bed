@@ -320,8 +320,8 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
             if key in names:
                 names[key] = name
         if self.profile.protocol != "P1":
-            names["massage-on"] = "Massage on"
-            names["massage-off"] = "Massage off"
+            names["massage-on"] = "Massage toggle (app On)"
+            names["massage-off"] = "Massage toggle (app Off)"
         if self._has_massage:
             names["query-massage"] = "Refresh massage"
         if self.supports_clock_alarm:
