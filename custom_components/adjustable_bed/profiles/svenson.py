@@ -1,0 +1,301 @@
+"""Ordinary handset layouts in SVEN & SON 2.0.1 (com.richmat.svenson)."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Final
+
+from ..codec import richmat as codec
+from ..const import BED_TYPE_RICHMAT_CLASSIC_APPS
+from ..execution import STREAM_HOLD
+from .richmat import CLASSIC_TRANSPORTS, Button, RichmatProfile
+
+APP: Final = "svenson"
+NAME: Final = "SVEN & SON 2.0.1"
+STARTUP_MS: Final = 300
+TAP_RELEASE_MS: Final = 150
+HELD_RELEASE_MS: Final = 50
+SAVE_MS: Final = 3000
+INITIALIZE: Final = codec.frame(0x6E, 2, 1, 0)
+END: Final = 0x6E
+LIGHT_TOGGLE: Final = 0x3C
+DEFAULT_TICK_MS: Final = 150
+
+# Only aliases reachable through the ordinary scan and connected-name paths.
+ALIASES: Final = {
+    "200IV2": "A8RM",
+    "200I": "A8RM",
+    "FC200": "A8RM",
+    "208A14": "A8RM",
+    "400I": "A0RM",
+    "200U&I": "A0RM",
+    "800I": "A1RM",
+    "MPE_HJ001": "ZRA2",
+    "MPE_HJ010": "ZRA2",
+    "MPE_HJ011": "ZRA2",
+    "MPE_HJ012": "ZRA2",
+    "MPE_HJ002": "TWRM",
+    "MPE_HJ003": "WPRM",
+    "MPE_HJ005": "WPRM",
+    "MPE_HJ006": "BNRM",
+    "MPE_HJ008": "BLRM",
+}
+PICKERS: Final = {
+    "ZRS0": ("B8TT", "B9TT"),
+    "ZRS1": ("ZRI0", "I4RM", "I5RM", "D7RM"),
+    "ZRS2": ("ZR00", "ZR01"),
+    "ZRS3": ("APRM", "AQRM"),
+}
+RECEIVER_SERVICES: Final = frozenset(
+    codec.TRANSPORTS[key].service_uuid for key in CLASSIC_TRANSPORTS
+)
+
+
+def is_route(bed_type: str | None, variant: str | None) -> bool:
+    return bed_type == BED_TYPE_RICHMAT_CLASSIC_APPS and variant == APP
+
+
+type Axis = tuple[str, int, int]
+type Preset = tuple[int, int]
+type MassageControl = tuple[str, str, int]
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class Layout:
+    axes: tuple[Axis, ...] = ()
+    flat: int | None = None
+    light: bool = False
+    zero_g: Preset | None = None
+    anti_snore: Preset | None = None
+    lounge: Preset | None = None
+    tv: Preset | None = None
+    # Slot order follows the handset, including holes.
+    memory: tuple[Preset | None, ...] = ()
+    combined_raise: int | None = None
+    held_recall: tuple[int, ...] = ()
+    separate_save: bool = False
+    armed_save: bool = False
+    massage: tuple[MassageControl, ...] = ()
+    massage_power: tuple[int, int] | None = None
+    timers: bool = False
+    raw_overrides: tuple[tuple[int, int], ...] = ()
+
+    @property
+    def motors(self) -> tuple[Axis, ...]:
+        return (("back", 0x24, 0x25), *self.axes)
+
+    def profile(self) -> RichmatProfile:
+        axes = {key: (up, down) for key, up, down in self.motors}
+        codes: dict[Button, int] = {"head_up": 0x24, "head_down": 0x25}
+        if "legs" in axes:
+            codes["feet_up"], codes["feet_down"] = axes["legs"]
+        if self.flat is not None:
+            codes["flat"] = self.flat
+        if self.light:
+            codes["light_toggle"] = LIGHT_TOGGLE
+        if self.zero_g:
+            codes["zero_g"], codes["save_zero_g"] = self.zero_g
+        if self.anti_snore:
+            codes["anti_snore"], codes["save_anti_snore"] = self.anti_snore
+        if self.lounge:
+            codes["lounge"], codes["save_lounge"] = self.lounge
+        if self.tv:
+            codes["tv"] = self.tv[0]
+        return RichmatProfile(
+            key=APP,
+            execution=STREAM_HOLD,
+            transports=CLASSIC_TRANSPORTS,
+            codes=codes,
+            stop=END,
+            motor_repeat_ms=DEFAULT_TICK_MS,
+        )
+
+
+_LEGS: Final[Axis] = ("legs", 0x26, 0x27)
+_BOTH: Final[Axis] = ("head_feet", 0x29, 0x2A)
+_THIRD: Final[Axis] = ("motor_3", 0x3F, 0x40)
+_FOURTH: Final[Axis] = ("motor_4", 0x41, 0x42)
+_TILT: Final[Axis] = ("tilt", 0x3F, 0x40)
+_ZG: Final = (0x45, 0x66)
+_SNORE: Final = (0x46, 0x69)
+_TV: Final = (0x58, 0x64)
+_LOUNGE: Final = (0x59, 0x65)
+_MEM: Final = ((0x2E, 0x2B), (0x2F, 0x2C), (0x30, 0x2D), (0xB2, 0xB3))
+_LEGACY: Final = (
+    (0x24, 0x34),
+    (0x25, 0x37),
+    (0x26, 0x36),
+    (0x27, 0x41),
+    (0x29, 0x38),
+    (0x2A, 0x39),
+)
+_HEAD_UP: Final[MassageControl] = ("massage_head_up", "Increase head massage", 0x4C)
+_HEAD_DOWN: Final[MassageControl] = ("massage_head_down", "Decrease head massage", 0x4D)
+_FOOT_UP: Final[MassageControl] = ("massage_foot_up", "Increase foot massage", 0x4E)
+_FOOT_DOWN: Final[MassageControl] = ("massage_foot_down", "Decrease foot massage", 0x4F)
+_MODE: Final[MassageControl] = ("massage_mode_step", "Change massage mode", 0x48)
+_WAVE: Final[MassageControl] = ("massage_wave", "Massage wave", 0x39)
+_OFF: Final[MassageControl] = ("massage_off", "Turn off massage", 0x47)
+_ALL_OFF: Final[MassageControl] = ("massage_off", "Turn off massage", 0x5E)
+_STEPS: Final = (_HEAD_UP, _FOOT_UP, _MODE)
+_WAVE_PANEL: Final = (_HEAD_UP, _HEAD_DOWN, _FOOT_UP, _FOOT_DOWN, _WAVE, _OFF)
+MASSAGE_TIMERS: Final = {10: 0x5F, 20: 0x63, 30: 0x61}
+
+# Layout-specific exceptions matter. BNRM's Flat-labelled button carries 2F,
+# WPRM's three preset labels repurpose the M1/M2/TV pairs, and GGRM reverses
+# the third motor's artwork identifiers and binds its Off-looking control to the timer.
+LAYOUTS: Final[Mapping[str, Layout]] = {
+    "6BRM": Layout(axes=(_LEGS, _BOTH), raw_overrides=_LEGACY),
+    "A0RM": Layout(
+        axes=(_LEGS, _THIRD),
+        flat=0x31,
+        zero_g=_ZG,
+        anti_snore=_SNORE,
+        tv=_TV,
+        memory=_MEM[:3],
+        massage=(*_STEPS, _ALL_OFF),
+    ),
+    "A1RM": Layout(
+        axes=(_LEGS, _THIRD, _FOURTH),
+        flat=0x31,
+        light=True,
+        zero_g=_ZG,
+        memory=_MEM[:2],
+        massage=(*_STEPS, _ALL_OFF),
+    ),
+    "A8RM": Layout(axes=(_LEGS,), flat=0x31, light=True, zero_g=_ZG),
+    "APRM": Layout(
+        axes=(_LEGS,),
+        flat=0x31,
+        light=True,
+        zero_g=_ZG,
+        anti_snore=_SNORE,
+        tv=_TV,
+        memory=_MEM[:2],
+        held_recall=(0x45, 0x46, 0x58, 0x2E, 0x2F),
+        separate_save=True,
+        massage=(*_STEPS, _HEAD_DOWN, _FOOT_DOWN),
+        massage_power=(0x5D, 0x47),
+    ),
+    "AQRM": Layout(
+        axes=(_LEGS,),
+        flat=0x31,
+        light=True,
+        memory=_MEM[:2],
+        held_recall=(0x31, 0x2E, 0x2F),
+        separate_save=True,
+    ),
+    "B8TT": Layout(axes=(_LEGS,), flat=0x31, zero_g=_ZG, massage=(_FOOT_UP, _FOOT_DOWN)),
+    "B9TT": Layout(
+        axes=(_LEGS,),
+        flat=0x31,
+        zero_g=_ZG,
+        memory=_MEM[:1],
+        massage=(_FOOT_UP, _FOOT_DOWN),
+        massage_power=(0x5D, 0x47),
+    ),
+    "BLRM": Layout(
+        axes=(_LEGS, _TILT),
+        flat=0x31,
+        light=True,
+        zero_g=_ZG,
+        lounge=_LOUNGE,
+        tv=_TV,
+        memory=_MEM[:1],
+        massage=_STEPS,
+        timers=True,
+    ),
+    "BNRM": Layout(
+        axes=(_LEGS, _BOTH),
+        flat=0x2F,
+        light=True,
+        zero_g=_ZG,
+        anti_snore=_SNORE,
+        tv=_TV,
+        memory=(_MEM[0], None, _MEM[2]),
+        massage=(*_STEPS, _ALL_OFF),
+        timers=True,
+    ),
+    "D7RM": Layout(
+        axes=(_LEGS,),
+        combined_raise=0x29,
+        flat=0x31,
+        light=True,
+        zero_g=_ZG,
+        anti_snore=_SNORE,
+        memory=_MEM[:1],
+        massage=_WAVE_PANEL,
+    ),
+    "E3RM": Layout(
+        axes=(_LEGS, _BOTH, ("tilt", 0x5B, 0x5C)),
+        light=True,
+        memory=_MEM,
+        held_recall=(0x2E, 0x2F, 0x30, 0xB2),
+        armed_save=True,
+    ),
+    "GGRM": Layout(
+        axes=(_LEGS, _THIRD, _FOURTH),
+        flat=0x31,
+        light=True,
+        zero_g=_ZG,
+        anti_snore=_SNORE,
+        memory=_MEM[:1],
+        massage=_STEPS,
+        timers=True,
+    ),
+    "I4RM": Layout(
+        axes=(_LEGS, _THIRD),
+        flat=0x31,
+        light=True,
+        zero_g=_ZG,
+        anti_snore=_SNORE,
+        memory=_MEM[:1],
+        massage=_WAVE_PANEL,
+    ),
+    "I5RM": Layout(
+        axes=(_LEGS, _THIRD, _FOURTH),
+        flat=0x31,
+        light=True,
+        zero_g=_ZG,
+        anti_snore=_SNORE,
+        memory=_MEM[:2],
+        massage=_WAVE_PANEL,
+    ),
+    "TWRM": Layout(axes=(_LEGS, _BOTH), flat=0x31, raw_overrides=(*_LEGACY, (0x31, 0x32))),
+    "WPRM": Layout(axes=(_LEGS,), zero_g=_MEM[1], lounge=_MEM[0], memory=(_TV,)),
+    "ZR00": Layout(axes=(_LEGS,)),
+    "ZR01": Layout(),
+    "ZRA2": Layout(axes=(_LEGS, _BOTH), flat=0x31, zero_g=_ZG, anti_snore=_SNORE, memory=_MEM[:3]),
+    "ZRI0": Layout(
+        axes=(_LEGS, _TILT),
+        flat=0x31,
+        light=True,
+        zero_g=_ZG,
+        anti_snore=_SNORE,
+        memory=_MEM[:1],
+        massage=_WAVE_PANEL,
+    ),
+}
+SCAN_PREFIXES: Final = (*ALIASES, *PICKERS, *LAYOUTS, "209A05", "COOL TOUCH", "QRRM")
+
+
+def layouts_for_name(name: str | None) -> tuple[str, ...]:
+    """Return supported final choices after the ordinary app's scan gate."""
+    upper = (name or "").upper()
+    if len(upper.strip()) < 4 or not upper.startswith(SCAN_PREFIXES):
+        return ()
+    if upper.startswith(("209A05", "COOL TOUCH", "QRRM")):
+        return tuple(LAYOUTS)
+    for width in range(9, 3, -1):
+        if layout := ALIASES.get(upper[:width]):
+            return (layout,)
+    code = upper[:4]
+    return PICKERS.get(code, (code,) if code in LAYOUTS else ())
+
+
+def interval_ms(name: str | None, *, raw: bool) -> int:
+    upper = (name or "").upper()
+    if upper.startswith(("TWRM", "MLRM")):
+        return 110
+    if raw and upper.startswith("6BRM"):
+        return 170
+    return DEFAULT_TICK_MS

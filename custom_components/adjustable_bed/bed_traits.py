@@ -36,6 +36,7 @@ from .const import (
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CASPER_SLEEP_MM,
     BED_TYPE_CASPER_SLEEP_SXB,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -338,11 +339,19 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "nerum": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "relax_motion": _NO_ANGLES_SCOPED,
     "easyctrl": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
+    BED_TYPE_CHEERS_SMART_BED: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True,
+        single_address_native_both=False, allow_position_estimates=False,
+    ),
     "cheerssleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "smart_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleep_assistant": _NO_ANGLES_SCOPED,
     BED_TYPE_SLEEP_ASSIST_PRO: _NO_ANGLES_SCOPED,
     "onlysnore": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    "smart_zone_bed": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        cancellation_only_stop=True, single_address_native_both=False,
+    ),
     "tsi_rfp": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
         cancellation_only_stop=True, single_address_native_both=False,
@@ -839,6 +848,8 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
             traits, single_address_native_both=False, owns_device_info_reads=True,
             connection_scoped_state=True, connection_timeout=CONNECTION_TIMEOUT_S,
         )
+    if resolved == BED_TYPE_RICHMAT_CLASSIC_APPS and protocol_variant == "svenson":
+        return replace(traits, session_bound_stop=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "dreamlab2":
         return replace(traits, single_address_native_both=False, owns_device_info_reads=True)
     if resolved == "solace" and protocol_variant in ("sophie", "flexirest"):

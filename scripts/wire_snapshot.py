@@ -360,6 +360,7 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
     """
     slots = max(int(_value(controller, "memory_slot_count", 0) or 0), 1)
     mlily_classic = controller._coordinator.bed_type == "mlily_classic"
+    svenson = type(controller).__name__ == "SvenSonController"
     save = (
         "program_memory_confirmed" if controller.memory_programming_requires_confirmation
         else "program_memory"
@@ -393,7 +394,7 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         Command(
             "memory_program_1",
             _method(save, 1),
-            controller.is_memory_slot_programmable(1) if mlily_classic
+            controller.is_memory_slot_programmable(1) if mlily_classic or svenson
             else _flag(controller, "supports_memory_programming"),
         )
     )
@@ -434,7 +435,7 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 f"memory_program_{slot}",
                 _method(save, slot),
                 _flag(controller, "supports_memory_programming") and (
-                    controller._coordinator.bed_type not in {"ar_connect", "mlily_classic"}
+                    (not svenson and controller._coordinator.bed_type not in {"ar_connect", "mlily_classic"})
                     or controller.is_memory_slot_programmable(slot)
                 ),
             )
@@ -443,7 +444,7 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
             Command(
                 f"memory_recall_{slot}",
                 _method("preset_memory", slot),
-                controller.is_memory_slot_recallable(slot) if mlily_classic
+                controller.is_memory_slot_recallable(slot) if mlily_classic or svenson
                 else _flag(controller, "supports_memory_presets"),
             )
         )
@@ -492,6 +493,8 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
             "easy_rest": 0.15, "gardaflex": 0.05, "hugel": 0.35, "mattress1st": 0.05,
             "mlily_classic": 0.1, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05,
         }.get(bed_type, STOP_AFTER_S)
+        if svenson:
+            scheduled, after_s = True, 0.22
         if stop_during_timed_move and spec.timed_move_fn is not None:
             for direction, up in (("open", True), ("close", False)):
                 call = functools.partial(spec.timed_move_fn, up=up, duration_ms=1000)
@@ -1555,6 +1558,7 @@ class Coordinator:
         self.stop_epoch = 0
         self.cancel_counter = 0
         self.connection_generation = 0
+        self.has_failed_hold_release = False
         # A scripted bed never moves: a queued command ends a followed move at once.
         self.command_scheduler = SimpleNamespace(token=object(), stop_epoch=0, has_pending=True, active=None)
         self.register_position_callback = lambda _callback: lambda: None
@@ -1927,6 +1931,12 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_SMART_ZONE_BED:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={const.CONF_PRODUCT_TYPE: "2ZONE"},
+            factory_kwargs={"device_name": "2ZONE-123"},
+        )
     if bed_type == const.BED_TYPE_STAREEP:
         from tests.stareep_vectors import MI_BASE_PRESENT, MI_QUERY
 
@@ -2150,6 +2160,8 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_SOFLIER_RECEIVER_CONFIRMED: True},
         )
+    if bed_type == "cheers_smart_bed":
+        return Scenario(id=bed_type, bed_type=bed_type, entry_data={"product_type": "storage_platform"})
     if bed_type == "emons":
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="m0", layout_id="emons",
@@ -2684,6 +2696,24 @@ def route_scenarios() -> list[Scenario]:
     scenarios: list[Scenario] = [Scenario(id=f"askona:{model}", bed_type="askona", protocol_variant=model, layout_id="askona",
         replies={"0000ffe4-0000-1000-8000-00805f9b34fb": "00000000000000000000000000000000" if model == "180x200" else "00000000640024010300010000004000000000"}) for model in ("180x200", "element")]
     scenarios += [Scenario(id=f"sven:{model}", bed_type="sven", protocol_variant=model, entry_data={"protocol_variant": model, "motor_count": count}, layout_id="sven") for model, count in (("classic", 2), ("harmony", 3), ("bliss", 4), ("platinum", 4), ("unknown", 2))]
+    scenarios.extend(
+        Scenario(
+            id=f"svenson:{variant}", bed_type=const.BED_TYPE_RICHMAT_CLASSIC_APPS,
+            protocol_variant="svenson", layout_id=layout_id,
+            entry_data={const.CONF_PRODUCT_TYPE: layout, const.CONF_PROTOCOL_VARIANT: "svenson"},
+            factory_kwargs={"device_name": name},
+        )
+        for variant, layout_id, name, layout in (
+            ("a8rm-w1", "smart_base", "200IV2", "A8RM"),
+            ("a8rm-w2", "enso2:w2", "A8RM", "A8RM"),
+            ("a8rm-raw", "dorsal:n1", "208A14", "A8RM"),
+            ("a8rm-w4", "enso2:w4", "FC200", "A8RM"),
+            ("6brm-raw", "dorsal:n1", "6BRM", "6BRM"),
+            ("e3rm", "smart_base", "209A05", "E3RM"),
+            ("bnrm", "smart_base", "MPE_HJ006-1", "BNRM"),
+            ("d7rm", "smart_base", "ZRS1", "D7RM"),
+        )
+    )
     scenarios += [Scenario(id=f"enso:{n}", bed_type="enso", entry_data={"product_type": str(n), "motor_count": n}, layout_id="enso") for n in (3, 4)]
     scenarios.extend(Scenario(id=f"ronco_motion:{layout}:{transport}", bed_type="ronco_motion", protocol_variant=layout, layout_id=f"ronco_motion:{transport}") for layout in ("economy", "premium") for transport in range(5))
     scenarios.extend(Scenario(id=f"sealy_posturematic:{n}", bed_type="sealy_posturematic",
@@ -3685,6 +3715,15 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(taly_scenarios()[1:])
     scenarios.extend(
         Scenario(
+            id=f"smart_zone_bed:{model}", bed_type=const.BED_TYPE_SMART_ZONE_BED,
+            layout_id="smart_zone_bed",
+            entry_data={CONF_PRODUCT_TYPE: model},
+            factory_kwargs={"device_name": f"{model}-123"},
+        )
+        for model in ("iZONE", "6ZONE")
+    )
+    scenarios.extend(
+        Scenario(
             f"garvee:{route}", const.BED_TYPE_RICHMAT_APP, GARVEE_VARIANT,
             replies={"*": "6e09010078"},
         )
@@ -4417,6 +4456,12 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if controller._coordinator.bed_type == "moteck_tba5":
             await _connect_moteck_tba5(controller)
             return
+        if controller._coordinator.bed_type == "cheers_smart_bed":
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, address=controller._coordinator.address,
+                is_current=lambda: True,
+            ))
+            return
         if controller._coordinator.bed_type == "taly":
             await controller.async_discover_capabilities()
             await controller.async_on_connect(SimpleNamespace(
@@ -4694,6 +4739,12 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                         "homeassistant.components.bluetooth.async_last_service_info", return_value=info,
                     ))
                 await controller.async_on_connect(session)
+            return
+        if controller._coordinator.entry.data.get("protocol_variant") == "svenson":
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, address=controller._coordinator.address,
+                is_current=lambda: True, async_start_notify=controller.start_notify,
+            ))
             return
         if controller._coordinator.bed_type in {
             "sven", "symphony", "linx", "lp_comfort", "agingplace", "ergo_wellness", "sleep_assistant",

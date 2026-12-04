@@ -38,6 +38,7 @@ from .const import (
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_BF,
     BED_TYPE_CALMA,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -254,6 +255,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "berun": SideProfile("BERUN", variant_owned=True),
     "nerum": SideProfile("Nerum", variant_owned=True),
     "relax_motion": SideProfile("Relax Motion", variant_owned=True),
+    "smart_zone_bed": SideProfile("Smart Zone Bed"),
     "smartbed": SideProfile("SmartBed", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "aminach": SideProfile("AMINACH Platinum"),
     BED_TYPE_AMINACH_BASIC: SideProfile("AMINACH Basic"),
@@ -274,6 +276,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_JEROME_C3: SideProfile("Jerome's C3", frozenset({CONF_JEROME_C3_RECEIVER})),
     "easyctrl": SideProfile("EasyCtrl"),
+    BED_TYPE_CHEERS_SMART_BED: SideProfile("CHEERS Smart Bed"),
     "cheerssleep": SideProfile("CheersSleep"),
     "askona": SideProfile("Askona model", variant_owned=True),
     "enso": SideProfile("Enso Remote", frozenset({CONF_MOTOR_COUNT})),
@@ -543,6 +546,7 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "homezone"): SideProfile(
         "Home Zone Adjustable", variant_owned=True
     ),
+    (BED_TYPE_RICHMAT_CLASSIC_APPS, "svenson"): SideProfile("SVEN & SON 2.0.1", variant_owned=True),
     ("linak", "carpe_diem"): SideProfile("Carpe Diem Beds", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     ("linak", "tempur_relax"): SideProfile(
         "Tempur Relax Control", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
