@@ -230,6 +230,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
+    BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
     CB24_BED_SELECTION_A,
     CB24_BED_SELECTION_B,
@@ -338,6 +339,7 @@ from .const import (
     CONF_VMATBASIC_FLOOR_LEVEL,
     CONF_VMATBASIC_FLOOR_MINUTES,
     CONF_VMATBASIC_PROFILE,
+    CONF_ZINUS_RECEIVER,
     DEFAULT_OCTO_PIN,
     HAS_LIGHT_DEFAULTS,
     JALON_LAYOUTS,
@@ -3561,6 +3563,24 @@ def _stareep_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {CONF_STAREEP_RECEIVER: "stareep_confirmation_required"}
 
 
+def _zinus_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.zinus import MODELS, receiver_confirmed
+
+    errors = {}
+    if data.get(CONF_PROTOCOL_VARIANT) not in MODELS:
+        errors[CONF_PROTOCOL_VARIANT] = "zinus_model_required"
+    if not receiver_confirmed(data.get(CONF_ADDRESS), data.get(CONF_ZINUS_RECEIVER)):
+        errors[CONF_ZINUS_RECEIVER] = "zinus_confirmation_required"
+    return errors
+
+
+def _zinus_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    from .profiles.zinus import B800
+
+    p2 = data.get(CONF_PROTOCOL_VARIANT) == B800
+    return {CONF_MOTOR_COUNT: 4 if p2 else 2, CONF_HAS_LIGHT: not p2}
+
+
 def _beyond_sleep_profile(bed_type: str) -> SetupProfile:
     def validate(data: Mapping[str, Any]) -> dict[str, str]:
         from .profiles.beyond_sleep import receiver_confirmed
@@ -4625,6 +4645,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_comfortbase_a118_errors,
         derive=_comfortbase_a118_settings,
         imports=("profiles.comfortbase_a118",),
+    ),
+    BED_TYPE_ZINUS: _asking(
+        BED_TYPE_ZINUS,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_ZINUS)),
+            Question(
+                CONF_ZINUS_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: "Yes, this is the receiver controlled by Zinus智能"},
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 150,
+        },
+        validate=_zinus_errors,
+        derive=_zinus_settings,
+        imports=("profiles.zinus",),
     ),
     BED_TYPE_SMART_ZONE_BED: _asking(
         BED_TYPE_SMART_ZONE_BED,

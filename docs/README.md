@@ -102,7 +102,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Stareep](beds/stareep.md) | R3 and S3 Bluetooth motor bases and MI 70 temperature control | |
 | [StarCode Adjustable Comfort M1X12](beds/starcode-m1x12.md) | The Adjustable Comfort M1X12 app | |
 | [StarCode AdjustableM5X5](beds/starcode-m5x5.md) | The AdjustableM5X5 app | |
-| [SUTA](beds/suta.md) | SUTA Smart Home, trueMotion and King Koil (SUTA) | Shared |
+| [SUTA](beds/suta.md) | SUTA Smart Home, trueMotion, King Koil (SUTA) and Zinus智能 M666 | Shared |
 | [Svane Remote](beds/svane.md) | The Svane Remote app | |
 | [Taly Sleep](beds/taly.md) | Taly frames, Trimix hubs and air chambers, Sealy Trial A12, and Taly temperature units | Shared |
 | [TiMOTION AHF](beds/timotion-ahf.md) | TiMOTION AHF | |
@@ -112,6 +112,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Smart Zone Bed](beds/smart-zone-bed.md) | 2ZONE, iZONE and 6ZONE mattress pressure controls | Shared |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards |
 | [Vibradorm](beds/vibradorm.md) | Vibradorm remotes, Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex | Shared |
+| [Zinus智能](beds/zinus.md) | Zinus智能 B800 / B900 app controls | |
 
 ## Design Notes
 
