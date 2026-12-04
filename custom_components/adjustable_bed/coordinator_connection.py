@@ -53,6 +53,7 @@ from .bluetooth_transport import (
     client_source,
     client_uses_esphome_proxy,
     is_esphome_proxy_path,
+    require_fresh_proxy_device,
     require_fresh_proxy_reconnect,
 )
 from .bond_verification import BondVerificationStatus
@@ -66,6 +67,7 @@ from .const import (
     BED_TYPE_AEROFLEX,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AXIS,
     BED_TYPE_BEYOSA,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_A118,
@@ -115,8 +117,10 @@ from .const import (
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VISPRING,
     BED_TYPE_VMATBASIC,
     BEYOND_SLEEP_BED_TYPES,
+    CONF_BLE_DEVICE_NAME,
     CONF_MALOUF_APP_PROFILE,
     CONF_PAIRLINK_ROLE,
     CONF_VIBRADORM_APP_PROFILE,
@@ -848,6 +852,14 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("duroflex_address")
         if self._bed_type == BED_TYPE_NEOMOTION and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("neomotion_address")
+        if self._bed_type == BED_TYPE_AXIS:
+            await async_import_modules(self.hass, "beds.keeson.axis")
+            from .beds.keeson.axis import require_transport
+
+            require_transport(
+                self.hass, client, self.address, self.entry.data.get(CONF_BLE_DEVICE_NAME),
+                allow_unknown_name=True,
+            )
         if self._bed_type == BED_TYPE_SMART_ZONE_BED and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("smart_zone_bed_receiver")
         if self._bed_type == BED_TYPE_TSI_RFP and client.address.casefold() != self.address.casefold():
@@ -886,10 +898,10 @@ class CoordinatorConnectionMixin:
             or self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
-                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
+                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_MATTRESS1ST, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
-                BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP,
+                BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,
             )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -913,6 +925,9 @@ class CoordinatorConnectionMixin:
                 client, path, require_device_clear=True,
             ):
                 raise ConnectionError("Could not refresh the Bluetooth proxy's GATT services")
+        if self._bed_type == BED_TYPE_AXIS:
+            device = require_fresh_proxy_device(self.hass, self.address, source)
+            ble_device_callback = None
         # The first link never becomes ready. While connecting, its disconnect
         # callback cannot end command leases or start an automatic reconnect.
         await client.disconnect()
@@ -969,6 +984,8 @@ class CoordinatorConnectionMixin:
             or not client_uses_esphome_proxy(refreshed)
         ):
             raise ConnectionError("Bluetooth proxy changed during service verification")
+        if self._bed_type == BED_TYPE_AXIS and refreshed.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("axis_device_id_mismatch")
         if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and refreshed.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("ortho_titan_10_address")
         if axisdrive and refreshed.address.casefold() != self.address.casefold():
@@ -1597,6 +1614,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_ADJUSTABLE_LIFT_BED,
                         BED_TYPE_AMINACH_CONTROL,
                         BED_TYPE_ATLAS_LIFT,
+                        BED_TYPE_AXIS,
                         BED_TYPE_SHUS,
                         *VERIFIED_A8RM_APPS,
                         *BEYOND_SLEEP_BED_TYPES,
@@ -1630,6 +1648,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_AEROFLEX,
                         BED_TYPE_SMART_ZONE_BED,
                         BED_TYPE_TSI_RFP,
+                        BED_TYPE_VISPRING,
                     )
                     onboarding_deadline = (
                         asyncio.get_running_loop().time() + (
@@ -1772,13 +1791,13 @@ class CoordinatorConnectionMixin:
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif app_checks_gatt or self._bed_type in (
-                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
+                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS, BED_TYPE_NEOMOTION,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
-                            BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP,
+                            BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,

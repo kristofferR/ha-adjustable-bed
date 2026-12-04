@@ -738,6 +738,13 @@
  "button:avek_release": {
   "card_section": "hidden"
  },
+ "button:axis_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
+ "button:axis_snore": {
+  "card_section": "utility"
+ },
  "button:axisdrive_query": {
   "card_section": "utility"
  },
