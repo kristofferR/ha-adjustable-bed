@@ -1363,8 +1363,6 @@ The 79 apps use one of these protocols:
 | INNOVA/SFM | `com.ore.sfm` | FFE9/FFE4, little-endian E5 FE 16; see the [INNOVA profile](keeson.md#innova-profile) |
 | OkinSmartComfort | `com.okin.okinsmartcomfort` | OKIN UUID + Nordic |
 
-The complete app listing was `disassembly/output/OKIN_MASTER_ANALYSIS.md`.
-
 ### RF ECO BT stair lift
 
 **App:** [OKIN Smart Remote / FurniMove](https://play.google.com/store/apps/details?id=com.okin.okinsmartcomfort) 2.2.0 (19), `com.okin.okinsmartcomfort`
@@ -2127,9 +2125,7 @@ one of the reasons these codes must not be driven with the Okimat profile.
 
 ###### Source Code References
 
-- `custom_components/adjustable_bed/beds/okin_dot.py`: controller
-- `disassembly/output/com.okin.okinsmartcomfort/jadx/sources/com/dewertokin/okinsmartcomfort/service/utils/HexValueConverter.java`: DOT framing
-- `disassembly/output/com.okin.okinsmartcomfort/jadx/sources/com/dewertokin/okinsmartcomfort/service/bleModule/bluetooth/BluetoothLeService.java`: DOT detection + `affirm` handshake
+- `custom_components/adjustable_bed/beds/okin_dot.py`: controller (DOT framing, detection and `affirm` handshake derived from `com.okin.okinsmartcomfort`)
 
 ### Minamoto Bed
 
@@ -4194,11 +4190,9 @@ STOP sends neutral only.
 
 ##### Analysis provenance
 
-Independence APK Protocol Audit for `com.okin.bedding.customaticdemo` 1.1.0 (5),
-XAPK SHA-256 `24b3696d243b16653677cb7ad74f021096e43782b5b010e38e0e7816f64ff4d1`.
-The audit verified the app's BLE calls and frame construction. A hardware
-capture is needed for the characteristic properties, ATT write mode, release
-behavior and the actual effects of the four logical movement controls.
+Based on Independence (`com.okin.bedding.customaticdemo`) 1.1.0 (5).
+A hardware capture is needed for the characteristic properties, ATT write mode,
+release behavior and the actual effects of the four logical movement controls.
 
 ### Jordan's Serenity
 
@@ -4735,7 +4729,7 @@ tilt/lumbar input. Use the separate save buttons for Zero Gravity and TV.
 
 #### Evidence
 
-Based on the partial static audit of Jordan's Restful 1.0.2 (3).
+Based on Jordan's Restful 1.0.2 (3).
 Actual ATT mode, movement, massage and light behavior, and preset persistence
 still need hardware verification.
 
@@ -6410,10 +6404,8 @@ Vibrate option, and is the default.
 
 #### Evidence
 
-APK Protocol Audit row 172, `com.okin.sleeptime` 1.0.1 (2), verified the
-Flutter AOT selectors and application BLE paths against the complete arm64
-delivery and Android BLE plugin. Frozen command and receive vectors run in
-`tests/test_sleeptime.py`. Real transport, movement, memory, alarms and
+Based on Sleeptime (`com.okin.sleeptime`) 1.0.1 (2). Command and receive vectors
+run in `tests/test_sleeptime.py`. Real transport, movement, memory, alarms and
 massage behavior remain to be verified on the corresponding hardware.
 
 ### Ultramatic Smart Bed
@@ -7115,7 +7107,7 @@ reported position, light or massage state.
 #### Services
 
 Use [Hold control](../SERVICES.md#hold_control) or
-[Timed move](../SERVICES.md#timed_move) for one supported motor direction. Use
+[Timed move](../SERVICES.md#movement-and-memory) for one supported motor direction. Use
 [Set bed clock](../SERVICES.md#sync_clock) on the Ascent route (including Elite
 250 and Elite 500 on Nordic UART). The clock action sets time only.
 
@@ -7572,7 +7564,7 @@ validate firmware acceptance.
 
 **App:** [Alya Smart Furnishing](https://play.google.com/store/apps/details?id=com.okin.bedding.alya) 1.0.2, `com.okin.bedding.alya`
 
-**Status:** ❓ Hardware unverified
+**Status:** Not yet tested
 
 #### Setup
 
@@ -7583,7 +7575,7 @@ Select the explicit Alya BLE type and motor layout. The [Alya app guide](alya.md
 
 **App:** JobsAI智能助眠床 1.0.6 (7), `com.okin.bedding.jobs`
 
-**Status:** ❓ Needs testing (static app behavior verified, hardware unverified)
+**Status:** Not yet tested
 
 #### Setup
 
@@ -7800,7 +7792,7 @@ unknown. Disconnect and replacement sessions invalidate those values.
 
 #### Analysis provenance
 
-Based on the bounded partial analysis of MattressPoint 1.0.3 (5).
+Based on MattressPoint 1.0.3 (5).
 The 37 literal and synthetic examples are checked in
 `tests/fixtures/mattresspoint_vectors.json` and `tests/test_mattresspoint.py`.
 Hardware behavior and complete advanced-feature coverage remain unverified.
@@ -7944,22 +7936,22 @@ equality moves it to tomorrow.
 
 #### Notes
 
-Static source analysis is bounded PARTIAL: SDK warning reconciliation and full
-SDK failure/cancellation/queued-STOP ordering remain unresolved. No lossless
-command queue or hardware STOP guarantee is claimed. Hardware behavior,
-including head-tilt mechanics, save/reset and alarm behavior, remains unverified.
+SDK warning reconciliation and SDK failure/cancellation/queued-STOP ordering
+remain unresolved from the app alone. No lossless command queue or hardware STOP
+guarantee is claimed. Hardware behavior, including head-tilt mechanics,
+save/reset and alarm behavior, remains unverified.
 
 ##### Analysis provenance
 
-Based on Amada Smart 1.0.0 (1), `com.bestqi.amadaandroid`, the accepted bounded
-PARTIAL APK Protocol Audit. Frozen frames and synthetic receive examples are
-in `tests/fixtures/amada/`, exercised through production encoders and parsers.
+Based on Amada Smart 1.0.0 (1), `com.bestqi.amadaandroid`. Command frames and
+synthetic receive examples are in `tests/fixtures/amada/`, exercised through
+production encoders and parsers.
 
 ### Flex Remote
 
 **App:** Flex Remote 2.1 (19), `de.dewertokin.flex.remote`
 
-**Status:** Hardware unverified. Both frame formats and the control map were checked against the Android app.
+**Status:** Not yet tested (derived from the Android app)
 
 #### Setup
 
@@ -8235,8 +8227,7 @@ Based on Android Vispring Remote 2.1 (19).
 
 **App:** swissflex 1.0 (6), `de.dewertokin.swissflex.rm4`
 
-**Status:** Not yet tested on a physical receiver. The app's command bytes and
-timing were verified offline.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8338,8 +8329,7 @@ because the effect of that startup write remains unverified.
 
 **App:** rummel remote 1.0 (1), `de.dewertokin.rummelremote`
 
-**Status:** Not yet tested on a physical receiver. The app's command bytes and
-timing were verified offline.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8502,7 +8492,7 @@ remain unverified.
 
 **App:** DEWERT smart remote 2.1 (14), `de.dewertokin.dewert`
 
-**Status:** Hardware unverified.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8595,7 +8585,7 @@ link loss and feedback meaning remain open for receiver validation.
 
 **App:** HILDING ANDERS 1.0 (1), `de.dewertokin.hildinganders`
 
-**Status:** Hardware unverified.
+**Status:** Not yet tested
 
 #### Setup
 

@@ -992,8 +992,8 @@ when teardown was already waiting for an earlier operation.
 
 #### Evidence
 
-Based on Cosyworld Smart Control 1.0.09. The frozen vectors are in
-`tests/fixtures/cosyworld/vectors.json`; `tests/test_cosyworld.py` checks all
+Based on Cosyworld Smart Control 1.0.09. The vector tests in
+`tests/fixtures/cosyworld/vectors.json` and `tests/test_cosyworld.py` check all
 105 literals byte for byte and every light timer choice through the native
 Home Assistant select action. The app can send an empty command for a malformed
 saved four-motor selector. Its physical effect is unknown, so this profile does

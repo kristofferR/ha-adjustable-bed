@@ -1,6 +1,6 @@
 # Linak
 
-**Status:** Partly tested (Bed Control tested on hardware, AA Control My Bed verified offline)
+**Status:** Partly tested (Bed Control tested on hardware; other app profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), jascdk and [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt)
 
@@ -757,8 +757,7 @@ accepts matching directions. Both retain physical side targets.
 
 #### Evidence
 
-Based on the independently accepted full static contracts of Tempur Relax
-Control 6.1.3 (`269`). All 582 frozen frame, sequence, parser, routing and discovery
+Based on Tempur Relax Control 6.1.3 (`269`). Command, sequence, parser, routing and discovery
 cases are covered by the Tempur vector and runtime tests, with the full 256-byte
 mask census. Physical effects, units and firmware behavior remain unverified.
 

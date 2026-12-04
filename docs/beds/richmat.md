@@ -1894,11 +1894,8 @@ Owners can help confirm model selection by
 name, KEEP/STOP behavior, alarm countdown semantics, LED timeout units and the
 waist mattress controls.
 
-`tools/generate_richmat_mh_catalog.py` builds `beds/richmat_mh/catalog.py` from the
-maintainer's local app reports (hash-pinned). It reads them from `--phase4-dir`,
-`$ADJUSTABLE_BED_PHASE4_DIR`, `disassembly/output/phase4-early` in the checkout,
-or the main checkout of a linked worktree; `--check` verifies the committed file
-and reports missing inputs instead of failing with a traceback.
+`tools/generate_richmat_mh_catalog.py` builds `beds/richmat_mh/catalog.py` from
+local app reports; `--check` verifies the committed file.
 
 ### HJBed
 
@@ -2850,7 +2847,7 @@ Based on the five classic apps. Not yet tested on hardware.
 
 **App:** [Dynasty DM9000](https://play.google.com/store/apps/details?id=com.richmat.dynasty) 1.0.4 (5), `com.richmat.dynasty`
 
-**Status:** ❓ Needs testing (static app evidence; hardware unverified)
+**Status:** Not yet tested
 
 Uses the [classic resource-driven controls](#classic-richmat-apps), with its own
 catalog, timeout units and timing. These controls describe this app version,
@@ -17576,16 +17573,16 @@ alarm capability reply. No motor position or battery feedback is reported.
 #### Services
 
 Use [Hold control](../SERVICES.md#hold_control), [Set alarm](../SERVICES.md#set_alarm)
-and [Enso 2 accessories](../SERVICES.md#enso2-accessories). Set alarm counts
+and [Enso 2 accessories](../SERVICES.md#enso-2-accessories). Set alarm counts
 wall-clock minutes to the next occurrence of the selected time and supports
 only the layout’s available position and massage combinations.
 
 #### Evidence
 
-The Android artifact was selected on 2026-07-14. Frozen vectors cover both key
-encoders, capability exchange and the direct settings writes. The Android
-sender’s E3RM staging and release interleavings remain unverified. Home
-Assistant owns staging and release independently.
+Based on Enso 2 (`com.richmat.enso2`). Vector tests cover both key encoders,
+capability exchange and the direct settings writes. The Android sender's E3RM
+staging and release interleavings remain unverified. Home Assistant owns staging
+and release independently.
 
 ### Dream Sense Bed
 
@@ -19254,8 +19251,7 @@ and sets the RGB color or all three aroma timings.
 
 #### Evidence
 
-Based on Maxprime 1.0.7 (11), `com.richmat.maxprime`, from the frozen
-2026-07-14 acquisition.
+Based on Maxprime 1.0.7 (11), `com.richmat.maxprime`.
 
 ### Dreamlab Control
 
@@ -20682,8 +20678,7 @@ bed-control profiles.
 
 ##### Analysis provenance
 
-Based on the accepted APK Protocol Audit of Innova Control 1.1.0 (10),
-`com.richmat.innova2`, including its complete split delivery.
+Based on Innova Control 1.1.0 (10), `com.richmat.innova2`.
 
 ### Purely Sleep
 
@@ -24079,5 +24074,5 @@ the bed's Notify stream.
 
 #### Evidence
 
-Based on Nordic-Ergo Android 1.0.0 (10001). The frozen vector tests cover
+Based on Nordic-Ergo Android 1.0.0 (10001). Vector tests cover
 both encoders, clock and countdown writes, and the supported receive frames.

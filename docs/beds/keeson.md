@@ -7155,7 +7155,7 @@ Based on Titan by Enso 2.0 (3) (`com.ore.sfm3`).
 
 **App:** [Alya Smart Furnishing](https://play.google.com/store/apps/details?id=com.okin.bedding.alya) 1.0.2, `com.okin.bedding.alya`
 
-**Status:** ❓ Hardware unverified
+**Status:** Not yet tested
 
 #### Setup
 
@@ -7272,10 +7272,10 @@ physical multi-motor combination is inferred from sibling apps.
 
 #### Analysis provenance
 
-Based on the complete APK Protocol Audit of King Koil Bed 1.0 (`com.sfd.kingkoilbed`),
-with its base APK and all four delivery splits. All 24 outbound action instances
-reproduce through the existing Keeson P2 encoder and query literal. Seven parser
-vectors are synthetic boundary inputs, not captured hardware replies.
+Based on King Koil Bed 1.0 (`com.sfd.kingkoilbed`). All 24 outbound action
+instances reproduce through the existing Keeson P2 encoder and query literal.
+Seven parser vectors are synthetic boundary inputs, not captured hardware
+replies.
 
 ### Hestia Motion
 
@@ -7396,8 +7396,7 @@ covered in `tests/fixtures/hestia_vectors.json` and `tests/test_hestia.py`.
 
 **App:** ComfortBase 1.2.3 (6), `com.ore.yorkfeng.comfortbase`
 
-**Status:** Hardware unverified. The app's six model choices and command frames
-come from this build.
+**Status:** Not yet tested (derived from the Android app)
 
 #### Setup
 
@@ -7800,7 +7799,7 @@ callers and session behavior run through `tests/test_junasleep.py`.
 
 ### KONFURT
 
-**Status:** Static protocol support; hardware UNVERIFIED.
+**Status:** Not yet tested
 
 #### Selection
 
@@ -7936,15 +7935,12 @@ every selected layout/capability before writing.
 
 #### Evidence
 
-Based on KONFURT 1.0 (1), `com.okin.bedding.konfurt`, accepted APK Protocol Audit
-unitA27, dated 2026-11-27. All 29 frozen builder literals reproduce through the
-existing Keeson codec; six source-derived parser sequences are covered in
-`tests/test_konfurt.py`. These are static vectors, not a hardware capture.
-The frozen acquisition receipt is APKPure 2026-11-18, reverified in the frozen
-corpus on 2026-11-27; live-store currency and original download time are unknown.
-ATT mode follows discovered properties because the app never overrides write
-type. Physical actuator mapping, held massage effects, state reports, timing
-tolerance, STOP and disconnect behavior still need external hardware validation.
+Based on KONFURT 1.0 (1), `com.okin.bedding.konfurt`. All 29 builder literals
+reproduce through the existing Keeson codec; six source-derived parser sequences
+are covered in `tests/test_konfurt.py`. These are static vectors, not a hardware
+capture. ATT mode follows discovered properties because the app never overrides
+write type. Physical actuator mapping, held massage effects, state reports,
+timing tolerance, STOP and disconnect behavior still need hardware validation.
 
 ### PowersBedding
 
@@ -8126,7 +8122,7 @@ programming duration, massage indicators and alarm behavior remain unverified.
 
 **App:** [Askona](https://play.google.com/store/apps/details?id=ru.askona.android) 5.4.3, `ru.askona.android`
 
-**Status:** ❓ Needs testing. Accepted bed subset only; source analysis remains PARTIAL.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8210,24 +8206,21 @@ angles. Save and recall require a status report from the current connection.
 
 #### Evidence
 
-Askona 5.4.3 (504003), queue A97, bounded accepted APK Protocol Audit subset.
-Twenty frozen builder packets and three synthetic parser inputs are retained
+Based on Askona 5.4.3 (504003), `ru.askona.android`.
+Twenty builder packets and three synthetic parser inputs are retained
 in `tests/fixtures/askona/vectors.json` and exercised by `tests/test_askona.py`.
 Synthetic input is not a captured valid hardware notification. Physical
 movement, units, stopping and real notifications remain unverified.
 
-The APK audit traces custom position saves to the phone database and recall to
-the bed's existing two-angle target. Home Assistant manages its own names and
+Custom position saves live in the phone database and recall sends the bed's
+existing two-angle target. Home Assistant manages its own names and
 replacements. The app selects Smart Pillow and SleepDot as separate Bluetooth
 sensor devices. Their connection and packet formats still need verification
 before Home Assistant can read them.
 
 ### Askona analysis provenance
 
-`ru.askona.android` 5.4.3 (504003), base APK SHA-256
-`a58b6f8ccdb9ef2e9ded9c6043d4bb9ccf7fbf19b5045772ab82157ca6d263ee`.
-The accepted report covers the complete three-file frozen delivery, with
-bounded PARTIAL source status and UNVERIFIED hardware status.
+Based on `ru.askona.android` 5.4.3 (504003). Hardware behavior remains unverified.
 
 ### Intellibed Sleep Genius (OLD)
 
@@ -9072,7 +9065,7 @@ physical response, and feedback availability await confirmation.
 
 **App:** Hugel® Smart Bed Control 1.4.0 (14), `com.okin.Hugel`
 
-**Status:** Hardware unverified.
+**Status:** Not yet tested
 
 #### Setup
 

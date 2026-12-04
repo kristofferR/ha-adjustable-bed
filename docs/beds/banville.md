@@ -204,7 +204,7 @@ for movement, preset and query timing.
 
 Use [Set bed clock](../SERVICES.md#sync_clock) to send Home Assistant's local
 time and [Set alarm](../SERVICES.md#set_alarm) to set or disable the receiver's
-alarm. [Save preset](../SERVICES.md#save_preset) requires `confirmed: true`.
+alarm. [Save preset](../SERVICES.md#movement-and-memory) requires `confirmed: true`.
 Use `wake_action` `memory_1` or `memory_2` with `confirm_custom_position: true`.
 The three- and four-motor layouts also support `massage`. Set
 `gentle_wake: true` to use the app's gentle mode. The receiver uses its
