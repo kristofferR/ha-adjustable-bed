@@ -3065,7 +3065,9 @@ class AdjustableBedCoordinator(
             and capability.releases_hold_after_prepare is True
         ):
             controller = capability
-        require_cleanup = traits.requires_stop_ack or traits.scoped_hold_requires_cleanup
+        require_cleanup = (
+            traits.requires_stop_ack or traits.requires_scoped_stop_ack or traits.scoped_hold_requires_cleanup
+        )
         on_release = None
         if controller is not None and not require_cleanup:
             on_release = controller.on_gesture_cancel if cancelled else controller.on_gesture_release
