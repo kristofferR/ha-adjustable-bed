@@ -36,6 +36,7 @@ from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_BED_A136,
+    BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
@@ -1010,6 +1011,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_VIVASLEEP: "VivaSleep app",
     "l2motion": "L2 Motion app",
     BED_TYPE_ERGOBED: "ErgoBed Control app",
+    BED_TYPE_ADJUSTABLE_LIFT_BED: "Adjustable Lift Bed app",
     BED_TYPE_MOODBASE: "MoodBase app",
     BED_TYPE_MOTOSLEEP: "MotoSleep / Power Bob app",
     BED_TYPE_RONCO_MOTION: "Ronco Motion app (ECONOMY / PREMIUM)",
