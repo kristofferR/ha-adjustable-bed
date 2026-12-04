@@ -2049,6 +2049,7 @@ class AdjustableBedCoordinator(
         current_link_only = current_link_only or traits.session_bound_stop
         distinct_stop = traits.session_bound_stop and not CONTROLLER_GESTURE_RELEASE.get()
         requires_ack = traits.requires_stop_ack
+        stop_session = getattr(controller, "stop_session_token", None) if current_link_only else None
 
         admitted_aviada_stop = None
         if aviada_stop and self._controller is not None:
@@ -2098,7 +2099,7 @@ class AdjustableBedCoordinator(
             # An active sequential operation may release the receiver before
             # this STOP acquires the writer. Its acknowledged release owns STOP.
             if (requires_ack or (current_link_only and not distinct_stop)) and any(
-                c.cleanup_stop_sent for c in context.preempted_contexts
+                c.cleanup_stop_matches(generation, stop_session) for c in context.preempted_contexts
             ):
                 return
             if requires_ack and self._unconfirmed_stop_link is not None:
@@ -2111,6 +2112,7 @@ class AdjustableBedCoordinator(
                 and client is not None
                 and self._client is client
                 and self.connection_generation == generation
+                and (not current_link_only or getattr(controller, "stop_session_token", None) is stop_session)
                 and self.is_connected
             ):
                 if requires_ack:
@@ -2872,10 +2874,11 @@ class AdjustableBedCoordinator(
         traits = bed_traits(self._bed_type, self._protocol_variant)
         cancellation_only = traits.cancellation_only_stop
         require_current_link = require_current_link or traits.session_bound_stop
+        stop_session = getattr(controller, "stop_session_token", None) if require_current_link else None
 
         async def stop_current_link(context: CommandContext) -> None:
             if require_current_link and any(
-                preempted.cleanup_stop_sent for preempted in context.preempted_contexts
+                owner.cleanup_stop_matches(generation, stop_session) for owner in context.preempted_contexts
             ):
                 return
             if (
@@ -2885,6 +2888,7 @@ class AdjustableBedCoordinator(
                 or controller is None
                 or controller is not self._controller
                 or generation != self.connection_generation
+                or (require_current_link and getattr(controller, "stop_session_token", None) is not stop_session)
             ):
                 if require_current_link:
                     raise self._not_connected_error()

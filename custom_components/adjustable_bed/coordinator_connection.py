@@ -67,6 +67,7 @@ from .const import (
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_DANDY_HOME,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
     BED_TYPE_EMONS,
@@ -821,6 +822,11 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("duroflex_address")
         if self._bed_type == BED_TYPE_TSI_RFP and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("tsi_rfp_receiver")
+        if self._bed_type == BED_TYPE_DUNLOPILLO_OFFLINE:
+            await async_import_modules(self.hass, "beds.furnimove.dunlopillo")
+            from .beds.furnimove.dunlopillo import require_peer as require_dunlopillo_peer
+
+            require_dunlopillo_peer(client, self.address)
         strict_iflex = self._bed_type in STRICT_IFLEX_RECEIVER_TYPES
         if strict_iflex and client.address.upper() != self.address.upper():
             raise BedNotConnectedError(IFLEX_RECEIVER_KEYS[self._bed_type])
@@ -839,7 +845,8 @@ class CoordinatorConnectionMixin:
             or self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
-                BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
+                BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DUNLOPILLO_OFFLINE,
+                BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
             )
         )
@@ -919,6 +926,8 @@ class CoordinatorConnectionMixin:
             raise ConnectionError("Bluetooth proxy changed during service verification")
         if self._bed_type == BED_TYPE_ORTHO_TITAN_10 and refreshed.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("ortho_titan_10_address")
+        if self._bed_type == BED_TYPE_DUNLOPILLO_OFFLINE:
+            require_dunlopillo_peer(refreshed, self.address)
         if power_bob_route is not None:
             power_bob_route.require_connected(self.hass, refreshed)
 
@@ -1515,6 +1524,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_COMFORTBASE_A118,
                         BED_TYPE_DANDY_HOME,
+                        BED_TYPE_DUNLOPILLO_OFFLINE,
                         BED_TYPE_LATTOFLEX,
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
                         BED_TYPE_EASY_REST,
@@ -1675,7 +1685,7 @@ class CoordinatorConnectionMixin:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif app_checks_gatt or self._bed_type in (
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
-                            BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
+                            BED_TYPE_DANDY_HOME, BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_TSI_RFP,
@@ -2443,9 +2453,12 @@ class CoordinatorConnectionMixin:
 
                 # Track connection error for diagnostics (issue #168)
                 self._connecting = False
-                if self._bed_type in (BED_TYPE_LUFFABENZPRO3, BED_TYPE_MATTRESS1ST, BED_TYPE_TEMPUR_CHINA) and isinstance(
-                    err, BedNotConnectedError,
-                ):
+                if self._bed_type in (
+                    BED_TYPE_DUNLOPILLO_OFFLINE,
+                    BED_TYPE_LUFFABENZPRO3,
+                    BED_TYPE_MATTRESS1ST,
+                    BED_TYPE_TEMPUR_CHINA,
+                ) and isinstance(err, BedNotConnectedError):
                     self._last_bed_admission_error = err
                 self._last_connection_error = str(err)
                 self._last_connection_error_type = type(err).__name__
