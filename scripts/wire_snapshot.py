@@ -138,7 +138,7 @@ ACTION_FLAGS: dict[str, str] = {
     "preset_relaxing_bedtime": "supports_relaxing_bedtime",
     "lights_toggle": "supports_light_toggle_control",
     "lights_on": "supports_discrete_light_control",
-    "lights_off": "supports_discrete_light_control",
+    "lights_off": "supports_explicit_light_off_control",
     "underbed_lights_on": "supports_under_bed_lights",
     "underbed_lights_off": "supports_under_bed_lights",
     "underbed_lights_toggle": "supports_under_bed_lights",
@@ -741,6 +741,19 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         plan.append(
             Command("sync_clock", _method("sync_clock"), _flag(controller, "supports_clock_sync"))
         )
+    if controller._coordinator.bed_type == "richmat_thomas" and controller.supports_richmat_mh_alarm:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled in (True, False):
+            request = AlarmRequest(
+                enabled=enabled, hour=7, minute=30,
+                reference_time=FROZEN_BASE.replace(tzinfo=datetime.UTC),
+                wake_action="memory_1" if enabled else "none",
+            )
+            plan.append(Command(
+                "thomas_bed_alarm_set" if enabled else "thomas_bed_alarm_cancel",
+                _method("configure_alarm", request), True,
+            ))
     if controller._coordinator.bed_type == "thrivesleep":
         from custom_components.adjustable_bed.alarm import AlarmRequest
         alarm = AlarmRequest(enabled=True, hour=7, minute=30, slot=1, wake_action="zero_g",
@@ -1838,6 +1851,20 @@ def _harlequin_scenario(sid: str, variant: str, name: str, payload: str) -> Scen
     )
 
 
+def _banville_scenario(sid: str, variant: str) -> Scenario:
+    return Scenario(
+        id=sid, bed_type="banville", protocol_variant=variant, layout_id="harlequin",
+        factory_kwargs={"device_name": "SmartBedD1" if variant.startswith("p2") else "SmartBed1"},
+        replies={
+            "write:00b0": "a50b0000580203f401",
+            "write:00c0": "a50c0000ff061705000101",
+            "write:2a0000048100": "2a0000048106020104030201",
+            "write:2a000002810103": "2a00000281ff0349580223b004",
+            "write:2a000003810101": "2a000003810001ff0506170101",
+        },
+    )
+
+
 def taly_scenarios() -> list[Scenario]:
     """Each distinct Taly control catalog over the same stored GATT table."""
     layouts = (
@@ -1913,6 +1940,8 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_RICHMAT_THOMAS:
+        return Scenario(bed_type, bed_type, protocol_variant="model_y5rm", layout_id="richmat_revive")
     if bed_type == const.BED_TYPE_SMART_ZONE_BED:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -1994,6 +2023,8 @@ def default_scenario(bed_type: str) -> Scenario:
         )
     if bed_type in {"calma", "easy_rest"}:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed")
+    if bed_type == "banville":
+        return _banville_scenario(bed_type, "p1_2")
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
     if (a8rm_app := VERIFIED_APPS.get(bed_type)) is not None:
@@ -2895,11 +2926,42 @@ def route_scenarios() -> list[Scenario]:
         MODEL_VARIANT_PREFIX,
         selectable_models,
     )
+    from custom_components.adjustable_bed.profiles.richmat_thomas import LAYOUTS as THOMAS_LAYOUTS
 
     for bed_type in sorted(const.RICHMAT_MH_BED_TYPES):
         if bed_type in const.RICHMAT_MH_APP_CATALOGS:
             continue  # Own app-local scenarios below also cover their separate sleep route.
         models = selectable_models(const.RICHMAT_MH_APPS[bed_type])
+        if bed_type == const.BED_TYPE_RICHMAT_THOMAS:
+            for model in models:
+                scenario = Scenario(
+                    f"{bed_type}:model_{model}", bed_type, f"model_{model}", layout_id="richmat_revive",
+                )
+                if model == "waist":
+                    scenario = dataclasses.replace(scenario, replies={
+                        "write:6e9a000008": "6e900001ff",
+                        "write:5e1b00017a": "5e1b000100000000000000000000000000000000000000000000000000007a",
+                    })
+                elif THOMAS_LAYOUTS[model].angles:
+                    scenario = dataclasses.replace(scenario, replies={
+                        "write:6e9a000008": "6e900002ff",
+                        "write:6e08010178": "6e09010078",
+                    })
+                elif model == "garm":
+                    scenario = dataclasses.replace(scenario, replies={
+                        "write:6e08010178": "6e09010078",
+                        "write:6e0a000179": "6e0e00037f",
+                    })
+                scenarios.append(scenario)
+            scenarios.append(Scenario(
+                "richmat_sleep_receiver:thomas", "richmat_sleep_receiver", "thomas",
+                entry_data={"address": FakeClient.address}, layout_id="richmat_sleep_receiver",
+                replies={"write:fa025e01": (
+                    "fa2a28127b2253444d6f6465223a322c2253444d6f6465536574223a322c224c49223a312c225249,"
+                    "223a307d"
+                )},
+            ))
+            continue
         for model in dict.fromkeys([models[0], models[len(models) // 2]]):
             scenarios.append(
                 Scenario(
@@ -3671,6 +3733,8 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.extend(_banville_scenario(f"banville:{variant}", variant)
+                     for variant in ("p1_3", "p2_4", "p2_5"))
     scenarios.extend(taly_scenarios()[1:])
     scenarios.extend(
         Scenario(
@@ -4288,8 +4352,10 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             coordinator.controller_state.update((update.key, update.value) for update in updates)
 
         coordinator.handle_controller_state_updates = receive
-    if scenario.bed_type in {"askona", "ar_connect", "lp_comfort"}:
-        # These profiles use typed feedback to admit independent actions.
+    if scenario.bed_type in {"askona", "ar_connect", "lp_comfort"} or (
+        scenario.bed_type == "richmat_sleep_receiver" and scenario.protocol_variant == "thomas"
+    ):
+        # These commands require the state published by their notification handlers.
         from custom_components.adjustable_bed.controller_state import ControllerState
 
         state = ControllerState()
@@ -4565,7 +4631,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
             return
-        if controller._coordinator.bed_type in {"beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
+        if controller._coordinator.bed_type in {"banville", "beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit", "beyond_sleep", "vibra_sonic"}:
@@ -4724,6 +4790,10 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_after_connect(None)
             return
         await controller.start_notify(lambda *_: None)
+        if bed_type == "richmat_sleep_receiver" and controller.app == "thomas":
+            # Allow the first heartbeat, split attributes reply and its ACK to
+            # finish before capturing controls that require receiver attributes.
+            await asyncio.sleep(0.3 + WRITE_DURATION_S * 2)
         if controller._coordinator.bed_type == "shus":
             from custom_components.adjustable_bed.profiles.shus import CLOCK_DELAY
 
