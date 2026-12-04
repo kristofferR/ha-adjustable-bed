@@ -727,3 +727,21 @@ async def test_a_new_connection_dims_the_last_colour():
     assert frames(c) == [codec.rgb(102, 0, 0).hex()]
     with pytest.raises(ValueError):
         ctrl.restore_persisted_app_state({"light_rgb": [1, 2], "light_level": 40})
+
+
+async def test_empty_saved_light_state_keeps_the_defaults():
+    ctrl, _ = make("caspermax")
+    ctrl.restore_persisted_app_state({})
+    assert ctrl._light_rgb == (255, 255, 255) and ctrl._light_level == 100
+
+
+async def test_light_seconds_action_updates_the_timer_select():
+    from custom_components.adjustable_bed.state_keys import LIGHT_TIMER_OPTION
+
+    ctrl, c = make("caspermax")
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.set_light_timer("5 min")
+    await ctrl.async_execute_casper_base_request(Request("light_seconds", value=0))
+    assert c.controller_state[LIGHT_TIMER_OPTION] == "Always On"
+    assert ctrl.light_auto_off_seconds is None

@@ -287,6 +287,8 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         return {"light_rgb": list(self._light_rgb), "light_level": self._light_level}
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        if not state:
+            return  # Nothing saved yet: keep white at full brightness.
         rgb, level = state.get("light_rgb"), state.get("light_level")
         if not (
             isinstance(rgb, list)
@@ -818,7 +820,17 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
                     await self._send_light(packet)
             elif op == "light_seconds":
-                await self._send_light(packet)
+                minutes, rest = divmod(r.value, 60)
+                option = (
+                    LIGHT_ALWAYS_ON
+                    if r.value == 0
+                    else f"{minutes} min"
+                    if not rest and f"{minutes} min" in LIGHT_TIMER_OPTIONS
+                    else None
+                )
+                with self.sent_state(LIGHT_TIMER_OPTION(option)):
+                    await self._send_light(packet)
+                self._light_timer_seconds = r.value
             else:
                 await self._send(packet)
 
