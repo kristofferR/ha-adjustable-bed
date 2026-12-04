@@ -836,9 +836,24 @@ class TestSleepNumberMcrCoordinatorLifecycle:
         )
         entry.add_to_hass(hass)
         coordinator = AdjustableBedCoordinator(hass, entry)
-
         assert coordinator._uses_persistent_connection()
-        assert coordinator._auto_reconnect_enabled() is recovers
+
+        # A held link drops without anyone asking for it.
+        client = MagicMock(is_connected=False)
+        coordinator._client = client
+        with patch.object(
+            coordinator, "async_connect", AsyncMock(return_value=True)
+        ) as connect:
+            coordinator._on_disconnect(client)
+            assert (coordinator._reconnect_timer is not None) is recovers
+            if recovers:
+                # Fire the timer instead of waiting for it.
+                coordinator._reconnect_timer.cancel()
+                coordinator._reconnect_timer = None
+                coordinator._schedule_auto_reconnect()
+                await coordinator._reconnect_task
+            assert connect.await_count == (1 if recovers else 0)
+        coordinator._cancel_auto_reconnect()
 
     @pytest.mark.parametrize("command_running", [False, True])
     async def test_auto_reconnect_ignores_stop_left_over_from_idle(
