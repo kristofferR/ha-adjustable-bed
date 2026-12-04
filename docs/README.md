@@ -62,7 +62,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Linx](beds/linx.md) | The Linx app | |
 | [LOGICDATA SimplicityFrame](beds/logicdata.md) | SILVERmotion / SimplicityFrame | |
 | [LOGICDATA Sleep Smart](beds/logicdata-sleep-smart.md) | The Sleep Smart air mattress pump | |
-| [M Line and Sinca Comfort Bed](beds/mline.md) | The M Line and Sinca Comfort Bed apps | Shared |
+| [M Line, Sinca Comfort Bed and meise.motion](beds/mline.md) | The M Line, Sinca Comfort Bed and meise.motion apps | Shared |
 | [Malouf / Lucid](beds/malouf.md) | Malouf Base, Lucid Base, Dr Oz Base and Malouf/Lucid receivers | Shared |
 | [M3 Ambient](beds/ambient.md) | The M3 Ambient app, one-piece and split beds | |
 | [MotoMotion, MotoSleep and others](beds/motomotion.md) | MotoMotion, MotoSleep, Power Bob, Bedgear, L2 Motion, MoodBase, ErgoBed Control and VivaSleep | Shared |

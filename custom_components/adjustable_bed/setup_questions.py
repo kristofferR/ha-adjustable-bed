@@ -485,6 +485,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "instant_comfort": frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     "personal_comfort": frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     "mline": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_HAS_MASSAGE, CONF_MOTOR_PULSE_COUNT},
+    "meise_motion": GENERIC_FIELDS - {CONF_HAS_MASSAGE, CONF_HAS_LIGHT, CONF_MOTOR_PULSE_COUNT},
     "sinca_comfort": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT},
     "luniosmart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "sleep_evolution": GENERIC_FIELDS,
@@ -2210,6 +2211,22 @@ def _mline_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.mline import LAYOUT_LABELS
 
     return LAYOUT_LABELS
+
+
+def _meise_motion_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.meise_motion import LAYOUT_LABELS
+
+    return LAYOUT_LABELS
+
+
+def _meise_motion_settings(data: Mapping[str, Any]) -> dict[str, Any]:
+    from .profiles.meise_motion import MOTOR_REFRESH_MS
+
+    return {
+        CONF_MOTOR_COUNT: 2 if data.get(CONF_PRODUCT_TYPE) == "two" else 4,
+        CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_MOTOR_PULSE_DELAY_MS: MOTOR_REFRESH_MS,
+    }
 
 
 def _mline_protocols(_data: Mapping[str, Any]) -> Mapping[str, str]:
@@ -4732,6 +4749,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             Question(CONF_HAS_MASSAGE, default=False),
             Question("mline_child_mode", default=False)),
         derive=_mline_settings, imports=("profiles.mline",),
+    ),
+    "meise_motion": _asking(
+        "meise_motion",
+        questions=(
+            Question(CONF_PRODUCT_TYPE, _meise_motion_layouts),
+            Question(
+                CONF_HAS_LIGHT, default=False,
+                when={"field": CONF_PRODUCT_TYPE, "operator": ConditionOperator.IN,
+                      "value": ["two", "four", "lift"]},
+            ),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question("mline_child_mode", default=False),
+        ),
+        derive=_meise_motion_settings, imports=("profiles.meise_motion",),
     ),
     "instant_comfort": _asking(
         "instant_comfort",

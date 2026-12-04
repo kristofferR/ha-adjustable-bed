@@ -6,6 +6,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.helpers.entity import Entity
 
 from .beds.lifecycle import CapabilitySnapshotPolicy
+from .const import BED_TYPE_MEISE_MOTION
 from .entity_runtime import EntityRuntime, controller_side_scope
 from .entity_sweep import PlatformEntities
 from .profile_id import entry_profile_id
@@ -63,7 +64,16 @@ def async_setup_dynamic_entities(
         known.update((entity.unique_id, entity) for entity in additions)
         async_add_entities.add_published(additions)
 
+    def discover_on_connect(connected: bool) -> None:
+        if connected:
+            discover()
+
     for runtime in (coordinator, *additional_coordinators):
+        if runtime.bed_type == BED_TYPE_MEISE_MOTION:
+            # The live receiver variant determines the Sleep entities, even
+            # when this side had no controller at platform setup.
+            entry.async_on_unload(runtime.register_connection_state_callback(discover_on_connect))
+            continue
         controller = runtime.capability_controller
         if controller is None:
             if runtime.bed_type == "linak" and entry_profile_id(runtime.entry.data) == "linak:tempur_relax":
