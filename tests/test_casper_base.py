@@ -873,3 +873,50 @@ async def test_light_action_during_a_recall_is_held():
     await ctrl.async_execute_casper_base_request(Request("light_off"))
     await ctrl.async_execute_casper_base_request(Request("light_seconds", value=60))
     assert frames(c) == []
+
+
+async def test_a_recall_keeps_the_link_up_until_it_ends():
+    ctrl, c, tasks = _held_light_controller()
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.async_perform_casper_base_action("LoungePosition")
+    # The watch starts with the recall, before any light change arrives.
+    assert len(tasks) == 1
+    watch = asyncio.ensure_future(tasks[0])
+    await asyncio.sleep(0)
+    c.hold_command_connection.assert_called_once()
+    assert not watch.done()
+    await ctrl.stop_all()
+    await watch
+
+
+async def test_held_light_is_rewatched_when_a_newer_recall_holds_it_again():
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
+
+    ctrl, c, tasks = _held_light_controller()
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.async_perform_casper_base_action("LoungePosition")
+    await ctrl.set_light_color((255, 0, 0))  # held
+    calls = 0
+
+    async def execute(fn, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            ctrl._start_preset_hold()  # another recall got in first
+        await fn(ctrl)
+
+    c.async_execute_controller_command.side_effect = execute
+    ctrl._end_preset_hold()
+    c.client.write_gatt_char.reset_mock()
+    watch = asyncio.ensure_future(tasks[0])
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    assert frames(c) == [] and not watch.done()  # held again, still watched
+    ctrl._end_preset_hold()
+    await watch
+    assert frames(c) == [codec.rgb(255, 0, 0).hex()]
+    assert c.controller_state[UNDER_BED_LIGHTS_ON] is True
+    assert c.controller_state[UNDER_BED_LIGHTS_RGB] == (255, 0, 0)

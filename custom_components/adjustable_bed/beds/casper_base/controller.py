@@ -388,10 +388,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             if slot == "state":
                 self._last_light_packet = packet
             note_frame_skipped()
-            if self._light_flush is None or self._light_flush.done():
-                self._light_flush = self._coordinator.hass.async_create_background_task(
-                    self._flush_light_after_preset(), "Casper Base light after a recall"
-                )
+            self._watch_recall()
             return
         # A newer frame of this kind replaces one still held.
         self._pending_light.pop(slot, None)
@@ -411,17 +408,27 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         with self.sent_state(*updates), delivered(record):
             await self._send(packet)
 
+    def _watch_recall(self) -> None:
+        if self._light_flush is None or self._light_flush.done():
+            self._light_flush = self._coordinator.hass.async_create_background_task(
+                self._flush_light_after_preset(), "Casper Base light after a recall"
+            )
+
     async def _flush_light_after_preset(self) -> None:
-        # Keep the link up meanwhile, or the idle disconnect drops the held frames.
+        # Keep the link up for the whole recall: an idle disconnect would drop
+        # this controller, and with it the hold and any held frames.
         with self._coordinator.hold_command_connection():
             loop = asyncio.get_running_loop()
-            while self._pending_light and (wait := self._preset_until - loop.time()) > 0:
-                with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(self._hold_ended.wait(), wait)
-            if self._pending_light:
+            while True:
+                while (wait := self._preset_until - loop.time()) > 0:
+                    with contextlib.suppress(TimeoutError):
+                        await asyncio.wait_for(self._hold_ended.wait(), wait)
+                if not self._pending_light:
+                    return
                 await self._coordinator.async_execute_controller_command(
                     lambda _: self._send_pending_light(), cancel_running=False
                 )
+                # A newer recall may hold them again: keep watching until sent.
 
     async def _send_pending_light(self) -> None:
         pending, self._pending_light = self._pending_light, {}
@@ -431,6 +438,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
     def _start_preset_hold(self) -> None:
         self._preset_until = asyncio.get_running_loop().time() + PRESET_SETTLE_S
         self._hold_ended.clear()
+        self._watch_recall()
 
     def _end_preset_hold(self) -> None:
         """A move or STOP ends the recall: held light frames may go now."""
