@@ -233,6 +233,10 @@ class ZinusController(BedController):
         return not self.profile.response
 
     @property
+    def supports_memory_presets(self) -> bool:
+        return True
+
+    @property
     def memory_slot_count(self) -> int:
         return self.profile.memory_slots
 

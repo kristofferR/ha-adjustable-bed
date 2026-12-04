@@ -480,6 +480,58 @@ async def test_public_timed_move_ends_with_the_matching_release(hass, monkeypatc
         await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize(("variant", "slots"), [(app.M666, 1), (app.B800, 2)])
+async def test_memory_recall_buttons_and_action_follow_the_receiver_commands(
+    hass, monkeypatch, variant, slots
+):
+    entry = MockConfigEntry(domain=DOMAIN, data={**_data(variant), CONF_NAME: "Zinus"})
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    client, writer, _ = _client(variant)
+    client.disconnect = AsyncMock(side_effect=lambda: setattr(client, "is_connected", False))
+    coordinator._client = client
+    controller = await create_controller(coordinator, BED_TYPE_ZINUS, variant, None)
+    coordinator._controller, coordinator._link_ready = controller, True
+    monkeypatch.setattr(coordinator, "async_ensure_connected", AsyncMock(return_value=True))
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        lambda *_args, **_kwargs: ([(coordinator, "both")], []),
+    )
+    await async_register_services(hass)
+    buttons = {button.unique_id: button for button in _button_entities_for(hass, coordinator)}
+    recall_ids = {
+        coordinator.entity_unique_id(f"preset_memory_{slot}") for slot in range(1, slots + 1)
+    }
+
+    try:
+        assert recall_ids <= buttons.keys()
+        assert coordinator.entity_unique_id(f"preset_memory_{slots + 1}") not in buttons
+        for slot in range(1, slots + 1):
+            save = buttons[coordinator.entity_unique_id(f"program_memory_{slot}")]
+            assert isinstance(save, ControllerActionButton)
+            assert save.extra_state_attributes["requires_confirmation"] is True
+
+        recall = buttons[coordinator.entity_unique_id("preset_memory_1")]
+        recall.hass = hass
+        with wire_snapshot.virtual_time(wire_snapshot.FakeClock()):
+            await controller.start_notify()
+            await recall.async_press()
+            await hass.services.async_call(
+                DOMAIN, "goto_preset", {"device_id": ["bed"], "preset": slots}, blocking=True,
+            )
+        profile = app.PROFILES[variant]
+        assert [record.args for record in client.write_gatt_char.await_args_list] == [
+            (writer, profile.commands["memory_1"]),
+            (writer, profile.commands[f"memory_{slots}"]),
+        ]
+        assert all(
+            record.kwargs["response"] is profile.response
+            for record in client.write_gatt_char.await_args_list
+        )
+    finally:
+        await coordinator.async_shutdown()
+
+
 @pytest.mark.parametrize("variant", [app.M666, app.B800])
 async def test_lighting_entities_follow_the_receiver_commands(hass, monkeypatch, variant):
     entry = MockConfigEntry(domain=DOMAIN, data={**_data(variant), CONF_NAME: "Zinus"})
