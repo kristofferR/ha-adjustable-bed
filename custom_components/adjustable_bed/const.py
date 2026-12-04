@@ -535,6 +535,7 @@ BED_TYPE_AMBIENT: Final = "ambient"
 BED_TYPE_VINDO: Final = "vindo"
 BED_TYPE_PROGRESSIVE_SLEEP: Final = "progressive_sleep"
 BED_TYPE_DREAMOTION_SMART: Final = "dreamotion_smart"
+BED_TYPE_NEOMOTION: Final = "neomotion"
 BED_TYPE_DUROFLEX_WAVE: Final = "duroflex_wave"
 BED_TYPE_ALYA: Final = "alya"
 ALYA_LAYOUTS: Final = {
@@ -754,6 +755,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_EMONS,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
+        BED_TYPE_NEOMOTION,
         BED_TYPE_MINAMOTO,
         BED_TYPE_BANVILLE,
         BED_TYPE_HARLEQUIN,
@@ -1162,6 +1164,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_VINDO,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_PROGRESSIVE_SLEEP,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_RICHMAT,
     BED_TYPE_SOLACE,
@@ -3541,6 +3544,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # Source: com.linak.linakbed.ble.memory ANALYSIS.md
     BED_TYPE_LINAK: (10, 100),
     BED_TYPE_VINDO: (4, 300),
+    BED_TYPE_NEOMOTION: (1, 100),
     BED_TYPE_DUROFLEX_WAVE: (1, 100),
     BED_TYPE_PROGRESSIVE_SLEEP: (4, 200),
     BED_TYPE_DREAMOTION_SMART: (4, 300),  # Bounded HA press; app refreshes every 300 ms.

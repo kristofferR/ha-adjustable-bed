@@ -112,6 +112,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
@@ -405,6 +406,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_NORDIC_ERGO: SideProfile("Nordic-Ergo", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "progressive_sleep": SideProfile(
         "Progressive Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
+    ),
+    BED_TYPE_NEOMOTION: SideProfile(
+        "NeomotionF", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
     ),
     BED_TYPE_DUROFLEX_WAVE: SideProfile(
         "Duroflex Wave", frozenset({CONF_MOTOR_COUNT}), variant_owned=True

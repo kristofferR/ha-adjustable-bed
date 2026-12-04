@@ -8366,6 +8366,12 @@
       "active_sleep_firmness_knee": {"name": "Knee firmness"},
       "active_sleep_firmness_heel": {"name": "Heel firmness"},
       "luffabenzpro3_massage_level": {"name": "Massage intensity"},
+      "neomotion_split_left_massage_intensity": {
+        "name": "Left back massage intensity"
+      },
+      "neomotion_split_right_massage_intensity": {
+        "name": "Right back massage intensity"
+      },
       "shus_heat": {
         "name": "Heat level"
       },
@@ -14673,6 +14679,39 @@
     },
     "duroflex_address": {
       "message": "Bluetooth connected to a different address than the Duroflex Wave receiver you selected."
+    },
+    "neomotion_address": {
+      "message": "The Bluetooth connection did not reach the selected NeomotionF address."
+    },
+    "neomotion_transport_ambiguous": {
+      "message": "More than one Bluetooth service matches. Select the receiver service in NeomotionF setup."
+    },
+    "neomotion_gatt": {
+      "message": "The selected device needs one complete NeomotionF Bluetooth service (FF12, FE60, or 8812)."
+    },
+    "neomotion_layout": {
+      "message": "Select the motor layout shown in the NeomotionF app."
+    },
+    "neomotion_layout_report": {
+      "message": "The NeomotionF receiver did not report that it was ready. Close the app, wake the bed, and try again."
+    },
+    "neomotion_hold_duration": {
+      "message": "Hold the preset for up to 60 seconds."
+    },
+    "neomotion_preset": {
+      "message": "The receiver has not reported support for this preset, or the selected memory position is unavailable."
+    },
+    "neomotion_alarm_state": {
+      "message": "Read the current wake alarm before turning it off without specifying a time."
+    },
+    "neomotion_light_state": {
+      "message": "Wait for the bed to report its light settings before changing them."
+    },
+    "neomotion_name": {
+      "message": "Use 1 to 20 letters (A–Z, a–z) or digits for the Bluetooth name."
+    },
+    "neomotion_name_length": {
+      "message": "This Bluetooth receiver accepts names of 1 to 9 or 16 to 20 characters."
     },
     "duroflex_gatt": {
       "message": "The selected Duroflex Wave receiver must expose one complete Lierda service with separate command, data and name characteristics."

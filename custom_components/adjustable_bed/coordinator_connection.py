@@ -98,6 +98,7 @@ from .const import (
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MPE_V2,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
@@ -849,6 +850,8 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("hilding_anders_receiver")
         if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("duroflex_address")
+        if self._bed_type == BED_TYPE_NEOMOTION and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("neomotion_address")
         if self._bed_type == BED_TYPE_AXIS:
             await async_import_modules(self.hass, "beds.keeson.axis")
             from .beds.keeson.axis import require_transport
@@ -1639,6 +1642,7 @@ class CoordinatorConnectionMixin:
                         *IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
                         BED_TYPE_DUROFLEX_WAVE,
+                        BED_TYPE_NEOMOTION,
                         BED_TYPE_ORTHO_TITAN,
                         BED_TYPE_ORTHO_TITAN_10,
                         BED_TYPE_AEROFLEX,
@@ -1790,7 +1794,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
                             BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
-                            BED_TYPE_EMONS,
+                            BED_TYPE_EMONS, BED_TYPE_NEOMOTION,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
                             BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,

@@ -64,6 +64,7 @@ from .const import (
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
@@ -100,6 +101,7 @@ from .const import (
     DOUBLESLEEP_VARIANTS,
     ESHINE_OKIN_PROFILES,
     GLIDEAWAY_MOTION_MODELS,
+    JIECANG_APP_LAYOUTS,
     JOBS_VARIANTS,
     KAIDI_VARIANTS,
     KEESON_VARIANTS,
@@ -149,7 +151,7 @@ from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
-from .profiles.jiecang import DUROFLEX_LAYOUT_CHOICES
+from .profiles.jiecang import DUROFLEX_LAYOUT_CHOICES, NEOMOTION
 from .profiles.junasleep import CHOICES as JUNASLEEP_CHOICES
 from .profiles.kingkoil import CHOICES as KINGKOIL_CHOICES
 from .profiles.konfurt import CHOICES as KONFURT_CHOICES
@@ -295,6 +297,11 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "ai_bed": AI_BED_VARIANTS,
     BED_TYPE_MPE_V2: MPE_MODELS,
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
+    BED_TYPE_NEOMOTION: {
+        key: "Legacy split with divided four-motor settings"
+        if key == "split_after_bilateral" else JIECANG_APP_LAYOUTS[key]
+        for key in NEOMOTION.layouts
+    },
     "ronco_motion": RONCO_MOTION_VARIANTS,
     "luuna": LUUNA_VARIANTS,
     "thrivesleep": THRIVESLEEP_VARIANTS,

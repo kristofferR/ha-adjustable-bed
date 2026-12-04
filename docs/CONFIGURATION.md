@@ -444,6 +444,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | meise.motion app | `meise_motion` | 1 | 200 ms |
 | MOTECK TBA5 | `moteck_tba5` | 10 | 80 ms |
 | N32 Motion Bed app | `n32_motion_bed` | 5 | 200 ms |
+| NeomotionF app | `neomotion` | 1 | 100 ms |
 | OCTO Smart Control | `octo` | 3 | 350 ms |
 | OCTO Smart Control: Octo Remote Star2 | `octo` `star2` | 3 | 50 ms |
 | OKIN Motion Bed app | `okin_motionbed` | 5 | 200 ms |
