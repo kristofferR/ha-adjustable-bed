@@ -197,6 +197,14 @@ class BanvilleController(OkinUartController):
     def supports_memory_programming(self) -> bool:
         return self.driver == "p2"
 
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return self.supports_memory_programming
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset((1, 2)) if self.supports_memory_programming else frozenset()
+
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
         preset = key.removeprefix("preset_")
         if self.driver == "p1" and preset in wire.PRESETS:
@@ -235,6 +243,11 @@ class BanvilleController(OkinUartController):
         await self.write_command(wire.preset(self.driver, preset, save=True))
 
     async def program_memory(self, memory_num: int) -> None:
+        if self.supports_memory_programming:
+            raise invalid("button_confirmation_required")
+        await self.program_memory_confirmed(memory_num)
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
         await self._save(self._memory_key(memory_num))
 
     def _new_notification_receiver(self) -> Callable[[bytes], None]:
@@ -548,7 +561,22 @@ class BanvilleController(OkinUartController):
                 async def save(ctrl: BedController, preset: str = preset) -> None:
                     await require_controller(ctrl, BanvilleController)._save(preset)
 
-                specs.append(save_button(f"banville_save_{preset}", label, save))
+                specs.append(
+                    save_button(f"banville_save_{preset}", label, save, enforce_confirmation=True)
+                )
+            for slot in sorted(self.memory_slots_programmed_by_presets):
+                specs.append(
+                    save_button(
+                        f"program_memory_{slot}",
+                        f"Save to memory {slot}",
+                        lambda ctrl, slot=slot: ctrl.program_memory(slot),
+                        confirmed_press_fn=lambda ctrl, slot=slot: ctrl.program_memory_confirmed(slot),
+                        icon="mdi:content-save",
+                        cancel_movement=False,
+                        requires_confirmation=True,
+                        enforce_confirmation=True,
+                    )
+                )
         if self.supports_massage:
             for action, label in _MASSAGE_LABELS.items():
                 async def cycle(ctrl: BedController, action: wire.MassageAction = action) -> None:

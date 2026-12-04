@@ -104,6 +104,8 @@ class AlarmCapability:
     # Lowest alarm number; `slots` is the highest.
     first_slot: int = 1
     massage: bool = False
+    # Enabling alarm massage requires a fresh receiver capability report.
+    massage_requires_live_check: bool = False
     massage_levels: int = 0
     massage_intensities: int = 0
     # Some controllers gate the massage fields on intensity itself.

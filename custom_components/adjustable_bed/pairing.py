@@ -248,6 +248,7 @@ KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS: Final = (
 )
 PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
+    "taly": "Taly Sleep",
     BED_TYPE_RIZE_AVIADA: "Rize Aviada",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
     BED_TYPE_HARLEQUIN: "Harlequin adjustable mattress",

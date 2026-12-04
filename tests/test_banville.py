@@ -18,6 +18,8 @@ from custom_components.adjustable_bed.beds.banville import (
     BanvilleController,
     build_controller,
 )
+from custom_components.adjustable_bed.button import ControllerActionButton
+from custom_components.adjustable_bed.card import CARD_PRESET_SAVE, memory_card
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles.banville import PROFILES
@@ -141,8 +143,58 @@ async def test_notify_gates_startup_and_combined_tilt_releases(
         else:
             assert controller.standard_button_hold_spec("preset_flat") is None
             await controller.preset_flat()
-            await controller.program_memory(1)
+            with pytest.raises(ServiceValidationError) as error:
+                await controller.program_memory(1)
+            assert error.value.translation_key == "button_confirmation_required"
+            await controller.program_memory_confirmed(1)
             assert frames == [(850, flat), (850, "aa000001050125")]
+
+
+async def test_all_five_p2_saves_require_confirmation_without_changing_frames():
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = BanvilleController(coordinator, PROFILES["p2_5"])
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    runtime = MagicMock(
+        capability_controller=controller,
+        entity_side=None,
+        entity_unique_id=lambda key: f"bed_{key}",
+    )
+
+    async def execute(command, **_kwargs):
+        await command(controller)
+
+    runtime.async_execute_controller_command = AsyncMock(side_effect=execute)
+    saves = {
+        spec.key: spec for spec in controller.controller_button_specs
+        if spec.card == CARD_PRESET_SAVE or spec.card in (memory_card(1, save=True), memory_card(2, save=True))
+    }
+    expected = {
+        "banville_save_zero_g": "aa000001050121",
+        "banville_save_tv": "aa000001050123",
+        "banville_save_anti_snore": "aa000001050124",
+        "program_memory_1": "aa000001050125",
+        "program_memory_2": "aa000001050126",
+    }
+    assert saves.keys() == expected.keys()
+    for key, frame in expected.items():
+        spec = saves[key]
+        button = ControllerActionButton(runtime, spec)
+        assert spec.hold is None
+        assert button.unique_id == f"bed_{key}"
+        with pytest.raises(ServiceValidationError) as error:
+            await button.async_press()
+        assert error.value.translation_key == "button_confirmation_required"
+        runtime.async_execute_controller_command.assert_not_awaited()
+        client.write_gatt_char.assert_not_awaited()
+        await button.async_press_confirmed(True)
+        runtime.async_execute_controller_command.assert_awaited_once()
+        client.write_gatt_char.assert_awaited_once()
+        assert client.write_gatt_char.await_args.args[1].hex() == frame
+        client.write_gatt_char.reset_mock()
+        runtime.async_execute_controller_command.reset_mock()
 
 
 async def test_cancel_keeps_both_stop_frames_on_the_original_link():

@@ -22,7 +22,7 @@ BANVILLE receivers with Bluetooth names starting with `SmartBed` or
 | Motor control | Head and foot on all layouts. Tilt on three motors, tilt and lumbar on four, left/right and combined head and tilt controls on five. |
 | Position feedback | Unavailable. |
 | Presets | Flat, zero gravity, TV, anti-snore and two memory positions. |
-| Save positions | On `SmartBedD`, save zero gravity, TV, anti-snore or either memory position. |
+| Save positions | On `SmartBedD`, confirm before saving zero gravity, TV, anti-snore or either memory position. |
 | Massage | Three- and four-motor layouts have timer and pattern cycle buttons and a button to increase each zone's level. Home Assistant shows the reported pattern, head and foot levels, selected timer, and whether massage is running. |
 | Under-bed light | Three- and four-motor layouts. `SmartBed` toggles the light. `SmartBedD` also reports whether the light is on. |
 | Wake alarm | One alarm on every layout with memory 1, memory 2 and optional gentle wake. Three- and four-motor layouts also offer massage. |
@@ -204,9 +204,9 @@ for movement, preset and query timing.
 
 Use [Set bed clock](../SERVICES.md#sync_clock) to send Home Assistant's local
 time and [Set alarm](../SERVICES.md#set_alarm) to set or disable the receiver's
-alarm. Use `wake_action` `memory_1` or `memory_2` with
-`confirm_custom_position: true`. The three- and four-motor layouts also
-support `massage`. Set
+alarm. [Save preset](../SERVICES.md#save_preset) requires `confirmed: true`.
+Use `wake_action` `memory_1` or `memory_2` with `confirm_custom_position: true`.
+The three- and four-motor layouts also support `massage`. Set
 `gentle_wake: true` to use the app's gentle mode. The receiver uses its
 app-default schedule. Individual weekdays and repeat behavior are unavailable
 as Home Assistant options.

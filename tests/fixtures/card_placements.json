@@ -332,6 +332,12 @@
  "binary_sensor:symphony_privacy": {
   "card_section": "hidden"
  },
+ "binary_sensor:taly_alarm_enabled": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:taly_child_lock": {
+  "card_section": "hidden"
+ },
  "button:active_sleep_height_ack": {
   "card_section": "utility"
  },
@@ -732,6 +738,9 @@
  "button:avek_release": {
   "card_section": "hidden"
  },
+ "button:axisdrive_query": {
+  "card_section": "utility"
+ },
  "button:back_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -966,6 +975,16 @@
  "button:catalog_save": {
   "card_section": "presets",
   "card_role": "save"
+ },
+ "button:chair_position_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "chair_position"
+ },
+ "button:chair_position_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "chair_position"
  },
  "button:cheerssleep_all_down": {
   "card_section": "motors",
@@ -4321,6 +4340,10 @@
   "card_section": "motors",
   "card_motor": "both_tilts"
  },
+ "cover:chair_position": {
+  "card_section": "motors",
+  "card_motor": "chair_position"
+ },
  "cover:cheerssleep_all": {
   "card_section": "motors",
   "card_motor": "cheerssleep_all"
@@ -7379,6 +7402,45 @@
  "sensor:symphony_protocol": {
   "card_section": "hidden"
  },
+ "sensor:taly_pressure_1": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_10": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_11": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_12": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_2": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_3": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_4": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_5": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_6": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_7": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_8": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_pressure_9": {
+  "card_section": "hidden"
+ },
+ "sensor:taly_water_temperature": {
+  "card_section": "hidden"
+ },
  "sensor:thrivesleep": {
   "card_section": "hidden"
  },
@@ -7808,6 +7870,9 @@
  },
  "switch:synchronization": {
   "card_section": "utility"
+ },
+ "switch:taly_temperature_power": {
+  "card_section": "climate"
  },
  "switch:thrivesleep_anti_snore": {
   "card_section": "utility"
