@@ -407,6 +407,26 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         )
         plan.append(Command(name, _method(name), feedback_power or _flag(controller, ACTION_FLAGS.get(name))))
 
+    if controller._coordinator.bed_type == "taly":
+        from custom_components.adjustable_bed.beds.taly.airbag import AirbagAction
+        from custom_components.adjustable_bed.beds.taly.temperature import TemperatureAction
+
+        variant = controller.profile.key
+        if variant == "sealy-trial":
+            plan.append(Command("taly:target_pressure", AirbagAction(
+                "target_pressure", chamber=11, pressure=50,
+            ).execute, True))
+        if variant in ("mono-v2", "stereo-v2"):
+            plan.append(Command("taly:save_schedule", TemperatureAction(
+                "save_schedule", hour=21, minute=45,
+            ).execute, True))
+            plan.append(Command("taly:super_cool", TemperatureAction("super_cool").execute, True))
+        if variant == "mono-v1":
+            plan.append(Command("taly:cool", TemperatureAction("run", gear=10).execute, True))
+        if variant in ("mono-v1", "mono-v2", "stereo-v2", "hub-a3"):
+            side = "right" if variant == "hub-a3" else ""
+            plan.append(Command("taly:refresh", TemperatureAction("refresh", side=side).execute, True))
+
     # Added coverage: further memory slots, other actions and controller specs.
     for slot in range(2, slots + 1):
         plan.append(
@@ -1814,10 +1834,83 @@ def _harlequin_scenario(sid: str, variant: str, name: str, payload: str) -> Scen
     )
 
 
+def taly_scenarios() -> list[Scenario]:
+    """Each distinct Taly control catalog over the same stored GATT table."""
+    layouts = (
+        ("taly", "bedstead", "TL-B-A1234567", "01002b14af"),
+        ("taly:airbag-a3", "airbag-a3", "TL-A-3-A1312345", "ff14021100"),
+        ("taly:airbag-a6", "airbag-a6", "TL-A-6-A1612345", "ff14021100"),
+        ("taly:airbag-a12", "airbag-a12", "TL-A-12-A0112345", "ff14021100"),
+        ("taly:sealy-trial", "sealy-trial", "TL-A-A0123456", "ff14021100"),
+        ("taly:mono-v1", "mono-v1", "TL-W-B0112345", "fe14000b00"),
+        ("taly:mono-v2", "mono-v2", "C1-1-B0112345", "fe14000b00"),
+        ("taly:stereo-v2", "stereo-v2", "C1-2-B0212345", "fe14000b00"),
+        ("taly:hub-a3", "hub-a3", "TL-Q-3-F1312345", "fd14020600"),
+    )
+    scenarios = []
+    for id_, variant, name, auth in layouts:
+        scope = name[-8:].lower()
+        wire_scope = "ffffffff" if auth.startswith("fe") else scope
+        # Synthetic callbacks shaped like the app's normal replies.
+        replies = {f"write:{wire_scope}{auth[:8]}": scope + auth + "000000000000aa00000000"}
+        if variant == "bedstead":
+            replies.update({
+                "write:a123456701002a": "a123456701002a1415010100010c000000000000",
+                "write:a123456701001c1403000a03": "a123456701001c1403000a030000000000000000",
+                "write:ffffffff010002": "a1234567010004130f0715000001000000000000",
+            })
+        if variant.startswith("mono") or variant.startswith("stereo"):
+            replies.update({
+                "write:fffffffffe140012": scope + "fe14001300000100000000000000000000",
+                "write:fffffffffe140011": scope + "fe1400110002110a002800010100000000",
+                "write:fffffffffe100000": scope + "fe14000000320a152d01251705000000",
+                "write:fffffffffe100005": scope + "fe10000500000a0000000000",
+                "write:fffffffffe100006": scope + "fe1000060000000000000000",
+                "write:fffffffffe10000a": scope + "fe10000a00020a011c010000",
+                "write:fffffffffe100010": scope + "fe1000100000990200000000",
+            })
+        if variant == "hub-a3":
+            replies.update({
+                "write:ffffffff0100261401": "ffffffff01002714110400000000000000000000",
+                "write:ffffffff010026140200": "ffffffff010027141200010304674523a1080000",
+                "write:ffffffff010026140201": "ffffffff010027141201110304684523a1080000",
+                "write:ffffffff010026140202": "ffffffff010027141202020304694523a1080000",
+                "write:ffffffff010026140203": "ffffffff010027141203130304704523a1080000",
+                "write:a123456701002a": "a123456701002a1415010100010c000000000000",
+                "write:a123456801002a": "a123456801002a1415010100010c000000000000",
+                "write:fffffffffe140011": "a1234570fe1400110002010a001c00010100000000",
+                "write:fffffffffe100000": "a1234570fe14000000120a152d01251705000000",
+                "write:fffffffffe100005": "a1234570fe10000500000a0000000000",
+            })
+        if variant in ("bedstead", "hub-a3"):
+            # The app's preset write decoder uses the same argument and opcode
+            # as the request and interprets the restore code as unsaved.
+            for target_scope in (("a1234567",) if variant == "bedstead" else ("a1234567", "a1234568")):
+                replies.update({
+                    f"write:{target_scope}01001c1402": target_scope + "01001c14020003010000000000000000",
+                    f"write:{target_scope}01001c1403000301": target_scope + "01001c14030003010000000000000000",
+                    f"write:{target_scope}01001c1401": target_scope + "01001c14010000000000000000000000",
+                })
+                for opcode, record, restore in (
+                    (0x05, 0x50, 0x5F), (0x09, 0x90, 0x9F), (0x0A, 0xA0, 0xAF),
+                    (0x0B, 0xB0, 0xBF), (0x0F, 0xF0, 0xFF),
+                ):
+                    for argument in (record, restore):
+                        prefix = f"{target_scope}050000{argument:02x}{opcode:02x}"
+                        replies[f"write:{prefix}"] = prefix + "0000"
+        scenarios.append(Scenario(
+            id=id_, bed_type="taly", protocol_variant=variant,
+            entry_data={"ble_device_name": name}, layout_id="taly", replies=replies,
+        ))
+    return scenarios
+
+
 def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_TALY:
+        return taly_scenarios()[0]
     if bed_type in const.BEYOND_SLEEP_BED_TYPES:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -1891,6 +1984,8 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type, protocol_variant="p1", layout_id="harlequin",
             entry_data={const.CONF_PRODUCT_TYPE: "confort", const.CONF_HAS_MASSAGE: True},
         )
+    if bed_type == const.BED_TYPE_DEWERT_SMART_REMOTE:
+        return dewert_smart_remote_scenario(bed_type, "p1a")
     if bed_type == const.BED_TYPE_HILDING_ANDERS:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3047,6 +3142,17 @@ def route_scenarios() -> list[Scenario]:
     # Classic Richmat apps: each app's own catalog, a desk, memory-arm and Hold
     # layouts, and the bare-byte Nordic UART route.
     if const.BED_TYPE_RICHMAT_CLASSIC_APPS in const.SUPPORTED_BED_TYPES:
+        for layout, route in (("B6RM", "w1"), ("B6RM", "w2"), ("6BRM", "n1"),
+                              ("A3RM", "n1"), ("WLRM", "w4"), ("YGRM", "w1")):
+            scenarios.append(Scenario(
+                id=f"richmat_classic_apps:axisdrive:{layout}:{route}",
+                bed_type=const.BED_TYPE_RICHMAT_CLASSIC_APPS,
+                protocol_variant="axisdrive",
+                entry_data={const.CONF_PRODUCT_TYPE: layout},
+                factory_kwargs={"advertisement_local_name": layout},
+                layout_id=f"tss_remote:{route}",
+                replies={"write:6e0a000179": "6e0e00037f"},
+            ))
         for app, layout, layout_id in CLASSIC_ROUTES:
             scenarios.append(
                 Scenario(
@@ -3479,6 +3585,19 @@ def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
     )
 
 
+def dewert_smart_remote_scenario(sid: str, route: str) -> Scenario:
+    from custom_components.adjustable_bed.const import (
+        BED_TYPE_DEWERT_SMART_REMOTE,
+        CONF_DEWERT_SMART_REMOTE_RECEIVER,
+    )
+
+    return Scenario(
+        id=sid, bed_type=BED_TYPE_DEWERT_SMART_REMOTE,
+        protocol_variant="bed 4mot 10 buttons", layout_id=f"dewert_smart_remote:{route}",
+        entry_data={CONF_DEWERT_SMART_REMOTE_RECEIVER: FakeClient.address},
+    )
+
+
 def okin_legacy_remote_scenario(
     bed_type: str, variant: str, route: str, *, sid: str | None = None,
 ) -> Scenario:
@@ -3531,6 +3650,7 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.extend(taly_scenarios()[1:])
     scenarios.extend(
         Scenario(
             f"garvee:{route}", const.BED_TYPE_RICHMAT_APP, GARVEE_VARIANT,
@@ -3551,6 +3671,7 @@ def build_scenarios() -> list[Scenario]:
         for route in ("p1", "p2")
     )
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
+    scenarios.append(dewert_smart_remote_scenario("dewert_smart_remote:p1b", "p1b"))
     scenarios.append(replace(
         default_scenario("dauphin"), id="dauphin:p2", protocol_variant="p2",
         replies={
@@ -4299,6 +4420,12 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if controller._coordinator.bed_type == "moteck_tba5":
             await _connect_moteck_tba5(controller)
             return
+        if controller._coordinator.bed_type == "taly":
+            await controller.async_discover_capabilities()
+            await controller.async_on_connect(SimpleNamespace(
+                hass=controller._coordinator.hass, async_start_notify=controller.start_notify,
+            ))
+            return
         if controller._coordinator.bed_type == "emons":
             from unittest.mock import patch
 
@@ -4425,11 +4552,11 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         )
 
         if controller._coordinator.bed_type in {
-            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders",
+            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote",
             *OKIN_GATEWAY_APP_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
         }:
             session = SimpleNamespace(
-                async_start_notify=controller.start_notify, store_device_info=lambda *_: None,
+                async_start_notify=controller.start_notify, store_device_info=lambda *_, **__: None,
                 is_current=lambda: True, client=controller.client,
                 address=controller._coordinator.address,
             )
