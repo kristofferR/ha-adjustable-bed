@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Final
 
 from ...catalog_json import Node, load
-from ...profiles import dreamlab, tss_remote
+from ...profiles import axisdrive, dreamlab, tss_remote
 from ...profiles.richmat_resource_apps import APPS as RESOURCE_APPS
 
 DATA_DIR: Final = Path(__file__).with_name("data")
@@ -41,6 +41,7 @@ APP_NAMES = {
     "lp2": "L&P Adjustable Base",
     "bedsmart": "BedSmart / X-Series",
     "jerome2": "Jerome's power base",
+    axisdrive.APP: axisdrive.NAME,
     dreamlab.APP: dreamlab.NAME,
     tss_remote.APP: tss_remote.NAME,
     **{app: profile.name for app, profile in RESOURCE_APPS.items()},

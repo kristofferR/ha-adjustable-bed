@@ -1,0 +1,166 @@
+{
+  "frames": [
+    {
+      "id": "back-raise",
+      "expected": "A1 23 45 67 05 00 00 00 03 2D B8"
+    },
+    {
+      "id": "back-lower",
+      "expected": "A1 23 45 67 05 00 00 00 04 6C 7A"
+    },
+    {
+      "id": "stop",
+      "expected": "A1 23 45 67 05 00 00 00 00 6D B9"
+    },
+    {
+      "id": "flat",
+      "expected": "FF FF FF FF 05 00 00 00 08 D6 C6"
+    },
+    {
+      "id": "tv-recall",
+      "expected": "FF FF FF FF 05 00 00 51 05 2A 93"
+    },
+    {
+      "id": "tv-save",
+      "expected": "FF FF FF FF 05 00 00 5F 05 2E F3"
+    },
+    {
+      "id": "memory1-save",
+      "expected": "A1 23 45 67 05 00 00 A0 0A 95 BE"
+    },
+    {
+      "id": "features",
+      "expected": "A1 23 45 67 01 00 2A 14 00 00 00 00 00 00 00 00 00 00 AF 01"
+    },
+    {
+      "id": "light-memory",
+      "expected": "A1 23 45 67 01 00 1C 14 02 00 00 00 00 00 00 00 00 00 A3 01"
+    },
+    {
+      "id": "observer-presence",
+      "expected": "FF FF FF FF 01 00 0C 0B 0F 23 04"
+    },
+    {
+      "id": "pair-inventory",
+      "expected": "FF FF FF FF 01 00 26 14 01 00 00 00 00 00 00 00 00 00 38 04"
+    },
+    {
+      "id": "airbag-a3",
+      "expected": "A1 23 45 67 FF 0B 01 10 00 EB 89"
+    },
+    {
+      "id": "airbag-features",
+      "expected": "A1 23 45 67 FF 14 02 09 00 00 00 00 00 00 00 00 00 00 26 39"
+    },
+    {
+      "id": "sealy-inflate",
+      "expected": "A1 23 45 67 FF 0D 01 01 00 04 10 89 00"
+    },
+    {
+      "id": "sealy-deflate",
+      "expected": "A1 23 45 67 FF 0D 01 01 00 04 01 49 0C"
+    },
+    {
+      "id": "sealy-stop",
+      "expected": "A1 23 45 67 FF 0D 01 01 00 04 00 88 CC"
+    },
+    {
+      "id": "sealy-pressure",
+      "expected": "A1 23 45 67 FF 0F 01 17 00 04 F4 01 00 A5 18"
+    },
+    {
+      "id": "sealy-sequence-read",
+      "expected": "A1 23 45 67 FF 0B 02 01 00 17 D9"
+    },
+    {
+      "id": "sealy-sequence-save",
+      "expected": "A1 23 45 67 FF 48 03 00 00 01 0B 20 00 2D 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 02 E2"
+    },
+    {
+      "id": "sealy-sequence-run",
+      "expected": "A1 23 45 67 FF 0A 01 02 32 67"
+    },
+    {
+      "id": "temp-v2-save-schedule",
+      "expected": "FF FF FF FF FE 14 00 12 00 02 10 0A 02 2D 03 01 02 00 61 CE"
+    },
+    {
+      "id": "temp-v2-save-alarm-time",
+      "expected": "FF FF FF FF FE 14 00 02 00 00 15 2D 00 02 0A 02 00 00 9D 8B"
+    },
+    {
+      "id": "temp-v2-slave-on",
+      "expected": "FF FF FF FF FE 14 00 13 00 00 11 00 00 00 00 00 00 00 EA 9E"
+    },
+    {
+      "id": "temp-v2-super-cold",
+      "expected": "FF FF FF FF FE 10 00 05 00 01 0A 01 00 00 F7 2C"
+    },
+    {
+      "id": "temp-info",
+      "expected": "FF FF FF FF FE 10 00 00 00 00 00 00 00 00 CD F4"
+    },
+    {
+      "id": "autofit-a3-save",
+      "expected": "A1 23 45 67 FF 14 03 05 00 01 0A 00 01 14 00 01 1E 00 00 F7"
+    },
+    {
+      "id": "autofit-a6-save",
+      "expected": "A1 23 45 67 FF 1D 03 05 00 01 0A 00 01 14 00 01 1E 00 01 28 00 01 32 00 01 3C 00 61 33"
+    },
+    {
+      "id": "trimix-pump-count",
+      "expected": "A1 23 45 67 FF 0B 01 20 04 FE 4A"
+    }
+  ],
+  "parser": [
+    {
+      "id": "features",
+      "payload": "A1 23 45 67 01 00 2A 14 15 01 01 00 01 0C 00 00 00 00 00 00"
+    },
+    {
+      "id": "left-slot",
+      "payload": "FF FF FF FF 01 00 27 14 12 02 01 03 04 67 45 23 A1 08 00 00"
+    },
+    {
+      "id": "airbag-pressure",
+      "payload": "A1 23 45 67 FF 0F 02 00 00 FF 0F 33 00 6F 01 00 00"
+    },
+    {
+      "id": "sequence-query-reply",
+      "payload": "A1 23 45 67 FF 47 02 01 00 0B 20 00 2D 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+    },
+    {
+      "id": "sequence-save-reply",
+      "payload": "A1 23 45 67 FF 48 03 00 00 01 0B 20 00 2D 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00"
+    },
+    {
+      "id": "temp-schedule-reply",
+      "payload": "A1 23 45 67 FE 14 00 11 00 02 11 0A 02 2D 03 01 02 FF 00 00 00"
+    },
+    {
+      "id": "temp-schedule-toggle-reply",
+      "payload": "A1 23 45 67 FE 14 00 13 00 00 11 00 00 00 00 00 00 00 00 00"
+    },
+    {
+      "id": "temp-info-reply",
+      "payload": "A1 23 45 67 FE 14 00 00 00 32 0A 15 2D 01 25 17 05 00 00 00"
+    },
+    {
+      "id": "temp-state-reply",
+      "payload": "A1 23 45 67 FE 14 00 01 00 32 0A 15 2D 01 25 17 05 00 00 00"
+    },
+    {
+      "id": "temp-slave-0d-reply",
+      "payload": "A1 23 45 67 FE 10 00 0D 00 00 03 99 00 00 00 00"
+    },
+    {
+      "id": "temp-slave-10-reply",
+      "payload": "A1 23 45 67 FE 10 00 10 00 00 99 02 00 00 00 00"
+    },
+    {
+      "id": "truncated-drop",
+      "payload": "A1 23 45 67"
+    }
+  ]
+}

@@ -35,6 +35,9 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`forget_memory`](#forget_memory) | Forget a favorite | Removes the local favorite and clears an alarm using it; does not erase the bed position. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
+| [`taly_bed_comfort`](beds/taly.md#controls) | Taly Bed comfort | Set light and massage controls or save comfort settings. |
+| [`taly_airbag`](beds/taly.md#controls) | Taly air chambers | Configure massage, autofit and Sealy Trial pressure or sequences. |
+| [`taly_temperature`](beds/taly.md#controls) | Taly temperature | Run or schedule heating or cooling. |
 | [`sync_clock`](#sync_clock) | Set bed clock | Sets the clock of each selected bed to Home Assistant's local time. Every bed is checked before any clock changes. |
 | [`ar_connect_move_sections`](#ar-connect) | Move bed sections | Holds selected available sections of one AR Connect bed for a bounded duration. |
 | [`ar_connect_mood`](#ar-connect) | Set mood colors | Sets five headboard colors, repeat and time per color. |
