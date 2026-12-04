@@ -94,6 +94,8 @@ RECALL_ACTIONS: Final = frozenset(
 )
 """Positions the base moves to on its own after one frame."""
 PRESET_SETTLE_S = 45.0
+LIGHT_FLUSH_TRIES = 3
+"""Sends of held light frames before giving up, when newer commands keep cancelling them."""
 """Light frames wait this long after a recall: any frame stops a preset still moving."""
 """Minimum spacing between light frames; the bed ignores a second one sent 100 ms after the first."""
 """A command right after connecting waits this long for the light capability reply."""
@@ -374,7 +376,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         )
 
     async def _send_light(
-        self, packet: bytes, *updates: StateUpdate, slot: str = "state"
+        self, packet: bytes, *updates: StateUpdate, slot: str = "state", held: bool = False
     ) -> None:
         """Send a light frame, spaced out: the bed drops one that follows another too closely.
 
@@ -385,13 +387,13 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         loop = asyncio.get_running_loop()
         if loop.time() < self._preset_until:
             self._pending_light[slot] = (packet, updates)
-            if slot == "state":
-                self._last_light_packet = packet
             note_frame_skipped()
             self._watch_recall()
             return
-        # A newer frame of this kind replaces one still held.
-        self._pending_light.pop(slot, None)
+        entry = (packet, updates)
+        if not held:
+            # A newer frame of this kind replaces one still held.
+            self._pending_light.pop(slot, None)
         wait = self._light_frame_at + LIGHT_FRAME_GAP_S - loop.time()
         if self._light_frame_sent and wait > 0:
             await asyncio.sleep(wait)
@@ -404,6 +406,8 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 self._light_frame_sent = True
                 if slot == "state":
                     self._last_light_packet = packet
+                if held and self._pending_light.get(slot) == entry:
+                    del self._pending_light[slot]
 
         with self.sent_state(*updates), delivered(record):
             await self._send(packet)
@@ -419,21 +423,26 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         # this controller, and with it the hold and any held frames.
         with self._coordinator.hold_command_connection():
             loop = asyncio.get_running_loop()
+            tries = 0
             while True:
                 while (wait := self._preset_until - loop.time()) > 0:
                     with contextlib.suppress(TimeoutError):
                         await asyncio.wait_for(self._hold_ended.wait(), wait)
-                if not self._pending_light:
+                    tries = 0
+                if not self._pending_light or tries == LIGHT_FLUSH_TRIES:
                     return
+                tries += 1
                 await self._coordinator.async_execute_controller_command(
                     lambda _: self._send_pending_light(), cancel_running=False
                 )
-                # A newer recall may hold them again: keep watching until sent.
+                # A newer recall may hold them again, or a newer command may
+                # cancel the send: keep watching until they reach the bed.
 
     async def _send_pending_light(self) -> None:
-        pending, self._pending_light = self._pending_light, {}
-        for slot, (packet, updates) in pending.items():
-            await self._send_light(packet, *updates, slot=slot)
+        # Each stays held until it reaches the bed, so a cancelled send keeps it.
+        for slot, (packet, updates) in list(self._pending_light.items()):
+            if self._pending_light.get(slot) == (packet, updates):
+                await self._send_light(packet, *updates, slot=slot, held=True)
 
     def _start_preset_hold(self) -> None:
         self._preset_until = asyncio.get_running_loop().time() + PRESET_SETTLE_S

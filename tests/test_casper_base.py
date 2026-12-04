@@ -930,3 +930,52 @@ async def test_bed_light_button_waits_for_a_recall():
     c.client.write_gatt_char.reset_mock()
     await ctrl.async_perform_casper_base_action("BedLight")
     assert frames(c) == []
+
+
+def _light_context(c):
+    from custom_components.adjustable_bed.command_scheduler import CommandContext, CommandKind
+
+    return CommandContext(
+        object(), c.cancel_command, 0, "light", CommandKind.COMMAND, None, frozenset({"light"})
+    )
+
+
+async def test_a_cancelled_send_keeps_the_held_light():
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from custom_components.adjustable_bed.command_scheduler import _CURRENT_COMMAND_CONTEXT
+
+    ctrl, c, _ = _held_light_controller()
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.async_perform_casper_base_action("LoungePosition")
+    await ctrl.set_light_color((255, 0, 0))  # held
+    ctrl._end_preset_hold()
+    c.client.write_gatt_char.reset_mock()
+    token = _CURRENT_COMMAND_CONTEXT.set(_light_context(c))
+    try:
+        c.cancel_command.set()  # a newer command cancels the send
+        await ctrl._send_pending_light()
+        assert frames(c) == [] and ctrl._pending_light
+        c.cancel_command.clear()
+        await ctrl._send_pending_light()
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    assert frames(c) == [codec.rgb(255, 0, 0).hex()] and not ctrl._pending_light
+
+
+async def test_a_repeated_held_off_is_still_marked_not_sent():
+    from custom_components.adjustable_bed.command_scheduler import _CURRENT_COMMAND_CONTEXT
+
+    ctrl, c, _ = _held_light_controller()
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.set_light_color((255, 0, 0))
+    await ctrl.async_perform_casper_base_action("LoungePosition")
+    context = _light_context(c)
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        await ctrl.lights_off()
+        await ctrl.lights_off()
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    assert context.frames_skipped == 2
