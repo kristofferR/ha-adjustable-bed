@@ -945,6 +945,16 @@ def _argument_commands(controller: Any) -> list[Command]:
         "legs",
         True,
     )
+    if c._coordinator.bed_type == "dunlopillo_offline":
+        add(
+            "supports_simultaneous_movement",
+            "move_simultaneously",
+            "move_back_legs_down",
+            "back",
+            False,
+            "legs",
+            False,
+        )
     for control in (
         _value(c, "held_control_options", ()) if _flag(c, "supports_held_control") else ()
     ):
@@ -2465,6 +2475,15 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "mline":
         data[const.CONF_PRODUCT_TYPE] = "two"
         variant = "sleep"
+    if bed_type == const.BED_TYPE_MEISE_MOTION:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="mline",
+            entry_data={
+                const.CONF_PRODUCT_TYPE: "four", const.CONF_HAS_LIGHT: True,
+                const.CONF_HAS_MASSAGE: True,
+            },
+            factory_kwargs={"device_name": "SLEEP"},
+        )
     if bed_type == const.BED_TYPE_MLILY:
         variant = "6brm"
     if bed_type in (const.BED_TYPE_KOMFYD, const.BED_TYPE_COMFYDS):
@@ -2793,6 +2812,11 @@ def route_scenarios() -> list[Scenario]:
     for route in ("ffe", "overwrite"):
         scenarios.append(Scenario(id=f"mline:{route}", bed_type="mline", protocol_variant="sleep",
             entry_data={const.CONF_PRODUCT_TYPE: "two"}, layout_id=f"mline:{route}"))
+    scenarios.append(Scenario(
+        id="meise_motion:okin:six", bed_type=const.BED_TYPE_MEISE_MOTION,
+        entry_data={const.CONF_PRODUCT_TYPE: "six"}, layout_id="mline:ffe",
+        factory_kwargs={"device_name": "OKIN"},
+    ))
     # Jalon's physical layouts share one transport and fixed model byte zero.
     # The four-motor layout is already the default scenario.
     for layout in ("20", "30", "31"):
@@ -3253,6 +3277,7 @@ PROPERTY_ROUTES: tuple[str, ...] = (
     "comfort_enhancements",
     "coolbase",
     "customatic_clarity",
+    "dunlopillo_offline",
     "eshine",
     "furnimove",
     "glideaway_motion",
@@ -4511,7 +4536,12 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                     ))
                 await controller.async_on_connect(session)
             return
-        if controller._coordinator.bed_type in {"sven", "symphony", "linx", "lp_comfort", "agingplace", "ergo_wellness", "sleep_assistant", "ergoguest", "sinca_comfort", "leva", "sleep_assist_pro", "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient", "ergobq", "ronco_motion", "aminach_control"}:
+        if controller._coordinator.bed_type in {
+            "sven", "symphony", "linx", "lp_comfort", "agingplace", "ergo_wellness", "sleep_assistant",
+            "ergoguest", "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
+            "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient",
+            "ergobq", "ronco_motion", "aminach_control",
+        }:
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=lambda: controller.start_notify(lambda *_: None),
