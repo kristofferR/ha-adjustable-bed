@@ -394,7 +394,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         await self._require_light_page()
         seconds = 0 if timer_option == LIGHT_ALWAYS_ON else int(timer_option.split()[0]) * 60
         with self.sent_state(LIGHT_TIMER_OPTION(timer_option)):
-            await self._send(codec.light_timer(*light_duration(seconds)))
+            await self._send_light(codec.light_timer(*light_duration(seconds)))
         self._light_timer_seconds = seconds
 
     @property
@@ -496,10 +496,13 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 self._publish()
             await self._send(codec.function(opcode, single=self._single))
             return
-        if action in ("BedLight", "BedLightClose"):
+        if action in ("BedLight", "BedLightClose") and self._has_light_page:
             # The bed light button switches the light outside the light history,
             # so the next off must not be dropped as a repeat.
             self._last_light_packet = b""
+            with self.sent_state(UNDER_BED_LIGHTS_ON(action == "BedLight")):
+                await self._opcode(opcode)
+            return
         moving = action.endswith(("Up", "Down")) and not action.startswith("Music")
         release = moving or action in (
             "MassageHeadInstensityStrengthen",
@@ -782,12 +785,19 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         else:
             raise ValueError("Unknown Casper Base operation")
         for packet in packets:
-            if op in ("light_rgb", "light_off"):
-                # Shared with the light entity, so its repeat check sees these too.
-                on = op == "light_rgb"
-                shown = (UNDER_BED_LIGHTS_ON(on), *((UNDER_BED_LIGHTS_RGB(r.rgb),) if on else ()))
-                with self.sent_state(*shown):
+            if op == "light_rgb":
+                # Shared with the light entity, so its brightness and repeat
+                # check follow this colour too.
+                self._light_rgb, self._light_level = r.rgb, 100
+                with self.sent_state(
+                    LIGHT_LEVEL(100), UNDER_BED_LIGHTS_ON(True), UNDER_BED_LIGHTS_RGB(r.rgb)
+                ):
                     await self._send_light(packet)
+            elif op == "light_off":
+                with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
+                    await self._send_light(packet)
+            elif op == "light_seconds":
+                await self._send_light(packet)
             else:
                 await self._send(packet)
 
