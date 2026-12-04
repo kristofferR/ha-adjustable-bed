@@ -107,6 +107,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
+    BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRA_SONIC,
@@ -152,6 +153,7 @@ from .errors import (
 )
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
+from .profiles import svenson
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
@@ -839,6 +841,8 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("hilding_anders_receiver")
         if self._bed_type == BED_TYPE_DUROFLEX_WAVE and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("duroflex_address")
+        if self._bed_type == BED_TYPE_SMART_ZONE_BED and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("smart_zone_bed_receiver")
         if self._bed_type == BED_TYPE_TSI_RFP and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("tsi_rfp_receiver")
         if self._bed_type == BED_TYPE_AEROFLEX_BED and client.address.casefold() != self.address.casefold():
@@ -862,14 +866,19 @@ class CoordinatorConnectionMixin:
                 source=self._preferred_adapter if self._preferred_adapter != ADAPTER_AUTO else None,
             )
         source = client_source(client)
+        is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
+        if is_svenson and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("svenson_receiver")
         check_cache_features = (
-            axisdrive
+            is_svenson
+            or axisdrive
             or self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_AEROFLEX_BED, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
-                BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
+                BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMART_ZONE_BED,
+                BED_TYPE_TSI_RFP,
             )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -1529,9 +1538,10 @@ class CoordinatorConnectionMixin:
                     # Atlas, Comfort Bed and Harlequin validate roles on the live table.
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
                     dr_oz = self._is_dr_oz_profile()
+                    is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
                     axisdrive = is_axisdrive(self.entry.data)
                     app_checks_gatt = (
-                        dr_oz or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                        dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
                         "topcare",
@@ -1567,6 +1577,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_DUROFLEX_WAVE,
                         BED_TYPE_ORTHO_TITAN,
                         BED_TYPE_ORTHO_TITAN_10,
+                        BED_TYPE_SMART_ZONE_BED,
                         BED_TYPE_TSI_RFP,
                     )
                     onboarding_deadline = (
@@ -1711,7 +1722,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
-                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_TSI_RFP,
+                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,

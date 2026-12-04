@@ -116,10 +116,13 @@ export function heldReleaseButton(hass: HomeAssistant | undefined, entityId: str
   const attributes = hass?.states[entityId]?.attributes;
   const key = attributes?.hold_release_button_key;
   if (!owner?.device_id || typeof key !== "string") return undefined;
-  return Object.values(hass?.entities ?? {}).find((entry) =>
-    entry.device_id === owner.device_id && entry.entity_id.startsWith("button.") &&
-    entry.translation_key === key,
-  )?.entity_id;
+  return Object.values(hass?.entities ?? {}).find((entry) => {
+    const release = hass?.states[entry.entity_id];
+    const side = release?.attributes.bed_side;
+    return entry.device_id === owner.device_id && entry.entity_id.startsWith("button.") &&
+      entry.translation_key === key && release !== undefined && release.state !== "unavailable" &&
+      (!side || !attributes?.bed_side || side === attributes.bed_side);
+  })?.entity_id;
 }
 
 export function heldButtonMotor(
@@ -140,8 +143,8 @@ export function heldButtonMotor(
     !Number.isFinite(releaseDelayMs) || releaseDelayMs < 0
   ) return undefined;
   const releaseButton = heldReleaseButton(hass, entityId);
-  if (typeof attributes?.hold_release_button_key === "string" && !releaseButton) return undefined;
   const holdLease = holdLeaseRoute(hass, entityId, deviceId);
+  if (typeof attributes?.hold_release_button_key === "string" && !releaseButton && !holdLease) return undefined;
   return {
     ...(releaseButton ? { releaseButton } : {}),
     ...(holdLease ? { holdLease } : {}),
