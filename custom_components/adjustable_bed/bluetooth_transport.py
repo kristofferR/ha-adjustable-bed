@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, TypeGuard
 
+from bleak.backends.device import BLEDevice
 from bluetooth_data_tools import parse_advertisement_data
 from homeassistant.components import bluetooth
 from homeassistant.core import HomeAssistant, callback
@@ -38,7 +39,6 @@ from .errors import BedNotConnectedError
 
 if TYPE_CHECKING:
     from bleak import BleakClient
-    from bleak.backends.device import BLEDevice
     from bleak_esphome.backend.client import ESPHomeClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -448,6 +448,22 @@ def async_path_for_source(
 
 
 @callback
+def _async_ble_device_on_source(
+    hass: HomeAssistant, address: str, source: str,
+) -> BLEDevice | None:
+    for connectable in (True, False):
+        try:
+            for scanner_device in bluetooth.async_scanner_devices_by_address(
+                hass, address, connectable=connectable,
+            ):
+                if getattr(getattr(scanner_device, "scanner", None), "source", None) == source:
+                    return getattr(scanner_device, "ble_device", None)
+        except Exception:
+            _LOGGER.debug("Scanner-specific lookup failed for %s", address, exc_info=True)
+    return None
+
+
+@callback
 def async_resolve_ble_device(
     hass: HomeAssistant,
     address: str,
@@ -461,20 +477,9 @@ def async_resolve_ble_device(
     """
     normalized = address.upper()
     if source and source != ADAPTER_AUTO:
-        for connectable in (True, False):
-            try:
-                for scanner_device in bluetooth.async_scanner_devices_by_address(
-                    hass, normalized, connectable=connectable
-                ):
-                    scanner_source = getattr(
-                        getattr(scanner_device, "scanner", None), "source", None
-                    )
-                    if scanner_source == source:
-                        return getattr(scanner_device, "ble_device", None)
-            except Exception:
-                _LOGGER.debug(
-                    "Scanner-specific lookup failed for %s", address, exc_info=True
-                )
+        device = _async_ble_device_on_source(hass, normalized, source)
+        if device is not None:
+            return device
     for connectable in (True, False):
         try:
             device = bluetooth.async_ble_device_from_address(
@@ -505,6 +510,23 @@ def client_source(client: Any) -> str | None:
         source = details.get("source")
         if isinstance(source, str) and source:
             return source
+    return None
+
+
+@callback
+def async_connected_ble_device(hass: HomeAssistant, client: BleakClient) -> BLEDevice | None:
+    """Read the device selected by the connected backend or its exact scanner."""
+    backend = getattr(client, "_backend", None)
+    for device in (
+        getattr(client, "_connected_device", None),
+        getattr(backend, "_ble_device", None),
+        getattr(backend, "_device", None),
+    ):
+        if isinstance(device, BLEDevice):
+            return device
+    source = client_source(client)
+    if source is not None:
+        return _async_ble_device_on_source(hass, client.address.upper(), source)
     return None
 
 
@@ -604,6 +626,15 @@ async def async_prepare_fresh_proxy_gatt(
     ):
         raise BedNotConnectedError("fresh_gatt_proxy_cache")
     return source
+
+
+@callback
+def require_fresh_proxy_device(hass: HomeAssistant, address: str, source: str) -> BLEDevice:
+    """Resolve the selected receiver through the proxy whose cache was cleared."""
+    device = _async_ble_device_on_source(hass, address.upper(), source)
+    if device is None or device.address.casefold() != address.casefold():
+        raise BedNotConnectedError("fresh_gatt_proxy_cache")
+    return device
 
 
 def require_fresh_proxy_reconnect(
