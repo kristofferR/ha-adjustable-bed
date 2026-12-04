@@ -63,6 +63,7 @@ from .const import (
     BED_TYPE_BF,
     BED_TYPE_CALMA,
     BED_TYPE_CASPER_BASE,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -192,6 +193,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOMOS,
@@ -374,6 +376,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
+from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles import (
     dauphin,
     dewert_smart_remote,
@@ -382,6 +385,7 @@ from .profiles import (
     okin_gateway_apps,
     sealy_smart_life,
     secret_motionbed,
+    svenson,
 )
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
@@ -480,6 +484,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "gmmotor_sleep_mm": GENERIC_FIELDS,
     "gmmotor_sleep_sxb": GENERIC_FIELDS,
     BED_TYPE_BF: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_CHEERS_SMART_BED: _APP_DEFINED,
     BED_TYPE_CHERISH: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     **dict.fromkeys(KEESON_LAYOUT_APP_BED_TYPES, _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT}),
     # OCTO motor layout comes from its advertised capability record, with an
@@ -3449,6 +3454,12 @@ def _comfortbase_a118_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return selection_errors(data, data.get(CONF_ADDRESS, ""))
 
 
+def _smart_zone_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.smart_zone_bed import MODELS
+
+    return {name: model.name for name, model in MODELS.items()}
+
+
 def _tsi_rfp_errors(data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.tsi_rfp import receiver_confirmed
 
@@ -4111,6 +4122,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         title=_classic_title,
         seed=_classic_seed,
     ),
+    f"{BED_TYPE_RICHMAT_CLASSIC_APPS}:{svenson.APP}": SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: svenson.DEFAULT_TICK_MS,
+        },
+        questions=(Question(CONF_PRODUCT_TYPE, {key: key for key in svenson.LAYOUTS}, searchable=True),),
+        validate=lambda data: (
+            {} if data.get(CONF_PRODUCT_TYPE) in svenson.LAYOUTS
+            else {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
+        ),
+        title=_classic_title,
+    ),
     # The Jensen / Svane family step picks the app and bed, and the form before
     # it was drawn for Svane, which sets these itself. The JMC400 box asks for
     # its PIN (empty uses the default PIN) and the generic settings its old row
@@ -4465,6 +4490,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=_comfortbase_a118_settings,
         imports=("profiles.comfortbase_a118",),
     ),
+    BED_TYPE_SMART_ZONE_BED: _asking(
+        BED_TYPE_SMART_ZONE_BED,
+        questions=(Question(CONF_PRODUCT_TYPE, _smart_zone_models),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        imports=("profiles.smart_zone_bed",),
+    ),
     BED_TYPE_MOTECK_TBA5: _asking(
         BED_TYPE_MOTECK_TBA5,
         questions=(
@@ -4675,6 +4706,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, GALAXY_PROFILES, searchable=True),),
         validate=_galaxy_errors,
         seed=_galaxy_seed,
+    ),
+    BED_TYPE_CHEERS_SMART_BED: _asking(
+        BED_TYPE_CHEERS_SMART_BED,
+        owns={
+            **_BASE[BED_TYPE_CHEERS_SMART_BED].owns,
+            CONF_MOTOR_COUNT: 1,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+        },
+        questions=(Question(CONF_PRODUCT_TYPE, cheers_smart_bed_app.MOVING_PARTS, REQUIRED),),
+        title=lambda _data: cheers_smart_bed_app.APP_NAME,
     ),
     BED_TYPE_ALYA: _asking(
         BED_TYPE_ALYA,
