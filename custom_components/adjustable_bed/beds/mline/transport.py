@@ -83,6 +83,9 @@ class MLineTransportController(BedController):
             raise self._link_error("roles")
         self._link = Link(client, write, notify, firmware, protocol)
 
+    def _validate_write_link(self, link: Link) -> None:
+        self._live(link)
+
     async def _write(
         self,
         link: Link,
@@ -93,7 +96,7 @@ class MLineTransportController(BedController):
         track: bool = True,
     ) -> None:
         async with self._ble_lock:
-            self._live(link)
+            self._validate_write_link(link)
             if (
                 cancel.is_set()
                 or deadline is not None

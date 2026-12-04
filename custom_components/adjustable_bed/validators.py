@@ -35,6 +35,7 @@ from .const import (
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORTBASE,
     BED_TYPE_DAUPHIN,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUROFLEX_WAVE,
@@ -134,6 +135,7 @@ from .profiles.casper import CASPER_BASE_VARIANTS
 from .profiles.comfort_enhancement3 import CHOICES as APEX_CHOICES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
 from .profiles.dauphin import ROUTES as DAUPHIN_ROUTES
+from .profiles.dewert_smart_remote import LAYOUT_CHOICES as DEWERT_SMART_REMOTE_CHOICES
 from .profiles.dunlopillo import CHOICES as DUNLOPILLO_CHOICES
 from .profiles.dynasty_base_a import CHOICES as DYNASTY_BASE_A_CHOICES
 from .profiles.emons import MODELS as EMONS_MODELS
@@ -185,6 +187,7 @@ from .profiles.somos import CHOICES as SOMOS_CHOICES
 from .profiles.super_colchones import VARIANTS as SUPER_COLCHONES_VARIANTS
 from .profiles.sven import CHOICES as SVEN_CHOICES
 from .profiles.symphony import SELECTORS as SYMPHONY_SELECTORS
+from .profiles.taly import PROFILES as TALY_PROFILES
 from .profiles.thrivesleep import VARIANTS as THRIVESLEEP_VARIANTS
 
 _LOGGER = logging.getLogger(__name__)
@@ -226,8 +229,10 @@ MLINE_PROTOCOL_LABELS: Final = {
 
 # Single source of truth for bed types with variants
 VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
+    "taly": {key: profile.name for key, profile in TALY_PROFILES.items()},
     BED_TYPE_HASTENS: dict(HASTENS_LAYOUTS),
     BED_TYPE_DAUPHIN: dict(DAUPHIN_ROUTES),
+    BED_TYPE_DEWERT_SMART_REMOTE: dict(DEWERT_SMART_REMOTE_CHOICES),
     **OKIN_GATEWAY_LAYOUT_CHOICES,
     **{
         bed_type: {key: layout.label for key, layout in profile.layouts.items()}

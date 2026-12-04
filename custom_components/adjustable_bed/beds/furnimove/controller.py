@@ -12,12 +12,15 @@ import logging
 import math
 import unicodedata
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 from ...card import CARD_HIDDEN
 from ...codec import keeson as codec
+from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import CONF_FURNIMOVE_REMOTE
 from ...controller_state import StateKey, StateUpdate
+from ...errors import BedNotConnectedError
 from ...execution import ExecutionCapabilities
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from ..base import BedController, require_controller
@@ -32,14 +35,27 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
-from .profiles import FurniMoveAction, get_furnimove_profile
+from .profiles import FurniMoveAction, FurniMoveProfile, get_furnimove_profile
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ...coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class _MotionLink:
+    client: BleakClient
+    writer: BleakGATTCharacteristic
+    generation: int
+    response: bool
+
+
+class _HoldFinished(Exception):
+    """The hold lost its link or reached its deadline before a write."""
 
 WRITE = "62741525-52f9-8864-b1ab-3b3a8d65950b"
 FEEDBACK = "62741625-52f9-8864-b1ab-3b3a8d65950b"
@@ -198,9 +214,15 @@ def _state_key(name: str) -> StateKey[object]:
 class FurniMoveController(BedController):
     """A complete app profile without cloud credentials or transport guesses."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator, *, handset_id: str) -> None:
+    _bind_all_holds = False
+
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, *, handset_id: str | FurniMoveProfile
+    ) -> None:
         super().__init__(coordinator)
-        self.profile = get_furnimove_profile(handset_id)
+        self.profile = (
+            get_furnimove_profile(handset_id) if isinstance(handset_id, str) else handset_id
+        )
         self._write_characteristic: BleakGATTCharacteristic | None = None
         self._feedback_characteristic: BleakGATTCharacteristic | None = None
         self._rf_name: BleakGATTCharacteristic | None = None
@@ -213,6 +235,7 @@ class FurniMoveController(BedController):
             coordinator.furnimove_widget_state
         )
         self._cleanup_kind: str | None = None
+        self._cleanup_link: _MotionLink | None = None
         self._cleanup_dot = True
         self._cleanup_query = False
         self._cleanup_done = False
@@ -579,7 +602,7 @@ class FurniMoveController(BedController):
         started = asyncio.get_running_loop().time()
         row = self.profile.first("DisobeyStandbyTime")
         if row is not None:
-            await self.write_command(self._frame(row, dot=dot), cancel_event=fresh)
+            await self._write_release_frame(self._frame(row, dot=dot), fresh)
         # End refresh even with no release row. Delay work stays inside HA's lock.
         if consumer in ("main", "favorites", "function"):
             elapsed = int((asyncio.get_running_loop().time() - started) * 1000)
@@ -588,18 +611,24 @@ class FurniMoveController(BedController):
             elapsed = max(100, int((asyncio.get_running_loop().time() - started) * 1000))
             await self._pause(max(0, 200 - elapsed), fresh)
             if self._dot:
-                await self.write_command(codec.STATUS_QUERY, cancel_event=fresh)
+                await self._write_release_frame(codec.STATUS_QUERY, fresh)
             elif row is not None:
-                await self.write_command(self._frame(row), cancel_event=fresh)
+                await self._write_release_frame(self._frame(row), fresh)
 
-    def _begin_cleanup(self, kind: str, *, dot: bool = True, query: bool = False) -> None:
+    def _begin_cleanup(
+        self, kind: str, *, dot: bool = True, query: bool = False, link: _MotionLink | None = None
+    ) -> None:
         self._cleanup_kind = kind
+        self._cleanup_link = link
         self._cleanup_dot = dot
         self._cleanup_query = query
         self._cleanup_done = False
 
     async def _finish_cleanup(self) -> None:
         """Complete the current consumer's cleanup, retaining failed work for STOP."""
+        if self._cleanup_link is not None and not self._motion_link_current(self._cleanup_link):
+            self._cleanup_done = True
+            return
         if self._cleanup_kind == "massage":
             await self.write_command(
                 self._frame(self.profile.first("DisobeyStandbyTime"), dot=False),
@@ -625,12 +654,65 @@ class FurniMoveController(BedController):
         ):
             raise ValueError("FurniMove hold duration must be 1–120000ms")
 
+    def _motion_link(self) -> _MotionLink:
+        client, writer = self.client, self._write_characteristic
+        if client is None or writer is None or not client.is_connected:
+            raise BedNotConnectedError
+        return _MotionLink(
+            client, writer, self._coordinator.connection_generation, self._response_mode(writer)
+        )
+
+    def _motion_link_current(self, link: _MotionLink) -> bool:
+        return (
+            self.client is link.client
+            and link.client.is_connected
+            and self._write_characteristic is link.writer
+            and self._coordinator.connection_generation == link.generation
+        )
+
+    def _validate_hold_write(self) -> None:
+        """Apply receiver feedback gates immediately before submitting movement."""
+
+    async def _write_held_frame(
+        self,
+        link: _MotionLink,
+        frame: bytes,
+        on_submit: Callable[[], None] | None = None,
+        *,
+        cancel_event: asyncio.Event | None = None,
+    ) -> None:
+        def require_current_link() -> None:
+            if not self._motion_link_current(link):
+                raise _HoldFinished
+
+        require_current_link()
+        try:
+            await self._write_gatt_with_retry(
+                link.writer.uuid.lower(), frame, characteristic=link.writer,
+                expected_client=link.client, before_write=require_current_link,
+                on_submit=on_submit, response=link.response, cancel_event=cancel_event,
+            )
+        except (ConnectionError, BedNotConnectedError) as err:
+            if self._motion_link_current(link):
+                raise
+            raise _HoldFinished from err
+
+    async def _write_release_frame(self, frame: bytes, cancel_event: asyncio.Event) -> None:
+        if self._cleanup_link is None:
+            await self.write_command(frame, cancel_event=cancel_event)
+            return
+        try:
+            await self._write_held_frame(self._cleanup_link, frame, cancel_event=cancel_event)
+        except _HoldFinished:
+            note_frame_skipped()
+
     async def _hold(
         self,
         rows: Sequence[FurniMoveAction],
         *,
         duration_ms: int | None = None,
         consumer: str = "main",
+        bind_link: bool = False,
     ) -> None:
         self._validate_duration(duration_ms)
         frame = combine_furnimove_commands(
@@ -638,28 +720,52 @@ class FurniMoveController(BedController):
         )
         if frame is None:
             return
-        self._begin_cleanup(consumer, query=any(row.action == "UBL" for row in rows))
+        link = self._motion_link() if bind_link or self._bind_all_holds else None
+        self._begin_cleanup(consumer, query=any(row.action == "UBL" for row in rows), link=link)
+        lease_count = self.leased_hold_refreshes(100) if duration_ms is None else None
         count = (
-            max(1, math.ceil(duration_ms / 100))
-            if duration_ms
-            # A renewable hold (#483) refreshes until its lease ends.
-            else self.leased_hold_refreshes(100) or self._coordinator.motor_pulse_count
+            math.ceil(duration_ms / 100) if duration_ms is not None
+            else lease_count or self._coordinator.motor_pulse_count
         )
         loop = asyncio.get_running_loop()
+        timeout = asyncio.timeout(None)
+        context = current_command_context() if lease_count is not None else None
+        frames_completed = 0
+
+        def admit_frame() -> None:
+            self._validate_hold_write()
+            if context is not None:
+                if context.hold_deadline is not None and loop.time() >= context.hold_deadline:
+                    raise _HoldFinished
+            elif (end := timeout.when()) is None:
+                timeout.reschedule(loop.time() + (duration_ms or count * 100) / 1000)
+            elif loop.time() >= end:
+                raise _HoldFinished
+
         try:
-            for index in range(count):
-                if self._coordinator.cancel_command.is_set():
-                    break
-                # The 100 ms refresh is a period: a slow acknowledged write, as
-                # over a Bluetooth proxy, eats into the pause rather than
-                # stretching it (#633).
-                started = loop.time()
-                await self.write_command(frame)
-                wait = min(100, duration_ms - index * 100) if duration_ms else 100
-                if index < count - 1 or duration_ms is not None:
-                    elapsed = int((loop.time() - started) * 1000)
-                    if not await self._pause(max(0, wait - elapsed)):
+            async with timeout:
+                for index in range(count):
+                    if self._coordinator.cancel_command.is_set():
                         break
+                    # Time spent waiting for a write consumes the refresh period.
+                    started = loop.time()
+                    if link is None:
+                        await self.write_command(frame)
+                    else:
+                        await self._write_held_frame(link, frame, admit_frame)
+                    frames_completed += 1
+                    wait = min(100, duration_ms - index * 100) if duration_ms else 100
+                    if index < count - 1 or duration_ms is not None:
+                        elapsed = int((loop.time() - started) * 1000)
+                        if not await self._pause(max(0, wait - elapsed)):
+                            break
+        except _HoldFinished:
+            note_frame_skipped()
+        except TimeoutError:
+            if not timeout.expired():
+                raise
+            if frames_completed < count:
+                note_frame_skipped()
         finally:
             await self._finish_cleanup()
 
@@ -719,6 +825,7 @@ class FurniMoveController(BedController):
                 self._require(_AXES[second_axis] + ("Out" if second_up else "In")),
             ],
             duration_ms=duration_ms,
+            bind_link=True,
         )
 
     async def _axis(self, axis: str, up: bool) -> None:
@@ -769,6 +876,7 @@ class FurniMoveController(BedController):
         # STOP follows the cancelled operation's owned cleanup. Do not append a
         # main-format release after a different consumer has already released.
         self._cleanup_kind = None
+        self._cleanup_link = None
         self._cleanup_done = False
 
     async def _send_stop(self) -> None:

@@ -76,6 +76,7 @@ from .command_target import (
 from .const import (
     BED_TYPE_ASKONA,
     BED_TYPE_COMFORTBASE_A118,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_EASY_REST,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_FURNIMOVE,
@@ -2305,11 +2306,15 @@ async def handle_rename(call: ServiceCall) -> None:
     targets = _call_targets(call)
     route = _profile_route(
         targets,
-        {BED_TYPE_FURNIMOVE: "furnimove", BED_TYPE_VMATBASIC: "vmatbasic"},
+        {
+            BED_TYPE_DUNLOPILLO_OFFLINE: "dunlopillo",
+            BED_TYPE_FURNIMOVE: "furnimove",
+            BED_TYPE_VMATBASIC: "vmatbasic",
+        },
         SERVICE_RENAME,
     )
-    if route == "furnimove":
-        await _rename_furnimove(call, targets, name)
+    if route in ("dunlopillo", "furnimove"):
+        await _rename_furnimove(call, targets, name, dunlopillo=route == "dunlopillo")
         return
     if route == "vmatbasic":
         await async_import_modules(call.hass, "beds.vmatbasic.controller")
@@ -2618,7 +2623,9 @@ async def _hold_targets(
     if admissions is None:
         admissions = [_capture_command_admission(coordinator, side) for coordinator, side in targets]
     live = _LiveCheck(check)
-    preflighted = await _preflight_each(targets, live.preflight)
+    preflighted = await _preflight_each(
+        targets, live.preflight, require_live=lambda c: c.held_control_options_require_live is True,
+    )
     completed_shared_receivers: set[int] = set()
 
     async def hold_checked(controller: BedController) -> None:
@@ -2872,14 +2879,21 @@ async def handle_set_alarm(call: ServiceCall) -> None:
             for child in group:
                 if child.bed_type == BED_TYPE_COMFORTBASE_A118:
                     raise invalid("alarm_option_not_supported", device_name=child.name, option=ATTR_MASSAGE)
-    # Each physical side's scheduling, from the capability preflight checked.
+    # Each physical side's scheduling and any options that need a live read.
     plans: dict[int, AlarmCapability] = {}
+    live_capabilities: set[int] = set()
 
     async def check(target: BedChild, controller: BedController) -> None:
         if controller.alarm_capability_requires_live is True:
             await controller.async_prepare_alarm_capability()
-        _check_alarm(target.name, controller, alarm, given)
-        capability = cast("AlarmCapability", controller.alarm_capability)
+        capability = controller.alarm_capability
+        if capability is None:
+            raise invalid("alarm_not_supported", device_name=target.name)
+        needs_live_massage = alarm.massage and capability.massage_requires_live_check
+        options = [name for name in given if name != ATTR_MASSAGE] if needs_live_massage else given
+        _check_alarm(target.name, controller, alarm, options)
+        if needs_live_massage:
+            live_capabilities.add(id(target))
         if not alarm.enabled and capability.time_to_turn_off and ATTR_TIME not in call.data:
             raise invalid("alarm_time_required_to_turn_off", device_name=target.name)
         plans[id(target)] = capability
@@ -2914,7 +2928,9 @@ async def handle_set_alarm(call: ServiceCall) -> None:
             require_live=lambda controller: controller.alarm_capability_requires_live is True,
         )
         try:
-            finished = await _write_checked_alarms(call, selection, plans, alarm, given)
+            finished = await _write_checked_alarms(
+                call, selection, plans, live_capabilities, alarm, given
+            )
         except BaseException:
             await _release_preflighted(preflighted)
             raise
@@ -2941,6 +2957,7 @@ async def _write_checked_alarms(
     call: ServiceCall,
     selection: _Selection,
     plans: Mapping[int, AlarmCapability],
+    live_capabilities: Collection[int],
     alarm: AlarmRequest,
     given: Collection[str],
 ) -> bool:
@@ -2971,7 +2988,9 @@ async def _write_checked_alarms(
     for (parent, side), group in groups:
         combined = len({child.operation_identity for child in group}) > 1
         for child in group:
-            if id(child) not in sequential_langjue and (plans[id(child)].live_check or combined) and all(
+            if id(child) not in sequential_langjue and (
+                id(child) in live_capabilities or plans[id(child)].live_check or combined
+            ) and all(
                 child is not other for _, _, other in prepare
             ):
                 prepare.append((parent, _child_side(parent, side, child), child))
@@ -2993,6 +3012,8 @@ async def _write_checked_alarms(
         plan = plans[id(child)]
 
         async def check_live(controller: BedController, _capability: AlarmCapability) -> None:
+            if id(child) in live_capabilities:
+                await controller.prepare_alarm_capability(alarm)
             request = _check_alarm(child.name, controller, alarm, given)
             if plan.live_check:
                 await controller.check_alarm(request)
@@ -3017,6 +3038,8 @@ async def _write_checked_alarms(
         call may have changed itself.
         """
         selection.require_unchanged(call)
+        if selection.stopped():
+            return False
         for (parent, _side), group in groups:
             sequential = _pair_mode(parent) == PAIR_CONNECTION_MODE_SEQUENTIAL
             for child in group:
@@ -3031,7 +3054,7 @@ async def _write_checked_alarms(
                 ):
                     continue
                 raise _bed_changed()
-        return not selection.stopped()
+        return True
 
     def require_write_session(
         parent: BedTarget, group: tuple[BedChild, ...], controller: BedController
@@ -3075,6 +3098,12 @@ async def _write_checked_alarms(
             if stopped or not unchanged({*written, id(child)}):
                 stopped = True
                 return
+            needs_live_options = id(child) in live_capabilities
+            if needs_live_options:
+                await controller.prepare_alarm_capability(alarm)
+                if not unchanged({*written, id(child)}):
+                    stopped = True
+                    return
             # Check the request again on the controller that actually writes.
             request = _check_alarm(child.name, controller, alarm, given)
             if (session := sessions.get(id(child))) is not None and session.alarm_identity is not None:
@@ -3084,7 +3113,16 @@ async def _write_checked_alarms(
             if id(child) in sequential_langjue:
                 # This is the sole target. Read and write within one link cycle.
                 await controller.check_alarm(request)
-            await controller.configure_alarm(request)
+            if needs_live_options:
+                def check_admission() -> None:
+                    nonlocal stopped
+                    if not unchanged(written):
+                        stopped = True
+                        raise asyncio.CancelledError
+
+                await controller.configure_checked_alarm(request, check_admission)
+            else:
+                await controller.configure_alarm(request)
             written.add(id(child))
 
         return step(configure)
@@ -3512,6 +3550,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.linx.services import register_services as register_linx_services
     from .beds.logicdata.app_services import async_register_logicdata_app_services
     from .beds.majestichome.services import async_register_majestichome_services
+    from .beds.meise_motion.services import register_services as register_meise_motion_services
     from .beds.mlily_remote.services import register_services as register_mlily_remote_services
     from .beds.mline.services import register_services as register_mline_services
     from .beds.motion_bed.services import async_register_motion_bed_services
@@ -3552,6 +3591,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.suta_king_koil.services import register_services as register_suta_king_koil_services
     from .beds.svane.services import async_register_svane_services
     from .beds.symphony.services import register_services as register_symphony_sense_services
+    from .beds.taly.services import register_services as register_taly_services
     from .beds.thrivesleep.services import register_services as register_thrivesleep_services
 
     # Ultramatic registers no action of its own; set_alarm uses this module.
@@ -3565,6 +3605,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_ambient_services,
         async_register_bedgear_services,
         register_mline_services,
+        register_meise_motion_services,
         register_sinca_comfort_services,
         register_instant_comfort_services,
         register_personal_comfort_services,
@@ -3630,6 +3671,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_agingplace_services,
         register_askona_services,
         register_onlysnore_services,
+        register_taly_services,
         register_shus_services,
         register_customatic_demo_services,
         async_register_logicdata_app_services,

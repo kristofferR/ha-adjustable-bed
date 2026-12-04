@@ -35,6 +35,9 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`forget_memory`](#forget_memory) | Forget a favorite | Removes the local favorite and clears an alarm using it; does not erase the bed position. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
+| [`taly_bed_comfort`](beds/taly.md#controls) | Taly Bed comfort | Set light and massage controls or save comfort settings. |
+| [`taly_airbag`](beds/taly.md#controls) | Taly air chambers | Configure massage, autofit and Sealy Trial pressure or sequences. |
+| [`taly_temperature`](beds/taly.md#controls) | Taly temperature | Run or schedule heating or cooling. |
 | [`sync_clock`](#sync_clock) | Set bed clock | Sets the clock of each selected bed to Home Assistant's local time. Every bed is checked before any clock changes. |
 | [`ar_connect_move_sections`](#ar-connect) | Move bed sections | Holds selected available sections of one AR Connect bed for a bounded duration. |
 | [`ar_connect_mood`](#ar-connect) | Set mood colors | Sets five headboard colors, repeat and time per color. |
@@ -100,6 +103,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`luuna`](#luuna) | Luuna: settings | Sets the light of a Luuna bed, or reads the name of its sleep sensor. Set its alarm with Set alarm and its clock with Set bed clock. Only the options your bed reports can run. |
 | [`richmat_rise`](#richmat_rise) | Luuna Rise and Power Cool: settings | Sets the light and massage timer of a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light settings need the bed to report them first. |
 | [`sinca_comfort_command`](#sinca_comfort_command) | Sinca Comfort Bed controls | Refresh settings, read or disable the alarm, adjust automatic anti-snore, or consume local history. |
+| [`meise_motion_sleep`](#meise_motion_sleep) | meise.motion sleep settings | Configure automatic anti-snore or read local history on Sleep receivers. |
 | [`mline_command`](#mline_command) | M Line: settings | Sets sleep privacy or anti-snore, reads the current settings or alarm, or downloads sleep history. |
 | [`mlily`](#mlily) | MLILY: settings | Sets the alarm, light, massage and anti-snore options of an MLILY bed, or reads and sets its separate sleep sensor. |
 | [`motion_bed_action`](#motion_bed_action) | Motion Bed: run control | Run a control by its name, such as kuaijie_k2mfragment_flat. The Motion Bed guide lists the common names; the bed's diagnostics list every name it accepts. Saving, clearing, resetting and changing modules need confirmation. |
@@ -619,6 +623,7 @@ data:
 | Dreamlab Control | From the selected layout; required to turn the alarm on | One occurrence with optional supported massage zones. The receiver reports availability on the current connection, or the layout has a direct alarm button |
 | Luuna Rise and Power Cool | From the selected layout's alarm controls; required to turn the alarm on | `massage` with the layout's zones (then `none` is allowed). Once, at the next occurrence. Needs the bed to report its alarm on the current connection |
 | M Line | `zero_g`, `flat`, `memory_1`, `memory_2`, `massage`, `anti_snore` | `weekdays` |
+| meise.motion | Layout and receiver determine the available wake positions | `weekdays` |
 | [Maxprime](beds/richmat.md#maxprime) | From the selected layout's alarm controls | One countdown alarm, with the layout's massage combinations. Layouts that open the alarm through Settings require a reply on the current connection |
 | Malouf / Lucid app | `zero_g`, `lounge`, `tv`, `anti_snore`, memories | `weekdays` |
 | Motion Bed | `none` (rings only), `zero_g`, `memory_1` | `weekdays`, `massage`, `sound` (the alarm tone by default; music 1 by default where the bed has audio) |
@@ -1711,6 +1716,28 @@ group, run the action with `confirmed: true`. The optional response gives
 `acknowledged` and the number of distinct admitted `records`. A transfer with
 no aligned data returns zero records and leaves the bed's history unchanged.
 
+
+## meise.motion
+
+<a id="meise_motion_sleep"></a>
+
+### `meise_motion_sleep`
+
+Use this action for a meise.motion Sleep receiver. Use the Privacy switch for
+privacy and the shared alarm action for wake schedules.
+
+| Field | Use |
+| --- | --- |
+| `device_id` | Select the bed. A history request takes one physical receiver. |
+| `side` | Select the receiver in a two-address bed. |
+| `operation` | `anti_snore` or `history`. |
+| `enabled` | Turn automatic anti-snore on or off. Defaults to on. |
+| `position` | `head` or `elevation` for automatic anti-snore. |
+| `level` | `low`, `medium` or `high` for automatic anti-snore. |
+| `all_records` | For history, request all stored records. The default requests only new records. |
+
+History returns whether the bed replied and the decoded records with their
+timestamps. The read leaves acknowledgement to the app.
 
 ## M Line
 

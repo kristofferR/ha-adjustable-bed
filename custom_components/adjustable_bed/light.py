@@ -148,7 +148,9 @@ def _light_entities_for(hass: HomeAssistant, coordinator: EntityRuntime) -> list
         and not controller.light_color_control_pending
     )
 
-    if controller.supports_light_color_control:
+    if controller.supports_light_color_control or (
+        controller.has_dynamic_light_color_modes is True and controller.supports_lights
+    ):
         return [AdjustableBedLight(coordinator, LIGHT_DESCRIPTION)]
 
     if octo is not None and octo.uses_legacy_light_switch and octo.supports_discrete_light_control:
@@ -412,18 +414,23 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         controller = self._coordinator.capability_controller
         octo = octo_controller(controller)
         active_modes: set[ColorMode] = self._attr_supported_color_modes or set()
-        if octo is not None:
-            available = octo.normal_controls_available
-            if available != self._last_octo_controls_available:
-                self._last_octo_controls_available = available
-                changed = True
+        if octo is not None and octo.normal_controls_available != self._last_octo_controls_available:
+            self._last_octo_controls_available = octo.normal_controls_available
+            changed = True
+        dynamic_modes = controller is not None and (
+            octo is not None or controller.has_dynamic_light_color_modes is True
+        )
+        if dynamic_modes:
+            active_controller = octo if octo is not None else controller
+            assert active_controller is not None
             mode_by_name = {
                 "rgb": ColorMode.RGB,
                 "rgbw": ColorMode.RGBW,
                 "onoff": ColorMode.ONOFF,
             }
             active_modes = {
-                mode_by_name[mode] for mode in octo.supported_color_modes if mode in mode_by_name
+                mode_by_name[mode] for mode in active_controller.supported_color_modes
+                if mode in mode_by_name
             }
             if active_modes != (self._attr_supported_color_modes or set()):
                 self._attr_supported_color_modes = active_modes
@@ -435,13 +442,22 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                 if self._attr_rgbw_color is not None:
                     self._attr_rgbw_color = None
                     changed = True
+                if octo is not None and self._attr_brightness is not None:
+                    self._attr_brightness = None
+                    changed = True
+            if ColorMode.RGB not in active_modes and ColorMode.RGBW not in active_modes:
                 if self._attr_brightness is not None:
                     self._attr_brightness = None
                     changed = True
+            if octo is None:
+                self._light_level_max = (
+                    active_controller.light_level_max
+                    if active_controller.supports_light_level_control else None
+                )
             if self._attr_color_mode not in active_modes:
                 preferred = (
-                    mode_by_name.get(octo.supported_color_mode)
-                    if octo.supported_color_mode is not None
+                    mode_by_name.get(active_controller.supported_color_mode)
+                    if active_controller.supported_color_mode is not None
                     else None
                 )
                 if preferred not in active_modes:
@@ -449,7 +465,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                 if preferred != self._attr_color_mode:
                     self._attr_color_mode = preferred
                     changed = True
-            if not active_modes and self._attr_is_on:
+            if octo is not None and not active_modes and self._attr_is_on:
                 self._attr_is_on = False
                 changed = True
         if UNDER_BED_LIGHTS_ON in state:
@@ -459,11 +475,11 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                 if is_on != self._attr_is_on:
                     self._attr_is_on = is_on
                     changed = True
-        octo_modes = active_modes if octo is not None else {ColorMode.RGB, ColorMode.RGBW}
+        feedback_modes = active_modes if dynamic_modes else {ColorMode.RGB, ColorMode.RGBW}
         rgb = _normalize_rgb_color(state.get(UNDER_BED_LIGHTS_RGB))
         if (
             UNDER_BED_LIGHTS_RGB in state
-            and ColorMode.RGB in octo_modes
+            and ColorMode.RGB in feedback_modes
             and rgb != self._attr_rgb_color
         ):
             self._attr_rgb_color = rgb
@@ -471,7 +487,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         rgbw = _normalize_rgbw_color(state.get(UNDER_BED_LIGHTS_RGBW))
         if (
             UNDER_BED_LIGHTS_RGBW in state
-            and ColorMode.RGBW in octo_modes
+            and ColorMode.RGBW in feedback_modes
             and rgbw != self._attr_rgbw_color
         ):
             self._attr_rgbw_color = rgbw
@@ -485,7 +501,7 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         )
         if (
             LIGHT_INTENSITY in state
-            and (octo is None or ColorMode.RGBW in octo_modes)
+            and (octo is None or ColorMode.RGBW in feedback_modes)
             and normalized_intensity != self._attr_brightness
         ):
             self._attr_brightness = normalized_intensity
@@ -589,6 +605,21 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
     async def _send_rgb(self, ctrl: BedController, kwargs: Mapping[str, Any]) -> Callable[[], None]:
         """Send an RGB turn-on; return how to show it once it was sent."""
         requested_rgb = _normalize_rgb_color(kwargs.get(ATTR_RGB_COLOR))
+        if ctrl.uses_native_rgb_power is True:
+            brightness = kwargs.get(ATTR_BRIGHTNESS)
+            level = (
+                _brightness_to_level(brightness, self._light_level_max, min_level=ctrl.light_level_min)
+                if self._light_level_max is not None and type(brightness) is int else None
+            )
+            if requested_rgb is not None and level is not None:
+                await ctrl.set_light_color_with_level(requested_rgb, level)
+            elif requested_rgb is not None:
+                await ctrl.set_light_color(requested_rgb)
+            elif level is not None:
+                await ctrl.set_light_level(level)
+            else:
+                await ctrl.lights_on()
+            return self._shown_on
         target_rgb = requested_rgb or self._attr_rgb_color or self._default_rgb_color
         # Turning on from off resends the known brightness: the bed may not keep
         # its level across a power-on, or may have lost it across an HA restart.
@@ -665,6 +696,16 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         return shown
 
     async def async_toggle(self, **kwargs: Any) -> None:
+        controller = self._coordinator.capability_controller
+        if (
+            not kwargs
+            and controller is not None
+            and controller.has_dynamic_light_color_modes is True
+            and controller.supports_light_state_feedback
+            and controller.supports_light_toggle_control
+        ):
+            await self._async_send(lambda ctrl: ctrl.lights_toggle(), cancel_running=False)
+            return
         if self._preserves_unknown_power and self.is_on is None:
             raise invalid("light_toggle_state_unknown")
         await super().async_toggle(**kwargs)

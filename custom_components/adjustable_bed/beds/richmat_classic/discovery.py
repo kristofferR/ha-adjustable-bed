@@ -1,7 +1,7 @@
 """The five apps' finite scan-name admission, offered only as an app hint."""
 
 from ...codec.richmat import TRANSPORTS
-from ...profiles import dreamlab, homezone, maxprime, tss_remote
+from ...profiles import axisdrive, dreamlab, homezone, maxprime, tss_remote
 from ...profiles.lp2 import scan_matches as lp2_matches
 from ...profiles.richmat import CLASSIC_TRANSPORTS
 from ...profiles.richmat_resource_apps import APPS, scan_matches
@@ -20,7 +20,7 @@ def matching_apps(name: str | None, service_uuids: tuple[str, ...] = ()) -> tupl
     upper = name.upper()
     matches = tuple(
         app for app, layouts in MODEL_CHOICES.items()
-        if app not in (dreamlab.APP, tss_remote.APP) and (
+        if app not in (axisdrive.APP, dreamlab.APP, tss_remote.APP) and (
             maxprime.scan_matches(name) if app == maxprime.APP
             else homezone.scan_matches(name) if app == homezone.APP
             else lp2_matches(name) if app == "lp2"

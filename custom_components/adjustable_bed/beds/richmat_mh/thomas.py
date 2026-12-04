@@ -290,6 +290,9 @@ class ThomasController(RichmatMhController):
         return bool(self._layout and self._layout.color_page)
 
     async def lights_off(self) -> None:
+        if not self.supports_explicit_light_off_control:
+            await super().lights_off()
+            return
         await self._run_control(
             Control(
                 "L", "press", "motor_btn", "UBL", "Under-bed light off", wire.BTN_LED_OFF_CODE, 0

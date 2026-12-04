@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.profiles import (
     calma,
     customatic_demo,
+    dewert_smart_remote,
     easy_rest,
     harlequin,
     leva,
@@ -1270,6 +1271,47 @@ def render_hastens() -> str:
     )
 
 
+def render_dewert_smart_remote() -> str:
+    app = dewert_smart_remote
+    labels = {
+        "back": "Head", "legs": "Foot", "combined": "Combined",
+        "bed_height": "Lift", "chair": "Chair position",
+    }
+    frames = [
+        (f"{label} {direction}", app.PROFILE.keys[f"{motor}_{direction}"])
+        for motor, label in labels.items()
+        for direction in ("up", "down")
+    ]
+    frames.append(("Release / STOP", 0))
+    return _block(
+        _table(
+            ("App layout", "Directional controls"),
+            ((layout, ", ".join(labels[motor] for motor in motors)) for layout, motors in app.LAYOUTS.items()),
+        ),
+        _table(
+            ("Control", "P1A, marker absent", "P1B, marker present"),
+            ((label, _hex(okin_codec.gateway_frame(mask)), _hex(okin_codec.frame(mask))) for label, mask in frames),
+        ),
+        _table(
+            ("Role", "Service", "Characteristic"),
+            (
+                ("Movement, release and P1B feedback request", okin_codec.SERVICE_UUID, okin_codec.WRITE_UUID),
+                ("Control feedback", okin_codec.SERVICE_UUID, okin_codec.STATUS_UUID),
+                ("P1B marker", okin_codec.SERVICE_UUID, okin_codec.REVISION_SELECTOR_UUID),
+                ("Optional Range request", app.RANGE_SERVICE, okin_codec.SETTINGS_WRITE_UUID),
+                ("Optional Range feedback", app.RANGE_SERVICE, okin_codec.SETTINGS_NOTIFY_UUID),
+            ),
+        ),
+        _table(
+            ("Query", "Payload", "Timing"),
+            (
+                ("P1B control feedback", _hex(app.FEEDBACK_REQUEST), f"On connect, then after {app.POLL_SECONDS:g} idle seconds"),
+                ("Optional Range", _hex(okin_codec.SETTINGS_INIT), "After the Range notification subscription"),
+            ),
+        ),
+    )
+
+
 def render_legacy_remote(bed_type: str) -> str:
     from custom_components.adjustable_bed.execution import HOLD_CEILING_MS
     from custom_components.adjustable_bed.profiles import okin_legacy_remotes as app
@@ -1394,6 +1436,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "dandy-home-controls", render_dandy_home),
     (GUIDE, "calma-controls", render_calma),
     (GUIDE, "hastens-controls", render_hastens),
+    (GUIDE, "dewert-smart-remote-controls", render_dewert_smart_remote),
     (GUIDE, "hilding-anders-controls", render_hilding_anders),
     (GUIDE, "swissflex-controls", render_swissflex),
     (GUIDE, "rummel-remote-controls", render_rummel_remote),

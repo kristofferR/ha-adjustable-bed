@@ -296,6 +296,11 @@ class BedController(GattWriter):
         return None
 
     @property
+    def stop_session_token(self) -> object | None:
+        """Identity of a STOP session that can change while its client stays connected."""
+        return None
+
+    @property
     def paired_abort_requires_registered_stop(self) -> bool:
         """Whether paired failure releases only through the admitted command's hook."""
         return False
@@ -1208,6 +1213,16 @@ class BedController(GattWriter):
         return False
 
     @property
+    def has_dynamic_light_color_modes(self) -> bool:
+        """Keep one light entity while receiver reports change its color modes."""
+        return False
+
+    @property
+    def uses_native_rgb_power(self) -> bool:
+        """Send explicit RGB settings separately from ordinary power requests."""
+        return False
+
+    @property
     def supported_color_mode(self) -> str | None:
         """Return the color mode supported by the light.
 
@@ -1541,6 +1556,11 @@ class BedController(GattWriter):
     def held_control_options(self) -> tuple[str, ...]:
         """Return controls with a protocol-defined held-command lifecycle."""
         return ()
+
+    @property
+    def held_control_options_require_live(self) -> bool:
+        """Whether preflight must read held controls from a connected controller."""
+        return False
 
     @property
     def supports_held_control(self) -> bool:
@@ -2463,6 +2483,10 @@ class BedController(GattWriter):
         """
         return None
 
+    async def prepare_alarm_capability(self, alarm: AlarmRequest) -> None:
+        """Read the current link options before evaluating ``alarm_capability``."""
+        return None
+
     async def check_alarm(self, alarm: AlarmRequest) -> None:
         """Check an alarm against the bed's reported state, for ``live_check`` beds."""
         return None
@@ -2470,6 +2494,13 @@ class BedController(GattWriter):
     def alarm_record_identity(self, alarm: AlarmRequest) -> tuple[int, int] | None:
         """Bind a live slot to its reported receiver for subsequent dispatch."""
         return None
+
+    async def configure_checked_alarm(
+        self, alarm: AlarmRequest, check_admission: Callable[[], None]
+    ) -> None:
+        """Check the batch before writing a live-validated alarm."""
+        check_admission()
+        await self.configure_alarm(alarm)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Write one alarm. The default suits beds built on ``configure_clock_alarm``."""

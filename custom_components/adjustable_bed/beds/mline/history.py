@@ -1,7 +1,8 @@
 """Bounded raw 12-byte history projection, without phone reports or scoring."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 
 from homeassistant.util.json import JsonValueType
 
@@ -22,8 +23,8 @@ class Record:
         }
 
 
-def records(payload: bytes, now: datetime) -> list[Record]:
-    result: list[Record] = []
+def decoded_records(payload: bytes, local_zone: tzinfo | None) -> Iterator[Record]:
+    """Decode valid raw rows shared by M Line and meise.motion."""
     for index in range(0, len(payload) - 11, 12):
         raw = payload[index : index + 12]
         if not raw[6] or raw[5] not in range(3, 7):
@@ -31,14 +32,17 @@ def records(payload: bytes, now: datetime) -> list[Record]:
         # Dart DateTime normalizes date fields. Keep that behavior, but fence overflow.
         try:
             year, month = divmod((raw[7] + 1900) * 12 + raw[8], 12)
-            stamp = datetime(year, month + 1, 1, tzinfo=now.tzinfo) + timedelta(
+            stamp = datetime(year, month + 1, 1, tzinfo=local_zone) + timedelta(
                 days=raw[9] - 1, hours=raw[10], minutes=raw[11]
             )
         except ValueError, OverflowError:
             continue
-        if stamp >= now - timedelta(milliseconds=31536000000):
-            result.append(Record(raw, stamp))
-    return result
+        yield Record(raw, stamp)
+
+
+def records(payload: bytes, now: datetime) -> list[Record]:
+    cutoff = now - timedelta(days=365)
+    return [record for record in decoded_records(payload, now.tzinfo) if record.time >= cutoff]
 
 
 def grouped(items: list[Record]) -> list[list[Record]]:
