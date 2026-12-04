@@ -14864,6 +14864,12 @@
     "jerome_c3_receiver": {"message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Jerome's C3 receiver."},
     "jerome_c3_hold_control": {"message": "Choose a head, foot, lumbar or massage intensity hold."},
     "jerome_c3_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "vispring_receiver_mismatch": {
+      "message": "Home Assistant could not verify the selected Vispring receiver's Bluetooth control, notification and device information channels."
+    },
+    "vispring_release_pending": {
+      "message": "The previous Vispring key release did not complete. Stop the bed before trying another control."
+    },
     "okin_gateway_receiver": {"message": "Home Assistant could not verify the receiver's address and Bluetooth control channels."},
     "okin_gateway_hold_control": {"message": "Choose a movement or memory control available on this layout."},
     "okin_gateway_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},

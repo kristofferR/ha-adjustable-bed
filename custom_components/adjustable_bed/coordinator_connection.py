@@ -116,6 +116,7 @@ from .const import (
     BED_TYPE_TSI_RFP,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM_APP,
+    BED_TYPE_VISPRING,
     BED_TYPE_VMATBASIC,
     BEYOND_SLEEP_BED_TYPES,
     CONF_BLE_DEVICE_NAME,
@@ -897,7 +898,7 @@ class CoordinatorConnectionMixin:
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_MATTRESS1ST, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
-                BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP,
+                BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,
             )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -1643,6 +1644,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_AEROFLEX,
                         BED_TYPE_SMART_ZONE_BED,
                         BED_TYPE_TSI_RFP,
+                        BED_TYPE_VISPRING,
                     )
                     onboarding_deadline = (
                         asyncio.get_running_loop().time() + (
@@ -1791,7 +1793,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
                             BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
-                            BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP,
+                            BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,

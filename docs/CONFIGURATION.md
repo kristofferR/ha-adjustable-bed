@@ -483,6 +483,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Ultramatic Smart Bed app | `ultramatic_smart_bed` | 4 | 300 ms |
 | V-MAT Basic app | `vmatbasic` | 34 | 30 ms |
 | Vindö (Carpe Diem Beds) | `vindo` | 4 | 300 ms |
+| Vispring Remote | `vispring` | 2 | 90 ms |
 | アシステック / ASSISTEC / Yamada app | `yamada` | 4 | 300 ms |
 
 Every other bed type defaults to 10 pulses 100 ms apart.

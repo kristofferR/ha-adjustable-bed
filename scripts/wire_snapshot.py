@@ -4018,6 +4018,7 @@ def build_scenarios() -> list[Scenario]:
         Scenario(id="okimattmotion:20", bed_type="okimattmotion",
                  entry_data={"product_type": "20"}, layout_id="okimattmotion")
     )
+    scenarios.append(Scenario(id="vispring:plain", bed_type=const.BED_TYPE_VISPRING))
     secret_motionbed = default_scenario(const.BED_TYPE_SECRET_MOTIONBED)
     scenarios.append(dataclasses.replace(
         secret_motionbed, id=f"{secret_motionbed.id}:retry", layout_id=secret_motionbed.id,
@@ -4736,7 +4737,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         )
 
         if controller._coordinator.bed_type in {
-            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote",
+            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote", "vispring",
             *OKIN_GATEWAY_APP_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
         }:
             session = SimpleNamespace(
