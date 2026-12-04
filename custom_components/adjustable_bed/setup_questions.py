@@ -52,6 +52,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -157,6 +158,7 @@ from .const import (
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_MOTIONBED,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
@@ -228,6 +230,7 @@ from .const import (
     CB24_BED_SELECTION_DEFAULT,
     CONF_A136_RECEIVER,
     CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
+    CONF_AEROFLEX_CONFIRMED_ADDRESS,
     CONF_AGINGPLACE_BED_MODE,
     CONF_AGINGPLACE_BED_SIDE,
     CONF_AGINGPLACE_SELECTED_SIDE,
@@ -288,6 +291,7 @@ from .const import (
     CONF_MOTOR_PULSE_USER_SET,
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
     CONF_OCTO_PIN,
+    CONF_OKIN_REMOTE_BTS_RECEIVER,
     CONF_PAIR_MODE,
     CONF_PRODUCT_TYPE,
     CONF_PROTOCOL_VARIANT,
@@ -377,20 +381,22 @@ from .const import (
     VMATBASIC_PROFILES,
 )
 from .import_executor import async_import_modules
-from .profiles import aminach as aminach_app
-from .profiles import ar_connect as ar_connect_profiles
-from .profiles import askona as askona_profiles
-from .profiles import banville as banville_app
-from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles import (
+    aeroflex,
     dauphin,
     dewert_smart_remote,
     emons,
     moteck_tba5,
     okin_gateway_apps,
+    okin_remote_bts,
     secret_motionbed,
     svenson,
 )
+from .profiles import aminach as aminach_app
+from .profiles import ar_connect as ar_connect_profiles
+from .profiles import askona as askona_profiles
+from .profiles import banville as banville_app
+from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -550,6 +556,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_COMFORTBASE_A118: GENERIC_FIELDS,
     BED_TYPE_LATTOFLEX: GENERIC_FIELDS,
     **dict.fromkeys(OKIN_LEGACY_REMOTE_BED_TYPES, GENERIC_FIELDS),
+    BED_TYPE_OKIN_REMOTE_BTS: GENERIC_FIELDS,
     BED_TYPE_COMFORTBASE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_COMFORT_ENHANCEMENTS: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ALYA: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT, CONF_HAS_MASSAGE},
@@ -914,6 +921,15 @@ def _mattress1st_errors(data: Mapping[str, Any]) -> dict[str, str]:
     if confirmed_address(data, data.get(CONF_ADDRESS)):
         return {}
     return {CONF_MATTRESS1ST_CONFIRMED_ADDRESS: "mattress1st_address_confirmation"}
+
+
+def _aeroflex_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    errors = {}
+    if not aeroflex.valid_layout(data):
+        errors[CONF_PRODUCT_TYPE] = "aeroflex_layout_required"
+    if not aeroflex.confirmed_address(data, data.get(CONF_ADDRESS)):
+        errors[CONF_AEROFLEX_CONFIRMED_ADDRESS] = "aeroflex_address_confirmation"
+    return errors
 
 
 def _emons_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -4465,6 +4481,28 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         bed_type: _okin_legacy_remote_questions(bed_type)
         for bed_type in OKIN_LEGACY_REMOTE_BED_TYPES
     },
+    BED_TYPE_OKIN_REMOTE_BTS: _asking(
+        BED_TYPE_OKIN_REMOTE_BTS,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, okin_remote_bts.LAYOUT_CHOICES, searchable=True),
+            Question(
+                CONF_OKIN_REMOTE_BTS_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: f"Yes, the app controls {data[CONF_ADDRESS]}"},
+            ),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: okin_remote_bts.REFRESH_MS,
+        },
+        derive=lambda data: {CONF_MOTOR_COUNT: len(layout.axes)} if (
+            layout := okin_remote_bts.LAYOUTS.get(data.get(CONF_PROTOCOL_VARIANT))
+        ) else {},
+        validate=lambda data: {} if data.get(CONF_OKIN_REMOTE_BTS_RECEIVER) == data.get(CONF_ADDRESS)
+        and data.get(CONF_ADDRESS) else {CONF_OKIN_REMOTE_BTS_RECEIVER: "okin_remote_bts_receiver"},
+    ),
     BED_TYPE_LATTOFLEX: _asking(
         BED_TYPE_LATTOFLEX,
         questions=(
@@ -4521,6 +4559,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_DELAY_MS: moteck_tba5.TBA5.refresh_ms,
         },
+    ),
+    BED_TYPE_AEROFLEX: _asking(
+        BED_TYPE_AEROFLEX,
+        questions=(
+            Question(CONF_PRODUCT_TYPE, choices=aeroflex.layout_choices),
+            Question(CONF_AEROFLEX_CONFIRMED_ADDRESS, text=True),
+        ),
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: aeroflex.REFRESH_MS,
+        },
+        validate=_aeroflex_errors,
     ),
     BED_TYPE_TSI_RFP: _asking(
         BED_TYPE_TSI_RFP,

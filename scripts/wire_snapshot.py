@@ -502,6 +502,15 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         plan.append(Command(f"cover:{spec.key}_open", spec.open_fn, True, movement=True))
         plan.append(Command(f"cover:{spec.key}_close", spec.close_fn, True, movement=True))
         plan.append(Command(f"cover:{spec.key}_stop", spec.stop_fn, True))
+        if controller._coordinator.bed_type == "aeroflex" and spec.timed_move_fn is not None:
+            for up in (True, False):
+                timed_move = spec.timed_move_fn
+
+                async def timed(ctrl, move=timed_move, direction=up):
+                    await move(ctrl, direction, 220)
+
+                direction = "up" if up else "down"
+                plan.append(Command(f"timed:{spec.key}_{direction}", timed, True, movement=True))
     done = {c.name for c in plan} | {
         f"move_{m}_{a}" for m in MOTORS for a in ("up", "down", "stop")
     }
@@ -1980,6 +1989,15 @@ def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
 
+    if bed_type == const.BED_TYPE_AEROFLEX:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={
+                const.CONF_AEROFLEX_CONFIRMED_ADDRESS: FakeClient.address,
+                const.CONF_PRODUCT_TYPE: "single",
+            },
+            factory_kwargs={"device_name": "base-6BR"},
+        )
     if bed_type == const.BED_TYPE_RICHMAT_THOMAS:
         return Scenario(bed_type, bed_type, protocol_variant="model_y5rm", layout_id="richmat_revive")
     if bed_type == const.BED_TYPE_SMART_ZONE_BED:
@@ -2049,6 +2067,8 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type, layout_id="ifit",
             entry_data={const.IFLEX_RECEIVER_KEYS[bed_type]: FakeClient.address},
         )
+    if bed_type == const.BED_TYPE_OKIN_REMOTE_BTS:
+        return okin_smart_remote_scenario(bed_type, "bedding-all", "compact_css")
     if bed_type in const.OKIN_GATEWAY_APP_TYPES:
         from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES
 
@@ -3691,6 +3711,19 @@ def mh_app_scenarios() -> list[Scenario]:
     return routes
 
 
+def okin_smart_remote_scenario(sid: str, item: str, route: str) -> Scenario:
+    from custom_components.adjustable_bed.const import (
+        BED_TYPE_OKIN_REMOTE_BTS,
+        CONF_OKIN_REMOTE_BTS_RECEIVER,
+    )
+
+    return Scenario(
+        id=sid, bed_type=BED_TYPE_OKIN_REMOTE_BTS, protocol_variant=item,
+        layout_id=f"okin_remote_bts:{route}",
+        entry_data={CONF_OKIN_REMOTE_BTS_RECEIVER: FakeClient.address},
+    )
+
+
 def okin_gateway_scenario(bed_type: str, layout: str, sid: str, *, plain: bool = False) -> Scenario:
     from custom_components.adjustable_bed.const import BED_TYPE_BICOFLEX, CONF_OKIN_GATEWAY_RECEIVER
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import receiver_confirmation
@@ -3785,6 +3818,10 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(_banville_scenario(f"banville:{variant}", variant)
                      for variant in ("p1_3", "p2_4", "p2_5"))
     scenarios.extend(taly_scenarios()[1:])
+    scenarios.extend((
+        okin_smart_remote_scenario("okin_remote_bts:legacy", "bedding-all", "legacy"),
+        okin_smart_remote_scenario("okin_remote_bts:seating", "84582", "compact_css"),
+    ))
     scenarios.extend(
         Scenario(
             id=f"smart_zone_bed:{model}", bed_type=const.BED_TYPE_SMART_ZONE_BED,
@@ -4532,6 +4569,13 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             coordinator.connection_generation += 1
             await controller.async_on_connect(SimpleNamespace(
                 client=controller.client, address=coordinator.address, is_current=lambda: True,
+            ))
+            return
+        if controller._coordinator.bed_type == "okin_remote_bts":
+            client = controller.client
+            await controller.async_on_connect(SimpleNamespace(
+                client=client, is_current=lambda: client.is_connected,
+                address=client.address, store_device_info=lambda *_: None,
             ))
             return
         if controller._coordinator.bed_type == "adjustable_lift_bed":

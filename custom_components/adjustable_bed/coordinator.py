@@ -3066,7 +3066,9 @@ class AdjustableBedCoordinator(
             and capability.releases_hold_after_prepare is True
         ):
             controller = capability
-        require_stop_ack = traits.requires_stop_ack or self._bed_type == BED_TYPE_FLEX_REMOTE
+        require_stop_ack = (
+            traits.requires_stop_ack or traits.requires_scoped_stop_ack or self._bed_type == BED_TYPE_FLEX_REMOTE
+        )
         on_release = None
         if controller is not None and not require_stop_ack:
             on_release = controller.on_gesture_cancel if cancelled else controller.on_gesture_release
