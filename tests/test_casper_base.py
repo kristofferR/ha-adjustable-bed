@@ -1019,3 +1019,23 @@ async def test_a_timer_frame_does_not_make_an_old_colour_look_recent():
     c.client.write_gatt_char.reset_mock()
     await ctrl.set_light_level(40)  # must switch it back on
     assert frames(c) == [codec.rgb(102, 102, 102).hex()]
+
+
+async def test_a_cancelled_colour_is_not_revived_by_a_level_change():
+    from custom_components.adjustable_bed.codec import richmat as codec
+    from custom_components.adjustable_bed.command_scheduler import _CURRENT_COMMAND_CONTEXT
+
+    ctrl, c = make("caspermax")
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.set_light_color((255, 0, 0))  # delivered
+    token = _CURRENT_COMMAND_CONTEXT.set(_light_context(c))
+    try:
+        c.cancel_command.set()  # a STOP cancels the blue request
+        await ctrl.set_light_color((0, 0, 255))
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+        c.cancel_command.clear()
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.set_light_level(40)
+    assert frames(c) == [codec.rgb(102, 0, 0).hex()]

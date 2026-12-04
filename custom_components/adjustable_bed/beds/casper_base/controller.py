@@ -349,9 +349,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             await self.lights_off()
             return
         await self._require_light_page()
-        self._light_rgb = rgb_color
-        self._light_level = min(level, 100)
-        await self._send_light_colour()
+        await self._send_light_colour(rgb_color, min(level, 100))
 
     async def set_light_level(self, level: int) -> None:
         if level <= 0:
@@ -366,33 +364,54 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             and "state" not in self._pending_light  # a held change still needs replacing
         ):
             return  # The colour frame just sent already carried this level.
-        self._light_level = level
-        await self._send_light_colour()
+        await self._send_light_colour(level=level)
 
-    async def _send_light_colour(self) -> None:
-        await self._send_light(
-            self._light_colour_frame(),
-            LIGHT_LEVEL(self._light_level),
-            UNDER_BED_LIGHTS_ON(True),
-            UNDER_BED_LIGHTS_RGB(self._light_rgb),
-        )
+    async def _send_light_colour(
+        self,
+        rgb: tuple[int, int, int] | None = None,
+        level: int | None = None,
+        packet: bytes | None = None,
+    ) -> None:
+        """Send a colour and keep it as the light's colour once it reaches or waits for the bed.
+
+        A send that is cancelled or fails puts the last colour back, so a later
+        brightness change does not revive it.
+        """
+        rgb = self._light_rgb if rgb is None else rgb
+        level = self._light_level if level is None else level
+        previous = (self._light_rgb, self._light_level)
+        self._light_rgb, self._light_level = rgb, level
+        packet = packet or self._light_colour_frame()
+        sent_before = self._light_state_at
+        kept = False
+        try:
+            kept = await self._send_light(
+                packet, LIGHT_LEVEL(level), UNDER_BED_LIGHTS_ON(True), UNDER_BED_LIGHTS_RGB(rgb)
+            )
+        finally:
+            # A send cancelled after its frame went out still reached the bed.
+            reached = self._light_state_at != sent_before and self._last_light_packet == packet
+            if not (kept or reached) and (self._light_rgb, self._light_level) == (rgb, level):
+                self._light_rgb, self._light_level = previous
 
     async def _send_light(
         self, packet: bytes, *updates: StateUpdate, slot: str = "state", held: bool = False
-    ) -> None:
+    ) -> bool:
         """Send a light frame, spaced out: the bed drops one that follows another too closely.
 
         While a recall is moving, any frame would stop it, so the frame is held
         and sent once the recall has finished; only the latest of each kind is
         kept. ``updates`` are published once the frame reaches the bed.
+        Returns whether the frame reached the bed or is held for it.
         """
         loop = asyncio.get_running_loop()
         if loop.time() < self._preset_until:
             self._pending_light[slot] = (packet, updates)
             note_frame_skipped()
             self._watch_recall()
-            return
+            return True
         entry = (packet, updates)
+        sent = False
         if not held:
             # A newer frame of this kind replaces one still held.
             self._pending_light.pop(slot, None)
@@ -403,7 +422,9 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         def record(delivery: Delivery) -> None:
             # Only a frame that reached the bed counts: one STOP held back must
             # not make a retry look like a repeat.
+            nonlocal sent
             if delivery is Delivery.SENT:
+                sent = True
                 self._light_frame_at = loop.time()
                 self._light_frame_sent = True
                 if slot == "state":
@@ -414,6 +435,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
 
         with self.sent_state(*updates), delivered(record):
             await self._send(packet)
+        return sent
 
     def _watch_recall(self) -> None:
         if self._light_flush is None or self._light_flush.done():
@@ -486,8 +508,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         # The colour frame also switches the light on.
         await self._require_light_page()
-        self._light_rgb = rgb_color
-        await self._send_light_colour()
+        await self._send_light_colour(rgb_color)
 
     @property
     def supports_light_timer(self) -> bool:
@@ -931,10 +952,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             elif op == "light_rgb":
                 # Shared with the light entity, so its brightness and repeat
                 # check follow this colour too.
-                self._light_rgb, self._light_level = r.rgb, 100
-                await self._send_light(
-                    packet, LIGHT_LEVEL(100), UNDER_BED_LIGHTS_ON(True), UNDER_BED_LIGHTS_RGB(r.rgb)
-                )
+                await self._send_light_colour(r.rgb, 100, packet)
             elif op == "light_off":
                 await self._send_light(packet, UNDER_BED_LIGHTS_ON(False))
             else:
