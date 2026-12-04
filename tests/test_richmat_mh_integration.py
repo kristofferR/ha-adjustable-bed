@@ -50,8 +50,11 @@ def test_profile_registration(bed_type: str) -> None:
     # The app is an answer of the Richmat question and has its own searchable row.
     rows = {option["value"]: option["label"] for option in get_bed_type_options()}
     assert rows[bed_type] == BED_TYPE_DISPLAY_NAMES[bed_type]
-    assert is_valid_variant_for_bed_type(bed_type, VARIANT_AUTO)
-    assert _name_rule_setup_name(bed_type, "7IRM0001") == {CONF_BLE_DEVICE_NAME: "7IRM0001"}
+    explicit_layout = bed_type == "richmat_thomas"
+    assert is_valid_variant_for_bed_type(bed_type, VARIANT_AUTO) is not explicit_layout
+    assert _name_rule_setup_name(bed_type, "7IRM0001") == (
+        {} if explicit_layout else {CONF_BLE_DEVICE_NAME: "7IRM0001"}
+    )
     assert _name_rule_setup_name(bed_type, "AA:BB:CC:DD:EE:FF") == {}
 
 
@@ -74,7 +77,10 @@ async def test_offline_factory_reads_only_the_stored_raw_name(bed_type: str) -> 
         coordinator, bed_type, VARIANT_AUTO, None, device_name="QRRM display"
     )
     assert controller.protocol_diagnostics["richmat_mh_app"] == RICHMAT_MH_APPS[bed_type]
-    assert controller.protocol_diagnostics["richmat_mh_model"] == ("bqrm" if bed_type == "ruf_betten" else "cerm")
+    assert controller.protocol_diagnostics["richmat_mh_model"] == {
+        "ruf_betten": "bqrm",
+        "richmat_thomas": None,
+    }.get(bed_type, "cerm")
 
 
 async def test_legacy_page_entities(hass) -> None:
@@ -138,6 +144,23 @@ async def test_ver1_page_entities(hass) -> None:
     assert light.unique_id == "bed_under_bed_lights_assumed_left"
     assert light.assumed_state
     assert not light.entity_registry_enabled_default
+
+
+async def test_thomas_idea_public_entities_restore_from_the_selected_layout(hass) -> None:
+    coordinator = _FactoryCoordinator()
+    coordinator.get_max_angle = MagicMock(return_value=68.0)
+    coordinator.entry.data["capabilities"] = {"richmat_mh": {
+        "app": "thomas", "version": "0002", "model": "4i", "dev": {"alarm": True},
+        "angle_max": {"1": 32, "2": 25},
+    }}
+    controller = await create_controller(coordinator, "richmat_thomas", "model_4i", None)
+    runtime = configure_entity_runtime(hass, controller, "richmat_thomas")
+    numbers = {entity.unique_id: entity.native_max_value for entity in _number_entities_for(hass, runtime)}
+    assert numbers["bed_controller_number_richmat_mh_back_angle_left"] == 32
+    assert numbers["bed_controller_number_richmat_mh_foot_angle_left"] == 25
+    assert numbers["bed_controller_number_richmat_mh_head_massage_intensity_left"] == 7
+    assert any("richmat_thomas_combined_up" in entity.unique_id for entity in _button_entities_for(hass, runtime))
+    assert controller.alarm_capability is not None
 
 
 @pytest.mark.parametrize(
