@@ -212,6 +212,7 @@ CONF_MALOUF_APP_TRANSPORT: Final = "malouf_app_transport"
 CONF_MALOUF_APP_PRIMARY: Final = "malouf_app_primary"
 APP_PROFILE_DR_OZ: Final = "dr_oz"
 CONF_DR_OZ_RECEIVER: Final = "dr_oz_receiver"
+CONF_CHEERS_SMART_BUTLER_RECEIVER: Final = "cheers_smart_butler_receiver"
 CONF_SECRET_MOTIONBED_RECEIVER: Final = "secret_motionbed_receiver"
 CONF_DEWERT_SMART_REMOTE_RECEIVER: Final = "dewert_smart_remote_receiver"
 MALOUF_APP_PROFILES: Final = {
@@ -483,6 +484,7 @@ BED_TYPE_EASY_REST: Final = "easy_rest"
 BED_TYPE_EMONS: Final = "emons"
 CONF_EMONS_CONFIRMED_ADDRESS: Final = "emons_confirmed_address"
 BED_TYPE_CHEERS_SMART_BED: Final = "cheers_smart_bed"
+BED_TYPE_CHEERS_SMART_BUTLER: Final = "cheers_smart_butler"
 BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
@@ -1057,6 +1059,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_BERUN,
     BED_TYPE_NERUM,
     BED_TYPE_RELAX_MOTION,
+    BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_SMARTBED,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERSSLEEP,

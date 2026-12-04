@@ -112,6 +112,7 @@ bed has been tested on real hardware.
 | [BetterLiving2](docs/beds/keeson.md#betterliving2) | [BetterLiving / BetterLiving2 app](docs/beds/keeson.md#betterliving2) | BetterLiving |
 | [Casper Base](docs/beds/casper-base.md) | [Casper Base app](docs/beds/casper-base.md), [Casper Base sleep sensor, MM or SXB](docs/beds/casper-base.md#separate-sleep-sensors-and-remote-finder), [Casper Base remote finder (RCRM handset)](docs/beds/casper-base.md#remote-finder) | Casper |
 | [CHEERS Smart Bed](docs/beds/cheers-smart-bed.md) | 芝华仕智能床 / CHEERS Smart Bed app, manual setup | CHEERS storage bed |
+| [CHEERS Smart Butler](docs/beds/relax-motion.md#cheers-smart-butler-motors) | Numbered motor receivers and [adjustable mattress](docs/beds/cheers-smart-butler.md) | CHEERS |
 | [EasyCtrl](docs/beds/cheerssleep.md#easyctrl) | EasyCtrl bed and sofa-bed models | EasyCtrl |
 | [CheersSleep](docs/beds/cheerssleep.md) | CheersSleep | CheersSleep |
 | [Customatic](docs/beds/okin-nframe.md#customatic-family) | [Clarity](docs/beds/okin-nframe.md#customatic-clarity), [Jerome's C](docs/beds/okin-nframe.md#customatic-jeromes), [Remedy](docs/beds/okin-nframe.md#customatic-remedy), [Z-Series Z-230 / Z-280](docs/beds/okin-nframe.md#customatic-z-series) | Customatic, Rize (Clarity, Remedy), Jerome's |

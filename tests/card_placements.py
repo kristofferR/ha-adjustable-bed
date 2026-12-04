@@ -220,6 +220,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     """
     from custom_components.adjustable_bed.beds.active_sleep.controller import ActiveSleepController
     from custom_components.adjustable_bed.beds.baseremote.controller import BaseRemoteController
+    from custom_components.adjustable_bed.beds.cheers_smart_butler.controller import (
+        CheersSmartButlerController,
+    )
     from custom_components.adjustable_bed.beds.dorsal.controller import DorsalController
     from custom_components.adjustable_bed.beds.dreamsense.awmotion import AwMotionController
     from custom_components.adjustable_bed.beds.dreamsense.controller import DreamSenseController
@@ -279,7 +282,13 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.vmatbasic.controller import VMatBasicController
     from custom_components.adjustable_bed.codec import active_sleep as active_sleep_codec
     from custom_components.adjustable_bed.const import DORSAL_ROOMI_S655_PLUS
-    from custom_components.adjustable_bed.profiles import dorsal, likimio, relax_motion, truemotion
+    from custom_components.adjustable_bed.profiles import (
+        cheers_smart_butler,
+        dorsal,
+        likimio,
+        relax_motion,
+        truemotion,
+    )
     from custom_components.adjustable_bed.profiles import vmatbasic as vmat_profiles
     from custom_components.adjustable_bed.profiles.awmotion import PROFILES as AWMOTION_PROFILES
     from custom_components.adjustable_bed.profiles.dreamsense import PROFILES as DREAMSENSE_PROFILES
@@ -335,6 +344,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             yield variant(controller, _flags={"led_on", "alarm"})
         if isinstance(controller, SmartBedController) and controller.protocol == 5:
             yield variant(controller, _sonic=True, _rgb=True, _motors=5)
+        if isinstance(controller, CheersSmartButlerController):
+            for product in ("32", "725", cheers_smart_butler.MATTRESS):
+                yield variant(controller, _profile=cheers_smart_butler.profile(product))
         if isinstance(controller, RelaxMotionController):
             for number in (14, 31, 32, 500, 725):
                 for route in relax_motion.ROUTES:

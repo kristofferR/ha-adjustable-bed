@@ -70,6 +70,7 @@ from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AXIS,
     BED_TYPE_BEYOSA,
+    BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_DANDY_HOME,
@@ -852,6 +853,14 @@ class CoordinatorConnectionMixin:
             from .beds.power_bob_ultra_connection import PowerBobBleakClient
 
             connection_class = PowerBobBleakClient
+        cheers = self._bed_type == BED_TYPE_CHEERS_SMART_BUTLER
+        if cheers:
+            await async_import_modules(self.hass, "beds.cheers_smart_butler.transport")
+            from .beds.cheers_smart_butler.transport import require_selection
+
+            require_selection(self.address, self.entry.data)
+            if client.address.casefold() != self.address.casefold():
+                raise BedNotConnectedError("cheers_smart_butler_gatt")
         if self._bed_type == BED_TYPE_EMONS and client.address.upper() != self._address.upper():
             raise BedNotConnectedError("emons_receiver")
         if self._bed_type == BED_TYPE_HILDING_ANDERS and client.address.upper() != self._address.upper():
@@ -920,7 +929,8 @@ class CoordinatorConnectionMixin:
             or self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
-                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
+                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA,
+                BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
                 BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
@@ -928,7 +938,11 @@ class CoordinatorConnectionMixin:
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
         strict = receiver is not None and receiver.strict_path
-        path_source = source or (planned_source if check_cache_features or strict_iflex or strict else None)
+        # CHEERS qualifies the backend that answered, including an HA reroute
+        # from a planned proxy to a direct adapter.
+        path_source = source
+        if path_source is None and not cheers and (check_cache_features or strict_iflex or strict):
+            path_source = planned_source
         path = async_path_for_source(self.hass, path_source) if path_source else None
         if check_cache_features:
             source = await async_prepare_fresh_proxy_gatt(
@@ -1009,6 +1023,8 @@ class CoordinatorConnectionMixin:
                 refreshed, client, source,
                 **({"expected_peer": self.address} if is_flex_remote else {}),
             )
+            if cheers and refreshed.address.casefold() != self.address.casefold():
+                raise BedNotConnectedError("cheers_smart_butler_gatt")
         elif (
             not refreshed.is_connected
             or client_source(refreshed) != source
@@ -1678,6 +1694,7 @@ class CoordinatorConnectionMixin:
                         *VERIFIED_A8RM_APPS,
                         *BEYOND_SLEEP_BED_TYPES,
                         BED_TYPE_BEYOSA,
+                        BED_TYPE_CHEERS_SMART_BUTLER,
                         BED_TYPE_COMFORT_BED,
                         BED_TYPE_COMFORTBASE_A118,
                         BED_TYPE_DANDY_HOME,
@@ -1855,8 +1872,9 @@ class CoordinatorConnectionMixin:
                             except ConnectionError as err:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif app_checks_gatt or self._bed_type in (
-                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AEROFLEX_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
-                            BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
+                            BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AEROFLEX_BED, BED_TYPE_ADJUSTABLE_LIFT_BED,
+                            BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_CHEERS_SMART_BUTLER,
+                            BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE, BED_TYPE_NEOMOTION,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,

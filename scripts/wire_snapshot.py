@@ -1002,6 +1002,9 @@ def _argument_commands(controller: Any) -> list[Command]:
         timer_options = [option for option in ("Off", "1 min", "10 min", "1439 min") if option in timer_options]
     elif c._coordinator.bed_type == "mattress1st":
         timer_options = [option for option in ("Off", "5 min", "1093 min") if option in timer_options]
+    elif c._coordinator.bed_type == "cheers_smart_butler":
+        # The picker covers every 10-second step. Capture the two ends and a midpoint.
+        timer_options = [option for option in ("10 s", "3000 s", "6000 s") if option in timer_options]
     for option in timer_options:
         add("supports_light_timer", "set_light_timer", f"light_timer_{option}", option)
     if _flag(c, "supports_massage_intensity_control"):
@@ -2400,6 +2403,15 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == const.BED_TYPE_RESTONIC:
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="box15",
                         entry_data={const.CONF_PRODUCT_TYPE: "prime"})
+    if bed_type == const.BED_TYPE_CHEERS_SMART_BUTLER:
+        return Scenario(
+            id=bed_type, bed_type=bed_type,
+            entry_data={
+                const.CONF_BED_TYPE: bed_type,
+                const.CONF_CHEERS_SMART_BUTLER_RECEIVER: FakeClient.address,
+                const.CONF_PRODUCT_TYPE: "32",
+            },
+        )
     if bed_type == const.BED_TYPE_SECRET_MOTIONBED:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3944,6 +3956,19 @@ def build_scenarios() -> list[Scenario]:
         entry_data={const.CONF_ZINUS_RECEIVER: FakeClient.address, "motor_count": 4},
         replies={"write:0400020000": "0501"},
     ))
+    cheers = default_scenario(const.BED_TYPE_CHEERS_SMART_BUTLER)
+    scenarios.extend(
+        replace(
+            cheers, id=f"{cheers.id}:{product}", layout_id=layout,
+            entry_data={**cheers.entry_data, const.CONF_PRODUCT_TYPE: product},
+            factory_kwargs={"device_name": "E104-BT01"} if product == "mattress" else {},
+        )
+        for product, layout in (
+            ("15", cheers.id), ("33", cheers.id), ("45", cheers.id),
+            ("500", cheers.id), ("725", cheers.id),
+            ("mattress", f"{cheers.id}:mattress"),
+        )
+    )
     scenarios.extend(_banville_scenario(f"banville:{variant}", variant)
                      for variant in ("p1_3", "p2_4", "p2_5"))
     scenarios.extend(taly_scenarios()[1:])
@@ -4935,6 +4960,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if controller._coordinator.bed_type in (
             "softide", "soflier", "gardaflex", "hugel", "sherwood", "smartrest",
             "luffabenzpro3",
+            "cheers_smart_butler",
             *ORTHO_APP_BED_TYPES,
         ):
             controller._coordinator.connection_generation += 1

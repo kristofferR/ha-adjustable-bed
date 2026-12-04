@@ -52,6 +52,7 @@ from .const import (
     BED_TYPE_CALMA,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CHEERS_SMART_BED,
+    BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -513,6 +514,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
 # or the live GATT table. Each builder lives in its bed module.
 _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_LANGJUE: _BuilderSpec("langjue"),
+    BED_TYPE_CHEERS_SMART_BUTLER: _BuilderSpec("cheers_smart_butler.controller"),
     BED_TYPE_SECRET_MOTIONBED: _BuilderSpec("secret_motionbed"),
     BED_TYPE_SEALY_SMART_LIFE: _BuilderSpec("sealy_smart_life"),
     BED_TYPE_CALMA: _BuilderSpec("calma"),

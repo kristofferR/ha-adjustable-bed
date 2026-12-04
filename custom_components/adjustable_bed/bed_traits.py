@@ -41,6 +41,7 @@ from .const import (
     BED_TYPE_CASPER_SLEEP_MM,
     BED_TYPE_CASPER_SLEEP_SXB,
     BED_TYPE_CHEERS_SMART_BED,
+    BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -273,6 +274,8 @@ class BedTraits:
     requires_scoped_stop_ack: bool = False
     # A bounded card press has a generation-scoped release.
     scoped_hold_release: bool = False
+    # A submitted scoped hold must report its original-link cleanup result to STOP.
+    scoped_hold_requires_cleanup: bool = False
     # Queue each command when a replacement could discard an unrelated action.
     queue_conflicting_commands: bool = False
     # A separate public STOP must stay on the admitted link, even after release.
@@ -465,6 +468,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     ),
     BED_TYPE_LANGJUE: _NO_ANGLES_SCOPED,
+    BED_TYPE_CHEERS_SMART_BUTLER: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_address_native_both=False, scoped_hold_release=True, single_command_target=True,
+        scoped_hold_requires_cleanup=True, allow_position_estimates=False,
+    ),
     BED_TYPE_OKIN_REMOTE_BTS: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, session_bound_stop=True, allow_position_estimates=False, single_command_target=True,

@@ -7174,6 +7174,39 @@
       ]
     }
   },
+  "cheers_smart_butler": {
+    "services": {
+      "6e403587-b5a3-f393-e0a9-e50e24dcca9e": [
+        "6e403588-b5a3-f393-e0a9-e50e24dcca9e",
+        "6e403589-b5a3-f393-e0a9-e50e24dcca9e"
+      ]
+    },
+    "properties": {
+      "6e403588-b5a3-f393-e0a9-e50e24dcca9e": [
+        "write"
+      ],
+      "6e403589-b5a3-f393-e0a9-e50e24dcca9e": [
+        "notify"
+      ]
+    },
+    "descriptors": {
+      "6e403589-b5a3-f393-e0a9-e50e24dcca9e": [
+        "00002902-0000-1000-8000-00805f9b34fb"
+      ]
+    }
+  },
+  "cheers_smart_butler:mattress": {
+    "services": {
+      "0000fff0-0000-1000-8000-00805f9b34fb": [
+        "0000fff3-0000-1000-8000-00805f9b34fb"
+      ]
+    },
+    "properties": {
+      "0000fff3-0000-1000-8000-00805f9b34fb": [
+        "write-without-response"
+      ]
+    }
+  },
   "cheerssleep": {
     "services": {
       "6e403587-b5a3-f393-e0a9-e50e24dcca9e": [

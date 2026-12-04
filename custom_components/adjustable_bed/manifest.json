@@ -2717,10 +2717,18 @@
       "local_name": "M9RN*"
     },
     {
+      "local_name": "MAN[wW][aA][hH]*",
+      "connectable": true
+    },
+    {
       "local_name": "MARM*"
     },
     {
       "local_name": "MARN*"
+    },
+    {
+      "local_name": "MAn[wW][aA][hH]*",
+      "connectable": true
     },
     {
       "local_name": "MBRM*"
@@ -2864,6 +2872,14 @@
     },
     {
       "local_name": "MZRN*"
+    },
+    {
+      "local_name": "MaN[wW][aA][hH]*",
+      "connectable": true
+    },
+    {
+      "local_name": "Man[wW][aA][hH]*",
+      "connectable": true
     },
     {
       "local_name": "MlRM*"
@@ -4396,6 +4412,14 @@
       "local_name": "limos*"
     },
     {
+      "local_name": "mAN[wW][aA][hH]*",
+      "connectable": true
+    },
+    {
+      "local_name": "mAn[wW][aA][hH]*",
+      "connectable": true
+    },
+    {
       "local_name": "mLR[mM]*"
     },
     {
@@ -4409,6 +4433,14 @@
     },
     {
       "local_name": "mW-[zZ][nN][cC]*",
+      "connectable": true
+    },
+    {
+      "local_name": "maN[wW][aA][hH]*",
+      "connectable": true
+    },
+    {
+      "local_name": "man[wW][aA][hH]*",
       "connectable": true
     },
     {

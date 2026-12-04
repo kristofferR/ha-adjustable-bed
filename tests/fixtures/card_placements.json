@@ -5823,6 +5823,12 @@
  "select:bedsmart_side": {
   "card_section": "motors"
  },
+ "select:cheers_smart_butler_foot_massage": {
+  "card_section": "massage"
+ },
+ "select:cheers_smart_butler_head_massage": {
+  "card_section": "massage"
+ },
  "select:comfort_bed_side": {
   "card_section": "utility"
  },

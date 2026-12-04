@@ -69,6 +69,7 @@ from .const import (
     BED_TYPE_CALMA,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CHEERS_SMART_BED,
+    BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -252,6 +253,7 @@ from .const import (
     CONF_BEYOSA_RECEIVER,
     CONF_BLE_DEVICE_NAME,
     CONF_CB24_BED_SELECTION,
+    CONF_CHEERS_SMART_BUTLER_RECEIVER,
     CONF_COMFORTBASE_A118_RECEIVER,
     CONF_DANDY_HOME_CONFIRMED_ADDRESS,
     CONF_DEWERT_SMART_REMOTE_RECEIVER,
@@ -398,6 +400,7 @@ from .import_executor import async_import_modules
 from .profiles import (
     aeroflex,
     aeroflex_bed,
+    cheers_smart_butler,
     dauphin,
     dewert_smart_remote,
     emons,
@@ -3378,6 +3381,15 @@ def _relax_motion_normalize(previous: Mapping[str, Any], answers: Mapping[str, A
     return result
 
 
+def _cheers_smart_butler_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    errors = {}
+    if cheers_smart_butler.profile(data.get(CONF_PRODUCT_TYPE)) is None:
+        errors[CONF_PRODUCT_TYPE] = "cheers_smart_butler_model"
+    if not cheers_smart_butler.address_matches(data.get(CONF_ADDRESS), data.get(CONF_CHEERS_SMART_BUTLER_RECEIVER)):
+        errors[CONF_CHEERS_SMART_BUTLER_RECEIVER] = "cheers_smart_butler_confirm_receiver"
+    return errors
+
+
 def _relax_motion_errors(data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.relax_motion import ROUTES, model_number
     errors = {} if model_number(data.get(CONF_PRODUCT_TYPE)) is not None else {CONF_PRODUCT_TYPE: "relax_motion_model"}
@@ -5652,6 +5664,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_leva_errors, derive=_leva_settings,
         title=lambda _data: "Leva Bed Remote",
         imports=("profiles.leva",),
+    ),
+    BED_TYPE_CHEERS_SMART_BUTLER: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: cheers_smart_butler.TAP_MS,
+        },
+        questions=(
+            Question(CONF_PRODUCT_TYPE, cheers_smart_butler.PRODUCTS, searchable=True),
+            Question(CONF_CHEERS_SMART_BUTLER_RECEIVER, text=True),
+        ),
+        validate=_cheers_smart_butler_errors,
+        derive=lambda data: {CONF_MOTOR_COUNT: len(profile.motors)} if (
+            profile := cheers_smart_butler.profile(data.get(CONF_PRODUCT_TYPE))
+        ) is not None else {},
     ),
     BED_TYPE_SOFTIDE_335: SetupProfile(
         owns={

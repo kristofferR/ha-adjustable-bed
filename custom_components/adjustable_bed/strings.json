@@ -632,6 +632,7 @@
           "logicdata_app_layout": "Physical actuator layout",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
           "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
@@ -736,6 +737,7 @@
           "logicdata_app_layout": "The layout set in the app. Sleep Smart beds use the two-motor standard or split-series layout.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
@@ -1142,6 +1144,7 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "cheers_smart_butler_gatt": "Home Assistant could not verify the Bluetooth command channels for the selected CHEERS Smart Butler receiver.",
       "aeroflex_receiver": "Home Assistant could not verify the selected Aeroflex receiver.",
       "stareep_verification_required": "Home Assistant could not verify the Bluetooth connection for the selected Stareep model and address.",
       "dewert_smart_remote_receiver_mismatch": "The selected receiver does not offer the expected DEWERT write and notification channels.",
@@ -1224,6 +1227,8 @@
       "okin_legacy_confirm_receiver": "Confirm that the selected app moves this receiver at the displayed Bluetooth address.",
       "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
       "comfortbase_a118_choose_model": "Choose the model shown in ComfortBase.",
+      "cheers_smart_butler_confirm_receiver": "Enter the address of the selected Bluetooth receiver.",
+      "cheers_smart_butler_model": "Choose the receiver model or adjustable mattress you use in CHEERS Smart Butler.",
       "dewert_smart_remote_confirmation_required": "Enter the address of the same receiver you selected from DEWERT smart remote.",
       "okin_remote_bts_receiver": "Confirm this exact Bluetooth address in OKIN smart remote 2.1.",
       "secret_motionbed_confirm_receiver": "Enter the address of this exact receiver from the Secret Motion Bed app.",
@@ -1436,6 +1441,7 @@
           "malouf_app_profile": "App",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
           "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
@@ -1565,6 +1571,7 @@
           "malouf_app_profile": "The app you use with this bed.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
@@ -1766,6 +1773,7 @@
           "logicdata_app_transport": "Bluetooth connection",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
           "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
@@ -1859,6 +1867,7 @@
           "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
@@ -2000,6 +2009,7 @@
           "logicdata_app_transport": "Bluetooth connection",
           "malouf_app_model": "Bed model",
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
+          "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
           "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
@@ -2093,6 +2103,7 @@
           "logicdata_app_transport": "Automatic finds the bed's connection. Change it only if the bed has more than one.",
           "malouf_app_model": "Choose the model the app shows for this bed.",
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
+          "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
@@ -9026,6 +9037,14 @@
       }
     },
     "select": {
+      "cheers_smart_butler_head_massage": {
+        "name": "Head massage mode",
+        "state": {"off": "Off", "1": "Mode 1", "2": "Mode 2", "3": "Mode 3"}
+      },
+      "cheers_smart_butler_foot_massage": {
+        "name": "Foot massage mode",
+        "state": {"off": "Off", "1": "Mode 1", "2": "Mode 2", "3": "Mode 3"}
+      },
       "lp_comfort_massage_mode": {
         "name": "Massage mode",
         "state": {
@@ -15939,6 +15958,9 @@
     "aeroflex_write_unconfirmed": {"message": "Home Assistant could not confirm an Aeroflex Bed write on the original Bluetooth connection."},
     "aeroflex_gatt": {"message": "The selected Aeroflex Bed receiver is missing its expected Bluetooth service or characteristics."},
     "aeroflex_control": {"message": "The selected Aeroflex Bed remote does not offer this control."},
+    "cheers_smart_butler_receiver": {"message": "Confirm the Bluetooth receiver and model in CHEERS Smart Butler setup."},
+    "cheers_smart_butler_gatt": {"message": "This receiver does not provide an unambiguous Bluetooth command channel for CHEERS Smart Butler."},
+    "cheers_smart_butler_hold": {"message": "Choose an available movement direction and a hold duration within the receiver’s limit."},
     "okin_remote_bts_receiver": {"message": "Confirm this exact Bluetooth receiver and choose its handset layout in setup."},
     "okin_remote_bts_gatt": {"message": "This receiver does not offer the Bluetooth channels used by OKIN smart remote 2.1."},
     "okin_remote_bts_hold": {"message": "Choose a control available on the configured handset."},

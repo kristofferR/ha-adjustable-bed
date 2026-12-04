@@ -200,6 +200,7 @@ from .const import (
     BED_TYPE_BOBPOWERBASE,
     BED_TYPE_CALMA,
     BED_TYPE_CHEERS_SMART_BED,
+    BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORTBASE_A118,
@@ -347,6 +348,7 @@ from .const import (
     CONF_BLE_BOND_ESTABLISHED,
     CONF_BLE_BOND_MARKER_UNRELIABLE,
     CONF_BLE_DEVICE_NAME,
+    CONF_CHEERS_SMART_BUTLER_RECEIVER,
     CONF_COMFORTBASE_A118_RECEIVER,
     CONF_CONNECTION_MODE,
     CONF_DANDY_HOME_CONFIRMED_ADDRESS,
@@ -610,6 +612,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
         BED_TYPE_EMONS,
+        BED_TYPE_CHEERS_SMART_BUTLER,
         BED_TYPE_SECRET_MOTIONBED,
         BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_VISPRING,
@@ -1621,6 +1624,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_DANDY_HOME,
         *QUALIFIED_KEESON_RECEIVERS,
         BED_TYPE_LANGJUE,
+        BED_TYPE_CHEERS_SMART_BUTLER,
         BED_TYPE_SECRET_MOTIONBED,
         BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -1725,7 +1729,7 @@ def _motor_count_options(
         from .profiles.zinus import B800
 
         return [4] if protocol_variant == B800 else [2]
-    if bed_type in {BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, "relax_motion"}:
+    if bed_type in {BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_CHEERS_SMART_BUTLER, "relax_motion"}:
         return [1, 2, 3]
     if bed_type == BED_TYPE_BETTERLIVING2:
         return [2, 3]
@@ -2797,6 +2801,7 @@ class CapabilityReport:
     smart_zone_bed_error: str | None = None
     lp_comfort_verified: bool = False
     moteck_tba5_error: str | None = None
+    cheers_smart_butler_gatt_valid: bool = False
     secret_motionbed_gatt_valid: bool | None = None
     dewert_smart_remote_receiver_valid: bool = False
     sealy_smart_life_receiver: str | None = None
@@ -4014,6 +4019,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_ADJUSTABLE_BED_A136: CONF_A136_RECEIVER,
             BED_TYPE_ADJUSTABLE_LIFT_BED: CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
             BED_TYPE_EMONS: CONF_EMONS_CONFIRMED_ADDRESS,
+            BED_TYPE_CHEERS_SMART_BUTLER: CONF_CHEERS_SMART_BUTLER_RECEIVER,
             BED_TYPE_SECRET_MOTIONBED: CONF_SECRET_MOTIONBED_RECEIVER,
             BED_TYPE_DEWERT_SMART_REMOTE: CONF_DEWERT_SMART_REMOTE_RECEIVER,
             BED_TYPE_HILDING_ANDERS: CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
@@ -7760,7 +7766,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_AEROFLEX, BED_TYPE_FLEX_REMOTE, BED_TYPE_FLEXX_LINK,
                 BED_TYPE_MORPHEUS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
                 BED_TYPE_ZINUS,
-                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
+                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
                 BED_TYPE_SOFTIDE_335, BED_TYPE_VISPRING,
                 BED_TYPE_OKIN_REMOTE_BTS,
                 BED_TYPE_SEALY_SMART_LIFE,
@@ -8018,6 +8024,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 {"lattoflex_selection": self._pending_entry}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_LATTOFLEX else {}
             ),
+            **(
+                {"cheers_smart_butler_selection": self._pending_entry}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_CHEERS_SMART_BUTLER else {}
+            ),
             migration_check=self._migration_probe_check(),
             require_fresh_gatt=(
                 _is_dr_oz(self._pending_entry)
@@ -8151,6 +8161,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or report.leva_receiver_valid is False
             or report.alya_transport_valid is False
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_CHEERS_SMART_BUTLER
+                and not report.cheers_smart_butler_gatt_valid
+            )
             or report.secret_motionbed_gatt_valid is False
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DEWERT_SMART_REMOTE
@@ -8489,6 +8503,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         mattress1st_selection: Mapping[str, Any] | None = None,
         sealy_smart_life_name: object = None,
         svenson_layout: str | None = None,
+        cheers_smart_butler_selection: Mapping[str, object] | None = None,
     ) -> CapabilityReport:
         """Connect once and report device information and Octo PIN acceptance.
 
@@ -8556,6 +8571,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
         require_fresh_gatt = require_fresh_gatt or is_sialiy
         is_moteck_tba5 = bed_type == BED_TYPE_MOTECK_TBA5
+        is_cheers_smart_butler = bed_type == BED_TYPE_CHEERS_SMART_BUTLER
         is_neomotion = bed_type == BED_TYPE_NEOMOTION
         is_garvee = bed_type == BED_TYPE_RICHMAT_APP and protocol_variant == GARVEE_VARIANT
         is_lp_comfort = bed_type == BED_TYPE_LP_COMFORT
@@ -8583,6 +8599,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or bed_type == BED_TYPE_DEWERT_SMART_REMOTE
             or receiver is not None
             or is_moteck_tba5
+            or is_cheers_smart_butler
             or is_garvee
             or is_lp_comfort
             or is_okin_gateway
@@ -8596,6 +8613,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_MPE_V2,
             )
         )
+        if is_cheers_smart_butler:
+            await async_import_modules(self.hass, "beds.cheers_smart_butler.transport")
+            from .beds.cheers_smart_butler.transport import (
+                require_selection as require_cheers_selection,
+            )
+
+            try:
+                require_cheers_selection(address, cheers_smart_butler_selection or {})
+            except BedNotConnectedError as error:
+                report.error = str(error)
+                return report
         if is_a136:
             await async_import_modules(self.hass, "beds.adjustable_bed_a136")
             from .beds.adjustable_bed_a136 import require_selection as require_a136_selection
@@ -8979,7 +9007,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 else _PROBE_TIMEOUT_SECONDS
                             ),
                             use_services_cache=not (
-                                require_fresh_gatt or is_svenson or is_moteck_tba5 or is_garvee or is_lp_comfort
+                                require_fresh_gatt or is_svenson or is_moteck_tba5
+                                or is_cheers_smart_butler or is_garvee or is_lp_comfort
                             ) and bed_type not in (
                                 BED_TYPE_AEROFLEX, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_SOFTIDE_335,
                                 "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_ADJUSTABLE_LIFT_BED,
@@ -9101,6 +9130,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
                     if is_svenson and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("svenson_receiver")
+                    if is_cheers_smart_butler and client.address.casefold() != address.casefold():
+                        raise BedNotConnectedError("cheers_smart_butler_gatt")
                     if bed_type == BED_TYPE_DEWERT_SMART_REMOTE and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("dewert_smart_remote_receiver_mismatch")
                     if is_flex_remote and client.address.casefold() != address.casefold():
@@ -9124,14 +9155,18 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         require_dunlopillo_peer(client, address)
                     if (require_fresh_gatt or is_zinus or is_flex_remote or is_svenson or bed_type in (
                         BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS,
-                        BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
+                        BED_TYPE_BEYOSA, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
                         BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                         BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
                         BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,
                     )) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
                             client,
-                            report.actual_path or (evidence.path if actual_source is None or is_flex_remote else None),
+                            report.actual_path or (
+                                evidence.path
+                                if (actual_source is None and not is_cheers_smart_butler) or is_flex_remote
+                                else None
+                            ),
                             **({"expected_peer": address, "expected_source": evidence.source} if is_flex_remote else {}),
                         )
                     ) is not None:
@@ -9162,6 +9197,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             client, previous, proxy_source,
                             **({"expected_peer": address} if is_flex_remote else {}),
                         )
+                        if is_cheers_smart_butler and client.address.casefold() != address.casefold():
+                            raise BedNotConnectedError("cheers_smart_butler_gatt")
                         if softide_335_route is not None and softide_335_transport is not None:
                             softide_335_route.require_connected(client)
                             softide_335_transport.require_proxy_peer(client, address, softide_335_peer)
@@ -9519,6 +9556,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.cheers_smart_bed_writer_valid = False
                             raise
                         report.cheers_smart_bed_writer_valid = True
+                        report.writable_count = 1
+                        return report
+                    if is_cheers_smart_butler:
+                        from .beds.cheers_smart_butler.transport import qualify_receiver
+
+                        if not services_discovered:
+                            raise BedNotConnectedError("cheers_smart_butler_gatt")
+                        names = (
+                            device.name,
+                            async_last_advertised_local_name(self.hass, address),
+                        )
+                        qualify_receiver(
+                            client, address, cheers_smart_butler_selection or {},
+                            tuple(name for name in names if name),
+                        )
+                        report.cheers_smart_butler_gatt_valid = True
                         report.writable_count = 1
                         return report
                     if bed_type == BED_TYPE_SECRET_MOTIONBED:
@@ -10146,7 +10199,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     report.axis_receiver_error = err.translation_key
             if is_mattress1st:
                 report.mattress1st_receiver_valid = False
-            if is_softide_335 or is_a136 or is_adjustable_lift_bed or is_lattoflex or iflex_receiver or is_mattress1st or migration_check is not None or bed_type in (
+            if is_softide_335 or is_a136 or is_adjustable_lift_bed or is_lattoflex or iflex_receiver or is_mattress1st or is_cheers_smart_butler or migration_check is not None or bed_type in (
                 BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_AMBIENT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
@@ -10607,6 +10660,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             profile = setup_profile_for(self._manual_data)
             assert profile is not None
             return self._show_profile_questions(profile, self._manual_data, {CONF_PROTOCOL_VARIANT: "alya_layout_invalid"})
+
+        if (
+            self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_CHEERS_SMART_BUTLER
+            and not report.cheers_smart_butler_gatt_valid
+        ):
+            return self.async_abort(reason="cheers_smart_butler_gatt")
 
         if report.secret_motionbed_gatt_valid is False:
             return self.async_abort(reason="secret_motionbed_gatt")

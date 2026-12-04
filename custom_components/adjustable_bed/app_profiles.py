@@ -44,6 +44,7 @@ from .const import (
     BED_TYPE_BF,
     BED_TYPE_CALMA,
     BED_TYPE_CHEERS_SMART_BED,
+    BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -341,6 +342,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "avek": SideProfile("AVEK Ergo System"),
     "active_sleep": SideProfile("Active Sleep"),
     BED_TYPE_LANGJUE: SideProfile("Langjue bed app", variant_owned=True),
+    BED_TYPE_CHEERS_SMART_BUTLER: SideProfile("CHEERS Smart Butler"),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),
     BED_TYPE_ZINUS: SideProfile("Zinus智能", variant_owned=True),
     BED_TYPE_OKIN_REMOTE_BTS: SideProfile(
