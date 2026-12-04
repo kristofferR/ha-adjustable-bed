@@ -881,18 +881,19 @@ def mock_bluetooth_service_info_okimat() -> MagicMock:
 
 
 @pytest.fixture
-def mock_establish_connection(mock_bleak_client: MagicMock) -> Generator[AsyncMock]:
-    """Mock bleak_retry_connector.establish_connection."""
-    with patch(
-        "custom_components.adjustable_bed.coordinator_connection.establish_connection",
-        new_callable=AsyncMock,
-    ) as mock:
-        async def _establish(*_args, **_kwargs):
-            mock_bleak_client.is_connected = True
-            return mock_bleak_client
+def mock_establish_connection(
+    mock_bleak_client: MagicMock, monkeypatch: pytest.MonkeyPatch,
+) -> AsyncMock:
+    """Patch the coordinator on the same stack as test-specific overrides."""
+    async def establish(*_args, **_kwargs):
+        mock_bleak_client.is_connected = True
+        return mock_bleak_client
 
-        mock.side_effect = _establish
-        yield mock
+    mock = AsyncMock(side_effect=establish)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.coordinator_connection.establish_connection", mock,
+    )
+    return mock
 
 
 @pytest.fixture
