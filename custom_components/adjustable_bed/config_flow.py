@@ -205,6 +205,7 @@ from .const import (
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DORSAL,
     BED_TYPE_DOUBLESLEEP,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_EASY_REST,
     BED_TYPE_EASYCTRL,
@@ -574,6 +575,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         "ar_connect",
         BED_TYPE_AMINACH_BASIC,
         BED_TYPE_AMINACH_CONTROL,
+        BED_TYPE_DUNLOPILLO_OFFLINE,
         BED_TYPE_MOTECK_TBA5,
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
@@ -3059,7 +3061,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_AMBIENT, *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES,
             BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME,
-            BED_TYPE_DAUPHIN,
+            BED_TYPE_DAUPHIN, BED_TYPE_DUNLOPILLO_OFFLINE,
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_TSI_RFP, *OKIN_LEGACY_REMOTE_BED_TYPES,
             BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5,
@@ -3103,6 +3105,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             if gatt_roles(client.services) is None:
                 raise BedNotConnectedError("calma_gatt")
+            return
+        if data.get(CONF_BED_TYPE) == BED_TYPE_DUNLOPILLO_OFFLINE:
+            from .beds.furnimove.dunlopillo import select_roles
+
+            select_roles(client, data[CONF_ADDRESS])
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_ELECTROBED:
             from .beds.electrobed import select_link
@@ -3194,6 +3201,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             await async_import_modules(self.hass, "beds.uart_roles")
         if data.get(CONF_BED_TYPE) == BED_TYPE_DANDY_HOME:
             await async_import_modules(self.hass, "beds.dandy_home")
+        if data.get(CONF_BED_TYPE) == BED_TYPE_DUNLOPILLO_OFFLINE:
+            await async_import_modules(self.hass, "beds.furnimove.dunlopillo")
         if data.get(CONF_BED_TYPE) == BED_TYPE_ELECTROBED:
             await async_import_modules(self.hass, "beds.electrobed")
         if data.get(CONF_BED_TYPE) == BED_TYPE_FLEXX_LINK:
@@ -6870,7 +6879,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             connect_kwargs: dict[str, Any] = {
                 "use_services_cache": not (
                     pair_after_service_discovery
-                    or bed_type in (BED_TYPE_FURNIMOVE, BED_TYPE_MOVITA, *ORTHO_APP_BED_TYPES)
+                    or bed_type in (
+                        BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_FURNIMOVE, BED_TYPE_MOVITA,
+                        *ORTHO_APP_BED_TYPES,
+                    )
                 ),
             }
             if request_bond and not pair_after_service_discovery:
@@ -8515,7 +8527,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_BEYOSA,
                                 BED_TYPE_COMFORT_BED,
                                 BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DAUPHIN,
-                                BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
+                                BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
                                 BED_TYPE_EMONS, BED_TYPE_FLEXX_LINK,
                                 BED_TYPE_FURNIMOVE, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
                                 BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *_OKIN_5A_RECEIVER_KEYS,
@@ -8611,8 +8623,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError("tsi_rfp_receiver")
                     if is_svenson and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("svenson_receiver")
+                    if bed_type == BED_TYPE_DUNLOPILLO_OFFLINE:
+                        await async_import_modules(self.hass, "beds.furnimove.dunlopillo")
+                        from .beds.furnimove.dunlopillo import (
+                            require_peer as require_dunlopillo_peer,
+                        )
+
+                        require_dunlopillo_peer(client, address)
                     if (require_fresh_gatt or is_svenson or bed_type in (
-                        BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
+                        BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DUNLOPILLO_OFFLINE,
+                        BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                         BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_TSI_RFP,
                     )) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
@@ -8781,6 +8801,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         from .beds.tsi_rfp import qualify_receiver
 
                         qualify_receiver(client, address)
+                        report.writable_count = 1
+                        return report
+                    if bed_type == BED_TYPE_DUNLOPILLO_OFFLINE:
+                        from .beds.furnimove.dunlopillo import select_roles
+
+                        select_roles(client, address)
                         report.writable_count = 1
                         return report
                     if is_lattoflex:
@@ -9450,6 +9476,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.mattress1st_receiver_valid = False
             if is_a136 or is_lattoflex or iflex_receiver or is_mattress1st or migration_check is not None or bed_type in (
                 BED_TYPE_AMBIENT, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
+                BED_TYPE_DUNLOPILLO_OFFLINE,
                 *OKIN_GATEWAY_APP_TYPES,
                 BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MPE_V2, BED_TYPE_RESTFUL,
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_SHUS,
@@ -9998,7 +10025,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             result is None or not result.succeeded or not report.aminach_control_route_valid
         )
         transport_mismatch = (
-            aminach_control_unverified or a136_unverified or mattress1st_unverified or okin_gateway_unverified
+            (bed_type == BED_TYPE_DUNLOPILLO_OFFLINE and report.writable_count != 1)
+            or aminach_control_unverified or a136_unverified or mattress1st_unverified or okin_gateway_unverified
             or iflex_unverified or emons_unverified
             or dr_oz_unverified or sialiy_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or comfortbase_a118_unverified or dandy_home_unverified or lattoflex_unverified

@@ -7308,6 +7308,12 @@
       "smartbed_alarm_time": {
         "name": "Alarm time"
       },
+      "meise_motion_alarm_time": {
+        "name": "Alarm time"
+      },
+      "meise_motion_anti_snore_level": {
+        "name": "Anti-snore level"
+      },
       "sinca_alarm_time": {
         "name": "Alarm time"
       },
@@ -7749,6 +7755,12 @@
       "smartbed_sonic": {
         "name": "Sonic massage"
       },
+      "meise_motion_privacy": {
+        "name": "Privacy"
+      },
+      "meise_motion_massage": {
+        "name": "Massage"
+      },
       "sinca_privacy": {
         "name": "Privacy mode"
       },
@@ -7877,6 +7889,9 @@
       },
       "furnimove_child_lock": {
         "name": "Child lock"
+      },
+      "dunlopillo_under_bed_light": {
+        "name": "Under-bed light"
       },
       "furnimove_massage_running": {
         "name": "Massage"
@@ -8090,6 +8105,12 @@
       },
       "smartbed_alarm_on": {
         "name": "Alarm enabled"
+      },
+      "meise_motion_alarm_enabled": {
+        "name": "Alarm"
+      },
+      "meise_motion_anti_snore": {
+        "name": "Automatic anti-snore"
       },
       "sinca_alarm_enabled": {
         "name": "Alarm enabled"
@@ -14020,6 +14041,40 @@
         }
       }
     },
+    "meise_motion_sleep": {
+      "name": "meise.motion sleep settings",
+      "description": "Configure automatic anti-snore or read sleep history from a meise.motion Sleep receiver.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select the meise.motion bed."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Choose a side when the bed has two receivers."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "Choose which sleep feature to use."
+        },
+        "enabled": {
+          "name": "Automatic anti-snore",
+          "description": "Turn automatic anti-snore on or off."
+        },
+        "position": {
+          "name": "Position",
+          "description": "Choose which part of the bed to adjust."
+        },
+        "level": {
+          "name": "Level",
+          "description": "Choose the anti-snore adjustment level."
+        },
+        "all_records": {
+          "name": "All records",
+          "description": "Read all stored records instead of only new records."
+        }
+      }
+    },
     "sinca_comfort_command": {
       "name": "Sinca Comfort Bed controls",
       "description": "Refresh settings, read or disable the alarm, adjust automatic anti-snore, or consume local history.",
@@ -15410,6 +15465,18 @@
     "bed_not_connected": {
       "message": "The bed is not connected. Check that it is powered on and in range, then try again."
     },
+    "dunlopillo_offline_gatt": {
+      "message": "This Bluetooth receiver is missing the command characteristic required by the Dunlopillo app."
+    },
+    "dunlopillo_offline_peer": {
+      "message": "Bluetooth connected to a different device. Select your Dunlopillo bed's Bluetooth address and try again."
+    },
+    "dunlopillo_child_lock_active": {
+      "message": "The bed reports that child lock is on. Turn it off with the bed remote before moving the bed."
+    },
+    "dunlopillo_invalid_name": {
+      "message": "Use up to 25 letters or digits, including at least one letter. The bed also accepts Æ, Ø and Å."
+    },
     "bed_stop_unconfirmed": {
       "message": "Home Assistant could not confirm that the bed received Stop on the original Bluetooth connection."
     },
@@ -15961,6 +16028,42 @@
     },
     "smartbed_choose_receiver": {
       "message": "Choose the exact SmartBed receiver in Reconfigure before using saved side controls. Select CB24AB only for a receiver that supports separate Left and Right controls."
+    },
+    "meise_motion_gatt_roles": {
+      "message": "This receiver is missing the write-without-response or notification channel required by meise.motion."
+    },
+    "meise_motion_receiver": {
+      "message": "Choose the Bluetooth receiver used by your meise.motion app."
+    },
+    "meise_motion_layout": {
+      "message": "Choose the layout shown in your meise.motion app."
+    },
+    "meise_motion_child_mode": {
+      "message": "Turn off child mode before using this control."
+    },
+    "meise_motion_hold": {
+      "message": "Choose an available control and a duration from 1 millisecond to 60 seconds."
+    },
+    "meise_motion_memory_slot": {
+      "message": "This meise.motion layout does not offer that saved position."
+    },
+    "meise_motion_alarm_mode": {
+      "message": "Choose a wake action supported by this meise.motion receiver."
+    },
+    "meise_motion_sleep_required": {
+      "message": "Choose a meise.motion receiver with Sleep settings."
+    },
+    "meise_motion_history_busy": {
+      "message": "Wait for the current sleep history read to finish."
+    },
+    "meise_motion_history_cancelled": {
+      "message": "The sleep history read was cancelled."
+    },
+    "meise_motion_history_overflow": {
+      "message": "The sleep history exceeds the record limit. Try reading new records only."
+    },
+    "meise_motion_history_timeout": {
+      "message": "The sleep history read took too long. Try reading new records only."
     },
     "sinca_gatt_roles": {
       "message": "This receiver is missing the write or notification channel required by Sinca Comfort Bed."
@@ -16708,6 +16811,7 @@
     "okin_family_choice": {
       "options": {
         "furnimove": "FurniMove / OKIN Smart Remote app",
+        "dunlopillo_offline": "Dunlopillo app (offline controls)",
         "okin_uuid": "No app: Okimat or OKIN handset code (requires pairing)",
         "okin_dot": "No app: DOT remote (RF34 or RF6707)",
         "okin_rf_eco_bt": "No app: single-actuator staircase, RF ECO BT (requires pairing)",
@@ -18378,6 +18482,12 @@
         "anti_snore": "Set automatic anti-snore",
         "demo_anti_snore": "Demonstrate automatic anti-snore",
         "consume_history": "Consume local history"
+      }
+    },
+    "meise_motion_sleep_operation": {
+      "options": {
+        "anti_snore": "Set automatic anti-snore",
+        "history": "Read sleep history"
       }
     },
     "sinca_comfort_position": {

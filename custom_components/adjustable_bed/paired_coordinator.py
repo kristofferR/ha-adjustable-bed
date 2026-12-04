@@ -65,6 +65,7 @@ from .const import (
     BED_TYPE_KEESON,
     BED_TYPE_LINAK,
     BED_TYPE_MALOUF_APP,
+    BED_TYPE_MEISE_MOTION,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MOTOMOTION,
@@ -734,6 +735,7 @@ class PairedBedCoordinator:
             if isinstance(child, SingleAddressSideCoordinator) or (
                 child.bed_type not in (
                     BED_TYPE_EASY_REST,
+                    BED_TYPE_MEISE_MOTION,
                     BED_TYPE_MLILY_CLASSIC,
                     BED_TYPE_NORDIC_ERGO,
                     BED_TYPE_SECRET_MOTIONBED,
