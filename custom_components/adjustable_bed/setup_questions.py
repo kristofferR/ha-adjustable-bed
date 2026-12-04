@@ -152,6 +152,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
@@ -202,6 +203,7 @@ from .const import (
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
@@ -392,6 +394,7 @@ from .profiles import (
     okin_gateway_apps,
     okin_remote_bts,
     secret_motionbed,
+    softide_335,
     svenson,
     vispring,
 )
@@ -577,6 +580,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_NORDIC_ERGO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "progressive_sleep": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_DUROFLEX_WAVE: GENERIC_FIELDS,
+    BED_TYPE_NEOMOTION: GENERIC_FIELDS,
     "dreamotion_smart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_FLEXX_LINK: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     "flexx_motion": _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -5464,6 +5468,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         derive=_a80_settings,
     ),
+    BED_TYPE_NEOMOTION: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_NEOMOTION), lambda _data: REQUIRED),
+            Question(CONF_HAS_LIGHT, default=False),
+            Question(CONF_HAS_MASSAGE, default=False),
+            Question(CONF_JIECANG_APP_TRANSPORT, jiecang_profiles.NEOMOTION_TRANSPORT_CHOICES, "auto", advanced=True),
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: jiecang_profiles.NEOMOTION_MOTOR_COUNTS.get(data.get(CONF_PROTOCOL_VARIANT), 2),
+        },
+    ),
     BED_TYPE_DUROFLEX_WAVE: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
@@ -5503,6 +5523,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_leva_errors, derive=_leva_settings,
         title=lambda _data: "Leva Bed Remote",
         imports=("profiles.leva",),
+    ),
+    BED_TYPE_SOFTIDE_335: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: softide_335.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, softide_335.CHOICES),
+            Question(CONF_BLE_DEVICE_NAME, text=True),
+        ),
+        validate=lambda data: (
+            {} if (route := softide_335.route_for_name(data.get(CONF_BLE_DEVICE_NAME)))
+            is not None and route == data.get(CONF_PROTOCOL_VARIANT)
+            else {CONF_BLE_DEVICE_NAME: "softide_335_name_route"}
+        ),
     ),
     BED_TYPE_VISPRING: SetupProfile(
         owns={

@@ -1151,6 +1151,7 @@
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
       "a136_receiver": "Home Assistant could not verify the selected Adjustable bed 8.0 receiver.",
+      "softide_335_receiver_mismatch": "Home Assistant could not verify the connected Softide receiver's Bluetooth name and control channels.",
       "hilding_anders_receiver": "Home Assistant could not verify the selected HILDING ANDERS receiver.",
       "dauphin_receiver": "Home Assistant could not verify the selected DAUPHIN receiver.",
       "mattress1st_receiver": "Home Assistant could not verify the selected Mattress1st receiver.",
@@ -1211,6 +1212,7 @@
       "dewert_smart_remote_confirmation_required": "Enter the address of the same receiver you selected from DEWERT smart remote.",
       "okin_remote_bts_receiver": "Confirm this exact Bluetooth address in OKIN smart remote 2.1.",
       "secret_motionbed_confirm_receiver": "Enter the address of this exact receiver from the Secret Motion Bed app.",
+      "softide_335_name_route": "Enter the exact Bluetooth name shown by Softide and choose the matching SFD1 Bluetooth option. The 14S and 20S matches are case-sensitive.",
       "dr_oz_confirm_receiver": "Confirm the selected Bluetooth address in the Dr Oz Base app.",
       "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
       "jd_jingzao_choose_layout": "Choose the Normal or Plus Bluetooth layout shown in the app.",
@@ -8369,6 +8371,12 @@
       "active_sleep_firmness_knee": {"name": "Knee firmness"},
       "active_sleep_firmness_heel": {"name": "Heel firmness"},
       "luffabenzpro3_massage_level": {"name": "Massage intensity"},
+      "neomotion_split_left_massage_intensity": {
+        "name": "Left back massage intensity"
+      },
+      "neomotion_split_right_massage_intensity": {
+        "name": "Right back massage intensity"
+      },
       "shus_heat": {
         "name": "Heat level"
       },
@@ -14677,6 +14685,39 @@
     "duroflex_address": {
       "message": "Bluetooth connected to a different address than the Duroflex Wave receiver you selected."
     },
+    "neomotion_address": {
+      "message": "The Bluetooth connection did not reach the selected NeomotionF address."
+    },
+    "neomotion_transport_ambiguous": {
+      "message": "More than one Bluetooth service matches. Select the receiver service in NeomotionF setup."
+    },
+    "neomotion_gatt": {
+      "message": "The selected device needs one complete NeomotionF Bluetooth service (FF12, FE60, or 8812)."
+    },
+    "neomotion_layout": {
+      "message": "Select the motor layout shown in the NeomotionF app."
+    },
+    "neomotion_layout_report": {
+      "message": "The NeomotionF receiver did not report that it was ready. Close the app, wake the bed, and try again."
+    },
+    "neomotion_hold_duration": {
+      "message": "Hold the preset for up to 60 seconds."
+    },
+    "neomotion_preset": {
+      "message": "The receiver has not reported support for this preset, or the selected memory position is unavailable."
+    },
+    "neomotion_alarm_state": {
+      "message": "Read the current wake alarm before turning it off without specifying a time."
+    },
+    "neomotion_light_state": {
+      "message": "Wait for the bed to report its light settings before changing them."
+    },
+    "neomotion_name": {
+      "message": "Use 1 to 20 letters (A–Z, a–z) or digits for the Bluetooth name."
+    },
+    "neomotion_name_length": {
+      "message": "This Bluetooth receiver accepts names of 1 to 9 or 16 to 20 characters."
+    },
     "duroflex_gatt": {
       "message": "The selected Duroflex Wave receiver must expose one complete Lierda service with separate command, data and name characteristics."
     },
@@ -15160,6 +15201,12 @@
     },
     "leva_receiver_mismatch": {
       "message": "The connected bed did not provide an unambiguous {receiver} receiver for the selected Leva model. Check the Bluetooth device and receiver selection."
+    },
+    "softide_335_receiver_mismatch": {
+      "message": "This device did not provide the Bluetooth name and control channels required by the selected Softide 3.3.5 route. Check the device and the SFD1 Bluetooth option."
+    },
+    "softide_335_live_name": {
+      "message": "The connected scanner did not provide a recent Bluetooth advertisement with the exact Softide 3.3.5 device name. Check the device and the name in the app."
     },
     "aminach_hold_duration": {
       "message": "Choose a hold duration from 100 to 60000 milliseconds."

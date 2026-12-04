@@ -272,6 +272,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
@@ -315,6 +316,7 @@ from .const import (
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SMART_ZONE_BED,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M5X5,
@@ -355,6 +357,7 @@ from .const import (
     CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
     CONF_IDLE_DISCONNECT_SECONDS,
     CONF_JD_JINGZAO_RECEIVER,
+    CONF_JIECANG_APP_TRANSPORT,
     CONF_KAIDI_RESOLVED_VARIANT,
     CONF_LATTOFLEX_RECEIVER,
     CONF_LEGGETT_APP_PROFILE,
@@ -604,6 +607,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         *VERIFIED_A8RM_APPS,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
+        BED_TYPE_NEOMOTION,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
      BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
      BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_VINDO, BED_TYPE_AMBIENT, "silksnow", BED_TYPE_MOTIONFLEX}
@@ -2737,6 +2741,7 @@ class CapabilityReport:
     dandy_home_writer_valid: bool | None = None
     electrobed_transport_valid: bool | None = None
     a136_receiver_valid: bool = False
+    softide_335_receiver_valid: bool = False
     lattoflex_axis_mask: int | None = None
     comfortbase_a118_receiver_valid: bool = False
     jd_jingzao_receiver_valid: bool = False
@@ -2775,6 +2780,7 @@ class CapabilityReport:
     secret_motionbed_gatt_valid: bool | None = None
     dewert_smart_remote_receiver_valid: bool = False
     tsi_rfp_receiver_error: str | None = None
+    neomotion_receiver_error: str | None = None
     axis_receiver_error: str | None = None
     axis_verified_receiver: tuple[str, str | None] | None = None
     # Which path the probe expected to take, and which one it really took. They
@@ -3116,7 +3122,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_BEYOSA, BED_TYPE_CALMA, BED_TYPE_DORSAL,
             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME,
             BED_TYPE_DAUPHIN, BED_TYPE_DUNLOPILLO_OFFLINE,
-            BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
+            BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED, BED_TYPE_NEOMOTION,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_SMART_ZONE_BED,
             BED_TYPE_TSI_RFP, *OKIN_LEGACY_REMOTE_BED_TYPES, BED_TYPE_DEWERT_SMART_REMOTE,
             BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_VISPRING,
@@ -7320,7 +7326,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ):
             self._operation = None
             return await self._finish_with_verify(data, title)
-        if data.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136:
+        if data.get(CONF_BED_TYPE) in (BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_SOFTIDE_335):
+            is_softide_335 = data[CONF_BED_TYPE] == BED_TYPE_SOFTIDE_335
             operation = self._operation
             result = operation.result if operation is not None else None
             report = result.payload if result is not None else None
@@ -7331,9 +7338,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 or result is None
                 or not result.succeeded
                 or not isinstance(report, CapabilityReport)
-                or not report.a136_receiver_valid
+                or not (report.softide_335_receiver_valid if is_softide_335 else report.a136_receiver_valid)
             ):
-                return self.async_abort(reason="a136_receiver")
+                return self.async_abort(
+                    reason="softide_335_receiver_mismatch" if is_softide_335 else "a136_receiver"
+                )
         if data.get(CONF_BED_TYPE) == BED_TYPE_AMINACH_CONTROL:
             operation = self._operation
             result = operation.result if operation is not None else None
@@ -7670,14 +7679,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_ADJUSTABLE_BED_A136,
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BANVILLE, BED_TYPE_BEYOSA,
                 BED_TYPE_DEWERT_SMART_REMOTE,
-                BED_TYPE_COMFORTBASE_A118, BED_TYPE_DAUPHIN, BED_TYPE_DUROFLEX_WAVE,
+                BED_TYPE_COMFORTBASE_A118, BED_TYPE_DAUPHIN, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
                 BED_TYPE_AEROFLEX, BED_TYPE_FLEX_REMOTE, BED_TYPE_FLEXX_LINK,
                 BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP,
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
-                BED_TYPE_VISPRING,
+                BED_TYPE_SOFTIDE_335, BED_TYPE_VISPRING,
                 BED_TYPE_OKIN_REMOTE_BTS,
                 *OKIN_LEGACY_REMOTE_BED_TYPES,
                 *QUALIFIED_KEESON_RECEIVERS,
@@ -7909,6 +7918,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             client_tracker=self.async_track_client,
             octo_pin=self._pending_entry.get(CONF_OCTO_PIN, ""),
             starcode_transport_selector=starcode_transport,
+            neomotion_transport=(
+                self._pending_entry.get(CONF_JIECANG_APP_TRANSPORT, "auto")
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_NEOMOTION else "auto"
+            ),
             leva_profile=leva_profile,
             ergo_wellness_bed_id=self._pending_entry.get(CONF_ERGO_WELLNESS_BED_ID),
             qualified_keeson_confirmed=receiver is not None and receiver.is_confirmed(
@@ -7925,6 +7938,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             migration_check=self._migration_probe_check(),
             require_fresh_gatt=_is_dr_oz(self._pending_entry) or is_axisdrive(self._pending_entry),
             svenson_layout=self._pending_entry.get(CONF_PRODUCT_TYPE),
+            **(
+                {"softide_335_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SOFTIDE_335 else {}
+            ),
             **(
                 {"axis_device_id": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AXIS else {}
@@ -8087,6 +8104,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or report.electrobed_transport_valid is False
             or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SOFTIDE_335
+                and not report.softide_335_receiver_valid
+            )
+            or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136
                 and not report.a136_receiver_valid
             )
@@ -8109,6 +8130,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_DUROFLEX_WAVE
                 and report.duroflex_receiver_valid is not True
+            )
+            or (
+                self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_NEOMOTION
+                and (not report.connected or report.writable_count != 1)
             )
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EASY_REST
@@ -8344,12 +8369,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         jd_jingzao_selection: Mapping[str, Any] | None = None,
         comfortbase_a118_selection: Mapping[str, object] | None = None,
         a136_selection: Mapping[str, object] | None = None,
+        softide_335_name: object = None,
         adjustable_lift_bed_selection: Mapping[str, object] | None = None,
         lattoflex_selection: Mapping[str, object] | None = None,
         axis_device_id: object = None,
         emons_selection: Mapping[str, Any] | None = None,
         smart_zone_model: object = None,
         tsi_rfp_confirmed_address: object = None,
+        neomotion_transport: str = "auto",
         aeroflex_selection: Mapping[str, object] | None = None,
         mattress1st_selection: Mapping[str, Any] | None = None,
         svenson_layout: str | None = None,
@@ -8396,6 +8423,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         has_position_feedback = bed_type_has_position_feedback(bed_type, protocol_variant)
         report = CapabilityReport(position_feedback=has_position_feedback)
         is_a136 = bed_type == BED_TYPE_ADJUSTABLE_BED_A136
+        is_softide_335 = bed_type == BED_TYPE_SOFTIDE_335
         is_adjustable_lift_bed = bed_type == BED_TYPE_ADJUSTABLE_LIFT_BED
         is_lattoflex = bed_type == BED_TYPE_LATTOFLEX
         is_comfortbase_a118 = bed_type == BED_TYPE_COMFORTBASE_A118
@@ -8416,6 +8444,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
         require_fresh_gatt = require_fresh_gatt or is_sialiy
         is_moteck_tba5 = bed_type == BED_TYPE_MOTECK_TBA5
+        is_neomotion = bed_type == BED_TYPE_NEOMOTION
         is_garvee = bed_type == BED_TYPE_RICHMAT_APP and protocol_variant == GARVEE_VARIANT
         is_lp_comfort = bed_type == BED_TYPE_LP_COMFORT
         is_okin_gateway = bed_type in OKIN_GATEWAY_APP_TYPES
@@ -8428,6 +8457,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_dauphin
             or is_lattoflex
             or is_a136
+            or is_softide_335
             or is_adjustable_lift_bed
             or is_mattress1st
             or is_titan_10
@@ -8435,6 +8465,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_smart_zone
             or is_tsi_rfp
             or is_flex_remote
+            or is_neomotion
             or bed_type == BED_TYPE_DEWERT_SMART_REMOTE
             or receiver is not None
             or is_moteck_tba5
@@ -8471,10 +8502,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return report
         if is_lattoflex:
             await async_import_modules(self.hass, "beds.vibradorm.lattoflex")
+        softide_335_transport = None
+        if is_softide_335:
+            await async_import_modules(self.hass, "beds.sleep_assistant.softide_335_link")
+            from .beds.sleep_assistant import softide_335_link as softide_335_transport
         if is_comfortbase_a118:
             await async_import_modules(self.hass, "beds.hestia.comfortbase_a118")
         if is_flex_remote:
             await async_import_modules(self.hass, "beds.flex_remote")
+        if is_neomotion:
+            await async_import_modules(self.hass, "beds.jiecang.neomotion")
         if is_aeroflex and (
             not aeroflex_profile.valid_layout(aeroflex_selection or {})
             or not aeroflex_profile.confirmed_address(aeroflex_selection or {}, address)
@@ -8583,6 +8620,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             route_kwargs["gate"] = power_bob_gate
         elif tba5_routing is not None:
             route_kwargs["gate"] = tba5_routing.gate
+        elif softide_335_transport is not None:
+            route_kwargs["gate"] = lambda: softide_335_transport.gate_receiver(
+                self.hass, address, protocol_variant or "", softide_335_name, preferred_adapter,
+            )
         if wait_progress is not None:
             # Give a bed that is merely between advertising intervals, or that
             # the user is walking over to wake, a chance before refusing.
@@ -8598,6 +8639,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             evidence, device = power_bob_gate()
         elif tba5_routing is not None:
             evidence, device = tba5_routing.gate()
+        elif is_softide_335:
+            evidence, device = route_kwargs["gate"]()
         elif lift_bed_gate is not None:
             evidence, device = lift_bed_gate()
         else:
@@ -8678,6 +8721,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # address lock is reentrant per task, so a helper task would block
         # rather than re-enter.
         try:
+            softide_335_route = None
+            if softide_335_transport is not None:
+                softide_335_route = softide_335_transport.ScannerRoute.require(
+                    self.hass, address, protocol_variant or "", softide_335_name, evidence.source,
+                )
+                probe_client_class = softide_335_transport.Softide335BleakClient
+                probe_options["softide_335_route"] = softide_335_route
+                report.predicted_path = evidence.path
             connect_lock = async_get_connect_lock(self.hass, address)
             if is_svenson and connect_lock.retained_setup_client is not None:
                 try:
@@ -8741,6 +8792,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         require_selection(comfortbase_a118_selection or {}, address)
                         require_peer(address, device.address)
+                    if is_neomotion and device.address.casefold() != address.casefold():
+                        raise BedNotConnectedError("neomotion_address")
                     if is_tsi_rfp and device.address.casefold() != address.casefold():
                         raise BedNotConnectedError("tsi_rfp_receiver")
                     if bed_type == BED_TYPE_EMONS:
@@ -8795,7 +8848,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             use_services_cache=not (
                                 require_fresh_gatt or is_svenson or is_moteck_tba5 or is_garvee or is_lp_comfort
                             ) and bed_type not in (
-                                BED_TYPE_AEROFLEX, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS,
+                                BED_TYPE_AEROFLEX, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_SOFTIDE_335,
                                 "topcare", BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_ADJUSTABLE_LIFT_BED,
                                 BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_BANVILLE, BED_TYPE_CALMA,
                                 *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_BEYOSA,
@@ -8803,7 +8856,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 BED_TYPE_DEWERT_SMART_REMOTE,
                                 BED_TYPE_COMFORTBASE_A118, BED_TYPE_DANDY_HOME, BED_TYPE_DAUPHIN,
                                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
-                                BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE, BED_TYPE_FLEXX_LINK,
+                                BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE, BED_TYPE_FLEXX_LINK, BED_TYPE_NEOMOTION,
                                 BED_TYPE_FURNIMOVE, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
                                 BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *_OKIN_5A_RECEIVER_KEYS,
                                 BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -8897,6 +8950,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             raise BedNotConnectedError("mattress1st_receiver")
                     if is_titan_10 and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("ortho_titan_10_address")
+                    if is_neomotion and client.address.casefold() != address.casefold():
+                        raise BedNotConnectedError("neomotion_address")
                     if is_tsi_rfp and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("tsi_rfp_receiver")
                     axis_module = None
@@ -8914,6 +8969,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError("dewert_smart_remote_receiver_mismatch")
                     if is_flex_remote and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("flex_remote_key_channel")
+                    softide_335_peer = None
+                    if softide_335_route is not None and softide_335_transport is not None:
+                        softide_335_route.require_connected(client)
+                        softide_335_peer = softide_335_transport.require_peer(client, address)
                     verify_okin_peer = None
                     if bed_type == BED_TYPE_OKIN_REMOTE_BTS:
                         await async_import_modules(self.hass, "beds.okin_remote_bts")
@@ -8932,7 +8991,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
                         BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                         BED_TYPE_MATTRESS1ST, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
-                        BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,
+                        BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING,
                     )) and (
                         proxy_source := await async_prepare_fresh_proxy_gatt(
                             client,
@@ -8948,7 +9007,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await previous.disconnect()
                         if previous.is_connected:
                             raise BedNotConnectedError("fresh_gatt_proxy_cache")
-                        if lift_bed_route is not None:
+                        if softide_335_route is not None or lift_bed_route is not None:
                             client = await connect_probe(device)
                         else:
                             client = await establish_connection(
@@ -8967,13 +9026,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             client, previous, proxy_source,
                             **({"expected_peer": address} if is_flex_remote else {}),
                         )
+                        if softide_335_route is not None and softide_335_transport is not None:
+                            softide_335_route.require_connected(client)
+                            softide_335_transport.require_proxy_peer(client, address, softide_335_peer)
                         if lift_bed_route is not None:
                             lift_bed_route.require_connected(client)
                         if is_titan_10 and client.address.casefold() != address.casefold():
                             raise BedNotConnectedError("ortho_titan_10_address")
                     if bed_type in (
                         *VERIFIED_A8RM_APPS, BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_COMFORTBASE_A118,
-                        BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
+                        BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_NEOMOTION,
                         BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA,
                         BED_TYPE_MPE_V2, *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
                         *OKIN_GATEWAY_APP_TYPES,
@@ -9065,6 +9127,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.qualified_keeson_receiver_valid = True
                         return report
                     _report(SetupAction.DISCOVERING_SERVICES)
+                    if softide_335_transport is not None:
+                        softide_335_transport.qualify(
+                            self.hass, client, address, protocol_variant or "", softide_335_name,
+                        )
+                        report.softide_335_receiver_valid = True
+                        report.writable_count = 1
+                        return report
                     if axis_module is not None:
                         transport = axis_module.require_transport(self.hass, client, address, axis_device_id)
                         axis_module.require_link(client, transport)
@@ -9138,6 +9207,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         else:
                             report.flex_remote_receiver_valid = True
                             report.writable_count = 1
+                        return report
+                    if is_neomotion:
+                        from .beds.jiecang.neomotion import select_receiver
+
+                        select_receiver(client, address, neomotion_transport)
+                        report.writable_count = 1
                         return report
                     if is_aeroflex:
                         from .beds.richmat.aeroflex_app import resolve_writer
@@ -9876,6 +9951,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.connected = False
                 if isinstance(err, BedNotConnectedError):
                     report.moteck_tba5_error = err.translation_key
+            if is_neomotion:
+                report.connected = False
+                if isinstance(err, BedNotConnectedError):
+                    report.neomotion_receiver_error = err.translation_key
             if is_aeroflex:
                 report.aeroflex_receiver_valid = False
                 report.connected = False
@@ -9895,7 +9974,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     report.axis_receiver_error = err.translation_key
             if is_mattress1st:
                 report.mattress1st_receiver_valid = False
-            if is_a136 or is_adjustable_lift_bed or is_lattoflex or iflex_receiver or is_mattress1st or migration_check is not None or bed_type in (
+            if is_softide_335 or is_a136 or is_adjustable_lift_bed or is_lattoflex or iflex_receiver or is_mattress1st or migration_check is not None or bed_type in (
                 BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_AMBIENT, BED_TYPE_CHEERS_SMART_BED, BED_TYPE_COMFORTBASE_A118, BED_TYPE_DORSAL,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HASTENS,
@@ -10037,6 +10116,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return "❌ " + await _async_translation(
                 self.hass, "exceptions", "flex_remote_key_channel.message",
                 str(BedNotConnectedError("flex_remote_key_channel")),
+            )
+        if report.neomotion_receiver_error is not None:
+            key = report.neomotion_receiver_error
+            return "❌ " + await _async_translation(
+                self.hass, "exceptions", f"{key}.message", str(BedNotConnectedError(key)),
             )
         if report.emons_receiver_problem is not None:
             return f"❌ {report.emons_receiver_problem}"
@@ -10457,6 +10541,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ADJUSTABLE_BED_A136
             and (not report.connected or not report.a136_receiver_valid)
         )
+        softide_335_unverified = bed_type == BED_TYPE_SOFTIDE_335 and (
+            result is None or not result.succeeded or not report.softide_335_receiver_valid
+        )
         comfortbase_a118_unverified = (
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_COMFORTBASE_A118
             and (not report.connected or not report.comfortbase_a118_receiver_valid)
@@ -10487,6 +10574,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ORTHO_TITAN_10
             and not self._ortho_titan_10_verified()
         )
+        neomotion_unverified = bed_type == BED_TYPE_NEOMOTION and (
+            not report.connected or report.writable_count != 1
+        )
         aeroflex_unverified = bed_type == BED_TYPE_AEROFLEX and (
             result is None or not result.succeeded or not report.aeroflex_receiver_valid
         )
@@ -10508,7 +10598,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         transport_mismatch = (
             (bed_type == BED_TYPE_DUNLOPILLO_OFFLINE and report.writable_count != 1)
             or aminach_control_unverified or axis_unverified or a136_unverified or mattress1st_unverified or okin_gateway_unverified
-            or iflex_unverified or emons_unverified
+            or iflex_unverified or emons_unverified or softide_335_unverified
             or dr_oz_unverified or sialiy_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
             or comfortbase_a118_unverified or dandy_home_unverified or lattoflex_unverified
             or legacy_remote_unverified or vispring_unverified
@@ -10518,7 +10608,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or mlily_classic_unverified
             or aeroflex_unverified
             or smart_zone_unverified
-            or tsi_rfp_unverified
+            or tsi_rfp_unverified or neomotion_unverified
             or (bed_type == BED_TYPE_ADJUSTABLE_LIFT_BED and (result is None or not result.succeeded))
             or (bed_type in BEYOND_SLEEP_BED_TYPES and not report.beyond_sleep_receiver_valid)
             or flexx_link_unverified
@@ -10723,6 +10813,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 )
         elif aeroflex_unverified or mattress1st_unverified:
             capabilities = report.error or ""
+        elif softide_335_unverified:
+            capabilities = report.error or await self._format_capabilities(report)
         elif not movita_unverified or report.movita_transport_valid is False:
             capabilities = await self._format_capabilities(report)
         return self.async_show_form(
