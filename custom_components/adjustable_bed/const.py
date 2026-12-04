@@ -616,6 +616,8 @@ CONF_BASEREMOTE_SINGLE_BASE: Final = "baseremote_single_base"
 BED_TYPE_BEDGEAR: Final = "bedgear"
 BED_TYPE_L2MOTION: Final = "l2motion"
 BED_TYPE_ERGOBED: Final = "ergobed"
+BED_TYPE_ADJUSTABLE_LIFT_BED: Final = "adjustable_lift_bed"
+CONF_ADJUSTABLE_LIFT_BED_RECEIVER: Final = "adjustable_lift_bed_receiver"
 BED_TYPE_MOODBASE: Final = "moodbase"
 BED_TYPE_VIVASLEEP: Final = "vivasleep"
 BED_TYPE_MOTOMOTION: Final = "motomotion"
@@ -1055,6 +1057,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_BEDGEAR,
     BED_TYPE_L2MOTION,
     BED_TYPE_ERGOBED,
+    BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_MOODBASE,
     BED_TYPE_SVEN,
     BED_TYPE_VIVASLEEP,
@@ -1363,6 +1366,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_BEDGEAR,
         BED_TYPE_L2MOTION,
         BED_TYPE_ERGOBED,
+        BED_TYPE_ADJUSTABLE_LIFT_BED,
         BED_TYPE_MOODBASE,
         BED_TYPE_VIVASLEEP,
         BED_TYPE_SLEEP_EVOLUTION,
