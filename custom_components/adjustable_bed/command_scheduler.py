@@ -665,6 +665,7 @@ class CommandContext:
     # An admitted hold owns release even if cancellation prevents its first write.
     hold_owns_release: bool = False
     cleanup_stop_sent: bool = False
+    cleanup_stop_session: tuple[int, object] | None = None
     # Snapshot the toggled action before preemption and any reconnect so the
     # incoming request can end that action without starting it again.
     active_action_key: str | None = None
@@ -700,6 +701,13 @@ class CommandContext:
     # stopped it from sending; together they say what reached the bed.
     frames_written: int = 0
     frames_skipped: int = 0
+
+    def cleanup_stop_matches(self, generation: int, session: object | None) -> bool:
+        """Check delivery and any session identity recorded by the writer."""
+        recorded = self.cleanup_stop_session
+        return self.cleanup_stop_sent and (
+            recorded is None or (recorded[0] == generation and recorded[1] is session)
+        )
 
     def request_cancel(self, outcome: CommandOutcome) -> None:
         """Distinguish repeated cancellations of this exact resource admission."""

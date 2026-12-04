@@ -6,6 +6,7 @@ import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_LOGICDATA,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_VIBRADORM,
@@ -41,10 +42,14 @@ def test_exact_sole_payload_precedes_company_without_selecting_product(
     assert result.manufacturer_id == company
     assert result.requires_characteristic_check is True
     assert result.confidence == 0.6
-    assert result.signals == [
+    signals = [
         "manufacturer:vmatbasic_conditional_record",
         "raw_first_ad_order:unknown",
     ]
+    if company == 0x066B:
+        signals.append("advertisement:dunlopillo_offline_candidate")
+        assert result.ambiguous_types == [BED_TYPE_DUNLOPILLO_OFFLINE]
+    assert result.signals == signals
 
 
 @pytest.mark.parametrize(
