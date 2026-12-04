@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from contextlib import nullcontext
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
@@ -56,6 +56,7 @@ class ErgoBedController(BedgearController):
     profile: ErgoBedProfile
     _receiver_type = ErgoBedReceiver
     _timer_max = TIMER_MAX_SECONDS
+    _count_setting_queries: ClassVar[bool] = True
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, profile: ErgoBedProfile) -> None:
         super().__init__(coordinator, name=profile.name, profile=profile)
@@ -90,10 +91,13 @@ class ErgoBedController(BedgearController):
         await self._send(clock_frame(dt_util.now()), link, cancel)
 
     async def async_after_connect(self, session: ControllerSession) -> None:
-        if self.profile.alarm:
+        if self.supports_clock_sync:
             self._startup_task = self._coordinator.entry.async_create_background_task(
                 session.hass, self._startup(session, self._current()), "ErgoBed clock and status"
             )
+
+    def _startup_wait_seconds(self) -> float:
+        return STARTUP_DELAY_MS / 1000
 
     async def _startup(self, session: ControllerSession, link: Link) -> None:
         def current() -> bool:
@@ -104,7 +108,7 @@ class ErgoBedController(BedgearController):
                 await self._sync_clock(link)
 
         try:
-            await asyncio.sleep(STARTUP_DELAY_MS / 1000)
+            await asyncio.sleep(self._startup_wait_seconds())
             if current():
                 await self._coordinator.async_execute_controller_query(
                     initialize, skip_disconnect=True, run_if=current, preserve_idle_deadline=True
@@ -207,7 +211,9 @@ class ErgoBedController(BedgearController):
         if not 0 <= seconds <= TIMER_MAX_SECONDS:
             raise invalid("value_out_of_range", min=0, max=TIMER_MAX_SECONDS, step=1)
         await self._write_settings(
-            (TIMER_PREFIX, timer_frame(seconds)), update=LIGHT_TIMER(rounded_timer_seconds(seconds))
+            (TIMER_PREFIX, timer_frame(seconds)),
+            update=LIGHT_TIMER(rounded_timer_seconds(seconds)),
+            count_queries=self._count_setting_queries,
         )
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
@@ -223,7 +229,10 @@ class ErgoBedController(BedgearController):
             assert observed is not None
             hour, minute = decimal(observed[0]), decimal(observed[1])
         strength = alarm.massage_intensity if alarm.enabled else 0
-        await self._write_settings((TIMER_PREFIX, alarm_frame(hour, minute, strength)))
+        await self._write_settings(
+            (TIMER_PREFIX, alarm_frame(hour, minute, strength)),
+            count_queries=self._count_setting_queries,
+        )
 
     @property
     def supports_lights(self) -> bool:
