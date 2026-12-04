@@ -116,6 +116,7 @@ from .const import (
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_MOTIONBED,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_ORTHO_FALCON,
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
@@ -330,6 +331,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "active_sleep": SideProfile("Active Sleep"),
     BED_TYPE_LANGJUE: SideProfile("Langjue bed app", variant_owned=True),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),
+    BED_TYPE_OKIN_REMOTE_BTS: SideProfile(
+        "OKIN smart remote 2.1", frozenset({CONF_MOTOR_COUNT}), variant_owned=True,
+    ),
     BED_TYPE_GHOSTBED: SideProfile("GhostBed", frozenset({CONF_HAS_LIGHT})),
     BED_TYPE_FLEXISPOT: SideProfile("Flexispot", frozenset({CONF_HAS_LIGHT})),
     BED_TYPE_LINX: SideProfile("Linx", variant_owned=True),

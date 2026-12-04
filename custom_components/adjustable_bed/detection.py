@@ -185,6 +185,7 @@ from .const import (
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_NORDIC,
     BED_TYPE_OKIN_ORE,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK,
@@ -751,6 +752,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
     BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
+    BED_TYPE_OKIN_REMOTE_BTS: "OKIN smart remote 2.1 app (DewertOkin)",
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     "onlysnore": "Snore Monitor app",
@@ -1260,6 +1262,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_DEWERT_SMART_REMOTE,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
+        BED_TYPE_OKIN_REMOTE_BTS,
         BED_TYPE_EMONS,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
@@ -1417,14 +1420,14 @@ def detect_bed_type_from_gatt_services(
                 bed_type=BED_TYPE_OKIN_CST,
                 confidence=0.8,
                 signals=[*signals, "gatt_service:nordic_dfu"],
-                ambiguous_types=[BED_TYPE_OKIN_7BYTE, BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_FURNIMOVE],
+                ambiguous_types=[BED_TYPE_OKIN_7BYTE, BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_FURNIMOVE, BED_TYPE_OKIN_REMOTE_BTS],
             )
 
         return DetectionResult(
             bed_type=BED_TYPE_OKIN_RF_ECO_BT,
             confidence=0.6,
             signals=signals,
-            ambiguous_types=[BED_TYPE_FURNIMOVE],
+            ambiguous_types=[BED_TYPE_FURNIMOVE, BED_TYPE_OKIN_REMOTE_BTS],
         )
 
     return DetectionResult(bed_type=None, confidence=0.0, signals=[])
@@ -2203,6 +2206,14 @@ def _detect_shared_app_candidates(
     """Append shared app hints while retaining earlier receiver priorities."""
     from .profiles.mpe_v2 import receiver_model as mpe_model
     from .profiles.symphony import scan_matches as symphony_scan_matches
+
+    # The shared Okin service offers this app as a choice. It proves no handset.
+    if (
+        first.service(BED_TYPE_OKIN_REMOTE_BTS) and result.confidence < 0.8
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_OKIN_REMOTE_BTS]
+        result.signals.append("hint:okin_remote_bts_app_candidate")
 
     shared_uart = first.service(BED_TYPE_SECRET_MOTIONBED) and result.bed_type in (
         None, BED_TYPE_RICHMAT, BED_TYPE_KEESON, BED_TYPE_OKIN_NORDIC, BED_TYPE_OKIN_64BIT, "smartbed",
