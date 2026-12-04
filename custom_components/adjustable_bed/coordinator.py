@@ -2176,7 +2176,10 @@ class AdjustableBedCoordinator(
                         with bluetooth_errors_translated():
                             await stop_current_session(context)
                 elif cancellation_only and not self.reconnect_for_explicit_stop:
-                    await self._async_fence_refresh_stop(lambda: stop_current_session(context))
+                    await self._async_fence_refresh_stop(
+                        lambda: stop_current_session(context),
+                        attempt_stop_after_cleanup_error=traits.stop_after_cleanup_error,
+                    )
                 elif self._bed_type in (BED_TYPE_AMBIENT, BED_TYPE_SHUS):
                     # Settle an admitted write without opening a link for STOP.
                     async with self._command_lock:
@@ -2223,7 +2226,12 @@ class AdjustableBedCoordinator(
         if self._failed_hold_release is None:
             self._failed_hold_release = retry
 
-    async def _async_fence_refresh_stop(self, stop: Callable[[], Awaitable[None]]) -> None:
+    async def _async_fence_refresh_stop(
+        self,
+        stop: Callable[[], Awaitable[None]],
+        *,
+        attempt_stop_after_cleanup_error: bool = False,
+    ) -> None:
         """Settle admitted work and fence its controller without preparing any link.
 
         The scheduler has already cancelled the active operation. Its submitted
@@ -2235,11 +2243,20 @@ class AdjustableBedCoordinator(
                 await retry()
                 self._failed_hold_release = None
                 return
-            if (context := current_command_context()) is not None:
-                for preempted in context.preempted_contexts:
-                    if preempted.hold_cleanup_error is not None:
-                        with bluetooth_errors_translated():
-                            raise preempted.hold_cleanup_error
+            context = current_command_context()
+            preempted = context.preempted_contexts if context is not None else ()
+            cleanup_error = next(
+                (owner.hold_cleanup_error for owner in preempted if owner.hold_cleanup_error is not None),
+                None,
+            )
+            if cleanup_error is not None:
+                with bluetooth_errors_translated():
+                    if attempt_stop_after_cleanup_error and not self.okin_legacy_stop_unconfirmed:
+                        try:
+                            await stop()
+                        except Exception as stop_error:
+                            raise cleanup_error from stop_error
+                    raise cleanup_error
             if self.okin_legacy_stop_unconfirmed:
                 raise BedNotConnectedError("okin_legacy_write_unconfirmed")
             if async_get_connect_lock(self.hass, self.address).proxy_disconnect_pending:
@@ -2909,7 +2926,9 @@ class AdjustableBedCoordinator(
 
         async def stop_current_link(context: CommandContext) -> None:
             if require_current_link and any(
-                owner.cleanup_stop_matches(generation, stop_session) for owner in context.preempted_contexts
+                owner.cleanup_stop_matches(generation, stop_session)
+                and (owner.cleanup_covers_motor is None or owner.cleanup_covers_motor(resource))
+                for owner in context.preempted_contexts
             ):
                 return
             if (
@@ -2929,7 +2948,10 @@ class AdjustableBedCoordinator(
         async def stop_operation(context: CommandContext) -> None:
             with command_target_scope(targets):
                 if cancellation_only and (require_current_link or not self.reconnect_for_explicit_stop):
-                    await self._async_fence_refresh_stop(lambda: stop_current_link(context))
+                    await self._async_fence_refresh_stop(
+                        lambda: stop_current_link(context),
+                        attempt_stop_after_cleanup_error=traits.stop_after_cleanup_error,
+                    )
                     return
                 if require_current_link:
                     await self._async_send_stop_command(

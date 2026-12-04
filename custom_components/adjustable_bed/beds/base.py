@@ -71,6 +71,7 @@ from .entity_specs import (
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
+    ControllerTemperatureSpec,
     MotorCommandCallable,
     MotorControlSpec,
     PositionNumberSpec,
@@ -1424,6 +1425,11 @@ class BedController(GattWriter):
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         """Return product controls with immutable ranges for the selected profile."""
+        return ()
+
+    @property
+    def controller_temperature_specs(self) -> tuple[ControllerTemperatureSpec, ...]:
+        """Return zones with power and a measured and target temperature."""
         return ()
 
     @property

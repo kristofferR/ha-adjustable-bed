@@ -101,6 +101,20 @@ class ControllerNumberSpec:
 
 
 @dataclass(frozen=True, slots=True)
+class ControllerTemperatureSpec:
+    """A thermostatic zone with one Celsius setpoint and on/off control."""
+
+    key: str
+    power_key: StateKey[bool | None]
+    current_temperature_key: StateKey[float | None]
+    target_temperature_key: StateKey[float | None]
+    min_temperature: float
+    max_temperature: float
+    step: float
+    set_fn: Callable[[BedController, bool | None, float | None], Coroutine[Any, Any, None]]
+
+
+@dataclass(frozen=True, slots=True)
 class ControllerSwitchSpec:
     """An immutable controller-declared on/off setting.
 

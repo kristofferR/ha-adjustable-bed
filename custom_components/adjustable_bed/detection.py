@@ -261,6 +261,7 @@ from .const import (
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
+    BED_TYPE_STAREEP,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SUTA,
     BED_TYPE_SUTA_KING_KOIL,
@@ -1093,6 +1094,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_ELECTROBED: "ELECTROBED app (S3-4)",
     BED_TYPE_DOUBLESLEEP: "OKIN SleepEase (DoubleSleep / XiaoBao)",
     BED_TYPE_HARLEQUIN: "Harlequin adjustable mattress",
+    BED_TYPE_STAREEP: "Stareep app (R3, S3 and MI 70)",
     BED_TYPE_VISPRING: "Vispring Remote",
     BED_TYPE_SLEEPTRACKER: "Tempur Sleeptracker-AI (ProSmart, ActiveBreeze)",
     # Diagnostic
@@ -1285,6 +1287,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         BED_TYPE_OKIN_REMOTE_BTS,
         BED_TYPE_EMONS,
+        BED_TYPE_STAREEP,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
         BED_TYPE_NEOMOTION,

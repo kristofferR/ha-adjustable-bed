@@ -531,17 +531,18 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
     for spec in specs:
         # These STOP paths consume the interrupted command's release receipt.
         # Keep older synthetic STOP rows stable.
-        scheduled = controller._coordinator.bed_type in {
+        bed_type = controller._coordinator.bed_type
+        scheduled = bed_type in {
             "atlas_lift", "bedtech_bed_control", "calma", "comfort_bed", "easy_rest",
             "ergoguest", "gardaflex", "hugel", "mattress1st", "mlily_classic", "purely_sleep", "richmat_easy_rest", "shuda",
             "sherwood", "smart_base", "smartrest", "titan_enso", "topcare", "zinus",
-        }
+        } or (bed_type == "stareep" and spec.hold is not None and spec.hold.stop_scope == "motor")
         # Stop between refresh ticks, during each profile's bounded tap.
         after_s = {
             "easy_rest": 0.15, "gardaflex": 0.05, "hugel": 0.35, "mattress1st": 0.05,
             "mlily_classic": 0.1, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05,
             "zinus": 0.05,
-        }.get(controller._coordinator.bed_type, STOP_AFTER_S)
+        }.get(bed_type, STOP_AFTER_S)
         if svenson:
             scheduled, after_s = True, 0.22
         if stop_during_timed_move and spec.timed_move_fn is not None:
@@ -605,6 +606,23 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 Command(
                     f"number:{spec.key}={bound:g}",
                     lambda ctrl, fn=spec.set_fn, v=bound: fn(ctrl, v),
+                    True,
+                )
+            )
+    for spec in _value(controller, "controller_temperature_specs", ()):
+        for value in (True, False):
+            plan.append(
+                Command(
+                    f"climate:{spec.key}={'on' if value else 'off'}",
+                    lambda ctrl, fn=spec.set_fn, power=value: fn(ctrl, power, None),
+                    True,
+                )
+            )
+        for target in (spec.min_temperature, spec.max_temperature):
+            plan.append(
+                Command(
+                    f"climate:{spec.key}={target:g}",
+                    lambda ctrl, fn=spec.set_fn, temp=target: fn(ctrl, None, temp),
                     True,
                 )
             )
@@ -2042,6 +2060,14 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_PRODUCT_TYPE: "2ZONE"},
             factory_kwargs={"device_name": "2ZONE-123"},
+        )
+    if bed_type == const.BED_TYPE_STAREEP:
+        from tests.stareep_vectors import MI_BASE_PRESENT, MI_QUERY
+
+        return Scenario(
+            id=bed_type, bed_type=bed_type, protocol_variant="mi20",
+            entry_data={const.CONF_STAREEP_RECEIVER: FakeClient.address, const.CONF_MOTOR_PULSE_COUNT: 1},
+            replies={f"write:{MI_QUERY}": MI_BASE_PRESENT},
         )
     if bed_type == const.BED_TYPE_TALY:
         return taly_scenarios()[0]
@@ -3896,6 +3922,21 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    from tests import stareep_vectors as stareep
+
+    scenarios.extend(
+        Scenario(
+            id=f"stareep:{variant}", bed_type="stareep", protocol_variant=variant, layout_id="stareep",
+            entry_data={"stareep_receiver": FakeClient.address, "motor_pulse_count": 1},
+            replies=replies,
+        )
+        for variant, replies in (
+            ("fi10", {}),
+            ("fi21", {f"write:{stareep.FI_OTHER['FI_SNORE_QUERY']}": "ffffffff01002c11ff0200110000004c05"}),
+            ("mi30", {f"write:{stareep.MI_QUERY}": stareep.MI_BASE_PRESENT}),
+            ("mi70", {f"write:{stareep.MI70_QUERY}": stareep.MI70_REPORT}),
+        )
+    )
     scenarios.append(Scenario(
         id=f"{const.BED_TYPE_ZINUS}:{B800}",
         bed_type=const.BED_TYPE_ZINUS,

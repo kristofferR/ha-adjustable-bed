@@ -4331,6 +4331,12 @@
  "climate:sleep_number_thermal_climate_right": {
   "card_section": "climate"
  },
+ "climate:stareep_left_temperature": {
+  "card_section": "climate"
+ },
+ "climate:stareep_right_temperature": {
+  "card_section": "climate"
+ },
  "cover:adjustable_bed_a136_back": {
   "card_section": "motors",
   "card_motor": "adjustable_bed_a136_back"
@@ -5731,6 +5737,18 @@
   "card_section": "lighting",
   "card_role": "level"
  },
+ "number:stareep_back_massage_frequency": {
+  "card_section": "massage"
+ },
+ "number:stareep_back_massage_intensity": {
+  "card_section": "massage"
+ },
+ "number:stareep_leg_massage_frequency": {
+  "card_section": "massage"
+ },
+ "number:stareep_leg_massage_intensity": {
+  "card_section": "massage"
+ },
  "number:suta_1_setpoint": {
   "card_section": "utility"
  },
@@ -6207,6 +6225,18 @@
  "select:starcode_color": {
   "card_section": "lighting",
   "card_role": "mood"
+ },
+ "select:stareep_back_massage_timer": {
+  "card_section": "massage"
+ },
+ "select:stareep_leg_massage_timer": {
+  "card_section": "massage"
+ },
+ "select:stareep_snore_mode": {
+  "card_section": "utility"
+ },
+ "select:stareep_snore_sensitivity": {
+  "card_section": "utility"
  },
  "select:suta_king_koil_massage_mode": {
   "card_section": "massage"
@@ -7533,6 +7563,9 @@
  "sensor:starcode_sonic_mode": {
   "card_section": "hidden"
  },
+ "sensor:stareep_night_light_remaining": {
+  "card_section": "hidden"
+ },
  "sensor:super_colchones": {
   "card_section": "hidden"
  },
@@ -8015,6 +8048,18 @@
  },
  "switch:smartbed_sonic": {
   "card_section": "massage"
+ },
+ "switch:stareep_back_massage": {
+  "card_section": "massage"
+ },
+ "switch:stareep_child_lock": {
+  "card_section": "utility"
+ },
+ "switch:stareep_leg_massage": {
+  "card_section": "massage"
+ },
+ "switch:stareep_sensor_light": {
+  "card_section": "utility"
  },
  "switch:superior_sleep_massage": {
   "card_section": "massage"

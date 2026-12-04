@@ -11,7 +11,11 @@ from homeassistant.components.climate import (
     ClimateEntity,
     ClimateEntityDescription,
 )
-from homeassistant.components.climate.const import ClimateEntityFeature, HVACMode
+from homeassistant.components.climate.const import (
+    ClimateEntityFeature,
+    ClimateServiceArgument,
+    HVACMode,
+)
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
@@ -21,6 +25,7 @@ from .controller_state import AnyStateKey, ControllerState, StateKey, sided
 from .entity import AdjustableBedEntity
 from .entity_runtime import EntityRuntime, named_for_side, own_sides
 from .entity_sweep import PlatformEntities, records_entities
+from .errors import invalid
 from .paired_coordinator import entity_runtimes
 from .runtime_data import entry_runtime
 from .state_keys import (
@@ -44,6 +49,7 @@ from .state_keys import (
 
 if TYPE_CHECKING:
     from .beds.base import BedController
+    from .beds.entity_specs import ControllerTemperatureSpec
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -183,13 +189,16 @@ async def async_setup_entry(
 
 def _climate_entities_for(
     hass: HomeAssistant, coordinator: EntityRuntime
-) -> list[AdjustableBedClimate]:
+) -> list[ClimateEntity]:
     """Build climate entities for a single (child or standalone) coordinator."""
     controller = coordinator.capability_controller
     if controller is None:
         return []
 
-    entities: list[AdjustableBedClimate] = []
+    entities: list[ClimateEntity] = [
+        AdjustableBedTemperatureClimate(coordinator, spec)
+        for spec in controller.controller_temperature_specs
+    ]
 
     thermal_sides = own_sides(coordinator, controller.thermal_climate_sides)
     if thermal_sides:
@@ -501,3 +510,70 @@ class AdjustableBedClimate(AdjustableBedEntity, ClimateEntity):
             self._coordinator.name,
         )
         await self._coordinator.async_execute_controller_command(command_fn)
+
+
+class AdjustableBedTemperatureClimate(AdjustableBedEntity, ClimateEntity):
+    """One thermostat zone with reported power and temperatures."""
+
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT_COOL]
+    _attr_supported_features = (
+        ClimateEntityFeature.TARGET_TEMPERATURE
+        | ClimateEntityFeature.TURN_ON
+        | ClimateEntityFeature.TURN_OFF
+    )
+
+    def __init__(self, coordinator: EntityRuntime, spec: ControllerTemperatureSpec) -> None:
+        super().__init__(coordinator, CARD_CLIMATE)
+        self._spec = spec
+        self._attr_unique_id = coordinator.entity_unique_id(spec.key)
+        self._attr_translation_key = spec.key
+        self._attr_min_temp = spec.min_temperature
+        self._attr_max_temp = spec.max_temperature
+        self._attr_target_temperature_step = self._attr_precision = spec.step
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self._coordinator.register_controller_state_callback(self._handle_state_update)
+        )
+
+    @callback
+    def _handle_state_update(self, state: ControllerState) -> None:
+        if state.keys() & {
+            self._spec.power_key,
+            self._spec.current_temperature_key,
+            self._spec.target_temperature_key,
+        }:
+            self.async_write_ha_state()
+
+    @property
+    def hvac_mode(self) -> HVACMode | None:
+        powered = self._coordinator.controller_state.get(self._spec.power_key)
+        if powered is None:
+            return None
+        return HVACMode.HEAT_COOL if powered else HVACMode.OFF
+
+    @property
+    def native_current_temperature(self) -> float | None:
+        return self._coordinator.controller_state.get(self._spec.current_temperature_key)
+
+    @property
+    def native_target_temperature(self) -> float | None:
+        return self._coordinator.controller_state.get(self._spec.target_temperature_key)
+
+    async def _async_set(self, mode: HVACMode | None, target: float | None) -> None:
+        if mode is not None and mode not in self.hvac_modes:
+            raise invalid("option_unavailable")
+        if mode is not None or target is not None:
+            power = mode != HVACMode.OFF if mode is not None else None
+            await self._async_send(lambda controller: self._spec.set_fn(controller, power, target))
+
+    async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
+        await self._async_set(hvac_mode, None)
+
+    async def async_set_temperature(self, **kwargs: Any) -> None:
+        await self._async_set(
+            kwargs.get(ClimateServiceArgument.HVAC_MODE),
+            kwargs.get(ClimateServiceArgument.TEMPERATURE),
+        )

@@ -42,11 +42,14 @@ so the name does not tell which app's controls your bed needs.
 | ✅ | Adjustable bed 8.0 (8) | `com.wnhz.shidaodianqi` | [Adjustable bed 8.0](#adjustable-bed-80) |
 | ✅ | [Motion Bed](https://play.google.com/store/apps/details?id=com.sn.blackdianqi) 1.24 (34) | `com.sn.blackdianqi` | [Motion Bed](#motion-bed) |
 | ✅ | [ELECTROBED](https://apkpure.net/electrobed/com.sn.b4u) 1.6 (6) | `com.sn.b4u` | [ELECTROBED S3-4](#electrobed-s3-4) |
+| ✅ | [Stareep](https://play.google.com/store/apps/details?id=com.dreame.yuexsleep) 1.1.0 (17) | `com.dreame.yuexsleep` | [Stareep R3 (FI)](stareep.md#r3-fi) |
 
 - Bedsense Bases (`com.ore.bedsense`) is a different app and wire format; see its
   [profile](keeson.md#ore-comfort-bed-profiles).
 - Motion Bed and Woosa Sleep share a developer (`com.sn` prefix) but are separate
   profiles; Motion Bed never changes the Solace routes.
+- The [Stareep R3 profile](stareep.md#r3-fi) shares the fixed-frame encoders.
+  It binds to the selected receiver's live GATT roles.
 
 ## Features
 

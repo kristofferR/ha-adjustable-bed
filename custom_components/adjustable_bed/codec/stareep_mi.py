@@ -1,0 +1,226 @@
+"""The Stareep MI AA10 carrier, commands and notification elements."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import IntEnum
+from typing import Final
+
+from cryptography.hazmat.primitives import padding
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+_HEADER: Final = b"\xaa\x10"
+_CIPHER: Final = Cipher(algorithms.AES(b"mmzn_blue_202309"), modes.ECB())
+_BLOCK_BYTES: Final = 16
+_MOTOR_STATE_OPS: Final = frozenset({0x81, 0x53})
+
+
+class Motion(IntEnum):
+    """A command for exactly one motor slot."""
+
+    STOP = 0
+    RAISE = 1
+    LOWER = 2
+
+
+class Preset(IntEnum):
+    """Recall modes in the common MI home controls."""
+
+    ZERO_G = 3
+    CRADLE_SLEEP = 5
+    FLAT = 6
+
+
+def _trailer(body: bytes) -> bytes:
+    crc = 0xFFFF
+    for byte in body:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ (0xA001 if crc & 1 else 0)
+    digits = f"{crc:x}"
+    if len(digits) < 4:
+        digits = "0" + digits
+    # Android drops an unpaired nibble and puts a lone byte at the end.
+    if len(digits) < 4:
+        return bytes((0, int(digits[:2], 16)))
+    return bytes.fromhex(digits)[::-1]
+
+
+def _frame(*elements: bytes) -> bytes:
+    body = b"".join(bytes((len(element) + 1,)) + element for element in elements)
+    plain = bytes((len(body) + 1,)) + body
+    padder = padding.PKCS7(128).padder()
+    encryptor = _CIPHER.encryptor()
+    cipher = encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
+    # The app converts through an unsigned BigInteger before writing the carrier.
+    cipher = cipher.lstrip(b"\x00") or b"\x00"
+    frame = _HEADER + bytes((len(cipher) + 5,)) + cipher
+    return frame + _trailer(frame)
+
+
+BASE_QUERY: Final = _frame(b"\x34\x00", b"\x35\x00")
+THERMAL_QUERY: Final = _frame(b"\x35\x00")
+WRITE_SIZE: Final = len(BASE_QUERY)
+STRETCH_RAISE: Final = _frame(bytes.fromhex("181014ffff0101"))
+STRETCH_FLAT: Final = _frame(bytes.fromhex("18000000000101"))
+STRETCH_STOP: Final = _frame(bytes.fromhex("9200000000"))
+
+
+def motor(slot: int, motion: Motion) -> bytes:
+    """Leave the other slots untouched."""
+    if slot not in (0, 1):
+        raise ValueError("Expected the back or leg motor slot")
+    slots = bytearray(b"\xff" * 4)
+    slots[slot] = motion
+    return _frame(b"\x92" + slots)
+
+
+def recall(preset: Preset) -> bytes:
+    return _frame(bytes((0x53, preset, 0xFF)))
+
+
+def night_light(on: bool, level: int, minutes: int) -> bytes:
+    payload = (
+        bytes((1, level)) + (minutes or 0xFFFF).to_bytes(2, "big") if on else b"\x00\xff\xff\xff"
+    )
+    return _frame(b"\xac" + payload)
+
+
+def night_state(payload: bytes) -> tuple[bool, int | None, int | None] | None:
+    if len(payload) < 4 or payload[0] not in (0, 1):
+        return None
+    minutes = int.from_bytes(payload[2:4], "big")
+    return (
+        bool(payload[0]),
+        payload[1] if payload[1] <= 100 else None,
+        minutes if minutes != 0xFFFF else None,
+    )
+
+
+class ThermalSide(IntEnum):
+    LEFT = 0
+    RIGHT = 1
+
+
+@dataclass(frozen=True, slots=True)
+class ThermalState:
+    powered: bool
+    actual: float | None
+    target: float | None
+
+
+def thermal_power(side: ThermalSide, on: bool) -> bytes:
+    zones = bytearray(b"\xff\xff")
+    zones[side] = int(on)
+    return _frame(b"\xe0" + zones)
+
+
+def thermal_target(side: ThermalSide, celsius: float) -> bytes:
+    if not 16 <= celsius <= 40:
+        raise ValueError("Expected a temperature between 16 and 40 °C")
+    return _frame(bytes((0xE1, side)) + round(celsius * 10).to_bytes(2, "big"))
+
+
+def thermal_state(payload: bytes) -> tuple[ThermalState, ThermalState] | None:
+    if len(payload) < 16 or any(power not in (0, 1) for power in payload[:2]):
+        return None
+
+    def temperature(offset: int) -> float | None:
+        value = int.from_bytes(payload[offset : offset + 2], "big")
+        return value / 10 if 160 <= value <= 400 else None
+
+    return (
+        ThermalState(bool(payload[0]), temperature(2), temperature(4)),
+        ThermalState(bool(payload[1]), temperature(6), temperature(8)),
+    )
+
+
+type Elements = tuple[tuple[int, bytes], ...]
+
+
+def _elements(frame: bytes) -> Elements:
+    cipher = frame[3:-2]
+    if not cipher or len(cipher) % _BLOCK_BYTES:
+        return ()
+    try:
+        decryptor = _CIPHER.decryptor()
+        padded = decryptor.update(cipher) + decryptor.finalize()
+        unpadder = padding.PKCS7(128).unpadder()
+        plain = unpadder.update(padded) + unpadder.finalize()
+    except ValueError:
+        return ()
+    if not plain or plain[0] != len(plain):
+        return ()
+
+    elements = []
+    offset = 1
+    while offset < len(plain):
+        length = plain[offset]
+        end = offset + length
+        if length < 2 or end > len(plain):
+            return ()
+        elements.append((plain[offset + 1], plain[offset + 2 : end]))
+        offset = end
+    return tuple(elements)
+
+
+def base_state(elements: Elements) -> bool | None:
+    states = {
+        payload[:2] == b"\x01\x01"
+        for opcode, payload in elements
+        if opcode in _MOTOR_STATE_OPS and len(payload) >= 4
+    }
+    return states.pop() if len(states) == 1 else None
+
+
+class Notifications:
+    """Reassemble the app's framed notification stream for one subscription."""
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+
+    def feed(self, data: bytes) -> tuple[Elements, ...]:
+        if len(self._buffer) + len(data) > 4096:
+            self._buffer.clear()
+        self._buffer.extend(data)
+        packets = []
+        while len(self._buffer) >= 3:
+            start = self._buffer.find(b"\xaa")
+            if start == -1:
+                self._buffer.clear()
+                break
+            del self._buffer[:start]
+            if len(self._buffer) < 3:
+                break
+            kind = self._buffer[1]
+            if kind in (0x10, 0x20):
+                size = self._buffer[2]
+            elif kind == 0x30:
+                if len(self._buffer) < 4:
+                    break
+                size = int.from_bytes(self._buffer[2:4], "big")
+            else:
+                size = 0
+            if size < (4 if kind == 0x30 else 3) or size > 4096:
+                del self._buffer[0]
+                continue
+            if len(self._buffer) < size:
+                break
+            if kind == 0x10 and (elements := _elements(bytes(self._buffer[:size]))):
+                packets.append(elements)
+            del self._buffer[:size]
+        return tuple(packets)
+
+
+class BaseNotifications:
+    """Decode only MI motor-base reports."""
+
+    def __init__(self) -> None:
+        self._stream = Notifications()
+
+    def feed(self, data: bytes) -> tuple[bool, ...]:
+        return tuple(
+            state
+            for elements in self._stream.feed(data)
+            if (state := base_state(elements)) is not None
+        )

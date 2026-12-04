@@ -212,6 +212,7 @@ from .const import (
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
+    BED_TYPE_STAREEP,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
@@ -326,6 +327,7 @@ from .const import (
     CONF_STARCODE_M5X5_PROFILE,
     CONF_STARCODE_TRANSPORT_SELECTOR,
     CONF_STARCODE_UI_SELECTOR,
+    CONF_STAREEP_RECEIVER,
     CONF_SYMPHONY_SIDE,
     CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     CONF_TITAN_ENSO_CONFIRMED_ADDRESS,
@@ -428,6 +430,7 @@ from .profiles import roewa as roewa_app
 from .profiles import sleep_assist_pro as sleep_assist_pro_app
 from .profiles import sleep_assistant as sleep_assistant_app
 from .profiles import softide as softide_app
+from .profiles import stareep as stareep_app
 from .profiles import taly as taly_app
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.awmotion import CHOICES as AWMOTION_CHOICES
@@ -3580,6 +3583,12 @@ def _morpheus_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {CONF_MORPHEUS_RECEIVER: "morpheus_confirmation_required"}
 
 
+def _stareep_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    if stareep_app.receiver_confirmed(data.get(CONF_ADDRESS), data.get(CONF_STAREEP_RECEIVER)):
+        return {}
+    return {CONF_STAREEP_RECEIVER: "stareep_confirmation_required"}
+
+
 def _zinus_errors(data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.zinus import MODELS, receiver_confirmed
 
@@ -5895,6 +5904,28 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
         title=lambda _data: "Easy Rest app (ER-800)",
+    ),
+    BED_TYPE_STAREEP: _asking(
+        BED_TYPE_STAREEP,
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_STAREEP), REQUIRED),
+            Question(
+                CONF_STAREEP_RECEIVER,
+                lambda data: {data[CONF_ADDRESS]: "Yes, this address controls one standalone bed in Stareep"},
+                REQUIRED,
+            ),
+        ),
+        validate=_stareep_errors,
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: 4 if data.get(CONF_PROTOCOL_VARIANT) in stareep_app.FI_EXTRA_MOTORS else 2,
+        },
     ),
     BED_TYPE_BANVILLE: SetupProfile(
         owns={

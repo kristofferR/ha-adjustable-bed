@@ -93,6 +93,7 @@ from .const import (
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
+    BED_TYPE_STAREEP,
     BED_TYPE_SVANE,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
@@ -193,6 +194,7 @@ from .profiles.sleeptime import SELECTORS as SLEEPTIME_SELECTORS
 from .profiles.softide import MODELS as SOFTIDE_CHOICES
 from .profiles.softide_335 import CHOICES as SOFTIDE_335_CHOICES
 from .profiles.somos import CHOICES as SOMOS_CHOICES
+from .profiles.stareep import CHOICES as STAREEP_VARIANTS
 from .profiles.super_colchones import VARIANTS as SUPER_COLCHONES_VARIANTS
 from .profiles.sven import CHOICES as SVEN_CHOICES
 from .profiles.symphony import SELECTORS as SYMPHONY_SELECTORS
@@ -291,6 +293,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DOUBLESLEEP: DOUBLESLEEP_VARIANTS,
     BED_TYPE_BANVILLE: BANVILLE_VARIANTS,
     BED_TYPE_HARLEQUIN: HARLEQUIN_VARIANTS,
+    BED_TYPE_STAREEP: STAREEP_VARIANTS,
     "symphony": {"auto": AUTOMATIC_LABEL, **SYMPHONY_SELECTORS},
     BED_TYPE_GLIDEAWAY_MOTION: GLIDEAWAY_MOTION_MODELS,
     BED_TYPE_ADJUSTABLE_BED_A136: A136_VARIANTS,

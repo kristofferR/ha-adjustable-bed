@@ -614,6 +614,7 @@
           "comfortbase_a118_receiver": "ComfortBase Bluetooth receiver",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
+          "stareep_receiver": "Standalone Stareep receiver",
           "zinus_receiver": "Zinus智能 Bluetooth receiver",
           "adjustable_lift_bed_receiver": "Bluetooth address controlled by Adjustable Lift Bed",
           "aeroflex_confirmed_address": "Bluetooth address used in the Aeroflex app",
@@ -716,6 +717,7 @@
           "comfortbase_a118_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
@@ -1141,6 +1143,7 @@
     },
     "abort": {
       "aeroflex_receiver": "Home Assistant could not verify the selected Aeroflex receiver.",
+      "stareep_verification_required": "Home Assistant could not verify the Bluetooth connection for the selected Stareep model and address.",
       "dewert_smart_remote_receiver_mismatch": "The selected receiver does not offer the expected DEWERT write and notification channels.",
       "secret_motionbed_gatt": "The selected receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed.",
       "sealy_smart_life_gatt": "Could not verify the Sealy Smart Life China Bluetooth receiver. Check the exact receiver name, close the bed app, and try again.",
@@ -1188,6 +1191,7 @@
       "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device."
     },
     "error": {
+      "stareep_confirmation_required": "Confirm the address that the Stareep app uses to control your standalone bed.",
       "svenson_probe_release": "The last Bluetooth check still owns the connection to this bed. Select an app again to retry the release.",
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
       "richmat_easy_rest_product": "Choose the A8RM receiver.",
@@ -1467,6 +1471,7 @@
           "aeroflex_confirmed_address": "Bluetooth address used in the Aeroflex app",
           "aeroflex_receiver": "Aeroflex Bed Bluetooth receiver",
           "aeroflex_transport": "Bluetooth receiver type",
+          "stareep_receiver": "Standalone Stareep receiver",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
@@ -1608,6 +1613,7 @@
           "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
           "aeroflex_receiver": "Confirm that Aeroflex Bed 1.0.7 controls this exact Bluetooth device.",
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
+          "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
           "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
@@ -1693,6 +1699,7 @@
           "aeroflex_confirmed_address": "Bluetooth address used in the Aeroflex app",
           "aeroflex_receiver": "Aeroflex Bed Bluetooth receiver",
           "aeroflex_transport": "Bluetooth receiver type",
+          "stareep_receiver": "Standalone Stareep receiver",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
@@ -1926,6 +1933,7 @@
           "aeroflex_confirmed_address": "Bluetooth address used in the Aeroflex app",
           "aeroflex_receiver": "Aeroflex Bed Bluetooth receiver",
           "aeroflex_transport": "Bluetooth receiver type",
+          "stareep_receiver": "Standalone Stareep receiver",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
           "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
@@ -6080,6 +6088,7 @@
       "jd_jingzao_head_massage_level": {"name": "Head massage level"},
       "jd_jingzao_foot_massage_level": {"name": "Foot massage level"},
       "jd_jingzao_massage_timer": {"name": "Current massage timer"},
+      "stareep_night_light_remaining": {"name": "Night light time remaining"},
       "movita_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -7709,6 +7718,10 @@
       "taly_left_temperature_power": {"name": "Left heating and cooling"},
       "taly_right_temperature_power": {"name": "Right heating and cooling"},
       "luffabenzpro3_regular_sleep": {"name": "Regular sleep"},
+      "stareep_back_massage": {"name": "Back massage"},
+      "stareep_leg_massage": {"name": "Leg massage"},
+      "stareep_sensor_light": {"name": "Motion-activated light"},
+      "stareep_child_lock": {"name": "Child lock"},
       "vivasleep_sync_enabled": {
         "name": "Base synchronization"
       },
@@ -8419,6 +8432,10 @@
       "active_sleep_firmness_knee": {"name": "Knee firmness"},
       "active_sleep_firmness_heel": {"name": "Heel firmness"},
       "luffabenzpro3_massage_level": {"name": "Massage intensity"},
+      "stareep_back_massage_intensity": {"name": "Back massage intensity"},
+      "stareep_leg_massage_intensity": {"name": "Leg massage intensity"},
+      "stareep_back_massage_frequency": {"name": "Back massage frequency"},
+      "stareep_leg_massage_frequency": {"name": "Leg massage frequency"},
       "neomotion_split_left_massage_intensity": {
         "name": "Left back massage intensity"
       },
@@ -9031,6 +9048,22 @@
       "luffabenzpro3_sleep_duration": {
         "name": "Regular sleep duration",
         "state": {"30": "30 minutes", "60": "60 minutes", "90": "90 minutes"}
+      },
+      "stareep_back_massage_timer": {
+        "name": "Back massage timer",
+        "state": {"10": "10 minutes", "20": "20 minutes", "30": "30 minutes"}
+      },
+      "stareep_leg_massage_timer": {
+        "name": "Leg massage timer",
+        "state": {"10": "10 minutes", "20": "20 minutes", "30": "30 minutes"}
+      },
+      "stareep_snore_mode": {
+        "name": "Anti-snore mode",
+        "state": {"immediate": "Immediate", "after_sleep": "After falling asleep", "off": "Off"}
+      },
+      "stareep_snore_sensitivity": {
+        "name": "Anti-snore sensitivity",
+        "state": {"low": "Low", "medium": "Medium", "high": "High"}
       },
       "shus_mode": {
         "name": "Bed mode",
@@ -10170,6 +10203,8 @@
       }
     },
     "climate": {
+      "stareep_left_temperature": {"name": "Left temperature"},
+      "stareep_right_temperature": {"name": "Right temperature"},
       "sleep_number_thermal_climate": {
         "name": "Climate"
       },
@@ -14679,6 +14714,24 @@
     }
   },
   "exceptions": {
+    "stareep_model": {
+      "message": "Choose the Stareep model and confirm the address of the standalone receiver."
+    },
+    "stareep_gatt": {
+      "message": "The selected Stareep address must offer an unambiguous Bluetooth write channel and notification channel."
+    },
+    "stareep_write_capacity": {
+      "message": "The current Bluetooth connection cannot send a complete Stareep command in one write. Try another Bluetooth adapter or proxy."
+    },
+    "stareep_motor_base": {
+      "message": "The Stareep receiver did not confirm a motor base with back and leg controls. Check the model and wake the bed."
+    },
+    "stareep_thermal_status": {
+      "message": "The Stareep receiver did not report both temperature zones. Check that the selected address belongs to your MI 70."
+    },
+    "stareep_snore_unavailable": {
+      "message": "The Stareep bed has not reported a connected anti-snore module on this Bluetooth connection."
+    },
     "cheers_smart_bed_writer": {
       "message": "The selected receiver does not expose the Smart Bed control characteristic."
     },

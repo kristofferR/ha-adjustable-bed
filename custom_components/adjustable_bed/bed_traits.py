@@ -191,6 +191,7 @@ from .const import (
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
+    BED_TYPE_STAREEP,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SUTA,
     BED_TYPE_SUTA_KING_KOIL,
@@ -242,6 +243,7 @@ from .const import (
     VARIANT_AUTO,
     resolve_explicit_bed_type,
 )
+from .profiles.stareep import MI_MOTOR_MODELS
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -275,6 +277,8 @@ class BedTraits:
     queue_conflicting_commands: bool = False
     # A separate public STOP must stay on the admitted link, even after release.
     session_bound_stop: bool = False
+    # Attempt explicit STOP even if the preempted release failed.
+    stop_after_cleanup_error: bool = False
     # Controls keep state in the connection-scoped controller, so a new entry
     # keeps the link between commands by default.
     connection_scoped_state: bool = False
@@ -587,6 +591,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
         single_command_target=True,
     ),
+    BED_TYPE_STAREEP: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_command_target=True,
+    ),
     BED_TYPE_ERGOMOTION: _PERCENT_FEEDBACK_SCOPED,
     BED_TYPE_ERGOMOTION_4: _NO_ANGLES,
     BED_TYPE_ESHINE: _NO_ANGLES,
@@ -886,6 +894,12 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         return _NONE
     resolved = resolve_explicit_bed_type(bed_type, protocol_variant)
     traits = _BED_TRAITS.get(resolved, _NONE)
+    if resolved == BED_TYPE_STAREEP and (protocol_variant or "").startswith("mi"):
+        return replace(
+            traits,
+            cancellation_only_stop=True,
+            stop_after_cleanup_error=protocol_variant in MI_MOTOR_MODELS,
+        )
     if resolved == BED_TYPE_RICHMAT_APP:
         from .profiles.richmat import GARVEE_VARIANT
 

@@ -44,11 +44,12 @@ from custom_components.adjustable_bed.button import (
     PairedBedGestureReleaseButton,
     PairedBedStopButton,
 )
-from custom_components.adjustable_bed.card import CardPlacement, CardRole, motor_card
+from custom_components.adjustable_bed.card import CARD_CLIMATE, CardPlacement, CardRole, motor_card
 from custom_components.adjustable_bed.climate import (
     FOOTWARMING_CLIMATE_DESCRIPTION,
     SLEEP_NUMBER_THERMAL_CLIMATE_DESCRIPTION,
     AdjustableBedClimate,
+    AdjustableBedTemperatureClimate,
     _build_side_footwarming_climate_description,
     _build_side_thermal_climate_description,
 )
@@ -196,6 +197,8 @@ def spec_entities(controller: BedController) -> Iterator[Placed]:
             # An untranslated action takes the class's shared "remote_action" key.
             key = "remote_action" if spec.translation_key is None else spec.translation_key
             yield Placed(ControllerActionButton, (spec,), key, spec.card)
+    for spec in controller.controller_temperature_specs:
+        yield Placed(AdjustableBedTemperatureClimate, (spec,), spec.key, CARD_CLIMATE)
     for spec in controller.controller_switch_specs:
         yield Placed(AdjustableBedControllerSwitch, (spec,), spec.translation_key, spec.card)
         if spec.combine_sides and spec.state_key is not None:
