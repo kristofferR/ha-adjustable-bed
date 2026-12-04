@@ -1,0 +1,352 @@
+{
+  "control_rows": [
+    [
+      "head-up",
+      "Head up",
+      1,
+      6,
+      "E5 FE 16 00 00 00 01 05",
+      "04 02 00 00 00 01"
+    ],
+    [
+      "head-down",
+      "Head down",
+      2,
+      9,
+      "E5 FE 16 00 00 00 02 04",
+      "04 02 00 00 00 02"
+    ],
+    [
+      "foot-up",
+      "Foot up",
+      4,
+      13,
+      "E5 FE 16 00 00 00 04 02",
+      "04 02 00 00 00 04"
+    ],
+    [
+      "foot-down",
+      "Foot down",
+      8,
+      16,
+      "E5 FE 16 00 00 00 08 FE",
+      "04 02 00 00 00 08"
+    ],
+    [
+      "reset-up",
+      "Reset / combined up",
+      256,
+      20,
+      "E5 FE 16 00 00 01 00 05",
+      "04 02 00 00 01 00"
+    ],
+    [
+      "reset-down",
+      "Reset / combined down",
+      512,
+      23,
+      "E5 FE 16 00 00 02 00 04",
+      "04 02 00 00 02 00"
+    ],
+    [
+      "lift-up",
+      "Lift up",
+      16,
+      27,
+      "E5 FE 16 00 00 00 10 F6",
+      "04 02 00 00 00 10"
+    ],
+    [
+      "lift-down",
+      "Lift down",
+      32,
+      30,
+      "E5 FE 16 00 00 00 20 E6",
+      "04 02 00 00 00 20"
+    ],
+    [
+      "chair-up",
+      "Chair up",
+      64,
+      34,
+      "E5 FE 16 00 00 00 40 C6",
+      "04 02 00 00 00 40"
+    ],
+    [
+      "chair-down",
+      "Chair down",
+      128,
+      37,
+      "E5 FE 16 00 00 00 80 86",
+      "04 02 00 00 00 80"
+    ],
+    [
+      "lamp",
+      "Lamp key",
+      12,
+      45,
+      "E5 FE 16 00 00 00 0C FA",
+      "04 02 00 00 00 0C"
+    ],
+    [
+      "ubb",
+      "Under-bed light key",
+      3,
+      46,
+      "E5 FE 16 00 00 00 03 03",
+      "04 02 00 00 00 03"
+    ]
+  ],
+  "release": {
+    "P1A": "E5 FE 16 00 00 00 00 06",
+    "P1B": "04 02 00 00 00 00"
+  },
+  "compose": {
+    "P1A": "E5 FE 16 00 00 00 11 F5",
+    "P1B": "04 02 00 00 00 11"
+  },
+  "poll": {
+    "P1A": null,
+    "P1B": "00 04"
+  },
+  "feedback": [
+    {
+      "id": "P1A-set",
+      "variant": "P1A",
+      "input_bytes": "E3 FE 06 00 81 97",
+      "start_mask": 0,
+      "start_status": 0,
+      "end_mask": 129,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1B-set",
+      "variant": "P1B",
+      "input_bytes": "02 06 00 81",
+      "start_mask": 0,
+      "start_status": 0,
+      "end_mask": 129,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1A-clear-07",
+      "variant": "P1A",
+      "input_bytes": "E3 FE 07 00 81 96",
+      "start_mask": 131,
+      "start_status": 0,
+      "end_mask": 2,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1B-clear-07",
+      "variant": "P1B",
+      "input_bytes": "02 07 00 81",
+      "start_mask": 131,
+      "start_status": 0,
+      "end_mask": 2,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1A-xor",
+      "variant": "P1A",
+      "input_bytes": "E3 FE 08 00 81 95",
+      "start_mask": 3,
+      "start_status": 0,
+      "end_mask": 130,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1B-xor",
+      "variant": "P1B",
+      "input_bytes": "02 08 00 81",
+      "start_mask": 3,
+      "start_status": 0,
+      "end_mask": 130,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1A-xor-six-ignored",
+      "variant": "P1A",
+      "input_bytes": "E7 FE 08 00 00 00 00 00 81 91",
+      "start_mask": 3,
+      "start_status": 0,
+      "end_mask": 3,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1B-xor-six-ignored",
+      "variant": "P1B",
+      "input_bytes": "06 08 00 00 00 00 00 81",
+      "start_mask": 3,
+      "start_status": 0,
+      "end_mask": 3,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1A-clear-09",
+      "variant": "P1A",
+      "input_bytes": "E3 FE 09 00 81 94",
+      "start_mask": 131,
+      "start_status": 0,
+      "end_mask": 2,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1B-clear-09",
+      "variant": "P1B",
+      "input_bytes": "02 09 00 81",
+      "start_mask": 131,
+      "start_status": 0,
+      "end_mask": 2,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1A-snapshot-even",
+      "variant": "P1A",
+      "input_bytes": "E5 FE 0B 03 F0 01 30 ED",
+      "start_mask": 512,
+      "start_status": 0,
+      "end_mask": 816,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1B-snapshot-even",
+      "variant": "P1B",
+      "input_bytes": "04 0B 03 F0 01 30",
+      "start_mask": 512,
+      "start_status": 0,
+      "end_mask": 816,
+      "end_status": 0,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1A-snapshot-odd",
+      "variant": "P1A",
+      "input_bytes": "E6 FE 0B 03 F0 01 30 41 AB",
+      "start_mask": 0,
+      "start_status": 0,
+      "end_mask": 304,
+      "end_status": 65,
+      "evidence": [
+        "E-feedback"
+      ]
+    },
+    {
+      "id": "P1B-snapshot-odd",
+      "variant": "P1B",
+      "input_bytes": "05 0B 03 F0 01 30 41",
+      "start_mask": 0,
+      "start_status": 0,
+      "end_mask": 304,
+      "end_status": 65,
+      "evidence": [
+        "E-feedback"
+      ]
+    }
+  ],
+  "cs_response": {
+    "id": "synthetic-cs-range",
+    "input_bytes": "01 03 F8",
+    "expected_display": "-8",
+    "evidence": [
+      "E-cs"
+    ]
+  },
+  "dis_responses": [
+    {
+      "id": "synthetic-dis-1",
+      "characteristic": "2a29",
+      "name": "Manufacturer Name",
+      "input_bytes": "41 30 31",
+      "expected_display": "A01",
+      "evidence": [
+        "E-dis"
+      ]
+    },
+    {
+      "id": "synthetic-dis-2",
+      "characteristic": "2a24",
+      "name": "Model Number",
+      "input_bytes": "41 30 32",
+      "expected_display": "A02",
+      "evidence": [
+        "E-dis"
+      ]
+    },
+    {
+      "id": "synthetic-dis-3",
+      "characteristic": "2a25",
+      "name": "Serial Number",
+      "input_bytes": "41 30 33",
+      "expected_display": "A03",
+      "evidence": [
+        "E-dis"
+      ]
+    },
+    {
+      "id": "synthetic-dis-4",
+      "characteristic": "2a27",
+      "name": "Hardware Revision",
+      "input_bytes": "41 30 34",
+      "expected_display": "A04",
+      "evidence": [
+        "E-dis"
+      ]
+    },
+    {
+      "id": "synthetic-dis-5",
+      "characteristic": "2a26",
+      "name": "Firmware Revision",
+      "input_bytes": "41 30 35",
+      "expected_display": "A05",
+      "evidence": [
+        "E-dis"
+      ]
+    },
+    {
+      "id": "synthetic-dis-6",
+      "characteristic": "2a28",
+      "name": "Software Revision",
+      "input_bytes": "41 30 36",
+      "expected_display": "A06",
+      "evidence": [
+        "E-dis"
+      ]
+    }
+  ]
+}

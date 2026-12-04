@@ -74,6 +74,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_DEMO,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DAUPHIN,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
@@ -202,6 +203,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TALY,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
@@ -232,6 +234,7 @@ from .const import (
     CONF_CB24_BED_SELECTION,
     CONF_COMFORTBASE_A118_RECEIVER,
     CONF_DANDY_HOME_CONFIRMED_ADDRESS,
+    CONF_DEWERT_SMART_REMOTE_RECEIVER,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_DR_OZ_RECEIVER,
     CONF_EMONS_CONFIRMED_ADDRESS,
@@ -371,7 +374,15 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
-from .profiles import dauphin, emons, moteck_tba5, okin_gateway_apps, secret_motionbed, softide_335
+from .profiles import (
+    dauphin,
+    dewert_smart_remote,
+    emons,
+    moteck_tba5,
+    okin_gateway_apps,
+    secret_motionbed,
+    softide_335,
+)
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
 from .profiles import ergosportive as ergosportive_app
@@ -386,6 +397,7 @@ from .profiles import roewa as roewa_app
 from .profiles import sleep_assist_pro as sleep_assist_pro_app
 from .profiles import sleep_assistant as sleep_assistant_app
 from .profiles import softide as softide_app
+from .profiles import taly as taly_app
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.awmotion import CHOICES as AWMOTION_CHOICES
 from .profiles.baseremote import SIDE_LAYOUTS as BASEREMOTE_SIDE_LAYOUTS
@@ -5391,6 +5403,30 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             if (motors := dauphin.MOTOR_COUNTS.get(data.get(CONF_PRODUCT_TYPE))) is not None else {}
         ),
     ),
+    BED_TYPE_DEWERT_SMART_REMOTE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: dewert_smart_remote.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, dewert_smart_remote.LAYOUT_CHOICES),
+            Question(CONF_DEWERT_SMART_REMOTE_RECEIVER, text=True),
+        ),
+        validate=lambda data: (
+            {CONF_PROTOCOL_VARIANT: "invalid_variant_for_bed_type"}
+            if data.get(CONF_PROTOCOL_VARIANT) not in dewert_smart_remote.LAYOUTS
+            else {} if dewert_smart_remote.confirmed_receiver(
+                data.get(CONF_ADDRESS), data.get(CONF_DEWERT_SMART_REMOTE_RECEIVER),
+            )
+            else {CONF_DEWERT_SMART_REMOTE_RECEIVER: "dewert_smart_remote_confirmation_required"}
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: dewert_smart_remote.MOTOR_COUNTS[data[CONF_PROTOCOL_VARIANT]],
+        } if data.get(CONF_PROTOCOL_VARIANT) in dewert_smart_remote.MOTOR_COUNTS else {},
+    ),
     BED_TYPE_HILDING_ANDERS: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
         questions=(Question(CONF_HILDING_ANDERS_RECEIVER_ADDRESS, text=True),),
@@ -5404,6 +5440,28 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PROTOCOL_VARIANT: "auto",
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
+    ),
+    BED_TYPE_TALY: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2, CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_HAS_MASSAGE: False,
+            CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
+        },
+        questions=(
+            Question(CONF_BLE_DEVICE_NAME, text=True),
+            Question(taly_app.CONF_TALY_PIN, default="", text=True, advanced=True),
+        ),
+        validate=lambda data: {
+            **({CONF_BLE_DEVICE_NAME: "taly_invalid_name"}
+               if taly_app.identify(data.get(CONF_BLE_DEVICE_NAME)) is None else {}),
+            **({taly_app.CONF_TALY_PIN: "taly_invalid_pin"}
+               if not taly_app.valid_pin(data.get(taly_app.CONF_TALY_PIN, "")) else {}),
+        },
+        derive=lambda data: {
+            CONF_PROTOCOL_VARIANT: route[0].key
+        } if (route := taly_app.identify(data.get(CONF_BLE_DEVICE_NAME))) else {},
+        seed=_discovered_name_seed,
+        title=lambda _data: "Taly Sleep",
     ),
     BED_TYPE_GHOSTBED: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,
