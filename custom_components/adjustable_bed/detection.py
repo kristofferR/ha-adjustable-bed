@@ -84,6 +84,7 @@ from .const import (
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EASY_REST,
@@ -794,6 +795,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "instant_comfort": "Instant Comfort app",
     "mline": "M Line app",
     "sinca_comfort": "Sinca Comfort Bed app",
+    "meise_motion": "meise.motion app",
     "luniosmart": "Lunio Smart+ app",
     "sleep_evolution": "SleepEvolution app",
     "wsilver_legacy": "W.Silver Products app (older version)",
@@ -873,6 +875,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_GHOSTBED: "GhostBed app",
     "kingkoil": "King Koil Bed app",
     BED_TYPE_DUNLOPILLO: "Dunlopillo Remote app",
+    BED_TYPE_DUNLOPILLO_OFFLINE: "Dunlopillo app (offline controls)",
     BED_TYPE_JUNASLEEP: "JunaSleep app",
     BED_TYPE_MOVITA: "Movita AI-1000 app",
     BED_TYPE_SOFLIER: "Soflier app",
@@ -2780,6 +2783,25 @@ def _detect_bed_type_with_app_candidates(
             if BED_TYPE_HJBED not in (result.ambiguous_types or ()):
                 result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_HJBED]
             result.signals.append("name:hjbed_app_candidate")
+    from .discovery_hints.dunlopillo_offline import SCAN_COMPANY, SCAN_SERVICE
+
+    # Device Information and the company ID are shared. Offer an app choice
+    # for known bed candidates. The standard service alone cannot discover a bed.
+    if result.bed_type is not None and (
+        (
+            first.service(BED_TYPE_DUNLOPILLO_OFFLINE)
+            and str(service_info.service_uuids[0]).lower() == SCAN_SERVICE
+        )
+        or (
+            first.manufacturer(BED_TYPE_DUNLOPILLO_OFFLINE)
+            and min(service_info.manufacturer_data) == SCAN_COMPANY
+        )
+    ):
+        result.ambiguous_types = list(dict.fromkeys(
+            [*(result.ambiguous_types or ()), BED_TYPE_DUNLOPILLO_OFFLINE]
+        ))
+        result.signals.append("advertisement:dunlopillo_offline_candidate")
+
     from .profiles.sven import admits as sven_admits
 
     if sven_admits(service_info.name, advertised_local_name(service_info)) and not any(signal.startswith("excluded:") for signal in result.signals):
