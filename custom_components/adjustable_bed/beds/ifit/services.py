@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import voluptuous as vol
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
 
 from ...const import DOMAIN
+from ...errors import invalid
 from ...import_executor import async_import_modules
 
 
@@ -20,6 +22,8 @@ def register_services(hass: HomeAssistant) -> None:
     )
 
     async def handle(call: ServiceCall) -> None:
+        if call.data.get("confirmed") is not True:
+            raise invalid("confirmation_required", action="save the iFit preset")
         targets = _call_targets(call)
         admissions = [
             _capture_command_admission(c, side, ALL_COMMAND_RESOURCES) for c, side in targets
@@ -48,6 +52,7 @@ def register_services(hass: HomeAssistant) -> None:
             {
                 vol.Required("device_id"): DEVICE_IDS,
                 vol.Required("preset"): vol.In(("zero_g", "anti_snore", "lounge", "incline")),
+                vol.Required("confirmed"): cv.boolean,
                 **SIDE_FIELD,
             }
         ),

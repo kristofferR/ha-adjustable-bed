@@ -91,7 +91,7 @@ def select_control(client: BleakClient, address: str) -> BleakGATTCharacteristic
     # HaMgmt and other opaque backends may queue or retry past admission.
     # BlueZ has an explicit retry guard. ESPHome submits before its first wait.
     if native_bluez_backend(client) is None and not client_uses_esphome_proxy(client):
-        raise BedNotConnectedError("mattress1st_backend", backend=type(client._backend).__name__)
+        raise BedNotConnectedError("mattress1st_backend")
     table = client.services
     services = [service for service in table if service.uuid.lower() == app.SERVICE_UUID]
     if len(services) != 1:

@@ -400,6 +400,7 @@ class StarcodeM5X5Controller(BedController, StarcodeGroupMember):
                 else CARD_UTILITY,
                 # Saving or resetting overwrites stored positions, so the card asks first.
                 requires_confirmation=key.startswith("save_") or key == "reset",
+                enforce_confirmation=key == "reset",
                 # The bed reports this state itself; the query is a fallback.
                 diagnostic=key == "query",
                 # Clearing every saved position is maintenance: there to enable.

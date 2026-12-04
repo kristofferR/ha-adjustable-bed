@@ -5,6 +5,7 @@ from typing import Final
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
+from homeassistant.helpers import config_validation as cv
 
 from ...const import DOMAIN
 from ...errors import invalid
@@ -32,6 +33,8 @@ LEVELS: Final = {"low": 1, "medium": 3, "high": 6}
 
 async def handle_command(call: ServiceCall) -> ServiceResponse:
     action = call.data["action"]
+    if action == "demo_anti_snore" and call.data.get("confirmed") is not True:
+        raise invalid("confirmation_required", action="run the anti-snore demonstration")
     targets = _call_targets(call)
     if action == "consume_history" and sum(len(_command_targets(p, s)) for p, s in targets) != 1:
         raise invalid("one_bed_only")
@@ -76,7 +79,7 @@ async def handle_command(call: ServiceCall) -> ServiceResponse:
         admit=True,
         admissions=admissions,
     )
-    return result
+    return result if call.return_response else None
 
 
 def register_services(hass: HomeAssistant) -> None:
@@ -88,11 +91,11 @@ def register_services(hass: HomeAssistant) -> None:
             {
                 vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
                 vol.Required("action"): vol.In(ACTIONS),
-                vol.Optional("enabled", default=True): bool,
+                vol.Optional("enabled", default=True): cv.boolean,
                 vol.Optional("position", default="head"): vol.In(POSITIONS),
                 vol.Optional("level", default="low"): vol.In(LEVELS),
-                vol.Optional("all_records", default=False): bool,
-                vol.Optional("confirmed", default=False): bool,
+                vol.Optional("all_records", default=False): cv.boolean,
+                vol.Optional("confirmed", default=False): cv.boolean,
                 **SIDE_FIELD,
             }
         ),

@@ -658,6 +658,7 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
                 save_button(
                     f"meise_motion_save_{key}", label,
                     lambda c, name=key: cast(MeiseMotionController, c).save_position(name),
+                    enforce_confirmation=True,
                 )
                 for key, label in (("zero_g", "Save zero gravity"), ("tv", "Save TV position"))
             )

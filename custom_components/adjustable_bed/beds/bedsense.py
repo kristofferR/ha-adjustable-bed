@@ -260,6 +260,7 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
                     scheduler_resource="*",
                     # Clearing forgets a saved position.
                     requires_confirmation=key.startswith("clear_"),
+                    enforce_confirmation=key.startswith("clear_"),
                 )
             )
         return unique_buttons(specs)

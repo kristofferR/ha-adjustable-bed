@@ -18,6 +18,7 @@ def register_services(hass: HomeAssistant) -> None:
         _call_targets,
         _capture_command_admission,
         _preflight_and_execute,
+        _whole_number,
     )
 
     async def handle(call: ServiceCall) -> None:
@@ -110,7 +111,7 @@ def register_services(hass: HomeAssistant) -> None:
             {
                 **base,
                 vol.Required("directions"): directions_schema,
-                vol.Required("duration_ms"): vol.All(vol.Coerce(int), vol.Range(min=1, max=60000)),
+                vol.Required("duration_ms"): vol.All(_whole_number, vol.Range(min=1, max=60000)),
             }
         ),
     )
@@ -142,12 +143,12 @@ def register_services(hass: HomeAssistant) -> None:
             {
                 **base,
                 vol.Required("action"): vol.In(("create", "update", "delete", "refresh")),
-                vol.Optional("id"): vol.Coerce(int),
+                vol.Optional("id"): _whole_number,
                 vol.Optional("enabled", default=True): cv.boolean,
                 vol.Optional("mode", default="wake"): vol.In(("wake", "sleep")),
-                vol.Optional("hour", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=23)),
+                vol.Optional("hour", default=0): vol.All(_whole_number, vol.Range(min=0, max=23)),
                 vol.Optional("minute", default=0): vol.All(
-                    vol.Coerce(int), vol.Range(min=0, max=59)
+                    _whole_number, vol.Range(min=0, max=59)
                 ),
                 vol.Optional("duration", default=10): vol.In(codec.DURATIONS),
                 vol.Optional("weekdays", default=[]): [vol.In(codec.DAYS)],

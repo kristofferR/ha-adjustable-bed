@@ -186,7 +186,9 @@ class AiBedController(BedController):
                         partial(press, action=key),
                         translation_key=f"ai_bed_{key}",
                         diagnostic=key.startswith("qc_") or key in DIAGNOSTICS,
-                        requires_confirmation=key == "calibrate",
+                        requires_confirmation=key in ("calibrate", "sleep_aid_reset"),
+                        enforce_confirmation=key in ("calibrate", "sleep_aid_reset"),
+                        entity_registry_enabled_default=key not in ("calibrate", "sleep_aid_reset"),
                         card=CARD_UTILITY,
                     )
                 )

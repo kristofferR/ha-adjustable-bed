@@ -654,7 +654,7 @@ async def test_live_batch_rejects_incapable_second_target_before_any_write(
         "lamp_timeout": {"seconds": 60},
         "rgb": {"rgb_color": [18, 52, 86]},
         "aroma": {"aroma_times": [12, 15, 2]},
-        "join_group": {"group": "1234"},
+        "join_group": {"group": "1234", "confirmed": True},
     }[operation]
     monkeypatch.setattr(
         services,
@@ -782,7 +782,11 @@ async def test_offline_preflight_does_not_connect_or_use_retained_capability_fla
         original(request, live=live)
 
     monkeypatch.setattr(ctrl, "validate_request", validate)
-    arguments = {"rgb_color": [18, 52, 86]} if operation == "rgb" else {"group": "1234"}
+    arguments = (
+        {"rgb_color": [18, 52, 86]}
+        if operation == "rgb"
+        else {"group": "1234", "confirmed": True}
+    )
     await hass.services.async_call(
         const.DOMAIN,
         "innova_control",

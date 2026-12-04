@@ -13,6 +13,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -781,6 +782,16 @@ async def async_setup_entry(
     async_add_entities: PlatformEntities,
 ) -> None:
     """Set up Adjustable Bed button entities."""
+    try:
+        platform = entity_platform.async_get_current_platform()
+    except RuntimeError:
+        platform = None
+    if platform is not None:
+        platform.async_register_entity_service(
+            "press_confirmed",
+            {vol.Required("confirmed"): vol.All(cv.boolean, vol.In((True,)))},
+            _press_confirmed_button,
+        )
     coordinator = entry_runtime(hass, entry.entry_id)
     # Opt-in travel-time estimates and saved positions (#601).
     async_setup_estimate_buttons(hass, entry, async_add_entities)
@@ -1493,12 +1504,6 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
     async def async_added_to_hass(self) -> None:
         """Refresh availability when the controller publishes new state."""
         await super().async_added_to_hass()
-        if self.platform is not None:
-            self.platform.async_register_entity_service(
-                "press_confirmed",
-                {vol.Required("confirmed"): vol.All(cv.boolean, vol.In((True,)))},
-                _press_confirmed_button,
-            )
 
         self.async_on_remove(
             self._coordinator.register_controller_state_callback(

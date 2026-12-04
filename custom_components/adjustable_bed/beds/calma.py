@@ -279,6 +279,7 @@ class CalmaController(PeriodicOkinUartController):
                 scheduler_resource="*",
                 requires_confirmation=True,
                 enforce_confirmation=True,
+                entity_registry_enabled_default=False,
                 combine_sides=False,
                 card=CARD_PRESET_SAVE,
             ),

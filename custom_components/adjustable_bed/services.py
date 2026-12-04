@@ -3872,7 +3872,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         DOMAIN, "name_memory", handle_name_memory,
         schema=vol.Schema({
             vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
-            vol.Required(ATTR_PRESET): vol.All(vol.Coerce(int), vol.Range(min=1, max=255)),
+            vol.Required(ATTR_PRESET): vol.All(_whole_number, vol.Range(min=1, max=255)),
             vol.Required(ATTR_NAME): cv.string,
             **SIDE_FIELD,
         }),
@@ -3881,7 +3881,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         DOMAIN, "forget_memory", handle_name_memory,
         schema=vol.Schema({
             vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
-            vol.Required(ATTR_PRESET): vol.All(vol.Coerce(int), vol.Range(min=1, max=255)),
+            vol.Required(ATTR_PRESET): vol.All(_whole_number, vol.Range(min=1, max=255)),
             **SIDE_FIELD,
         }),
     )
@@ -3947,7 +3947,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
         handle_generate_support_bundle,
         schema=vol.Schema(
             {
-                vol.Exclusive(CONF_DEVICE_ID, "target"): cv.ensure_list,
+                vol.Exclusive(CONF_DEVICE_ID, "target"): vol.All(cv.ensure_list, vol.Length(min=1)),
                 vol.Exclusive(ATTR_TARGET_ADDRESS, "target"): cv.string,
                 vol.Optional(ATTR_CAPTURE_DURATION, default=DEFAULT_CAPTURE_DURATION): vol.All(
                     vol.Coerce(int),

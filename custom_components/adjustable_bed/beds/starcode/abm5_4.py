@@ -452,6 +452,7 @@ class StarcodeAbm5_4Controller(ProfileExecution[OkinNFrameProfile | None], BedCo
                 else CARD_UTILITY,
                 # Saving or resetting overwrites stored positions, so the card asks first.
                 requires_confirmation=action.startswith("save_") or action == "reset",
+                enforce_confirmation=action == "reset",
                 diagnostic=action == "refresh",
                 # Clearing every saved position is maintenance: there to enable.
                 entity_registry_enabled_default=action != "reset",

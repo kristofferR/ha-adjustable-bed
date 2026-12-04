@@ -385,6 +385,8 @@ class SleeptimeController(ProfileExecution[OkinNFrameProfile], OkinUartControlle
                         translation_key="sleeptime_reset_memory",
                         scheduler_resource="*",
                         requires_confirmation=True,
+                        enforce_confirmation=True,
+                        entity_registry_enabled_default=False,
                         card=CARD_PRESET_SAVE,
                     ),
                 )

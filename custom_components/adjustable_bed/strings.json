@@ -11068,6 +11068,10 @@
         "weekdays": {
           "name": "Weekdays",
           "description": "Days on which to repeat. Choose at least one when enabling."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -11086,6 +11090,14 @@
         "level": {
           "name": "Final firmness",
           "description": "The final firmness level to request."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm that you want to start the multi-stage firmness gauge routine."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -11096,6 +11108,10 @@
         "device_id": {
           "name": "Bed",
           "description": "The SHUS receiver to control."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -11158,7 +11174,7 @@
         },
         "progress": {
           "name": "Timer slider position",
-          "description": "Exact app slider position (0 to 5). Physical durations are unverified."
+          "description": "Massage timer position from 0 to 5."
         },
         "popup": {
           "name": "Massage timer button",
@@ -11167,12 +11183,16 @@
         "group": {
           "name": "Bluetooth group",
           "description": "Four printable ASCII characters. Joining or leaving disconnects the selected receiver after the write."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Required when joining or leaving a receiver group."
         }
       }
     },
     "ifit_save_preset": {
       "name": "Save iFit preset",
-      "description": "Hold Flat and the selected preset together for three seconds, then send its save command. This moves the bed before saving. Hardware save persistence is unverified.",
+      "description": "Save the current position to an iFit preset. This moves the bed before saving.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -11185,12 +11205,16 @@
         "side": {
           "name": "Side",
           "description": "Which side of a paired bed to control."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm that you want to move the bed and save the preset."
         }
       }
     },
     "ai_bed": {
       "name": "AI Bed controls",
-      "description": "Configure the proved direct BLE primary-route controls. Use set_alarm for wake schedules.",
+      "description": "Configure AI Bed controls. Use Set alarm for wake schedules.",
       "fields": {
         "device_id": {
           "name": "Bed"
@@ -11211,7 +11235,8 @@
           "name": "Minute"
         },
         "weekdays": {
-          "name": "Weekdays"
+          "name": "Weekdays",
+          "description": "Days of the week when the schedule repeats."
         },
         "mode": {
           "name": "Vibration mode"
@@ -11226,7 +11251,12 @@
           "name": "Preview seconds"
         },
         "pin": {
-          "name": "New privacy PIN"
+          "name": "New privacy PIN",
+          "description": "Three decimal digits. The bed disconnects after the write."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Required when changing the bed's privacy PIN."
         }
       }
     },
@@ -11259,7 +11289,7 @@
         },
         "weekdays": {
           "name": "Weekdays",
-          "description": "Monday is 0 and Sunday is 6. Leave empty to run once."
+          "description": "Days of the week when the schedule repeats."
         },
         "enabled": {
           "name": "Enabled"
@@ -11278,6 +11308,10 @@
         },
         "enabled": {
           "name": "Enabled"
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -11290,12 +11324,16 @@
         },
         "alarm_number": {
           "name": "Alarm number"
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
     "muuegm_enable_alarm": {
       "name": "Enable MUUEGM alarm",
-      "description": "Enable or disable a reported ABF07 alarm while preserving its time, mode and repeat days. Refresh alarms first.",
+      "description": "Enable or disable a reported alarm on a MUUEGM bed.",
       "fields": {
         "device_id": {
           "name": "Device"
@@ -11334,7 +11372,7 @@
     },
     "suta_king_koil_confirm_alarm": {
       "name": "King Koil (SUTA): confirm existing alarm",
-      "description": "Send the King Koil app’s existing-alarm Confirm command (DA). Its firmware edit or delete effect is unverified. Each targeted physical receiver has its own alarms.",
+      "description": "Confirm an existing King Koil alarm on the bed.",
       "fields": {
         "device_id": {
           "name": "Bed"
@@ -11344,13 +11382,17 @@
         },
         "weekdays": {
           "name": "Weekdays",
-          "description": "Sunday is 0, Saturday is 6."
+          "description": "Days of the week when the schedule repeats."
         },
         "hour": {
           "name": "Hour"
         },
         "minute": {
           "name": "Minute"
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm that you want to send the existing-alarm confirmation command."
         }
       }
     },
@@ -11369,6 +11411,10 @@
         },
         "scene": {
           "name": "Scene"
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Required when saving or restoring a scene."
         }
       }
     },
@@ -11453,12 +11499,12 @@
         },
         "program_hex": {
           "name": "Program hex",
-          "description": "Existing app DIY program hex; do not invent a hardware program."
+          "description": "Saved DIY program data in hexadecimal, when using a DIY schedule."
         }
       }
     },
     "ergobq_diy": {
-      "name": "Diy (ErgoBQ BED)",
+      "name": "Run ErgoBQ DIY program",
       "description": "Run a saved mode, optionally using an existing app program.",
       "fields": {
         "device_id": {
@@ -11472,13 +11518,13 @@
         },
         "program_hex": {
           "name": "Program hex",
-          "description": "Existing app DIY program hex; do not invent a hardware program."
+          "description": "Saved DIY program data in hexadecimal."
         }
       }
     },
     "ergobq_unlink": {
       "name": "Unlink (ErgoBQ BED)",
-      "description": "Send an explicit BLE association release and disconnect. Account data is unchanged.",
+      "description": "Unlink the ErgoBQ receiver and disconnect.",
       "fields": {
         "device_id": {
           "name": "Device id"
@@ -11488,6 +11534,10 @@
         },
         "phase": {
           "name": "Phase"
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm that you want to unlink this receiver and disconnect it."
         }
       }
     },
@@ -14713,6 +14763,10 @@
         "value": {
           "name": "Value",
           "description": "Needed when a mattress or heating command offers several values."
+        },
+        "confirmed": {
+          "name": "Confirm reset",
+          "description": "Required when running reset_on on an ES204 bed."
         }
       }
     },
@@ -15175,6 +15229,10 @@
         "seconds": {
           "name": "Duration",
           "description": "0 keeps the light on; otherwise up to 900 seconds (15 minutes). On the Blue product: 30, 40 or 50 minutes or 1 to 8 hours, in seconds, or as before up to 300 seconds sent as given."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -15281,8 +15339,8 @@
           "description": "Request all stored history instead of just new records."
         },
         "confirmed": {
-          "name": "Confirm history acknowledgement",
-          "description": "Let the bed mark report-length history as received. Home Assistant does not save a sleep report."
+          "name": "Confirm action",
+          "description": "Required when running the anti-snore demonstration or clearing local history."
         }
       }
     },
@@ -15300,7 +15358,7 @@
         },
         "head": {
           "name": "Head",
-          "description": "Raw head target from 0 to 60."
+          "description": ""
         },
         "feet": {
           "name": "Feet",
@@ -15343,7 +15401,7 @@
       }
     },
     "ambient_set_rgb": {
-      "name": "Set M3 Ambient raw RGB",
+      "name": "Set M3 Ambient light color",
       "description": "Send raw red, green and blue channel values without changing light power.",
       "fields": {
         "device_id": {
@@ -15352,15 +15410,15 @@
         },
         "red": {
           "name": "Red",
-          "description": "Raw red channel byte from 0 to 255."
+          "description": "Red channel level from 0 to 255."
         },
         "green": {
           "name": "Green",
-          "description": "Raw green channel byte from 0 to 255."
+          "description": "Green channel level from 0 to 255."
         },
         "blue": {
           "name": "Blue",
-          "description": "Raw blue channel byte from 0 to 255."
+          "description": "Blue channel level from 0 to 255."
         }
       }
     },
@@ -15377,6 +15435,10 @@
         },
         "duration_ms": {
           "name": "Duration ms"
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -15397,6 +15459,10 @@
         "colors": {
           "name": "Colors",
           "description": "Five objects with hue (0 to 1), tint (0.5 to 1) and brightness (0 to 1), using the app's color scale."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     },
@@ -15432,6 +15498,10 @@
         },
         "weekdays": {
           "name": "Weekdays"
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a split bed to control."
         }
       }
     }
@@ -15561,7 +15631,7 @@
       "message": "The receiver is missing a Bluetooth command or notification characteristic required by the selected MPE Smart Bedding model."
     },
     "ortho_falcon_gatt": {
-      "message": "The selected Ortho app requires a writable FFE5/FFE9 characteristic and an FFE0/FFE4 report channel."
+      "message": "This receiver does not expose the expected command and status channels."
     },
     "ortho_titan_10_address": {
       "message": "The Bluetooth connection did not reach the selected Ortho Titan 1.0 address."
@@ -15768,7 +15838,7 @@
       "message": "Rize Contempo III cannot use this Bluetooth adapter. Select a compatible Bluetooth proxy or adapter."
     },
     "a136_receiver": {
-      "message": "Home Assistant could not verify the Adjustable bed 8.0 Bluetooth address and its FFE1 channels."
+      "message": "This receiver does not expose the expected command channel."
     },
     "a136_selection": {
       "message": "Choose the model and confirm the receiver address in Adjustable bed 8.0 setup."
@@ -15786,7 +15856,7 @@
       "message": "Home Assistant needs the exact complete name Reverie in a fresh raw advertisement from the connecting scanner. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements."
     },
     "mattress1st_backend": {
-      "message": "The connected backend {backend} cannot safely submit Mattress1st commands. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements."
+      "message": "Mattress1st cannot use this Bluetooth adapter or proxy. Choose a compatible adapter or proxy."
     },
     "mattress1st_route_changed": {
       "message": "Home Assistant connected through scanner {actual} using {backend} instead of qualified scanner {expected}. Free a connection slot on the qualified proxy, move it closer to the bed, or make it the only scanner that can reach the bed. Then retry."
@@ -15909,7 +15979,7 @@
       "message": "Choose a RÖWA remote with two, three or four motors."
     },
     "roewa_name": {
-      "message": "Use a nonempty Bluetooth name of at most {limit} UTF-8 bytes for this Bluetooth connection."
+      "message": "Choose a name of at most {limit} characters."
     },
     "tempur_name_readback": {
       "message": "The name was written, but the device name could not be read back. The saved name is retained."
@@ -15918,7 +15988,7 @@
       "message": "This app programs a daily alarm. Select every day."
     },
     "konfurt_gatt": {
-      "message": "KONFURT needs writable FFE9 in FFE5 and notifying FFE4 in FFE0. Check the selected app and Bluetooth device."
+      "message": "This KONFURT receiver does not expose the expected command and status channels."
     },
     "konfurt_layout": {
       "message": "Choose the 2, 3 or 4 motor layout shown in the KONFURT app."
@@ -15966,22 +16036,22 @@
       "message": "Enable bedside lamp brightness and choose a whole level from 1 to 13."
     },
     "askona_model_required": {
-      "message": "Choose the Askona bed model before connecting"
+      "message": "Choose the Askona bed model before connecting."
     },
     "askona_session_changed": {
-      "message": "The bed connection changed. Reconnect and try again"
+      "message": "The bed connection changed. Reconnect and try again."
     },
     "askona_gatt_missing": {
-      "message": "The Askona write or notification characteristic is missing"
+      "message": "The Askona write or notification characteristic is missing."
     },
     "askona_movement_unavailable": {
-      "message": "This Askona movement has no verified safe stopping behavior"
+      "message": "This Askona movement has no verified safe stopping behavior."
     },
     "askona_feedback_required": {
-      "message": "Wait for a new bed status report before changing this setting"
+      "message": "Wait for a new bed status report before changing this setting."
     },
     "askona_target_invalid": {
-      "message": "Choose a whole number within the selected model’s range"
+      "message": "Choose a whole number within the selected model’s range."
     },
     "askona_saved_position_unsupported": {
       "message": "Choose an Askona 633 or Element to manage saved positions."
@@ -16029,7 +16099,7 @@
       "message": "Home Assistant needs a recent raw advertisement from the selected receiver with the complete Bluetooth name 200IV2. Use an adapter or proxy that provides raw advertisements."
     },
     "bedtech_a8rm_gatt": {
-      "message": "Bedtech Bed Control requires a freshly discovered FEE9 service with one matching write characteristic and one matching notification characteristic."
+      "message": "This Bedtech receiver does not expose the expected command channel."
     },
     "richmat_easy_rest_product": {
       "message": "Choose the Richmat Easy Rest A8RM receiver in Reconfigure."
@@ -16038,13 +16108,13 @@
       "message": "Home Assistant needs a recent raw advertisement from the selected receiver with the complete Bluetooth name A8RM. Use an adapter or proxy that provides raw advertisements."
     },
     "richmat_easy_rest_gatt": {
-      "message": "Richmat Easy Rest requires a freshly discovered FEE9 service with one matching write characteristic and one matching notification characteristic."
+      "message": "This Richmat Easy Rest receiver does not expose the expected command channel."
     },
     "smart_base_product": {
       "message": "Choose the Smart Base 200IV2 / A8RM product in Reconfigure."
     },
     "smart_base_gatt": {
-      "message": "The Smart Base 200IV2 route requires its FEE9 service and exact write and notification characteristics."
+      "message": "This Smart Base receiver does not expose the expected command channel."
     },
     "smart_base_settings": {
       "message": "Reconnect and refresh bed settings. The bed must report this feature on the current connection; choose a valid color or 0 to 300 seconds."
@@ -16164,67 +16234,67 @@
       "message": "The bed did not report both alarm records on this connection. Refresh alarms before changing one slot."
     },
     "meisemobell_route": {
-      "message": "Select the Meisemobell route explicitly: 15_22_15A or 24_XX_XX."
+      "message": "Select a Meisemobell model: 15_22_15A or 24_XX_XX."
     },
     "myside_write_route_missing": {
-      "message": "No supported writable Bluetooth route"
+      "message": "No supported writable Bluetooth route."
     },
     "myside_invalid_product": {
-      "message": "Choose one of My Side's four Deep Relax Smart products"
+      "message": "Choose one of My Side's four Deep Relax Smart products."
     },
     "myside_session_ended": {
-      "message": "The My Side BLE session ended"
+      "message": "The My Side BLE session ended."
     },
     "myside_side_unsupported": {
-      "message": "My Side's current products have no single-address side selector"
+      "message": "My Side's current products have no single-address side selector."
     },
     "myside_disconnected": {
-      "message": "My Side is disconnected"
+      "message": "My Side is disconnected."
     },
     "myside_notify_required": {
-      "message": "My Side requires a notification channel"
+      "message": "My Side requires a notification channel."
     },
     "myside_control_unsupported": {
-      "message": "This My Side product does not offer that control"
+      "message": "This My Side product does not offer that control."
     },
     "myside_save_unsupported": {
-      "message": "This control has no save action"
+      "message": "This control has no save action."
     },
     "myside_hold_invalid": {
-      "message": "Choose a My Side held control and a duration of up to 60 seconds"
+      "message": "Choose a My Side held control and a duration of up to 60 seconds."
     },
     "myside_renewable_hold_unsupported": {
-      "message": "Only directions support renewable holds"
+      "message": "Only directions support renewable holds."
     },
     "myside_massage_timer_invalid": {
-      "message": "Choose 10, 20 or 30 minutes"
+      "message": "Choose 10, 20 or 30 minutes."
     },
     "myside_operation_unknown": {
-      "message": "Unknown My Side operation"
+      "message": "Unknown My Side operation."
     },
     "myside_sleep_unsupported": {
-      "message": "This product has no Sleep link"
+      "message": "This product has no Sleep link."
     },
     "myside_alarms_unsupported": {
-      "message": "This product has no repeat alarms"
+      "message": "This product has no repeat alarms."
     },
     "myside_alarm_query_required": {
-      "message": "Query alarms and receive a list reply in this connection first"
+      "message": "Query alarms and receive a list reply in this connection first."
     },
     "myside_alarm_missing": {
-      "message": "Query this session's alarms before changing an existing alarm"
+      "message": "Query this session's alarms before changing an existing alarm."
     },
     "myside_alarm_invalid": {
-      "message": "Choose an available alarm mode, time and weekdays"
+      "message": "Choose an available alarm mode, time and weekdays."
     },
     "myside_alarm_delete_required": {
-      "message": "Delete a reported alarm in this connection before adding a replacement"
+      "message": "Delete a reported alarm in this connection before adding a replacement."
     },
     "myside_alarm_changed": {
-      "message": "Alarm state changed while this action was waiting; try again"
+      "message": "Alarm state changed while this action was waiting; try again."
     },
     "myside_alarm_connection_changed": {
-      "message": "The alarm connection changed; query alarms again"
+      "message": "The alarm connection changed; query alarms again."
     },
     "suta_king_koil_calibrate": {
       "message": "Set the bed clock, then wait for its clock reply before adding or refreshing alarms."
@@ -16689,25 +16759,25 @@
       "message": "Connect the bed once so Home Assistant can discover its bed route, then try again."
     },
     "shuda_gatt_roles": {
-      "message": "Shuda needs a Nordic UART receiver with a write-with-response and notification characteristic"
+      "message": "Shuda needs a Nordic UART receiver with a write-with-response and notification characteristic."
     },
     "shuda_hold_duration": {
-      "message": "Choose a Shuda hold duration from 0.1 to 60 seconds"
+      "message": "Choose a Shuda hold duration from 0.1 to 60 seconds."
     },
     "shuda_recall_duration": {
-      "message": "Hold a Shuda recall for less than five seconds. Use its Save button to store a position"
+      "message": "Hold a Shuda recall for less than five seconds. Use its Save button to store a position."
     },
     "shuda_alarm_slot": {
-      "message": "Choose Shuda alarm 1 or 2"
+      "message": "Choose Shuda alarm 1 or 2."
     },
     "shuda_alarm_mode": {
-      "message": "Choose a Shuda wake action of memory 1, flat or zero gravity"
+      "message": "Choose a Shuda wake action of memory 1, flat or zero gravity."
     },
     "shuda_alarm_conflict": {
-      "message": "Alarm {slot} overlaps another Shuda alarm at the same time"
+      "message": "Alarm {slot} overlaps another Shuda alarm at the same time."
     },
     "shuda_alarm_no_reply": {
-      "message": "Shuda did not report alarm {slot}. Confirm that the bed is in range and try again"
+      "message": "Shuda did not report alarm {slot}. Confirm that the bed is in range and try again."
     },
     "alarm_route_changed": {
       "message": "The bed's controls changed since the alarm was checked. Choose one of: {wake_actions}."
@@ -16860,7 +16930,7 @@
       "message": "Reconfigure the bed and confirm the exact receiver the Lattoflex app controls."
     },
     "lattoflex_backend": {
-      "message": "Lattoflex needs a direct Linux Bluetooth adapter using the BlueZ D-Bus backend."
+      "message": "Lattoflex needs a local Linux Bluetooth adapter."
     },
     "lattoflex_roles": {
       "message": "The selected receiver does not expose the Lattoflex command and notification channels."
@@ -16881,7 +16951,7 @@
       "message": "Bluetooth connected to an address other than the confirmed ComfortBase receiver."
     },
     "comfortbase_a118_gatt": {
-      "message": "The ComfortBase receiver must expose one FFE9 characteristic with a single write mode."
+      "message": "This ComfortBase receiver does not expose the expected command channel."
     },
     "aeroflex_selection": {
       "message": "Choose the Aeroflex Bed remote layout and receiver type in Reconfigure."
@@ -17007,7 +17077,7 @@
       "message": "The selected Hugel receiver did not provide the expected Bluetooth write and notification channels."
     },
     "luffabenzpro3_gatt": {
-      "message": "The confirmed LUFFABENZPRO3 receiver needs a writable FFE9 characteristic in service FFE5."
+      "message": "This LUFFABENZPRO3 receiver does not expose the expected command and status channels."
     },
     "tempur_china_receiver": {
       "message": "Confirm the Bluetooth address you already control with Tempur China and wake the receiver. Its Bluetooth device name should contain BASE-I."
@@ -17016,13 +17086,13 @@
       "message": "Tempur China needs a verified connection through a Linux BlueZ adapter or an ESPHome Bluetooth proxy."
     },
     "tempur_china_gatt": {
-      "message": "The confirmed Tempur China receiver needs one FFE9 characteristic in service FFE5 with a single write mode."
+      "message": "This Tempur China receiver does not expose the expected command and status channels."
     },
     "tempur_china_proxy_write": {
       "message": "Try a local Bluetooth adapter. Tempur China needs a write-without-response channel on an ESPHome proxy."
     },
     "luffabenzpro3_management_backend": {
-      "message": "Use a Bluetooth adapter or proxy that submits LUFFABENZPRO3 writes without the Home Assistant HCI management queue."
+      "message": "LUFFABENZPRO3 cannot use this Bluetooth proxy. Use a local Bluetooth adapter or a compatible proxy."
     },
     "luffabenzpro3_proxy_write": {
       "message": "This Bluetooth proxy needs a write-without-response channel for LUFFABENZPRO3. Try a local Bluetooth adapter."
@@ -17043,7 +17113,7 @@
       "message": "Home Assistant could not verify the selected Titan by Enso receiver. Check that the shown Bluetooth address matches the bed you control from Titan by Enso, then wake the bed and try again."
     },
     "titan_enso_gatt": {
-      "message": "The selected Titan by Enso receiver must expose one writable FFE9 characteristic and an FFE4 feedback characteristic."
+      "message": "This Titan by Enso receiver does not expose the expected command and status channels."
     },
     "titan_enso_proxy_write": {
       "message": "Titan by Enso requires write without response on an ESPHome Bluetooth proxy. This receiver does not offer it. Try a direct BlueZ adapter."
@@ -17052,7 +17122,7 @@
       "message": "Titan by Enso requires a Bluetooth adapter or proxy that can stop queued writes on release. Select a BlueZ adapter or compatible ESPHome Bluetooth proxy, then try again."
     },
     "smartrest_management_backend": {
-      "message": "Smartrest Motion Bed cannot use Home Assistant's HCI management backend. Use a BlueZ adapter or an ESPHome Bluetooth proxy that can refresh its GATT cache, then check again. Home Assistant must also receive a fresh raw Bluetooth advertisement for the bed."
+      "message": "Smartrest needs a local Bluetooth adapter or a compatible Bluetooth proxy that forwards advertisements and refreshes services."
     },
     "lp_comfort_receiver": {
       "message": "Choose the Prodigy HF Bluetooth receiver that you normally control in LP Comfort. Home Assistant could not verify its name and product."
@@ -17106,7 +17176,7 @@
       "message": "Home Assistant could not confirm that the bed received Stop on the original Bluetooth connection."
     },
     "electrobed_write_characteristic": {
-      "message": "The ELECTROBED S3-4 profile requires a single writable FFE1 Bluetooth characteristic. Check that you selected the correct bed and app."
+      "message": "This ELECTROBED receiver does not expose a writable command channel."
     },
     "beyosa_receiver": {
       "message": "This connection does not expose the single Beyosa receiver service and roles selected for the confirmed address."
@@ -17781,7 +17851,7 @@
       "message": "Choose the exact Flexispot bed model in Reconfigure before connecting."
     },
     "flexispot_gatt_roles": {
-      "message": "This Flexispot receiver needs writable FFF2 and notifying FFF1 under service FFF0. Check the selected device."
+      "message": "This Flexispot receiver does not expose the expected command and status channels."
     },
     "flexispot_control_unavailable": {
       "message": "Choose a control and value offered by the selected Flexispot model (holds must be 1 to 30,000 milliseconds)."
@@ -18859,7 +18929,9 @@
         "elevate_actuator_1": "Elevate actuator 1",
         "elevate_actuator_2": "Elevate actuator 2",
         "elevate_both": "Elevate both",
-        "pillow": "Pillow"
+        "pillow": "Pillow",
+        "lumbar_pillow": "Lumbar / pillow",
+        "head_feet": "Head and feet"
       }
     },
     "direction": {

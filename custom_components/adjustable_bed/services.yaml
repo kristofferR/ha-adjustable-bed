@@ -3291,6 +3291,11 @@ suta:
           min: 0
           max: 40
           mode: box
+    confirmed:
+      required: false
+      default: false
+      selector:
+        boolean:
 
 starcode_move_lifts:
   fields:
@@ -4213,6 +4218,7 @@ jerome_repeat_alarm:
       selector:
         select:
           options: [both, left, right]
+          translation_key: side
 
 jerome_bed:
   fields:
@@ -4285,6 +4291,12 @@ dreamsense_light:
           min: 0
           max: 28800
           mode: box
+    side:
+      required: false
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
 
 
 dreamsense_delete_alarm:
@@ -4619,6 +4631,7 @@ homezone:
             - both
             - left
             - right
+          translation_key: side
     operation:
       required: true
       selector:
@@ -4689,6 +4702,7 @@ linak_move_sections:
       selector:
         select:
           options: [both, left, right]
+          translation_key: side
 
 ergobq_scene:
   fields:
@@ -4705,6 +4719,7 @@ ergobq_scene:
           - both
           - left
           - right
+          translation_key: side
     operation:
       required: true
       selector:
@@ -4726,6 +4741,11 @@ ergobq_scene:
           - memory_2
           - yoga
           - reading
+    confirmed:
+      required: false
+      default: false
+      selector:
+        boolean:
 ergobq_massage:
   fields:
     device_id:
@@ -4741,6 +4761,7 @@ ergobq_massage:
           - both
           - left
           - right
+          translation_key: side
     zone:
       required: true
       selector:
@@ -4788,6 +4809,7 @@ ergobq_schedule:
           - both
           - left
           - right
+          translation_key: side
     task:
       required: true
       selector:
@@ -4832,6 +4854,7 @@ ergobq_schedule:
           - friday
           - saturday
           - sunday
+          translation_key: weekday
     kind:
       selector:
         select:
@@ -4893,6 +4916,7 @@ ergobq_diy:
           - both
           - left
           - right
+          translation_key: side
     mode:
       required: true
       selector:
@@ -4919,6 +4943,7 @@ ergobq_unlink:
           - both
           - left
           - right
+          translation_key: side
     phase:
       required: true
       selector:
@@ -4927,6 +4952,11 @@ ergobq_unlink:
           max: 3
           step: 1
           mode: box
+    confirmed:
+      required: true
+      default: false
+      selector:
+        boolean:
 
 muuegm_enable_alarm:
   fields:
@@ -4954,6 +4984,7 @@ muuegm_enable_alarm:
             - both
             - left
             - right
+          translation_key: side
 
 # The app's existing-alarm callback sends DA; its firmware meaning is unverified.
 suta_king_koil_confirm_alarm:
@@ -4971,9 +5002,11 @@ suta_king_koil_confirm_alarm:
           options: [left, right, both]
     weekdays:
       required: true
-      example: [0, 6]
       selector:
-        object:
+        select:
+          multiple: true
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
     hour:
       required: true
       selector:
@@ -4988,6 +5021,11 @@ suta_king_koil_confirm_alarm:
           min: 0
           max: 59
           mode: box
+    confirmed:
+      required: true
+      default: false
+      selector:
+        boolean:
 
 innova_control:
   fields:
@@ -5004,6 +5042,7 @@ innova_control:
             - both
             - left
             - right
+          translation_key: side
     operation:
       required: true
       selector:
@@ -5048,6 +5087,11 @@ innova_control:
     group:
       selector:
         text:
+    confirmed:
+      required: false
+      default: false
+      selector:
+        boolean:
 
 ifit_save_preset:
   fields:
@@ -5073,6 +5117,11 @@ ifit_save_preset:
             - left
             - right
             - both
+    confirmed:
+      required: true
+      default: false
+      selector:
+        boolean:
 
 thrivesleep:
   fields:
@@ -5100,6 +5149,7 @@ thrivesleep:
       selector:
         select:
           options: [both, left, right]
+          translation_key: side
 
 myside:
   fields:
@@ -5149,14 +5199,8 @@ myside:
       selector:
         select:
           multiple: true
-          options:
-            - {value: '0', label: Monday}
-            - {value: '1', label: Tuesday}
-            - {value: '2', label: Wednesday}
-            - {value: '3', label: Thursday}
-            - {value: '4', label: Friday}
-            - {value: '5', label: Saturday}
-            - {value: '6', label: Sunday}
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
     enabled:
       default: true
       selector:
@@ -5164,7 +5208,7 @@ myside:
 
 ai_bed:
   name: AI Bed controls
-  description: Configure the proved direct BLE primary-route controls. Use set_alarm for wake schedules.
+  description: Configure AI Bed controls. Use Set alarm for wake schedules.
   fields:
     device_id:
       name: Bed
@@ -5189,6 +5233,7 @@ ai_bed:
       selector:
         select:
           options: [both, left, right]
+          translation_key: side
     enabled:
       name: Enabled
       selector:
@@ -5209,9 +5254,12 @@ ai_bed:
           mode: box
     weekdays:
       name: Weekdays
-      description: Monday is 0, Sunday is 6. Enabling inflation needs at least one day.
+      description: Days of the week when the schedule repeats.
       selector:
-        object:
+        select:
+          multiple: true
+          options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
     mode:
       name: Vibration mode
       selector:
@@ -5242,6 +5290,11 @@ ai_bed:
       selector:
         text:
           type: password
+    confirmed:
+      required: false
+      default: false
+      selector:
+        boolean:
 
 name_memory:
   fields:
@@ -5312,6 +5365,12 @@ flexx_motion_enable_alarm:
       required: true
       selector:
         boolean:
+    side:
+      required: false
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
 flexx_motion_delete_alarm:
   name: Flexx Motion, delete an alarm
   description: Delete a repeating alarm read from the current bed connection.
@@ -5330,6 +5389,12 @@ flexx_motion_delete_alarm:
           min: 1
           max: 7
           mode: box
+    side:
+      required: false
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
 
 ar_connect_move_sections:
   name: Move bed sections (AR Connect)
@@ -5353,6 +5418,12 @@ ar_connect_move_sections:
           max: 60000
           unit_of_measurement: ms
           mode: box
+    side:
+      required: false
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
 ar_connect_mood:
   name: Set mood colors (AR Connect)
   description: Set the five color steps, repeat choice and time per step on an AR Connect headboard.
@@ -5379,6 +5450,12 @@ ar_connect_mood:
       description: Five objects with hue (0 to 1), tint (0.5 to 1) and brightness (0 to 1), using the app's color scale.
       selector:
         object:
+    side:
+      required: false
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
 ar_connect_routine:
   name: Manage local routine (AR Connect)
   description: Create a wake or sleep routine, update or delete a returned routine id, or refresh the current list. Updates remove the old routine before creating its replacement.
@@ -5433,6 +5510,13 @@ ar_connect_routine:
         select:
           multiple: true
           options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
+    side:
+      required: false
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
 
 vibradorm_set_mood_color:
   name: Set mood light color
@@ -5448,6 +5532,7 @@ vibradorm_set_mood_color:
       selector:
         select:
           options: [both, left, right]
+          translation_key: side
     rgb_color:
       required: true
       selector:
@@ -5483,6 +5568,13 @@ shus_set_inflation:
         select:
           multiple: true
           options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
+          translation_key: weekday
+    side:
+      required: false
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
 
 shus_run_firmness_gauge:
   name: Run firmness gauge (SHUS)
@@ -5506,6 +5598,17 @@ shus_run_firmness_gauge:
           max: 85
           step: 5
           mode: box
+    side:
+      required: false
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    confirmed:
+      required: true
+      default: false
+      selector:
+        boolean:
 
 shus_cancel_firmness_gauge:
   name: Cancel firmness gauge (SHUS)
@@ -5516,6 +5619,12 @@ shus_cancel_firmness_gauge:
       selector:
         device:
           integration: adjustable_bed
+    side:
+      required: false
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
 
 taly_bed_comfort:
   fields:

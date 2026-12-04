@@ -218,6 +218,7 @@ class SuperiorSleepController(ProfileExecution[p.SuperiorSleepProfile], OkinNFra
                 diagnostic=diagnostic,
                 enabled=not diagnostic and action not in ("speech_stop", "reset_memories"),
                 requires_confirmation=action == "reset_memories",
+                enforce_confirmation=action == "reset_memories",
                 hold=ControllerHoldSpec(action) if action in self.held_control_options else None,
             )
             assert spec is not None

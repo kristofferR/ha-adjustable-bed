@@ -278,7 +278,11 @@ class SutaController(BedController):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(k for k, c in self.profile.commands.items() if c.kind in ("motion", "save"))
+        return tuple(
+            k
+            for k, c in self.profile.commands.items()
+            if c.kind in ("motion", "save") and k != "reset_on"
+        )
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options or isinstance(duration_ms, bool) or not 1 <= duration_ms <= 60000:
@@ -348,6 +352,8 @@ class SutaController(BedController):
                     # The card confirms a save and sends it whole; hold_control still runs saves.
                     hold=ControllerHoldSpec(key, release_button_key="suta_release") if command.kind == "motion" else None,
                     requires_confirmation=command.kind == "save" or key == "reset_on",
+                    enforce_confirmation=key == "reset_on",
+                    enabled=key != "reset_on",
                     invalidates_position=command.kind in ("motion", "save") or command.text.startswith("AT+MODE"),
                 )
                 if spec is not None and key == "beep_enable":

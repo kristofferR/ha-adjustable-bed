@@ -568,3 +568,27 @@ async def test_heating_power_on_asks_the_bed_for_both_setpoints(hass, runtime):
     callback(sender, bytearray(codec.binary(0xA1, 0x81, b"\x00")))
     await hass.async_block_till_done()
     assert target.controller_state[bed.LEFT_SETPOINT] == 30 and not written(client)
+
+
+@pytest.mark.parametrize("runtime", ["SUTA-ES204"], indirect=True)
+async def test_es204_reset_excluded_from_hold_and_requires_confirmation(hass, runtime):
+    """ES204 reset_on cannot bypass confirmation via hold_control or the suta action."""
+    target, client, _ = runtime
+    assert isinstance(target.capability_controller, bed.SutaController)
+    assert "reset_on" not in target.capability_controller.held_control_options
+
+    with raises_key("held_control_not_supported"):
+        await hass.services.async_call(
+            const.DOMAIN,
+            "hold_control",
+            {"device_id": "bed", "control": "reset_on", "duration": 0.5},
+            blocking=True,
+        )
+
+    with raises_key("confirmation_required"):
+        await action(hass, "reset_on")
+    assert not written(client)
+    assert target.client is None
+
+    await action(hass, "reset_on", confirmed=True)
+    assert any(packet == b"AT+RESET=ON\r\n" for packet in written(client))

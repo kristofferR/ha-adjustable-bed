@@ -186,6 +186,7 @@ async def test_native_entities_and_services_reach_every_frozen_frame(
                     {
                         "device_id": device,
                         "preset": action.removeprefix("save_"),
+                        "confirmed": True,
                     },
                     blocking=True,
                 )
@@ -484,6 +485,7 @@ async def test_save_preflights_all_targets_before_any_flat_command(hass):
             {
                 "device_id": [first[3].id, second[3].id],
                 "preset": "zero_g",
+                "confirmed": True,
             },
             blocking=True,
         )
@@ -514,6 +516,7 @@ async def test_stop_during_service_import_cancels_pending_save_admission(hass, m
                 {
                     "device_id": [first[3].id, second[3].id],
                     "preset": "zero_g",
+                    "confirmed": True,
                 },
                 blocking=True,
             )
@@ -555,6 +558,7 @@ async def test_paired_child_save_preserves_the_physical_target(hass):
             {
                 "device_id": right.id,
                 "preset": "lounge",
+                "confirmed": True,
             },
             blocking=True,
         )
@@ -753,6 +757,7 @@ async def test_native_save_skips_overdue_refreshes_and_attempts_save(hass, write
             {
                 "device_id": device.id,
                 "preset": "zero_g",
+                "confirmed": True,
             },
             blocking=True,
         )
@@ -791,6 +796,7 @@ async def test_native_save_reports_failed_save_instead_of_success(hass):
                 {
                     "device_id": device.id,
                     "preset": "zero_g",
+                    "confirmed": True,
                 },
                 blocking=True,
             )

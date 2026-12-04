@@ -721,6 +721,7 @@ async def test_registered_service_keeps_prepare_and_write_in_each_sequential_ses
         "enabled": action != "inflation_off",
         "weekdays": [0],
         "pin": "123",
+        **({"confirmed": True} if action == "privacy_pin" else {}),
     }
     try:
         await hass.services.async_call(const.DOMAIN, "ai_bed", request, blocking=True)
