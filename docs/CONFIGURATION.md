@@ -445,6 +445,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Morpheus Bed app | `morpheus` | 1 | 300 ms |
 | MOTECK TBA5 | `moteck_tba5` | 10 | 80 ms |
 | N32 Motion Bed app | `n32_motion_bed` | 5 | 200 ms |
+| NeomotionF app | `neomotion` | 1 | 100 ms |
 | OCTO Smart Control | `octo` | 3 | 350 ms |
 | OCTO Smart Control: Octo Remote Star2 | `octo` `star2` | 3 | 50 ms |
 | OKIN Motion Bed app | `okin_motionbed` | 5 | 200 ms |
@@ -473,6 +474,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Sleeptime Australia app (SmartBed205, 402, 404, 405) | `sleeptime` | 4 | 300 ms |
 | Smartrest Motion Bed app | `smartrest` | 1 | 100 ms |
 | Soflier app | `soflier` | 1 | 100 ms |
+| Softide (舒福德) 3.3.5 app | `softide_335` | 3 | 300 ms |
 | Softide app | `softide` | 3 | 300 ms |
 | Somos / SomosBeds app | `somos` | 10 | 300 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |

@@ -1,6 +1,7 @@
 """Softide tables over the shared AA codec and independent app profile."""
 
 from custom_components.adjustable_bed.profiles import softide as app
+from custom_components.adjustable_bed.profiles import softide_335
 
 from ._common import _block, _hex, _table
 
@@ -112,3 +113,30 @@ BLOCKS = [
         ("timing", timing),
     )
 ]
+
+
+def sfd1_transport() -> str:
+    return _block(_table(
+        ("Setup option", "Service", "Write", "Notify"),
+        ((route.label, route.service, route.write, route.notify) for route in softide_335.ROUTES.values()),
+    ))
+
+
+def sfd1_commands() -> str:
+    refresh = f"Immediate, then every {softide_335.REFRESH_MS} ms while held"
+    release = " and ".join(f"{offset} ms" for offset in softide_335.RELEASE_OFFSETS_MS)
+    return _block(_table(
+        ("Control", "Frame", "Schedule"),
+        (
+            *((name.replace("_", " ").capitalize(), _hex(frame), refresh)
+              for name, frame in softide_335.MOVEMENT.items()),
+            *((name, _hex(frame), "Once per press") for name, frame in softide_335.PRESETS.items()),
+            ("Key release", _hex(softide_335.RELEASE), f"{release} after the press ends"),
+        ),
+    ))
+
+
+BLOCKS.extend([
+    (GUIDE, "softide-335-transport", sfd1_transport),
+    (GUIDE, "softide-335-commands", sfd1_commands),
+])

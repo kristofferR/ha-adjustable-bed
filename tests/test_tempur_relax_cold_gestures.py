@@ -234,7 +234,14 @@ async def test_cold_right_stop_preempts_left_slot_owner(hass):
     cold_receiver(right, 0xC0, peers=(left, right))
     started = asyncio.Event()
     left.client.write_gatt_char.side_effect = lambda *_args, **_kwargs: started.set()
-    with virtual_clock():
+    # Cold admission uses an already loaded module. Keep its import on virtual time.
+    with (
+        patch(
+            'custom_components.adjustable_bed.controller_factory._import_bed_module',
+            new=AsyncMock(return_value=linak_module),
+        ),
+        virtual_clock(),
+    ):
         holding = asyncio.create_task(hass.services.async_call(const.DOMAIN, 'hold_control', {
             'device_id': [device], 'side': 'left', 'control': 'flat', 'duration': 1,
             'hold_owner': 'card', 'hold_generation': 1,
