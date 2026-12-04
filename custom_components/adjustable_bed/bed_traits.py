@@ -51,6 +51,7 @@ from .const import (
     BED_TYPE_CUSTOMATIC_REMEDY,
     BED_TYPE_DANDY_HOME,
     BED_TYPE_DAUPHIN,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
@@ -187,6 +188,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TALY,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
@@ -398,6 +400,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     BED_TYPE_BEDSENSE: _NO_ANGLES,
     BED_TYPE_BF: _NO_ANGLES,
+    BED_TYPE_TALY: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+    ),
     BED_TYPE_GHOSTBED: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_FLEXISPOT: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),
     BED_TYPE_JALON_BED: _NO_ANGLES_SCOPED,
@@ -657,6 +662,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,
     ),
+    BED_TYPE_DEWERT_SMART_REMOTE: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,
+    ),
     BED_TYPE_HILDING_ANDERS: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,
@@ -812,6 +821,8 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         return replace(traits, owns_device_info_reads=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "jerome2":
         return replace(traits, single_address_native_both=False)
+    if resolved == BED_TYPE_RICHMAT_CLASSIC_APPS and protocol_variant == "axisdrive":
+        return replace(traits, session_bound_stop=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "tss_remote":
         from .profiles.tss_remote import CONNECTION_TIMEOUT_S
 

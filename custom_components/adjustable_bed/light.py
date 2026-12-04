@@ -696,6 +696,16 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         return shown
 
     async def async_toggle(self, **kwargs: Any) -> None:
+        controller = self._coordinator.capability_controller
+        if (
+            not kwargs
+            and controller is not None
+            and controller.has_dynamic_light_color_modes is True
+            and controller.supports_light_state_feedback
+            and controller.supports_light_toggle_control
+        ):
+            await self._async_send(lambda ctrl: ctrl.lights_toggle(), cancel_running=False)
+            return
         if self._preserves_unknown_power and self.is_on is None:
             raise invalid("light_toggle_state_unknown")
         await super().async_toggle(**kwargs)

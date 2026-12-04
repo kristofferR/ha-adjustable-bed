@@ -2034,6 +2034,6 @@ notification.
 
 #### Evidence
 
-Based on NeomotionF 1.0.1 (3). Frame and session checks use frozen vectors and
-synthetic notifications. Receiver behavior, physical release, and effects
-after a dropped link have not been tested on hardware.
+Based on NeomotionF 1.0.1 (3). Tests compare Bluetooth commands with the app's
+commands and use simulated receiver replies. Receiver behavior, physical
+release, and effects after a dropped link still need hardware testing.

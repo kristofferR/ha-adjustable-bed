@@ -2476,6 +2476,25 @@ from scripts.codec_docs import _flexx_link  # noqa: E402
 
 BLOCKS.append((GUIDE, "flexx-link", _flexx_link.render))
 
+
+def render_axisdrive_motion() -> str:
+    from custom_components.adjustable_bed.profiles.axisdrive import APP
+
+    labels = (
+        "Head up", "Head down", "Foot up", "Foot down", "Head and foot up", "Head and foot down",
+    )
+    rows = []
+    for label, button in zip(labels, load_catalog(APP).models["B6RM"].controls, strict=True):
+        operand = classic_frames.decode_resource(button.short)
+        assert operand is not None
+        rows.append((label, _hex(classic_frames.control(operand, "RAW")),
+                     _hex(classic_frames.control(operand, "FRAMED"))))
+    rows.append(("Release", _hex(classic_frames.release("RAW")), _hex(classic_frames.release("FRAMED"))))
+    return _block(_table(("B6RM control", "P1", "P2"), rows))
+
+
+BLOCKS.append((GUIDE, "axisdrive-motion", render_axisdrive_motion))
+
 from scripts.codec_docs import _nordic_ergo  # noqa: E402
 
 BLOCKS.append((GUIDE, "nordic-ergo", _nordic_ergo.render))

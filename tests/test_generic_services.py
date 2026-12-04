@@ -46,6 +46,7 @@ def target(
     """
     members: dict[str, object] = {
         "held_control_options": (),
+        "held_control_options_require_live": False,
         "validate_hold_control": MagicMock(),
         "hold_control": AsyncMock(),
         "supports_device_rename": False,
@@ -173,6 +174,8 @@ async def test_hold_control_admission_survives_stop_during_live_preflight(
     async def paused_preflight(
         targets: list[tuple[object, str]],
         check: Callable[[object, object], None],
+        *,
+        require_live: Callable[[object], bool] | None = None,
     ) -> list[tuple[object, object]]:
         preflight_started.set()
         await finish_preflight.wait()
