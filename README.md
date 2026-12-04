@@ -98,6 +98,7 @@ bed has been tested on real hardware.
 | Family | Apps, remotes and receivers | Brands |
 |--------|-----------------------------|--------|
 | Intellibed Sleep Genius | [OLD](docs/beds/keeson.md#intellibed-sleep-genius-old), [HHC](docs/beds/motomotion.md#intellibed-sleep-genius-hhc), massage and lights only | Intellibed |
+| [Axis Adjustable Base](docs/beds/keeson.md#axis-adjustable-base) | [Axis Adjustable Base](docs/beds/keeson.md#axis-adjustable-base) | Corsicana Mancini, Rio 5.0 and Rio 6.0 |
 | [Aging in Place / Dawn House](docs/beds/keeson.md#aging-in-place--dawn-house) | [Aging in Place / Dawn House](docs/beds/keeson.md#aging-in-place--dawn-house) | Dawn House |
 | [Ergo Wellness](docs/beds/keeson.md#ergo-wellness) | Ergo Wellness app, Bluetooth bed controls | Ergo Wellness |
 | [AI Bed](docs/beds/ai_bed.md) | Limos, QRRM, HJ001 and shared controls for 305, 307 and 309 | AI Bed app |
