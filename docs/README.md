@@ -100,6 +100,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [StarCode AdjustableM5X5](beds/starcode-m5x5.md) | The AdjustableM5X5 app | |
 | [SUTA](beds/suta.md) | SUTA Smart Home, trueMotion and King Koil (SUTA) | Shared |
 | [Svane Remote](beds/svane.md) | The Svane Remote app | |
+| [Taly Sleep](beds/taly.md) | Taly frames, Trimix hubs and air chambers, Sealy Trial A12, and Taly temperature units | Shared |
 | [TiMOTION AHF](beds/timotion-ahf.md) | TiMOTION AHF | |
 | [TSI RFP](beds/tsi-rfp.md) | TSI RFP 1.0.3, receiver status and under-bed light toggle | |
 | [Beyond Sleep](beds/beyond-sleep.md) | Beyond Sleep adjustable base and Vibra Sonic mattress | |

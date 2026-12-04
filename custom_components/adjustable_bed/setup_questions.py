@@ -202,6 +202,7 @@ from .const import (
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TALY,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
@@ -394,6 +395,7 @@ from .profiles import roewa as roewa_app
 from .profiles import sleep_assist_pro as sleep_assist_pro_app
 from .profiles import sleep_assistant as sleep_assistant_app
 from .profiles import softide as softide_app
+from .profiles import taly as taly_app
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.awmotion import CHOICES as AWMOTION_CHOICES
 from .profiles.baseremote import SIDE_LAYOUTS as BASEREMOTE_SIDE_LAYOUTS
@@ -5419,6 +5421,28 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PROTOCOL_VARIANT: "auto",
             CONF_MOTOR_PULSE_DELAY_MS: 200,
         },
+    ),
+    BED_TYPE_TALY: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2, CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_HAS_MASSAGE: False,
+            CONF_PROTOCOL_VARIANT: SET_BY_PROFILE,
+        },
+        questions=(
+            Question(CONF_BLE_DEVICE_NAME, text=True),
+            Question(taly_app.CONF_TALY_PIN, default="", text=True, advanced=True),
+        ),
+        validate=lambda data: {
+            **({CONF_BLE_DEVICE_NAME: "taly_invalid_name"}
+               if taly_app.identify(data.get(CONF_BLE_DEVICE_NAME)) is None else {}),
+            **({taly_app.CONF_TALY_PIN: "taly_invalid_pin"}
+               if not taly_app.valid_pin(data.get(taly_app.CONF_TALY_PIN, "")) else {}),
+        },
+        derive=lambda data: {
+            CONF_PROTOCOL_VARIANT: route[0].key
+        } if (route := taly_app.identify(data.get(CONF_BLE_DEVICE_NAME))) else {},
+        seed=_discovered_name_seed,
+        title=lambda _data: "Taly Sleep",
     ),
     BED_TYPE_GHOSTBED: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,

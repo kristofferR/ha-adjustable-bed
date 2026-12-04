@@ -203,6 +203,7 @@ bed has been tested on real hardware.
 | [StarCode](docs/beds/okin-nframe.md#adjustablem5x4) | [AdjustableM5X4](docs/beds/okin-nframe.md#adjustablem5x4), [AdjustableM5X5](docs/beds/starcode-m5x5.md), [Adjustable Comfort M1X12](docs/beds/starcode-m1x12.md) | StarCode |
 | [ErgoBQ BED](docs/beds/ergobq.md) | [ErgoBQ](docs/beds/ergobq.md) | ErgoBQ |
 | [SUTA](docs/beds/suta.md) | [SUTA Smart Home](docs/beds/suta.md), [trueMotion](docs/beds/suta.md#truemotion), [King Koil (SUTA)](docs/beds/suta.md#king-koil-suta) | SUTA |
+| [Taly Sleep](docs/beds/taly.md) | Taly frames, Trimix hubs and air chambers, Sealy Trial A12, and Taly temperature units | Taly Sleep |
 | [Tempur Sleeptracker-AI](docs/beds/sleeptracker.md) | [Tempur Sleeptracker-AI processor (TEMPUR-Ergo ProSmart / ProSmart Air, ActiveBreeze)](docs/beds/sleeptracker.md) | Tempur |
 | [TiMOTION AHF](docs/beds/timotion-ahf.md) | [TiMOTION AHF](docs/beds/timotion-ahf.md) | TiMOTION |
 | [TSI RFP](docs/beds/tsi-rfp.md) | TSI RFP 1.0.3, receiver status and under-bed light toggle | TSI RFP |

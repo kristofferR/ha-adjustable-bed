@@ -247,6 +247,7 @@ class SideProfile:
 
 
 _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
+    "taly": SideProfile("Taly Sleep", variant_owned=True),
     "ar_connect": SideProfile("AR Connect physical route", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     "ormatek": SideProfile("OrmatekTechnoSmart", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "dorsal": SideProfile("Dorsal project and Roomi route", variant_owned=True),

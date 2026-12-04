@@ -52,6 +52,7 @@ _CREDENTIAL_KEYS = {
     "active_sleep_auth_id",
     "ergobq_stamp",
     "ergobq_serial",
+    "taly_pin",
     "octo_pin_confirmation",
     "authcode",
     "authtoken",

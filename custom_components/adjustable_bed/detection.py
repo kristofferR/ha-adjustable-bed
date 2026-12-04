@@ -254,6 +254,7 @@ from .const import (
     BED_TYPE_SWISSFLEX,
     BED_TYPE_SYMPHONY,
     BED_TYPE_SYMPHONY_SLEEP,
+    BED_TYPE_TALY,
     BED_TYPE_TEMPUR_CHINA,
     BED_TYPE_TIMOTION_AHF,
     BED_TYPE_TITAN_ENSO,
@@ -872,6 +873,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "ergoguest": "ErgoGuest app",
     "ergosportive": "ErgoSportive app (selected remote subset)",
     "softide": "Softide app",
+    BED_TYPE_TALY: "Taly Sleep (Taly, Trimix and Sealy Trial)",
     BED_TYPE_GHOSTBED: "GhostBed app",
     "kingkoil": "King Koil Bed app",
     BED_TYPE_DUNLOPILLO: "Dunlopillo Remote app",
@@ -1801,6 +1803,14 @@ def _detect_with_first_pass(
     )
     if ergobq_product(identity, service_info.name) is not None:
         return DetectionResult("ergobq", 0.99, ["service_data:ergobq_bed"])
+    from .codec.taly import SERVICE as TALY_SERVICE
+    from .profiles.taly import identify as taly_profile
+
+    if first.name(BED_TYPE_TALY) and taly_profile(
+        advertised_local_name(service_info) or service_info.name
+    ):
+        confidence = 0.9 if TALY_SERVICE in service_info.service_uuids else 0.65
+        return DetectionResult(BED_TYPE_TALY, confidence, ["name:taly_sleep"])
     result = _detect_bed_type_with_app_candidates(service_info, first)
     from .profiles.ai_bed import candidate as ai_bed_candidate
     if ai_bed_candidate(service_info.name or "") and not any(

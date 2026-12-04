@@ -1553,6 +1553,11 @@ class BedController(GattWriter):
         return ()
 
     @property
+    def held_control_options_require_live(self) -> bool:
+        """Whether preflight must read held controls from a connected controller."""
+        return False
+
+    @property
     def supports_held_control(self) -> bool:
         """Return True when held controls are available."""
         return bool(self.held_control_options)
@@ -2473,6 +2478,10 @@ class BedController(GattWriter):
         """
         return None
 
+    async def prepare_alarm_capability(self, alarm: AlarmRequest) -> None:
+        """Read the current link options before evaluating ``alarm_capability``."""
+        return None
+
     async def check_alarm(self, alarm: AlarmRequest) -> None:
         """Check an alarm against the bed's reported state, for ``live_check`` beds."""
         return None
@@ -2480,6 +2489,13 @@ class BedController(GattWriter):
     def alarm_record_identity(self, alarm: AlarmRequest) -> tuple[int, int] | None:
         """Bind a live slot to its reported receiver for subsequent dispatch."""
         return None
+
+    async def configure_checked_alarm(
+        self, alarm: AlarmRequest, check_admission: Callable[[], None]
+    ) -> None:
+        """Check the batch before writing a live-validated alarm."""
+        check_admission()
+        await self.configure_alarm(alarm)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Write one alarm. The default suits beds built on ``configure_clock_alarm``."""

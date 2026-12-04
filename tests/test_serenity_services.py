@@ -103,7 +103,10 @@ async def test_later_incompatible_target_rejects_before_any_write(hass):
     second, _ = target("okin_cst")
     second.controller_side = None
     second.capability_controller = SimpleNamespace(
-        held_control_options=(), requires_disconnected_transport=False, requires_connection_reset=False
+        held_control_options=(),
+        held_control_options_require_live=False,
+        requires_disconnected_transport=False,
+        requires_connection_reset=False,
     )
     with (
         patch(

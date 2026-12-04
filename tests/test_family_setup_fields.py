@@ -504,6 +504,8 @@ async def test_the_final_settings_save_each_beds_angle_sensing(hass, row, disabl
     # Shown exactly where a route of the row reports positions.
     assert shown == any(bed_type_has_position_feedback(bed_type, r) for r in routes)
     answers = _answers(form, 0)
+    if bed_type == const.BED_TYPE_TALY:
+        answers[const.CONF_BLE_DEVICE_NAME] = "TL-B-A1234567"
     if shown and disable:
         answers[const.CONF_READ_POSITIONS] = False
     with _finishing(flow), pytest.raises(_Finished) as finished:

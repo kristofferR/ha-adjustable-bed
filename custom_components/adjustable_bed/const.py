@@ -703,6 +703,7 @@ CONF_POWER_BOB_ULTRA_RECEIVER: Final = "power_bob_ultra_receiver"
 CONF_HASTENS_RECEIVER_ADDRESS: Final = "hastens_receiver_address"
 BED_TYPE_LANGJUE: Final = "langjue"
 BED_TYPE_LINX: Final = "linx"
+BED_TYPE_TALY: Final = "taly"
 BED_TYPE_GHOSTBED: Final = "ghostbed"
 BED_TYPE_FLEXISPOT: Final = "flexispot"
 BED_TYPE_COMFORT_ENHANCEMENTS: Final = "comfort_enhancements"
@@ -1087,6 +1088,7 @@ SUPPORTED_BED_TYPES: Final = [
     *OKIN_GATEWAY_APP_TYPES,
     BED_TYPE_LANGJUE,
     BED_TYPE_LINX,
+    BED_TYPE_TALY,
     BED_TYPE_GHOSTBED,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_SYMPHONY_SLEEP,
