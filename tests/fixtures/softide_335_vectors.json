@@ -1,0 +1,100 @@
+[
+  {
+    "id": "V009",
+    "protocol": "P1",
+    "action": "Head raise",
+    "key": 1,
+    "hex": "aa03000a00040101000000f9f355"
+  },
+  {
+    "id": "V010",
+    "protocol": "P2",
+    "action": "Head raise",
+    "key": 1,
+    "hex": "aa03000a00040101000000f9f355"
+  },
+  {
+    "id": "V011",
+    "protocol": "P1",
+    "action": "Head lower",
+    "key": 2,
+    "hex": "aa03000a00040102000000f8f355"
+  },
+  {
+    "id": "V012",
+    "protocol": "P2",
+    "action": "Head lower",
+    "key": 2,
+    "hex": "aa03000a00040102000000f8f355"
+  },
+  {
+    "id": "V013",
+    "protocol": "P1",
+    "action": "Foot raise",
+    "key": 4,
+    "hex": "aa03000a00040104000000f6f355"
+  },
+  {
+    "id": "V014",
+    "protocol": "P2",
+    "action": "Foot raise",
+    "key": 4,
+    "hex": "aa03000a00040104000000f6f355"
+  },
+  {
+    "id": "V015",
+    "protocol": "P1",
+    "action": "Foot lower",
+    "key": 8,
+    "hex": "aa03000a00040108000000f2f355"
+  },
+  {
+    "id": "V016",
+    "protocol": "P2",
+    "action": "Foot lower",
+    "key": 8,
+    "hex": "aa03000a00040108000000f2f355"
+  },
+  {
+    "id": "V017",
+    "protocol": "P1",
+    "action": "Flat",
+    "key": 134217728,
+    "hex": "aa03000a00040100000008f2f355"
+  },
+  {
+    "id": "V018",
+    "protocol": "P2",
+    "action": "Flat",
+    "key": 134217728,
+    "hex": "aa03000a00040100000008f2f355"
+  },
+  {
+    "id": "V019",
+    "protocol": "P1",
+    "action": "Zero gravity",
+    "key": 4096,
+    "hex": "aa03000a00040100100000eaf355"
+  },
+  {
+    "id": "V020",
+    "protocol": "P2",
+    "action": "Zero gravity",
+    "key": 4096,
+    "hex": "aa03000a00040100100000eaf355"
+  },
+  {
+    "id": "V021",
+    "protocol": "P1",
+    "action": "Release zero frame",
+    "key": 0,
+    "hex": "aa03000a00040100000000faf355"
+  },
+  {
+    "id": "V022",
+    "protocol": "P2",
+    "action": "Release zero frame",
+    "key": 0,
+    "hex": "aa03000a00040100000000faf355"
+  }
+]

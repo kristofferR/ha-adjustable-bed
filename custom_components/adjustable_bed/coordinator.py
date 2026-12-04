@@ -28,6 +28,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 
+from .address_lock import async_get_connect_lock
 from .app_state_store import app_state_slot, app_state_store
 from .bed_traits import (
     bed_traits,
@@ -2257,6 +2258,8 @@ class AdjustableBedCoordinator(
                     raise cleanup_error
             if self.okin_legacy_stop_unconfirmed:
                 raise BedNotConnectedError("okin_legacy_write_unconfirmed")
+            if async_get_connect_lock(self.hass, self.address).proxy_disconnect_pending:
+                raise BedNotConnectedError("bed_stop_unconfirmed")
             await stop()
 
     def _not_connected_error(self) -> BedNotConnectedError:

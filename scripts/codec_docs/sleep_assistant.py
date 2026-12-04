@@ -11,7 +11,13 @@ GUIDE = "docs/beds/sleep-assistant.md"
 
 
 def bed_types() -> dict[str, tuple[str, ...]]:
-    return {"ergoguest": ("ergoguest",), "softide": tuple(f"softide:{key}" for key in _softide.app.MODELS), "sleep_assistant": ("sleep_assistant",), "ergosportive": ("ergosportive:remote", "ergosportive:hardware221")}
+    return {
+        "ergoguest": ("ergoguest",),
+        "softide": tuple(f"softide:{key}" for key in _softide.app.MODELS),
+        "softide_335": tuple(f"softide_335:{key}" for key in _softide.softide_335.ROUTES),
+        "sleep_assistant": ("sleep_assistant",),
+        "ergosportive": ("ergosportive:remote", "ergosportive:hardware221"),
+    }
 
 
 def profile() -> str:

@@ -5532,6 +5532,12 @@
  "number:motomotion_volume": {
   "card_section": "utility"
  },
+ "number:neomotion_split_left_massage_intensity": {
+  "card_section": "massage"
+ },
+ "number:neomotion_split_right_massage_intensity": {
+  "card_section": "massage"
+ },
  "number:octo_light_duration": {
   "card_section": "hidden"
  },

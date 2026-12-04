@@ -64,6 +64,7 @@ from .const import (
     BED_TYPE_MOVITA,
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
@@ -88,6 +89,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEPTIME,
     BED_TYPE_SLEEPYS_BOX25,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
@@ -101,6 +103,7 @@ from .const import (
     DOUBLESLEEP_VARIANTS,
     ESHINE_OKIN_PROFILES,
     GLIDEAWAY_MOTION_MODELS,
+    JIECANG_APP_LAYOUTS,
     JOBS_VARIANTS,
     KAIDI_VARIANTS,
     KEESON_VARIANTS,
@@ -150,7 +153,7 @@ from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
-from .profiles.jiecang import DUROFLEX_LAYOUT_CHOICES
+from .profiles.jiecang import DUROFLEX_LAYOUT_CHOICES, NEOMOTION
 from .profiles.junasleep import CHOICES as JUNASLEEP_CHOICES
 from .profiles.kingkoil import CHOICES as KINGKOIL_CHOICES
 from .profiles.konfurt import CHOICES as KONFURT_CHOICES
@@ -188,6 +191,7 @@ from .profiles.silksnow import CHOICES as SILKSNOW_CHOICES
 from .profiles.sinca_comfort import PROTOCOL_LABELS as SINCA_RECEIVERS
 from .profiles.sleeptime import SELECTORS as SLEEPTIME_SELECTORS
 from .profiles.softide import MODELS as SOFTIDE_CHOICES
+from .profiles.softide_335 import CHOICES as SOFTIDE_335_CHOICES
 from .profiles.somos import CHOICES as SOMOS_CHOICES
 from .profiles.stareep import CHOICES as STAREEP_VARIANTS
 from .profiles.super_colchones import VARIANTS as SUPER_COLCHONES_VARIANTS
@@ -298,6 +302,11 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "ai_bed": AI_BED_VARIANTS,
     BED_TYPE_MPE_V2: MPE_MODELS,
     BED_TYPE_DUROFLEX_WAVE: DUROFLEX_LAYOUT_CHOICES,
+    BED_TYPE_NEOMOTION: {
+        key: "Legacy split with divided four-motor settings"
+        if key == "split_after_bilateral" else JIECANG_APP_LAYOUTS[key]
+        for key in NEOMOTION.layouts
+    },
     "ronco_motion": RONCO_MOTION_VARIANTS,
     "luuna": LUUNA_VARIANTS,
     "thrivesleep": THRIVESLEEP_VARIANTS,
@@ -334,6 +343,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "konfurt": KONFURT_CHOICES,
     "ergosportive": ERGOSPORTIVE_CHOICES,
     "softide": SOFTIDE_CHOICES,
+    BED_TYPE_SOFTIDE_335: SOFTIDE_335_CHOICES,
     "kingkoil": KINGKOIL_CHOICES,
     BED_TYPE_DUNLOPILLO: DUNLOPILLO_CHOICES,
     BED_TYPE_JUNASLEEP: JUNASLEEP_CHOICES,

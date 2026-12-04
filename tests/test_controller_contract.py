@@ -333,6 +333,8 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_DEWERT_SMART_REMOTE:
         coordinator.entry.data[const.CONF_DEWERT_SMART_REMOTE_RECEIVER] = coordinator.address
         variant = variant or "bed 4mot 10 buttons"
+    if bed_type == const.BED_TYPE_NEOMOTION and variant in (None, VARIANT_AUTO):
+        variant = "standard_2"
     if bed_type == const.BED_TYPE_DUROFLEX_WAVE and variant in (None, VARIANT_AUTO):
         from custom_components.adjustable_bed.profiles.jiecang import DUROFLEX_STANDARD
 
@@ -349,6 +351,9 @@ async def _create_controller_for_bed_type(
     if bed_type == "softide":
         coordinator.entry.data.update({const.CONF_PROTOCOL_VARIANT: variant or "3",
             const.CONF_PRODUCT_TYPE: "primary", const.CONF_BLE_DEVICE_NAME: "KSWF16S182"})
+    if bed_type == const.BED_TYPE_SOFTIDE_335:
+        variant = "sfd1_p1" if variant in (None, VARIANT_AUTO) else variant
+        return await create_controller(coordinator, bed_type, variant, client=None)
     if bed_type == "ergosportive":
         from custom_components.adjustable_bed.profiles import ergosportive as ergosportive_app
         coordinator.entry.data.update({const.CONF_PROTOCOL_VARIANT: variant or "remote", const.CONF_PRODUCT_TYPE: "old_dsp_normal", "ergosportive_controls": list(ergosportive_app.CONTROLS)})
