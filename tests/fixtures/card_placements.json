@@ -5063,6 +5063,9 @@
  "number:active_sleep_firmness_shoulder": {
   "card_section": "utility"
  },
+ "number:adjustable_lift_bed_light_timer": {
+  "card_section": "lighting"
+ },
  "number:adjustamattress_alarm_draft_hour": {
   "card_section": "utility"
  },

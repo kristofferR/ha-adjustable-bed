@@ -267,6 +267,11 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_MORPHEUS_RECEIVER] = coordinator.address
     if bed_type in const.BEYOND_SLEEP_BED_TYPES:
         coordinator.entry.data[const.CONF_BEYOND_SLEEP_RECEIVER] = coordinator.address
+    if bed_type == const.BED_TYPE_ADJUSTABLE_LIFT_BED:
+        coordinator.entry.data.update({
+            const.CONF_ADJUSTABLE_LIFT_BED_RECEIVER: coordinator.address,
+            const.CONF_BLE_DEVICE_NAME: "HHC0000095BE0X",
+        })
     if bed_type == const.BED_TYPE_ADJUSTABLE_BED_A136:
         variant = variant or "a136_1"
         coordinator.entry.data.update({

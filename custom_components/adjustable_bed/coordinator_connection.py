@@ -61,6 +61,7 @@ from .const import (
     ADAPTER_AUTO,
     APP_PROFILE_DR_OZ,
     BED_TYPE_ADJUSTABLE_BED_A136,
+    BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
@@ -165,6 +166,7 @@ from .unsupported import delete_pairing_required_issue
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
 
+    from .beds.bedgear.adjustable_lift_bed import LiftBedRoute
     from .beds.moteck_tba5_connection import MoteckTba5ConnectOptions
     from .beds.power_bob_ultra_connection import PowerBobConnectOptions, PowerBobRoute
     from .beds.reverie.pairlink_runtime import PairlinkRuntime
@@ -821,6 +823,7 @@ class CoordinatorConnectionMixin:
         planned_source: str | None = None,
         *,
         power_bob_route: PowerBobRoute | None = None,
+        lift_bed_route: LiftBedRoute | None = None,
     ) -> None:
         """Refresh services on the proxy before handing its link to a controller."""
         client = self._client
@@ -873,7 +876,7 @@ class CoordinatorConnectionMixin:
             or self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
-                BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
+                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_ORTHO_TITAN_10,
                 BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP,
@@ -911,6 +914,11 @@ class CoordinatorConnectionMixin:
         reconnect_kwargs: dict[str, Any] = (
             {"power_bob_route": power_bob_route} if power_bob_route is not None else {}
         )
+        if lift_bed_route is not None:
+            from .beds.bedgear.adjustable_lift_bed import LiftBedBleakClient
+
+            reconnect_client = LiftBedBleakClient
+            reconnect_kwargs = {"lift_bed_route": lift_bed_route}
         if m_firm_scanner is not None:
             from .beds.m_firm_900 import MFirm900BleakClient, require_m_firm_900_device
 
@@ -933,6 +941,8 @@ class CoordinatorConnectionMixin:
             from .beds.reverie.mattress1st import require_selected_route
 
             require_selected_route(refreshed, source)
+        if lift_bed_route is not None:
+            lift_bed_route.require_connected(refreshed)
         if m_firm_scanner is not None:
             from .beds.rize_contempo_iii import require_m_firm_900_scanner
 
@@ -1016,7 +1026,7 @@ class CoordinatorConnectionMixin:
                 await self._async_raise_pairing_issue()
 
     async def _async_connect_attempts_locked(
-        self: AdjustableBedCoordinator, reset_timer: bool = True
+        self: AdjustableBedCoordinator, reset_timer: bool = True,
     ) -> bool:
         """Connect to the bed (must hold lock)."""
         a8rm_app = VERIFIED_A8RM_APPS.get(self._bed_type)
@@ -1206,6 +1216,7 @@ class CoordinatorConnectionMixin:
                 # that previously ran out of connection slots
                 power_bob_route = None
                 tba5_routing = None
+                lift_bed_route = None
                 connection_class = BleakClient
                 if self._bed_type == BED_TYPE_POWER_BOB_ULTRA:
                     await async_import_modules(self.hass, "beds.power_bob_ultra_connection")
@@ -1258,6 +1269,32 @@ class CoordinatorConnectionMixin:
                         device, evidence.source, evidence.rssi, True if device is not None else None,
                         [evidence.source] if evidence.source is not None else [],
                     )
+                elif self._bed_type == BED_TYPE_ADJUSTABLE_LIFT_BED:
+                    await async_import_modules(self.hass, "beds.bedgear.adjustable_lift_bed")
+                    from .beds.bedgear.adjustable_lift_bed import (
+                        LiftBedBleakClient,
+                        LiftBedRoute,
+                        gate_receiver,
+                    )
+                    from .profiles.adjustable_lift_bed import selected_name
+
+                    name = selected_name(self.entry.data, self._address)
+                    if name is None:
+                        raise BedNotConnectedError("adjustable_lift_bed_receiver")
+                    preferred = self._preferred_adapter
+                    source = preferred if preferred and preferred != ADAPTER_AUTO else stale_gatt_retry_source
+                    evidence, device = gate_receiver(
+                        self.hass, self._address, name, source, excluded=exhausted_adapters,
+                    )
+                    adapter_result = AdapterSelectionResult(
+                        device, evidence.source, evidence.rssi, True if device is not None else None,
+                        [evidence.source] if evidence.source is not None else [],
+                    )
+                    if device is None:
+                        self._last_bed_admission_error = BedNotConnectedError("adjustable_lift_bed_receiver")
+                    else:
+                        connection_class = LiftBedBleakClient
+                        lift_bed_route = LiftBedRoute.require(self.hass, self._address, name, evidence.source)
                 else:
                     adapter_result = await select_adapter(
                         self.hass,
@@ -1452,7 +1489,8 @@ class CoordinatorConnectionMixin:
 
                 ble_device_callback: Callable[[], BLEDevice] | None = (
                     None
-                    if self._bed_type == BED_TYPE_M_FIRM_900 or power_bob_route is not None or tba5_routing is not None
+                    if self._bed_type in (BED_TYPE_M_FIRM_900, BED_TYPE_ADJUSTABLE_LIFT_BED)
+                    or power_bob_route is not None or tba5_routing is not None
                     else _get_fresh_device_for_connection
                 )
                 connection_options: PowerBobConnectOptions = (
@@ -1544,6 +1582,7 @@ class CoordinatorConnectionMixin:
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
                         "topcare",
                         BED_TYPE_ADJUSTABLE_BED_A136,
+                        BED_TYPE_ADJUSTABLE_LIFT_BED,
                         BED_TYPE_AMINACH_CONTROL,
                         BED_TYPE_ATLAS_LIFT,
                         BED_TYPE_SHUS,
@@ -1597,7 +1636,9 @@ class CoordinatorConnectionMixin:
                         await self._async_cancel_furnimove_bond_request()
                         async with asyncio.timeout_at(connection_deadline):
                             connection_client = connection_class
-                            connection_kwargs: dict[str, Any] = {}
+                            connection_kwargs: dict[str, Any] = (
+                                {"lift_bed_route": lift_bed_route} if lift_bed_route is not None else {}
+                            )
                             if self._bed_type in STRICT_IFLEX_RECEIVER_TYPES:
                                 address = self._address.upper()
                                 confirmation_key = IFLEX_RECEIVER_KEYS[self._bed_type]
@@ -1674,6 +1715,8 @@ class CoordinatorConnectionMixin:
                                 **tba5_options,
                                 **connection_kwargs,
                             )
+                        if lift_bed_route is not None:
+                            lift_bed_route.require_connected(self._client)
                         if self._bed_type == BED_TYPE_ADJUSTABLE_BED_A136 and (
                             self._client.address.casefold() != self._address.casefold()
                         ):
@@ -1716,7 +1759,7 @@ class CoordinatorConnectionMixin:
                                 raise BedNotConnectedError(a8rm_app.gatt_error) from err
                         elif app_checks_gatt or self._bed_type in (
                             BED_TYPE_ADJUSTABLE_BED_A136, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_COMFORTBASE_A118,
-                            BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
+                            BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
@@ -1729,6 +1772,7 @@ class CoordinatorConnectionMixin:
                             await self._async_refresh_proxy_gatt_client(
                                 device, ble_device_callback, adapter_result.source,
                                 power_bob_route=power_bob_route,
+                                lift_bed_route=lift_bed_route,
                             )
                         if receiver is not None:
                             receiver.require_peer(self._client, self._address)
@@ -2487,6 +2531,7 @@ class CoordinatorConnectionMixin:
                 # Track connection error for diagnostics (issue #168)
                 self._connecting = False
                 if self._bed_type in (
+                    BED_TYPE_ADJUSTABLE_LIFT_BED,
                     BED_TYPE_DUNLOPILLO_OFFLINE,
                     BED_TYPE_LUFFABENZPRO3,
                     BED_TYPE_MATTRESS1ST,

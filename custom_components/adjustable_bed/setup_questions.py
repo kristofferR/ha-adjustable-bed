@@ -49,6 +49,7 @@ from .const import (
     AUTOMATIC_LABEL,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_BED_A136,
+    BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
@@ -226,6 +227,7 @@ from .const import (
     CB24_BED_SELECTION_B,
     CB24_BED_SELECTION_DEFAULT,
     CONF_A136_RECEIVER,
+    CONF_ADJUSTABLE_LIFT_BED_RECEIVER,
     CONF_AGINGPLACE_BED_MODE,
     CONF_AGINGPLACE_BED_SIDE,
     CONF_AGINGPLACE_SELECTED_SIDE,
@@ -629,6 +631,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "l2motion": _APP_DEFINED,
     BED_TYPE_AMBIENT: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_ERGOBED: _APP_DEFINED,
+    BED_TYPE_ADJUSTABLE_LIFT_BED: _APP_DEFINED,
     BED_TYPE_MOODBASE: _APP_DEFINED,
     BED_TYPE_VIVASLEEP: _APP_DEFINED,
     BED_TYPE_MOTOMOTION: _APP_DEFINED,
@@ -1937,6 +1940,18 @@ def _ergobed_seed(
 
     name = advertised_local_name(discovered)
     return {CONF_BLE_DEVICE_NAME: name, **data} if name else dict(data)
+
+
+def _adjustable_lift_bed_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.adjustable_lift_bed import confirmed_address, eligible
+
+    errors = {}
+    address, name = data.get(CONF_ADDRESS), data.get(CONF_BLE_DEVICE_NAME)
+    if not isinstance(address, str) or not confirmed_address(data, address):
+        errors[CONF_ADJUSTABLE_LIFT_BED_RECEIVER] = "adjustable_lift_bed_confirmation"
+    if not isinstance(name, str) or not eligible(name):
+        errors[CONF_BLE_DEVICE_NAME] = "adjustable_lift_bed_name"
+    return errors
 
 
 def _ergobed_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -5818,6 +5833,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=lambda _data: _NO_PULSE_CHOICE,
         seed=_motion_bed_seed,
         title=lambda _data: "Bedgear",
+    ),
+    BED_TYPE_ADJUSTABLE_LIFT_BED: _asking(
+        BED_TYPE_ADJUSTABLE_LIFT_BED,
+        owns={
+            **_BASE[BED_TYPE_ADJUSTABLE_LIFT_BED].owns,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+        },
+        questions=(
+            Question(CONF_ADJUSTABLE_LIFT_BED_RECEIVER, text=True),
+            Question(CONF_BLE_DEVICE_NAME, text=True),
+        ),
+        imports=("profiles.adjustable_lift_bed",),
+        validate=_adjustable_lift_bed_errors,
+        derive=lambda _data: _NO_PULSE_CHOICE,
     ),
     BED_TYPE_ERGOBED: _asking(
         BED_TYPE_ERGOBED,
