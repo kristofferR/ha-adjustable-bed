@@ -35,12 +35,14 @@ from custom_components.adjustable_bed.beds.richmat_classic import rise as rise_f
 from custom_components.adjustable_bed.beds.richmat_classic.profiles import APP_NAMES as CLASSIC_APPS
 from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
 from custom_components.adjustable_bed.beds.richmat_mh import protocol as mh_frames
+from custom_components.adjustable_bed.beds.richmat_mh import thomas as thomas_bed
 from custom_components.adjustable_bed.beds.rmcontrol import controller as rmcontrol_bed
 from custom_components.adjustable_bed.beds.rmcontrol import protocol as rmcontrol_frames
 from custom_components.adjustable_bed.beds.ruf_richmat.profiles import (
     DISPLAY_NAMES as RUF_RICHMAT_APP_NAMES,
 )
 from custom_components.adjustable_bed.beds.ruf_richmat.profiles import LEGACY_COMMAND_MODES
+from custom_components.adjustable_bed.beds.ruf_richmat.protocol import sleep_frame
 from custom_components.adjustable_bed.beds.sonicsleep import protocol as sonic_protocol
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.codec import richmat as richmat_codec
@@ -62,6 +64,7 @@ from custom_components.adjustable_bed.profiles import mlily0 as mlily156
 from custom_components.adjustable_bed.profiles import mlily_remote as remote162
 from custom_components.adjustable_bed.profiles import richmat as richmat_profiles
 from custom_components.adjustable_bed.profiles import richmat_resource_apps as resource_profiles
+from custom_components.adjustable_bed.profiles import richmat_thomas as thomas_profile
 from custom_components.adjustable_bed.profiles import sonicsleep as sonic
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI
 from custom_components.adjustable_bed.profiles.richmat_legacy import profiles as legacy_profiles
@@ -134,7 +137,7 @@ _RICHMAT_NAMES = {
         for profile, name in zip(
             richmat_profiles.RICHMAT_MH.values(),
             (
-                *("Revive Control", "Best Mattress", "Blvd Home", "HARMONY", "Idealbed"),
+                *("Revive Control", "Best Mattress", "Blvd Home", "HARMONY", "Idealbed", "Thomas Cole Sleep"),
                 *("RUF Betten", "W.Silver", "AMERICANSTAR", "Bailey", "TX"),
                 *("Nisco", "MLILY Supreme", "Bed Tech"),
             ),
@@ -600,6 +603,89 @@ def render_richmat_mh_setup() -> str:
         ),
         f"The app's stored mattress frame ends in checksum `{mh_frames.RX_MATTRESS[-2:].upper()}`; the sender recomputes "
         "its checksum, so the bed receives the frame above.",
+    )
+
+
+def render_thomas_controls() -> str:
+    def row(table: str, name: str, *frames: bytes) -> tuple[str, str, str]:
+        return table, name, " / ".join(_hex(frame) for frame in frames)
+
+    bed_rows = []
+    for key, layout in thomas_profile.LAYOUTS.items():
+        if key == thomas_profile.WAIST_ONLY:
+            continue
+        model = thomas_bed.load_model(key)
+        assert model is not None
+        for control in model.controls:
+            name = (
+                f"{control.label} {control.kind}"
+                if control.area in {"motor", "memory"}
+                else control.label
+            )
+            bed_rows.append(row(layout.label, name, mh_frames.control_frame(control.code)))
+        if layout.child_lock is not None:
+            bed_rows.append(row(layout.label, "Toggle child lock", mh_frames.control_frame(layout.child_lock)))
+        if layout.combined_up is not None:
+            bed_rows.append(row(layout.label, "Raise head and foot", mh_frames.control_frame(layout.combined_up)))
+        if layout.color_page:
+            bed_rows.extend((
+                row(layout.label, "Under-bed light off", mh_frames.control_frame(mh_frames.BTN_LED_OFF_CODE)),
+                row(layout.label, "RGB example (18, 52, 86)", mh_frames.rgb_frame(18, 52, 86)),
+                row(layout.label, "Light timer 0 or 15 minutes", mh_frames.light_timer_frame(0),
+                    mh_frames.light_timer_frame(900)),
+            ))
+        if layout.snore:
+            bed_rows.append(row(layout.label, "Anti-snore position or off",
+                                mh_frames.snore_frame(0x46), mh_frames.snore_frame(0)))
+        if layout.alarm:
+            bed_rows.append(row(layout.label, "Memory 1 alarm example (350 minutes)",
+                                *mh_frames.alarm_frames(350, 0x2E)))
+    bed_rows.extend((
+        row("2i, 3i, 4i", "Head target example (25°)", codec.record_20_len(1, 3, 1, (1, 0, 25))),
+        row("2i, 3i, 4i", "Alarm clock example (07:21:30)", *mh_frames.clock_frames(7, 21, 30)),
+        row("4i", "Foot massage intensity example (5)", codec.record_20_len(2, 1, 1, (2, 5))),
+    ))
+    bed_rows.append(row("All motor layouts", "End gesture", mh_frames.stop_frame()))
+    waist_rows = [row("All sides", "Mode / off", *(mh_frames.waist_frame(mh_frames.WAIST_MODE, value) for value in range(len(mh_frames.WAIST_MODES))))]
+    for side, (heat, pressure, duration, cancel, side_code) in mh_frames.WAIST_SIDES.items():
+        waist_rows.extend((
+            row(side.capitalize(), "Warmth duration", *(mh_frames.waist_frame(heat, value) for value in mh_frames.WAIST_HEAT.values())),
+            row(side.capitalize(), "Pressure", *(mh_frames.waist_frame(pressure, value) for value in mh_frames.WAIST_PRESSURE.values())),
+            row(side.capitalize(), "Mode duration", *(mh_frames.waist_frame(duration, value) for value in mh_frames.WAIST_DURATION.values())),
+            row(side.capitalize(), "Example daily alarm", mh_frames.waist_alarm_frame(2, side_code, 2, 6, 30, 7, 21)),
+            row(side.capitalize(), "Cancel alarm", mh_frames.waist_frame(mh_frames.WAIST_ALARM, cancel)),
+        ))
+    sleep_rows = [
+        ("Heartbeat", _hex(sleep_frame(1))),
+        ("Acknowledge attributes", _hex(sleep_frame(0xA5, b"\x12"))),
+        ("Clock reply, example epoch 0x12345678", _hex(sleep_frame(5, bytes.fromhex("78563412")))),
+        *((label, " / ".join(_hex(sleep_frame(0x14, bytes((1, key, setting)))) for setting in settings))
+          for key, label, settings in ((1, "Left intervention off / on", (0, 1)),
+                                       (2, "Right intervention off / on", (0, 1)),
+                                       (3, "One / two sleepers", (1, 2)))),
+    ]
+    return _block(
+        _table(("Layout", "Control", "Frame"), bed_rows),
+        _table(("Waist mattress side", "Control", "Frames in option order"), waist_rows),
+        _table(("Separate sleep receiver control", "Frame"), sleep_rows),
+    )
+
+
+def render_thomas_timing() -> str:
+    timing = [
+        ("Delay after subscribing", f"{thomas_profile.VERSION_PROBE_DELAY * 1000:g} ms"),
+        ("Version probe", _hex(mh_frames.TX_VERSION)),
+        ("Wait for version branch", f"{thomas_profile.VERSION_WAIT * 1000:g} ms"),
+        ("Motor hold refresh", f"{thomas_profile.KEEP_MS} ms"),
+        ("Gesture release delay", f"{mh_frames.STOP_DELAY_S * 1000:g} ms"),
+    ]
+    return _block(
+        _table(("Step", "Value"), timing),
+        _table(("Firmware branch", "Spacing", "Initialization writes in order"), (
+            (f"VER{int(version)}", f"{thomas_profile.INIT_INTERVALS[version] * 1000:g} ms",
+             " → ".join(_hex(frame) for frame in frames))
+            for version, frames in thomas_bed.INIT.items()
+        )),
     )
 
 
@@ -1522,6 +1608,8 @@ BLOCKS: list[Block] = [
     (GUIDE, "richmat-lights", render_richmat_lights),
     (GUIDE, "richmat-functions", render_richmat_functions),
     (GUIDE, "richmat-mh-setup", render_richmat_mh_setup),
+    (GUIDE, "thomas-controls", render_thomas_controls),
+    (GUIDE, "thomas-timing", render_thomas_timing),
     (GUIDE, "richmat-mh-fixed", render_richmat_mh_fixed),
     (GUIDE, "hjbed-commands", render_hjbed_commands),
     (GUIDE, "richmat-catalog-timing", render_richmat_catalog_timing),

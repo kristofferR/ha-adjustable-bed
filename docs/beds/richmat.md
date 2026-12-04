@@ -48,7 +48,7 @@ Brands using Richmat actuators:
 - Avocado Eco Base
 - ENSO Sleep
 - Dynasty DM9000
-- Thomas Cole Sleep
+- [Thomas Cole Sleep](#thomas-cole-sleep)
 - Forty Winks ActivFlex
 - Superior
 - Richmat HJA5 series
@@ -117,6 +117,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | [Blvd Home](https://play.google.com/store/apps/details?id=com.richmat.blvd_home) 1.0.1 | `com.richmat.blvd_home` | [Richmat MH](#richmat-mh-apps), bed type `richmat_blvd_home` |
 | ✅ | [HARMONY](https://play.google.com/store/apps/details?id=com.richmat.harmony) 1.0.0 | `com.richmat.harmony` | [Richmat MH](#richmat-mh-apps), bed type `richmat_harmony` |
 | ✅ | [Idealbed](https://play.google.com/store/apps/details?id=com.richmat.idealbed) 2.4.2 | `com.richmat.idealbed` | [Richmat MH](#richmat-mh-apps), bed type `richmat_idealbed` |
+| Partial | Thomas Cole Sleep 1.0.1 (2) | `com.richmat.thomas` | [Thomas Cole Sleep](#thomas-cole-sleep) |
 | ✅ | [RUF \| Betten Motor 2](https://play.google.com/store/apps/details?id=com.desarketing.ruf_betten_motor2) 1.1.8 | `com.desarketing.ruf_betten_motor2` | Own guide, [RUF and Richmat app profiles](ruf-richmat-apps.md): Richmat MH frames, bed type `ruf_betten` |
 | ✅ | [W.Silver Products](https://play.google.com/store/apps/details?id=com.richmat.wsilver2) 1.1.19 | `com.richmat.wsilver2` | Own guide, [RUF and Richmat app profiles](ruf-richmat-apps.md): Richmat MH frames, bed type `wsilver_products` |
 | ✅ | [AMERICANSTAR](https://play.google.com/store/apps/details?id=com.richmat.americanstar) 1.0.0 | `com.richmat.americanstar` | Own guide, [RUF and Richmat app profiles](ruf-richmat-apps.md): Richmat MH frames, bed type `richmat_americanstar` |
@@ -260,6 +261,7 @@ sends STOP.
 | Richmat MH Blvd Home | `richmat_blvd_home` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Richmat MH HARMONY | `richmat_harmony` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Richmat MH Idealbed | `richmat_idealbed` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
+| Richmat MH Thomas Cole Sleep | `richmat_thomas` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Richmat MH RUF Betten | `ruf_betten` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Richmat MH W.Silver | `wsilver_products` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
 | Richmat MH AMERICANSTAR | `richmat_americanstar` | N1, W1, W2, W3, W4 | per-model catalog | renewable lease |
@@ -375,12 +377,12 @@ and timing.
 
 | Key | Service | Write | Notify | Commands | Profiles |
 |---|---|---|---|---|---|
-| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | bare code | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Idealbed, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | bare code | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W0 | `8ebd4f76-da9d-4b5a-a96e-8ebfbeb622e7` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, Classic L&P Adjustable Base |
-| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Idealbed, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
-| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Idealbed, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
-| W3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Idealbed, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
-| W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Idealbed, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W5 | `0000e0ff-3c17-d293-8e48-14fe2e4da212` | `00000002-3c17-d293-8e48-14fe2e4da212` | `00000003-3c17-d293-8e48-14fe2e4da212` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
 
 W0 is the legacy custom service, W4 and W5 are name-guarded (see the Richmat
@@ -601,6 +603,282 @@ one through the builder the apps use (`tests/casper_frames.py`) and check that
 every product's catalog codes are frozen.
 
 ## Profiles
+
+### Thomas Cole Sleep
+
+**App:** Thomas Cole Sleep 1.0.1 (2), `com.richmat.thomas`
+
+**Status:** Not yet tested on hardware.
+
+#### Setup
+
+Choose **Thomas Cole Sleep app** and the Bluetooth receiver you use in the
+app. Select the app's **Bed model or remote**. The layout must be set
+explicitly because the Bluetooth services are shared with other apps. For
+VER0, choose **6BRM**, **Y5RM**, **GARM**, **UZRM**, or **EARm**. Choose
+**Waist mattress only** if you only want the waist accessory on the primary
+receiver. VER1 supports the powered waist mattress. For an app layout
+**2i**, **3i**, or **4i**, select that exact layout. These controls require a
+VER2 firmware reply.
+
+If a separate `HJ_Bed` appears in the app's **Settings** tab for the older
+sleep receiver, add its own Bluetooth address as **Thomas Cole Sleep separate
+sleep receiver**. Use the already associated receiver from the app.
+The integration tries its notification subscription up to three times.
+
+#### Controls
+
+6BRM has head, foot and combined movement. Y5RM has head, foot, Flat and two
+memory positions. GARM adds pillow, lumbar, lumbar 2, the under-bed light,
+child lock, massage, audio volume and vibration controls, and anti-snore
+position selection. When GARM reports color support, its light entity offers
+color and direct power off. The 0–15 minute timer leaves the light on indefinitely
+when set to zero.
+UZRM has combined movement, Flat, three memory positions, Zero gravity, TV,
+Lounge and massage. EARm has head and foot movement, Flat, two memories,
+Zero gravity, Anti-snore, Movie mode, massage and the under-bed light. The
+app's EARm Yoga and Movie recall controls use the same bed position.
+
+2i, 3i and 4i offer head and foot angle readings and targets, Flat, and
+one, two or three memory positions respectively. 3i and 4i add Zero gravity.
+4i also offers Raise head and foot, Anti-snore, TV, the under-bed light,
+and head and foot massage intensity sliders. Recall and save are separate
+actions.
+
+The powered waist mattress offers mode and off, warmth, pressure, duration,
+and once or daily alarms for the left, right or both sides. The separate
+sleep receiver reports heart rate, breathing rate, presence and movement.
+Its settings offer one or two sleepers and snoring intervention. Right-side
+intervention requires two sleepers.
+
+<!-- generated:thomas-controls -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Layout | Control | Frame |
+|---|---|---|
+| 6BRM | Head up | `6E 01 00 24 93` |
+| 6BRM | Head down | `6E 01 00 25 94` |
+| 6BRM | Foot up | `6E 01 00 26 95` |
+| 6BRM | Foot down | `6E 01 00 27 96` |
+| 6BRM | Head and foot up | `6E 01 00 29 98` |
+| 6BRM | Head and foot down | `6E 01 00 2A 99` |
+| Y5RM | Head up | `6E 01 00 24 93` |
+| Y5RM | Head down | `6E 01 00 25 94` |
+| Y5RM | Foot up | `6E 01 00 26 95` |
+| Y5RM | Foot down | `6E 01 00 27 96` |
+| Y5RM | Flat | `6E 01 00 31 A0` |
+| Y5RM | Memory 1 recall | `6E 01 00 2E 9D` |
+| Y5RM | Memory 1 save | `6E 01 00 2B 9A` |
+| Y5RM | Memory 2 recall | `6E 01 00 2F 9E` |
+| Y5RM | Memory 2 save | `6E 01 00 2C 9B` |
+| GARM | Head up | `6E 01 00 24 93` |
+| GARM | Head down | `6E 01 00 25 94` |
+| GARM | Foot up | `6E 01 00 26 95` |
+| GARM | Foot down | `6E 01 00 27 96` |
+| GARM | Pillow up | `6E 01 00 41 B0` |
+| GARM | Pillow down | `6E 01 00 42 B1` |
+| GARM | Lumbar up | `6E 01 00 3F AE` |
+| GARM | Lumbar down | `6E 01 00 40 AF` |
+| GARM | Lumbar2 up | `6E 01 00 71 E0` |
+| GARM | Lumbar2 down | `6E 01 00 72 E1` |
+| GARM | Flat | `6E 01 00 31 A0` |
+| GARM | Memory 1 recall | `6E 01 00 2E 9D` |
+| GARM | Memory 1 save | `6E 01 00 2B 9A` |
+| GARM | Head massage intensity up | `6E 01 00 4C BB` |
+| GARM | Foot massage intensity up | `6E 01 00 4E BD` |
+| GARM | Head and foot massage off | `6E 01 00 5E CD` |
+| GARM | Massage mode | `6E 01 00 48 B7` |
+| GARM | 10 minutes | `6E 01 00 5F CE` |
+| GARM | 20 minutes | `6E 01 00 63 D2` |
+| GARM | 30 minutes | `6E 01 00 61 D0` |
+| GARM | Volume up | `6E 01 00 D4 43` |
+| GARM | Volume down | `6E 01 00 D5 44` |
+| GARM | Vibration mode | `6E 01 00 D6 45` |
+| GARM | Toggle audio Bluetooth | `6E 01 00 D8 47` |
+| GARM | Under-bed light | `6E 01 00 3C AB` |
+| GARM | Toggle child lock | `6E 01 00 84 F3` |
+| GARM | Under-bed light off | `6E 01 00 75 E4` |
+| GARM | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
+| GARM | Light timer 0 or 15 minutes | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
+| GARM | Anti-snore position or off | `6E 13 00 46 C7` / `6E 13 00 00 81` |
+| GARM | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
+| UZRM | Head up | `6E 01 00 24 93` |
+| UZRM | Head down | `6E 01 00 25 94` |
+| UZRM | Foot up | `6E 01 00 26 95` |
+| UZRM | Foot down | `6E 01 00 27 96` |
+| UZRM | Head and foot up | `6E 01 00 29 98` |
+| UZRM | Head and foot down | `6E 01 00 2A 99` |
+| UZRM | Flat | `6E 01 00 31 A0` |
+| UZRM | Memory 1 recall | `6E 01 00 2E 9D` |
+| UZRM | Memory 1 save | `6E 01 00 2B 9A` |
+| UZRM | Memory 2 recall | `6E 01 00 2F 9E` |
+| UZRM | Memory 2 save | `6E 01 00 2C 9B` |
+| UZRM | Memory 3 recall | `6E 01 00 30 9F` |
+| UZRM | Memory 3 save | `6E 01 00 2D 9C` |
+| UZRM | Zero gravity recall | `6E 01 00 45 B4` |
+| UZRM | Zero gravity save | `6E 01 00 66 D5` |
+| UZRM | TV recall | `6E 01 00 58 C7` |
+| UZRM | TV save | `6E 01 00 64 D3` |
+| UZRM | Lounge recall | `6E 01 00 59 C8` |
+| UZRM | Lounge save | `6E 01 00 65 D4` |
+| UZRM | Massage intensity up | `6E 01 00 34 A3` |
+| UZRM | Massage mode | `6E 01 00 48 B7` |
+| UZRM | 10 minutes | `6E 01 00 5F CE` |
+| UZRM | 20 minutes | `6E 01 00 63 D2` |
+| UZRM | 30 minutes | `6E 01 00 61 D0` |
+| EARm | Head up | `6E 01 00 24 93` |
+| EARm | Head down | `6E 01 00 25 94` |
+| EARm | Foot up | `6E 01 00 26 95` |
+| EARm | Foot down | `6E 01 00 27 96` |
+| EARm | Flat | `6E 01 00 31 A0` |
+| EARm | Memory 1 recall | `6E 01 00 2E 9D` |
+| EARm | Memory 1 save | `6E 01 00 2B 9A` |
+| EARm | Memory 2 recall | `6E 01 00 2F 9E` |
+| EARm | Memory 2 save | `6E 01 00 2C 9B` |
+| EARm | Zero gravity recall | `6E 01 00 45 B4` |
+| EARm | Zero gravity save | `6E 01 00 66 D5` |
+| EARm | Anti-snore recall | `6E 01 00 46 B5` |
+| EARm | Anti-snore save | `6E 01 00 69 D8` |
+| EARm | Movie mode recall | `6E 01 00 58 C7` |
+| EARm | Movie mode save | `6E 01 00 64 D3` |
+| EARm | Head massage intensity up | `6E 01 00 4C BB` |
+| EARm | Foot massage intensity up | `6E 01 00 4E BD` |
+| EARm | Head and foot massage off | `6E 01 00 5E CD` |
+| EARm | Massage mode | `6E 01 00 48 B7` |
+| EARm | 10 minutes | `6E 01 00 5F CE` |
+| EARm | 20 minutes | `6E 01 00 63 D2` |
+| EARm | 30 minutes | `6E 01 00 61 D0` |
+| EARm | Under-bed light | `6E 01 00 3C AB` |
+| EARm | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
+| 2i | Head up | `6E 01 00 24 93` |
+| 2i | Head down | `6E 01 00 25 94` |
+| 2i | Foot up | `6E 01 00 26 95` |
+| 2i | Foot down | `6E 01 00 27 96` |
+| 2i | Flat | `6E 01 00 31 A0` |
+| 2i | Memory 1 recall | `6E 01 00 2E 9D` |
+| 2i | Memory 1 save | `6E 01 00 2B 9A` |
+| 2i | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
+| 3i | Head up | `6E 01 00 24 93` |
+| 3i | Head down | `6E 01 00 25 94` |
+| 3i | Foot up | `6E 01 00 26 95` |
+| 3i | Foot down | `6E 01 00 27 96` |
+| 3i | Flat | `6E 01 00 31 A0` |
+| 3i | Memory 1 recall | `6E 01 00 2E 9D` |
+| 3i | Memory 1 save | `6E 01 00 2B 9A` |
+| 3i | Memory 2 recall | `6E 01 00 2F 9E` |
+| 3i | Memory 2 save | `6E 01 00 2C 9B` |
+| 3i | Zero gravity recall | `6E 01 00 45 B4` |
+| 3i | Zero gravity save | `6E 01 00 66 D5` |
+| 3i | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
+| 4i | Head up | `6E 01 00 24 93` |
+| 4i | Head down | `6E 01 00 25 94` |
+| 4i | Foot up | `6E 01 00 26 95` |
+| 4i | Foot down | `6E 01 00 27 96` |
+| 4i | Flat | `6E 01 00 31 A0` |
+| 4i | Memory 1 recall | `6E 01 00 2E 9D` |
+| 4i | Memory 1 save | `6E 01 00 2B 9A` |
+| 4i | Memory 2 recall | `6E 01 00 2F 9E` |
+| 4i | Memory 2 save | `6E 01 00 2C 9B` |
+| 4i | Memory 3 recall | `6E 01 00 30 9F` |
+| 4i | Memory 3 save | `6E 01 00 2D 9C` |
+| 4i | Zero gravity recall | `6E 01 00 45 B4` |
+| 4i | Zero gravity save | `6E 01 00 66 D5` |
+| 4i | Anti-snore recall | `6E 01 00 46 B5` |
+| 4i | Anti-snore save | `6E 01 00 69 D8` |
+| 4i | TV recall | `6E 01 00 58 C7` |
+| 4i | TV save | `6E 01 00 64 D3` |
+| 4i | Head and foot massage off | `6E 01 00 5E CD` |
+| 4i | Massage mode | `6E 01 00 48 B7` |
+| 4i | 10 minutes | `6E 01 00 5F CE` |
+| 4i | 20 minutes | `6E 01 00 63 D2` |
+| 4i | 30 minutes | `6E 01 00 61 D0` |
+| 4i | Under-bed light | `6E 01 00 3C AB` |
+| 4i | Raise head and foot | `6E 01 00 29 98` |
+| 4i | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
+| 2i, 3i, 4i | Head target example (25°) | `6E 20 0A 01 03 01 01 00 19 B7` |
+| 2i, 3i, 4i | Alarm clock example (07:21:30) | `6E 13 07 15 9D` / `6E 14 1E FF 9F` |
+| 4i | Foot massage intensity example (5) | `6E 20 09 02 01 01 02 05 A2` |
+| All motor layouts | End gesture | `6E 01 00 6E DD` |
+
+| Waist mattress side | Control | Frames in option order |
+|---|---|---|
+| All sides | Mode / off | `5E 03 01 00 62` / `5E 03 01 01 63` / `5E 03 01 02 64` / `5E 03 01 03 65` / `5E 03 01 04 66` / `5E 03 01 05 67` / `5E 03 01 06 68` / `5E 03 01 07 69` / `5E 03 01 08 6A` / `5E 03 01 09 6B` |
+| Left | Warmth duration | `5E 03 02 00 63` / `5E 03 02 01 64` / `5E 03 02 02 65` / `5E 03 02 03 66` |
+| Left | Pressure | `5E 03 05 01 67` / `5E 03 05 02 68` / `5E 03 05 03 69` |
+| Left | Mode duration | `5E 03 08 01 6A` / `5E 03 08 02 6B` / `5E 03 08 03 6C` |
+| Left | Example daily alarm | `5E 03 0B 02 01 02 06 1E 07 15 B1` |
+| Left | Cancel alarm | `5E 03 0B 10 7C` |
+| Right | Warmth duration | `5E 03 03 00 64` / `5E 03 03 01 65` / `5E 03 03 02 66` / `5E 03 03 03 67` |
+| Right | Pressure | `5E 03 06 01 68` / `5E 03 06 02 69` / `5E 03 06 03 6A` |
+| Right | Mode duration | `5E 03 09 01 6B` / `5E 03 09 02 6C` / `5E 03 09 03 6D` |
+| Right | Example daily alarm | `5E 03 0B 02 02 02 06 1E 07 15 B2` |
+| Right | Cancel alarm | `5E 03 0B 11 7D` |
+| Both | Warmth duration | `5E 03 04 00 65` / `5E 03 04 01 66` / `5E 03 04 02 67` / `5E 03 04 03 68` |
+| Both | Pressure | `5E 03 07 01 69` / `5E 03 07 02 6A` / `5E 03 07 03 6B` |
+| Both | Mode duration | `5E 03 0A 01 6C` / `5E 03 0A 02 6D` / `5E 03 0A 03 6E` |
+| Both | Example daily alarm | `5E 03 0B 02 03 02 06 1E 07 15 B3` |
+| Both | Cancel alarm | `5E 03 0B 12 7E` |
+
+| Separate sleep receiver control | Frame |
+|---|---|
+| Heartbeat | `FA 02 5E 01` |
+| Acknowledge attributes | `FA 03 30 A5 12` |
+| Clock reply, example epoch 0x12345678 | `FA 06 FB 05 78 56 34 12` |
+| Left intervention off / on | `FA 05 59 14 01 01 00` / `FA 05 07 14 01 01 01` |
+| Right intervention off / on | `FA 05 0C 14 01 02 00` / `FA 05 52 14 01 02 01` |
+| One / two sleepers | `FA 05 96 14 01 03 01` / `FA 05 74 14 01 03 02` |
+<!-- /generated -->
+
+#### Timing
+
+The primary receiver requires a complete role tuple on the first matching
+service in the app's [transport order](#transports). The version probe uses
+the notification link, and the absence of a recognized version reply selects
+VER0. If VER1 arrives during VER0 startup, the initialization switches to
+VER1. Gestures on one receiver use mode 0. Ending a gesture sends its release
+on the original connection. An idle STOP has no proven standalone command.
+
+<!-- generated:thomas-timing -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Step | Value |
+|---|---|
+| Delay after subscribing | 100 ms |
+| Version probe | `6E 9A 00 00 08` |
+| Wait for version branch | 300 ms |
+| Motor hold refresh | 100 ms |
+| Gesture release delay | 120 ms |
+
+| Firmware branch | Spacing | Initialization writes in order |
+|---|---|---|
+| VER0 | 300 ms | `6E 02 01 00 71` → `6E 08 01 01 78` → `6E 0A 00 01 79` → `6E 1A 00 00 88` → `5E 1A 00 01 79` → `5E 1B 00 01 7A` → `6E 21 00 00 8F` → `6E 22 00 00 90` → `6E 9A C0 00 C8` → `6E 15 01 01 85` |
+| VER1 | 400 ms | `6E 02 01 00 71` → `6E 08 01 01 78` → `6E 0A 00 01 79` → `6E 1A 00 00 88` → `5E 1A 00 01 79` → `5E 1B 00 01 7A` → `6E 21 00 00 8F` → `6E 22 00 00 90` → `6E 9A 10 00 18` → `6E 9A 30 01 39` → `6E 9A 30 02 3A` → `6E 9A 30 03 3B` → `6E 9A 30 04 3C` → `6E 9A A0 00 A8` → `6E 9A B0 00 B8` → `6E 15 01 01 85` |
+| VER2 | 300 ms | `6E 9A 10 00 18` → `6E 9A 30 01 39` → `6E 9A A0 00 A8` → `6E 08 01 01 78` → `6E 20 08 01 03 00 00 9A` → `6E 20 08 01 05 00 00 9C` → `6E 20 08 0B 02 00 00 A3` → `6E 20 08 02 01 00 00 99` |
+<!-- /generated -->
+
+#### Notifications
+
+A partial firmware reply pauses writes until it resolves. A late recognized
+reply selects the corresponding startup sequence on the same receiver.
+VER2 angle and range replies update the 2i, 3i and 4i sliders. A checksum-valid
+powered waist initialization reply enables the accessory on the current
+connection. A power-off reply withdraws its controls. The
+sleep receiver's checksum-valid attributes enable settings and establish
+whether it can use two sleepers. It sends its own replies and never shifts
+the primary bed's selected layout.
+
+#### Services
+
+Use the shared **Set alarm** action with a mattress side for waist alarms.
+The alarm runs once with no weekdays selected or daily with all seven chosen.
+GARM, EARm, 2i, 3i and 4i offer a one-shot bed alarm after the receiver
+confirms alarm support. GARM and the three VER2 layouts offer Memory 1 as
+the wake position. EARm also offers Memory 2 and named positions.
+
+#### Evidence
+
+Based on Thomas Cole Sleep 1.0.1 (2), including its single-device legacy
+and VER2 layouts, powered waist page, and separate OLD sleep Settings route.
 
 ### Richmat remotes
 
