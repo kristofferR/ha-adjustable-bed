@@ -15,6 +15,7 @@ section per profile. See
 
 Brands using Richmat actuators:
 
+- [Aeroflex Single and Double](#aeroflex)
 - [Aeroflex Bed](#aeroflex-bed) (6BRM, A3RM and U3RM)
 - [Purely Sleep NXPS200 / PS200](#purely-sleep)
 - [Atlas Lift (Cama Lift)](#atlas-lift)
@@ -72,6 +73,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 
 | Analyzed | App | Package ID | Profile |
 |----------|-----|------------|---------|
+| Partial | Aeroflex 1.1.0 (14) | `com.aeroflex.aeroflex` | [Aeroflex](#aeroflex) |
 | ✅ | Aeroflex Bed 1.0.7 (8) | `com.richmat.aeroflex2` | [Aeroflex Bed](#aeroflex-bed) |
 | ✅ | [Sven & Son](https://play.google.com/store/apps/details?id=com.svenandson.svenapp) 1.0.4 | `com.svenandson.svenapp` | [Sven & Son](#sven--son) |
 | ✅ | [Innova Control](https://play.google.com/store/apps/details?id=com.richmat.innova2) 1.1.0 | `com.richmat.innova2` | [Innova Control](#innova-control) |
@@ -153,19 +155,19 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 
 ## Features
 
-| Feature | Richmat remotes | BedTech | L&P MlRM | RMControl | Richmat MH | HJBed | Classic apps | Eshine | Good Vibe Sleep | L&P legacy app | Casper Base | Hush Base |
-|---------|-----------------|---------|----------|-----------|------------|-------|------------|--------|-----------------|----------------|-------------|-----------|
-| Motor Control | ✅ (up to 7 motors) | ✅ Back/legs; BT6500 pillow/lumbar; FH head banks | ✅ Head, Feet | ✅ The product's motors, as in the app | ✅ Two motors; which ones depends on the model | ✅ Head, foot, combined, pillow, lumbar, tilt, foot box and sofa, by product | ✅ Your layout's controls, named as in the app | ✅ Head, feet, lumbar and pillow; Stop all | ✅ Your product's controls, named and pressed as in the app | ⚠️ Your layout's app buttons; no separate head, foot or lumbar covers | ✅ By product; PRO back, legs and lumbar, MAX adds pillow | ✅ Back, legs, pillow, lumbar, combined and a third motor, by product |
-| Hold Until Release | ✅ ([renewable hold](../SERVICES.md#renewable-holds)) | ✅ Models chosen with the 7.1.3 app; the older route moves in steps | ✅ | ✅ Products whose app holds to move; others move in steps | ✅ | ✅ (controls the app holds) | ✅ Hold buttons, including the Hold presets ([renewable hold](../SERVICES.md#renewable-holds)); other buttons press as in the app | ✅ ([renewable hold](../SERVICES.md#renewable-holds) and `hold_control`, then STOP) | ✅ Controls the app holds ([renewable hold](../SERVICES.md#renewable-holds)); other buttons press as in the app | ❌ | ❌ (moves in steps) | ❌ (moves in steps) |
-| [Estimated Positions](../ESTIMATED_POSITIONS.md) | ✅ Opt-in head and feet | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Position Feedback | ❌ | ❌ | ❌ | ❌ | ⚠️ Angle numbers on VER1 models, measured again after a preset, memory or angle target; **Reached position** shows when a memory move ends | ⚠️ Raw travel, angle and height values; no move-to-position | ❌ Beds; desks (FWRM, WFRM) have a **Desk height** sensor | ❌ | ❌ (raw position messages only) | ❌ | ❌ (raw motor values in diagnostics only) | ❌ (raw values only) |
-| Memory Presets | ✅ (1-5 slots, varies by model) | ✅ (2 slots) | ✅ (2 slots, held recall) | ✅ Where the product has them | ✅ The model's memory slots | ✅ Recall and save buttons by product, including memory 1–4 | ✅ Recall and save as in the app, including its memory and hold buttons | ❌ (named preset saves instead) | ✅ Recall and save as in the app, including its memory mode | ⚠️ Only as your layout's app buttons | ✅ The product's slots, recall and save (PRO and MAX: one) | ✅ Recall and save, by product |
-| Presets | ✅ Zero-G / Anti-Snore / TV / Lounge; Yoga / Read on some models | ✅ By model; Lounge only on the older route | ✅ Zero-G / Anti-Snore / TV / Lounge | ✅ Where the product has them | ✅ The model's standard presets | ✅ By product | ✅ Where the layout has them | ✅ Flat / Zero-G / Anti-Snore; saves Zero-G and Anti-Snore | ✅ Zero gravity, anti-snoring, TV and lounge where the product has them | ⚠️ Only as your layout's app buttons | ✅ TV, Lounge, Anti-snore and Zero-G, recall and save | ✅ By product, recall and save |
-| Massage | ✅ | ✅ Zone, mode and off by model; 20-minute **Massage timer** select | ✅ Head/foot up and down, timers | ✅ Including head/foot intensity up/down where both directions exist; **Massage timer** select where the main page has several timers | ✅ The app's buttons; head/foot intensity numbers on VER1 models; **Massage timer** select where the model has more than one of the 10, 20 and 30 minute timers | ✅ Mode and intensity buttons by product; **Massage timer** select (10, 20, 30 minutes) | ✅ Levels, patterns, timers and choices, as in the app | ✅ Head and foot strength, mode, off; **Massage timer** select (10, 20, 30 minutes or off) | ✅ Your product's controls; massage countdown | ⚠️ Only as your layout's app buttons | ✅ Head and foot intensity, mode, all off, 10/20/30-minute timers | ✅ The product's zones, modes and timers |
-| Under-bed Lights | ✅ (toggle; RGB color picker + timer on select models) | ✅ Toggle by model; the older route also has off | ✅ (toggle) | ⚠️ RGB, **Always On** or a **1 through 15 minutes** timer, on products with a light strip once the bed answers | ✅ RGB light or colour buttons, light timeout, button lights | ✅ Lamp buttons; timeout and RGB on products that have them, once the bed answers | ✅ The layout's light controls; RGB and timer where the bed has them | ✅ (toggle) | ✅ Light buttons, RGB settings and duration, by product | ⚠️ Only as your layout's app buttons; no RGB | ✅ Light buttons; a light or RGB control where the product has one and the bed confirms it | ✅ RGB strip on products with one; colour and timer otherwise |
-| Split-King Sync | ✅ (on/off; shows the last command sent) | ❌ | ❌ | ✅ Where the product has it | ❌ | ✅ **Synchronization** switch where the product has Sync on and off | ✅ Where the layout has it | ❌ | ✅ **Synchronization** switch where the product has Sync on and off | ❌ | ❌ (stored L400SH and L300SH have left and right sides on one address) | ❌ (products with two sides get left and right on one address, except on Nordic UART receivers) |
-| Alarms | ❌ | ❌ | ❌ | ⚠️ `adjustable_bed.set_alarm`, on products that have it | ✅ On models with alarms | ✅ Single or repeating alarms on products that have them, once the bed answers a clock request | ✅ Runs one of the layout's buttons once, at the next occurrence of the chosen time | ❌ | ✅ Single and repeating alarms, slots 1–7, by product | ❌ | ⚠️ Single and repeating alarms on stored products with alarm lists; none on PRO and MAX | ✅ Single; repeating on restored products that have it |
-| Other | | | | ✅ The product's other app controls as buttons; ⚠️ `adjustable_bed.rmcontrol_anti_snore` on six products | ✅ Smart set lock, snore intervention, detection, aroma, waist mattress | ✅ Music, clock setting, layout choice, left and right sides on one address | ✅ Aroma (its state may not be confirmed); desks: target height, unit, three recall buttons and a fourth or reset button | ⚠️ Eleven diagnostic sensors | ✅ Snore settings on products that have them; separate type 1 and type 2 sleep sensors with live values and reports; only the sides the product lists. ❌ Firmware updates, Wi-Fi and cloud | ⚠️ A diagnostic sensor, disabled by default; Stop ends the current action only (the bed has no stop-all command) | ✅ Music, a snore trigger, the sleep sensor's name; separate [sleep sensors and remote finder](casper-base.md#separate-sleep-sensors-and-remote-finder) | ✅ Fan, heating and music on products that list them; separate [sleep modules](hush-base.md#sleep-transport) |
+| Feature | Richmat remotes | BedTech | L&P MlRM | RMControl | Richmat MH | HJBed | Classic apps | Eshine | Good Vibe Sleep | L&P legacy app | Casper Base | Hush Base | Aeroflex |
+|---------|-----------------|---------|----------|-----------|------------|-------|------------|--------|-----------------|----------------|-------------|-----------| ---------- |
+| Motor Control | ✅ (up to 7 motors) | ✅ Back/legs; BT6500 pillow/lumbar; FH head banks | ✅ Head, Feet | ✅ The product's motors, as in the app | ✅ Two motors; which ones depends on the model | ✅ Head, foot, combined, pillow, lumbar, tilt, foot box and sofa, by product | ✅ Your layout's controls, named as in the app | ✅ Head, feet, lumbar and pillow; Stop all | ✅ Your product's controls, named and pressed as in the app | ⚠️ Your layout's app buttons; no separate head, foot or lumbar covers | ✅ By product; PRO back, legs and lumbar, MAX adds pillow | ✅ Back, legs, pillow, lumbar, combined and a third motor, by product | ✅ Back, legs and both together on the selected receiver |
+| Hold Until Release | ✅ ([renewable hold](../SERVICES.md#renewable-holds)) | ✅ Models chosen with the 7.1.3 app; the older route moves in steps | ✅ | ✅ Products whose app holds to move; others move in steps | ✅ | ✅ (controls the app holds) | ✅ Hold buttons, including the Hold presets ([renewable hold](../SERVICES.md#renewable-holds)); other buttons press as in the app | ✅ ([renewable hold](../SERVICES.md#renewable-holds) and `hold_control`, then STOP) | ✅ Controls the app holds ([renewable hold](../SERVICES.md#renewable-holds)); other buttons press as in the app | ❌ | ❌ (moves in steps) | ❌ (moves in steps) | ✅ 70 ms refresh with timer-only release |
+| [Estimated Positions](../ESTIMATED_POSITIONS.md) | ✅ Opt-in head and feet | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Position Feedback | ❌ | ❌ | ❌ | ❌ | ⚠️ Angle numbers on VER1 models, measured again after a preset, memory or angle target; **Reached position** shows when a memory move ends | ⚠️ Raw travel, angle and height values; no move-to-position | ❌ Beds; desks (FWRM, WFRM) have a **Desk height** sensor | ❌ | ❌ (raw position messages only) | ❌ | ❌ (raw motor values in diagnostics only) | ❌ (raw values only) | ❌ |
+| Memory Presets | ✅ (1-5 slots, varies by model) | ✅ (2 slots) | ✅ (2 slots, held recall) | ✅ Where the product has them | ✅ The model's memory slots | ✅ Recall and save buttons by product, including memory 1–4 | ✅ Recall and save as in the app, including its memory and hold buttons | ❌ (named preset saves instead) | ✅ Recall and save as in the app, including its memory mode | ⚠️ Only as your layout's app buttons | ✅ The product's slots, recall and save (PRO and MAX: one) | ✅ Recall and save, by product | ❌ |
+| Presets | ✅ Zero-G / Anti-Snore / TV / Lounge; Yoga / Read on some models | ✅ By model; Lounge only on the older route | ✅ Zero-G / Anti-Snore / TV / Lounge | ✅ Where the product has them | ✅ The model's standard presets | ✅ By product | ✅ Where the layout has them | ✅ Flat / Zero-G / Anti-Snore; saves Zero-G and Anti-Snore | ✅ Zero gravity, anti-snoring, TV and lounge where the product has them | ⚠️ Only as your layout's app buttons | ✅ TV, Lounge, Anti-snore and Zero-G, recall and save | ✅ By product, recall and save | ❌ |
+| Massage | ✅ | ✅ Zone, mode and off by model; 20-minute **Massage timer** select | ✅ Head/foot up and down, timers | ✅ Including head/foot intensity up/down where both directions exist; **Massage timer** select where the main page has several timers | ✅ The app's buttons; head/foot intensity numbers on VER1 models; **Massage timer** select where the model has more than one of the 10, 20 and 30 minute timers | ✅ Mode and intensity buttons by product; **Massage timer** select (10, 20, 30 minutes) | ✅ Levels, patterns, timers and choices, as in the app | ✅ Head and foot strength, mode, off; **Massage timer** select (10, 20, 30 minutes or off) | ✅ Your product's controls; massage countdown | ⚠️ Only as your layout's app buttons | ✅ Head and foot intensity, mode, all off, 10/20/30-minute timers | ✅ The product's zones, modes and timers | ❌ |
+| Under-bed Lights | ✅ (toggle; RGB color picker + timer on select models) | ✅ Toggle by model; the older route also has off | ✅ (toggle) | ⚠️ RGB, **Always On** or a **1 through 15 minutes** timer, on products with a light strip once the bed answers | ✅ RGB light or colour buttons, light timeout, button lights | ✅ Lamp buttons; timeout and RGB on products that have them, once the bed answers | ✅ The layout's light controls; RGB and timer where the bed has them | ✅ (toggle) | ✅ Light buttons, RGB settings and duration, by product | ⚠️ Only as your layout's app buttons; no RGB | ✅ Light buttons; a light or RGB control where the product has one and the bed confirms it | ✅ RGB strip on products with one; colour and timer otherwise | ❌ |
+| Split-King Sync | ✅ (on/off; shows the last command sent) | ❌ | ❌ | ✅ Where the product has it | ❌ | ✅ **Synchronization** switch where the product has Sync on and off | ✅ Where the layout has it | ❌ | ✅ **Synchronization** switch where the product has Sync on and off | ❌ | ❌ (stored L400SH and L300SH have left and right sides on one address) | ❌ (products with two sides get left and right on one address, except on Nordic UART receivers) | ❌ |
+| Alarms | ❌ | ❌ | ❌ | ⚠️ `adjustable_bed.set_alarm`, on products that have it | ✅ On models with alarms | ✅ Single or repeating alarms on products that have them, once the bed answers a clock request | ✅ Runs one of the layout's buttons once, at the next occurrence of the chosen time | ❌ | ✅ Single and repeating alarms, slots 1–7, by product | ❌ | ⚠️ Single and repeating alarms on stored products with alarm lists; none on PRO and MAX | ✅ Single; repeating on restored products that have it | ❌ |
+| Other | | | | ✅ The product's other app controls as buttons; ⚠️ `adjustable_bed.rmcontrol_anti_snore` on six products | ✅ Smart set lock, snore intervention, detection, aroma, waist mattress | ✅ Music, clock setting, layout choice, left and right sides on one address | ✅ Aroma (its state may not be confirmed); desks: target height, unit, three recall buttons and a fourth or reset button | ⚠️ Eleven diagnostic sensors | ✅ Snore settings on products that have them; separate type 1 and type 2 sleep sensors with live values and reports; only the sides the product lists. ❌ Firmware updates, Wi-Fi and cloud | ⚠️ A diagnostic sensor, disabled by default; Stop ends the current action only (the bed has no stop-all command) | ✅ Music, a snore trigger, the sleep sensor's name; separate [sleep sensors and remote finder](casper-base.md#separate-sleep-sensors-and-remote-finder) | ✅ Fan, heating and music on products that list them; separate [sleep modules](hush-base.md#sleep-transport) | Double uses one selected receiver at a time |
 
 ## Choosing a profile
 
@@ -177,6 +179,8 @@ its product, a classic app with its layout, the Eshine app, or the
 [L&P legacy app](#lp-legacy-app) with its remote code and packet mode.
 [Casper Base](#casper-base) and [Hush Base](#hush-base) are bed types of their
 own: choose the app's row in the bed-type list, then its product.
+
+Choose [Aeroflex 1.1.0](#aeroflex) for beds that use that app.
 
 ### Home Assistant setup
 
@@ -18692,6 +18696,78 @@ only received acknowledgements, not optimistic success.
 Controls and timing are derived from Ronco Motion 1.2. Firmware acceptance,
 physical release behavior, Pillow identity and alarm execution have not been
 verified on hardware.
+
+### Aeroflex
+
+**App:** Aeroflex 1.1.0 (14), `com.aeroflex.aeroflex`
+
+**Status:** Not yet tested on physical hardware. The six motion frames were verified against the Android app.
+
+#### Setup
+
+Choose **Aeroflex 1.1.0 app** and confirm the address of the Bluetooth receiver you
+selected in the app. A name containing the case-sensitive substring `6BR` and
+advertising Nordic UART offers Aeroflex as a setup choice. Home Assistant
+checks the selected address and the exact Bluetooth write role during setup
+without moving the bed. If the receiver is missing from discovery, choose the
+app and enter its address manually.
+
+Choose **Single** for one receiver. For **Double**, add each address separately
+and select **Double, left receiver** or **Double, right receiver** to match the
+app. Then choose **Combine two beds** and assign the same left and right
+receivers. Choose a side when moving the paired bed. The pair switches links
+sequentially, and each side uses the same six movement commands.
+
+#### Controls
+
+The back, legs, and back-and-legs covers each support both directions.
+Lowering both axes is a movement control. Stop ends the active refresh.
+
+<!-- generated:aeroflex -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Service | Write characteristic | Mode |
+|---|---|---|
+| `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | Without response |
+
+| Control | GATT payload (hex) |
+|---|---|
+| Head up | `34` |
+| Head down | `37` |
+| Feet up | `36` |
+| Feet down | `41` |
+| Head and feet up | `38` |
+| Head and feet down | `39` |
+
+| Periodic refresh | App timer counter | Maximum timer dispatches |
+|---|---|---|
+| 70 ms | 18,000 ms | 258 |
+<!-- /generated -->
+
+#### Timing
+
+A tap sends one direction frame. Timed moves and renewable holds start on the
+first periodic tick and refresh the same frame. Releasing, stopping, or losing
+the link ends the refresh without a release byte. A write without response
+already handed to the Bluetooth transport may still reach the receiver. The
+final timer tick ends the hold after about 18 seconds.
+
+#### Notifications
+
+Aeroflex uses a write-only route. Home Assistant exposes no measured position
+or movement-completion state for this app.
+
+#### Services
+
+Use [Timed move](../SERVICES.md#movement-and-memory) for `back`, `legs`, or
+`head_feet`, and [renewable holds](../SERVICES.md#renewable-holds) for
+press-and-hold controls. On a combined bed, target a child device or select
+one side explicitly.
+
+#### Evidence
+
+Based on the Single and Double layouts of Aeroflex 1.1.0 (14) for Android.
+
 
 ## Notes
 
