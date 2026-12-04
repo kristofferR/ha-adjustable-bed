@@ -723,6 +723,7 @@ async def test_lower_to_flat_runs_past_full_travel_and_keeps_unknown(
 
 def test_octo_and_richmat_declare_their_estimated_motors() -> None:
     from custom_components.adjustable_bed.beds.base import BedController
+    from custom_components.adjustable_bed.beds.casper_base.catalog import PRODUCTS
     from custom_components.adjustable_bed.beds.casper_base.controller import CasperBaseController
     from custom_components.adjustable_bed.beds.octo.controller import (
         OctoController,
@@ -731,12 +732,15 @@ def test_octo_and_richmat_declare_their_estimated_motors() -> None:
     from custom_components.adjustable_bed.beds.richmat.controller import RichmatController
     from custom_components.adjustable_bed.beds.rmcontrol.controller import RmcontrolController
 
-    def groups(cls: type[BedController], keys: tuple[str, ...]) -> object:
-        stub = SimpleNamespace(motor_control_specs=tuple(SimpleNamespace(key=k) for k in keys))
+    def groups(cls: type[BedController], keys: tuple[str, ...], **extra: object) -> object:
+        stub = SimpleNamespace(
+            motor_control_specs=tuple(SimpleNamespace(key=k) for k in keys), **extra
+        )
         prop = cls.estimated_position_motor_groups
         assert isinstance(prop, property) and prop.fget is not None
         return prop.fget(stub)
 
+    max_ = PRODUCTS["caspermax"]
     assert groups(OctoController, ("tv_lift",)) == {"tv_lift": ("tv_lift",)}
     assert groups(OctoController, ("back", "legs", "back_legs")) == {
         "back": ("back",),
@@ -756,13 +760,13 @@ def test_octo_and_richmat_declare_their_estimated_motors() -> None:
         "head_feet": ("head", "feet"),
         "pillow": (),
     }
-    assert groups(CasperBaseController, ("back", "legs", "head", "lumbar")) == {
+    assert groups(CasperBaseController, ("back", "legs", "head", "lumbar"), product=max_) == {
         "back": ("back",),
         "legs": ("legs",),
         "head": ("head",),
         "lumbar": (),
     }
-    assert groups(CasperBaseController, ("back", "legs", "head_feet", "motor_3")) == {
+    assert groups(CasperBaseController, ("back", "legs", "head_feet", "motor_3"), product=max_) == {
         "back": ("back",),
         "legs": ("legs",),
         "head_feet": ("back", "legs"),

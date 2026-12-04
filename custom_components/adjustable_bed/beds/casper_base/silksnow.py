@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -394,6 +394,11 @@ class SilkSnowController(CasperBaseController):
             await self._opcode(0 if long else self.actions[control][0], cleanup=True)
             if cancelled:
                 raise asyncio.CancelledError
+
+    @property
+    def estimated_position_motor_groups(self) -> Mapping[str, tuple[str, ...]]:
+        """None: this bed's own recall buttons do not mark estimates unknown."""
+        return {}
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

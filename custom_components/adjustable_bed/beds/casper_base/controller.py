@@ -324,8 +324,11 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         """Each axis is a directional pulse train that always ends with STOP.
 
         Lumbar and the third motor are separate actuators, so moving them
-        leaves the other estimates intact.
+        leaves the other estimates intact. A model with a hardware alarm gets
+        none, because the alarm recalls a preset later with no command to time.
         """
+        if self.product[4] or self.product[10]:
+            return {}
         groups: dict[str, tuple[str, ...]] = {
             "back": ("back",),
             "legs": ("legs",),

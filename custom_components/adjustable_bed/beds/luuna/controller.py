@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
@@ -165,6 +165,11 @@ class LuunaController(CasperBaseController):
                 entity_registry_enabled_default=False,
             ),
         )
+
+    @property
+    def estimated_position_motor_groups(self) -> Mapping[str, tuple[str, ...]]:
+        """None: this bed's own recall buttons do not mark estimates unknown."""
+        return {}
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

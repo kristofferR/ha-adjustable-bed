@@ -198,6 +198,18 @@ def test_max_offers_estimates_for_its_directional_axes():
     assert eligible_motors(ctrl) == ["back", "legs", "head"]
 
 
+def test_no_estimates_where_the_bed_moves_on_its_own():
+    from custom_components.adjustable_bed.position_estimate_flow import eligible_motors
+    from tests.test_mlily_remote import make as make_mlily
+
+    # A hardware alarm recalls a preset later, with no command to time.
+    alarm, _ = make("nisconup355b")
+    assert eligible_motors(alarm) == []
+    # The MLILY remote builds its own recall buttons, which leave estimates trusted.
+    mlily, _ = make_mlily()
+    assert eligible_motors(mlily) == []
+
+
 def test_only_recalls_that_move_the_bed_invalidate_estimates():
     ctrl, _ = make("caspermax")
     invalidating = {spec.key for spec in ctrl.controller_button_specs if spec.invalidates_position}
