@@ -25,6 +25,7 @@ from typing import Final
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_BED_A136,
+    BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_ALYA,
@@ -415,6 +416,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "bedgear": SideProfile("Bedgear"),
     "l2motion": SideProfile("L2 Motion"),
     BED_TYPE_ERGOBED: SideProfile("ErgoBed Control"),
+    BED_TYPE_ADJUSTABLE_LIFT_BED: SideProfile("Adjustable Lift Bed"),
     BED_TYPE_MOODBASE: SideProfile("MoodBase"),
     BED_TYPE_VIVASLEEP: SideProfile("VivaSleep"),
     BED_TYPE_MOTOMOTION: SideProfile("MotoMotion"),
