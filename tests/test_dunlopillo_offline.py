@@ -804,10 +804,15 @@ async def test_feedback_uses_selected_object_and_child_lock_gates_motion(hass, b
 
 
 async def test_public_rename_targets_only_the_selected_writable_name_role(hass, bed):
+    # The title update reloads the entry and reads the model and feedback again.
+    bed.client.read_gatt_char.side_effect = [b"CU170", bytes.fromhex("09000000000000000000")]
     await hass.services.async_call(
         const.DOMAIN, "rename", {"device_id": bed.device, "name": "SengØ2"}, blocking=True,
     )
+    await hass.async_block_till_done()
+
     bed.client.write_gatt_char.assert_awaited_once_with(
         bed.name, "SengØ2".encode(), response=True,
     )
     assert bed.entry.title == "SengØ2"
+    assert loaded_runtime(hass, bed.entry.entry_id) is not None
