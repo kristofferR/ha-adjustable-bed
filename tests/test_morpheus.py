@@ -279,7 +279,20 @@ async def test_reconfigure_requires_new_receiver_confirmation(
 
 @pytest.mark.parametrize("notify", [("notify",), ("indicate",)])
 async def test_startup_and_movement_use_exact_roles_and_release(hass, monkeypatch, notify):
-    controller, _, client = await _connected(hass, monkeypatch, notify=notify)
+    controller, coordinator, client = await _connected(hass, monkeypatch, notify=notify)
+    buttons = _button_entities_for(hass, coordinator)
+    assert len({button.unique_id for button in buttons}) == len(buttons)
+    (release,) = (
+        button
+        for button in buttons
+        if button.unique_id == coordinator.entity_unique_id("release_held_control")
+    )
+    assert release.translation_key == "release_held_control"
+    assert not release.entity_registry_visible_default
+    assert controller.motor_control_specs
+    for motor in controller.motor_control_specs:
+        assert motor.hold is not None
+        assert motor.hold.release_button_key == "release_held_control"
     writer, notifier = client.services[0].characteristics
     assert client.start_notify.await_args.args[0] is notifier
     assert _writes(client) == [bytes.fromhex("07 04 02 01 07 08 09 1a 0c"), b"\0\xb0", b"\0\xb0"]

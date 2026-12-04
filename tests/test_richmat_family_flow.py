@@ -80,6 +80,7 @@ APPS = [
     "remote",
     "thrivesleep",
     "tss_remote",
+    "axisdrive",
 ]
 
 
