@@ -362,6 +362,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             level == self._light_level
             and self._last_light_packet == self._light_colour_frame()
             and asyncio.get_running_loop().time() - self._light_frame_at < LIGHT_REPEAT_WINDOW_S
+            and "state" not in self._pending_light  # a held change still needs replacing
         ):
             return  # The colour frame just sent already carried this level.
         self._light_level = level

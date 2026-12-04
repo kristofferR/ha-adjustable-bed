@@ -990,3 +990,16 @@ async def test_an_off_replaces_a_held_colour_even_right_after_an_off():
     await ctrl.set_light_color((255, 0, 0))  # held
     await ctrl.lights_off()  # must replace the held colour, not be dropped
     assert ctrl._pending_light["state"][0] == bytes.fromhex("6e010075e4")
+
+
+async def test_a_level_replaces_a_held_off():
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    ctrl, c, _ = _held_light_controller()
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.set_light_level(40)  # delivered
+    await ctrl.async_perform_casper_base_action("LoungePosition")
+    await ctrl.set_light_level(0)  # held off
+    await ctrl.set_light_level(40)  # must replace it, not be skipped
+    assert ctrl._pending_light["state"][0] == codec.rgb(102, 102, 102)
