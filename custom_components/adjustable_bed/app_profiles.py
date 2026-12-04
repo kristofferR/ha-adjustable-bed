@@ -176,6 +176,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
+    BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
     CONF_BLE_DEVICE_NAME,
     CONF_DISABLE_ANGLE_SENSING,
@@ -340,6 +341,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "active_sleep": SideProfile("Active Sleep"),
     BED_TYPE_LANGJUE: SideProfile("Langjue bed app", variant_owned=True),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),
+    BED_TYPE_ZINUS: SideProfile("Zinus智能", variant_owned=True),
     BED_TYPE_OKIN_REMOTE_BTS: SideProfile(
         "OKIN smart remote 2.1", frozenset({CONF_MOTOR_COUNT}), variant_owned=True,
     ),
