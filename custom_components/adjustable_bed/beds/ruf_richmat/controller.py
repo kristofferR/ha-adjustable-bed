@@ -41,18 +41,17 @@ from ..richmat_mh.controller import (
 )
 from ..richmat_mh.protocol import (
     ALARM_OPTION_CODES,
+    EXTENDED_ANGLE_QUERY,
     INIT_VER0,
     INIT_VER1,
+    INIT_VER2,
     MOTOR_MODE_BITS,
     RX_ALARM,
     RX_ALARM_MULTI,
     STOP_DELAY_S,
-    TX_ALARM,
     TX_DETECTION,
     TX_EXIT_ONE_MIN,
     TX_MOTOR_ANGLES,
-    TX_MOTOR_MODE,
-    TX_QUERY_MASSAGE,
     TX_VERSION,
     Classifier,
     Event,
@@ -72,17 +71,6 @@ if TYPE_CHECKING:
 
 VER2 = "0002"
 MUSIC_QUERY = codec.function(1, action="deviceFunctionItemCheckMusic")
-EXTENDED_ANGLE_QUERY = codec.record_20_len(1, 3, 0, (0,))
-INIT_VER2 = (
-    TX_MOTOR_MODE,
-    TX_MOTOR_ANGLES[0],
-    TX_QUERY_MASSAGE,
-    TX_ALARM,
-    EXTENDED_ANGLE_QUERY,
-    codec.record_20_len(1, 5, 0, (0,)),
-    codec.record_20_len(0x0B, 2, 0, (0,)),
-    codec.record_20_len(2, 1, 0, (0,)),
-)
 
 
 def _map(value: Field) -> dict[str, Field]:
