@@ -498,6 +498,8 @@ CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
 CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
+BED_TYPE_MORPHEUS: Final = "morpheus"
+CONF_MORPHEUS_RECEIVER: Final = "morpheus_receiver"
 BED_TYPE_ZINUS: Final = "zinus"
 CONF_ZINUS_RECEIVER: Final = "zinus_receiver"
 BED_TYPE_BEYOND_SLEEP: Final = "beyond_sleep"
@@ -910,6 +912,9 @@ BED_TYPE_SLEEP_NUMBER_MCR: Final = "sleep_number_mcr"  # Sleep Number BAM/MCR BL
 BED_TYPE_AMINACH: Final = "aminach"
 BED_TYPE_AMINACH_BASIC: Final = "aminach_basic"
 BED_TYPE_AMINACH_CONTROL: Final = "aminach_control"
+BED_TYPE_AEROFLEX_BED: Final = "aeroflex_bed"
+CONF_AEROFLEX_RECEIVER: Final = "aeroflex_receiver"
+CONF_AEROFLEX_TRANSPORT: Final = "aeroflex_transport"
 BED_TYPE_MOTECK_TBA5: Final = "moteck_tba5"
 BED_TYPE_IFIT: Final = "ifit"
 BED_TYPE_OKIN_CB35: Final = "okin_cb35"  # DewertOkin CB35 Star (Sealy Posturematic, NUS 7-byte)
@@ -1040,6 +1045,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AMINACH,
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_IFIT,
     BED_TYPE_POWERSBEDDING,
@@ -1068,6 +1074,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_TSI_RFP,
+    BED_TYPE_MORPHEUS,
     BED_TYPE_ZINUS,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_VIBRA_SONIC,
@@ -3497,6 +3504,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_BETTERLIVING2: (10, 100),  # The chosen layout owns the actual refresh cadence.
     BED_TYPE_RESIDENT: (4, 300),  # Resident 300 ms refresh; four pulses bound an HA tap.
     BED_TYPE_SLEEPTIME: (4, 300),
+    BED_TYPE_MORPHEUS: (1, 300),
     BED_TYPE_BANVILLE: (1, 200),
     BED_TYPE_CALMA: (4, 100),
     BED_TYPE_DANDY_HOME: (1, 300),
@@ -3520,6 +3528,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_OKIN_DOT: (10, 100),
     BED_TYPE_AMINACH: (10, 170),
     BED_TYPE_AMINACH_BASIC: (10, 170),
+    BED_TYPE_AEROFLEX_BED: (10, 100),
     BED_TYPE_MOTECK_TBA5: (10, 80),
     BED_TYPE_IFIT: (10, 220),
     BED_TYPE_SVEN: (1, 50),

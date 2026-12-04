@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError
 from ...card import CARD_HIDDEN, CARD_LIGHTING, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
-from ...codec.okin_nframe import SideRecordParser
+from ...codec.okin_nframe import SideRecordParser, side_record_fields_match
 from ...command_scheduler import note_frame_skipped, note_frame_written
 from ...const import CONF_CB24_BED_SELECTION, SIDE_BOTH, SIDE_LEFT, SIDE_RIGHT
 from ...profiles import ultramatic as app
@@ -279,7 +279,7 @@ class UltramaticController(ProfileExecution[OkinNFrameProfile], OkinNFrameContro
                     selected = (
                         first
                         if {first[0], second[0]} == {1, 2}
-                        and app.equivalent(first, second, massage=False)
+                        and side_record_fields_match(first, second, massage=False)
                         else None
                     )
                 else:

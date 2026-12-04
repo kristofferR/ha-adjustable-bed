@@ -140,23 +140,6 @@ def alarm(
     return codec.alarm((days, type_code, bcd(hour), bcd(minute), 0, int(enabled), SELECTORS[side]))
 
 
-def timer_bucket(value: int) -> int:
-    return (value - 1) // 600 + 1 if 1 <= value <= 1800 else 0
-
-
-def equivalent(first: bytes, second: bytes, *, massage: bool) -> bool:
-    if len(first) != 7 or len(second) != 7:
-        return False
-    if not massage:
-        return first[1:] == second[1:]
-    return (
-        first[1] == second[1]
-        and first[3:] == second[3:]
-        and timer_bucket(int.from_bytes(first[1:3], "big"))
-        == timer_bucket(int.from_bytes(second[1:3], "big"))
-    )
-
-
 def state(
     records: tuple[bytes, bytes, bytes],
     side: str,
@@ -170,7 +153,9 @@ def state(
     if standalone:
         selected = first  # Even when only the SECOND record carries zero.
     elif side == "AB":
-        if {first[0], second[0]} == {1, 2} and equivalent(first, second, massage=massage):
+        if {first[0], second[0]} == {1, 2} and codec.side_record_fields_match(
+            first, second, massage=massage
+        ):
             selected = first
     else:
         selected = next((r for r in (first, second) if r[0] == SELECTORS[side]), None)
@@ -181,7 +166,7 @@ def state(
     if massage:
         r = selected if selected is not None else bytes(7)
         result.update(
-            timer_bucket=timer_bucket(int.from_bytes(r[1:3], "big")),
+            timer_bucket=codec.side_record_timer_bucket(int.from_bytes(r[1:3], "big")),
             wave=r[3],
             head=r[4],
             foot=r[5],

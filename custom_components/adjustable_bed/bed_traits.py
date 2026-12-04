@@ -19,6 +19,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
+    BED_TYPE_AEROFLEX_BED,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -426,6 +427,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_RESIDENT: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "mattresspoint": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleeptime": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    "morpheus": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, session_bound_stop=True,
+    ),
     "intellibed": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "powersbedding": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "hestia_motion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
@@ -656,6 +660,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         owns_device_info_reads=True,
         single_address_native_both=False,
         cancellation_only_stop=True,
+    ),
+    BED_TYPE_AEROFLEX_BED: replace(
+        _NO_ANGLES_SCOPED, session_bound_stop=True, single_address_native_both=False,
+        owns_device_info_reads=True,
     ),
     BED_TYPE_MOTECK_TBA5: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,

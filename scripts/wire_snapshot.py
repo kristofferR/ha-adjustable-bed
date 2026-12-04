@@ -728,6 +728,19 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 weekdays=tuple(range(7)), reference_time=FROZEN_BASE.replace(tzinfo=datetime.UTC),
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
+    if controller._coordinator.bed_type == "morpheus":
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        async def set_morpheus_alarm(ctrl: Any, request: AlarmRequest) -> None:
+            await ctrl.check_alarm(request)
+            await ctrl.configure_alarm(replace(request, record_identity=ctrl.alarm_record_identity(request)))
+
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, hour=7, minute=30, weekdays=(0, 1, 2, 3, 4),
+                wake_action="zero_g", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}", lambda c, r=alarm: set_morpheus_alarm(c, r), True))
     for name in sorted(LATE_ACTIONS):
         if _overrides(controller, name):
             plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
@@ -1904,6 +1917,19 @@ def _harlequin_scenario(sid: str, variant: str, name: str, payload: str) -> Scen
     )
 
 
+def aeroflex_scenario(sid: str, layout: str, route: str) -> Scenario:
+    return Scenario(
+        id=sid, bed_type="aeroflex_bed", layout_id=f"aeroflex_bed:{route}",
+        entry_data={
+            "address": FakeClient.address,
+            "aeroflex_receiver": FakeClient.address,
+            "aeroflex_transport": route,
+            "product_type": layout,
+            "has_massage": layout != "6BRM",
+        },
+    )
+
+
 def _banville_scenario(sid: str, variant: str) -> Scenario:
     return Scenario(
         id=sid, bed_type="banville", protocol_variant=variant, layout_id="harlequin",
@@ -2010,6 +2036,8 @@ def default_scenario(bed_type: str) -> Scenario:
             },
             factory_kwargs={"device_name": "base-6BR"},
         )
+    if bed_type == const.BED_TYPE_AEROFLEX_BED:
+        return aeroflex_scenario(bed_type, "6BRM", "w1")
     if bed_type == const.BED_TYPE_RICHMAT_THOMAS:
         return Scenario(bed_type, bed_type, protocol_variant="model_y5rm", layout_id="richmat_revive")
     if bed_type == const.BED_TYPE_SMART_ZONE_BED:
@@ -2020,6 +2048,15 @@ def default_scenario(bed_type: str) -> Scenario:
         )
     if bed_type == const.BED_TYPE_TALY:
         return taly_scenarios()[0]
+    if bed_type == const.BED_TYPE_MORPHEUS:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed",
+            entry_data={const.CONF_MORPHEUS_RECEIVER: FakeClient.address},
+            replies={
+                "write:00b0": "a50b0e0102580406000000000000000000",
+                "write:00c0": "a50c0e010403071e000100000000000000",
+            },
+        )
     if bed_type in const.BEYOND_SLEEP_BED_TYPES:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -3871,6 +3908,13 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.append(Scenario(
+        id=f"{const.BED_TYPE_ZINUS}:{B800}",
+        bed_type=const.BED_TYPE_ZINUS,
+        protocol_variant=B800,
+        entry_data={const.CONF_ZINUS_RECEIVER: FakeClient.address, "motor_count": 4},
+        replies={"write:0400020000": "0501"},
+    ))
     cheers = default_scenario(const.BED_TYPE_CHEERS_SMART_BUTLER)
     scenarios.extend(
         replace(
@@ -3884,13 +3928,6 @@ def build_scenarios() -> list[Scenario]:
             ("mattress", f"{cheers.id}:mattress"),
         )
     )
-    scenarios.append(Scenario(
-        id=f"{const.BED_TYPE_ZINUS}:{B800}",
-        bed_type=const.BED_TYPE_ZINUS,
-        protocol_variant=B800,
-        entry_data={const.CONF_ZINUS_RECEIVER: FakeClient.address, "motor_count": 4},
-        replies={"write:0400020000": "0501"},
-    ))
     scenarios.extend(_banville_scenario(f"banville:{variant}", variant)
                      for variant in ("p1_3", "p2_4", "p2_5"))
     scenarios.extend(taly_scenarios()[1:])
@@ -4047,6 +4084,10 @@ def build_scenarios() -> list[Scenario]:
     scenarios.append(dataclasses.replace(
         default_scenario("aminach_control"), id="aminach_control:w4", layout_id="aminach_control:w4",
     ))
+    scenarios.extend(
+        aeroflex_scenario(f"aeroflex_bed:{layout}:{route}", layout, route)
+        for layout, route in (("6BRM", "w2"), ("6BRM", "n1"), ("A3RM", "n1"), ("U3RM", "w1"))
+    )
     tba5 = default_scenario("moteck_tba5")
     scenarios.append(replace(
         tba5, id="moteck_tba5:single_motor", layout_id="moteck_tba5",
@@ -4692,6 +4733,14 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
 
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
+        if controller._coordinator.bed_type == "aeroflex_bed":
+            from unittest.mock import patch
+
+            name = controller._coordinator.entry.data["product_type"].encode()
+            advertising = SimpleNamespace(raw=bytes((len(name) + 1, 0x09)) + name)
+            with patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertising):
+                await controller.start_notify()
+            return
         if getattr(getattr(controller, "profile", None), "key", None) == KEESON_VARIANT_SIALIY:
             coordinator = controller._coordinator
             coordinator.connection_generation += 1
@@ -4917,7 +4966,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
             return
-        if controller._coordinator.bed_type in {"banville", "beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
+        if controller._coordinator.bed_type in {"banville", "beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "morpheus", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit", "beyond_sleep", "vibra_sonic"}:

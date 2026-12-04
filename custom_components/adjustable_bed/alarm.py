@@ -8,9 +8,16 @@ turns that request into its own frames, so wire output stays per bed.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Final
+
+# A service's synchronous selection check for the controller's first setting write.
+ALARM_WRITE_ADMISSION: Final[ContextVar[Callable[[], None] | None]] = ContextVar(
+    "adjustable_bed_alarm_write_admission", default=None
+)
 
 # Monday is index 0 everywhere in a request; controllers map to their own order.
 WEEKDAYS: Final = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
