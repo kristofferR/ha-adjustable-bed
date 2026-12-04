@@ -73,7 +73,7 @@ def controls() -> str:
         )
     optional = (
         *app.MASSAGE.values(),
-        ("Snore control", app.SNORE_WORD),
+        ("Press snore key", app.SNORE_WORD),
         ("Toggle under-bed light", app.LIGHT_WORD),
     )
     for label, word in optional:

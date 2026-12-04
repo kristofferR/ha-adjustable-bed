@@ -27,10 +27,8 @@ from ..entity_specs import (
     POSITION_AXIS_COMMANDS,
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
-    ControllerStateSensorSpec,
     MotorCommandCallable,
     MotorControlSpec,
-    massage_timer_sensor_spec,
 )
 from ..gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
 
@@ -466,24 +464,11 @@ class AxisController(ProfileExecution[app.Model], BedController):
             ),
             ControllerButtonSpec(
                 "axis_snore",
-                "Snore control",
+                "Press snore key",
                 _feature_button(app.SNORE_WORD),
                 translation_key="axis_snore",
                 invalidates_position=True,
                 scheduler_resource="motor:*",
-            ),
-        )
-
-    @property
-    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        if not self.profile.massage_light:
-            return ()
-        return (
-            massage_timer_sensor_spec(
-                "axis_massage_timer",
-                "axis_massage_timer",
-                MASSAGE_TIMER_MINUTES,
-                card=CARD_MASSAGE_TIMER,
             ),
         )
 

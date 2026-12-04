@@ -29,7 +29,7 @@ MASSAGE: Final = {
     "head_massage_down": ("Decrease head massage", 0x800000),
     "foot_massage_up": ("Increase foot massage", 0x400),
     "foot_massage_down": ("Decrease foot massage", 0x1000000),
-    "massage_timer": ("Massage timer", 0x200),
+    "massage_timer": ("Press massage timer key", 0x200),
 }
 SNORE_WORD: Final = 0x8000
 LIGHT_WORD: Final = 0x20000
