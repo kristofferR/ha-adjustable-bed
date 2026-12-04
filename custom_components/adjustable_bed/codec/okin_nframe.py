@@ -586,3 +586,39 @@ class SingleRecordParser:
                 int.from_bytes(data[4:6], "big"), data[6], (data[7] + 1) // 2, (data[8] + 1) // 2
             )
         return None
+
+
+def parse_flex_status(data: bytes, mask: int, *, k1: bool) -> tuple[int, int | None] | None:
+    """Apply one Flex Remote LED update to the connection's previous mask."""
+    if len(data) < 4:
+        return None
+    offset = 2 if k1 else 3
+    size = int.from_bytes(data[:1], signed=True) if k1 else (data[0] & 0x0F) - 1
+    if size < 0 or len(data) < offset + size:
+        return None
+
+    opcode = data[offset - 1]
+    body = data[offset:offset + size]
+    word = int.from_bytes(body[-8:], "big")
+    status = None
+    if opcode == 6:
+        mask |= word
+    elif opcode in (7, 9):
+        mask &= ~word
+    elif opcode == 8 and size != 6:
+        mask ^= word
+    elif opcode == 11:
+        half = size // 2
+        mask = int.from_bytes(body[max(0, half - 8):half], "big") & int.from_bytes(
+            body[max(half, 2 * half - 8):2 * half], "big"
+        )
+        if size % 2:
+            status = body[-1]
+    return mask, status
+
+
+def parse_flex_range(data: bytes) -> int | None:
+    """Decode CSS selector 03 as the app's signed Range metadata."""
+    if len(data) < 3 or not 0 < data[0] < 128 or data[1] != 3:
+        return None
+    return int.from_bytes(data[2:3], signed=True)
