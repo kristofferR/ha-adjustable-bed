@@ -347,6 +347,7 @@ RICHMAT_MH: Final[dict[str, RichmatProfile]] = {
         "blvd_home",
         "harmony",
         "idealbed",
+        "thomas",
         "ruf",
         "wsilver2",
         "americanstar",

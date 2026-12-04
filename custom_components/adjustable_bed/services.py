@@ -2809,6 +2809,7 @@ _ALARM_NOTHING: Final[dict[str, object]] = {
     ATTR_WEEKDAYS: [],
     ATTR_MASSAGE: False,
     "light": False,
+    "gentle_wake": False,
 }
 
 
@@ -3870,6 +3871,7 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 vol.Optional(ATTR_SOUND): vol.In(ALARM_SOUNDS),
                 vol.Optional("light"): cv.boolean,
                 vol.Optional("confirm_custom_position"): cv.boolean,
+                vol.Optional("gentle_wake"): cv.boolean,
                 **SIDE_FIELD,
             }
         ),
