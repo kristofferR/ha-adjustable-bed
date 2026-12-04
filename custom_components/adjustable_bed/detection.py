@@ -63,6 +63,7 @@ from .const import (
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CASPER_SLEEP_MM,
     BED_TYPE_CASPER_SLEEP_SXB,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -417,6 +418,7 @@ from .discovery_hints import (
 from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, TOPCARE_NAME_HINT
+from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -866,6 +868,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_BICOFLEX: "BicoFlex (OKIN smart remote)",
     BED_TYPE_FROLI_REMOTE: "Froli remote 1.0 (DewertOkin)",
     BED_TYPE_ROEWA_LEGACY: "RÖWA remote 1.0 (legacy)",
+    BED_TYPE_CHEERS_SMART_BED: cheers_smart_bed_app.APP_NAME,
     BED_TYPE_EMONS: "Emons Motion Bed app",
     BED_TYPE_LANGJUE: "Comfort Smart Bed app (Langjue)",
     BED_TYPE_LINX: "Linx app",
@@ -2825,6 +2828,21 @@ def _detect_bed_type_with_app_candidates(
             result = DetectionResult("sven", 0.3, [*result.signals, signal])
         elif result.bed_type != "sven":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "sven"]))
+            result.signals.append(signal)
+    if (
+        cheers_smart_bed_app.picker_name(service_info.name or "")
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        signal = "app_hint:cheers_smart_bed"
+        if result.bed_type is None:
+            return DetectionResult(
+                BED_TYPE_CHEERS_SMART_BED, 0.3, [*result.signals, signal],
+                ambiguous_types=result.ambiguous_types,
+            )
+        if result.bed_type != BED_TYPE_CHEERS_SMART_BED:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_CHEERS_SMART_BED,
+            ]))
             result.signals.append(signal)
     return result
 

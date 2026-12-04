@@ -116,7 +116,7 @@ from .const import (
 from .coordinator import AdjustableBedCoordinator
 from .download import register_download
 from .entity_runtime import controller_side_scope
-from .errors import invalid, rejected
+from .errors import BedNotConnectedError, invalid, rejected
 from .execution import HOLD_CEILING_MS
 from .import_executor import async_import_modules
 from .paired_coordinator import (
@@ -524,6 +524,9 @@ async def _get_controller_for_service(
     if capability_controller is not None and capability_controller.requires_disconnected_transport:
         _require_disconnected_transport_ready(coordinator, capability_controller)
         return capability_controller
+
+    if getattr(coordinator, "has_failed_hold_release", False) is True:
+        raise BedNotConnectedError("bed_stop_unconfirmed")
 
     if coordinator.pairlink_peripheral:
         raise invalid(

@@ -63,6 +63,7 @@ from .const import (
     BED_TYPE_BF,
     BED_TYPE_CALMA,
     BED_TYPE_CASPER_BASE,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHERISH,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -374,6 +375,7 @@ from .import_executor import async_import_modules
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
 from .profiles import askona as askona_profiles
+from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles import (
     dauphin,
     dewert_smart_remote,
@@ -479,6 +481,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "gmmotor_sleep_mm": GENERIC_FIELDS,
     "gmmotor_sleep_sxb": GENERIC_FIELDS,
     BED_TYPE_BF: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_CHEERS_SMART_BED: _APP_DEFINED,
     BED_TYPE_CHERISH: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     **dict.fromkeys(KEESON_LAYOUT_APP_BED_TYPES, _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT}),
     # OCTO motor layout comes from its advertised capability record, with an
@@ -4671,6 +4674,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, GALAXY_PROFILES, searchable=True),),
         validate=_galaxy_errors,
         seed=_galaxy_seed,
+    ),
+    BED_TYPE_CHEERS_SMART_BED: _asking(
+        BED_TYPE_CHEERS_SMART_BED,
+        owns={
+            **_BASE[BED_TYPE_CHEERS_SMART_BED].owns,
+            CONF_MOTOR_COUNT: 1,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+        },
+        questions=(Question(CONF_PRODUCT_TYPE, cheers_smart_bed_app.MOVING_PARTS, REQUIRED),),
+        title=lambda _data: cheers_smart_bed_app.APP_NAME,
     ),
     BED_TYPE_ALYA: _asking(
         BED_TYPE_ALYA,

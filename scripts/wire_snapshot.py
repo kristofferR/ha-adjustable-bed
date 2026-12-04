@@ -1537,6 +1537,7 @@ class Coordinator:
         self.stop_epoch = 0
         self.cancel_counter = 0
         self.connection_generation = 0
+        self.has_failed_hold_release = False
         # A scripted bed never moves: a queued command ends a followed move at once.
         self.command_scheduler = SimpleNamespace(token=object(), stop_epoch=0, has_pending=True, active=None)
         self.register_position_callback = lambda _callback: lambda: None
@@ -2130,6 +2131,8 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_SOFLIER_RECEIVER_CONFIRMED: True},
         )
+    if bed_type == "cheers_smart_bed":
+        return Scenario(id=bed_type, bed_type=bed_type, entry_data={"product_type": "storage_platform"})
     if bed_type == "emons":
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="m0", layout_id="emons",
@@ -4390,6 +4393,12 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             return
         if controller._coordinator.bed_type == "moteck_tba5":
             await _connect_moteck_tba5(controller)
+            return
+        if controller._coordinator.bed_type == "cheers_smart_bed":
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, address=controller._coordinator.address,
+                is_current=lambda: True,
+            ))
             return
         if controller._coordinator.bed_type == "taly":
             await controller.async_discover_capabilities()

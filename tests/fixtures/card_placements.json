@@ -778,6 +778,16 @@
   "card_role": "up",
   "card_motor": "bed_height"
  },
+ "button:bed_movement_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "bed_movement"
+ },
+ "button:bed_movement_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "bed_movement"
+ },
  "button:bedgear_actuator_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3804,6 +3814,16 @@
   "card_role": "up",
   "card_motor": "storage_lift"
  },
+ "button:storage_platform_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "storage_platform"
+ },
+ "button:storage_platform_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "storage_platform"
+ },
  "button:suta_king_koil_alarms": {
   "card_section": "utility"
  },
@@ -4277,6 +4297,10 @@
  "cover:bed_height": {
   "card_section": "motors",
   "card_motor": "bed_height"
+ },
+ "cover:bed_movement": {
+  "card_section": "motors",
+  "card_motor": "bed_movement"
  },
  "cover:bedgear_actuator": {
   "card_section": "motors",
@@ -4917,6 +4941,10 @@
  "cover:starcode_union": {
   "card_section": "motors",
   "card_motor": "starcode_union"
+ },
+ "cover:storage_platform": {
+  "card_section": "motors",
+  "card_motor": "storage_platform"
  },
  "cover:symphony_elevation": {
   "card_section": "motors",
