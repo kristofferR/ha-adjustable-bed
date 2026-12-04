@@ -116,7 +116,7 @@ from .const import (
 from .coordinator import AdjustableBedCoordinator
 from .download import register_download
 from .entity_runtime import controller_side_scope
-from .errors import invalid, rejected
+from .errors import BedNotConnectedError, invalid, rejected
 from .execution import HOLD_CEILING_MS
 from .import_executor import async_import_modules
 from .paired_coordinator import (
@@ -524,6 +524,9 @@ async def _get_controller_for_service(
     if capability_controller is not None and capability_controller.requires_disconnected_transport:
         _require_disconnected_transport_ready(coordinator, capability_controller)
         return capability_controller
+
+    if getattr(coordinator, "has_failed_hold_release", False) is True:
+        raise BedNotConnectedError("bed_stop_unconfirmed")
 
     if coordinator.pairlink_peripheral:
         raise invalid(
@@ -1047,6 +1050,8 @@ async def handle_save_preset(call: ServiceCall) -> None:
         if not controller.supports_memory_programming:
             raise invalid("memory_programming_not_supported", device_name=target.name)
         _require_preset_slot(target, controller, preset)
+        if not controller.is_memory_slot_programmable(preset):
+            raise invalid("feature_not_supported", device_name=target.name, feature=f"Memory {preset}")
         if controller.memory_programming_requires_confirmation is True and not confirmed:
             raise invalid("button_confirmation_required")
 
