@@ -97,6 +97,7 @@ from .const import (
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MORPHEUS,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MPE_V2,
     BED_TYPE_NEOMOTION,
@@ -915,7 +916,7 @@ class CoordinatorConnectionMixin:
             or self._bed_type in (
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
-                BED_TYPE_MATTRESS1ST, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
+                BED_TYPE_MATTRESS1ST, BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
                 BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
             )
         )
@@ -1700,6 +1701,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_AEROFLEX,
                         BED_TYPE_SMART_ZONE_BED,
                         BED_TYPE_TSI_RFP,
+                        BED_TYPE_MORPHEUS,
                         BED_TYPE_VISPRING, BED_TYPE_ZINUS,
                     )
                     onboarding_deadline = (
@@ -1850,7 +1852,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE, BED_TYPE_NEOMOTION,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
-                            BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
+                            BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
                             BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,

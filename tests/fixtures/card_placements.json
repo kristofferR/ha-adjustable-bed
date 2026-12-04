@@ -194,6 +194,12 @@
  "binary_sensor:mline_privacy": {
   "card_section": "hidden"
  },
+ "binary_sensor:morpheus_alarm_enabled": {
+  "card_section": "utility"
+ },
+ "binary_sensor:morpheus_massage_active": {
+  "card_section": "massage"
+ },
  "binary_sensor:motion_bed_air_module_present": {
   "card_section": "hidden"
  },
@@ -2372,6 +2378,16 @@
  },
  "button:minamoto_refresh_alarms": {
   "card_section": "utility"
+ },
+ "button:morpheus_refresh_alarm": {
+  "card_section": "utility"
+ },
+ "button:morpheus_refresh_massage": {
+  "card_section": "utility"
+ },
+ "button:morpheus_reset_memory": {
+  "card_section": "presets",
+  "card_role": "save"
  },
  "button:moteck_foot_down": {
   "card_section": "motors",

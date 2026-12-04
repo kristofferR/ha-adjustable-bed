@@ -728,6 +728,19 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 weekdays=tuple(range(7)), reference_time=FROZEN_BASE.replace(tzinfo=datetime.UTC),
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
+    if controller._coordinator.bed_type == "morpheus":
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        async def set_morpheus_alarm(ctrl: Any, request: AlarmRequest) -> None:
+            await ctrl.check_alarm(request)
+            await ctrl.configure_alarm(replace(request, record_identity=ctrl.alarm_record_identity(request)))
+
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, hour=7, minute=30, weekdays=(0, 1, 2, 3, 4),
+                wake_action="zero_g", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}", lambda c, r=alarm: set_morpheus_alarm(c, r), True))
     for name in sorted(LATE_ACTIONS):
         if _overrides(controller, name):
             plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
@@ -2017,6 +2030,15 @@ def default_scenario(bed_type: str) -> Scenario:
         )
     if bed_type == const.BED_TYPE_TALY:
         return taly_scenarios()[0]
+    if bed_type == const.BED_TYPE_MORPHEUS:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed",
+            entry_data={const.CONF_MORPHEUS_RECEIVER: FakeClient.address},
+            replies={
+                "write:00b0": "a50b0e0102580406000000000000000000",
+                "write:00c0": "a50c0e010403071e000100000000000000",
+            },
+        )
     if bed_type in const.BEYOND_SLEEP_BED_TYPES:
         return Scenario(
             id=bed_type, bed_type=bed_type,
@@ -4891,7 +4913,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
             return
-        if controller._coordinator.bed_type in {"banville", "beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
+        if controller._coordinator.bed_type in {"banville", "beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "morpheus", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit", "beyond_sleep", "vibra_sonic"}:

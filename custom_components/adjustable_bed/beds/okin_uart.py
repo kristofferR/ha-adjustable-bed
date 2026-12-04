@@ -131,10 +131,15 @@ class OkinUartController(OkinNFrameController):
         client = self.client
         if client is None or not client.is_connected:
             raise BedNotConnectedError()
-        roles = gatt_roles(client.services)
+        roles = self._gatt_roles(client)
         if roles is None:
             raise BedNotConnectedError(self.gatt_error_key)
         self._link = Link(client, *roles)
+
+    def _gatt_roles(
+        self, client: BleakClient
+    ) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic] | None:
+        return gatt_roles(client.services)
 
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True
@@ -152,12 +157,7 @@ class OkinUartController(OkinNFrameController):
                 data: bytearray,
                 receiver: Callable[[bytes], None] = receiver,
             ) -> None:
-                if (
-                    self._link is link
-                    and self._notification_receiver is receiver
-                    and self.client is link.client
-                    and link.client.is_connected
-                ):
+                if self._notification_receiver is receiver and self._is_current(link):
                     raw = bytes(data)
                     self.forward_raw_notification(link.notify.uuid, raw)
                     receiver(raw)

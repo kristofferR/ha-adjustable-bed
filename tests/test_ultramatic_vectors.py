@@ -12,7 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from custom_components.adjustable_bed.codec.okin_nframe import SideRecordParser
+from custom_components.adjustable_bed.codec.okin_nframe import (
+    SideRecordParser,
+    side_record_fields_match,
+    side_record_timer_bucket,
+)
 from custom_components.adjustable_bed.profiles import ultramatic as app
 
 _PATH = Path(__file__).parent / "fixtures/ultramatic_smart_bed"
@@ -64,9 +68,11 @@ def test_frozen_receive_cases(row):
 
 @pytest.mark.parametrize("row", VECTORS["timer_buckets"])
 def test_frozen_timer_boundaries(row):
-    assert app.timer_bucket(row["value"]) == row["expected"]
+    assert side_record_timer_bucket(row["value"]) == row["expected"]
 
 
 @pytest.mark.parametrize("row", VECTORS["ab_equivalence"])
 def test_frozen_side_equivalence(row):
-    assert app.equivalent(bytes(row["a"]), bytes(row["b"]), massage=True) == row["expected"]
+    assert side_record_fields_match(
+        bytes(row["a"]), bytes(row["b"]), massage=True
+    ) == row["expected"]

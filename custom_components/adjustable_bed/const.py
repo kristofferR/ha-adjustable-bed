@@ -496,6 +496,8 @@ CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
 CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
+BED_TYPE_MORPHEUS: Final = "morpheus"
+CONF_MORPHEUS_RECEIVER: Final = "morpheus_receiver"
 BED_TYPE_ZINUS: Final = "zinus"
 CONF_ZINUS_RECEIVER: Final = "zinus_receiver"
 BED_TYPE_BEYOND_SLEEP: Final = "beyond_sleep"
@@ -1065,6 +1067,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_TSI_RFP,
+    BED_TYPE_MORPHEUS,
     BED_TYPE_ZINUS,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_VIBRA_SONIC,
@@ -3494,6 +3497,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_BETTERLIVING2: (10, 100),  # The chosen layout owns the actual refresh cadence.
     BED_TYPE_RESIDENT: (4, 300),  # Resident 300 ms refresh; four pulses bound an HA tap.
     BED_TYPE_SLEEPTIME: (4, 300),
+    BED_TYPE_MORPHEUS: (1, 300),
     BED_TYPE_BANVILLE: (1, 200),
     BED_TYPE_CALMA: (4, 100),
     BED_TYPE_DANDY_HOME: (1, 300),
