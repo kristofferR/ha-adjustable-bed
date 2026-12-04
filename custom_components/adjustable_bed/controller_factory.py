@@ -38,6 +38,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
@@ -244,6 +245,7 @@ from .const import (
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
+    BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
@@ -366,6 +368,7 @@ class _BuilderSpec:
 # Bed types whose construction is "import this class and pass the coordinator
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
+    BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
     BED_TYPE_DUNLOPILLO_OFFLINE: _ControllerSpec(
         "furnimove.dunlopillo", "DunlopilloOfflineController"
     ),
@@ -531,6 +534,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_SHUS: _BuilderSpec("shus.controller"),
     BED_TYPE_TRUEMOTION: _BuilderSpec("truemotion.controller"),
     "sleep_assistant": _BuilderSpec("sleep_assistant.controller"),
+    BED_TYPE_AXIS: _BuilderSpec("keeson.axis"),
     BED_TYPE_SLEEP_ASSIST_PRO: _BuilderSpec("keeson.sleep_assist_pro"),
     "onlysnore": _BuilderSpec("onlysnore.controller"),
     "aeroflex": _BuilderSpec("richmat.aeroflex_app"),
