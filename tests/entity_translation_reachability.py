@@ -92,6 +92,7 @@ async def factory_controllers() -> list[BedController]:
     )
     from custom_components.adjustable_bed.config_flow import _motor_count_options
     from custom_components.adjustable_bed.const import (
+        BED_TYPE_BANVILLE,
         BED_TYPE_DAUPHIN,
         BED_TYPE_TALY,
         OKIN_GATEWAY_APP_TYPES,
@@ -151,7 +152,7 @@ async def factory_controllers() -> list[BedController]:
                 }
                 controllers.append(await create_controller(coordinator, bed_type, None, client=None))
             continue
-        if bed_type == BED_TYPE_HARLEQUIN:
+        if bed_type in (BED_TYPE_BANVILLE, BED_TYPE_HARLEQUIN):
             # Manual receiver selection has no default. The saved routes declare
             # their entities offline without needing to qualify a live receiver.
             for variant in get_variants_for_bed_type(bed_type) or ():
