@@ -68,8 +68,20 @@ INIT_VER0: Final = (TX_EXIT_ONE_MIN, TX_ALARM, TX_LED, TX_AROMA, TX_MATTRESS, TX
 INIT_VER1: Final = (TX_EXIT_ONE_MIN, TX_ALARM, TX_LED, TX_AROMA, TX_MATTRESS, TX_WAIST_MATTRESS,
                     TX_SNORE, TX_SPEECH, TX_MOTOR_MODE, *TX_MOTOR_ANGLES, TX_QUERY_MASSAGE,
                     TX_QUERY_UBL_LOCK)
+EXTENDED_ANGLE_QUERY: Final = codec.record_20_len(1, 3, 0, (0,))
+INIT_VER2: Final = (
+    TX_MOTOR_MODE,
+    TX_MOTOR_ANGLES[0],
+    TX_QUERY_MASSAGE,
+    TX_ALARM,
+    EXTENDED_ANGLE_QUERY,
+    codec.record_20_len(1, 5, 0, (0,)),
+    codec.record_20_len(0x0B, 2, 0, (0,)),
+    codec.record_20_len(2, 1, 0, (0,)),
+)
 
 RX_VERSION1: Final = "6e900001ff"
+RX_VERSION_HEAD: Final = "6e9000"
 RX_ALARM: Final = "6e09010078"
 RX_ALARM_MULTI: Final = "6e09010179"
 RX_LED: Final = "6e0e00037f"
@@ -263,14 +275,20 @@ def _waist_alarm(data: str) -> tuple[str, WaistAlarm] | None:
     return side, (f"{int(data[6:8], 16):02d}:{int(data[8:10], 16):02d}", int(data[0:2], 16), data[4:6])
 
 
-def parse_waist_init(frame: str) -> dict[str, Any]:
+def parse_waist_init(frame: str, *, match_keys: bool = False) -> dict[str, Any]:
     """``onInit``: the powered 31-byte table, read in 4-hex-digit fields."""
     body = frame[4:-2]
     state: dict[str, Any] = {"mode": int(body[6:8], 16)}
     for index, name in enumerate(WAIST_SIDES):
-        state[f"{name}_heat"] = int(body[10 + 4 * index : 12 + 4 * index], 16)
-        state[f"{name}_pressure"] = int(body[22 + 4 * index : 24 + 4 * index], 16)
-        state[f"{name}_duration"] = int(body[34 + 4 * index : 36 + 4 * index], 16)
+        heat, pressure, duration, _, _ = WAIST_SIDES[name]
+        for field_name, key, start in (("heat", heat, 8), ("pressure", pressure, 20), ("duration", duration, 32)):
+            if match_keys and field_name == "heat":
+                offsets = range(start, start + 12, 4)
+            else:
+                offsets = (start + 4 * index,)
+            for offset in offsets:
+                if not match_keys or int(body[offset : offset + 2], 16) == key:
+                    state[f"{name}_{field_name}"] = int(body[offset + 2 : offset + 4], 16)
     alarm = _waist_alarm(body[46:])
     if alarm is not None:
         state[f"{alarm[0]}_alarm"] = alarm[1]
@@ -334,6 +352,13 @@ class Event:
     extra: tuple[str, ...] = ()
 
 
+def reported_version(frame: str) -> str | None:
+    """The MH version reply uses a prefix and terminator instead of a sum."""
+    if len(frame) >= 10 and frame.startswith(RX_VERSION_HEAD) and frame.endswith("ff"):
+        return {"01": "0001", "02": "0002"}.get(frame[6:8])
+    return None
+
+
 RxType = Literal["NONE", "INIT", "MOTOR_MODE", "MOTOR_ANGLE", "MASSAGE", "UBL_LOCK",
                  "MEMORY_ARRIVAL", "ERROR", "ALARM", "SNORE"]
 
@@ -351,6 +376,8 @@ class Classifier:
     rx_type: RxType = "NONE"
     buffer: str = ""
     events: list[Event] = field(default_factory=list)
+    extended_versions: bool = False
+    report_waist_off: bool = False
 
     def feed(self, data: bytes) -> list[Event]:
         self.events = []
@@ -359,9 +386,10 @@ class Classifier:
             self.buffer = ""
         self.buffer += hex_text
         buf = self.buffer
-        if buf == RX_VERSION1:
+        version = reported_version(buf) if self.extended_versions else None
+        if version is not None or buf == RX_VERSION1:
             self.buffer = ""
-            self.events.append(Event("version", "0001"))
+            self.events.append(Event("version", version or "0001"))
             return self.events
         for prefix, rx in ((RX_HEAD_MOTOR_MODE, "MOTOR_MODE"), (RX_HEAD_MOTOR_ANGLE, "MOTOR_ANGLE"),
                            (RX_HEAD_MASSAGE, "MASSAGE"), (RX_HEAD_UBL_LOCK, "UBL_LOCK"),
@@ -466,8 +494,11 @@ class Classifier:
             if len(buf) > 62:
                 self.buffer = ""
             elif len(buf) == 62:
-                if chk_sum(buf) and buf[6:8] == "01":
-                    self.events.append(Event("waist_init", buf))
+                if chk_sum(buf):
+                    if buf[6:8] == "01":
+                        self.events.append(Event("waist_init", buf))
+                    elif self.report_waist_off and buf[6:8] == "00":
+                        self.events.append(Event("waist_off", buf))
                 self.buffer = ""
         elif sub == "03":
             pieces = {10: (10,), 18: (18,), 28: (10, 18), 36: (18, 18), 38: (10, 10, 18)}.get(len(buf))
