@@ -2804,14 +2804,19 @@ def _detect_bed_type_with_app_candidates(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "sven"]))
             result.signals.append(signal)
     if (
-        (first.name(BED_TYPE_CHEERS_SMART_BED) or service_info.name == cheers_smart_bed_app.EXACT_NAME)
+        cheers_smart_bed_app.picker_name(service_info.name or "")
         and not any(signal.startswith("excluded:") for signal in result.signals)
     ):
         signal = "app_hint:cheers_smart_bed"
         if result.bed_type is None:
-            return DetectionResult(BED_TYPE_CHEERS_SMART_BED, 0.3, [*result.signals, signal])
+            return DetectionResult(
+                BED_TYPE_CHEERS_SMART_BED, 0.3, [*result.signals, signal],
+                ambiguous_types=result.ambiguous_types,
+            )
         if result.bed_type != BED_TYPE_CHEERS_SMART_BED:
-            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_CHEERS_SMART_BED]
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_CHEERS_SMART_BED,
+            ]))
             result.signals.append(signal)
     return result
 

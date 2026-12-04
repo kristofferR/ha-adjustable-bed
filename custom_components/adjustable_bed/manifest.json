@@ -1154,7 +1154,8 @@
       "local_name": "E0RM*"
     },
     {
-      "local_name": "E104-B*"
+      "local_name": "E104-[bB]*",
+      "connectable": true
     },
     {
       "local_name": "E1RM*"
@@ -2818,7 +2819,8 @@
       "local_name": "MVRN*"
     },
     {
-      "local_name": "MW-ZNC*"
+      "local_name": "MW-[zZ][nN][cC]*",
+      "connectable": true
     },
     {
       "local_name": "MWRM*"
@@ -2906,6 +2908,10 @@
     },
     {
       "local_name": "Mpe_[hH][jJ]002*"
+    },
+    {
+      "local_name": "Mw-[zZ][nN][cC]*",
+      "connectable": true
     },
     {
       "local_name": "My QMS2*"
@@ -4236,6 +4242,10 @@
       "local_name": "dos[sS][eE][rR][eE][tT]*"
     },
     {
+      "local_name": "e104-[bB]*",
+      "connectable": true
+    },
+    {
       "local_name": "elevate*"
     },
     {
@@ -4333,6 +4343,10 @@
       "local_name": "mPe_[hH][jJ]002*"
     },
     {
+      "local_name": "mW-[zZ][nN][cC]*",
+      "connectable": true
+    },
+    {
       "local_name": "mlR[mM]*"
     },
     {
@@ -4349,6 +4363,10 @@
     },
     {
       "local_name": "mpe_[hH][jJ]002*"
+    },
+    {
+      "local_name": "mw-[zZ][nN][cC]*",
+      "connectable": true
     },
     {
       "local_name": "my qms2*"

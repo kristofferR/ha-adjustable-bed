@@ -1,5 +1,9 @@
 # CHEERS Smart Bed
 
+**Status:** Not yet tested on hardware.
+
+**Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed).
+
 The app presents Up and Down as Bluetooth controls for the CHEERS storage bed's mattress platform. The Chinese screen title is 智能储物床 (smart storage bed), and the screen shows the platform lifting above its storage compartment.
 
 ## Known Models
@@ -69,23 +73,17 @@ The app sends the matching release on touchend. Home Assistant uses that release
 
 After a failed release, Home Assistant blocks further movement on that receiver, including after it reconnects. Explicit Stop retries the release on the original link. A successful retry restores movement. If that link is gone, Stop reports the release as unconfirmed. Use the bed's own controls, then reload the integration once the bed has stopped. With no outstanding release, idle Stop sends no frame.
 
-### Vectors
-
-The four ordinary touch edges are recorded in `tests/fixtures/cheers_smart_bed_vectors.json` and exercised in `tests/test_cheers_smart_bed.py`.
-
 ## Profiles
 
 ### CHEERS Smart Bed profile
 
-**App** · 芝华仕智能床 / CHEERS Smart Bed 1.3.0 (130), `uni.UNIEBB7B09`
-
-**Status** · Tested against APK vectors and mocked Bluetooth links. Physical receivers are unverified.
+**App:** 芝华仕智能床 / CHEERS Smart Bed 1.3.0 (130), `uni.UNIEBB7B09`.
 
 #### Setup
 
 Select the receiver and the moving part as described in [Choosing a profile](#choosing-a-profile). The integrated route requires one writable control characteristic in the service shown above.
 
-The app's picker accepts the case-sensitive prefixes `MW-ZNC` and `E104-B`, plus the exact name `012`. These names are optional hints. Setup uses the selected address and checks the service and characteristic when opening a link.
+The app's picker accepts the case-sensitive prefixes `MW-ZNC` and `E104-B`, plus the exact name `012`. Other CHEERS apps share these names. Select the app you use with the bed. For a receiver named `012`, you can enter its Bluetooth address if it isn't discovered. Setup checks the service and characteristic when opening the selected receiver.
 
 #### Controls
 
@@ -114,12 +112,8 @@ The shared `timed_move` and `hold_control` actions use the same release behavior
 
 #### Evidence
 
-Android package `uni.UNIEBB7B09` version 1.3.0 (130). The ordinary Smart bed view, localized labels, and DCloud GATT bridge define this profile.
+Based on the CHEERS Smart Bed 1.3.0 (130) Up/Down controls, `uni.UNIEBB7B09`.
 
 ## Notes
 
 Use the movement controls while the storage area is in view and clear. If Bluetooth drops during movement, use the bed's own controls to stop it. Release on link loss and the receiver's response to a lost connection are hardware unverified.
-
-### Analysis provenance
-
-The protocol was derived from the shipped uni-app control bindings and Android BLE bridge. The four ordinary control frames were independently reproduced from the shipped handlers.

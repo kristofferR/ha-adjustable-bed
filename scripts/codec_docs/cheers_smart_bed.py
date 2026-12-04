@@ -45,7 +45,7 @@ def timing() -> list[str]:
 
 
 BLOCKS = [
-    ("docs/beds/cheers_smart_bed.md", "cheers-smart-bed-transport", lambda: _block(transport())),
-    ("docs/beds/cheers_smart_bed.md", "cheers-smart-bed-motion", lambda: _block(movement())),
-    ("docs/beds/cheers_smart_bed.md", "cheers-smart-bed-timing", lambda: _block(timing())),
+    ("docs/beds/cheers-smart-bed.md", "cheers-smart-bed-transport", lambda: _block(transport())),
+    ("docs/beds/cheers-smart-bed.md", "cheers-smart-bed-motion", lambda: _block(movement())),
+    ("docs/beds/cheers-smart-bed.md", "cheers-smart-bed-timing", lambda: _block(timing())),
 ]
