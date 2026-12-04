@@ -1,0 +1,93 @@
+"""SVEN & SON 2.0.1 layout and wire reference."""
+
+from collections.abc import Iterator
+
+from custom_components.adjustable_bed.beds.richmat_classic.transport import ROUTES
+from custom_components.adjustable_bed.codec.richmat import command, encode
+from custom_components.adjustable_bed.profiles import svenson as p
+
+from ._common import _block, _hex, _table
+
+
+def _controls(layout: p.Layout) -> Iterator[tuple[str, tuple[int, ...]]]:
+    for name, up, down in layout.motors:
+        yield name.replace("_", " ").capitalize(), (up, down)
+    if layout.combined_raise is not None:
+        yield "Raise head and foot (held)", (layout.combined_raise,)
+    if layout.flat is not None:
+        yield "Flat", (layout.flat,)
+    for label, preset in (
+        ("Zero gravity", layout.zero_g),
+        ("Anti-snore", layout.anti_snore),
+        ("TV", layout.tv),
+        ("Lounge", layout.lounge),
+        *((f"Memory {i}", preset) for i, preset in enumerate(layout.memory, 1)),
+    ):
+        if preset is not None:
+            yield label, preset
+    if layout.light:
+        yield "Toggle bed light", (p.LIGHT_TOGGLE,)
+    for _, label, code in layout.massage:
+        yield label, (code,)
+    if layout.massage_power is not None:
+        yield "Massage on / off", layout.massage_power
+    if layout.timers:
+        for minutes, code in p.MASSAGE_TIMERS.items():
+            yield f"Massage {minutes} minutes", (code,)
+
+
+def render() -> str:
+    transports = _table(
+        ("Priority", "Service", "Write", "Observe", "Encoding"),
+        (
+            (str(i), f"`{service}`", f"`{tx}`", f"`{rx}`", wire)
+            for i, (service, tx, rx, wire) in enumerate(ROUTES, 1)
+        ),
+    )
+    selectors = _table(
+        ("Bluetooth name prefix", "Handset layout"),
+        (
+            *(
+                (", ".join(key for key, value in p.ALIASES.items() if value == target), target)
+                for target in dict.fromkeys(p.ALIASES.values())
+            ),
+            *((picker, ", ".join(targets)) for picker, targets in p.PICKERS.items()),
+        ),
+    )
+    timing = _table(
+        ("Operation", "Timing"),
+        (
+            (
+                "Framed startup after notification registration",
+                f"`{_hex(p.INITIALIZE)}` after {p.STARTUP_MS} ms",
+            ),
+            (
+                "Held refresh",
+                f"{p.DEFAULT_TICK_MS} ms, {p.interval_ms('TWRM', raw=False)} ms for a TWRM name, {p.interval_ms('6BRM', raw=True)} ms for raw 6BRM",
+            ),
+            ("One shot", f"END after {p.TAP_RELEASE_MS} ms"),
+            ("Held release", f"END after {p.HELD_RELEASE_MS} ms"),
+            ("Combined preset save", f"{p.SAVE_MS} ms, in whole refresh intervals"),
+            ("E3RM armed save", "First refresh tick, then END using held-release timing"),
+        ),
+    )
+    grouped: dict[tuple[str, str, str], list[str]] = {}
+    for name, layout in p.LAYOUTS.items():
+        legacy = dict(layout.raw_overrides)
+        for label, codes in _controls(layout):
+            if codes[0] in layout.held_recall:
+                label += " (held recall)"
+            raw = " / ".join(
+                f"`{_hex(encode('nordic', legacy.get(code, code)))}`" for code in codes
+            )
+            framed = " / ".join(f"`{_hex(command(code))}`" for code in codes)
+            grouped.setdefault((label, raw, framed), []).append(name)
+    grouped[("END", f"`{_hex(encode('nordic', p.END))}`", f"`{_hex(command(p.END))}`")] = ["All"]
+    commands = _table(
+        ("Control", "Raw", "Framed", "Layouts"),
+        ((*key, ", ".join(layouts)) for key, layouts in grouped.items()),
+    )
+    return _block(selectors, transports, timing, commands)
+
+
+BLOCKS = [("docs/beds/richmat.md", "svenson-controls", render)]

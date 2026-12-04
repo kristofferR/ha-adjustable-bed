@@ -347,6 +347,8 @@
           "action": "What next",
           "check_ergo_wellness_unresolved": "Check: receiver not reachable",
           "check_ergo_wellness_unverified": "Check: receiver not verified",
+          "check_smart_zone_bed_qualified": "Check: required Bluetooth characteristics found",
+          "check_smart_zone_bed_unverified": "Check: Smart Zone Bed receiver not verified",
           "check_tsi_rfp_qualified": "Check: required Bluetooth characteristics found",
           "check_tsi_rfp_unverified": "Check: TSI RFP receiver not verified",
           "check_unresolved": "Check: not reachable",
@@ -377,6 +379,8 @@
           "action": "**Check again** checks the bed again without losing the settings you just entered.",
           "check_ergo_wellness_unresolved": "⚠️ The bed is advertising, but Home Assistant couldn't open a Bluetooth connection to it. Select **Check again**.",
           "check_ergo_wellness_unverified": "❌ Ergo Wellness requires a Bluetooth connection check before setup can finish. Wake the bed, close its app, then select **Check again**.",
+          "check_smart_zone_bed_qualified": "✅ The selected receiver has the required Bluetooth characteristics.",
+          "check_smart_zone_bed_unverified": "❌ The Smart Zone Bed receiver could not be verified. Wake it, close the app, and check again.",
           "check_tsi_rfp_qualified": "✅ The receiver’s Bluetooth service has the required write and notification characteristics. Status replies and light operation still need hardware verification.",
           "check_tsi_rfp_unverified": "❌ The TSI RFP receiver could not be verified. Wake it, close the app, and check again.",
           "check_unresolved": "⚠️ The bed is advertising, but Home Assistant couldn't open a connection just now. This is usually momentary. Select **Check again**, or finish setup and let the integration keep trying.",
@@ -1164,6 +1168,7 @@
       "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device."
     },
     "error": {
+      "svenson_probe_release": "The last Bluetooth check still owns the connection to this bed. Select an app again to retry the release.",
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
       "richmat_easy_rest_product": "Choose the A8RM receiver.",
       "rize_aviada_confirm": "Confirm that Rize Aviada 2.5 controls the receiver at this address.",
@@ -3089,6 +3094,18 @@
       },
       "pillow_lumbar_tilt_down": {
         "name": "Pillow and lumbar tilt down"
+      },
+      "storage_platform_up": {
+        "name": "Storage platform up"
+      },
+      "storage_platform_down": {
+        "name": "Storage platform down"
+      },
+      "bed_movement_up": {
+        "name": "Bed movement up"
+      },
+      "bed_movement_down": {
+        "name": "Bed movement down"
       },
       "storage_lift_up": {
         "name": "Storage lift up"
@@ -5386,6 +5403,12 @@
       "legs": {
         "name": "Legs"
       },
+      "storage_platform": {
+        "name": "Storage platform"
+      },
+      "bed_movement": {
+        "name": "Bed movement"
+      },
       "back_legs": {
         "name": "Back + legs"
       },
@@ -6519,6 +6542,25 @@
       "logicdata_app_massage_mode": {
         "name": "Massage mode"
       },
+      "smart_zone_bed_pump_activity": {
+        "name": "Pump activity",
+        "state": {"idle": "Idle", "inflating": "Inflating", "deflating": "Deflating", "adjusting": "Adjusting"}
+      },
+      "smart_zone_bed_pump_id": {"name": "Pump ID"},
+      "smart_zone_bed_pump_time": {"name": "Pump time"},
+      "smart_zone_bed_movement_count": {"name": "Pump movement count"},
+      "smart_zone_bed_left_memory_target": {"name": "Left memory pressure target"},
+      "smart_zone_bed_right_memory_target": {"name": "Right memory pressure target"},
+      "smart_zone_bed_left_lumbar_memory_target": {"name": "Left lumbar memory pressure target"},
+      "smart_zone_bed_right_lumbar_memory_target": {"name": "Right lumbar memory pressure target"},
+      "smart_zone_bed_left_head_feet_memory_target": {"name": "Left head and foot memory pressure target"},
+      "smart_zone_bed_right_head_feet_memory_target": {"name": "Right head and foot memory pressure target"},
+      "smart_zone_bed_left_pressure": {"name": "Left mattress pressure"},
+      "smart_zone_bed_right_pressure": {"name": "Right mattress pressure"},
+      "smart_zone_bed_left_lumbar_pressure": {"name": "Left lumbar pressure"},
+      "smart_zone_bed_right_lumbar_pressure": {"name": "Right lumbar pressure"},
+      "smart_zone_bed_left_head_feet_pressure": {"name": "Left head and foot pressure"},
+      "smart_zone_bed_right_head_feet_pressure": {"name": "Right head and foot pressure"},
       "logicdata_air_pump_pressure": {
         "name": "Air pressure"
       },
@@ -14503,6 +14545,12 @@
     }
   },
   "exceptions": {
+    "cheers_smart_bed_writer": {
+      "message": "The selected receiver does not expose the Smart Bed control characteristic."
+    },
+    "cheers_smart_bed_hold_duration": {
+      "message": "Choose a hold duration between 1 and {limit} milliseconds."
+    },
     "taly_receiver_mismatch": {
       "message": "The Bluetooth name or characteristics do not match this Taly Sleep receiver."
     },
@@ -14580,6 +14628,12 @@
     },
     "ergo_wellness_name_mismatch": {
       "message": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID."
+    },
+    "smart_zone_bed_receiver": {
+      "message": "Choose the receiver used by Smart Zone Bed and the same model as in the app."
+    },
+    "smart_zone_bed_gatt": {
+      "message": "The receiver did not provide the write and notification characteristics used by Smart Zone Bed."
     },
     "beyond_sleep_receiver": {
       "message": "Confirm the Bluetooth device you selected in Beyond Sleep in Reconfigure."
@@ -16485,6 +16539,18 @@
     "sven_massage_concurrent": {
       "message": "Sven & Son massage needs concurrent Bluetooth connections for a paired bed. Use concurrent connections or control movement only."
     },
+    "richmat_classic_layout": {
+      "message": "Choose a layout the selected app offers."
+    },
+    "svenson_receiver": {
+      "message": "The Bluetooth name does not match the layout selected for SVEN & SON 2.0.1."
+    },
+    "svenson_probe_release": {
+      "message": "Home Assistant could not release the Bluetooth connection used to check this bed. Try again after the connection closes."
+    },
+    "svenson_gatt": {
+      "message": "The receiver is missing the matching command and notification characteristics for SVEN & SON 2.0.1."
+    },
     "sven_gatt": {
       "message": "No writable bed characteristic was found. Check that this is the correct Bluetooth device."
     },
@@ -17373,6 +17439,7 @@
         "jerome_adjustable_base": "Jerome's Adjustable Base app",
         "baseremote": "Base Remote app",
         "maxprime": "Maxprime app",
+        "svenson": "SVEN & SON 2.0.1 app",
         "dreamlab2": "Dreamlab Control app",
         "tss_remote": "TSS Remote app",
         "axisdrive": "AxisDrive Bed Control app",

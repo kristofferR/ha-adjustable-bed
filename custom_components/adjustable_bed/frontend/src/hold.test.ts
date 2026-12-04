@@ -231,11 +231,14 @@ for (const scheme of ["single-address", "two-address", "standalone"] as const) {
         "button.peer_release": { entity_id: "button.peer_release", device_id: "peer", translation_key: "hjbed_release" },
         "button.release": { entity_id: "button.release", device_id: "child", translation_key: "hjbed_release" },
       },
-      states: { [entityId]: { attributes: {
-        ...(side ? { bed_side: side } : {}),
-        held_control: "hjbed_memory_position1", hold_start_delay_ms: 0,
-        hold_release_delay_ms: 0, hold_release_button_key: "hjbed_release",
-      } } },
+      states: {
+        [entityId]: { attributes: {
+          ...(side ? { bed_side: side } : {}),
+          held_control: "hjbed_memory_position1", hold_start_delay_ms: 0,
+          hold_release_delay_ms: 0, hold_release_button_key: "hjbed_release",
+        } },
+        "button.release": { state: "unknown", attributes: side ? { bed_side: side } : {} },
+      },
     } as unknown as HomeAssistant);
     const motor = heldButtonMotor(hass, entityId);
     expect(motor?.releaseButton).toBe("button.release");
