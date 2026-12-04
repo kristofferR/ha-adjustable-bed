@@ -945,6 +945,16 @@ def _argument_commands(controller: Any) -> list[Command]:
         "legs",
         True,
     )
+    if c._coordinator.bed_type == "dunlopillo_offline":
+        add(
+            "supports_simultaneous_movement",
+            "move_simultaneously",
+            "move_back_legs_down",
+            "back",
+            False,
+            "legs",
+            False,
+        )
     for control in (
         _value(c, "held_control_options", ()) if _flag(c, "supports_held_control") else ()
     ):
@@ -3264,6 +3274,7 @@ PROPERTY_ROUTES: tuple[str, ...] = (
     "comfort_enhancements",
     "coolbase",
     "customatic_clarity",
+    "dunlopillo_offline",
     "eshine",
     "furnimove",
     "glideaway_motion",

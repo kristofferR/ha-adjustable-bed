@@ -77,6 +77,7 @@ from .const import (
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_DREAMOTION_SMART,
     BED_TYPE_DUNLOPILLO,
+    BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_DYNASTY_BASE_A,
     BED_TYPE_EASY_REST,
@@ -4309,6 +4310,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=_kingkoil_settings,
     ),
     BED_TYPE_DUNLOPILLO: _asking(BED_TYPE_DUNLOPILLO, questions=(Question(CONF_PROTOCOL_VARIANT, _dunlopillo_choices, "b2"),), derive=_dunlopillo_settings),
+    BED_TYPE_DUNLOPILLO_OFFLINE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+            CONF_MOTOR_PULSE_DELAY_MS: 100,
+        },
+    ),
     BED_TYPE_DYNASTY_BASE_A: _asking(
         BED_TYPE_DYNASTY_BASE_A,
         questions=(Question(CONF_PROTOCOL_VARIANT, _dynasty_base_a_choices),),
