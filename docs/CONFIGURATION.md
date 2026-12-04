@@ -695,6 +695,7 @@ beds, Reconfigure that bed, then combine them again.
 | KomfyD / ComfyDS | See the [setup steps](beds/kaidi.md#komfyd-and-comfyds). |
 | L2 Motion | See the [setup steps](beds/motomotion.md#l2-motion). |
 | ErgoBed Control | Choose the app and enter the exact Bluetooth name. The name selects the motor layout and optional controls. See [ErgoBed Control setup](beds/motomotion.md#ergobed-control). |
+| Adjustable Lift Bed | Choose the app, enter the Bluetooth address you confirmed in the app and copy the exact Bluetooth name from its device picker. Use an adapter or proxy that supplies the raw advertisement for the live receiver check. See [Adjustable Lift Bed setup](beds/motomotion.md#adjustable-lift-bed). |
 | MoodBase | Choose the MoodBase app and enter its exact Bluetooth name. That name controls which motors, presets and optional features appear. Each Bluetooth receiver keeps its own name when combined. See [MoodBase setup](beds/motomotion.md#moodbase). |
 | VivaSleep | Choose VivaSleep and enter the exact original Bluetooth name. It selects all motor and optional controls. Each receiver keeps its own name when combined. See [VivaSleep setup](beds/motomotion.md#vivasleep). |
 | Leggett & Platt | Answer the [L&P question](beds/leggett-platt.md#home-assistant-setup) with your app: [Prodigy CE, Prodigy 2, Prodigy 2L or U Series](beds/okin-nframe.md#leggett-okin-family) sets the layout; LP Control and the L&P Adjustable Base app also name the receiver or remote. [L&P legacy](beds/richmat.md#lp-legacy-app): model, connection mode and characteristic IDs. |
