@@ -5,6 +5,7 @@ from enum import IntFlag
 from typing import Final, overload
 
 from .profiles import langjue as langjue_profile
+from .profiles import sealy_smart_life as sealy_smart_life_profile
 from .profiles import secret_motionbed as secret_motionbed_profile
 from .profiles import zinus as zinus_profile
 
@@ -486,6 +487,7 @@ BED_TYPE_CHEERSSLEEP: Final = "cheerssleep"
 BED_TYPE_SMART_SLEEP: Final = "smart_sleep"
 BED_TYPE_AXIS: Final = "axis"
 BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
+BED_TYPE_SEALY_SMART_LIFE: Final = "sealy_smart_life"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
@@ -810,6 +812,7 @@ STRICT_IFLEX_RECEIVER_TYPES: Final = frozenset(
     {BED_TYPE_M_FIRM_900, BED_TYPE_RIZE_CLARITY_II, BED_TYPE_JEROME_C3, BED_TYPE_POWER_BOB_ULTRA}
 )
 BED_TYPE_RIZE_HOME: Final = "rize_home"
+BED_TYPE_FLEX_REMOTE: Final = "flex_remote"
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
 BED_TYPE_OKIMATTMOTION: Final = "okimattmotion"
 BED_TYPE_COMFORT_ENHANCEMENT3: Final = "comfort_enhancement3"
@@ -1053,6 +1056,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SMART_SLEEP,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_OKIN_REMOTE_BTS,
+    BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_VISPRING,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_AXIS,
@@ -1216,6 +1220,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_EASY_REST,
     BED_TYPE_EMONS,
     BED_TYPE_ULTRAMATIC_SMART_BED,
+    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -3469,6 +3474,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, (4, 90)),
     BED_TYPE_OKIN_REMOTE_BTS: (1, 90),
     BED_TYPE_RIZE_HOME: (3, 200),  # Rize Home fixed 200 ms refresh; bounded HA tap.
+    BED_TYPE_FLEX_REMOTE: (2, 90),  # Flex Remote refresh period.
     BED_TYPE_OKIN_MOTIONBED: (5, 200),  # Fixed 200 ms app refresh, ~1 s HA tap.
     BED_TYPE_COMFORT_ENHANCEMENT3: (10, 100),
     BED_TYPE_AMADA: (10, 100),
@@ -3476,6 +3482,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_SHUDA: (5, 200),
     BED_TYPE_SECRET_MOTIONBED: (2, secret_motionbed_profile.REFRESH_MS),
     BED_TYPE_ZINUS: (1, zinus_profile.REFRESH_MS),
+    BED_TYPE_SEALY_SMART_LIFE: (2, sealy_smart_life_profile.REFRESH_MS),
     BED_TYPE_VISPRING: (2, 90),
     BED_TYPE_LANGJUE: (2, langjue_profile.MOTOR_REFRESH_MS),  # HA tap at the app's refresh rate.
     BED_TYPE_GHOSTBED: (5, 200),

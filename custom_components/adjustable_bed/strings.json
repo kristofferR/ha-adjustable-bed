@@ -1137,6 +1137,7 @@
       "aeroflex_receiver": "Home Assistant could not verify the selected Aeroflex receiver.",
       "dewert_smart_remote_receiver_mismatch": "The selected receiver does not offer the expected DEWERT write and notification channels.",
       "secret_motionbed_gatt": "The selected receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed.",
+      "sealy_smart_life_gatt": "Could not verify the Sealy Smart Life China Bluetooth receiver. Check the exact receiver name, close the bed app, and try again.",
       "already_configured": "This Bluetooth address already belongs to an Adjustable Bed entry. Check both active and ignored Adjustable Bed entries under Settings > Devices & services, then reload or reconfigure that entry instead of adding it again.",
       "configured_retrying_suffix": "(already added, still starting)",
       "configured_retrying": "**{name}** is already configured at `{address}`, but Home Assistant is still retrying its previous setup.\n\nOpen the existing bed under **Settings > Devices & services** and reload it, or open **Reconfigure** from its three-dot menu, instead of adding it again. If it keeps failing, run **Adjustable Bed: Create support bundle** for that bed from **Developer tools > Actions**.",
@@ -1320,6 +1321,7 @@
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
+      "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
       "choice_not_listed": "Pick a row from the list. Type part of a name to search, then choose the matching row.",
       "invalid_idle_seconds": "Enter a number of seconds from 1 to 300.",
@@ -2313,6 +2315,7 @@
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
+      "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
       "sleep_assistant_invalid_settings": "Check the selected model settings and device identity.",
       "choice_not_listed": "Pick a row from the list. Type part of a name to search, then choose the matching row.",
       "invalid_idle_seconds": "Enter a number of seconds from 1 to 300.",
@@ -2974,6 +2977,9 @@
       "sleeptime_release": {
         "name": "Release held control"
       },
+      "flex_light": {"name": "Toggle light"},
+      "flex_lock": {"name": "Toggle lock"},
+      "flex_outlet": {"name": "Toggle power outlet"},
       "remote_action": {
         "name": "Remote action"
       },
@@ -6154,6 +6160,7 @@
       "sleep_assist_pro_massage_countdown": {
         "name": "Massage countdown"
       },
+      "sealy_smart_life_massage_timer": {"name": "Massage timer"},
       "sleep_assist_pro_massage_timer": {
         "name": "Massage timer"
       },
@@ -14940,6 +14947,8 @@
     "okin_gateway_receiver": {"message": "Home Assistant could not verify the receiver's address and Bluetooth control channels."},
     "okin_gateway_hold_control": {"message": "Choose a movement or memory control available on this layout."},
     "okin_gateway_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "flex_remote_key_channel": {"message": "Flex Remote needs a writable key channel and a notification channel on this receiver."},
+    "flex_remote_control": {"message": "Choose one of the Flex Remote movement controls."},
     "okin_gateway_release_pending": {"message": "Stop the bed before sending another command."},
     "okin_gateway_save_locked": {"message": "The receiver reported the app's lock indicator. Clear it in the app before saving."},
     "power_bob_ultra_native_backend": {
@@ -15846,6 +15855,10 @@
     "secret_motionbed_selection": {"message": "Confirm this receiver’s Bluetooth address in the Secret Motion Bed app."},
     "dewert_smart_remote_receiver_mismatch": {"message": "This receiver does not offer the expected DEWERT write and notification channels."},
     "secret_motionbed_gatt": {"message": "This receiver does not offer the Bluetooth write and notification channels used by Secret Motion Bed."},
+    "sealy_smart_life_receiver": {"message": "This Bluetooth address and name do not match the selected Sealy Smart Life China receiver."},
+    "sealy_smart_life_gatt": {"message": "This receiver does not offer the Bluetooth write and notification channels used by Sealy Smart Life China."},
+    "sealy_smart_life_mtu": {"message": "The Bluetooth connection cannot carry a complete Sealy Smart Life China command. Try a different Bluetooth adapter or proxy."},
+    "sealy_smart_life_hold": {"message": "Choose a back or leg direction and hold it for up to 30 seconds."},
     "secret_motionbed_init": {"message": "The receiver did not complete the Secret Motion Bed Bluetooth startup."},
     "secret_motionbed_hold": {"message": "Choose a back or leg direction and hold it for up to 30 seconds."},
     "dr_oz_selection": {"message": "Choose the Dr Oz Base app and its exact model, and confirm this Bluetooth address in the app."},
