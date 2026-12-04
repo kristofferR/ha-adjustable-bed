@@ -45,6 +45,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_BANVILLE,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
     # Legacy/brand-specific bed types
@@ -209,6 +210,7 @@ from .const import (
     BED_TYPE_RICHMAT_HARMONY,
     BED_TYPE_RICHMAT_IDEALBED,
     BED_TYPE_RICHMAT_REVIVE,
+    BED_TYPE_RICHMAT_THOMAS,
     BED_TYPE_RIZE,
     BED_TYPE_RIZE_AVIADA,
     BED_TYPE_RIZE_CLARITY_II,
@@ -776,6 +778,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
         )
     },
     "richmat_sleep_receiver": "W.Silver / AMERICANSTAR / Bailey / TX sleep receiver",
+    BED_TYPE_RICHMAT_THOMAS: "Thomas Cole Sleep app",
     "gmmotor": "GM Control app",
     "gmmotor_sleep_mm": "GM Control sleep module (name starts with RM-)",
     "gmmotor_sleep_sxb": "GM Control sleep module (name starts with HJ-)",
@@ -819,6 +822,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
 
     BED_TYPE_STARCODE_M5X5: "AdjustableM5X5 app",
     BED_TYPE_STARCODE_M1X12: "Adjustable Comfort M1X12 app",
+    BED_TYPE_BANVILLE: "BANVILLE SMART CONTROL app",
     BED_TYPE_CALMA: "Calma / 까르마 app",
     BED_TYPE_DANDY_HOME: "DANDY HOME app",
     BED_TYPE_EASY_REST: "Easy Rest app (ER-800)",
@@ -1100,7 +1104,8 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     **{("majestichome", profile): f"Majestic Home ({label})" for profile, label in MAJESTICHOME_PROFILES.items()},
     **{("richmat_sleep_receiver", app): f"{label} separate sleep receiver"
        for app, label in (("wsilver2", "W.Silver Products"), ("americanstar", "AMERICANSTAR"),
-                          ("bailey2", "Bailey's Bed Control"), ("tx", "TX"))},
+                          ("bailey2", "Bailey's Bed Control"), ("tx", "TX"),
+                          ("thomas", "Thomas Cole Sleep"))},
     **{(BED_TYPE_MLILY0, profile): f"MLILY 3.1.1 ({label})" for profile, label in MLILY0_PROFILES.items()},
     **{(BED_TYPE_MLILY_CLASSIC, code): f"MLILY 1.0.3 ({code})" for code in MLILY_CLASSIC_FACEPLATES},
     **{(BED_TYPE_MLILY_REMOTE, profile): f"MLILY Remote ({label})" for profile, label in MLILY_REMOTE_PROFILES.items()},
@@ -1244,10 +1249,12 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ADJUSTABLE_BED_A136,
+        BED_TYPE_BANVILLE,
         BED_TYPE_FLEXX_LINK,
         BED_TYPE_HASTENS,
         BED_TYPE_ZINUS,
         BED_TYPE_DAUPHIN,
+        BED_TYPE_RICHMAT_THOMAS,
         BED_TYPE_DEWERT_SMART_REMOTE,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
