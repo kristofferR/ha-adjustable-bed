@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 import gzip
 import json
 from types import SimpleNamespace
@@ -468,8 +469,18 @@ async def test_massage_timer_actions_are_one_select(model):
     await assert_timer_select_sends_the_timer_actions(lambda: make(model))
 
 
-async def test_startup_queries_survive_a_stale_stop():
-    ctrl, c = make("caspermax")
+@pytest.mark.parametrize(("model", "clock"), [("caspermax", False), ("nisconup355b", True)])
+async def test_startup_queries_survive_a_stale_stop(model, clock, monkeypatch):
+    from custom_components.adjustable_bed.beds.casper_base import controller as casper
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    now = datetime(2026, 12, 4, 3, 30, 15)
+    monkeypatch.setattr(casper.dt_util, "now", lambda: now)
+    ctrl, c = make(model)
     c.cancel_command.set()
     await ctrl.start_notify()
-    assert len(frames(c)) == 4
+    sent = frames(c)
+    # The four startup queries, then the clock sync on models with alarms.
+    assert len(sent) == 4 + clock
+    if clock:
+        assert sent[-1] == codec.calendar(now, build=codec.record_20_len).hex()
