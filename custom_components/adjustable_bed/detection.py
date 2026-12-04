@@ -171,6 +171,7 @@ from .const import (
     BED_TYPE_MPE_V2,
     BED_TYPE_MYSIDE,
     BED_TYPE_N32_MOTION_BED,
+    BED_TYPE_NEOMOTION,
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
@@ -250,6 +251,7 @@ from .const import (
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
+    BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
@@ -893,6 +895,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "ergoguest": "ErgoGuest app",
     "ergosportive": "ErgoSportive app (selected remote subset)",
     "softide": "Softide app",
+    BED_TYPE_SOFTIDE_335: "Softide (舒福德) 3.3.5 app",
     BED_TYPE_TALY: "Taly Sleep (Taly, Trimix and Sealy Trial)",
     BED_TYPE_GHOSTBED: "GhostBed app",
     "kingkoil": "King Koil Bed app",
@@ -1012,6 +1015,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_LINAK: "Linak (Bed Control, Bed Connect and Performance Series apps)",
     BED_TYPE_AMBIENT: "M3 Ambient app",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave app",
+    BED_TYPE_NEOMOTION: "NeomotionF app",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep (Drift A80)",
     BED_TYPE_DREAMOTION_SMART: "Dreamotion Smart (DreamMotion Pro app)",
     BED_TYPE_VINDO: "Vindö (Carpe Diem Beds)",
@@ -1259,6 +1263,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 # Bed types whose one row asks for the product, although each product is an app entry.
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_SOFTIDE_335,
         BED_TYPE_ADJUSTABLE_BED_A136,
         BED_TYPE_BANVILLE,
         BED_TYPE_FLEXX_LINK,
@@ -1272,6 +1277,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_EMONS,
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
+        BED_TYPE_NEOMOTION,
         BED_TYPE_DUNLOPILLO, BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "softide", "ergosportive", BED_TYPE_ALYA, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_FLEXISPOT, "kingkoil", "konfurt", BED_TYPE_ENSO2, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, "flexx_motion", "awmotion", "dreamsense", "muuegm", "saatva", "majestichome", BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_SYMPHONY_SLEEP, BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_GALAXY, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI, "luuna", BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_CASPER_BASE, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "sleep_evolution", "wsilver_legacy", "personal_comfort", "instant_comfort"}
 ).union({"sven", "roewa", "intellibed", BED_TYPE_PURELY_SLEEP, "motionflex", BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_HARLEQUIN, "sealy_posturematic", "askona", "mattresspoint"})
 # Routes named after their protocol, not an app or brand. They stay off the
@@ -4168,7 +4174,9 @@ def _detect_bed_type_detailed(
         # A shared service offers the app as an explicit choice only.
         return DetectionResult(
             bed_type=BED_TYPE_COMFORT_MOTION, confidence=1.0, signals=signals,
-            ambiguous_types=[BED_TYPE_DUROFLEX_WAVE] if first.service(BED_TYPE_DUROFLEX_WAVE) else None,
+            ambiguous_types=[
+                app for app in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION) if first.service(app)
+            ] or None,
         )
 
     # Check for Jiecang - name-based detection (Glide beds, Dream Motion app)
