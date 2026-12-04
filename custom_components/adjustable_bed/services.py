@@ -1050,6 +1050,8 @@ async def handle_save_preset(call: ServiceCall) -> None:
         if not controller.supports_memory_programming:
             raise invalid("memory_programming_not_supported", device_name=target.name)
         _require_preset_slot(target, controller, preset)
+        if not controller.is_memory_slot_programmable(preset):
+            raise invalid("feature_not_supported", device_name=target.name, feature=f"Memory {preset}")
         if controller.memory_programming_requires_confirmation is True and not confirmed:
             raise invalid("button_confirmation_required")
 

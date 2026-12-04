@@ -2624,16 +2624,22 @@ def _detect_bed_type_with_app_candidates(
     # The five classic apps' scan names are package-local layout codes, wider
     # than any manifest matcher, so they only add an app candidate.
     name = service_info.name
-    if name and richmat_classic_matching_apps(
+    classic_apps = richmat_classic_matching_apps(
         name, tuple(uuid.lower() for uuid in service_info.service_uuids or ())
-    ) and name.upper()[:4] not in ("TEST", "RMCS"):
-        from .profiles import maxprime
+    )
+    if name and classic_apps and name.upper()[:4] not in ("TEST", "RMCS"):
+        from .profiles import maxprime, svenson
 
         if (
             result.bed_type is None
             and not any(signal.startswith("excluded:") for signal in result.signals)
-            and maxprime.scan_matches(name)
-            and any(uuid.lower() in maxprime.RECEIVER_SERVICES for uuid in service_info.service_uuids)
+            and (
+                (first.name(BED_TYPE_RICHMAT_CLASSIC_APPS) and svenson.APP in classic_apps)
+                or (
+                    maxprime.scan_matches(name)
+                    and any(uuid.lower() in maxprime.RECEIVER_SERVICES for uuid in service_info.service_uuids)
+                )
+            )
         ):
             result = DetectionResult(
                 BED_TYPE_RICHMAT_CLASSIC_APPS, 0.3, result.signals,

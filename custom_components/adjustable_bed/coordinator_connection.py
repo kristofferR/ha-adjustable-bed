@@ -152,6 +152,7 @@ from .errors import (
 )
 from .import_executor import async_import_modules
 from .position_estimate import notify_connection_lost as notify_position_estimate_connection_lost
+from .profiles import svenson
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
@@ -862,8 +863,12 @@ class CoordinatorConnectionMixin:
                 source=self._preferred_adapter if self._preferred_adapter != ADAPTER_AUTO else None,
             )
         source = client_source(client)
+        is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
+        if is_svenson and client.address.casefold() != self.address.casefold():
+            raise BedNotConnectedError("svenson_receiver")
         check_cache_features = (
-            axisdrive
+            is_svenson
+            or axisdrive
             or self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
@@ -1530,9 +1535,10 @@ class CoordinatorConnectionMixin:
                     # Atlas, Comfort Bed and Harlequin validate roles on the live table.
                     receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
                     dr_oz = self._is_dr_oz_profile()
+                    is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
                     axisdrive = is_axisdrive(self.entry.data)
                     app_checks_gatt = (
-                        dr_oz or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                        dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (
                         "topcare",

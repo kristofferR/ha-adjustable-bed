@@ -72,6 +72,7 @@ APPS = [
     "zerogravity",
     "baseremote",
     "maxprime",
+    "svenson",
     "homezone",
     "innova2",
     "dreamlab2",
