@@ -18424,10 +18424,11 @@ verified on hardware.
 #### Setup
 
 Choose **Aeroflex 1.1.0 app** and confirm the address of the Bluetooth receiver you
-selected in the app. The case-sensitive substring `6BR` makes Aeroflex an app
-candidate. Home Assistant checks the selected address and the exact Bluetooth
-write role during setup without moving the bed. If the receiver is missing from
-discovery, choose the app and enter its address manually.
+selected in the app. A name containing the case-sensitive substring `6BR` and
+advertising Nordic UART offers Aeroflex as a setup choice. Home Assistant
+checks the selected address and the exact Bluetooth write role during setup
+without moving the bed. If the receiver is missing from discovery, choose the
+app and enter its address manually.
 
 Choose **Single** for one receiver. For **Double**, add each address separately
 and select **Double, left receiver** or **Double, right receiver** to match the

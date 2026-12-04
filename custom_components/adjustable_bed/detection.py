@@ -414,6 +414,7 @@ from .discovery_hints import (
 from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, TOPCARE_NAME_HINT
+from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -2120,8 +2121,12 @@ def _detect_with_first_pass(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "motionflex"]))
             result.signals.append("name:motionflex_app_candidate")
     if not any(signal.startswith("excluded:") for signal in result.signals):
-        for app in (BED_TYPE_AEROFLEX, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC):
-            if not first.name(app):
+        for app, matches in (
+            (BED_TYPE_AEROFLEX, first.service(BED_TYPE_AEROFLEX) and AEROFLEX_SCAN_NAME in (platform_name or "")),
+            (BED_TYPE_MLILY0, first.name(BED_TYPE_MLILY0)),
+            (BED_TYPE_MLILY_CLASSIC, first.name(BED_TYPE_MLILY_CLASSIC)),
+        ):
+            if not matches:
                 continue
             signal = f"name:{app}_app_candidate"
             if result.bed_type is None:

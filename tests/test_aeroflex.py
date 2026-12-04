@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 from bleak.backends.device import BLEDevice
-from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
+from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.exceptions import ServiceValidationError
@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.beds.richmat.aeroflex_app import (
 )
 from custom_components.adjustable_bed.codec.richmat import encode
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.discovery_hints import manifest_matchers
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.pairing import get_child
 from custom_components.adjustable_bed.pairing_candidates import (
@@ -53,8 +54,10 @@ def test_frozen_vectors(motor, direction, button, hex_frame):
 @pytest.mark.parametrize(
     ("name", "uuids", "candidate"),
     [
-        ("Base 6BR-1", [], True),
+        ("Base 6BR-1", [SERVICE], True),
         ("6BRM-1", [SERVICE], True),
+        ("6BR-device", [], False),
+        ("Base 6BR-1", ["0000fee9-0000-1000-8000-00805f9b34fb"], False),
         ("Base 6br-1", [SERVICE], False),
         ("Other", [SERVICE], False),
     ],
@@ -68,6 +71,25 @@ def test_discovery_suggests_app_without_identifying_receiver(
     assert (BED_TYPE in {result.bed_type, *(result.ambiguous_types or ())}) is candidate
     if result.bed_type == BED_TYPE:
         assert result.confidence < 0.5
+
+
+def test_no_broad_aeroflex_name_matcher():
+    assert all(matcher.get("local_name") != "6BR*" for matcher in manifest_matchers())
+
+
+async def test_shared_6brm_receiver_asks_which_app(
+    hass, enable_custom_integrations, mock_bluetooth_service_info,
+):
+    info = mock_bluetooth_service_info
+    info.name, info.service_uuids = "6BRM-1", [SERVICE]
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info,
+    )
+
+    assert result["step_id"] == "bluetooth_disambiguate"
+    choices = options_of(form_fields(result["data_schema"])["bed_type_choice"])
+    assert {const.BED_TYPE_RICHMAT, BED_TYPE} <= set(choices)
+    hass.config_entries.flow.async_abort(result["flow_id"])
 
 
 def _receiver(address=ADDRESS, *, name=NAME, service_uuid=SERVICE, properties=("write-without-response",)):

@@ -207,7 +207,10 @@
       "local_name": "400i*"
     },
     {
-      "local_name": "6BR*"
+      "local_name": "6BRM*"
+    },
+    {
+      "local_name": "6BR[mM]*"
     },
     {
       "local_name": "6Br[mM]*"

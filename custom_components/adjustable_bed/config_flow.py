@@ -1778,6 +1778,7 @@ def _shared_receiver_choice(result: DetectionResult) -> bool:
         result.bed_type == BED_TYPE_SUTA and BED_TYPE_TRUEMOTION in alternatives
         or result.bed_type == BED_TYPE_LINAK and BED_TYPE_VINDO in alternatives
         or result.bed_type == BED_TYPE_OCTO and BED_TYPE_COSYWORLD in alternatives
+        or result.bed_type == BED_TYPE_RICHMAT and BED_TYPE_AEROFLEX in alternatives
     )
 
 

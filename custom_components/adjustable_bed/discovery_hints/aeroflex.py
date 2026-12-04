@@ -1,7 +1,6 @@
-"""Aeroflex's case-sensitive scan substring suggests an app choice."""
+"""Aeroflex candidates use the existing Nordic UART discovery trigger."""
 
-from ..const import BED_TYPE_AEROFLEX
-from ..profiles.aeroflex import SCAN_NAME
-from ._hints import names
+from ..const import BED_TYPE_AEROFLEX, RICHMAT_NORDIC_SERVICE_UUID
+from ._hints import services
 
-HINTS = (names(SCAN_NAME, bed_types=(BED_TYPE_AEROFLEX,), anywhere=True),)
+HINTS = services(RICHMAT_NORDIC_SERVICE_UUID, bed_types={BED_TYPE_AEROFLEX}, connectable=True)
