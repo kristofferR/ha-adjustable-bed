@@ -472,7 +472,11 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         # the last frame moments later (two routines both switching the light
         # off) is dropped rather than cancelling a bedtime recall.
         loop = asyncio.get_running_loop()
-        if self._last_light_packet == packet and loop.time() - self._light_frame_at < LIGHT_REPEAT_WINDOW_S:
+        if (
+            self._last_light_packet == packet
+            and loop.time() - self._light_frame_at < LIGHT_REPEAT_WINDOW_S
+            and "state" not in self._pending_light  # a held change still needs replacing
+        ):
             return
         await self._send_light(packet, UNDER_BED_LIGHTS_ON(False))
 

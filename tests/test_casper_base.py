@@ -979,3 +979,14 @@ async def test_a_repeated_held_off_is_still_marked_not_sent():
     finally:
         _CURRENT_COMMAND_CONTEXT.reset(token)
     assert context.frames_skipped == 2
+
+
+async def test_an_off_replaces_a_held_colour_even_right_after_an_off():
+    ctrl, c, tasks = _held_light_controller()
+    await ctrl.start_notify()
+    ctrl._consume(Event("light_available", {}))
+    await ctrl.lights_off()  # delivered
+    await ctrl.async_perform_casper_base_action("LoungePosition")
+    await ctrl.set_light_color((255, 0, 0))  # held
+    await ctrl.lights_off()  # must replace the held colour, not be dropped
+    assert ctrl._pending_light["state"][0] == bytes.fromhex("6e010075e4")
