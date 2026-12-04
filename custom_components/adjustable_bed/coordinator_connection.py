@@ -64,6 +64,7 @@ from .const import (
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEYOSA,
+    BED_TYPE_CASPER_BASE,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_A118,
     BED_TYPE_DANDY_HOME,
@@ -628,6 +629,13 @@ class CoordinatorConnectionMixin:
             BED_TYPE_GMMOTOR_SLEEP_MM,
             BED_TYPE_GMMOTOR_SLEEP_SXB,
         ):
+            return True
+
+        # A Casper Base holds an idle link for hours, so a drop is the adapter or
+        # proxy going away (for example while Home Assistant restarts), not the
+        # receiver refusing an idle link. Recover it, or the bed stays offline,
+        # with its light page closed, until the next command.
+        if self._bed_type == BED_TYPE_CASPER_BASE:
             return True
 
         # LP Comfort Connect's bond makes an unexpected drop recoverable, so a
