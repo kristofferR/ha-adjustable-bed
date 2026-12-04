@@ -414,6 +414,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Easy Rest app (ER-800) | `easy_rest` | 2 | 100 ms |
 | Ergo Wellness app | `ergo_wellness` | 5 | 200 ms |
 | eShine app (E2000 to E5000) | `eshine_okin` | 10 | 300 ms |
+| Flex Remote (DewertOkin) app | `flex_remote` | 2 | 90 ms |
 | Flexispot app | `flexispot` | 5 | 200 ms |
 | Froli remote 1.0 (DewertOkin) | `froli_remote` | 1 | 90 ms |
 | FSM Relax app | `fsm_relax` | 10 | 60 ms |

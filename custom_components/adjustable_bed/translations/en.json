@@ -2964,6 +2964,9 @@
       "sleeptime_release": {
         "name": "Release held control"
       },
+      "flex_light": {"name": "Toggle light"},
+      "flex_lock": {"name": "Toggle lock"},
+      "flex_outlet": {"name": "Toggle power outlet"},
       "remote_action": {
         "name": "Remote action"
       },
@@ -14914,6 +14917,8 @@
     "okin_gateway_receiver": {"message": "Home Assistant could not verify the receiver's address and Bluetooth control channels."},
     "okin_gateway_hold_control": {"message": "Choose a movement or memory control available on this layout."},
     "okin_gateway_hold_duration": {"message": "Choose a hold duration from 1 to {limit} milliseconds."},
+    "flex_remote_key_channel": {"message": "Flex Remote needs a writable key channel and a notification channel on this receiver."},
+    "flex_remote_control": {"message": "Choose one of the Flex Remote movement controls."},
     "okin_gateway_release_pending": {"message": "Stop the bed before sending another command."},
     "okin_gateway_save_locked": {"message": "The receiver reported the app's lock indicator. Clear it in the app before saving."},
     "power_bob_ultra_native_backend": {

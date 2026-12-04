@@ -79,6 +79,7 @@ from .const import (
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_EASY_REST,
     BED_TYPE_ERGOMOTION,
+    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HUGEL,
@@ -2419,6 +2420,22 @@ async def handle_hold_control(call: ServiceCall) -> None:
         SERVICE_HOLD_CONTROL,
     )
     lease = _hold_lease(call, control, duration_ms)
+    if (
+        len(targets) == 1 and isinstance(targets[0][0], AdjustableBedCoordinator)
+        and targets[0][0].bed_type == BED_TYPE_FLEX_REMOTE
+    ):
+        from .profiles.flex_remote import CONCURRENT_CONTROLS
+
+        if control in CONCURRENT_CONTROLS:
+            motor, _, direction = control.partition("_")
+            if lease is None:
+                await _async_timed_move(targets, motor, direction, duration_ms)
+            else:
+                await _async_with_hold_lease(
+                    targets, lease, lambda target: _timed_move_resource(target, motor),
+                    lambda: _async_timed_move(targets, motor, direction, MAX_HOLD_LEASE_MS, lease=lease),
+                )
+            return
     if lease is not None:
         _require_hold_topology(targets)
         if route == "svane" or control == "floor_hold":
