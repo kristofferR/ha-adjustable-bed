@@ -45,6 +45,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_BANVILLE,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
     # Legacy/brand-specific bed types
@@ -817,6 +818,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
 
     BED_TYPE_STARCODE_M5X5: "AdjustableM5X5 app",
     BED_TYPE_STARCODE_M1X12: "Adjustable Comfort M1X12 app",
+    BED_TYPE_BANVILLE: "BANVILLE SMART CONTROL app",
     BED_TYPE_CALMA: "Calma / 까르마 app",
     BED_TYPE_DANDY_HOME: "DANDY HOME app",
     BED_TYPE_EASY_REST: "Easy Rest app (ER-800)",
@@ -1242,6 +1244,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ADJUSTABLE_BED_A136,
+        BED_TYPE_BANVILLE,
         BED_TYPE_FLEXX_LINK,
         BED_TYPE_HASTENS,
         BED_TYPE_DAUPHIN,

@@ -24,6 +24,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_BANVILLE,
     BED_TYPE_BEDJET_POWERLAYER,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
@@ -532,6 +533,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_ALYA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_ESHINE_OKIN: _NO_ANGLES,
     BED_TYPE_FSM_RELAX: _NO_ANGLES,
+    BED_TYPE_BANVILLE: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_command_target=True, single_address_native_both=False, connection_timeout=5,
+    ),
     BED_TYPE_CALMA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     BED_TYPE_DANDY_HOME: replace(
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,

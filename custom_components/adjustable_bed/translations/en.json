@@ -4585,6 +4585,9 @@
       "somos_foot_massage": {
         "name": "Foot massage"
       },
+      "banville_refresh": {
+        "name": "Refresh bed status"
+      },
       "somos_massage_timer_cycle": {
         "name": "Cycle massage timer"
       },
@@ -7528,6 +7531,15 @@
       "amada_alarm_time": {
         "name": "Bed alarm time"
       },
+      "banville_massage_pattern": {"name": "Massage pattern"},
+      "banville_alarm_time": {
+        "name": "Wake alarm",
+        "state_attributes": {
+          "banville_alarm_enabled": {
+            "name": "Alarm enabled"
+          }
+        }
+      },
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -7926,6 +7938,7 @@
     },
     "binary_sensor": {
       "aminach_control_light_available": {"name": "Bed light available"},
+      "banville_massage_active": {"name": "Massage running"},
       "taly_child_lock": {
         "name": "Child lock"
       },
@@ -10916,6 +10929,10 @@
         "mattress_side": {
           "name": "Mattress side",
           "description": "Set the alarm of the vibrating mattress topper on this side instead of the bed's alarm."
+        },
+        "gentle_wake": {
+          "name": "Gentle wake",
+          "description": "Use the bed's gentle wake mode when the bed supports it."
         },
         "confirm_custom_position": {
           "name": "Confirm saved position",
@@ -16418,6 +16435,9 @@
     },
     "easy_rest_hold_duration": {
       "message": "Choose a hold duration from 1 to 60000 milliseconds."
+    },
+    "banville_receiver_mismatch": {
+      "message": "Select the Bluetooth receiver used by BANVILLE and match the start of its name. The receiver needs a write and an update channel."
     },
     "harlequin_receiver_mismatch": {
       "message": "The Bluetooth device does not match the selected Harlequin receiver. Check the device and receiver model."

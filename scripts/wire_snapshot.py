@@ -1838,6 +1838,20 @@ def _harlequin_scenario(sid: str, variant: str, name: str, payload: str) -> Scen
     )
 
 
+def _banville_scenario(sid: str, variant: str) -> Scenario:
+    return Scenario(
+        id=sid, bed_type="banville", protocol_variant=variant, layout_id="harlequin",
+        factory_kwargs={"device_name": "SmartBedD1" if variant.startswith("p2") else "SmartBed1"},
+        replies={
+            "write:00b0": "a50b0000580203f401",
+            "write:00c0": "a50c0000ff061705000101",
+            "write:2a0000048100": "2a0000048106020104030201",
+            "write:2a000002810103": "2a00000281ff0349580223b004",
+            "write:2a000003810101": "2a000003810001ff0506170101",
+        },
+    )
+
+
 def taly_scenarios() -> list[Scenario]:
     """Each distinct Taly control catalog over the same stored GATT table."""
     layouts = (
@@ -1994,6 +2008,8 @@ def default_scenario(bed_type: str) -> Scenario:
         )
     if bed_type in {"calma", "easy_rest"}:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed")
+    if bed_type == "banville":
+        return _banville_scenario(bed_type, "p1_2")
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
     if (a8rm_app := VERIFIED_APPS.get(bed_type)) is not None:
@@ -3671,6 +3687,8 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.extend(_banville_scenario(f"banville:{variant}", variant)
+                     for variant in ("p1_3", "p2_4", "p2_5"))
     scenarios.extend(taly_scenarios()[1:])
     scenarios.extend(
         Scenario(
@@ -4564,7 +4582,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
             return
-        if controller._coordinator.bed_type in {"beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
+        if controller._coordinator.bed_type in {"banville", "beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "dreamotion_smart", "progressive_sleep"}:
             await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit", "beyond_sleep", "vibra_sonic"}:
