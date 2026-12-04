@@ -29,12 +29,15 @@ from .adapter import (
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
 from .codec.keeson import parse_json_indication
+from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
     ADAPTER_AUTO,
+    BED_TYPE_DIAGNOSTIC,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_SMART_ZONE_BED,
     CONF_BED_TYPE,
     CONF_PREFERRED_ADAPTER,
     CONF_PROTOCOL_VARIANT,
@@ -59,7 +62,7 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .profiles import ergo_wellness
+from .profiles import ergo_wellness, smart_zone_bed
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -239,6 +242,7 @@ class BLEDiagnosticRunner:
         self._notification_lock = asyncio.Lock()
         self._diagnostic_notifications_started: bool = False
         self._notification_payloads: dict[str, deque[bytes]] = {}
+        self._pump_id_capture: tuple[BleakClient | None, PumpIdRedactor | None] | None = None
         self._connection_attempt_details: list[dict[str, Any]] = []
         self._advertisement_snapshots: list[tuple[Any, bool]] = []
         self._selected_source: str | None = None
@@ -762,8 +766,13 @@ class BLEDiagnosticRunner:
             return True
 
         try:
-            value = await self._read_gatt_char(target)
+            raw_value = await self._read_gatt_char(target)
             uuid = char_info.uuid.lower()
+            value = (
+                self._redact_pump_id(uuid, raw_value)
+                if uuid in smart_zone_bed.NOTIFIERS
+                else raw_value
+            )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
             if uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (
                 uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
@@ -1016,7 +1025,7 @@ class BLEDiagnosticRunner:
 
     def _notification_handler_sync(self, uuid: str, sender: object, data: bytearray) -> None:
         """Synchronous notification handler that schedules async processing."""
-        task = self.hass.async_create_task(self._handle_notification(uuid, data))
+        task = self.hass.async_create_task(self._handle_notification(uuid, bytes(data)))
         self._background_tasks.add(task)
         task.add_done_callback(self._background_tasks.discard)
 
@@ -1096,20 +1105,22 @@ class BLEDiagnosticRunner:
         """Handle an incoming notification."""
         timestamp = datetime.now(UTC).isoformat()
         payload = bytes(data)
+        uuid = characteristic_uuid.lower()
         sensitive = (
-            characteristic_uuid.lower() in SLEEPTRACKER_SECRET_CHARACTERISTICS
+            uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None
             # The JSON channel can carry private identifiers and provisioning fragments.
             or (
-                characteristic_uuid.lower() == KEESON_JSON_NOTIFY_CHAR_UUID
+                uuid == KEESON_JSON_NOTIFY_CHAR_UUID
                 and self._private_keeson_indication(payload)
             )
         )
-        if sensitive:
-            payload = bytes(len(payload))
-
         async with self._notification_lock:
+            if uuid in smart_zone_bed.NOTIFIERS:
+                payload = self._redact_pump_id(uuid, payload)
+            if sensitive:
+                payload = bytes(len(payload))
             notification = CapturedNotification(
                 characteristic=characteristic_uuid,
                 timestamp=timestamp,
@@ -1125,6 +1136,51 @@ class BLEDiagnosticRunner:
             characteristic_uuid,
             REDACTED if sensitive else payload.hex(),
         )
+
+    def _redact_pump_id(self, uuid: str, payload: bytes | bytearray) -> bytes:
+        """Recognize private reply framing on either role before retaining bytes."""
+        if self._pump_id_capture is None or self._pump_id_capture[0] is not self._client:
+            self._pump_id_capture = (
+                self._client,
+                PumpIdRedactor(smart_zone_bed.NOTIFIERS) if self._protect_pump_ids() else None,
+            )
+        _, redactor = self._pump_id_capture
+        raw = bytes(payload)
+        return redactor.redact(uuid, raw) if redactor is not None else raw
+
+    def _protect_pump_ids(self) -> bool:
+        configured = self.coordinator.bed_type if self.coordinator is not None else None
+        device = self._selected_ble_device
+        if (
+            configured == BED_TYPE_SMART_ZONE_BED
+            or smart_zone_bed.is_receiver_name(device.name if device is not None else None)
+            or any(
+                smart_zone_bed.is_receiver_name(snapshot.name)
+                for snapshot, _ in self._advertisement_snapshots
+            )
+        ):
+            return True
+        if (
+            self._using_coordinator_connection
+            and configured in SUPPORTED_BED_TYPES
+            and configured != BED_TYPE_DIAGNOSTIC
+        ):
+            return False
+        for snapshot, _ in self._advertisement_snapshots:
+            result = detect_bed_type_detailed(snapshot)
+            if (
+                result.bed_type in SUPPORTED_BED_TYPES
+                and result.bed_type not in (BED_TYPE_SMART_ZONE_BED, BED_TYPE_DIAGNOSTIC)
+                and BED_TYPE_SMART_ZONE_BED not in (result.ambiguous_types or ())
+                and not result.requires_characteristic_check
+                and (
+                    result.confidence >= 0.9
+                    # A named receiver can have several app profiles sharing FFE0.
+                    or (result.confidence >= 0.6 and f"name:{result.bed_type}" in result.signals)
+                )
+            ):
+                return False
+        return True
 
     def _build_gatt_summary(self, services: list[ServiceInfo]) -> dict[str, Any]:
         """Build GATT summary from enumerated services."""

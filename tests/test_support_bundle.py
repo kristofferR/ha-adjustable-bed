@@ -32,6 +32,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_SLEEP_NUMBER,
+    BED_TYPE_SMART_ZONE_BED,
     CONF_BED_TYPE,
     CONF_BLE_BOND_ESTABLISHED,
     CONF_DISABLE_ANGLE_SENSING,
@@ -57,6 +58,7 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profile_id import PROFILE_RESOLVER_VERSION
+from custom_components.adjustable_bed.profiles import smart_zone_bed
 from custom_components.adjustable_bed.redaction import redact_sleep_number_sessions
 from custom_components.adjustable_bed.support_bundle import (
     _build_evidence_summary,
@@ -64,6 +66,7 @@ from custom_components.adjustable_bed.support_bundle import (
     _build_pairing_assessment,
     _build_scanner_status,
     generate_support_bundle,
+    save_support_bundle,
 )
 
 
@@ -237,6 +240,137 @@ def test_capture_failure_warning_does_not_ask_for_remote_activity(services, expe
 class TestBleDiagnosticsRunner:
     """Test enriched BLE diagnostics output."""
 
+    @pytest.mark.parametrize("target_mode", ["unnamed", "advertised", "configured", "other_bed"])
+    async def test_bundle_redacts_pump_id_fragments_and_preserves_pressure(
+        self, hass, caplog, enable_custom_integrations, target_mode,
+    ):
+        first, second = smart_zone_bed.NOTIFIERS
+        other = "0000fff1-0000-1000-8000-00805f9b34fb"
+        characteristics = [
+            MagicMock(uuid=uuid, handle=handle, properties=["notify"], descriptors=[])
+            for handle, uuid in enumerate((first, second, other), 33)
+        ]
+        for char in characteristics[:2]:
+            char.properties.append("read")
+        service = MagicMock(uuid=smart_zone_bed.SERVICE, handle=32, characteristics=characteristics)
+        client = _build_diagnostic_client(_FakeServices([service]))
+        client.mtu_size = 23
+        read_tail = b"synthetic-read-tail\n"
+        read_prefix = b"earlier-read-tail\n"
+        read_frame = read_prefix + b"RBD>ID>read-secret\n"
+        client.read_gatt_char.side_effect = lambda target: bytearray(
+            read_tail if target.uuid == first else read_frame
+        )
+        info = _build_unknown_service_info(source="proxy_1", connectable=True, rssi=-55)
+        if target_mode != "other_bed":
+            info.name = info.device.name = "6ZONE-test" if target_mode == "advertised" else None
+            info.service_uuids = [service.uuid]
+        callbacks = {}
+        pressure = b"RBD>SP>00003C1E20212223242526\n"
+        initial_tail = b"synthetic-id-tail\n"
+        mixed = initial_tail + b"RBD>ID>another-secret\n"
+        binary = b"\xff\x00\x01"
+        notifications = (
+            (first, mixed),
+            (second, pressure),
+            (first, b"RET>DEVICE_I"),
+            (second, b"D>private-"),
+            (other, b"other payload\n"),
+            (second, b"suffix\n"),
+            (second, pressure),
+            (first, binary),
+        )
+
+        async def subscribe(target, callback):
+            callbacks[target.uuid] = callback
+            if target.uuid == other:
+                for uuid, payload in notifications:
+                    data = bytearray(payload)
+                    callbacks[uuid](target, data)
+                    data.clear()
+
+        client.start_notify.side_effect = subscribe
+        coordinator = entry = None
+        if target_mode == "configured":
+            entry = MockConfigEntry(domain=DOMAIN, data={CONF_ADDRESS: info.address, CONF_BED_TYPE: BED_TYPE_SMART_ZONE_BED})
+            entry.add_to_hass(hass)
+            controller = MagicMock(control_characteristic_uuid=second, diagnostic_read_exclusions=(), protocol_diagnostics={})
+            controller._format_command_trace_payload.side_effect = lambda value: {"hex": value.hex()}
+            coordinator = MagicMock(
+                address=info.address, name="Test bed", entry=entry, client=client, controller=controller,
+                bed_type=BED_TYPE_SMART_ZONE_BED, is_connected=True, is_connecting=False,
+                connection_source="proxy_1", connection_rssi=-55, disable_angle_sensing=False,
+                adapter_details={}, pairing_diagnostics={}, position_data={}, connection_history={},
+                connection_attempt_details=[], command_trace=[], command_timing={},
+                async_pause_position_hydration=AsyncMock(),
+            )
+
+            async def execute_query(query, **kwargs):
+                return await query(controller)
+
+            def set_raw_callback(callback):
+                if callback is not None:
+                    for uuid, payload in notifications:
+                        callback(uuid, payload)
+
+            coordinator.async_execute_controller_query = AsyncMock(side_effect=execute_query)
+            coordinator.set_raw_notify_callback.side_effect = set_raw_callback
+        with (
+            patch(
+                "custom_components.adjustable_bed.ble_diagnostics.get_service_info_snapshots_by_address",
+                return_value=[(info, True)],
+            ),
+            patch(
+                "custom_components.adjustable_bed.ble_diagnostics.select_adapter",
+                return_value=AdapterSelectionResult(
+                    device=info.device, source="proxy_1", rssi=-55,
+                    connectable=True, available_sources=["proxy_1 (RSSI: -55)"],
+                ),
+            ),
+            patch("custom_components.adjustable_bed.ble_diagnostics.establish_connection",
+                  return_value=client),
+            caplog.at_level("DEBUG", logger="custom_components.adjustable_bed.ble_diagnostics"),
+        ):
+            report = await generate_support_bundle(
+                hass, address=info.address, capture_duration=0, include_logs=True,
+                coordinator=coordinator, entry=entry,
+            )
+        path = await hass.async_add_executor_job(save_support_bundle, hass, report, info.address)
+        saved = await hass.async_add_executor_job(path.read_text)
+
+        expected = notifications if target_mode == "other_bed" else (
+            (first, bytes(len(initial_tail) - 1) + b"\nRBD>ID>" + bytes(14) + b"\n"),
+            (second, pressure),
+            (first, bytes(len(b"RET>DEVICE_I"))),
+            (second, b"D>" + bytes(8)),
+            (other, b"other payload\n"),
+            (second, bytes(6) + b"\n"),
+            (second, pressure),
+            (first, binary),
+        )
+        assert [(n["characteristic"], n["data_hex"]) for n in report["notifications"]] == [
+            (uuid, payload.hex()) for uuid, payload in expected
+        ]
+        chars = report["gatt_services"][0]["characteristics"]
+        if target_mode == "other_bed":
+            assert chars[0]["read_result"]["hex"] == read_tail.hex()
+            assert chars[1]["read_result"]["hex"] == read_frame.hex()
+            return
+        assert chars[0]["read_result"]["hex"] == (bytes(len(read_tail) - 1) + b"\n").hex()
+        assert chars[1]["read_result"]["hex"] == (
+            bytes(len(read_prefix) - 1) + b"\nRBD>ID>" + bytes(11) + b"\n"
+        ).hex()
+        summary = report["notification_summary"]["by_characteristic"][second]
+        assert pressure.decode().strip() in str(summary["ascii_previews"])
+        assert any("Notification on" in row["message"] for row in report["recent_logs"])
+        exports = saved + caplog.text
+        for secret in (
+            initial_tail.rstrip(), read_tail.rstrip(), read_prefix.rstrip(),
+            b"private-", b"suffix", b"read-secret", b"another-secret",
+        ):
+            assert secret.hex() not in exports
+            assert secret.decode() not in exports
+
     async def test_stalled_reads_preserve_gatt_and_notification_capture(self, hass):
         """Issue #633: an unanswered read must not consume the whole capture."""
         service = _build_reconnect_test_service()
@@ -244,6 +378,8 @@ class TestBleDiagnosticsRunner:
         client = _build_diagnostic_client(_FakeServices([service, device_info_service]))
         cancelled = []
         manufacturer_uuid = DEVICE_INFO_CHARS["manufacturer_name"]
+        read_value = b"\x01\x02"
+        notify_value = b"\x03\x04"
 
         async def read(target):
             uuid = getattr(target, "uuid", target)
@@ -252,10 +388,10 @@ class TestBleDiagnosticsRunner:
                     await asyncio.Event().wait()
                 finally:
                     cancelled.append(uuid)
-            return bytearray(b"OK")
+            return bytearray(read_value)
 
         async def notify(target, handler):
-            handler(target, bytearray(b"feedback"))
+            handler(target, bytearray(notify_value))
 
         client.read_gatt_char.side_effect = read
         client.start_notify.side_effect = notify
@@ -270,21 +406,22 @@ class TestBleDiagnosticsRunner:
 
         assert len(services) == 2
         assert services[0].characteristics[0].read_error == "Read timed out after 0s"
-        assert services[0].characteristics[1].read_result["hex"] == "4f4b"
+        assert services[0].characteristics[1].read_result["hex"] == read_value.hex()
         assert info["manufacturer_name"] is None
         assert cancelled == [service.characteristics[0].uuid, manufacturer_uuid]
         assert services[0].characteristics[0].notify_subscription["success"] is True
-        assert runner._notifications[0].data_hex == b"feedback".hex()
+        assert runner._notifications[0].data_hex == notify_value.hex()
         client.stop_notify.assert_awaited_once()
 
     async def test_total_read_budget_skips_reads_but_preserves_the_service_table(self, hass):
         service = _build_reconnect_test_service()
         client = _build_diagnostic_client(_FakeServices([service]))
         clock = SimpleNamespace(now=0.0)
+        read_value = b"\x01\x02"
 
         async def read(target):
             clock.now = 31.0
-            return bytearray(b"OK")
+            return bytearray(read_value)
 
         client.read_gatt_char.side_effect = read
         runner = BLEDiagnosticRunner(hass, "AA:BB:CC:DD:EE:FF", capture_duration=0)
@@ -295,7 +432,7 @@ class TestBleDiagnosticsRunner:
         ):
             services = await runner._enumerate_services()
         assert len(services[0].characteristics) == 3
-        assert services[0].characteristics[0].read_result["hex"] == "4f4b"
+        assert services[0].characteristics[0].read_result["hex"] == read_value.hex()
         assert services[0].characteristics[1].read_error == "Skipped: diagnostic read budget exhausted"
         assert services[0].characteristics[2].read_error == "Skipped: diagnostic read budget exhausted"
         client.read_gatt_char.assert_awaited_once()

@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Final
 
 from ...catalog_json import Node, load
-from ...profiles import axisdrive, dreamlab, tss_remote
+from ...profiles import axisdrive, dreamlab, svenson, tss_remote
 from ...profiles.richmat_resource_apps import APPS as RESOURCE_APPS
 
 DATA_DIR: Final = Path(__file__).with_name("data")
@@ -27,6 +27,7 @@ LEGACY_APP_STATE_KEY_PREFIX: Final = "cluster018:"
 APP_NAMES = {
     "baseremote": "Base Remote",
     "maxprime": "Maxprime",
+    svenson.APP: svenson.NAME,
     "homezone": "Home Zone Adjustable",
     "innova2": "Innova Control",
     "avocadoecobase": "Avocado Eco Base",

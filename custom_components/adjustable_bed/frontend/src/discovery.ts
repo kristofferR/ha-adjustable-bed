@@ -153,7 +153,7 @@ export function bedEntitiesForDevice(
       typeof control === "string" &&
       typeof startDelayMs === "number" && Number.isFinite(startDelayMs) && startDelayMs >= 0 &&
       typeof releaseDelayMs === "number" && Number.isFinite(releaseDelayMs) && releaseDelayMs >= 0 &&
-      ownerDeviceId && (!ownRelease || releaseButton) &&
+      ownerDeviceId && (!ownRelease || releaseButton || holdLease) &&
       // A button that asks first is never held: a hold would send it unconfirmed.
       attributes?.requires_confirmation !== true
     ) {
@@ -197,7 +197,7 @@ export function bedEntitiesForDevice(
       item.coverStopScope = attributes.held_stop_scope;
     }
     if (typeof up === "string" && typeof down === "string" &&
-        (typeof attributes?.hold_release_button_key !== "string" || item.releaseButton)) {
+        (typeof attributes?.hold_release_button_key !== "string" || releaseButton || holdLease)) {
       if (attributes?.timed_move !== false &&
           (key === "back" || key === "legs" || key === "lumbar")) {
         item.timedMove = { deviceId, motor: key };
