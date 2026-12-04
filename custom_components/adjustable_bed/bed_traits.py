@@ -210,6 +210,7 @@ from .const import (
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
     BED_TYPE_YAMADA,
+    BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
     BEDJET_POWERLAYER_FOOT_MAX_ANGLE,
     BEDJET_POWERLAYER_HEAD_MAX_ANGLE,
@@ -464,6 +465,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_SECRET_MOTIONBED: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
         single_address_native_both=False, scoped_hold_release=True,
+    ),
+    BED_TYPE_ZINUS: replace(
+        _NO_ANGLES_SCOPED, session_bound_stop=True, cancellation_only_stop=True,
+        single_address_native_both=False, queue_conflicting_commands=True,
+        owns_device_info_reads=True,
     ),
     BED_TYPE_MYSIDE: replace(_NO_ANGLES_SCOPED, connection_timeout=5.0, owns_device_info_reads=True),
     BED_TYPE_LINX: replace(_NO_ANGLES_SCOPED, connection_timeout=10.0, owns_device_info_reads=True),

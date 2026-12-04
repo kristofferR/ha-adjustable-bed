@@ -7,6 +7,7 @@ from typing import Final, overload
 from .profiles import langjue as langjue_profile
 from .profiles import sealy_smart_life as sealy_smart_life_profile
 from .profiles import secret_motionbed as secret_motionbed_profile
+from .profiles import zinus as zinus_profile
 
 # How every automatic choice reads in setup and Configure.
 AUTOMATIC_LABEL: Final = "Automatic (recommended)"
@@ -495,6 +496,8 @@ CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
 CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
+BED_TYPE_ZINUS: Final = "zinus"
+CONF_ZINUS_RECEIVER: Final = "zinus_receiver"
 BED_TYPE_BEYOND_SLEEP: Final = "beyond_sleep"
 BED_TYPE_VIBRA_SONIC: Final = "vibra_sonic"
 BEYOND_SLEEP_BED_TYPES: Final = frozenset({BED_TYPE_BEYOND_SLEEP, BED_TYPE_VIBRA_SONIC})
@@ -746,6 +749,7 @@ CONF_ROEWA_LEGACY_RECEIVER: Final = "roewa_legacy_receiver"
 BED_TYPE_RICHMAT_THOMAS: Final = "richmat_thomas"  # com.richmat.thomas
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_ZINUS,
         BED_TYPE_RICHMAT_THOMAS,
         "intellibed",
         BED_TYPE_ADJUSTABLE_BED_A136,
@@ -1061,6 +1065,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AEROFLEX,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_TSI_RFP,
+    BED_TYPE_ZINUS,
     BED_TYPE_BEYOND_SLEEP,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_ASKONA,
@@ -3476,6 +3481,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_N32_MOTION_BED: (5, 200),  # Finite caller pulse; app refresh is 200 ms.
     BED_TYPE_SHUDA: (5, 200),
     BED_TYPE_SECRET_MOTIONBED: (2, secret_motionbed_profile.REFRESH_MS),
+    BED_TYPE_ZINUS: (1, zinus_profile.REFRESH_MS),
     BED_TYPE_SEALY_SMART_LIFE: (2, sealy_smart_life_profile.REFRESH_MS),
     BED_TYPE_VISPRING: (2, 90),
     BED_TYPE_LANGJUE: (2, langjue_profile.MOTOR_REFRESH_MS),  # HA tap at the app's refresh rate.
