@@ -382,4 +382,9 @@ class RufRichmatSleepController(BedController):
 
 async def build_controller(ctx: BuildContext) -> RufRichmatSleepController:
     """Build the controller for the selected sleep receiver app."""
+    if ctx.variant == "thomas":
+        await ctx.preload("richmat_mh.thomas_sleep")
+        from ..richmat_mh.thomas_sleep import ThomasSleepController
+
+        return ThomasSleepController(ctx.coordinator, app=ctx.variant)
     return RufRichmatSleepController(ctx.coordinator, app=ctx.variant or "")
