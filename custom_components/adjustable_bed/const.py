@@ -487,6 +487,8 @@ BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
+BED_TYPE_AEROFLEX: Final = "aeroflex"
+CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
 BED_TYPE_SMART_ZONE_BED: Final = "smart_zone_bed"
 BED_TYPE_TSI_RFP: Final = "tsi_rfp"
 CONF_TSI_RFP_RECEIVER: Final = "tsi_rfp_receiver"
@@ -512,6 +514,8 @@ BED_TYPE_OKIN_ORE: Final = "okin_ore"  # OREBedBleProtocol (A5 5A format, 000010
 BED_TYPE_OKIN_CST: Final = "okin_cst"  # OKIN CSTProtocol (14-byte dual-field commands)
 BED_TYPE_OKIN_RF_ECO_BT: Final = "okin_rf_eco_bt"  # Single-actuator staircase
 BED_TYPE_FURNIMOVE: Final = "furnimove"
+BED_TYPE_OKIN_REMOTE_BTS: Final = "okin_remote_bts"
+CONF_OKIN_REMOTE_BTS_RECEIVER: Final = "okin_remote_bts_receiver"
 CONF_COMFORT_ENHANCEMENT3_REMOTE_CODE: Final = "comfort_enhancement3_remote_code"
 CONF_FURNIMOVE_REMOTE: Final = "furnimove_remote"
 # Set once the user confirms an RF ECO BT bed is a single-actuator staircase.
@@ -745,6 +749,7 @@ VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
         BED_TYPE_DAUPHIN,
         BED_TYPE_DEWERT_SMART_REMOTE,
         *OKIN_GATEWAY_APP_TYPES,
+        BED_TYPE_OKIN_REMOTE_BTS,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         BED_TYPE_EMONS,
         BED_TYPE_MPE_V2,
@@ -1040,9 +1045,11 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_SMART_SLEEP,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_SLEEP_ASSISTANT,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_TSI_RFP,
     BED_TYPE_BEYOND_SLEEP,
@@ -1353,6 +1360,7 @@ SUPPORTED_BED_TYPES: Final = [
 # every member, so adding a post-connect mutation later fails loudly.
 OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_OKIN_REMOTE_BTS,
         *BEYOND_SLEEP_BED_TYPES,
         BED_TYPE_RIZE_AVIADA,
         BED_TYPE_DAUPHIN,
@@ -3377,6 +3385,7 @@ OCTO_STAR2_PULSE_DEFAULTS: Final = (3, 50)
 # Per-bed-type motor pulse defaults based on app disassembly analysis
 # Target: ~1.0 second total motor movement duration (repeat_count = 1000ms / delay_ms)
 BED_MOTOR_PULSE_DEFAULTS: Final = {
+    BED_TYPE_AEROFLEX: (1, 70),
     **dict.fromkeys(ORTHO_APP_BED_TYPES, (10, 100)),
     BED_TYPE_MEISE_MOTION: (1, 200),
     BED_TYPE_STARCODE_ABM5_4: (10, 100),
@@ -3445,6 +3454,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     **dict.fromkeys(IFLEX_RECEIVER_KEYS, (3, 200)),
     # Four signed-cadence refreshes bound the default Home Assistant tap.
     **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, (4, 90)),
+    BED_TYPE_OKIN_REMOTE_BTS: (1, 90),
     BED_TYPE_RIZE_HOME: (3, 200),  # Rize Home fixed 200 ms refresh; bounded HA tap.
     BED_TYPE_OKIN_MOTIONBED: (5, 200),  # Fixed 200 ms app refresh, ~1 s HA tap.
     BED_TYPE_COMFORT_ENHANCEMENT3: (10, 100),

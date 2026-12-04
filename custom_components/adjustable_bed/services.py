@@ -87,6 +87,7 @@ from .const import (
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
     BED_TYPE_MINAMOTO,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_SERTA_MP_REMOTE,
@@ -2314,12 +2315,24 @@ async def handle_rename(call: ServiceCall) -> None:
         {
             BED_TYPE_DUNLOPILLO_OFFLINE: "dunlopillo",
             BED_TYPE_FURNIMOVE: "furnimove",
+            BED_TYPE_OKIN_REMOTE_BTS: "okin_remote_bts",
             BED_TYPE_VMATBASIC: "vmatbasic",
         },
         SERVICE_RENAME,
     )
     if route in ("dunlopillo", "furnimove"):
         await _rename_furnimove(call, targets, name, dunlopillo=route == "dunlopillo")
+        return
+    if route == "okin_remote_bts":
+        from .coordinator import AdjustableBedCoordinator
+
+        physical = [target for parent, side in targets for target in _command_targets(parent, side)]
+        if len(physical) != 1 or not isinstance(physical[0], AdjustableBedCoordinator):
+            raise invalid("one_bed_only")
+        await async_import_modules(call.hass, "beds.okin_remote_bts")
+        from .beds.okin_remote_bts import async_rename_receiver
+
+        await async_rename_receiver(physical[0], name)
         return
     if route == "vmatbasic":
         await async_import_modules(call.hass, "beds.vmatbasic.controller")

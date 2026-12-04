@@ -3088,14 +3088,15 @@ class AdjustableBedCoordinator(
         ):
             controller = capability
         on_release = None
-        if controller is not None and not traits.requires_stop_ack:
+        require_stop_ack = traits.requires_stop_ack or traits.requires_scoped_stop_ack
+        if controller is not None and not require_stop_ack:
             on_release = controller.on_gesture_cancel if cancelled else controller.on_gesture_release
         await self._command_scheduler.async_release_hold(
             owner,
             generation,
             resources=resources,
             on_release=on_release,
-            require_stop_ack=traits.requires_stop_ack,
+            require_stop_ack=require_stop_ack,
         )
 
     def _hold_resources(

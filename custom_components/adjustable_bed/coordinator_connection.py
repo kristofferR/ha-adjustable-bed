@@ -63,6 +63,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_BED_A136,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_BEYOSA,
@@ -95,6 +96,7 @@ from .const import (
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MPE_V2,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORTHO_TITAN,
@@ -852,6 +854,12 @@ class CoordinatorConnectionMixin:
             raise BedNotConnectedError("dewert_smart_remote_receiver_mismatch")
         if self._bed_type == BED_TYPE_STAREEP and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("stareep_gatt")
+        verify_okin_peer = None
+        if self._bed_type == BED_TYPE_OKIN_REMOTE_BTS:
+            await async_import_modules(self.hass, "beds.okin_remote_bts")
+            from .beds.okin_remote_bts import require_peer as verify_okin_peer
+
+            verify_okin_peer(client, self.address)
         if self._bed_type == BED_TYPE_DUNLOPILLO_OFFLINE:
             await async_import_modules(self.hass, "beds.furnimove.dunlopillo")
             from .beds.furnimove.dunlopillo import require_peer as require_dunlopillo_peer
@@ -880,8 +888,8 @@ class CoordinatorConnectionMixin:
             or self._bed_type in (
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_BEYOSA, BED_TYPE_DEWERT_SMART_REMOTE,
                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
-                BED_TYPE_MATTRESS1ST, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP,
-                BED_TYPE_TSI_RFP,
+                BED_TYPE_MATTRESS1ST, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10,
+                BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
             )
         )
         receiver = QUALIFIED_KEESON_RECEIVERS.get(self._bed_type)
@@ -951,6 +959,8 @@ class CoordinatorConnectionMixin:
             require_m_firm_900_scanner(
                 self.hass, self.address, refreshed, expected_scanner=m_firm_scanner,
             )
+        if verify_okin_peer is not None:
+            verify_okin_peer(refreshed, self.address)
         if check_cache_features or strict_iflex or strict or self._bed_type == BED_TYPE_RIZE_AVIADA:
             require_fresh_proxy_reconnect(refreshed, client, source)
         elif (
@@ -1597,6 +1607,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_DEWERT_SMART_REMOTE,
                         BED_TYPE_DUNLOPILLO_OFFLINE,
                         BED_TYPE_LATTOFLEX,
+                        BED_TYPE_OKIN_REMOTE_BTS,
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
                         BED_TYPE_EASY_REST,
                         BED_TYPE_EMONS,
@@ -1616,6 +1627,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_DUROFLEX_WAVE,
                         BED_TYPE_ORTHO_TITAN,
                         BED_TYPE_ORTHO_TITAN_10,
+                        BED_TYPE_AEROFLEX,
                         BED_TYPE_SMART_ZONE_BED,
                         BED_TYPE_TSI_RFP,
                     )
@@ -1765,7 +1777,8 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
-                            BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
+                            BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
+                            BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
                             *IFLEX_RECEIVER_KEYS,
                             *QUALIFIED_KEESON_RECEIVERS,
                             *OKIN_GATEWAY_APP_TYPES,

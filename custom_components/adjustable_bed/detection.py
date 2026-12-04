@@ -39,6 +39,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
+    BED_TYPE_AEROFLEX,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -184,6 +185,7 @@ from .const import (
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_NORDIC,
     BED_TYPE_OKIN_ORE,
+    BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK,
@@ -423,6 +425,7 @@ from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
 from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, TOPCARE_NAME_HINT
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
+from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -750,9 +753,11 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "ergo_wellness": "Ergo Wellness app",
     "smart_sleep": "OKIN Smart Sleep app",
     BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
+    BED_TYPE_OKIN_REMOTE_BTS: "OKIN smart remote 2.1 app (DewertOkin)",
     "sleep_assistant": "Sleep Assist",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     "onlysnore": "Snore Monitor app",
+    BED_TYPE_AEROFLEX: "Aeroflex 1.1.0 app",
     "smart_zone_bed": "Smart Zone Bed app",
     "tsi_rfp": "TSI RFP 1.0.3 app (hardware unverified)",
     "smart_comfort_synargy": "Smart Comfort by SYNARGY app",
@@ -1259,6 +1264,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_DEWERT_SMART_REMOTE,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
+        BED_TYPE_OKIN_REMOTE_BTS,
         BED_TYPE_EMONS,
         BED_TYPE_STAREEP,
         BED_TYPE_MPE_V2,
@@ -1417,14 +1423,14 @@ def detect_bed_type_from_gatt_services(
                 bed_type=BED_TYPE_OKIN_CST,
                 confidence=0.8,
                 signals=[*signals, "gatt_service:nordic_dfu"],
-                ambiguous_types=[BED_TYPE_OKIN_7BYTE, BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_FURNIMOVE],
+                ambiguous_types=[BED_TYPE_OKIN_7BYTE, BED_TYPE_OKIN_RF_ECO_BT, BED_TYPE_FURNIMOVE, BED_TYPE_OKIN_REMOTE_BTS],
             )
 
         return DetectionResult(
             bed_type=BED_TYPE_OKIN_RF_ECO_BT,
             confidence=0.6,
             signals=signals,
-            ambiguous_types=[BED_TYPE_FURNIMOVE],
+            ambiguous_types=[BED_TYPE_FURNIMOVE, BED_TYPE_OKIN_REMOTE_BTS],
         )
 
     return DetectionResult(bed_type=None, confidence=0.0, signals=[])
@@ -2162,8 +2168,12 @@ def _detect_with_first_pass(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "motionflex"]))
             result.signals.append("name:motionflex_app_candidate")
     if not any(signal.startswith("excluded:") for signal in result.signals):
-        for app in (BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC):
-            if not first.name(app):
+        for app, matches in (
+            (BED_TYPE_AEROFLEX, first.service(BED_TYPE_AEROFLEX) and AEROFLEX_SCAN_NAME in (platform_name or "")),
+            (BED_TYPE_MLILY0, first.name(BED_TYPE_MLILY0)),
+            (BED_TYPE_MLILY_CLASSIC, first.name(BED_TYPE_MLILY_CLASSIC)),
+        ):
+            if not matches:
                 continue
             signal = f"name:{app}_app_candidate"
             if result.bed_type is None:
@@ -2199,6 +2209,14 @@ def _detect_shared_app_candidates(
     """Append shared app hints while retaining earlier receiver priorities."""
     from .profiles.mpe_v2 import receiver_model as mpe_model
     from .profiles.symphony import scan_matches as symphony_scan_matches
+
+    # The shared Okin service offers this app as a choice. It proves no handset.
+    if (
+        first.service(BED_TYPE_OKIN_REMOTE_BTS) and result.confidence < 0.8
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_OKIN_REMOTE_BTS]
+        result.signals.append("hint:okin_remote_bts_app_candidate")
 
     shared_uart = first.service(BED_TYPE_SECRET_MOTIONBED) and result.bed_type in (
         None, BED_TYPE_RICHMAT, BED_TYPE_KEESON, BED_TYPE_OKIN_NORDIC, BED_TYPE_OKIN_64BIT, "smartbed",
