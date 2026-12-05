@@ -548,6 +548,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "luniosmart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "sleep_evolution": GENERIC_FIELDS,
     "wsilver_legacy": GENERIC_FIELDS,
+    "zero_g": GENERIC_FIELDS,
     "thrivesleep": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "super_colchones": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "ergobq": GENERIC_FIELDS,
@@ -3488,6 +3489,15 @@ def _legacy_default(data: Mapping[str, Any]) -> str:
     return matching_profile(data[CONF_BED_TYPE], data.get(CONF_BLE_DEVICE_NAME))
 
 
+def _legacy_title(data: Mapping[str, Any]) -> str:
+    from .profiles.richmat_legacy import APP_NAMES
+
+    app = data[CONF_BED_TYPE]
+    app_label = "W.Silver Products (older version)" if app == "wsilver_legacy" else APP_NAMES[app]
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    return f"{app_label} {variant}" if variant else app_label
+
+
 def _legacy_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {} if data.get(CONF_PROTOCOL_VARIANT) in _legacy_choices(data) else {CONF_PROTOCOL_VARIANT: "invalid_selection"}
 
@@ -5231,12 +5241,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             questions=(Question(CONF_PROTOCOL_VARIANT, _legacy_choices, _legacy_default),),
             validate=_legacy_errors,
             # The prefix names the layout, so a prefix change shows in the review.
-            title=lambda data: (
-                "SleepEvolution" if data[CONF_BED_TYPE] == "sleep_evolution" else "W.Silver Products (older version)"
-            ) + (f" {data[CONF_PROTOCOL_VARIANT]}" if data.get(CONF_PROTOCOL_VARIANT) else ""),
+            title=_legacy_title,
             imports=("profiles.richmat_legacy",),
         )
-        for app in ("sleep_evolution", "wsilver_legacy")
+        for app in ("sleep_evolution", "wsilver_legacy", "zero_g")
     },
     "ergobq": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,

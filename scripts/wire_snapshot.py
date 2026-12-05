@@ -2569,6 +2569,9 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "berun":
         return Scenario(id="berun", bed_type="berun", protocol_variant="v6", layout_id="berun:v6")
     data: dict[str, Any] = {"product_type": "nerum"} if bed_type == "nerum" else {"product_type": "2"} if bed_type == "enso" else {}
+    if bed_type == "zero_g":
+        return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="6B",
+            entry_data={const.CONF_PROTOCOL_VARIANT: "6B"}, layout_id="sonicsleep:Nordic")
     if bed_type in ("sleep_evolution", "wsilver_legacy"):
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="A1",
             entry_data={const.CONF_PROTOCOL_VARIANT: "A1"}, layout_id="sonicsleep:Nordic")
@@ -2961,7 +2964,7 @@ def route_scenarios() -> list[Scenario]:
         for route in ("P1", "P2")
         for motors in (2, 3, 4)
     )
-    for app, codes in (("sleep_evolution", ("GV", "B6", "6B", "U3", "U5", "X1", "BE")), ("wsilver_legacy", ("GV",))):
+    for app, codes in (("sleep_evolution", ("GV", "B6", "6B", "U3", "U5", "X1", "BE")), ("wsilver_legacy", ("GV",)), ("zero_g", ("02", "BE", "LP", "TW", "V1"))):
         for code in codes:
             scenarios.append(Scenario(id=f"{app}:{code}", bed_type=app, protocol_variant=code,
                 entry_data={const.CONF_PROTOCOL_VARIANT: code}, layout_id="sonicsleep:Nordic"))

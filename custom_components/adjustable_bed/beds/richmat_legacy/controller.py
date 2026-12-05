@@ -1,8 +1,9 @@
-"""One fenced physical session for the two fixed-ASCII legacy apps."""
+"""One fenced physical session for the fixed-ASCII legacy apps."""
 
 from __future__ import annotations
 
 import asyncio
+import logging
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -11,13 +12,16 @@ from math import floor
 from time import monotonic
 from typing import TYPE_CHECKING, Final
 
+from bleak.exc import BleakError
+
 from ...command_scheduler import (
     current_command_context,
     note_frame_skipped,
     note_frame_written,
     note_write_not_counted,
 )
-from ...const import CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
+from ...const import BED_TYPE_ZERO_G, CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
+from ...position_estimate import notify_untracked_preset
 from ...profiles.richmat_legacy import Action, LegacyProfile, profiles
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController, ProfileExecution
@@ -39,6 +43,8 @@ if TYPE_CHECKING:
     from ..lifecycle import ControllerSession
 
 from ...codec.richmat import TRANSPORTS
+
+_LOGGER = logging.getLogger(__name__)
 
 # Button names for the apps' button text and artwork descriptions.
 _NAMES: Final = {
@@ -170,13 +176,19 @@ class Link:
     owner: AdjustableBedCoordinator
     state: LocalState
     epochs: dict[str, float]
+    response: bool
     counters: dict[str, int] = field(default_factory=dict)
 
 
 async def _press(controller: BedController, *, control: str, program: bool = False) -> None:
     if not isinstance(controller, RichmatLegacyController):
         raise TypeError("Select the fixed ASCII app controller")
-    await controller.action(control, program=program)
+    await controller.action(control, program=program, press=True)
+
+
+async def _start_routine(controller: BedController) -> None:
+    assert isinstance(controller, RichmatLegacyController)
+    await controller.run_position_sequence()
 
 
 async def _pause(seconds: float, cancel: asyncio.Event) -> bool:
@@ -244,8 +256,14 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
         return True
 
     async def async_on_connect(self, session: ControllerSession) -> None:
-        # No application subscription, query, authentication or startup packet.
+        # These apps consume no notifications and require no authentication or query.
         await self.start_notify()
+        for literal in self.profile.startup:
+            # The app attempts its screen-entry marker without waiting for readiness.
+            try:
+                await self._send(self._live(), literal, asyncio.Event())
+            except (BleakError, ConnectionError, TimeoutError, OSError):
+                _LOGGER.debug("Unable to send the screen-entry marker", exc_info=True)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         self.on_disconnect()
@@ -267,12 +285,16 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
         if write is None:
             raise ValueError("The selected app needs the Nordic UART write characteristic")
         now = monotonic()
+        response = "write" in write.properties and not (
+            self.profile.prefer_unacknowledged and "write-without-response" in write.properties
+        )
         self._link = Link(
             client,
             write,
             self._coordinator,
             LocalState(axis=int(self.profile.app == "sleep_evolution")),
             {screen: now for screen, _, _ in self.profile.schedules},
+            response,
         )
 
     async def stop_notify(self) -> None:
@@ -340,10 +362,11 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
             raise ValueError("Choose a massage timer this remote offers")
         # The bed reports no timer.
         with self.sent_state(MASSAGE_TIMER_MINUTES(minutes)):
-            await self.action(control)
+            await self.action(control, press=True)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        zero_g = self.profile.app == BED_TYPE_ZERO_G
         timers = set(self._massage_timer_controls.values())
         covered = {
             key
@@ -369,15 +392,18 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
             for variant in _variants(action):
                 control = _control_id(action.key, variant)
                 name = _button_name(action, variant)
-                shown = _MH_WORDING.get(name, name)
+                shown = name if zero_g else _MH_WORDING.get(name, name)
                 for program in (False, True) if action.programmable else (False,):
                     label = shown
                     if program:
                         label = ("Save to " if name.startswith("Memory") else "Save ") + shown
-                    if program:
+                    if program or zero_g and label.startswith("Save "):
                         kind: Kind | None = Kind.SAVE
                     elif action.motion:
                         kind = Kind.MOTOR
+                    elif zero_g:
+                        # V1 has a separate Memory key beside the numbered slots.
+                        kind = Kind.PRESET if name == "Memory" else None
                     elif action.programmable or name in _PRESET_NAMES:
                         # A recall: a memory slot when the label names one.
                         recall = classify(shown)
@@ -398,11 +424,30 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                             partial(_press, control=control, program=program),
                             kind=kind,
                             hold=ControllerHoldSpec(control) if action.motion else None,
-                            requires_confirmation=label == "Factory Reset",
-                            invalidates_position=action.motion,
+                            requires_confirmation=(
+                                label == "Factory Reset"
+                                or zero_g and (kind is Kind.SAVE or label == "Set position")
+                            ),
+                            enforce_confirmation=zero_g and (
+                                kind is Kind.SAVE or label == "Set position"
+                            ),
+                            invalidates_position=action.motion or (action.repositions and not program),
                             scheduler_resource="*",
                         )
                     )
+        if self.profile.routine:
+            specs.append(
+                catalog_button(
+                    "richmat_legacy_position_sequence",
+                    "Run bed positioning sequence",
+                    _start_routine,
+                    kind=Kind.EXTRA,
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    invalidates_position=True,
+                    scheduler_resource="*",
+                )
+            )
         return unique_buttons(specs)
 
     @property
@@ -456,7 +501,13 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
         await self.action(control, duration_ms=duration_ms)
 
     async def _send(
-        self, link: Link, literal: str, cancel: asyncio.Event, deadline: float | None = None
+        self,
+        link: Link,
+        literal: str,
+        cancel: asyncio.Event,
+        deadline: float | None = None,
+        *,
+        repositions: bool = False,
     ) -> bool:
         self._live(link)
 
@@ -467,12 +518,13 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                     note_frame_skipped()
                     return False
                 data = packet(literal)
-                response = "write" in link.write.properties
                 self._record_command_trace(
-                    link.write.uuid, data, response=response, characteristic=link.write
+                    link.write.uuid, data, response=link.response, characteristic=link.write
                 )
+                if repositions and literal not in ("m", "n"):
+                    notify_untracked_preset(link.owner)
                 async with asyncio.timeout(WRITE_TIMEOUT_S):
-                    await link.client.write_gatt_char(link.write, data, response=response)
+                    await link.client.write_gatt_char(link.write, data, response=link.response)
                     if literal in ("m", "n"):
                         # The wake/release gesture readies the bed; it is not the request.
                         note_write_not_counted()
@@ -493,7 +545,20 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
             raise asyncio.CancelledError
         return sent
 
-    async def _release(self, link: Link, phase: Phases, count: int, *, recall: bool) -> None:
+    async def _release(
+        self,
+        link: Link,
+        phase: Phases,
+        count: int,
+        *,
+        recall: bool,
+        request_cancel: asyncio.Event | None = None,
+        repositions: bool = False,
+    ) -> None:
+        try:
+            self._live(link)
+        except (ConnectionError, ValueError):
+            return
         cleanup = asyncio.Event()
         short = (
             phase.short
@@ -503,8 +568,12 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
 
         async def release_frames() -> None:
             try:
-                for literal in short:
-                    await self._send(link, literal, cleanup)
+                for index, literal in enumerate(short):
+                    if not await self._send(
+                        link, literal, request_cancel or cleanup,
+                        repositions=repositions and index == 0,
+                    ):
+                        break
             finally:
                 for literal in phase.cleanup:
                     await self._send(link, literal, cleanup)
@@ -516,14 +585,24 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                 await asyncio.shield(task)
             except asyncio.CancelledError:
                 cancelled = True
+                if request_cancel is not None:
+                    request_cancel.set()
         task.result()
         if cancelled:
             raise asyncio.CancelledError
 
-    async def action(self, control: str, *, duration_ms: int = 1000, program: bool = False) -> None:
+    async def action(
+        self,
+        control: str,
+        *,
+        duration_ms: int = 1000,
+        program: bool = False,
+        press: bool = False,
+        cancel_event: asyncio.Event | None = None,
+    ) -> None:
         action = self.validate_request(control, duration_ms, program)
         link = self._live()
-        cancel = self._coordinator.cancel_command
+        cancel = cancel_event or self._coordinator.cancel_command
         if cancel.is_set():
             return
         variant = _choice(control)
@@ -531,6 +610,18 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
             # A per-axis/per-mode button makes the app's choice, then presses.
             setattr(link.state, action.select, variant)
         phase = begin(action, link.state)
+        if program and action.delayed_save is not None:
+            delay_ms, writes = action.delayed_save
+            if not await _pause(delay_ms / 1000, cancel):
+                try:
+                    for literal in writes:
+                        if not await self._send(link, literal, cancel):
+                            break
+                finally:
+                    await self._release(link, phase, 0, recall=False)
+            return
+
+        single_tick = self.profile.single_tick_press and press and not action.motion
         _, initial, period = next(s for s in self.profile.schedules if s[0] == action.screen)
         period_s = period / 1000
         epoch = link.epochs[action.screen] + initial / 1000
@@ -553,15 +644,23 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
             threshold = phase.branch.threshold if phase.branch else None
             assert threshold is not None
             deadline = max(now, tick_at) + (threshold + 2) * period_s + WRITE_TIMEOUT_S
+        elif single_tick:
+            deadline = max(now, tick_at) + WRITE_TIMEOUT_S
         count = link.counters.get(action.screen, 0)
         completed = False
         # Whether the request itself went out, not only the wake/release gesture.
-        requested = any(literal not in ("m", "n") for literal in phase.down)
+        requested = False
         try:
             for literal in phase.down:
-                if not await self._send(link, literal, cancel, deadline if action.motion else None):
+                if not await self._send(
+                    link, literal, cancel, deadline if action.motion else None,
+                    repositions=action.repositions and not program and not requested,
+                ):
                     return
-            if phase.branch is not None:
+                requested = requested or literal not in ("m", "n")
+            if phase.branch is not None and not (
+                single_tick and not program and (action.programmable or requested)
+            ):
                 while monotonic() < deadline and not cancel.is_set():
                     if await _pause(
                         min(max(0, tick_at - monotonic()), max(0, deadline - monotonic())), cancel
@@ -575,11 +674,16 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                     writes, count = phase.tick(count)
                     link.counters[action.screen] = count
                     for literal in writes:
-                        if not await self._send(link, literal, cancel, deadline):
+                        if not await self._send(
+                            link, literal, cancel, deadline,
+                            repositions=action.repositions and not action.programmable and not requested,
+                        ):
                             return
                         requested = requested or literal not in ("m", "n")
                     if program and writes:
                         completed = True
+                        break
+                    if single_tick and writes:
                         break
                     # Skip missed intervals; never backfill stale motion.
                     tick_at = max(
@@ -589,7 +693,7 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                 if not requested and not cancel.is_set():
                     # The window ended before the request's first refresh.
                     note_frame_skipped()
-            elif phase.down or phase.cleanup:
+            elif not self.profile.single_tick_press and (phase.down or phase.cleanup):
                 await _pause(max(0, deadline - monotonic()), cancel)
             if not program:
                 completed = not cancel.is_set()
@@ -598,14 +702,58 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
             # Dedicated save cancellation must never turn into short recall.
             if action.reset_counter:
                 link.counters[action.screen] = 0
-            try:
-                self._live(link)
-            except ConnectionError, ValueError:
-                pass
-            else:
-                await self._release(link, phase, count, recall=not program)
+            recall = not program and (completed or self.profile.app != BED_TYPE_ZERO_G)
+            await self._release(
+                link, phase, count, recall=recall,
+                request_cancel=cancel if self.profile.app == BED_TYPE_ZERO_G else None,
+                repositions=action.repositions,
+            )
         if program and not completed and not cancel.is_set():
             raise TimeoutError("The bounded operation ended before a save write completed")
+
+    async def run_position_sequence(self) -> None:
+        """Run one confirmed countdown sequence on its starting link."""
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        screen, _, period_ms = self.profile.schedules[0]
+        epoch = link.epochs[screen]
+        period = period_ms / 1000
+        for stage in self.profile.routine:
+            if cancel.is_set():
+                break
+            start = monotonic()
+            end = start + stage.duration_ms / 1000
+            marker_at = start
+            markers = 0
+            refresh_at = epoch + (floor((start - epoch) / period) + 1) * period
+            try:
+                while (next_at := min(marker_at, refresh_at, end)) < end:
+                    if await _pause(max(0, next_at - monotonic()), cancel):
+                        break
+                    if monotonic() >= end:
+                        break
+                    if marker_at <= refresh_at:
+                        if not await self._send(link, stage.marker, cancel, end):
+                            break
+                        markers += 1
+                        marker_at = (
+                            end
+                            if markers == stage.marker_limit
+                            else monotonic() + stage.marker_period_ms / 1000
+                        )
+                    else:
+                        if not await self._send(link, stage.refresh, cancel, end):
+                            break
+                        refresh_at = max(
+                            refresh_at + period,
+                            epoch + (floor((monotonic() - epoch) / period) + 1) * period,
+                        )
+                else:
+                    await _pause(max(0, end - monotonic()), cancel)
+            finally:
+                await self._release(
+                    link, Phases((), None, (), None, (stage.release,)), 0, recall=False
+                )
 
     async def write_command(
         self,
@@ -617,6 +765,10 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
         raise NotImplementedError("Use a declared app control")
 
     async def stop_all(self) -> None:
+        if self.profile.stop_control is not None:
+            # A distinct Stop key on this layout uses the app's entire gesture.
+            await self.action(self.profile.stop_control, press=True, cancel_event=asyncio.Event())
+            return
         await self._send(self._live(), "n", asyncio.Event())
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all

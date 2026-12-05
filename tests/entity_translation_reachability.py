@@ -160,6 +160,12 @@ async def factory_controllers() -> list[BedController]:
                 coordinator.entry.data = {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
                 controllers.append(await create_controller(coordinator, bed_type, variant, client=None))
             continue
+        if bed_type == "zero_g":
+            from custom_components.adjustable_bed.profiles.zero_g import PREFIXES
+
+            for prefix in PREFIXES:
+                controllers.append(await _create_controller_for_bed_type(bed_type, prefix))
+            continue
         default = await _create_controller_for_bed_type(bed_type)
         controllers.append(default)
         for motor_count in _motor_count_options(bed_type):

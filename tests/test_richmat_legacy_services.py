@@ -216,3 +216,36 @@ async def test_action_editor_fields(enable_custom_integrations, hass):
     assert duration["selector"]["number"]["min"] == 1
     assert duration["selector"]["number"]["max"] == 60000
     assert fields["side"]["selector"]["select"]["options"] == ["both", "left", "right"]
+
+
+@pytest.mark.parametrize(
+    ("duration", "expected", "invalidated"),
+    [
+        (50, ["6d", "45", "45", "45", "6e"], True),
+        (4800, ["6d", "6e"], False),
+        (6300, ["6d", "66", "6e"], False),
+    ],
+)
+async def test_zero_g_timed_gesture_invalidates_only_a_recall(
+    clock, hass, duration, expected, invalidated
+):
+    await async_register_services(hass)
+    coordinator, controller, owner = target("zero_g", "02")
+    await controller.start_notify()
+    with (
+        patch(
+            "custom_components.adjustable_bed.services._resolve_sided_targets",
+            return_value=([(coordinator, SIDE_BOTH)], []),
+        ),
+        patch(
+            "custom_components.adjustable_bed.beds.richmat_legacy.controller.notify_untracked_preset",
+        ) as invalidate,
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            "richmat_legacy",
+            {"device_id": "bed", "control": "h26_zg", "duration_ms": duration},
+            blocking=True,
+        )
+    assert invalidate.called is invalidated
+    assert frames(owner) == expected
