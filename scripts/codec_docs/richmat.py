@@ -1538,6 +1538,8 @@ def render_rise_commands() -> str:
     lines: list[str | list[str]] = [_table(("Utility", "Bytes", "Availability"), [
         ("Alarm query", _hex(classic_frames.ALARM_QUERY), "Selected layout has alarm actions"),
         ("Lamp query", _hex(classic_frames.LAMP_QUERY), "Every selected bed layout"),
+        ("Aroma query", _hex(classic_frames.AROMA_QUERY), "Every selected bed layout"),
+        ("Aroma 5 min, 60 min, 1 h", " / ".join(_hex(frame) for frame in classic_frames.aroma_settings((5, 60, 1))), "Live aroma capability"),
         ("Cancel alarm", " / ".join(_hex(frame) for frame in classic_frames.alarm(0, 0)), "Live alarm capability"),
         ("Lamp zero, slider", _hex(rise_frames.lamp_timer(0, save=False)), "Live lamp capability"),
         ("Lamp zero, Save", _hex(rise_frames.lamp_timer(0, save=True)), "Live lamp capability"),

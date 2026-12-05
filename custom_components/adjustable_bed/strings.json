@@ -14482,7 +14482,7 @@
     },
     "richmat_rise": {
       "name": "Luuna Rise and Power Cool: settings",
-      "description": "Sets the light and massage timer of a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light settings need the bed to report them first.",
+      "description": "Sets light, aromatherapy and massage timers for a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light and aromatherapy settings require a capability reply from the bed.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -14503,6 +14503,10 @@
         "timer_save": {
           "name": "Save the lamp timer",
           "description": "For Lamp timer: save the timer as the app's Save button does, instead of as releasing its slider does."
+        },
+        "aroma_times": {
+          "name": "Aromatherapy times",
+          "description": "For Aromatherapy times: mode 2 run time in minutes, mode 3 run time in minutes, and mode 3 pause in hours. Use 1 to 60 minutes and 1 to 12 hours."
         },
         "progress": {
           "name": "Massage timer index",
@@ -20034,6 +20038,7 @@
         "query": "Read current settings",
         "rgb": "Light color",
         "lamp_timer": "Lamp timer",
+        "aroma": "Aromatherapy times",
         "massage_timer": "Massage timer",
         "massage_popup": "Massage menu"
       }

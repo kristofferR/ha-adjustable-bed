@@ -182,6 +182,50 @@ async def test_direct_utilities_keep_raw_route_and_own_cleanup(app, instant):
         rise.lamp_timer(301, save=True)
 
 
+@pytest.mark.parametrize("app", ["luunarise2", "powercool"])
+async def test_aroma_requires_the_current_capability_and_sends_the_frozen_triplet(app, monkeypatch):
+    ctrl, coord = controller(app, "A8RM", "RAW")
+    session = ctrl._session
+    assert session is not None
+    request = rise.Request("aroma", aroma_values=(1, 60, 12))
+    for reply in ("6e1a00028a", "6e1a00038b"):
+        ctrl._notification(session, session.notify, bytearray.fromhex(reply))
+        assert ctrl._receive.value_event == reply
+        with pytest.raises(ValueError, match="has not reported"):
+            await ctrl.async_execute_richmat_rise_request(request)
+    assert packets(coord) == []
+
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e1a000189"))
+    with pytest.raises(ValueError, match="Aroma times"):
+        ctrl.validate_richmat_rise_request(rise.Request("aroma", aroma_values=(1, 60, 13)))
+    waits = []
+
+    async def wait(milliseconds, _cancel):
+        waits.append((len(packets(coord)), milliseconds))
+        return True
+
+    monkeypatch.setattr(ctrl, "_wait", wait)
+    await ctrl.async_execute_richmat_rise_request(request)
+    assert packets(coord) == ["6e1b00018a", "6e1c003cc6", "6e1d000c97"]
+    assert waits[:2] == [(1, 150), (2, 150)]
+
+
+async def test_aroma_batch_stops_when_its_session_is_replaced(monkeypatch):
+    ctrl, coord = controller("luunarise2", "A8RM")
+    session = ctrl._session
+    assert session is not None
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e1a000189"))
+
+    async def replace_link(_milliseconds, _cancel):
+        ctrl._session = replace(session)
+        return True
+
+    monkeypatch.setattr(ctrl, "_wait", replace_link)
+    with pytest.raises(ConnectionError, match="captured aroma session"):
+        await ctrl.async_execute_richmat_rise_request(rise.Request("aroma", aroma_values=(1, 60, 12)))
+    assert packets(coord) == ["6e1b00018a"]
+
+
 def test_complete_alarm_combinations_reduction_and_unsupported_choices():
     expected = {
         0x58: (0x77, 0x7A, 0x7D), 0x46: (0x78, 0x7B, 0x7E),
@@ -234,12 +278,22 @@ async def test_failed_local_notify_does_not_block_controls_or_emit_initializatio
     coord.entry.data["ble_device_name"] = "6BRM0001"
     coord.client.start_notify.return_value = False
     await ctrl.start_notify()
-    assert packets(coord) == ["6e0a000179"]
+    assert packets(coord) == ["6e0a000179", "6e1a000088"]
     await ctrl.execute_action(1, hold_ms=0)
     assert packets(coord)[-2:] == ["6e01002493", "6e01006edd"]
 
 
-async def test_service_reconnects_and_proves_capability_before_rgb(hass, instant):
+@pytest.mark.parametrize(
+    ("operation", "parameters", "query_packet", "reply", "expected"),
+    [
+        ("rgb", {"rgb_color": [1, 221, 255]}, "6e0a000179", "6e0e00037f", ["6e0cff017a6e0dddff57"]),
+        ("aroma", {"aroma_times": [1, 60, 12]}, "6e1a000088", "6e1a000189",
+         ["6e1b00018a", "6e1c003cc6", "6e1d000c97"]),
+    ],
+)
+async def test_service_reconnects_and_proves_capability_before_settings(
+    hass, instant, operation, parameters, query_packet, reply, expected
+):
     from unittest.mock import AsyncMock, patch
 
     from custom_components.adjustable_bed.const import DOMAIN
@@ -255,8 +309,8 @@ async def test_service_reconnects_and_proves_capability_before_rgb(hass, instant
     owner.capability_controller = ctrl
 
     async def write(channel, data, **kwargs):
-        if data.hex() == "6e0a000179":
-            ctrl._notification(ctrl._session, ctrl._session.notify, bytearray.fromhex("6e0e00037f"))
+        if data.hex() == query_packet:
+            ctrl._notification(ctrl._session, ctrl._session.notify, bytearray.fromhex(reply))
 
     coord.client.write_gatt_char.side_effect = write
 
@@ -271,8 +325,10 @@ async def test_service_reconnects_and_proves_capability_before_rgb(hass, instant
     owner.async_execute_controller_command.side_effect = execute
     await async_register_services(hass)
     with patch("custom_components.adjustable_bed.services._resolve_sided_targets", return_value=([(owner, "both")], [])):
-        await hass.services.async_call(DOMAIN, "richmat_rise", {"device_id": "bed", "operation": "rgb", "rgb_color": [1, 221, 255]}, blocking=True)
-    assert packets(coord)[-1] == "6e0cff017a6e0dddff57"
+        await hass.services.async_call(
+            DOMAIN, "richmat_rise", {"device_id": "bed", "operation": operation, **parameters}, blocking=True
+        )
+    assert packets(coord)[-len(expected):] == expected
     assert owner.async_execute_controller_query.await_count == 1
 
 
