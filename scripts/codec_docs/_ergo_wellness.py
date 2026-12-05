@@ -25,6 +25,10 @@ def render_commands() -> str:
             ),
         ),
         _table(
+            ("Maintenance", "UTF-8 JSON example"),
+            (("Run bed self-check", f"`{app.self_check_frame('D').decode()}`"),),
+        ),
+        _table(
             ("Setting", "Range", "UTF-8 JSON example"),
             (
                 (

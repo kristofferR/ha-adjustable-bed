@@ -5,19 +5,27 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from functools import partial
 from typing import TYPE_CHECKING, Final, cast
+
+from homeassistant.components.sensor import SensorDeviceClass
+from homeassistant.util import dt as dt_util
 
 from ...card import CARD_LIGHTING
 from ...codec.keeson import TRANSPORTS
 from ...command_scheduler import CommandContext, current_command_context, note_frame_skipped
-from ...const import CONF_ERGO_WELLNESS_BED_ID, CONF_ERGO_WELLNESS_TIMED_MODES
+from ...const import (
+    CONF_ERGO_WELLNESS_BED_ID,
+    CONF_ERGO_WELLNESS_DUAL_READINGS,
+    CONF_ERGO_WELLNESS_TIMED_MODES,
+)
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
 from ...execution import STREAM_HOLD, ExecutionCapabilities
 from ...profiles import ergo_wellness as app
 from ...state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES
-from ..base import BedController
+from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
 from ..catalog_buttons import Kind, catalog_button
@@ -25,7 +33,12 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
+    ControllerStateBinarySensorSpec,
+    ControllerStateSensorSpec,
     MotorControlSpec,
+    SleepSide,
+    sleep_flag_binary_sensor_spec,
+    sleep_rate_sensor_spec,
 )
 from ..lifecycle import ControllerSession
 
@@ -41,6 +54,26 @@ _BRIGHTNESS: Final = StateKey[int | None]("ergo_wellness_brightness")
 _LIGHT_TIMERS: Final = tuple(
     f"{minutes} min" for minutes in range(1, app.DURATIONS["motion_light"][2] + 1)
 )
+_MODE_END: Final = {
+    mode: StateKey[datetime | None](f"ergo_wellness_{mode}_ends") for mode in app.TIMED_MODES
+}
+
+
+@dataclass(frozen=True, slots=True)
+class _ReadingKeys:
+    heart: StateKey[int | None]
+    breathing: StateKey[int | None]
+    presence: StateKey[bool | None]
+
+
+_READINGS: Final[dict[SleepSide, _ReadingKeys]] = {
+    side: _ReadingKeys(
+        StateKey(f"ergo_wellness_{prefix}heart_rate"),
+        StateKey(f"ergo_wellness_{prefix}breathing_rate"),
+        StateKey(f"ergo_wellness_{prefix}bed_presence"),
+    )
+    for side, prefix in ((None, ""), ("left", "left_"), ("right", "right_"))
+}
 
 
 @dataclass(slots=True)
@@ -147,12 +180,14 @@ class ErgoWellnessController(BedController):
     """A separate app profile that uses the shared Keeson JSON encoder."""
 
     def __init__(
-        self, coordinator: AdjustableBedCoordinator, device_id: str, *, timed_modes: bool
+        self, coordinator: AdjustableBedCoordinator, device_id: str, *, timed_modes: bool,
+        dual_readings: bool = False,
     ) -> None:
         super().__init__(coordinator)
         self._address = coordinator.address.casefold()
         self._device_id = device_id
         self._timed_modes = timed_modes
+        self._reading_sides: tuple[SleepSide, ...] = ("left", "right") if dual_readings else (None,)
         self._link: _Link | None = None
         self._released_hold: tuple[_Link, CommandContext] | None = None
 
@@ -235,6 +270,8 @@ class ErgoWellnessController(BedController):
             client = self.client
             if client is None or not client.is_connected:
                 raise BedNotConnectedError
+            if self._link is not None:
+                self._clear_feedback()
             link = _Link(client, self._coordinator.connection_generation, *_gatt_roles(client))
             self._link = link
 
@@ -243,11 +280,14 @@ class ErgoWellnessController(BedController):
                     return
                 payload = bytes(data)
                 if link.ready:
-                    match app.reply_shape(payload):
-                        case "timer":
+                    match app.decode_reply(payload, single_sleeper=len(self._reading_sides) == 1):
+                        case app.TimedMode() as timer:
                             link.timer_frames += 1
-                        case "telemetry":
+                            if self._timed_modes:
+                                self._publish_timer(timer)
+                        case app.SleepReading() as reading:
                             link.telemetry_frames += 1
+                            self._publish_readings(reading)
                 self.forward_raw_notification(link.indicate.uuid, payload, log_payload=False)
 
             try:
@@ -262,6 +302,7 @@ class ErgoWellnessController(BedController):
         link, self._link = self._link, None
         self._released_hold = None
         if link is not None:
+            self._clear_feedback()
             async with self.ble_lock:
                 if self.client is link.client and link.client.is_connected:
                     await link.client.stop_notify(link.indicate)
@@ -269,6 +310,33 @@ class ErgoWellnessController(BedController):
     def on_disconnect(self) -> None:
         self._link = None
         self._released_hold = None
+        self._clear_feedback()
+
+    def _clear_feedback(self) -> None:
+        self._clear_modes()
+        for side in self._reading_sides:
+            keys = _READINGS[side]
+            self.forward_controller_state_updates(keys.presence(None), keys.heart(None), keys.breathing(None))
+
+    def _clear_modes(self) -> None:
+        if self._timed_modes:
+            self.forward_controller_state_updates(*(key(None) for key in _MODE_END.values()))
+
+    def _publish_timer(self, timer: app.TimedMode) -> None:
+        if timer.seconds == 0:
+            self._clear_modes()
+        elif timer.seconds > 0:
+            deadline = dt_util.utcnow() + timedelta(seconds=timer.seconds)
+            self.forward_controller_state_updates(_MODE_END[timer.mode](deadline))
+
+    def _publish_readings(self, reading: app.SleepReading) -> None:
+        side = self._reading_sides[0 if len(self._reading_sides) == 1 else reading.side]
+        keys = _READINGS[side]
+        self.forward_controller_state_updates(
+            keys.presence(reading.occupied),
+            keys.heart(reading.heart_rate if reading.occupied else None),
+            keys.breathing(reading.breathing_rate if reading.occupied else None),
+        )
 
     def _format_command_trace_payload(self, command: bytes) -> dict[str, int]:
         # Every envelope carries the user's bed ID.
@@ -417,7 +485,14 @@ class ErgoWellnessController(BedController):
         )
 
     async def preset_flat(self) -> None:
-        await self._click("flat")
+        if self._timed_modes:
+            link = self._ready_link()
+            with self.sent_state(
+                *(key(None) for key in _MODE_END.values()), is_current=lambda: self._is_current(link)
+            ):
+                await self._click("flat")
+        else:
+            await self._click("flat")
 
     @property
     def supports_preset_zero_g(self) -> bool:
@@ -545,10 +620,50 @@ class ErgoWellnessController(BedController):
             raise invalid("ergo_wellness_control")
         await self._click(action)
 
+    async def run_self_check(self) -> None:
+        await self.write_command(app.self_check_frame(self._device_id))
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        sleep = tuple(
+            spec
+            for side in self._reading_sides
+            for spec in (
+                sleep_rate_sensor_spec("heart_rate", _READINGS[side].heart, _READINGS[side].heart, side),
+                sleep_rate_sensor_spec("breathing_rate", _READINGS[side].breathing, _READINGS[side].breathing, side),
+            )
+        )
+        if not self._timed_modes:
+            return sleep
+        return (*sleep, *(
+            ControllerStateSensorSpec(
+                key, key, key, "mdi:timer-outline", device_class=SensorDeviceClass.TIMESTAMP,
+                entity_registry_enabled_default=True, entity_category=None,
+            )
+            for key in _MODE_END.values()
+        ))
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return tuple(
+            sleep_flag_binary_sensor_spec("bed_presence", _READINGS[side].presence, _READINGS[side].presence, side)
+            for side in self._reading_sides
+        )
+
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        async def confirmation_required(_controller: BedController) -> None:
+            raise invalid("button_confirmation_required")
+
+        self_check = ControllerButtonSpec(
+            "ergo_wellness_self_check", "Run bed self-check", confirmation_required,
+            translation_key="ergo_wellness_self_check", diagnostic=True,
+            requires_confirmation=True, enforce_confirmation=True, invalidates_position=True,
+            confirmed_press_fn=lambda ctrl: require_controller(ctrl, ErgoWellnessController).run_self_check(),
+            scheduler_resource="motor:*",
+        )
         if not self._timed_modes:
-            return ()
+            return (self_check,)
         specs = (
             catalog_button(
                 f"ergo_wellness_{mode}",
@@ -560,7 +675,7 @@ class ErgoWellnessController(BedController):
             for mode in app.TIMED_MODES
         )
         # The standard Flat preset is the app's stop action for all three modes.
-        return tuple(spec for spec in specs if spec is not None)
+        return (self_check, *(spec for spec in specs if spec is not None))
 
 
 async def build_controller(ctx: BuildContext) -> ErgoWellnessController:
@@ -573,6 +688,7 @@ async def build_controller(ctx: BuildContext) -> ErgoWellnessController:
         ctx.coordinator,
         device_id,
         timed_modes=ctx.data.get(CONF_ERGO_WELLNESS_TIMED_MODES) is True,
+        dual_readings=ctx.data.get(CONF_ERGO_WELLNESS_DUAL_READINGS) is True,
     )
 
 
