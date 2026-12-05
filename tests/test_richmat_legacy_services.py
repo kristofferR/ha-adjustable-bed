@@ -205,7 +205,7 @@ async def test_real_pair_preserves_app_and_side(clock, hass, side, fallback):
 async def test_action_editor_fields(enable_custom_integrations, hass):
     await async_register_services(hass)
     fields = (await async_get_all_descriptions(hass))[DOMAIN]["richmat_legacy"]["fields"]
-    assert set(fields) == {"device_id", "control", "operation", "duration_ms", "side"}
+    assert set(fields) == {"device_id", "control", "operation", "duration_ms", "confirmed", "side"}
     assert fields["device_id"]["required"] and fields["control"]["required"]
     assert fields["device_id"]["selector"]["device"]["multiple"] is True
     assert "text" in fields["control"]["selector"]
@@ -244,8 +244,44 @@ async def test_zero_g_timed_gesture_invalidates_only_a_recall(
         await hass.services.async_call(
             DOMAIN,
             "richmat_legacy",
-            {"device_id": "bed", "control": "h26_zg", "duration_ms": duration},
+            {
+                "device_id": "bed", "control": "h26_zg", "duration_ms": duration,
+                "confirmed": duration >= 6000,
+            },
             blocking=True,
         )
     assert invalidate.called is invalidated
+    assert frames(owner) == expected
+
+
+@pytest.mark.parametrize(
+    ("layout", "control", "operation", "duration", "expected"),
+    [
+        ("V1", "img_memory_one", "program", 1000, ["64", "6e"]),
+        ("01", "h26_remmema", "gesture", 1, ["6d", "2b", "6e"]),
+        ("LP", "h26_memb", "gesture", 1, ["6d", "42", "6e"]),
+        ("02", "h26_zg", "gesture", 6300, ["6d", "66", "6e"]),
+    ],
+)
+async def test_zero_g_service_requires_confirmation_before_any_save(
+    clock, hass, layout, control, operation, duration, expected,
+):
+    await async_register_services(hass)
+    coordinator, controller, owner = target("zero_g", layout)
+    await controller.start_notify()
+    data = {
+        "device_id": "bed", "control": control, "operation": operation, "duration_ms": duration,
+    }
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        return_value=([(coordinator, SIDE_BOTH)], []),
+    ):
+        with pytest.raises(ServiceValidationError) as error:
+            await hass.services.async_call(DOMAIN, "richmat_legacy", data, blocking=True)
+        assert error.value.translation_key == "confirmation_required"
+        assert frames(owner) == []
+        coordinator.async_execute_controller_command.assert_not_awaited()
+        await hass.services.async_call(
+            DOMAIN, "richmat_legacy", {**data, "confirmed": True}, blocking=True,
+        )
     assert frames(owner) == expected

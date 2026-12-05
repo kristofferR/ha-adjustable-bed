@@ -364,6 +364,7 @@ def _action(screen: str, row: Gesture) -> Action:
         reset_counter=row.threshold is not None,
         delayed_save=row.delayed_save,
         repositions=row.label in _RECALL_LABELS,
+        destructive=row.label.startswith("Save ") or row.label == "Set position",
     )
 
 

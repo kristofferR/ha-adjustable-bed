@@ -2756,6 +2756,7 @@ position** and **Restart bed** buttons for homing and restarting.
 | `control` | Control | Name of a control on your bed's remote, as listed in the Richmat guide. |
 | `operation` | Operation | Press holds the control for the requested duration. Some controls save when held long enough. Save runs only the save step. One of `gesture` (Press) or `program` (Save). |
 | `duration_ms` | Press length | Milliseconds, 1 to 60000. Applies to a press only. |
+| `confirmed` | Confirm save | Set to true for ZERO G when the control can overwrite a position. |
 
 ### SleepEvolution, W.Silver Products 3.x and ZERO G controls
 
@@ -2768,6 +2769,7 @@ the guides for [SleepEvolution and W.Silver Products 3.x](beds/richmat.md#sleepe
 | `operation: gesture` (default) | Presses the control as the app's button does. Presets that use a hold counter can save after a long press. ZERO G V1 uses a separate Save operation. |
 | `duration_ms` | How long the press lasts, 1 to 60000 ms, default 1000 |
 | `operation: program` | Only for a control that can save. Saves, then releases; `duration_ms` is not used |
+| `confirmed` | Set to true for ZERO G saves, including Set position and gestures long enough to save. Short recalls leave this off. |
 
 For example, this recalls the displayed M1 control on the **A1** profile:
 

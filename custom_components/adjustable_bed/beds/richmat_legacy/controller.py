@@ -21,6 +21,7 @@ from ...command_scheduler import (
     note_write_not_counted,
 )
 from ...const import BED_TYPE_ZERO_G, CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
+from ...errors import invalid
 from ...position_estimate import notify_untracked_preset
 from ...profiles.richmat_legacy import Action, LegacyProfile, profiles
 from ...state_keys import MASSAGE_TIMER_MINUTES
@@ -415,6 +416,7 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                         kind = Kind.LIGHT
                     else:
                         kind = None
+                    confirm = action.destructive or zero_g and program
                     specs.append(
                         catalog_button(
                             "richmat_legacy_"
@@ -424,13 +426,8 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                             partial(_press, control=control, program=program),
                             kind=kind,
                             hold=ControllerHoldSpec(control) if action.motion else None,
-                            requires_confirmation=(
-                                label == "Factory Reset"
-                                or zero_g and (kind is Kind.SAVE or label == "Set position")
-                            ),
-                            enforce_confirmation=zero_g and (
-                                kind is Kind.SAVE or label == "Set position"
-                            ),
+                            requires_confirmation=label == "Factory Reset" or confirm,
+                            enforce_confirmation=confirm,
                             invalidates_position=action.motion or (action.repositions and not program),
                             scheduler_resource="*",
                         )
@@ -490,6 +487,24 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
         if context is not None and context.lease is not None and (program or not action.motion):
             raise ValueError("Only movement controls can be held until released")
         return action
+
+    def validate_service_request(
+        self, control: str, duration_ms: int, program: bool, *, confirmed: bool
+    ) -> None:
+        action = self.validate_request(control, duration_ms, program)
+        if self.profile.app != BED_TYPE_ZERO_G or confirmed:
+            return
+        if program or action.destructive:
+            raise invalid("confirmation_required", action="save the bed position")
+        if action.programmable and action.delayed_save is None:
+            _, _, period = next(schedule for schedule in self.profile.schedules if schedule[0] == action.screen)
+            # A press can align with the first tick. Check the earliest possible
+            # save before any target is admitted, independent of its timer phase.
+            if any(
+                branch.threshold is not None and duration_ms >= branch.threshold * period
+                for _, branch in action.branches
+            ):
+                raise invalid("confirmation_required", action="save the bed position")
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_request(control, duration_ms)

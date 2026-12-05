@@ -75,6 +75,7 @@ class Action:
     reset_counter: bool = False
     delayed_save: tuple[int, str] | None = None
     repositions: bool = False
+    destructive: bool = False
 
     @property
     def programmable(self) -> bool:

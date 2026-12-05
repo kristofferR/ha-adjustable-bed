@@ -3972,6 +3972,10 @@ richmat_legacy:
           step: 1
           mode: box
           unit_of_measurement: ms
+    confirmed:
+      default: false
+      selector:
+        boolean:
     side:
       selector:
         select:

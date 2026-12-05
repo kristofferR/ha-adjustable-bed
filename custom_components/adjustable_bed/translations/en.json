@@ -14752,6 +14752,10 @@
           "name": "Press length",
           "description": "Milliseconds, 1 to 60000. Applies to a press only."
         },
+        "confirmed": {
+          "name": "Confirm save",
+          "description": "Required for ZERO G controls that can overwrite a position, including presses long enough to save."
+        },
         "side": {
           "name": "Side",
           "description": "Which side of a combined bed to use. Leave unset for the whole bed, or the side of the device you selected."
