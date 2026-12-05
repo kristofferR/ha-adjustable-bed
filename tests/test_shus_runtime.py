@@ -23,6 +23,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.bed_traits import reads_positions
 from custom_components.adjustable_bed.beds.shus import controller as runtime
+from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, _should_add_button
 from custom_components.adjustable_bed.codec import shus as codec
 from custom_components.adjustable_bed.const import (
     BED_TYPE_SHUS,
@@ -43,6 +44,7 @@ from custom_components.adjustable_bed.select import AdjustableBedControllerSelec
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.setup_questions import REQUIRED, setup_profile_for
 from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
+from scripts.wire_snapshot import FakeClock, virtual_time
 
 _ADDR = "AA:BB:CC:DD:EE:FF"
 _NOW = datetime(2026, 12, 2, 8, 9, 10)
@@ -210,6 +212,12 @@ async def test_lift_targets_presets_and_local_memory(rig, lift, position, flat, 
     assert [spec.native_max_value for spec in bed.position_number_specs] == (
         [100, 90] if lift is app.LiftLayout.WHOLE else [100, 100, 90]
     )
+    slots = (1,) if lift is app.LiftLayout.WHOLE else (1, 2)
+    assert {
+        description.key
+        for description in BUTTON_DESCRIPTIONS
+        if description.memory_slot is not None and _should_add_button(description, bed, False)
+    } == {f"{action}_memory_{slot}" for slot in slots for action in ("preset", "program")}
     await bed.set_motor_position("back", 52)
     await bed.preset_flat()
     await bed.preset_tv()
@@ -219,6 +227,30 @@ async def test_lift_targets_presets_and_local_memory(rig, lift, position, flat, 
     bed.restore_persisted_app_state(restored)
     await bed.preset_memory(1)
     assert [frame.hex() for frame, _ in client.writes] == [position, flat, tv, memory]
+
+
+async def test_timed_move_releases_on_deadline_with_slow_writes(rig, monkeypatch):
+    bed, _, client = rig(lift=app.LiftLayout.WHOLE, response_only=True)
+    await bed.start_notify()
+    motor = bed.motor_control_specs[0]
+    assert motor.timed_move_fn is not None
+    submitted_ms = []
+    original_write = client.write_gatt_char
+
+    async def slow_write(characteristic, data, *, response):
+        submitted_ms.append(round((loop.time() - started) * 1000))
+        await original_write(characteristic, data, response=response)
+        await asyncio.sleep(0.4)
+
+    monkeypatch.setattr(client, "write_gatt_char", slow_write)
+    with virtual_time(FakeClock()):
+        client.report(_settings())
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        await motor.timed_move_fn(bed, True, 1000)
+
+    assert submitted_ms == [0, 400, 800, 1000]
+    assert client.writes[-1] == client.writes[-2]
 
 
 @pytest.mark.parametrize(
@@ -332,6 +364,7 @@ async def test_heat_without_layout_or_telemetry(rig, response):
     assert not bed.motor_control_specs
     assert not bed.supports_preset_flat
     assert not bed.supports_stop_all
+    assert not bed.supports_memory_presets
     assert bed.memory_slot_count == 0
     assert [spec.key for spec in bed.controller_number_specs] == ["shus_heat"]
     for method, argument in ((bed.set_heat, 6), (bed.set_heat, 1.5), (bed.set_heat, True)):

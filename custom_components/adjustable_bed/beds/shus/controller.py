@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from contextvars import Context
 from dataclasses import asdict, dataclass, field, replace
 from functools import partial
@@ -39,6 +40,7 @@ from ..entity_specs import (
     PositionNumberSpec,
     build_position_number_spec,
 )
+from ..gatt_write import GattWriteDeadlineExpired
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -267,6 +269,10 @@ class ShusController(BedController):
     @property
     def memory_slot_count(self) -> int:
         return len(self._lift_axes) - 1 if self.supports_motor_control else 0
+
+    @property
+    def supports_memory_presets(self) -> bool:
+        return self.supports_motor_control
 
     @property
     def supports_memory_programming(self) -> bool:
@@ -572,7 +578,7 @@ class ShusController(BedController):
                 raise asyncio.CancelledError
             if deadline is not None and asyncio.get_running_loop().time() >= deadline:
                 note_frame_skipped()
-                raise TimeoutError
+                raise GattWriteDeadlineExpired
             if not heartbeat:
                 link.heartbeat_armed = False
             if on_submit is not None:
@@ -733,46 +739,61 @@ class ShusController(BedController):
         for axis in axes:
             self.validate_position_request(axis, 0)
         link = self._live()
+        cancel = self._coordinator.cancel_command
+        count, interval_ms = self.motor_pulse_settings()
+        if (leased := self.leased_hold_refreshes(interval_ms)) is not None:
+            count, duration_ms = leased, None
+        elif duration_ms is not None:
+            count = self.timed_move_repeat_count(duration_ms, interval_ms)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + duration_ms / 1000 if duration_ms is not None else None
         await self._wait(link, lambda: set(self._lift_axes).issubset(self._lift_targets(link)))
         targets = self._lift_targets(link)
-        cancel = self._coordinator.cancel_command
-        pulses, interval_ms = self.motor_pulse_settings()
-        count = self.leased_hold_refreshes(interval_ms) or (
-            self.timed_move_repeat_count(duration_ms, interval_ms) if duration_ms else pulses
-        )
-        loop = asyncio.get_running_loop()
-        replay: bytes | None = None
+        replay: tuple[bytes, Mapping[str, int]] | None = None
 
         async def release() -> None:
             if replay is not None:
-                await self._send(link, replay, cleanup=True)
+                frame, positions = replay
+                await self._send(
+                    link, frame, cleanup=True,
+                    on_write=partial(self._remember_lift_targets, link, positions),
+                )
 
-        def submitted(frame: bytes) -> None:
+        def submitted(frame: bytes, positions: Mapping[str, int]) -> None:
             nonlocal replay
-            replay = frame
+            replay = (frame, positions)
 
         async with self.releasing(release):
-            for index in range(count):
-                if cancel.is_set():
-                    break
-                next_tick = loop.time() + interval_ms / 1000
-                new = {
-                    axis: min(app.LIFT_LIMITS[axis], max(0, targets[axis] + step))
-                    for axis in axes
-                }
-                changed = any(targets[axis] != value for axis, value in new.items())
-                targets.update(new)
-                frame = self._lift_frame(targets)
-                remember = partial(self._remember_lift_targets, link, new)
-                # Combined UP sends once even at its limit, and twice on a step.
-                if len(axes) == 2 and step > 0:
-                    await self._send(link, frame, on_submit=partial(submitted, frame), on_write=remember)
-                if changed:
-                    await self._send(link, frame, on_submit=partial(submitted, frame), on_write=remember)
-                elif replay is None:
-                    replay = frame
-                if index + 1 < count:
-                    await cancellable(asyncio.sleep(max(0.0, next_tick - loop.time())), cancel)
+            with suppress(GattWriteDeadlineExpired):
+                for index in range(count):
+                    now = loop.time()
+                    if cancel.is_set() or (deadline is not None and now >= deadline):
+                        break
+                    next_tick = now + interval_ms / 1000
+                    if deadline is not None:
+                        next_tick = min(next_tick, deadline)
+                    new = {
+                        axis: min(app.LIFT_LIMITS[axis], max(0, targets[axis] + step))
+                        for axis in axes
+                    }
+                    changed = any(targets[axis] != value for axis, value in new.items())
+                    targets.update(new)
+                    frame = self._lift_frame(targets)
+                    capture = partial(submitted, frame, new)
+                    remember = partial(self._remember_lift_targets, link, new)
+                    # Combined UP sends once even at its limit, and twice on a step.
+                    if len(axes) == 2 and step > 0:
+                        await self._send(
+                            link, frame, on_submit=capture, on_write=remember, deadline=deadline,
+                        )
+                    if changed:
+                        await self._send(
+                            link, frame, on_submit=capture, on_write=remember, deadline=deadline,
+                        )
+                    elif replay is None:
+                        replay = (frame, new)
+                    if index + 1 < count:
+                        await cancellable(asyncio.sleep(max(0.0, next_tick - loop.time())), cancel)
 
     async def _preset(self, key: str, head_axis: str = "back") -> None:
         head, foot = app.LIFT_PRESETS[key]
