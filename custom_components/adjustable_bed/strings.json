@@ -2875,6 +2875,9 @@
       "sleep_assist_pro_light_toggle": {
         "name": "Toggle under-bed light"
       },
+      "ergoguest_anti_snore_query": {
+        "name": "Refresh anti-snore sensitivity"
+      },
       "sleep_assist_pro_refresh_info": {
         "name": "Refresh bed information"
       },
