@@ -83,6 +83,7 @@ class FixedRichmatAppController(RichmatProfileController):
         self._immediate_timed_pulse = immediate_timed_pulse
         self._link: _Link | None = None
         self._notifying = False
+        self._notification_generation = 0
         self._cleanup_context: CommandContext | None = None
 
     @property
@@ -139,19 +140,32 @@ class FixedRichmatAppController(RichmatProfileController):
         if link.notify is None:
             return
 
-        def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
-            if self._link is link and self.client is link.client and self._notifying:
-                self._receive_notification(sender.uuid, bytes(data))
-
         async with self.ble_lock:
             self._current_link(link)
-            if not self._notifying:
-                await link.client.start_notify(link.notify, receive)
-                self._current_link(link)
-                self._notifying = True
+            if self._notifying:
+                return
+            self._notification_generation += 1
+            generation = self._notification_generation
+
+            def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+                if (
+                    self._link is link
+                    and self.client is link.client
+                    and link.client.is_connected
+                    and self._notifying
+                    and self._notification_generation == generation
+                ):
+                    self._receive_notification(sender.uuid, bytes(data))
+
+            await link.client.start_notify(link.notify, receive)
+            self._current_link(link)
+            self._notifying = True
 
     def _receive_notification(self, sender: str, data: bytes) -> None:
         self.forward_raw_notification(sender, data)
+
+    def _reset_notification_state(self) -> None:
+        """Clear values and fragments that belong to the previous subscription."""
 
     async def stop_notify(self) -> None:
         link = self._link
@@ -160,12 +174,14 @@ class FixedRichmatAppController(RichmatProfileController):
         async with self.ble_lock:
             if self._link is link and self.client is link.client and self._notifying:
                 self._notifying = False
+                self._reset_notification_state()
                 if link.client.is_connected:
                     await link.client.stop_notify(link.notify)
 
     def on_disconnect(self) -> None:
         self._link = None
         self._notifying = False
+        self._reset_notification_state()
         self._cleanup_context = None
 
     def _build_command(self, command_byte: int) -> bytes:
