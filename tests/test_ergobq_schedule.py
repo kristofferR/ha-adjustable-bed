@@ -79,6 +79,30 @@ async def test_alarm_reports_merge_pending_writes_and_delete_tasks_on_the_curren
     assert state[SCHEDULES] is None
 
 
+async def test_schedule_write_reports_keep_other_tasks_when_multiple_writes_are_pending():
+    controller, _, _, receive, state = await bed()
+
+    def report(payload: bytes) -> None:
+        receive(None, bytearray(codec.frame(5, codec.raw(41, payload).encode())))
+
+    report(codec.custom_schedule(3, 2, 0, 12, 0))
+    first = codec.custom_schedule(1, 2, 0, 10, 0)
+    second = codec.custom_schedule(2, 2, 0, 8, 0)
+    third = codec.custom_schedule(1, 2, 0, 9, 0)
+    for record in (first, second, third):
+        await controller.publish((codec.raw(41, record),))
+
+    report(first)
+    assert state[SCHEDULE_COUNT] == 2
+    report(second)
+    report(third)
+    assert state[SCHEDULES] == [
+        {"task": 2, "enabled": True, "time": "08:00", "weekdays": []},
+        {"task": 1, "enabled": True, "time": "09:00", "weekdays": []},
+        {"task": 3, "enabled": True, "time": "12:00", "weekdays": []},
+    ]
+
+
 async def test_metadata_labels_only_publish_after_channel_authentication():
     controller, _, _, receive, state = await bed(authorized=False)
     data = b"\x01\x01\x03bed\x02\x02H2\x03\x05V1.20"

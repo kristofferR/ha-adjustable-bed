@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass, replace
@@ -93,7 +94,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._sync_revision = 0
         self._private_write = ContextVar("ergobq_private_write", default=False)
         self._schedules: tuple[schedule_codec.Schedule, ...] | None = None
-        self._pending_schedule: int | None = None
+        self._pending_schedules: Counter[int] = Counter()
         self._partner: bytes | None = None
         self._diy: tuple[int, tuple[codec.Segment, ...]] | None = None
 
@@ -335,15 +336,27 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             await self.write_command(packet)
             return
 
+        link = self._live()
+        registered = False
+
         def submitted() -> None:
-            self._pending_schedule = task
+            nonlocal registered
+            if not registered:
+                self._pending_schedules[task] += 1
+                registered = True
 
         try:
-            await self._send(self._live(), packet, self._coordinator.cancel_command, on_submit=submitted)
+            await self._send(link, packet, self._coordinator.cancel_command, on_submit=submitted)
         except BaseException:
-            if self._pending_schedule == task:
-                self._pending_schedule = None
+            if registered and self._link is link:
+                self._finish_schedule_write(task)
             raise
+
+    def _finish_schedule_write(self, task: int) -> None:
+        if self._pending_schedules[task] > 1:
+            self._pending_schedules[task] -= 1
+        else:
+            self._pending_schedules.pop(task, None)
 
     async def _wait(
         self, future: asyncio.Future[codec.Frame], seconds: float, cancel: asyncio.Event
@@ -484,7 +497,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._massages.clear()
         self._massage_sync = None
         self._schedules = None
-        self._pending_schedule = None
+        self._pending_schedules.clear()
         self._partner = None
         self._diy = None
         for _, waiter in self._waiters:
@@ -621,15 +634,18 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         current = self._schedules or ()
         if (deleted := report.deleted_task) is not None:
             current = () if deleted == 255 else tuple(item for item in current if item.task != deleted)
-        elif len(report.schedules) == 1 and report.schedules[0].task == self._pending_schedule:
+        elif len(report.schedules) == 1 and report.schedules[0].task in self._pending_schedules:
             updated = report.schedules[0]
             current = (*(item for item in current if item.task != updated.task), updated)
         else:
             current = report.schedules[:5]
-        if report.deleted_task in (255, self._pending_schedule) or any(
-            item.task == self._pending_schedule for item in report.schedules
-        ):
-            self._pending_schedule = None
+        if deleted == 255:
+            self._pending_schedules.clear()
+        elif deleted is not None:
+            self._finish_schedule_write(deleted)
+        else:
+            for item in report.schedules:
+                self._finish_schedule_write(item.task)
         self._schedules = tuple(sorted(current, key=lambda item: item.hour * 60 + item.minute))
         summary: list[dict[str, object]] = [
             {
