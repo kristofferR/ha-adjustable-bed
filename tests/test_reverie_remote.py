@@ -207,6 +207,11 @@ async def test_stop_clears_failed_lift_release_only_after_retry_succeeds(hass, m
             client.write_gatt_char.side_effect = None
             await coordinator.async_execute_controller_command(lambda ctrl: ctrl.hold_control("back_up", 500))
         assert written(client) == ["550154", "55ffaa", "55ffaa", "55ffaa", "550154", "55ffaa"]
+
+        client.write_gatt_char.side_effect = BleakError("explicit Stop failed")
+        with pytest.raises(HomeAssistantError) as err:
+            await stop()
+        assert err.value.translation_key == "bluetooth_command_failed"
     finally:
         await coordinator.async_shutdown()
 

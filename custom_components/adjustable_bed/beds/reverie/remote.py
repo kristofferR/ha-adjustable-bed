@@ -15,7 +15,7 @@ from ...codec import reverie as codec
 from ...command_scheduler import current_command_context
 from ...const import REVERIE_CHAR_UUID, REVERIE_SERVICE_UUID
 from ...controller_state import StateKey
-from ...errors import BedNotConnectedError, failed, invalid
+from ...errors import BedNotConnectedError, bluetooth_errors_translated, failed, invalid
 from ...execution import LATCHED_HOLD_CEILING_MS
 from ...profiles import reverie_remote as app
 from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION
@@ -298,6 +298,10 @@ class ReverieRemoteController(ReverieController):
         if self._coordinator.has_failed_hold_release:
             raise failed("bed_stop_unconfirmed")
         await self._gesture(command_bytes[0], 0xFF, self.leased_hold_ms(app.TAP_MS))
+
+    async def _send_stop(self) -> None:
+        with bluetooth_errors_translated():
+            await super()._send_stop()
 
     async def _write_preset(self, command: list[int]) -> None:
         if command[0] in app.HELD_PRESETS.values():
