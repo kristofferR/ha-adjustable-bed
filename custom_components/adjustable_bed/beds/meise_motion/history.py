@@ -24,13 +24,14 @@ class HistoryRead:
         self.rows: list[Record] = []
         self.has_reply = False
         self.overflow = False
+        self._accepting = True
         self._now = dt_util.now()
         self._started = asyncio.get_running_loop().time()
         self._idle_at = self._started + IDLE_SECONDS
         self._cutoff = self._now.timestamp() - AGE_SECONDS
 
     def feed(self, data: bytes) -> None:
-        if self.overflow:
+        if self.overflow or not self._accepting:
             return
         self.has_reply = True
         self._idle_at = asyncio.get_running_loop().time() + IDLE_SECONDS
@@ -54,7 +55,7 @@ class HistoryRead:
                 if self.overflow:
                     raise invalid("meise_motion_history_overflow")
                 now = loop.time()
-                if now >= self._idle_at:
+                if now >= self._idle_at and self._idle_at <= deadline:
                     return
                 if now >= deadline:
                     raise invalid("meise_motion_history_timeout")
@@ -70,5 +71,6 @@ class HistoryRead:
                     activity.cancel()
                     await asyncio.gather(activity, return_exceptions=True)
         finally:
+            self._accepting = False
             cancelled.cancel()
             await asyncio.gather(cancelled, return_exceptions=True)

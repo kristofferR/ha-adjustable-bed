@@ -2324,6 +2324,12 @@
  "button:maxprime_massage_timer_toggle": {
   "card_section": "massage"
  },
+ "button:meise_motion_anti_snore_demo_elevation": {
+  "card_section": "utility"
+ },
+ "button:meise_motion_anti_snore_demo_head": {
+  "card_section": "utility"
+ },
  "button:meisemobell_close_alarms": {
   "card_section": "hidden"
  },

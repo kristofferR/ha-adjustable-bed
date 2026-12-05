@@ -2544,6 +2544,12 @@
   },
   "entity": {
     "button": {
+      "meise_motion_anti_snore_demo_head": {
+        "name": "Test anti-snore head lift"
+      },
+      "meise_motion_anti_snore_demo_elevation": {
+        "name": "Test anti-snore elevation"
+      },
       "lattoflex_reset_position": {
         "name": "Reset bed position"
       },
@@ -15645,6 +15651,10 @@
         "all_records": {
           "name": "All records",
           "description": "Read all stored records instead of only new records."
+        },
+        "acknowledge": {
+          "name": "Acknowledge history",
+          "description": "Send the app’s acknowledgement after a completed history read that contains decoded records."
         }
       }
     },
