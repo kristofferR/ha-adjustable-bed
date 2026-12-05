@@ -44,6 +44,9 @@ class ErgoBQProfile:
     attempts: int = 3
     retry_delay: float = 1
     notify_settle: float = 0.5
+    feature_delay: float = 0.5
+    state_delay: float = 2
+    schedule_refresh_delay: float = 1
 
 
 PROFILE: Final = ErgoBQProfile()

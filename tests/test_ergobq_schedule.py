@@ -1,5 +1,6 @@
 """Frozen DP41 parser vectors and authenticated schedule reports."""
 
+import asyncio
 import json
 from dataclasses import asdict
 from pathlib import Path
@@ -14,7 +15,8 @@ from custom_components.adjustable_bed.beds.ergobq.controller import (
 from custom_components.adjustable_bed.codec import ergobq as codec
 from custom_components.adjustable_bed.codec import ergobq_schedule as schedules
 from custom_components.adjustable_bed.profiles import ergobq as app
-from tests.test_ergobq import bed
+from tests.hold_lease_wire import virtual_clock
+from tests.test_ergobq import bed, frames
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures/ergobq/schedule_replies.json").read_text())
 
@@ -101,6 +103,55 @@ async def test_schedule_write_reports_keep_other_tasks_when_multiple_writes_are_
         {"task": 1, "enabled": True, "time": "09:00", "weekdays": []},
         {"task": 3, "enabled": True, "time": "12:00", "weekdays": []},
     ]
+
+
+async def test_unreported_schedule_refresh_waits_one_second_after_latest_write():
+    controller, coordinator, client, _, _ = await bed()
+    first = codec.raw(41, codec.custom_schedule(2, 2, 0, 10, 0))
+    second = codec.raw(41, codec.custom_schedule(2, 1, 0, 10, 0))
+    with virtual_clock():
+        await controller.publish((first,))
+        await asyncio.sleep(0.5)
+        await controller.publish((second,))
+        await asyncio.sleep(0.75)
+        assert frames(client) == [codec.publish((dp,)).hex() for dp in (first, second)]
+        await asyncio.sleep(0.5)
+        await asyncio.gather(*coordinator.background)
+    assert frames(client)[2:] == ["55aa00020000c6b5"]
+
+
+@pytest.mark.parametrize("outcome", ["reported", "disconnected", "delete"])
+async def test_schedule_refresh_only_runs_for_pending_non_delete_on_the_same_link(outcome):
+    controller, coordinator, client, receive, state = await bed()
+    record = codec.raw(41, codec.custom_schedule(2, 0 if outcome == "delete" else 2, 0, 10, 0))
+    with virtual_clock():
+        await controller.publish((record,))
+        if outcome == "reported":
+            receive(None, bytearray(codec.frame(5, record.encode())))
+            assert state[SCHEDULE_COUNT] == 1
+        elif outcome == "disconnected":
+            controller.on_disconnect()
+        await asyncio.sleep(1.5)
+        await asyncio.gather(*coordinator.background)
+    assert frames(client) == [codec.publish((record,)).hex()]
+    coordinator.async_execute_controller_query.assert_not_awaited()
+
+
+@pytest.mark.parametrize("confirmed", [False, True])
+async def test_delete_report_cancels_the_tasks_refresh_with_older_writes_pending(confirmed):
+    controller, coordinator, client, receive, _ = await bed()
+    records = tuple(codec.raw(41, codec.custom_schedule(2, status, 0, 10, 0)) for status in (2, 1, 0))
+    with virtual_clock():
+        for record in records:
+            await controller.publish((record,))
+        if confirmed:
+            receive(None, bytearray(codec.frame(5, bytes.fromhex("29000006020000000000"))))
+        await asyncio.sleep(1.5)
+        await asyncio.gather(*coordinator.background)
+
+    assert frames(client) == [codec.publish((record,)).hex() for record in records] + (
+        [] if confirmed else ["55aa00020000c6b5"]
+    )
 
 
 async def test_metadata_labels_only_publish_after_channel_authentication():

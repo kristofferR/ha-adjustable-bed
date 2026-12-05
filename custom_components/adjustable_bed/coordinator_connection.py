@@ -620,6 +620,10 @@ class CoordinatorConnectionMixin:
             if not self._command_connection_holds and self.is_connected and not self._intentional_disconnect and not self._shutting_down:
                 self._reset_disconnect_timer()
 
+    def _auto_reconnect_delay(self: AdjustableBedCoordinator) -> float:
+        delay = bed_traits(self._bed_type, self._protocol_variant).reconnect_delay
+        return _AUTO_RECONNECT_DELAY_SECONDS if delay is None else delay
+
     def _auto_reconnect_enabled(self: AdjustableBedCoordinator) -> bool:
         """Return True when an unexpected disconnect should schedule a reconnect timer."""
         controller = self.capability_controller
@@ -647,7 +651,7 @@ class CoordinatorConnectionMixin:
         # recovered again, even if the controller's own startup commands opened
         # a new window on it.
         return self._command_needs_link() or (
-            self._idle_window_allows_recovery(_AUTO_RECONNECT_DELAY_SECONDS)
+            self._idle_window_allows_recovery(self._auto_reconnect_delay())
             and not self._link_from_recovery
         )
 
@@ -747,7 +751,7 @@ class CoordinatorConnectionMixin:
         """
         self._command_link_generation += 1
         # Someone wants the bed now: retry a recovery soon again.
-        self._recovery_retry_delay = _AUTO_RECONNECT_DELAY_SECONDS
+        self._recovery_retry_delay = self._auto_reconnect_delay()
         window = self._recovery_connect_window
         if window is not None and not window.expired():
             window.reschedule(None)
@@ -2531,7 +2535,7 @@ class CoordinatorConnectionMixin:
                 domain_registry(self.hass, _REPORTED_OUTAGES, set).discard(
                     (self.entry.entry_id, self._address)
                 )
-                self._recovery_retry_delay = _AUTO_RECONNECT_DELAY_SECONDS
+                self._recovery_retry_delay = self._auto_reconnect_delay()
                 self._retained_session_client = None
                 self._link_ready = True
                 if guarded_session:
@@ -2973,7 +2977,7 @@ class CoordinatorConnectionMixin:
         if self._reconnect_timer is not None:
             self._reconnect_timer.cancel()
         self._reconnect_timer = self.hass.loop.call_later(
-            _AUTO_RECONNECT_DELAY_SECONDS,
+            self._auto_reconnect_delay(),
             self._schedule_auto_reconnect,
         )
 

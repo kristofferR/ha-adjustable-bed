@@ -153,14 +153,18 @@ def timing() -> str:
                 ),
                 (
                     "Metadata",
-                    f"{p.metadata_timeout:g} s sync wait; {p.response_timeout:g} s last-fragment response wait",
+                    f"{p.metadata_timeout:g} s protocol wait; {p.response_timeout:g} s last-fragment notification wait",
                 ),
                 (
                     "Unlink",
-                    f"{p.unlink_timeout:g} s sync wait; {p.response_timeout:g} s last-fragment response wait",
+                    f"{p.unlink_timeout:g} s protocol wait; {p.response_timeout:g} s last-fragment notification wait",
                 ),
                 ("Gesture", "One target on start, one DP5 on release; no refresh"),
-                ("RTC / feature query", "No proven response/ACK contract"),
+                (
+                    "Startup queries after authentication",
+                    f"RTC first, feature at +{p.feature_delay:g} s, full state at +{p.state_delay:g} s",
+                ),
+                ("Pending schedule refresh", f"Full state at +{p.schedule_refresh_delay:g} s after save or toggle"),
             ),
         )
     )

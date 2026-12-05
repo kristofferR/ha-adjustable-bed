@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import IntEnum
+from string import hexdigits
 from typing import Final
 
 SERVICE: Final = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -367,6 +368,33 @@ class Receiver:
 
 
 type Value = bool | int | str | bytes
+
+
+def fault_bitmap(value: Value | None) -> int | None:
+    """Decode the native fault dialog's least-significant 32 bits."""
+    if isinstance(value, bytes):
+        return int.from_bytes(value[-4:], "big")
+    if type(value) is int:
+        return value & 0xFFFFFFFF
+    if isinstance(value, str):
+        value = value.strip()
+        if value[:2].lower() == "0x":
+            value = value[2:]
+        digits = "".join(char for char in value if char in hexdigits)
+        return int(digits[-8:], 16) if digits else None
+    return None
+
+
+def enum_index(value: Value | None, names: tuple[str, ...]) -> int | None:
+    """Resolve a wire index or an exact label in a product enum range."""
+    if isinstance(value, str):
+        if value in names:
+            return names.index(value)
+        digits = value.strip().removeprefix("+")
+        if not (digits.isascii() and digits.isdecimal()):
+            return None
+        value = int(digits)
+    return value if type(value) is int and 0 <= value < len(names) else None
 
 
 def parse_dps(data: bytes) -> dict[int, Value]:
