@@ -60,6 +60,14 @@ type Preset = tuple[int, int | None]
 type MassageControl = tuple[str, str, int]
 
 
+@dataclass(frozen=True, slots=True)
+class HeldButton:
+    key: str
+    label: str
+    code: int
+    nordic_only: bool = False
+
+
 @dataclass(frozen=True, kw_only=True, slots=True)
 class Layout:
     back: tuple[int, int] | None = (0x24, 0x25)
@@ -83,6 +91,7 @@ class Layout:
     immediate_saves: tuple[int, ...] = ()
     raw_overrides: tuple[tuple[int, int], ...] = ()
     modes: int = 1
+    held_buttons: tuple[HeldButton, ...] = ()
 
     @property
     def motors(self) -> tuple[Axis, ...]:
@@ -150,6 +159,20 @@ _OFF: Final[MassageControl] = ("massage_off", "Turn off massage", 0x47)
 _ALL_OFF: Final[MassageControl] = ("massage_off", "Turn off massage", 0x5E)
 _STEPS: Final = (_HEAD_UP, _FOOT_UP, _MODE)
 _WAVE_PANEL: Final = (_HEAD_UP, _HEAD_DOWN, _FOOT_UP, _FOOT_DOWN, _WAVE, _OFF)
+GVRM_LAYOUT: Final = Layout(
+    back=(0x31, 0x32),
+    held_buttons=(
+        HeldButton("svenson_head_massage_up", "Increase head massage", 0x37),
+        HeldButton("svenson_head_massage_down", "Decrease head massage", 0x38),
+        HeldButton("svenson_head_massage_toggle", "Toggle head massage", 0x35),
+        HeldButton("svenson_gvrm_tv", "TV", 0x42, nordic_only=True),
+        HeldButton("svenson_gvrm_lounge", "Lounge", 0x43, nordic_only=True),
+        HeldButton("svenson_gvrm_zero_gravity", "Zero gravity", 0x44, nordic_only=True),
+        HeldButton("svenson_gvrm_flat", "Flat", 0x45, nordic_only=True),
+        HeldButton("svenson_gvrm_bed_light", "Toggle bed light", 0x46, nordic_only=True),
+        HeldButton("svenson_gvrm_massage_off", "Massage off", 0x47, nordic_only=True),
+    ),
+)
 MASSAGE_TIMERS: Final = {10: 0x5F, 20: 0x63, 30: 0x61}
 APRM_MASSAGE_TIMERS: Final = {15: 0x5F, 30: 0x63}
 RESET_LAYOUTS: Final = frozenset({"B9TT", "D7RM", "I4RM", "I5RM", "ZRI0", "DHRM", "DIRM"})
@@ -489,7 +512,7 @@ def _catalog_layout(code: str) -> Layout:
 
 
 LAYOUTS: Final[Mapping[str, Layout]] = {
-    code: HAND_TUNED_LAYOUTS.get(code) or _catalog_layout(code)
+    code: GVRM_LAYOUT if code == "GVRM" else (HAND_TUNED_LAYOUTS.get(code) or _catalog_layout(code))
     for code in sorted(catalog.LAYOUT_PANEL)
 }
 # Shared classic services already discover the other handset prefixes. Keep the

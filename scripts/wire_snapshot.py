@@ -3064,6 +3064,8 @@ def route_scenarios() -> list[Scenario]:
             ("bnrm", "smart_base", "MPE_HJ006-1", "BNRM"),
             ("btrm", "smart_base", "BTRM", "BTRM"),
             ("d7rm", "smart_base", "ZRS1", "D7RM"),
+            ("gvrm-w1", "smart_base", "GVRM", "GVRM"),
+            ("gvrm-raw", "dorsal:n1", "GVRM", "GVRM"),
         )
     )
     scenarios += [Scenario(id=f"enso:{n}", bed_type="enso", entry_data={"product_type": str(n), "motor_count": n}, layout_id="enso") for n in (3, 4)]
@@ -5056,6 +5058,8 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         scenario.bed_type == "solace" and scenario.protocol_variant in ("flexirest", "sleep_sophie")
     ) or (
         scenario.bed_type == "stareep" and CONF_STAREEP_APP_PROFILE in scenario.entry_data
+    ) or (
+        scenario.bed_type == "richmat_classic_apps" and scenario.protocol_variant == "svenson"
     ):
         # New profile gates are driven by its scripted notifications, not by
         # invented initial state. Keep all pre-existing scenarios unchanged.

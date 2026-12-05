@@ -1566,6 +1566,9 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
             finally:
                 CONTROLLER_GESTURE_RELEASE.reset(token)
             return
+        if self._coordinator.is_connected and (controller := self._coordinator.controller) is not None:
+            with self._side_scope():
+                controller.validate_button_press(self._spec.key)
         if self._spec.inspection:
             await self._coordinator.async_execute_controller_inspection(
                 press_fn, resource=self._spec.scheduler_resource
