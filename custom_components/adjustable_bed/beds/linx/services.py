@@ -1,4 +1,4 @@
-"""The Linx manual snore intervention action. Alarm clears use the shared ``set_alarm``."""
+"""Linx actions for manual snore intervention and labelled alarm recalls."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 
 from ...const import DOMAIN
 from ...import_executor import async_import_modules
+from ...profiles import linx as app
 
 
 def register_services(hass: HomeAssistant) -> None:
@@ -28,18 +29,30 @@ def register_services(hass: HomeAssistant) -> None:
         await async_import_modules(hass, "beds.linx.controller")
         from .controller import LinxController
 
+        position: str | None = call.data.get("position")
+
+        def validate(controller: LinxController) -> None:
+            if position is None:
+                controller.validate_snore_intervention()
+            else:
+                controller.validate_alarm_recall(position)
+
         async def execute(controller: LinxController) -> None:
-            await controller.snore_intervention(
-                keep=call.data["hold_minutes"],
-                speed=call.data["up_speed"],
-                lift=call.data["lift_time"],
-            )
+            if position is None:
+                await controller.snore_intervention(
+                    keep=call.data["hold_minutes"],
+                    speed=call.data["up_speed"],
+                    lift=call.data["lift_time"],
+                )
+            else:
+                await controller.recall_alarm_position(position)
 
         await _preflight_and_execute(
             targets,
             LinxController,
             execute,
-            validate=lambda controller: controller.validate_snore_intervention(),
+            validate=validate,
+            require_live=position is not None,
             resource=None,
             cancel_running=True,
             admissions=admissions,
@@ -58,6 +71,19 @@ def register_services(hass: HomeAssistant) -> None:
                 vol.Optional("hold_minutes", default=10): parameter,
                 vol.Optional("up_speed", default=10): parameter,
                 vol.Optional("lift_time", default=10): parameter,
+                **SIDE_FIELD,
+            }
+        ),
+    )
+    positions = {position for model in app.ALARM_POSITIONS.values() for position in model}
+    hass.services.async_register(
+        DOMAIN,
+        "linx_alarm_recall",
+        handle,
+        schema=vol.Schema(
+            {
+                vol.Required("device_id"): DEVICE_IDS,
+                vol.Required("position"): vol.In(positions),
                 **SIDE_FIELD,
             }
         ),

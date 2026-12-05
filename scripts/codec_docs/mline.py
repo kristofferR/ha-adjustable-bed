@@ -208,11 +208,16 @@ def meise_settings() -> str:
         ("OKIN alarm set (M1, Monday and Tuesday at 07:42)", okin.alarm(0x86, "memory_1", 7, 42)),
         ("Enable automatic anti-snore (head, medium)", sinca_codec.anti_snore(1, 3)),
         ("Disable automatic anti-snore", codec.anti_snore(False, 0, 0)),
+        *(
+            (f"Test anti-snore {name}", codec.anti_snore(True, 1, position, demo=True))
+            for name, position in meise.POSITIONS.items()
+        ),
         ("Settings query", codec.AUXILIARY["checkState"]),
         ("Turn privacy on", codec.AUXILIARY["openPrivacyMode"]),
         ("Turn privacy off", codec.AUXILIARY["closePrivacyMode"]),
         ("Read new history", codec.AUXILIARY["gainNewHistoricalData"]),
         ("Read all history", codec.AUXILIARY["gainAllHistoricalData"]),
+        ("Acknowledge history", codec.AUXILIARY["confirmGainHistoryData"]),
     )
     return _block(_table(("Setting", "Frame"), ((label, _hex(frame)) for label, frame in frames)))
 
