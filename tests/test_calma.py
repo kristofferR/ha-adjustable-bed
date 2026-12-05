@@ -142,19 +142,61 @@ def test_smartbed_suffixes_select_only_the_traced_cb37_route(name, cb37):
     assert (calma.alternate_receiver(name) is calma.Receiver.CB37) is cb37
 
 
-async def test_alternate_snapshot_mints_offline_controls_but_cannot_select_live_frames():
-    coordinator = _FactoryCoordinator()
-    coordinator.entry.data["capabilities"] = {"calma": {"receiver": "elevate"}}
-    offline = await create_controller(coordinator, const.BED_TYPE_CALMA, "auto", None)
-    assert isinstance(offline, CalmaAlternateController)
-    assert offline.receiver is calma.Receiver.ELEVATE
-    assert not offline.supports_memory_presets and not offline.supports_lights
-    coordinator.client = _client()
-    with pytest.raises(BedNotConnectedError) as error:
-        await create_controller(
-            coordinator, const.BED_TYPE_CALMA, "auto", coordinator.client, device_name="Remembered",
-        )
-    assert error.value.translation_key == "calma_incompatible_receiver"
+async def test_startup_snapshot_rebuilds_offline_controls_but_cannot_select_live_frames(
+    hass, mock_coordinator_connected, mock_establish_connection, mock_async_ble_device_from_address,
+):
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        data={
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:01",
+            CONF_NAME: "Calma",
+            const.CONF_BED_TYPE: const.BED_TYPE_CALMA,
+        },
+    )
+    entry.add_to_hass(hass)
+    device = mock_async_ble_device_from_address.return_value
+    device.address = entry.data[CONF_ADDRESS]
+    device.name = "SMARTBED94"
+    client = _client()
+    for service in client.services:
+        for characteristic in service.characteristics:
+            characteristic.descriptors = []
+    client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
+
+    async def establish(*_args, **_kwargs):
+        client.is_connected = True
+        return client
+
+    mock_establish_connection.side_effect = establish
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    try:
+        await coordinator.async_prime_offline_controller()
+        assert coordinator.capability_controller is None
+        with virtual_clock():
+            assert await coordinator.async_connect()
+        assert isinstance(coordinator.controller, CalmaAlternateController)
+        assert entry.data["capabilities"]["calma"] == {"receiver": "cb37"}
+    finally:
+        await coordinator.async_shutdown()
+
+    restarted = AdjustableBedCoordinator(hass, entry)
+    try:
+        mock_establish_connection.reset_mock()
+        await restarted.async_prime_offline_controller()
+        offline = restarted.capability_controller
+        assert isinstance(offline, CalmaAlternateController)
+        assert offline.receiver is calma.Receiver.CB37
+        assert offline.alarm_capability is not None
+        assert not offline.supports_memory_presets and not offline.supports_lights
+        mock_establish_connection.assert_not_awaited()
+
+        device.name = "Remembered"
+        client.write_gatt_char.reset_mock()
+        with virtual_clock():
+            assert not await restarted.async_connect()
+        client.write_gatt_char.assert_not_awaited()
+    finally:
+        await restarted.async_shutdown()
 
 
 @pytest.mark.parametrize("wrong_service", [False, True])

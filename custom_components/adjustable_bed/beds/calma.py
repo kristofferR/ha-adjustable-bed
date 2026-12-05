@@ -66,17 +66,18 @@ class CalmaUartController(PeriodicOkinUartController):
     require_movement_write = True
     release_unwritten_hold = True
     gatt_error_key = "calma_gatt"
-    capability_route: str = "cb24"
+    capability_route: str = calma.CB24_ROUTE
 
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
         return CapabilitySnapshotPolicy(deferred_reload=True)
 
     def capability_snapshot(self) -> dict[str, str]:
-        stored = self._coordinator.entry.data.get("capabilities")
-        if self.capability_route == "cb24" and not (isinstance(stored, dict) and "calma" in stored):
-            return {}
         return {"receiver": self.capability_route}
+
+    async def async_after_connect(self, session: ControllerSession) -> None:
+        if session.is_current():
+            session.persist_capability_snapshot()
 
     async def _send(
         self, link: Link, frame: bytes, cancel: asyncio.Event, *, repeat: int = 1,
@@ -409,9 +410,8 @@ async def build_controller(ctx: BuildContext) -> CalmaUartController:
     name = calma.receiver_name(
         ctx.advertisement_local_name or ctx.advertisement_name, ctx.live_device_name,
     )
-    stored = ctx.stored_capabilities("calma") or {}
-    stored_receiver = stored.get("receiver")
-    saved = next((option for option in calma.Receiver if option.value == stored_receiver), None)
+    stored = calma.snapshot_route(ctx.stored_capabilities("calma"))
+    saved = stored if isinstance(stored, calma.Receiver) else None
     receiver = saved if ctx.client is None else calma.alternate_receiver(name)
     if receiver is not None:
         await ctx.preload("calma_alternate")

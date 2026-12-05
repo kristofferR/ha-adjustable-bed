@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Literal
 
 from ..alarm import AlarmRequest
 from ..codec import okin_5a, okin_cb37
@@ -46,6 +46,7 @@ WAKE_ACTIONS: Final = MappingProxyType({
 })
 EXECUTION: Final = STREAM_HOLD
 _DOT_IDS: Final = frozenset({b"\x00\x00", b"\x00\x01", b"\x00\x31", b"\x00\x02", b"\x00\x04"})
+CB24_ROUTE: Final = "cb24"
 
 
 class Receiver(StrEnum):
@@ -64,6 +65,16 @@ class Receiver(StrEnum):
     @property
     def needs_revision(self) -> bool:
         return self is not self.CB37
+
+
+def snapshot_route(snapshot: object) -> Receiver | Literal["cb24"] | None:
+    """Identify a receiver from a completed Calma startup's snapshot."""
+    if not isinstance(snapshot, Mapping):
+        return None
+    route = snapshot.get("receiver")
+    if route == CB24_ROUTE:
+        return CB24_ROUTE
+    return next((receiver for receiver in Receiver if receiver.value == route), None)
 
 
 _RECEIVER_PREFIXES: Final = (
