@@ -6659,6 +6659,12 @@
  "sensor:ergobq_diy_remaining": {
   "card_section": "hidden"
  },
+ "sensor:ergobq_firmware_version": {
+  "card_section": "hidden"
+ },
+ "sensor:ergobq_hardware_version": {
+  "card_section": "hidden"
+ },
  "sensor:ergobq_head_remaining": {
   "card_section": "hidden"
  },
@@ -6669,6 +6675,12 @@
   "card_section": "hidden"
  },
  "sensor:ergobq_light_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:ergobq_product_id": {
+  "card_section": "hidden"
+ },
+ "sensor:ergobq_schedule_count": {
   "card_section": "hidden"
  },
  "sensor:ergoguest_anti_snore_sensitivity": {

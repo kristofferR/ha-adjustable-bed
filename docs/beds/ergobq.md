@@ -24,7 +24,7 @@ The shared Nordic UART service alone does not identify an ErgoBQ bed.
 | Memory Presets | Two memories; recall, save and scene-default restore |
 | Massage | Head and legs, intensity, mode, timer and parameter-dependent synchronization |
 | Lights | Underbed on/off, brightness, RGB and auto-off timer |
-| Schedules | Complete custom or DIY records, including explicit enable, disable and delete |
+| Schedules | Read and write custom or DIY schedules, including enable, disable and delete |
 | DIY | Run saved modes, supply an existing app program, terminate and report remaining time |
 | Split Controls | A/B/AB route and directional force sync on one receiver; no HA paired conversion |
 | Diagnostics | Named fault flags, bed identity and sync partner state |
@@ -156,10 +156,14 @@ edits require a complete current zone report. Both zones are written only when
 massage sync is enabled **and their current parameters match**; otherwise only
 the requested zone is written. Values from an old BLE connection are ignored.
 
-CMD01 metadata TLVs are parsed without assigning unverified device-info labels.
+Refresh hardware metadata reads the product ID, hardware version and firmware
+version. Enable the corresponding diagnostic sensors to view them.
 DP60 supports the fixed segment parser and a length recognizer for optional TLV
-segments. The complex DP41 collection parser is unavailable. Schedule writes
-always use complete caller-provided records and never merge an inferred cache.
+segments. DP41 schedule reports update the **Reported schedules** diagnostic
+sensor. Its attributes list the reported tasks, times, weekdays and enabled
+states. A deletion removes its task and a clear-all empties the list. A reply
+for a pending schedule write updates that task. Other reports replace the list.
+Schedule writes use complete caller-provided records.
 
 ### STOP and release behavior
 
@@ -183,9 +187,9 @@ No physical STOP-latency or disconnect-failsafe guarantee is established.
 
 #### Setup
 
-Choose **ErgoBQ BED app** and the explicit BED product ID. An exact product ID
-in service data can refine discovery; no generic UART name or UUID is accepted
-as product identity. The optional serial is the first six bytes of manufacturer
+Choose **ErgoBQ BED app** and the explicit BED product ID. The app's `BSQ` and
+`MindLax` name tokens are discovery hints. The service-data product ID identifies
+the electric bed. The optional serial is the first six bytes of manufacturer
 data under company `FFFF`, written as hex. Blank uses the app's two-motor default.
 The separate MindLax mattress is not a BED product.
 
@@ -257,11 +261,8 @@ See [Actions and automations](../SERVICES.md#ergobq-bed-actions) for parameters.
 #### Evidence
 
 Based on ErgoBQ 1.8.1 (27). Hardware behavior, target calibration, credential
-availability and real-world release latency remain unverified. The full
-schedule collection parser and broader app lifecycle/metadata reconciliation
-remain incomplete. Wi-Fi, bed network administration, cloud/accounts,
-OTA/DFU, audio playback, dedicated mattress and unrelated companion products
-are outside this integration.
+availability and real-world release latency remain unverified. Background and
+reconnect behavior and unlink ordering still need analysis.
 
 ## Notes
 
