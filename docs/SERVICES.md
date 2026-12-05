@@ -139,7 +139,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`majestichome`](#majestichome) | Majestic Home: settings | Read, create, edit, turn on or off, or delete the bed's alarms. Set the clock with Set bed clock. |
 | [`richmat_mh_control`](#richmat_mh_control) | Nisco and MLILY Supreme: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
 | [`richmat_mh_sleep_mode`](#richmat_mh_sleep_mode) | Nisco: sleep sensor mode | Set the separate sleep sensor for one or two sleepers. |
-| [`richmat_legacy`](#richmat_legacy) | SleepEvolution and W.Silver Products: run control | Run a control from the selected app and name prefix, as a press or a save. |
+| [`richmat_legacy`](#richmat_legacy) | Richmat legacy: run control | Run a control from the selected app and name prefix, as a press or a save. |
 | [`enso2_light_color`](#enso-2-accessories) | Set bed light color | Sends one RGB update after the receiver reports a color light. |
 | [`enso2_aroma_schedule`](#enso-2-accessories) | Set aroma schedule | Saves startup and pause times after the receiver reports an aroma accessory. |
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
@@ -485,6 +485,7 @@ the name against its own rules before any name changes:
 | [Dream Motion HD](beds/jiecang.md#dream-motion-hd) | 1 to 20 plain letters, digits, spaces and punctuation |
 | [Comfort Motion app](beds/jiecang.md#comfort-motion-app) | 1 to 18 plain letters, digits, dots or underscores, on beds that report a renameable name |
 | [Dunlopillo Remote](beds/keeson.md#dunlopillo-remote) | 1 to 14 characters after outer spaces are removed; ASCII recommended because multibyte names can be cut short |
+| [Softide BLE H and Softide BLE M](beds/softide-eebb.md) | 1 to 14 printable ASCII characters after outer spaces are removed |
 | [Enso Remote](beds/keeson.md#enso-remote) | 1 to 14 characters after leading and trailing spaces are removed; names with accented letters are cut short (see the guide) |
 | [INNOVA](beds/keeson.md#innova-profile) | At most 14 characters as typed, not empty after leading and trailing spaces are removed |
 | [FurniMove](beds/furnimove.md#controls-and-actions) | One bed at a time; a name of at most 18 characters, after leading and trailing spaces are removed, that no other bed uses |
@@ -2784,20 +2785,26 @@ position** and **Restart bed** buttons for homing and restarting.
 | Field | Name | Meaning |
 |-------|------|---------|
 | `control` | Control | Name of a control on your bed's remote, as listed in the Richmat guide. |
-| `operation` | Operation | Press runs the control as the app's button does, so pressing a preset longer than the app's save time also saves it. Save runs only the save step. One of `gesture` (Press) or `program` (Save). |
+| `operation` | Operation | Press holds the control for the requested duration. Some controls save when held long enough. Save runs only the save step. One of `gesture` (Press) or `program` (Save). |
 | `duration_ms` | Press length | Milliseconds, 1 to 60000. Applies to a press only. |
+| `confirmed` | Confirm save | Set to true for ZERO G when the control can overwrite a position. |
 
-### SleepEvolution and W.Silver Products 3.x controls
+### SleepEvolution, W.Silver Products 3.x and ZERO G controls
 
 `adjustable_bed.richmat_legacy` runs a `control` of your bed's remote. The
 control names depend on the app and the start of the bed's Bluetooth name, as
-the [Richmat guide](beds/richmat.md#sleepevolution--wsilver-products-3x) lists.
+the guides for [SleepEvolution and W.Silver Products 3.x](beds/richmat.md#sleepevolution--wsilver-products-3x) and [ZERO G](beds/richmat.md#zero-g-remfit) list.
 
 | Field | What it does |
 |---|---|
-| `operation: gesture` (default) | Presses the control as the app's button does. Pressing a preset longer than the app's save time also saves it |
+| `operation: gesture` (default) | Presses the control as the app's button does. Presets that use a hold counter can save after a long press. ZERO G V1 uses a separate Save operation. |
 | `duration_ms` | How long the press lasts, 1 to 60000 ms, default 1000 |
 | `operation: program` | Only for a control that can save. Saves, then releases; `duration_ms` is not used |
+| `confirmed` | Set to true for ZERO G saves, including Set position and gestures long enough to save. Short recalls leave this off. |
+
+Use a confirmed save button or `richmat_legacy` with `confirmed: true` to save
+a ZERO G position. The generic `hold_control` action accepts movement and
+bounded recalls. It rejects a ZERO G hold that could save a position.
 
 For example, this recalls the displayed M1 control on the **A1** profile:
 

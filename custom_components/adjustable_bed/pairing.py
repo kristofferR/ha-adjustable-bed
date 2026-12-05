@@ -63,6 +63,7 @@ from .const import (
     BED_TYPE_KEESON,
     BED_TYPE_KOMFYD,
     BED_TYPE_LATTOFLEX,
+    BED_TYPE_LEVA,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
@@ -122,6 +123,7 @@ from .const import (
     CONF_PROTOCOL_VARIANT,
     CONF_REVERSE_MOTORS,
     CONF_SIDE,
+    CONF_VMATBASIC_PROFILE,
     ESHINE_OKIN_PROFILES,
     GLIDEAWAY_MOTION_MODELS,
     KAIDI_VARIANT_SEAT_1,
@@ -661,6 +663,11 @@ def single_data_from_child(descriptor: Mapping[str, Any]) -> dict[str, Any]:
                 data.pop(key, None)
         return data
 
+    return _without_pair_bookkeeping(descriptor)
+
+
+def _without_pair_bookkeeping(descriptor: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a side's own bed configuration: no side, provenance or pair snapshots."""
     data = {
         key: value
         for key, value in descriptor.items()
@@ -1006,4 +1013,148 @@ def build_single_address_pair_entry_data(
             CONF_PAIR_CHILDREN: [left, right],
         }
     )
+    return data
+
+
+def side_setup(
+    entry_data: Mapping[str, Any],
+    side: str,
+    options: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Return the setup one side of a separate-address pair runs, as a standalone bed's.
+
+    It is what the side's coordinator reads, without the side, the provenance
+    and the pairing snapshots that only a descriptor carries.
+    """
+    return _without_pair_bookkeeping(effective_child_data(entry_data, side, options))
+
+
+def single_address_setup(entry_data: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the setup a single-address pair's one receiver runs, as a standalone bed's."""
+    return {
+        key: value
+        for key, value in entry_data.items()
+        if key not in _PAIR_ONLY_DESCRIPTOR_KEYS
+        and key != KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS
+    }
+
+
+def vmatbasic_pair_supported(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
+    """Only the linked V-MAT Basic profiles run two receivers as one bed."""
+    return all(item.get(CONF_VMATBASIC_PROFILE) in {"cbi", "xtbox"} for item in (left, right))
+
+
+def pair_layouts_match(
+    bed_type: object, left: Mapping[str, Any], right: Mapping[str, Any]
+) -> bool:
+    """Return whether two sides' motor layouts allow combined controls."""
+    if left == right or bed_type in (BED_TYPE_LEVA, BED_TYPE_TRUEMOTION):
+        # Leva and TrueMotion select each receiver's model independently.
+        # Combined controls still require a common capability on both sides.
+        return True
+    if bed_type != "instant_comfort":
+        return False
+
+    def without_pillow(layout: Mapping[str, Any]) -> dict[str, Any]:
+        return {**layout, "motor_keys": [key for key in layout["motor_keys"] if key != "pillow"]}
+
+    return without_pillow(left) == without_pillow(right)
+
+
+def single_address_pairing_needs_proof(bed_type: object, variant: object) -> bool:
+    """Whether Left and Right controls need a check on the connected receiver first."""
+    return bed_type in {"casper_base", "hush_base", "silksnow"} or (
+        bed_type == "richmat_classic_apps" and variant in ("jerome2", "dreamlab2")
+    )
+
+
+def rebuild_pair_entry_data(
+    entry_data: Mapping[str, Any],
+    entry_options: Mapping[str, Any],
+    setups: Mapping[str, Mapping[str, Any]],
+    layouts: Mapping[str, Mapping[str, Any] | None],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return a separate-address pair's data and options with both sides on new setups.
+
+    Each side's descriptor becomes its new setup, which is also what a later
+    split restores. A shared setting the setups no longer agree on leaves the
+    parent, and the inheritable options are folded into the sides, so neither
+    can shadow a side's new setup. Raises what ``build_pair_entry_data`` raises
+    for setups that cannot run as one bed.
+    """
+    olds = {side: get_child(entry_data, side) or {} for side in PAIR_SIDES}
+
+    def octo_snapshot(side: str) -> dict[str, Any] | None:
+        # A snapshot describes the receiver under the bed type that captured it.
+        if setups[side].get(CONF_BED_TYPE) != olds[side].get(CONF_BED_TYPE):
+            return None
+        return octo_snapshot_from_descriptor(olds[side])
+
+    def origin(side: str) -> tuple[str, str | None] | None:
+        entry_id = olds[side].get(KEY_ABSORBED_ENTRY_ID)
+        return (entry_id, olds[side].get(KEY_ORIGIN_UNIQUE_ID)) if entry_id else None
+
+    left, right = setups[SIDE_LEFT], setups[SIDE_RIGHT]
+    built = build_pair_entry_data(
+        left,
+        right,
+        name=entry_data.get(CONF_NAME, ""),
+        left_octo_snapshot=octo_snapshot(SIDE_LEFT),
+        right_octo_snapshot=octo_snapshot(SIDE_RIGHT),
+        left_layout_snapshot=layouts.get(SIDE_LEFT),
+        right_layout_snapshot=layouts.get(SIDE_RIGHT),
+        left_origin=origin(SIDE_LEFT),
+        right_origin=origin(SIDE_RIGHT),
+        left_origin_title=olds[SIDE_LEFT].get(KEY_ORIGIN_TITLE),
+        right_origin_title=olds[SIDE_RIGHT].get(KEY_ORIGIN_TITLE),
+        left_origin_source=olds[SIDE_LEFT].get(KEY_ORIGIN_SOURCE),
+        right_origin_source=olds[SIDE_RIGHT].get(KEY_ORIGIN_SOURCE),
+        left_origin_data=left,
+        right_origin_data=right,
+        left_origin_options={},
+        right_origin_options={},
+    )
+    for side in PAIR_SIDES:
+        # A side without an absorbed entry still splits under its own unique ID.
+        if not olds[side].get(KEY_ABSORBED_ENTRY_ID) and (
+            unique_id := olds[side].get(KEY_ORIGIN_UNIQUE_ID)
+        ):
+            child = get_child(built, side)
+            assert child is not None
+            child[KEY_ORIGIN_UNIQUE_ID] = unique_id
+    data = dict(entry_data)
+    for key in inheritable_child_fields(entry_data):
+        if key == CONF_NAME:
+            continue
+        if key in left and key in right and left[key] == right[key]:
+            data[key] = left[key]
+        else:
+            data.pop(key, None)
+    data[CONF_BED_TYPE] = built[CONF_BED_TYPE]
+    data[CONF_PAIR_CHILDREN] = built[CONF_PAIR_CHILDREN]
+    folded = inheritable_child_fields(entry_options)
+    return data, {key: value for key, value in entry_options.items() if key not in folded}
+
+
+def rebuild_single_address_pair_entry_data(
+    entry_data: Mapping[str, Any], setup: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Return a single-address pair's data with its one receiver on a new setup.
+
+    Raises ``ValueError`` when the setup has no Left and Right controls to keep.
+    """
+    old = next(iter(iter_children(entry_data)), {})
+    data = build_single_address_pair_entry_data(
+        setup,
+        name=entry_data.get(CONF_NAME) or setup.get(CONF_NAME) or "",
+        origin_entry_id=old.get(KEY_ABSORBED_ENTRY_ID),
+        origin_unique_id=old.get(KEY_ORIGIN_UNIQUE_ID),
+        origin_title=old.get(KEY_ORIGIN_TITLE),
+        origin_source=old.get(KEY_ORIGIN_SOURCE),
+        origin_options={},
+    )
+    if KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS in entry_data:
+        data[KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS] = entry_data[
+            KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS
+        ]
     return data

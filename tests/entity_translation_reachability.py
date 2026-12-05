@@ -126,9 +126,13 @@ async def factory_controllers() -> list[BedController]:
         controller._features_complete.set()
         controllers.append(controller)
     from custom_components.adjustable_bed.beds.shus.controller import ShusController
-    from custom_components.adjustable_bed.profiles.shus import Layout
+    from custom_components.adjustable_bed.profiles.shus import Layout, LiftLayout
 
     controllers.extend(ShusController(_FactoryCoordinator(), layout) for layout in Layout)
+    controllers.extend(
+        ShusController(_FactoryCoordinator(), Layout.ONE, lift)
+        for lift in (LiftLayout.WHOLE, LiftLayout.SPLIT)
+    )
     from custom_components.adjustable_bed.beds.cheers_smart_bed import CheersSmartBedController
     from custom_components.adjustable_bed.profiles.cheers_smart_bed import MOVING_PARTS
 
@@ -159,6 +163,12 @@ async def factory_controllers() -> list[BedController]:
                 coordinator = _FactoryCoordinator()
                 coordinator.entry.data = {CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant}
                 controllers.append(await create_controller(coordinator, bed_type, variant, client=None))
+            continue
+        if bed_type == "zero_g":
+            from custom_components.adjustable_bed.profiles.zero_g import PREFIXES
+
+            for prefix in PREFIXES:
+                controllers.append(await _create_controller_for_bed_type(bed_type, prefix))
             continue
         default = await _create_controller_for_bed_type(bed_type)
         controllers.append(default)

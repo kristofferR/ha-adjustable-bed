@@ -1544,6 +1544,12 @@
   "card_role": "up",
   "card_motor": "easyctrl_seat_4"
  },
+ "button:electrobed_decline": {
+  "card_section": "presets"
+ },
+ "button:electrobed_rise": {
+  "card_section": "presets"
+ },
  "button:elevate_actuator_1_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3358,6 +3364,31 @@
  "button:shuda_release": {
   "card_section": "hidden"
  },
+ "button:shus_left_back_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "shus_left_back"
+ },
+ "button:shus_left_back_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "shus_left_back"
+ },
+ "button:shus_left_relax": {
+  "card_section": "presets"
+ },
+ "button:shus_relax": {
+  "card_section": "presets"
+ },
+ "button:shus_right_flat": {
+  "card_section": "presets"
+ },
+ "button:shus_right_relax": {
+  "card_section": "presets"
+ },
+ "button:shus_right_tv": {
+  "card_section": "presets"
+ },
  "button:simmons_blue_combined_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3429,6 +3460,9 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "sleep_assist_pro_side_b"
+ },
+ "button:sleep_sophie_refresh": {
+  "card_section": "hidden"
  },
  "button:sleepfunction_scoped_catalog_action": {
   "card_section": "utility"
@@ -3652,6 +3686,10 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "smart_comfort_reclining"
+ },
+ "button:smart_life_massage_timer_cycle": {
+  "card_section": "massage",
+  "card_role": "timer"
  },
  "button:smart_sleep_ai_zero": {
   "card_section": "presets"
@@ -5057,6 +5095,10 @@
   "card_section": "motors",
   "card_motor": "selected_motor"
  },
+ "cover:shus_left_back": {
+  "card_section": "motors",
+  "card_motor": "shus_left_back"
+ },
  "cover:sleep_assist_pro_side_b": {
   "card_section": "motors",
   "card_motor": "sleep_assist_pro_side_b"
@@ -5768,8 +5810,16 @@
  "number:richmat_rise_lamp_seconds": {
   "card_section": "utility"
  },
+ "number:right_back_position": {
+  "card_section": "motors",
+  "card_motor": "right_back"
+ },
  "number:shus_heat": {
   "card_section": "climate"
+ },
+ "number:shus_left_back_position": {
+  "card_section": "motors",
+  "card_motor": "shus_left_back"
  },
  "number:shus_left_firmness": {
   "card_section": "utility"
@@ -5922,6 +5972,9 @@
  "number:vmatbasic_mood_speed": {
   "card_section": "lighting",
   "card_role": "mood"
+ },
+ "number:wellness_retreat_light_colour": {
+  "card_section": "lighting"
  },
  "select:active_sleep_speed": {
   "card_section": "utility"
@@ -6398,6 +6451,9 @@
  "select:vmatbasic_mood_palette": {
   "card_section": "lighting",
   "card_role": "mood"
+ },
+ "select:wellness_retreat_side": {
+  "card_section": "motors"
  },
  "sensor:active_sleep_height": {
   "card_section": "utility"
@@ -7463,6 +7519,10 @@
  "sensor:sleep_assistant_alarm_6": {
   "card_section": "utility"
  },
+ "sensor:sleep_assistant_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
  "sensor:sleeptime_alarm_status": {
   "card_section": "hidden"
  },
@@ -7925,6 +7985,9 @@
  },
  "switch:ai_bed_massage_head": {
   "card_section": "massage"
+ },
+ "switch:aireloom_outlet": {
+  "card_section": "utility"
  },
  "switch:ar_connect_silent": {
   "card_section": "utility"

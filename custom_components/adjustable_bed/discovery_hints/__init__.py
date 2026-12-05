@@ -21,7 +21,7 @@ from __future__ import annotations
 import importlib
 import json
 import pkgutil
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -47,6 +47,7 @@ __all__ = [
     "Hint",
     "first_pass",
     "manifest_matchers",
+    "service_bed_types",
 ]
 
 
@@ -156,3 +157,14 @@ def first_pass(service_info: BluetoothServiceInfoBleak) -> FirstPass:
     """
     adv = advertisement(service_info)
     return FirstPass(tuple(hint for hint in _ALL_HINTS if hint.matches(adv)))
+
+
+def service_bed_types(service_uuids: Iterable[str]) -> frozenset[str]:
+    """Every bed type whose declared service is among a connected bed's services."""
+    uuids = {str(uuid).lower() for uuid in service_uuids}
+    return frozenset(
+        bed_type
+        for hint in _ALL_HINTS
+        if isinstance(hint, ServiceHint) and hint.uuid in uuids
+        for bed_type in hint.bed_types
+    )

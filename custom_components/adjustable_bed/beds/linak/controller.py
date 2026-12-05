@@ -41,6 +41,7 @@ from ...const import (
     LINAK_TIMER_SERVICE_UUID,
     LINAK_VARIANT_AA_CONTROL_MY_BED,
     LINAK_VARIANT_CARPE_DIEM,
+    LINAK_VARIANT_ILOOM,
     LINAK_VARIANT_PERFORMANCE,
 )
 from ...controller_state import AnyStateKey, StateKey
@@ -1405,7 +1406,7 @@ class LinakController(BedController):
     def _handle_timer_data(self, data: bytes | bytearray) -> None:
         """Parse and publish timer info and lifecycle events."""
         try:
-            timer = decode_timer(data)
+            timer = decode_timer(data, signed_info=self._profile is LinakProfile.AA_CONTROL_MY_BED)
         except ValueError as err:
             _LOGGER.warning("Ignoring invalid Linak timer payload %s: %s", bytes(data).hex(), err)
             return
@@ -2940,8 +2941,13 @@ class LinakController(BedController):
                 raise
 
 
-async def build_controller(ctx: BuildContext) -> LinakController:
+async def build_controller(ctx: BuildContext) -> BedController:
     """Build the controller for the selected profile and stored capabilities."""
+    if ctx.variant == LINAK_VARIANT_ILOOM:
+        await ctx.preload("linak.iloom")
+        from .iloom import IloomController
+
+        return IloomController(ctx.coordinator)
     if ctx.variant == LinakProfile.TEMPUR_RELAX.value:
         await ctx.preload("linak.tempur_relax")
         from ...codec.linak import manufacturer_product

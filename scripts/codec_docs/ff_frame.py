@@ -14,6 +14,7 @@ from custom_components.adjustable_bed.profiles.qms_trimix import (
 )
 from scripts.codec_docs._common import Block, _block, _hex, _table
 from scripts.codec_docs._flexirest import BLOCKS as FLEXIREST_BLOCKS
+from scripts.codec_docs._sleep_sophie import BLOCKS as SLEEP_SOPHIE_BLOCKS
 from scripts.codec_docs._sophie import BLOCKS as SOPHIE_BLOCKS
 
 GUIDE = "docs/beds/ff_frame.md"
@@ -27,10 +28,12 @@ _ROUTE_NAMES = {
     "motion_flex": "MotionFlex",
     "woosa": "Woosa Sleep",
     "sophie": "Sophie",
+    "sleep_sophie": "Sleep Sophie",
     "legacy_s4_y": "Legacy S4-Y",
     "unverified": "Unverified",
 }
-_FF_QUERIES = {"q1": "Q1", "q2": "Q2", "home_k2": "Q1 (Q2 for compound names)", "woosa": "Woosa"}
+_FF_QUERIES = {"q1": "Q1", "q2": "Q2", "home_k2": "Q1 (Q2 for compound names)", "woosa": "Woosa",
+               "sleep_sophie": "Seven name-selected schedules"}
 _FF_AXES: dict[ff_profiles.Axis, tuple[str, bytes, bytes]] = {
     "back": ("Back", C.MOTOR_BACK_UP, C.MOTOR_BACK_DOWN),
     "legs": ("Legs", C.MOTOR_LEGS_UP, C.MOTOR_LEGS_DOWN),
@@ -79,7 +82,7 @@ def _ff_flags(profile: ff_profiles.SolaceProfile, *names: str) -> str:
 def _ff_startup(profile: ff_profiles.SolaceProfile) -> str:
     if profile.queries is None:
         return "none"
-    if profile.key in ("woosa", "sophie"):
+    if profile.key in ("woosa", "sophie", "sleep_sophie"):
         return f"{_ROUTE_NAMES[profile.key]} startup schedule"
     clock = "clock, " if profile.clock_sync else ""
     light = ", light status" if profile.clock_sync else ""
@@ -198,7 +201,7 @@ def render_ff_frame_transports() -> str:
                 (
                     f"`{ff_codec.SERVICE_UUID}` (advertised, not required)",
                     f"`{ff_codec.CHARACTERISTIC_UUID}`",
-                    "Solace routes, Woosa Sleep, BedSense, Motion Bed, Sophie, and Sealy FlexiRest",
+                    "Solace routes, Woosa Sleep, BedSense, Motion Bed, Sophie, Sleep Sophie, and Sealy FlexiRest",
                 ),
                 (
                     "Any discovered service",
@@ -217,6 +220,7 @@ def render_ff_frame_transports() -> str:
 
 def render_ff_frame_electrobed() -> str:
     profile = ff_profiles.ELECTROBED_S3_4
+    lift_up, lift_down = profile.movement["lift"]
     return _block(
         _table(
             ("Control", "Raise (hex)", "Lower (hex)", "Release (hex)"),
@@ -224,7 +228,15 @@ def render_ff_frame_electrobed() -> str:
                 (axis.capitalize(), _hex(up), _hex(down), _hex(profile.stop))
                 for axis, (up, down) in profile.movement.items()
             ),
-        )
+        ),
+        _table(
+            ("Shortcut", "Press (hex)", "Release (hex)"),
+            (
+                ("Flat", _hex(profile.flat), "n/a"),
+                ("Rise", _hex(lift_up), _hex(profile.stop)),
+                ("Decline", _hex(lift_down), _hex(profile.stop)),
+            ),
+        ),
     )
 
 
@@ -539,4 +551,4 @@ BLOCKS: list[Block] = [
 ]
 
 
-BLOCKS += SOPHIE_BLOCKS + FLEXIREST_BLOCKS
+BLOCKS += SOPHIE_BLOCKS + SLEEP_SOPHIE_BLOCKS + FLEXIREST_BLOCKS

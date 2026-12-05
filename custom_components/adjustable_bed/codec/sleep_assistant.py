@@ -53,10 +53,41 @@ def instruction(value: int) -> bytes:
     return aa_key(value if value in INSTRUCTIONS else 0)
 
 
-def aa_key(value: int) -> bytes:
-    """The shared fourteen-byte AA carrier, before an app's sparse-key gate."""
-    body = b"\xaa\x03\x00\x0a\x00\x04\x01" + (value & 0xFFFFFFFF).to_bytes(4, "little")
-    return body + bytes((~sum(body[5:11]) & 255, 0xF3, 0x55))
+def aa_key(value: int, *, side: int | None = None) -> bytes:
+    """Encode an AA key with the optional checked side byte."""
+    body = bytes((0xAA, 3, 0, 10 if side is None else 11, 0, 4, 1))
+    body += (value & 0xFFFFFFFF).to_bytes(4, "little")
+    if side is not None:
+        body += bytes((side,))
+    return body + bytes((~sum(body[5:]) & 255, 0xF3, 0x55))
+
+
+def wellness_colour(progress: int) -> bytes:
+    return bytes((0xAA, 10, 1, 0, 0, 0, 0, 210 - progress, 0, 0xBB, 0, 0, 0, 0x8F))
+
+
+def wellness_identity(name: str) -> bytes:
+    suffix = name[-8:]
+    if len(suffix) != 8 or not suffix.isascii() or not suffix.isdecimal():
+        raise ValueError("The selected BLE identity needs eight trailing decimal digits")
+    total = sum(int(suffix[i : i + 2]) for i in range(0, 8, 2))
+    return f"7D0E00{suffix}AB54{(117 - total) & 255:02X}".encode("ascii")
+
+
+def wellness_timer(data: bytes, side: int) -> int | None:
+    """Return the reported massage timer, or zero for the unset icon."""
+    if len(data) != 22 or not data[0] or data[14] not in ((side,) if side else (0, 1, 2)):
+        return None
+    mode, active, timer = data[9:12]
+    if not active or not (mode or timer):
+        return 0
+    return (timer + 1) * 10 if timer < 3 else None
+
+
+def wellness_hardware_version(data: bytes) -> str | None:
+    if len(data) == 8 and data[0] == 0x8E:
+        return f"{data[5]:x}.{data[6]:02x}" if data[5] < 16 else ""
+    return None
 
 
 _ERGOGUEST_TIMER_MINUTES: Final = {0xFF: 0, 0x01: 10, 0x02: 20, 0x03: 30}
@@ -196,8 +227,8 @@ def gain(side: str, value_hex: str) -> bytes:
     return ascii_frame("7504" + value + "00" + value + "00")
 
 
-def out_of_bed(queue: str, king: str) -> bytes:
-    return ascii_frame("7D13" + queue.upper() + king.upper())
+def out_of_bed(queue: str, king: str, *, opcode: int = 0x7D) -> bytes:
+    return ascii_frame(f"{opcode:02X}13" + queue.upper() + king.upper())
 
 
 def bed_calibration(lift_time: int, lift_speed: int, down_time: int, down_speed: int) -> bytes:
@@ -209,6 +240,11 @@ def bed_calibration(lift_time: int, lift_speed: int, down_time: int, down_speed:
         + bytes((down_speed & 255,))
     )
     return body + bytes((~sum(body[1:11]) & 255, 0x55))
+
+
+def private_notification(data: bytes) -> bool:
+    """Mask live sleep samples, archived samples and sensor calibration snapshots."""
+    return bool(data) and data[0] in (0x89, 0x8A, 0x8D)
 
 
 def split_notifications(data: bytes) -> list[bytes]:

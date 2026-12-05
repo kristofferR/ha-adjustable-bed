@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from typing import Final
 
+from ..execution import STREAM_HOLD, ExecutionCapabilities
+
 
 @dataclass(frozen=True, slots=True)
 class LinakAppProfile:
@@ -55,3 +57,26 @@ def tempur_release_frame(*, alarm: bool, td3: bool, favorite: bool, automatic: b
     if favorite and (td3 or automatic):
         return None
     return control_frame(0xFE if alarm or td3 else 0xFF)
+
+
+@dataclass(frozen=True, slots=True)
+class IloomProfile:
+    """Fixed Back, Feet and All controls, with no wire side selector."""
+
+    refresh_ms: int = 100
+    release_delay_ms: int = 100
+    save_gap_ms: int = 100
+    idle_seconds: int = 5
+    execution: ExecutionCapabilities = STREAM_HOLD
+    memory_names: tuple[str, ...] = ("TV", "Sleeping", "Reading", "Personal")
+    memory_opcodes: tuple[int, ...] = (0x0C, 0x0E, 0x0F, 0x44)
+    save_opcode: int = 0x0D
+    light_on: int = 0x92
+    light_off: int = 0x93
+
+
+ILOOM: Final = IloomProfile()
+ILOOM_MOTORS: Final = {
+    "back_up": 0x0B, "back_down": 0x0A, "legs_up": 0x09, "legs_down": 0x08,
+    "all_up": 0x01, "all_down": 0x00,
+}
