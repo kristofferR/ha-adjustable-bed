@@ -743,7 +743,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     "progressive_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     BED_TYPE_DREAMOTION_SMART: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, cancellation_only_stop=True),
-    BED_TYPE_VINDO: replace(_NO_ANGLES, owns_device_info_reads=True),
+    BED_TYPE_VINDO: BedTraits(
+        position_feedback=True, percentage_positions=True, owns_device_info_reads=True
+    ),
     **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,
