@@ -191,6 +191,11 @@ class WellnessRetreatController(BedController):
         self._timers.clear()
         self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, None)
 
+    def _format_command_trace_payload(self, command: bytes) -> dict[str, object] | None:
+        if command == self._identity:
+            return {"hex": "**REDACTED**", "length": len(command)}
+        return super()._format_command_trace_payload(command)
+
     async def _write(
         self, link: _Link, frame: bytes, event: asyncio.Event, *, track: bool = True
     ) -> None:

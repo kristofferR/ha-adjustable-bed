@@ -51,6 +51,10 @@ async def test_session_and_cancelled_movement(without_response: bool) -> None:
         await controller.async_on_connect(
             SimpleNamespace(async_start_notify=controller.start_notify)
         )
+        assert coordinator.record_command_trace.call_args.kwargs["payload"] == {
+            "hex": "**REDACTED**",
+            "length": 20,
+        }
         sender, notify = client._subscribers[0]
         controller.select_side("side_a")
         notify(sender, bytearray.fromhex("01000000000000000001010000000100000000000000"))
