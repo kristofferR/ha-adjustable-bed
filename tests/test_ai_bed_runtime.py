@@ -657,6 +657,7 @@ async def test_held_back_command_frames_have_honest_delivery(case):
         "vibration_preview",
         "settings_query",
         "privacy_pin",
+        "sleep_aid",
     ),
 )
 async def test_registered_service_keeps_prepare_and_write_in_each_sequential_session(
@@ -665,6 +666,7 @@ async def test_registered_service_keeps_prepare_and_write_in_each_sequential_ses
     from functools import reduce
     from operator import xor
 
+    from homeassistant.exceptions import ServiceValidationError
     from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.adjustable_bed import const, services
@@ -742,6 +744,15 @@ async def test_registered_service_keeps_prepare_and_write_in_each_sequential_ses
         **({"confirmed": True} if action == "privacy_pin" else {}),
     }
     try:
+        if action == "sleep_aid":
+            request.update(head=0, foot=0)
+            with pytest.raises(ServiceValidationError) as error:
+                await hass.services.async_call(const.DOMAIN, "ai_bed", request, blocking=True)
+            assert error.value.translation_key == "confirmation_required"
+            assert packets == {"left": [], "right": []}
+            assert all(ctrl._link is None for ctrl in controllers)
+            request["confirmed"] = True
+
         await hass.services.async_call(const.DOMAIN, "ai_bed", request, blocking=True)
         expected = {
             "inflation": 0x1E,
@@ -750,8 +761,12 @@ async def test_registered_service_keeps_prepare_and_write_in_each_sequential_ses
             "vibration_preview": 0xA1,
             "settings_query": 0x41,
             "privacy_pin": 0x9D,
+            "sleep_aid": 0x39,
         }[action]
         assert all(any(frame[2] == expected for frame in frames) for frames in packets.values())
+        if action == "sleep_aid":
+            reset = bytes.fromhex("aa0a390f010100000096")
+            assert all(frames == [reset] for frames in packets.values())
         assert all(ctrl._link is None for ctrl in controllers)
     finally:
         for child in children.values():

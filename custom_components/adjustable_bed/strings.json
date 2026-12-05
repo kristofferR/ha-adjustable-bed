@@ -11992,7 +11992,7 @@
         },
         "confirmed": {
           "name": "Confirm",
-          "description": "Required when changing the bed's privacy PIN."
+          "description": "Required when changing the bed's privacy PIN or setting all three Sleep Aid values to zero."
         }
       }
     },

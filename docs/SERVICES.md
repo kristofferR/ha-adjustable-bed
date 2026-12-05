@@ -740,7 +740,8 @@ ends with both channels off and restores strengths on the original connection.
 Privacy accepts a three-digit `pin` with `confirmed: true` and disconnects after delivery.
 
 Use `sleep_aid` with `head` and `foot` gears from 0 to 10 and a `duration` of
-0 to 60 minutes. Zero minutes leaves timed ending off. The action is available
+0 to 60 minutes. Zero minutes leaves timed ending off. Set `confirmed: true`
+when all three values are zero to reset Sleep Aid. The action is available
 on the primary route and on 202, 207 and 209 with an M1, M2 or M3 Bluetooth name.
 Those V2 routes also accept `settings_query`. All five AI Bed V2 models accept
 `set_alarm` for wake schedules. Models 201 and 203 also accept `sync_clock`.
