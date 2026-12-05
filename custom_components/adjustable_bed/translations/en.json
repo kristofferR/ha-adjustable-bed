@@ -8071,6 +8071,18 @@
       "ambient_firmware": {
         "name": "Control box firmware"
       },
+      "ergobq_schedule_count": {
+        "name": "Reported schedules"
+      },
+      "ergobq_product_id": {
+        "name": "Product ID"
+      },
+      "ergobq_hardware_version": {
+        "name": "Hardware version"
+      },
+      "ergobq_firmware_version": {
+        "name": "Firmware version"
+      },
       "ergobq_identity": {
         "name": "Bed identity",
         "state": {
