@@ -585,6 +585,14 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_EMONS:
         coordinator.entry.data[const.CONF_EMONS_CONFIRMED_ADDRESS] = coordinator.address
         variant = variant or "m0"
+    if bed_type == const.BED_TYPE_SMART_LIFE_BASE:
+        coordinator.entry.data.update({
+            const.CONF_BLE_DEVICE_NAME: "KSBT001020304",
+            "sleep_assistant_presets": ["o1", "o2", "o3", "o4"],
+            "sleep_assistant_controls": ["m1", "m2", "m3", "m4"],
+            "has_light": True,
+            "smart_life_sleep_layout": "dual",
+        })
     if bed_type == const.BED_TYPE_MATTRESS1ST:
         coordinator.entry.data[const.CONF_MATTRESS1ST_CONFIRMED_ADDRESS] = coordinator.address
     if bed_type == const.BED_TYPE_SLEEPTIME:

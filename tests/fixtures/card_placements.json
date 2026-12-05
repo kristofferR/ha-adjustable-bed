@@ -3636,6 +3636,10 @@
   "card_role": "up",
   "card_motor": "smart_comfort_reclining"
  },
+ "button:smart_life_massage_timer_cycle": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
  "button:smart_sleep_ai_zero": {
   "card_section": "presets"
  },
@@ -7583,6 +7587,10 @@
  "sensor:sleep_assistant_alarm_6": {
   "card_section": "utility"
  },
+ "sensor:sleep_assistant_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
  "sensor:sleeptime_alarm_status": {
   "card_section": "hidden"
  },
@@ -8045,6 +8053,9 @@
  },
  "switch:ai_bed_massage_head": {
   "card_section": "massage"
+ },
+ "switch:aireloom_outlet": {
+  "card_section": "utility"
  },
  "switch:ar_connect_silent": {
   "card_section": "utility"

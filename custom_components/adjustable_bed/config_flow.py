@@ -183,6 +183,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AIRELOOM_REMOTE,
     BED_TYPE_ALYA,
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH,
@@ -225,7 +226,6 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOGUEST,
     BED_TYPE_ESHINE_OKIN,
-    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GALAXY,
@@ -447,6 +447,7 @@ from .const import (
     OKIN_CST_THREE_MOTOR_VARIANTS,
     OKIN_DOT_FURNIMOVE_VARIANTS,
     OKIN_GATEWAY_APP_TYPES,
+    OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
     ORTHO_APP_BED_TYPES,
     PAIR_MODE_SEPARATE_ADDRESS,
@@ -8369,7 +8370,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
                 BED_TYPE_LATTOFLEX, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
-                BED_TYPE_AEROFLEX, BED_TYPE_FLEX_REMOTE, BED_TYPE_FLEXX_LINK,
+                BED_TYPE_AEROFLEX, *OKIN_KEY_REMOTE_BED_TYPES, BED_TYPE_FLEXX_LINK,
                 BED_TYPE_MORPHEUS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
                 BED_TYPE_ZINUS,
                 BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_LP_COMFORT, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_SECRET_MOTIONBED,
@@ -8992,7 +8993,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return await self._jd_jingzao_failure_reason(report)
         if (
             self._pending_entry.get(CONF_BED_TYPE) in (
-                BED_TYPE_FLEX_REMOTE, BED_TYPE_MORPHEUS, BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP,
+                *OKIN_KEY_REMOTE_BED_TYPES, BED_TYPE_MORPHEUS, BED_TYPE_SMART_ZONE_BED, BED_TYPE_TSI_RFP,
             )
             and report is not None
         ):
@@ -9174,7 +9175,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_dauphin = bed_type == BED_TYPE_DAUPHIN
         is_mattress1st = bed_type == BED_TYPE_MATTRESS1ST
         is_titan_10 = bed_type == BED_TYPE_ORTHO_TITAN_10
-        is_flex_remote = bed_type == BED_TYPE_FLEX_REMOTE
+        is_okin_key_remote = bed_type in OKIN_KEY_REMOTE_BED_TYPES
+        aireloom = bed_type == BED_TYPE_AIRELOOM_REMOTE
         is_aeroflex = bed_type == BED_TYPE_AEROFLEX
         is_smart_zone = bed_type == BED_TYPE_SMART_ZONE_BED
         is_tsi_rfp = bed_type == BED_TYPE_TSI_RFP
@@ -9207,7 +9209,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_tsi_rfp
             or is_morpheus
             or is_stareep
-            or is_flex_remote
+            or is_okin_key_remote
             or is_neomotion
             or bed_type == BED_TYPE_DEWERT_SMART_REMOTE
             or receiver is not None
@@ -9268,7 +9270,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if is_zinus and migration_check is None:
             report.error = str(BedNotConnectedError("zinus_receiver"))
             return report
-        if is_flex_remote:
+        if is_okin_key_remote:
             await async_import_modules(self.hass, "beds.flex_remote.controller")
         if is_neomotion:
             await async_import_modules(self.hass, "beds.jiecang.neomotion")
@@ -9635,7 +9637,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 BED_TYPE_DEWERT_SMART_REMOTE,
                                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME, BED_TYPE_DAUPHIN,
                                 BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED,
-                                BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE, BED_TYPE_FLEXX_LINK, BED_TYPE_NEOMOTION,
+                                BED_TYPE_EMONS, *OKIN_KEY_REMOTE_BED_TYPES, BED_TYPE_FLEXX_LINK, BED_TYPE_NEOMOTION,
                                 BED_TYPE_FURNIMOVE, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
                                 BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2, BED_TYPE_SHUS, *_OKIN_5A_RECEIVER_KEYS,
                                 BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -9751,8 +9753,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         raise BedNotConnectedError("cheers_smart_butler_gatt")
                     if bed_type == BED_TYPE_DEWERT_SMART_REMOTE and client.address.casefold() != address.casefold():
                         raise BedNotConnectedError("dewert_smart_remote_receiver_mismatch")
-                    if is_flex_remote and client.address.casefold() != address.casefold():
-                        raise BedNotConnectedError("flex_remote_key_channel")
+                    if is_okin_key_remote and client.address.casefold() != address.casefold():
+                        raise BedNotConnectedError(
+                            "aireloom_key_channel" if aireloom else "flex_remote_key_channel"
+                        )
                     softide_335_peer = None
                     if softide_335_route is not None and softide_335_transport is not None:
                         softide_335_route.require_connected(client)
@@ -9770,7 +9774,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
 
                         require_dunlopillo_peer(client, address)
-                    if (require_fresh_gatt or is_zinus or is_flex_remote or is_svenson or bed_type in (
+                    if (require_fresh_gatt or is_zinus or is_okin_key_remote or is_svenson or bed_type in (
                         BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS,
                         BED_TYPE_BEYOSA, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
                         BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_EMONS, BED_TYPE_HILDING_ANDERS,
@@ -9781,10 +9785,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             client,
                             report.actual_path or (
                                 evidence.path
-                                if (actual_source is None and not is_cheers_smart_butler) or is_flex_remote
+                                if (actual_source is None and not is_cheers_smart_butler) or is_okin_key_remote
                                 else None
                             ),
-                            **({"expected_peer": address, "expected_source": evidence.source} if is_flex_remote else {}),
+                            **({"expected_peer": address, "expected_source": evidence.source} if is_okin_key_remote else {}),
                         )
                     ) is not None:
                         if bed_type == BED_TYPE_AXIS:
@@ -9812,7 +9816,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             verify_okin_peer(client, address)
                         require_fresh_proxy_reconnect(
                             client, previous, proxy_source,
-                            **({"expected_peer": address} if is_flex_remote else {}),
+                            **({"expected_peer": address} if is_okin_key_remote else {}),
                         )
                         if is_cheers_smart_butler and client.address.casefold() != address.casefold():
                             raise BedNotConnectedError("cheers_smart_butler_gatt")
@@ -9996,11 +10000,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         resolve_link(client, LunaRoute(protocol_variant), lambda: client.is_connected)
                         report.writable_count = 1
                         return report
-                    if is_flex_remote:
+                    if is_okin_key_remote:
                         from .beds.flex_remote.controller import select_key_channel
 
                         try:
-                            select_key_channel(client, address)
+                            select_key_channel(client, address, aireloom=aireloom)
                         except BedNotConnectedError as err:
                             report.flex_remote_receiver_valid = False
                             report.connected = False
@@ -10760,10 +10764,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             if must_release_client and client.is_connected:
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
-            if is_flex_remote:
+            if is_okin_key_remote:
                 report.flex_remote_receiver_valid = (
                     False if isinstance(err, BedNotConnectedError)
-                    and err.translation_key == "flex_remote_key_channel" else None
+                    and err.translation_key in {"flex_remote_key_channel", "aireloom_key_channel"}
+                    else None
                 )
                 report.connected = False
             if is_svenson:
@@ -10969,9 +10974,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ):
             return await line("check_easy_rest_receiver")
         if report.flex_remote_receiver_valid is False:
+            key = (
+                "aireloom_key_channel"
+                if self._pending_entry and self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_AIRELOOM_REMOTE
+                else "flex_remote_key_channel"
+            )
             return "❌ " + await _async_translation(
-                self.hass, "exceptions", "flex_remote_key_channel.message",
-                str(BedNotConnectedError("flex_remote_key_channel")),
+                self.hass, "exceptions", f"{key}.message", str(BedNotConnectedError(key)),
             )
         if report.neomotion_receiver_error is not None:
             key = report.neomotion_receiver_error
@@ -11523,7 +11532,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or flexx_link_unverified
             or stareep_unverified
             or zinus_unverified
-            or (bed_type == BED_TYPE_FLEX_REMOTE and report.flex_remote_receiver_valid is not True)
+            or (bed_type in OKIN_KEY_REMOTE_BED_TYPES and report.flex_remote_receiver_valid is not True)
             or (bed_type == BED_TYPE_LP_COMFORT and not report.lp_comfort_verified)
             or (bed_type in MOTECK_ADAPTER_BED_TYPES and (result is None or not result.succeeded))
             or (_is_garvee(self._pending_entry) and not report.garvee_receiver_valid)
