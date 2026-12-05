@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from custom_components.adjustable_bed.codec import linak as codec
 from tests.hold_lease_wire import virtual_clock
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures/linak-iloom-vectors.json").read_text())
@@ -16,15 +15,27 @@ VECTORS = json.loads((Path(__file__).parent / "fixtures/linak-iloom-vectors.json
     ("vector_id", "inputs", "hex_value"),
     VECTORS,
 )
-def test_frozen_transmit_vectors(vector_id, inputs, hex_value):
-    expected = bytes.fromhex(hex_value)
-    if inputs["kind"] == "name":
-        actual = codec.gap_name(inputs["name"])
-    elif len(expected) == 1:
-        actual = codec.global_stop()
-    else:
-        actual = codec.control_frame(expected[0], side=inputs["side"] << 2)
-    assert actual == expected, vector_id
+async def test_frozen_transmit_vectors(vector_id, inputs, hex_value):
+    controller, coordinator, _, _ = _controller()
+    slots = {"tv": 1, "sleeping": 2, "reading": 3, "personal": 4}
+    action, _, detail = vector_id.partition("-")
+    index = 0
+    with virtual_clock():
+        if action == "name":
+            await controller.rename_device(inputs["name"])
+        elif action == "release":
+            await controller.stop_all()
+        elif action == "save":
+            await controller.program_memory(slots[inputs["slot"].lower()])
+            index = inputs["step"] - 1
+        elif action == "light":
+            await (controller.lights_on() if detail == "on" else controller.lights_off())
+        elif action == "recall":
+            await controller.recall_memory(slots[detail], hold_ms=100)
+        else:
+            axis = "legs" if action == "feet" else action
+            await controller.hold_control(f"{axis}_{detail}", 100)
+    assert coordinator.client.write_gatt_char.await_args_list[index].args[1] == bytes.fromhex(hex_value)
 
 
 def _controller(properties=("write", "write-without-response")):
