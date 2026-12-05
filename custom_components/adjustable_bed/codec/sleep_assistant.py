@@ -196,8 +196,8 @@ def gain(side: str, value_hex: str) -> bytes:
     return ascii_frame("7504" + value + "00" + value + "00")
 
 
-def out_of_bed(queue: str, king: str) -> bytes:
-    return ascii_frame("7D13" + queue.upper() + king.upper())
+def out_of_bed(queue: str, king: str, *, opcode: int = 0x7D) -> bytes:
+    return ascii_frame(f"{opcode:02X}13" + queue.upper() + king.upper())
 
 
 def bed_calibration(lift_time: int, lift_speed: int, down_time: int, down_speed: int) -> bytes:
@@ -209,6 +209,11 @@ def bed_calibration(lift_time: int, lift_speed: int, down_time: int, down_speed:
         + bytes((down_speed & 255,))
     )
     return body + bytes((~sum(body[1:11]) & 255, 0x55))
+
+
+def private_notification(data: bytes) -> bool:
+    """Mask live sleep samples, archived samples and sensor calibration snapshots."""
+    return bool(data) and data[0] in (0x89, 0x8A, 0x8D)
 
 
 def split_notifications(data: bytes) -> list[bytes]:

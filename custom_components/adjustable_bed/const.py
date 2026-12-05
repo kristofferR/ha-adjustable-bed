@@ -488,6 +488,7 @@ BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
 BED_TYPE_SEALY_SMART_LIFE: Final = "sealy_smart_life"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
+BED_TYPE_SMART_LIFE_BASE: Final = "smart_life_base"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_AEROFLEX: Final = "aeroflex"
 CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
@@ -1081,6 +1082,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_VISPRING,
     BED_TYPE_SLEEP_ASSISTANT,
+    BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_AXIS,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,

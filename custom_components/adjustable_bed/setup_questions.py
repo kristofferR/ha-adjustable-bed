@@ -203,6 +203,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
@@ -415,6 +416,7 @@ from .profiles import (
     okin_remote_bts,
     sealy_smart_life,
     secret_motionbed,
+    smart_life_base,
     softide_335,
     softide_eebb,
     svenson,
@@ -3122,6 +3124,17 @@ def _sleep_assist_pro_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     }
 
 
+def _smart_life_base_validate(data: Mapping[str, Any]) -> dict[str, str]:
+    name = data.get(CONF_BLE_DEVICE_NAME, "")
+    if not smart_life_base.valid_identity(name):
+        return {CONF_BLE_DEVICE_NAME: "smart_life_base_id"}
+    try:
+        smart_life_base.selected(data)
+    except ValueError:
+        return {sleep_assistant_app.CONF_SLEEP_ASSISTANT_PARAMETERS: "sleep_assistant_invalid_settings"}
+    return {}
+
+
 def _sleep_assistant_validate(data: Mapping[str, Any]) -> dict[str, str]:
     try:
         sleep_assistant_app.selected(data)
@@ -3923,6 +3936,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         seed=_discovered_name_seed,
         validate=_sleep_assist_pro_validate,
         derive=_sleep_assist_pro_derive,
+    ),
+    BED_TYPE_SMART_LIFE_BASE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+            CONF_MOTOR_PULSE_DELAY_MS: smart_life_base.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_BLE_DEVICE_NAME, default="", text=True),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_PRESETS, smart_life_base.PRESETS, [], multiple=True),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_CONTROLS, smart_life_base.CONTROLS, [], multiple=True),
+            Question(CONF_HAS_LIGHT, default=False),
+            Question(smart_life_base.CONF_SLEEP_LAYOUT, smart_life_base.SLEEP_LAYOUTS, "off"),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_PARAMETERS, default="", text=True, advanced=True),
+        ),
+        seed=_discovered_name_seed,
+        validate=_smart_life_base_validate,
+        derive=lambda data: {CONF_HAS_MASSAGE: bool(smart_life_base.selected(data).controls)},
     ),
     "sleep_assistant": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE,
