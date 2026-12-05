@@ -398,7 +398,7 @@
           "check_connected_via": "✅ Connected through {source}",
           "check_no_commands": "⚠️ The device connected but accepts no commands. It may not be your bed's controller. Check that you chose the right device.",
           "check_emons_receiver": "❌ Home Assistant could not verify the selected Emons receiver's advertised service and Bluetooth writer. Wake the receiver and close the Emons app before checking again.",
-          "check_easy_rest_receiver": "❌ The selected address could not be verified as an Easy Rest ER-800 receiver. Wake the bed, close the Easy Rest app, and select **Check again**.",
+          "check_easy_rest_receiver": "❌ The selected address could not be verified as an Easy Rest receiver. Wake the bed, close the Easy Rest app, and select **Check again**.",
           "check_nordic_ergo_transport_missing": "❌ This Bluetooth receiver lacks the command characteristic Nordic-Ergo needs. Check the selected receiver or choose another app.",
           "check_transport_missing": "❌ The connection type chosen for this app isn't available on this bed. Choose Automatic, or another type.",
           "check_transport_ok": "✅ The app's connection type is available",
@@ -18881,7 +18881,7 @@
       "message": "The bed reported a different alarm setting."
     },
     "easy_rest_receiver": {
-      "message": "The selected Bluetooth address could not be verified as an Easy Rest ER-800 receiver with the required write and notification channels."
+      "message": "The selected Bluetooth address could not be verified as an Easy Rest receiver with the required Bluetooth characteristics."
     },
     "easy_rest_hold_duration": {
       "message": "Choose a hold duration from 1 to 60000 milliseconds."

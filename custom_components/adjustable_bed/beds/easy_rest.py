@@ -1,10 +1,14 @@
-"""Address-bound Easy Rest P1 motion on the Okin UART runtime."""
+"""Address-bound Easy Rest receiver controls on the Okin UART runtime."""
 
 from __future__ import annotations
 
 import asyncio
+import logging
+import re
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
+from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.util import dt as dt_util
 
@@ -14,11 +18,15 @@ from ..bluetooth_freshness import (
     RSSI_INVALIDATED,
     advertisement_time_marker,
 )
+from ..codec import okin_5a, okin_cb37
 from ..codec.okin_nframe import frame40
 from ..command_scheduler import note_frame_skipped
+from ..const import DEVICE_INFO_CHARS, DEVICE_INFO_SERVICE_UUID
 from ..errors import BedNotConnectedError, invalid
 from ..execution import STREAM_HOLD, ExecutionCapabilities
 from ..profiles import easy_rest as app
+from ..profiles.easy_rest import Receiver
+from ..profiles.easy_rest_feedback import cb25_feedback, cb37_feedback
 from ..state_keys import (
     MASSAGE_ACTIVE,
     MASSAGE_PATTERN,
@@ -28,6 +36,7 @@ from ..state_keys import (
     massage_intensity,
 )
 from .base import require_controller
+from .cancellation import cancellable
 from .catalog_buttons import massage_button, save_button
 from .entity_specs import (
     ControllerButtonSpec,
@@ -43,6 +52,7 @@ if TYPE_CHECKING:
     from collections.abc import Callable
 
     from bleak import BleakClient
+    from bleak.backends.characteristic import BleakGATTCharacteristic
     from homeassistant.core import HomeAssistant
 
     from ..coordinator import AdjustableBedCoordinator
@@ -51,12 +61,20 @@ if TYPE_CHECKING:
 
 ALARM_TIME: Final = StateKey[str | None]("easy_rest_alarm_time")
 ALARM_ENABLED: Final = StateKey[bool]("easy_rest_alarm_enabled")
+_LOGGER = logging.getLogger(__name__)
 _ALARM: Final = AlarmCapability(
     wake_actions=tuple(app.WAKE_ACTIONS), confirm_actions=frozenset({"zero_g", "memory_1"}),
 )
 
 
-def resolve_receiver(hass: HomeAssistant, address: str, client: BleakClient) -> Link:
+@dataclass(frozen=True, slots=True)
+class ReceiverLink(Link):
+    receiver: Receiver
+    software: BleakGATTCharacteristic | None = None
+    manufacturer: BleakGATTCharacteristic | None = None
+
+
+def resolve_receiver(hass: HomeAssistant, address: str, client: BleakClient) -> ReceiverLink:
     """Verify the selected peer's advertisement and its connected UART roles."""
     address = address.upper()
     if not client.is_connected or client.address.upper() != address:
@@ -77,16 +95,22 @@ def resolve_receiver(hass: HomeAssistant, address: str, client: BleakClient) -> 
         key=lambda info: info.time,
         default=None,
     )
-    if (
-        advertisement is None
-        or advertisement.rssi <= RSSI_INVALIDATED
-        or not app.advertises_p1(advertisement)
-    ):
+    if advertisement is None or advertisement.rssi <= RSSI_INVALIDATED:
         raise BedNotConnectedError("easy_rest_receiver")
+    receiver = app.advertised_receiver(advertisement)
     roles = gatt_roles(client.services)
-    if roles is None:
+    if receiver is None or roles is None:
         raise BedNotConnectedError("easy_rest_receiver")
-    return Link(client, *roles)
+    if not receiver.cb25:
+        return ReceiverLink(client, *roles, receiver)
+    device_info = client.services.get_service(DEVICE_INFO_SERVICE_UUID)
+    if device_info is None:
+        raise BedNotConnectedError("easy_rest_receiver")
+    software = device_info.get_characteristic(DEVICE_INFO_CHARS["software_revision"])
+    if software is None:
+        raise BedNotConnectedError("easy_rest_receiver")
+    manufacturer = device_info.get_characteristic(DEVICE_INFO_CHARS["manufacturer_name"])
+    return ReceiverLink(client, *roles, receiver, software, manufacturer)
 
 
 def _tap(control: str) -> MotorCommandCallable:
@@ -110,6 +134,11 @@ class EasyRestController(PeriodicOkinUartController):
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
+        self._receiver = Receiver.DOT
+        self._star = False
+        self._box_version = 0
+        self._configuration_retry: asyncio.Task[None] | None = None
+        self._massage_reported = asyncio.Event()
         self._status: app.BedStatus = {}
 
     async def async_discover_capabilities(self) -> None:
@@ -117,15 +146,67 @@ class EasyRestController(PeriodicOkinUartController):
         client = self.client
         if client is None:
             raise BedNotConnectedError("easy_rest_receiver")
-        self._link = resolve_receiver(self._coordinator.hass, self._coordinator.address, client)
+        link = resolve_receiver(self._coordinator.hass, self._coordinator.address, client)
+        self._receiver = link.receiver
+        self.stop_frame = app.stop_frame(self._receiver, False)
+        self._link = link
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self._link_generation = self._coordinator.connection_generation
         await super().async_on_connect(session)
         self._phase = asyncio.get_running_loop().time()
+        link = self._live()
+        assert isinstance(link, ReceiverLink)
+        if link.receiver.cb25:
+            self._star = (await self._read_text(link, link.manufacturer, timeout=1)).lower() == "star"
+            self.stop_frame = app.stop_frame(link.receiver, self._star)
+            if self._star:
+                await self._send_frame(link, okin_5a.WAKE, asyncio.Event(), track=False)
+            version = await self._read_text(link, link.software, timeout=5)
+            if version:
+                self._status["software_version"] = version
+                if match := re.fullmatch(r"[+-]?(?:(0[xX])[0-9a-fA-F]+|[0-9]+)", version.strip()):
+                    self._box_version = int(match[0], 16 if match[1] else 10)
+            await self._send_frame(link, self._clock_frame(), asyncio.Event(), track=False)
+        elif link.receiver == Receiver.CB37:
+            for frame in (okin_cb37.QUERY_CONFIG, self._clock_frame(), okin_cb37.QUERY_SOFTWARE):
+                await self._send_frame(link, frame, asyncio.Event(), track=False)
+            if "configuration_pages" not in self._status:
+                self._configuration_retry = asyncio.create_task(self._retry_configuration(link))
+        elif link.receiver == Receiver.ELEVATE:
+            await self._send_frame(link, okin_5a.WAKE, asyncio.Event(), track=False)
+
+    async def _read_text(
+        self, link: Link, characteristic: BleakGATTCharacteristic | None, *, timeout: float,
+    ) -> str:
+        if characteristic is None:
+            return ""
+        try:
+            async with asyncio.timeout(timeout), self._ble_lock:
+                self._live(link)
+                data = await link.client.read_gatt_char(characteristic)
+        except (BleakError, ConnectionError, TimeoutError):
+            return ""
+        self._live(link)
+        return bytes(data).decode("latin-1")
+
+    async def _retry_configuration(self, link: Link) -> None:
+        await asyncio.sleep(12)
+        if self._is_current(link) and "configuration_pages" not in self._status:
+            try:
+                await self._send_frame(link, okin_cb37.QUERY_CONFIG, asyncio.Event(), track=False)
+            except (BedNotConnectedError, BleakError, ConnectionError, TimeoutError):
+                _LOGGER.debug("Easy Rest configuration retry failed", exc_info=True)
 
     def on_disconnect(self) -> None:
         self._link_generation = None
+        if self._configuration_retry is not None:
+            self._configuration_retry.cancel()
+            self._configuration_retry = None
+        self._star = False
+        self._box_version = 0
+        self._massage_reported.set()
+        self._massage_reported = asyncio.Event()
         self._status = {}
         super().on_disconnect()
         if self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is not None:
@@ -133,9 +214,29 @@ class EasyRestController(PeriodicOkinUartController):
 
     def _new_notification_receiver(self) -> Callable[[bytes], None]:
         status = self._status
+        receiver = self._receiver
+        loop = asyncio.get_running_loop()
+        last: bytes | None = None
+        last_at = 0.0
 
         def receive(data: bytes) -> None:
-            report = app.status_fields(data)
+            nonlocal last, last_at
+            now = loop.time()
+            duplicate = data == last and now - last_at < 0.2
+            if not duplicate:
+                last, last_at = data, now
+            if receiver.cb25:
+                report = cb25_feedback(receiver, self._box_version, data, duplicate_base=duplicate)
+            elif receiver == Receiver.CB37:
+                report = cb37_feedback(data)
+            elif receiver == Receiver.DOT and not duplicate:
+                report = app.status_fields(data)
+            else:
+                return
+            if "alarm_slots" in report:
+                report["alarm_slots"] = status.get("alarm_slots", {}) | report["alarm_slots"]
+            if "configuration_pages" in report:
+                report["configuration_pages"] = status.get("configuration_pages", {}) | report["configuration_pages"]
             status.update(report)
             if "under_bed_light_on" in report:
                 self.forward_controller_state_updates(
@@ -143,6 +244,7 @@ class EasyRestController(PeriodicOkinUartController):
                 )
             if "massage" in report:
                 massage = report["massage"]
+                self._massage_reported.set()
                 self.forward_controller_state_updates(
                     MASSAGE_ACTIVE(massage["working"]),
                     MASSAGE_TIMER_MINUTES(massage["timer_index"] * 10),
@@ -166,28 +268,35 @@ class EasyRestController(PeriodicOkinUartController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return (
+        if self._receiver == Receiver.ELEVATE:
+            return ()
+        specs = (
             ControllerButtonSpec(
                 "easy_rest_status_refresh", "Refresh bed status",
                 lambda ctrl: ctrl.async_refresh_diagnostics(), "mdi:refresh",
                 cancel_movement=False, combine_sides=False, diagnostic=True, inspection=True,
             ),
-            massage_button(
+        )
+        if self.supports_massage:
+            specs += (massage_button(
                 "easy_rest_massage_timer", "Cycle massage timer",
                 lambda ctrl: require_controller(ctrl, EasyRestController)._massage("timer"),
-            ),
-            *(
+            ),)
+        if self.supports_memory_programming:
+            specs += tuple(
                 save_button(
                     f"easy_rest_save_{key}", label,
                     lambda ctrl, preset=key: require_controller(ctrl, EasyRestController)._save(preset),
                     scheduler_resource="*",
                 )
                 for key, label in app.PRESET_SAVE_LABELS.items()
-            ),
-        )
+            )
+        return specs
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        if self.alarm_capability is None:
+            return ()
         return (ControllerStateSensorSpec(
             ALARM_TIME, ALARM_TIME, ALARM_TIME, "mdi:alarm",
             attribute_keys=(ALARM_ENABLED,), entity_category=None,
@@ -210,28 +319,45 @@ class EasyRestController(PeriodicOkinUartController):
 
     async def async_refresh_diagnostics(self) -> None:
         link, cancel = self._live(), self._coordinator.cancel_command
-        for query in app.STATUS_QUERIES:
-            await self._send_frame(link, query, cancel)
+        if self._receiver == Receiver.CB37:
+            for query in (okin_cb37.QUERY_CONFIG, okin_cb37.QUERY_SOFTWARE):
+                await self._send_frame(link, query, cancel)
+        if self.supports_massage:
+            await self._send_frame(link, app.massage_query(self._star), cancel)
+        if self.alarm_capability is not None:
+            await self._send_frame(link, app.alarm_query(self._receiver, self._star), cancel)
 
     @property
     def supports_clock_sync(self) -> bool:
-        return True
+        return self._receiver.normal_alarm
+
+    def _clock_frame(self) -> bytes:
+        return app.clock_frame(
+            dt_util.now(), self._receiver, star=self._star, version=self._box_version,
+        )
 
     async def sync_clock(self) -> None:
+        if not self.supports_clock_sync:
+            raise self.not_supported("sync_clock")
         link, cancel = self._live(), self._coordinator.cancel_command
-        await self._send_frame(link, app.clock_frame(dt_util.now()), cancel)
+        await self._send_frame(link, self._clock_frame(), cancel)
 
     @property
-    def alarm_capability(self) -> AlarmCapability:
-        return _ALARM
+    def alarm_capability(self) -> AlarmCapability | None:
+        return _ALARM if self._receiver.normal_alarm else None
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        if self.alarm_capability is None:
+            raise self.not_supported("set_alarm")
         link, cancel = self._live(), self._coordinator.cancel_command
-        if alarm.enabled:
-            await self._send_frame(link, app.clock_frame(dt_util.now()), cancel, track=False)
-        frame = app.alarm_frame(alarm, self._status.get("alarm"))
+        if alarm.enabled and self._receiver != Receiver.CB37:
+            await self._send_frame(link, self._clock_frame(), cancel, track=False)
+        frame = app.alarm_frame(alarm, self._status.get("alarm"), self._receiver)
         if await self._send_frame(link, frame, cancel):
-            await self._send_frame(link, app.STATUS_QUERIES[1], cancel, track=False)
+            query = app.alarm_query(self._receiver, self._star)
+            for _ in range(1 if self._receiver == Receiver.DOT else 3):
+                if not await self._send_frame(link, query, cancel, track=False):
+                    break
 
     def _is_current(self, link: Link) -> bool:
         return (
@@ -246,21 +372,27 @@ class EasyRestController(PeriodicOkinUartController):
 
     @property
     def execution(self) -> ExecutionCapabilities:
+        if self._receiver == Receiver.CB37:
+            return ExecutionCapabilities(hold="latched")
         return STREAM_HOLD
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(app.MOVEMENT)
+        return tuple(app.ELEVATE_MOVEMENT if self._receiver == Receiver.ELEVATE else app.MOVEMENT)
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
-        if control not in app.MOVEMENT:
+        if control not in self.held_control_options:
             raise self.not_supported(control)
         if type(duration_ms) is not int or not 0 < duration_ms <= 60000:
             raise invalid("easy_rest_hold_duration")
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        await self._held(frame40(app.MOVEMENT[control]), self.leased_hold_ms(duration_ms))
+        single = self._receiver == Receiver.CB37
+        await self._held(
+            app.movement_frame(self._receiver, self._star, control),
+            self.leased_hold_ms(duration_ms), single=single, wait_for_release_after_write=single,
+        )
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -271,6 +403,10 @@ class EasyRestController(PeriodicOkinUartController):
             ("both", "head_foot", 68),
             ("lumbar", "lumbar", 68),
         ):
+            if key == "lumbar" and not self.has_lumbar_support:
+                continue
+            if key == "both" and self._receiver == Receiver.CB37:
+                continue
             up, down = f"{control}_up", f"{control}_down"
             specs.append(MotorControlSpec(
                 key, key, _tap(up), _tap(down), lambda ctrl: ctrl.stop_all(),
@@ -282,35 +418,35 @@ class EasyRestController(PeriodicOkinUartController):
 
     @property
     def has_lumbar_support(self) -> bool:
-        return True
+        return self._receiver != Receiver.ELEVATE
 
     @property
     def memory_slot_count(self) -> int:
-        return 1
+        return int(self.supports_memory_presets)
 
     @property
     def supports_memory_presets(self) -> bool:
-        return True
+        return self._receiver == Receiver.DOT
 
     @property
     def supports_memory_programming(self) -> bool:
-        return True
+        return self.supports_memory_presets
 
     @property
     def supports_preset_zero_g(self) -> bool:
-        return True
+        return self.supports_memory_presets
 
     @property
     def supports_preset_anti_snore(self) -> bool:
-        return True
+        return self.supports_memory_presets
 
     @property
     def supports_preset_tv(self) -> bool:
-        return True
+        return self.supports_memory_presets
 
     @property
     def supports_preset_reading(self) -> bool:
-        return True
+        return self.supports_memory_presets
 
     async def move_head_up(self) -> None:
         await self.hold_control("head_up", app.TAP_MS)
@@ -340,7 +476,11 @@ class EasyRestController(PeriodicOkinUartController):
 
     async def preset_flat(self) -> None:
         # Allow one more sender tick if the first is busy.
-        await self._held(frame40(app.FLAT), app.TAP_MS + app.TICK_MS, single=True)
+        copies = 3 if self._receiver.cb25 else 1
+        await self._held(
+            app.flat_frame(self._receiver, self._star),
+            app.TAP_MS + copies * app.TICK_MS, max_writes=copies,
+        )
 
     async def preset_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
@@ -351,11 +491,15 @@ class EasyRestController(PeriodicOkinUartController):
         await self._save("memory_1")
 
     async def _save(self, preset: str) -> None:
+        if not self.supports_memory_programming:
+            raise self.not_supported(preset)
         await self._held(
             frame40(app.PRESETS[preset]), app.PRESET_HOLD_MS, max_writes=app.PRESET_ATTEMPTS,
         )
 
     async def _recall(self, preset: str) -> None:
+        if not self.supports_memory_presets:
+            raise self.not_supported(preset)
         await self._held(frame40(app.PRESETS[preset]), app.TAP_MS)
 
     async def preset_zero_g(self) -> None:
@@ -372,17 +516,19 @@ class EasyRestController(PeriodicOkinUartController):
 
     @property
     def supports_lights(self) -> bool:
-        return True
+        return self._receiver == Receiver.DOT
 
     @property
     def supports_light_state_feedback(self) -> bool:
-        return True
+        return self.supports_lights
 
     @property
     def exposes_light_toggle_with_feedback(self) -> bool:
-        return True
+        return self.supports_lights
 
     async def lights_toggle(self) -> None:
+        if not self.supports_lights:
+            raise self.not_supported("lights")
         link, cancel = self._live(), self._coordinator.cancel_command
         submitted = False
 
@@ -404,28 +550,75 @@ class EasyRestController(PeriodicOkinUartController):
 
     @property
     def supports_massage(self) -> bool:
-        return True
+        return self._receiver.basic_massage
 
     @property
     def auto_enable_massage(self) -> bool:
-        return True
+        return self.supports_massage
 
     @property
     def reports_massage_state(self) -> bool:
-        return True
+        return self.supports_massage
 
     @property
     def supports_head_massage_intensity_up_control(self) -> bool:
-        return True
+        return self.supports_massage
 
     @property
     def supports_foot_massage_intensity_up_control(self) -> bool:
-        return True
+        return self.supports_massage
+
+    @property
+    def supports_massage_mode_step_control(self) -> bool:
+        return self.supports_massage
 
     async def _massage(self, control: str) -> None:
+        if not self.supports_massage:
+            raise self.not_supported("massage")
         link, cancel = self._live(), self._coordinator.cancel_command
-        if await self._send_frame(link, frame40(app.MASSAGE_KEYS[control]), cancel):
-            await self._send_frame(link, app.STATUS_QUERIES[0], cancel, track=False)
+        query = app.massage_query(self._star)
+        if self._receiver == Receiver.DOT:
+            if await self._send_frame(link, frame40(app.MASSAGE_KEYS[control]), cancel):
+                await self._send_frame(link, query, cancel, track=False)
+            return
+        report = self._status.get("massage")
+        if self._star and control == "timer" and report is None:
+            # A release-mode link can be fresh when the timer button is pressed.
+            ready = self._massage_reported
+            if not await self._send_frame(link, query, cancel, track=False):
+                note_frame_skipped()
+                return
+            try:
+                async with asyncio.timeout(0.5):
+                    await cancellable(ready.wait(), cancel)
+            except TimeoutError:
+                note_frame_skipped()
+                return
+            self._live(link)
+            report = self._status.get("massage")
+        frames = app.cb25_massage_frames(
+            self._star, control, bool(report and report["working"]),
+            self._status.get("massage_seconds", 0),
+        )
+        if not frames:
+            note_frame_skipped()
+            await self._send_frame(link, query, cancel, track=False)
+            return
+        submitted = False
+
+        def mark_submitted() -> None:
+            nonlocal submitted
+            submitted = True
+
+        async def release() -> None:
+            if submitted:
+                await self._release(link)
+
+        async with self.releasing(release):
+            for frame in frames:
+                if not await self._send_frame(link, frame, cancel, on_submit=mark_submitted):
+                    return
+        await self._send_frame(link, query, cancel, track=False)
 
     async def massage_head_up(self) -> None:
         await self._massage("head")

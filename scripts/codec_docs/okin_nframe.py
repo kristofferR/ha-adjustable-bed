@@ -1455,7 +1455,28 @@ def render_easy_rest() -> str:
         ("Query light and massage", _hex(easy_rest.STATUS_QUERIES[0])),
         ("Query alarm", _hex(easy_rest.STATUS_QUERIES[1])),
     ))
-    return _block(_table(("Control", "Okin N-frame"), rows))
+    receiver = easy_rest.Receiver
+    alternate = []
+    for control in easy_rest.MOVEMENT:
+        alternate.append((
+            control.replace("head_foot", "combined").replace("_", " ").capitalize(),
+            _hex(easy_rest.movement_frame(receiver.CB254202, True, control)),
+            _hex(easy_rest.movement_frame(receiver.CB37, False, control)),
+            _hex(easy_rest.movement_frame(receiver.ELEVATE, False, control))
+            if control in easy_rest.ELEVATE_MOVEMENT else "Unavailable",
+        ))
+    alternate.extend((
+        ("Flat", *(_hex(easy_rest.flat_frame(model, star)) for model, star in (
+            (receiver.CB254202, True), (receiver.CB37, False), (receiver.ELEVATE, False),
+        ))),
+        ("STOP", *(_hex(easy_rest.stop_frame(model, star)) for model, star in (
+            (receiver.CB254202, True), (receiver.CB37, False), (receiver.ELEVATE, False),
+        ))),
+    ))
+    return _block(
+        _table(("Control", "Okin N-frame"), rows),
+        _table(("Control", "CB25 Star format", "CB37 Common", "Star Elevate"), alternate),
+    )
 
 
 def render_hilding_anders() -> str:
