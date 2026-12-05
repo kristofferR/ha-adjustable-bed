@@ -8341,6 +8341,9 @@
       }
     },
     "switch": {
+      "aireloom_outlet": {
+        "name": "Power outlet"
+      },
       "lattoflex_heating": {
         "name": "Heating"
       },
@@ -16381,6 +16384,15 @@
     },
     "okin_gateway_hold_duration": {
       "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
+    "aireloom_key_channel": {
+      "message": "Aireloom Remote needs a writable key channel and a notification channel on this receiver."
+    },
+    "aireloom_control": {
+      "message": "Choose one of the Aireloom Remote movement controls."
+    },
+    "aireloom_outlet_state_unknown": {
+      "message": "The bed has not reported the power outlet state. Use Toggle power outlet to operate it directly."
     },
     "flex_remote_key_channel": {
       "message": "Flex Remote needs a writable key channel and a notification channel on this receiver."

@@ -419,7 +419,7 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         for motor in MOTORS:
             for action in ("up", "down", "stop"):
                 plan.append(Command(f"{motor}_{action}", _method(f"move_{motor}_{action}")))
-    if controller._coordinator.bed_type == "flex_remote":
+    if controller._coordinator.bed_type in {"flex_remote", "aireloom_remote"}:
         plan.append(Command("overlap:back_and_legs", _flex_overlapping_motors, True, movement=True))
     for name in ("stop_all", "preset_flat", "preset_zero_g", "preset_anti_snore", "preset_tv"):
         if mattress1st_without_release and name in {"stop_all", "preset_zero_g"}:
@@ -2171,6 +2171,8 @@ def default_scenario(bed_type: str) -> Scenario:
         return okin_legacy_remote_scenario(bed_type, variant, "r0", sid=bed_type)
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
+    if bed_type == const.BED_TYPE_AIRELOOM_REMOTE:
+        return aireloom_scenario(bed_type, plain=False)
     if bed_type == const.BED_TYPE_DAUPHIN:
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="p1", layout_id="harlequin",
@@ -3903,6 +3905,15 @@ def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
     )
 
 
+def aireloom_scenario(sid: str, *, plain: bool) -> Scenario:
+    from custom_components.adjustable_bed.codec.okin_nframe import STATUS_UUID
+
+    return Scenario(
+        id=sid, bed_type="aireloom_remote", layout_id="flex_remote:k1" if plain else "flex_remote",
+        replies={STATUS_UUID: "060b020000020000" if plain else "e7fe0b020000020000"},
+    )
+
+
 def dewert_smart_remote_scenario(sid: str, route: str) -> Scenario:
     from custom_components.adjustable_bed.const import (
         BED_TYPE_DEWERT_SMART_REMOTE,
@@ -4268,6 +4279,7 @@ def build_scenarios() -> list[Scenario]:
         entry_data={"product_type": model}, layout_id="flexispot")
         for model in ("eb703", "eb704", "eb803"))
     scenarios.append(Scenario(id="flex_remote:k1", bed_type="flex_remote"))
+    scenarios.append(aireloom_scenario("aireloom_remote:p2", plain=True))
     scenarios.append(_ambient_scenario(split=True))
     for branch in ("box15", "box1220", "box24"):
         for layout in ("prime", "lombar", "infinity"):
@@ -4711,7 +4723,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             coordinator.controller_state.update((update.key, update.value) for update in updates)
 
         coordinator.handle_controller_state_updates = receive
-    if scenario.bed_type in {"askona", "ar_connect", "axis", "lp_comfort", "sealy_smart_life"} or (
+    if scenario.bed_type in {"aireloom_remote", "askona", "ar_connect", "axis", "lp_comfort", "sealy_smart_life"} or (
         scenario.bed_type == "richmat_sleep_receiver" and scenario.protocol_variant == "thomas"
     ):
         # These commands require the state published by their notification handlers.
@@ -5050,7 +5062,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         )
 
         if controller._coordinator.bed_type in {
-            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote", "flex_remote", "vispring",
+            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote", "flex_remote", "aireloom_remote", "vispring",
             *OKIN_GATEWAY_APP_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
         }:
             session = SimpleNamespace(
