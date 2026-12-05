@@ -541,6 +541,104 @@ async def test_frozen_airbag_and_temperature_notifications_publish_feedback():
     assert state["subordinate_gear"] == 2
 
 
+async def test_bed_reports_keep_instant_settings_separate_from_saved_settings():
+    controller, _co, client = await transport(taly.BEDSTEAD)
+    target = controller.target(F.BED)
+
+    emit(client, RX["features"])
+    emit(client, bytes.fromhex("A123456701001C14020007020000000000000000"))
+    emit(client, bytes.fromhex("A123456701001C14040102030100000000000000"))
+    state = controller.feedback(target)
+    assert state["light_memory"] == [7, 2]
+    assert state["light_level"] is None
+    assert state["massage_memory"] == [1, 2, 3, 2]
+    assert state["massage_settings"] == {"back": 1, "legs": 2, "frequency": 3, "timer": 2}
+
+    emit(client, bytes.fromhex("A123456705000005230000"))
+    emit(client, bytes.fromhex("A123456705000001200000"))
+    emit(client, bytes.fromhex("A123456705000002230000"))
+    emit(client, bytes.fromhex("A123456705000003270000"))
+    state = controller.feedback(target)
+    assert state["light_level"] == 5
+    assert state["massage_settings"] == {"back": 3, "legs": 3, "frequency": 4, "timer": 2}
+    assert state["massage_memory"] == [1, 2, 3, 2]
+
+    emit(client, bytes.fromhex("A1234567050000011C0000"))
+    assert controller.feedback(target)["light_level"] == 0
+    assert controller.feedback(target)["light_timer"] == 0
+    assert controller.feedback(target)["light_on"] is True
+
+    emit(client, bytes.fromhex("A1234567050000001C0000"))
+    state = controller.feedback(target)
+    assert state["massage_running"] is False
+    assert state["massage_settings"] == {"back": 0, "legs": 0, "frequency": 0, "timer": 0}
+
+
+async def test_alarm_support_reports_replace_previous_alarm_values():
+    controller, _co, client = await transport(taly.BEDSTEAD)
+    target = controller.target(F.BED)
+    emit(client, bytes.fromhex("A1234567010004132F07150082000201010000"))
+    assert controller.feedback(target)["alarm"] == {
+        "kind": "speaker", "enabled": True, "time": "07:15", "weekdays": [0, 6],
+        "wake_action": "memory_1", "massage": True, "ring": True,
+    }
+    emit(client, bytes.fromhex("123456780100031300"))
+    assert controller.feedback(target)["alarm"]["enabled"] is True
+    emit(client, bytes.fromhex("A12345670100031300"))
+    assert controller.feedback(target)["alarm"] == {
+        "kind": "standard", "enabled": False, "time": "00:00", "weekdays": [],
+        "wake_action": "none", "massage": False, "ring": False,
+    }
+
+
+async def test_airbag_autofit_schedule_query_report_and_disabled_defaults():
+    controller, _co, client = await transport(taly.SEALY)
+    target = controller.target(F.AIRBAG)
+    emit(client, bytes.fromhex("A1234567FF14020C000123450600820100000000"))
+    feedback = controller.feedback(target)
+    assert feedback["autofit_enabled"] is True
+    assert (feedback["autofit_start"], feedback["autofit_end"]) == ("23:45", "06:00")
+    assert feedback["autofit_weekdays"] == [0, 6]
+    emit(client, bytes.fromhex("A1234567FF1403100001"))
+    emit(client, bytes.fromhex("12345678FF14031000A1"))
+    assert controller.feedback(target) == feedback
+    emit(client, bytes.fromhex("A1234567FF14031000A1"))
+    feedback = controller.feedback(target)
+    assert feedback["autofit_enabled"] is False
+    assert (feedback["autofit_start"], feedback["autofit_end"]) == ("00:00", "00:00")
+    assert feedback["autofit_weekdays"] == []
+    emit(client, bytes.fromhex("A1234567FF14020F0018FCFFFF00000000000000"))
+    assert controller.feedback(target)["autofit_interval_seconds"] == -1
+
+
+async def test_partial_temperature_reports_preserve_measurement_and_schedule_fields():
+    controller, _co, client = await transport(taly.STEREO)
+    target = controller.target(F.TEMPERATURE)
+    emit(client, RX["temp-info-reply"])
+    emit(client, RX["temp-schedule-reply"])
+    emit(client, SCOPE + bytes.fromhex("FE140011000000"))
+    assert controller.feedback(target)["subordinate_enabled"] is True
+    emit(client, bytes.fromhex("12345678FE1000040000250000000000"))
+    assert controller.feedback(target)["state"] == 2
+    for packet, state, gear in (
+        ("FE1000040000250000000000", 1, 37),
+        ("FE10000500000A0000000000", 2, 10),
+        ("FE1000060000000000000000", 0, 0),
+    ):
+        emit(client, SCOPE + bytes.fromhex(packet))
+        feedback = controller.feedback(target)
+        assert (feedback["state"], feedback["gear"]) == (state, gear)
+        assert feedback["water_temperature"] == 23.5
+        assert (feedback["alarm_hour"], feedback["alarm_minute"]) == (21, 45)
+    emit(client, SCOPE + bytes.fromhex("FE140013000001000000000000000000"))
+    feedback = controller.feedback(target)
+    assert feedback["enabled"] is True and feedback["subordinate_enabled"] is False
+    assert feedback["schedule"] == {
+        "mode": 2, "flags": 1, "cold": 10, "cold_slave": 2, "hot": 45,
+        "hot_slave": 3, "cold_duration": 1, "hot_duration": 2,
+    }
+
+
 async def _load_taly_action_entry(hass, client, name, address, *, features_on_setup=True):
     client.address = address
     client.services = gatt()
@@ -1138,7 +1236,35 @@ async def test_hub_uses_broadcast_clock_observer_and_alarm_for_a_single_frame(
     assert frames(client)[1] == TX["observer-presence"]
     assert frames(client)[-1] == MASSAGE_ALARM
     assert controller.feedback(target)["observer"] is True
+    assert controller.feedback(target)["observer_type"] == "gw"
     assert controller.feedback(target)["alarm"]["enabled"] is True
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
+async def test_hub_preset_and_pairing_reports_stay_with_their_receivers(hass, taly_action_device):
+    client, scope, _ = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    controller = entry_runtime(hass, entry.entry_id).controller
+    assert isinstance(controller, TalyController)
+    left = controller.target(F.BED, "left")
+    right = controller.target(F.BED, "right")
+
+    emit(client, left.scope + bytes.fromhex("03060A090000"))
+    emit(client, right.scope + bytes.fromhex("03120AAB0000"))
+    left_state = controller.feedback(left)["presets_saved"]
+    right_state = controller.feedback(right)["presets_saved"]
+    assert left_state["zero_gravity"] is True and left_state["memory_2"] is False
+    assert right_state["zero_gravity"] is False and right_state["memory_2"] is True
+
+    emit(client, left.scope + bytes.fromhex("FD0D02050000030000"))
+    assert controller.protocol_diagnostics["remote_pairing"] is None
+    for packet, state in (
+        ("FD0D02050000030000", "pairing"),
+        ("FD0D03050000010000", "cancelled"),
+        ("FD0D03050000020000", "completed"),
+    ):
+        emit(client, scope + bytes.fromhex(packet))
+        assert controller.protocol_diagnostics["remote_pairing"] == state
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
@@ -1471,7 +1597,7 @@ async def test_airbag_action_accepts_json_lists(taly_action_device, operation):
 
     client.write_gatt_char.side_effect = reply
     if operation == "timer":
-        await call(
+        result = await call(
             "taly_airbag",
             operation,
             hour=23,
@@ -1481,6 +1607,9 @@ async def test_airbag_action_accepts_json_lists(taly_action_device, operation):
             weekdays=["0", "0", "6"],
         )
         assert frames(client)[0][4:16] == bytes.fromhex("FF1403100001234506008201")
+        assert result["autofit_enabled"] is True
+        assert (result["autofit_start"], result["autofit_end"]) == ("23:45", "06:00")
+        assert result["autofit_weekdays"] == [0, 6]
     else:
         pressures = [1, 2, 3] if operation == "save_pressures" else [
             {"pressure": 1}, {"pressure": 2}, {"pressure": 3}
@@ -1520,6 +1649,25 @@ async def test_temperature_switch_uses_stock_start_stop_and_live_feedback(hass, 
         wire.temperature(0x13, b"\0\0\0", length=20),
         wire.temperature(0),
     ]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-W-B0112345"], indirect=True)
+async def test_temperature_v1_idle_history_resumes_the_saved_cooling_settings(taly_action_device):
+    client, scope, call = taly_action_device
+
+    async def reply(_uuid, data, **_kwargs):
+        if data[7] == 0x0A:
+            emit(client, scope + bytes.fromhex("FE10000A00000C021C010000"))
+        elif data[7] == 5:
+            emit(client, scope + bytes.fromhex("FE10000500000C0000000000"))
+
+    client.write_gatt_char.side_effect = reply
+    result = await call("taly_temperature", "run")
+    assert frames(client) == [
+        wire.temperature(0x0A),
+        wire.temperature_execution(2, 12, 2),
+    ]
+    assert (result["state"], result["gear"]) == (2, 12)
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-W-B0112345"], indirect=True)

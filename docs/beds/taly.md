@@ -128,15 +128,18 @@ that transaction finishes. An alternate schedule report can advance a v2 save
 only for the same receiver.
 
 A frame's feature report supplies the saved preset flags, massage and observer
-support, light and massage state and child lock. A first preset save and an
-overwrite use different arguments. The two memory buttons need a saved
+support, light and massage power and child lock. Preset reports can also mark
+individual slots as saved. A first preset save and an overwrite use different
+arguments. The two memory buttons need a saved
 position to recall. Taly Sleep's long press on a saved preset restores its
 default. Home Assistant offers an explicit Restore button. Saving over a
 preset confirms the restore first, then saves the current position.
 
 Temperature reports contain the operating state, water temperature, schedule
-and, on stereo, subordinate gear. Sealy Trial pressure reports and sequence
-replies supply the chamber readings and stored sequence.
+and, on stereo, subordinate gear. Heat, cool and stop replies update the
+operating state and gear. Airbag autofit reports include the start and end
+times and selected weekdays. Sealy Trial pressure reports and sequence replies
+supply the chamber readings and stored sequence.
 
 ### STOP and release behavior
 
@@ -174,11 +177,13 @@ bound and connected.
 
 - A frame exposes back and leg covers and its native presets. Use
   `adjustable_bed.set_alarm` to schedule no movement, zero gravity or memory 1.
-  For a hub with a single frame, target the hub device. The hub also reads
-  whether that frame has a sleep observer and includes it in action feedback.
+  For a hub with a single frame, target the hub device.
   `adjustable_bed.taly_bed_comfort` covers the light and massage settings
-  and accepts `slot: left` or `slot: right` for hub accessories.
+  and accepts `slot: left` or `slot: right` for hub accessories. Its feedback
+  includes the frame's live light and massage settings, the sleep observer
+  type, and the alarm settings when reported.
   Saving or restoring a preset from a button requires confirmation.
+  Hub diagnostics show the last RF remote pairing event on the active link.
 - `adjustable_bed.taly_airbag` configures pump count, massage and autofit.
   Chamber numbers start at 1 in Home Assistant. For an A3, chambers 1–3
   correspond to the app's displayed chambers 4–6. Autofit Save takes pressures
@@ -212,6 +217,8 @@ Home Assistant also remembers a successful strength change on the active
 connection, where a new device report can update it. When either value is
 unknown, Home Assistant reads the stored settings before saving.
 A massage memory save confirms the write and does not report the saved levels.
+A stored massage settings report also updates the live back and leg strength,
+frequency, and timer. Later partial reports update their own settings.
 
 Temperature refresh waits for the alarm settings report. Separate status
 notifications update the operating state. Refresh also reads execution history
