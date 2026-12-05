@@ -890,16 +890,20 @@ async def test_stop_preempts_stretch_and_uses_only_its_original_cleanup(hass, va
     assert _writes(client) == [raise_frame, stop_frame]
 
 
-async def test_stretch_stop_reports_link_loss_without_using_replacement(hass):
+@pytest.mark.parametrize(
+    ("variant", "first_frame"),
+    (("mi20", vectors.MI_STRETCH_RAISE), ("fi21", vectors.FI_STRETCH_EXTRA_START[0])),
+)
+async def test_stretch_stop_reports_link_loss_without_using_replacement(hass, variant, first_frame):
     client = _client()
-    coordinator, controller = await _controller(hass, "mi20", client)
+    coordinator, controller = await _controller(hass, variant, client)
     button = next(
         spec for spec in controller.controller_button_specs if spec.key == "stareep_stretch"
     )
     started, finish = asyncio.Event(), asyncio.Event()
 
     async def write(_char, data, *, response):
-        if data.hex() == vectors.MI_STRETCH_RAISE:
+        if data.hex() == first_frame:
             started.set()
             await finish.wait()
 
@@ -915,7 +919,7 @@ async def test_stretch_stop_reports_link_loss_without_using_replacement(hass):
         with pytest.raises(BedNotConnectedError):
             await stop
         await asyncio.gather(stretch, return_exceptions=True)
-    assert _writes(client) == [vectors.MI_STRETCH_RAISE]
+    assert _writes(client) == [first_frame]
     replacement.write_gatt_char.assert_not_awaited()
 
 
@@ -984,15 +988,19 @@ async def test_fi_blind_box_does_not_repeat_its_last_pair(hass, monkeypatch):
 
 
 @pytest.mark.parametrize("replacement", ("flat", "cradle_sleep", "relieve_pressure"))
-async def test_fi_scene_replaces_only_unsubmitted_stretch_frames(hass, replacement):
+@pytest.mark.parametrize("in_flight", (False, True))
+async def test_fi_scene_replaces_only_unsubmitted_stretch_frames(hass, replacement, in_flight):
     client = _client()
     coordinator, controller = await _controller(hass, "fi10", client)
     specs = {spec.key: spec for spec in controller.controller_button_specs}
-    started = asyncio.Event()
+    started, finish = asyncio.Event(), asyncio.Event()
+    if not in_flight:
+        finish.set()
 
     async def write(_char, frame, *, response):
         if frame.hex() == vectors.FI_STRETCH_RAISE[0]:
             started.set()
+            await finish.wait()
 
     with virtual_clock():
         await controller.start_notify()
@@ -1002,14 +1010,20 @@ async def test_fi_scene_replaces_only_unsubmitted_stretch_frames(hass, replaceme
         first.hass = hass
         running = asyncio.create_task(first.async_press())
         await started.wait()
+        owner = coordinator.command_scheduler.active
+        assert owner is not None
         if replacement == "flat":
-            await coordinator.async_execute_controller_command(
+            replacing = coordinator.async_execute_controller_command(
                 lambda ctrl: ctrl.preset_flat(), cancel_running=True,
             )
         else:
             new = ControllerActionButton(coordinator, specs[f"stareep_fi_{replacement}"])
             new.hass = hass
-            await new.async_press()
+            replacing = new.async_press()
+        successor = asyncio.create_task(replacing)
+        await owner.context.cancel_event.wait()
+        finish.set()
+        await successor
         await running
     expected = {
         "flat": [vectors.FI_OTHER["FI_FLAT"]],
@@ -1017,6 +1031,50 @@ async def test_fi_scene_replaces_only_unsubmitted_stretch_frames(hass, replaceme
         "relieve_pressure": list(vectors.FI_106_LEG_ELEVATION),
     }
     assert _writes(client) == [vectors.FI_STRETCH_RAISE[0], *expected[replacement]]
+
+
+@pytest.mark.parametrize("action", ("stareep_stretch", "stareep_fi_flexible_help_stand"))
+async def test_fi_scene_caller_cancellation_releases_original_link(hass, action):
+    client = _client()
+    coordinator, controller = await _controller(hass, "fi10", client)
+    spec = next(spec for spec in controller.controller_button_specs if spec.key == action)
+    button = ControllerActionButton(coordinator, spec)
+    button.hass = hass
+    submitted = asyncio.Event()
+
+    async def write(_char, frame, *, response):
+        if frame.hex() != vectors.FI_OTHER["FI_STOP"]:
+            submitted.set()
+
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        client.write_gatt_char.side_effect = write
+        running = asyncio.create_task(button.async_press())
+        await submitted.wait()
+        running.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await running
+    first = vectors.FI_STRETCH_RAISE[0] if action == "stareep_stretch" else vectors.FI_FLEXIBLE_STAND[0]
+    assert _writes(client) == [first, vectors.FI_OTHER["FI_STOP"]]
+
+
+async def test_fi_stretch_releases_after_failed_gatt_write(hass):
+    client = _client()
+    coordinator, controller = await _controller(hass, "fi10", client)
+    first, second = vectors.FI_STRETCH_RAISE
+
+    async def write(_char, frame, *, response):
+        if frame.hex() == second:
+            raise RuntimeError("write failed")
+
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        client.write_gatt_char.side_effect = write
+        with pytest.raises(RuntimeError, match="write failed"):
+            await coordinator.async_execute_controller_command(lambda ctrl: ctrl.start_stretch())
+    assert _writes(client) == [first, second, vectors.FI_OTHER["FI_STOP"]]
 
 
 @pytest.mark.parametrize(("variant", "version", "available"), (

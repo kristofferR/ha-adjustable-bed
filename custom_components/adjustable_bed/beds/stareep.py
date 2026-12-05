@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncGenerator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from functools import partial
 from random import choice
@@ -18,6 +19,7 @@ from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ..card import CARD_CLIMATE, CARD_MASSAGE
 from ..codec import stareep_mi as codec
 from ..command_scheduler import (
+    CommandOutcome,
     Delivery,
     capture_caller_cancellation,
     current_command_context,
@@ -950,42 +952,23 @@ class StareepController(BedController):
     async def _run_fi_scene(self, steps: app.FISceneSteps) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
-        for index, (frame, delay) in enumerate(steps):
-            await self._write(link, frame, cancel)
-            if await _cancelled_after(cancel, delay):
-                if index + 1 < len(steps):
-                    note_frame_skipped()
-                return
+        async with self._program_release(
+            link, cancel, app.FI_STOP, allow_replacement=True,
+        ) as mark_submitted:
+            for index, (frame, delay) in enumerate(steps):
+                await self._write(link, frame, cancel, on_submit=mark_submitted)
+                if await _cancelled_after(cancel, delay):
+                    if index + 1 < len(steps):
+                        note_frame_skipped()
+                    return
 
     async def _run_motion_program(
         self, groups: tuple[tuple[bytes, ...], ...], interval_ms: int, settle_ms: int = 0
     ) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
-        context = current_command_context()
-        submitted = completed = False
-
-        def mark_submitted() -> None:
-            nonlocal submitted
-            submitted = True
-            if context is not None:
-                context.hold_owns_release = True
-
-        async def stop() -> None:
-            if not submitted or completed:
-                return
-            try:
-                frame = codec.STRETCH_STOP if self._mi else app.FI_STOP
-                await self._write(link, frame, asyncio.Event(), release=True)
-            except Exception as err:
-                if context is not None:
-                    context.hold_cleanup_error = err
-                raise
-            if context is not None:
-                context.cleanup_stop_sent = True
-                context.cleanup_covers_motor = lambda _resource: self._is_current(link)
-
-        async with self.releasing(stop):
+        stop_frame = codec.STRETCH_STOP if self._mi else app.FI_STOP
+        async with self._program_release(link, cancel, stop_frame) as mark_submitted:
             for index, group in enumerate(groups):
                 for part, frame in enumerate(group):
                     if cancel.is_set() or (
@@ -999,9 +982,52 @@ class StareepController(BedController):
                     if index + 1 < len(groups):
                         note_frame_skipped()
                     return
-            completed = not cancel.is_set()
-            if completed and context is not None:
-                context.hold_owns_release = False
+
+    @asynccontextmanager
+    async def _program_release(
+        self, link: _Link, cancel: asyncio.Event, stop_frame: bytes, *, allow_replacement: bool = False,
+    ) -> AsyncGenerator[Callable[[], None]]:
+        """Finish an interrupted program's STOP on the link that started it."""
+        context = current_command_context()
+        submitted = completed = False
+
+        def mark_submitted() -> None:
+            nonlocal submitted
+            submitted = True
+            if context is not None:
+                context.hold_owns_release = True
+
+        async def stop() -> None:
+            if not submitted or completed:
+                return
+            try:
+                await self._write(link, stop_frame, asyncio.Event(), release=True)
+            except Exception as err:
+                if context is not None:
+                    context.hold_cleanup_error = err
+                raise
+            if context is not None:
+                context.cleanup_stop_sent = True
+                context.cleanup_covers_motor = lambda _resource: self._is_current(link)
+
+        def replaced() -> bool:
+            return (
+                allow_replacement and context is not None
+                and context.cancel_reason is CommandOutcome.REPLACED
+            )
+
+        async with self.releasing(stop):
+            try:
+                yield mark_submitted
+            except asyncio.CancelledError:
+                # Preemption can also cancel the task waiting for the current write.
+                completed = replaced()
+                raise
+            else:
+                completed = not cancel.is_set() or replaced()
+            finally:
+                if completed and context is not None:
+                    context.hold_owns_release = False
 
     async def write_command(
         self,

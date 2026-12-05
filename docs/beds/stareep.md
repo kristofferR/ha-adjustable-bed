@@ -323,6 +323,8 @@ Most scenes send each target 200 ms apart. Gradual standing assist waits one
 minute after each back target. Random position picks a new back and leg pair
 and sends the two targets 100 ms apart. Selecting a new scene or Flat discards
 the previous scene's remaining stages. **Stop** sends the receiver's STOP command.
+When the caller cancels or a scene write fails, Home Assistant attempts STOP on
+the scene's original connection.
 
 #### Evidence
 
