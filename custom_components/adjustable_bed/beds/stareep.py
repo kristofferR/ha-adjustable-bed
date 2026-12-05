@@ -136,31 +136,28 @@ def _bind(client: BleakClient, address: str) -> _Link:
         raise BedNotConnectedError("stareep_write_capacity")
 
     table = client.services
-    candidates = []
-    all_writers = []
-    all_notifiers = []
+    pair: tuple[BleakGATTCharacteristic, BleakGATTCharacteristic] | None = None
+    first_writer = first_notify = None
     for service in table:
-        writers = [
-            char
-            for char in service.characteristics
-            if "write" in char.properties or "write-without-response" in char.properties
-        ]
-        notifiers = [char for char in service.characteristics if "notify" in char.properties]
-        all_writers.extend(writers)
-        all_notifiers.extend(notifiers)
-        if writers and notifiers:
-            candidates.append((service, writers, notifiers))
-    if len(candidates) > 1:
+        if service.uuid == _FI_WIFI_SERVICE:
+            continue
+        writer = next(
+            (char for char in service.characteristics
+             if "write" in char.properties or "write-without-response" in char.properties),
+            None,
+        )
+        notify = next((char for char in service.characteristics if "notify" in char.properties), None)
+        if writer is not None and notify is not None:
+            pair = writer, notify
+        if first_writer is None:
+            first_writer = writer
+        if first_notify is None:
+            first_notify = notify
+    # The app lets each complete service replace the previous match. Separate
+    # roles are its fallback when no service offers both.
+    writer, notify = pair if pair is not None else (first_writer, first_notify)
+    if writer is None or notify is None:
         raise BedNotConnectedError("stareep_gatt")
-    if candidates:
-        ((service, writers, notifiers),) = candidates
-        if sum(other.uuid == service.uuid for other in table) != 1:
-            raise BedNotConnectedError("stareep_gatt")
-    else:
-        writers, notifiers = all_writers, all_notifiers
-    if len(writers) != 1 or len(notifiers) != 1:
-        raise BedNotConnectedError("stareep_gatt")
-    writer, notify = writers[0], notifiers[0]
     link = _Link(client, address, writer, notify, backend)
     if (
         "write-without-response" not in writer.properties

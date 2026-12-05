@@ -626,6 +626,11 @@ def render_thomas_controls() -> str:
             bed_rows.append(row(layout.label, name, mh_frames.control_frame(control.code)))
         if layout.child_lock is not None:
             bed_rows.append(row(layout.label, "Toggle child lock", mh_frames.control_frame(layout.child_lock)))
+        if layout.factory_reset is not None:
+            bed_rows.append(row(layout.label, "Factory reset (confirmed)", mh_frames.control_frame(layout.factory_reset)))
+        if layout.synchronize is not None:
+            bed_rows.append(row(layout.label, "Synchronize (mode 0, 1 or 2)",
+                                *(mh_frames.control_frame(layout.synchronize, mode) for mode in range(3))))
         if layout.combined_up is not None:
             bed_rows.append(row(layout.label, "Raise head and foot", mh_frames.control_frame(layout.combined_up)))
         if layout.color_page:
@@ -2274,7 +2279,11 @@ def render_jerome_adjustable_commands() -> str:
         for name, label in (("head", "Head"), ("feet", "Foot"), ("head_feet", "Head and foot"))
         for direction, code in zip(("up", "down"), jerome.MOTORS[name], strict=True)
     ]
-    rows += [("STOP", codec.STOP, "All models"), ("Flat", jerome.FLAT, "All models")]
+    rows += [
+        ("STOP", codec.STOP, "All models"),
+        ("Flat", jerome.FLAT, "All models"),
+        ("Flat (long press)", jerome.FLAT_LONG_PRESS, "All models"),
+    ]
     rows += [
         (f"{PRESET_NAMES[name]} {gesture}", code, "Wave" if name in ("lounge", "memory_2") else "All models")
         for name, codes in jerome.PRESETS.items()
@@ -2314,6 +2323,7 @@ def render_jerome_adjustable_timing() -> str:
                 ("Local clock", "After the probes"),
                 ("Movement", f"First tick after {jerome.TICK_MS} ms, then every {jerome.TICK_MS} ms"),
                 ("Preset save", f"One write after {jerome.PRESET_SAVE_S:g} s"),
+                ("Flat (long press)", f"One write after {jerome.FLAT_LONG_PRESS_S:g} s"),
                 ("Partial notification expiry", f"{jerome.RECEIVE_EXPIRY_S:g} s"),
             ),
         ),

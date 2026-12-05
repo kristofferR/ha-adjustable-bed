@@ -19,6 +19,7 @@ from ..entity_specs import (
 )
 from .controller import (
     CHILD_LOCK,
+    DEVICE_INFO,
     DIY_REMAINING,
     FAULT_FLAGS,
     IDENTITY,
@@ -31,6 +32,8 @@ from .controller import (
     PARTNER_BROADCAST,
     PARTNER_CONNECTED,
     POSITIONS,
+    SCHEDULE_COUNT,
+    SCHEDULES,
     SIDE,
     ErgoBQController,
 )
@@ -246,6 +249,11 @@ def sensors(_controller: ErgoBQController) -> tuple[ControllerStateSensorSpec, .
         ControllerStateSensorSpec(
             "ergobq_identity", "ergobq_identity", IDENTITY, "mdi:bed-outline"
         ),
+        ControllerStateSensorSpec(
+            SCHEDULE_COUNT, SCHEDULE_COUNT, SCHEDULE_COUNT, "mdi:calendar-clock",
+            attribute_keys=(SCHEDULES,),
+        ),
+        *(ControllerStateSensorSpec(key, key, key, "mdi:information-outline") for key in DEVICE_INFO),
     )
 
 
