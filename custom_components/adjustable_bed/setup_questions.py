@@ -3545,6 +3545,37 @@ def _relax_motion_normalize(previous: Mapping[str, Any], answers: Mapping[str, A
     return result
 
 
+def _cheers_smart_butler_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    from .bluetooth_transport import advertised_local_name
+
+    seeded = dict(data)
+    address = data.get(CONF_ADDRESS)
+    if CONF_PRODUCT_TYPE in seeded or not isinstance(address, str):
+        return seeded
+    if discovered is None or discovered.address.casefold() != address.casefold():
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    if (
+        discovered is None
+        or discovered.address.casefold() != address.casefold()
+        or cheers_smart_butler.MOTOR_SERVICE not in {
+            uuid.lower() for uuid in discovered.service_uuids
+        }
+        or any(cheers_smart_butler.sofa_name(name) for name in (
+            discovered.name, discovered.device.name, advertised_local_name(discovered)
+        ))
+    ):
+        return seeded
+    raw = discovered.raw if isinstance(discovered.raw, bytes) else None
+    number = cheers_smart_butler.advertised_motor_model(discovered.manufacturer_data, raw)
+    if number is not None:
+        seeded[CONF_PRODUCT_TYPE] = cheers_smart_butler.product_for_motor_model(number)
+    return seeded
+
+
 def _cheers_smart_butler_errors(data: Mapping[str, Any]) -> dict[str, str]:
     errors = {}
     if cheers_smart_butler.profile(data.get(CONF_PRODUCT_TYPE)) is None:
@@ -6058,6 +6089,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             Question(CONF_PRODUCT_TYPE, cheers_smart_butler.PRODUCTS, searchable=True),
             Question(CONF_CHEERS_SMART_BUTLER_RECEIVER, text=True),
         ),
+        seed=_cheers_smart_butler_seed,
         validate=_cheers_smart_butler_errors,
         derive=lambda data: {CONF_MOTOR_COUNT: len(profile.motors)} if (
             profile := cheers_smart_butler.profile(data.get(CONF_PRODUCT_TYPE))

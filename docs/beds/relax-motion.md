@@ -294,10 +294,14 @@ Based on Relax Motion 1.5.0 (521), `com.motion.rmtrelax`.
 #### Setup
 
 Select **CHEERS Smart Butler** and choose the numeric receiver model used by
-that app. For an unlisted model, select **Unlisted model (450 or lower)** for
-P1 or **Unlisted model (above 450)** for P2. Confirm the Bluetooth address of
-the same receiver. Several models share a display name. A motor service
-advertisement offers this app alongside other apps that use the same service.
+that app. Setup suggests a model when the motor advertisement preserves the
+bytes used by the app. The app starts with the low byte of the lowest company
+ID. When that byte is `59` in hex, the extended model can depend on repeated
+manufacturer fields, so Home Assistant needs the raw packet to suggest it.
+For an unlisted model, select **Unlisted model (450 or lower)** for P1 or
+**Unlisted model (above 450)** for P2. Confirm the Bluetooth address of the
+same receiver. Several models share a display name, and the motor service can
+belong to several apps.
 
 Home Assistant checks the declared service, writer and notification channel on
 the selected connection. For low IDs a second writable or notifying endpoint

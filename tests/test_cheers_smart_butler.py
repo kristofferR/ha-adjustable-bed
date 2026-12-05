@@ -27,7 +27,7 @@ from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, Adjustable
 from custom_components.adjustable_bed.profiles import cheers_smart_butler as app
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from tests.conftest import TEST_ADDRESS
-from tests.form_helpers import NEW_BED_ROUTES, answer_app, start_new_bed
+from tests.form_helpers import NEW_BED_ROUTES, answer_app, start_new_bed, suggested
 from tests.hold_lease_wire import _tool, virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, _typed_address
 from tests.test_detection import _make_service_info
@@ -44,6 +44,10 @@ P2 = VECTORS["p2"]
 SCOPED_PRESS = {"hold_owner": "card", "hold_generation": 1}
 P3 = VECTORS["p3"]
 QUERY = "0102011200000000"
+MOTOR_AD = bytes.fromhex("11 07 9e ca dc 24 0e e5 a9 e0 93 f3 a3 b5 87 35 40 6e")
+DISCOVERY_473 = MOTOR_AD + bytes.fromhex("05 ff 5a 34 de ad 05 ff 59 12 7f 80 05 ff 59 12 81 82 00")
+DISCOVERY_450 = MOTOR_AD + bytes.fromhex("05 ff 5a 34 de ad 05 ff 59 12 7f 80 05 ff 59 12 6a 82 00")
+COLLAPSED_MANUFACTURER_DATA = {0x345A: b"\xde\xad", 0x1259: b"\x81\x82"}
 
 
 def entry_data(product):
@@ -170,6 +174,83 @@ def test_discovery_is_an_explicit_choice(name, uuids, offered):
     assert (result.bed_type == APP or APP in (result.ambiguous_types or ())) == offered
     if result.bed_type == APP:
         assert result.confidence < 0.7
+
+
+@pytest.mark.parametrize(
+    ("raw", "manufacturer", "number"),
+    [
+        (DISCOVERY_473, COLLAPSED_MANUFACTURER_DATA, 473),
+        (DISCOVERY_450, COLLAPSED_MANUFACTURER_DATA, 450),
+        # The short first group and ID-only repeat leave the next company ID in the sum.
+        (MOTOR_AD + bytes.fromhex("03 ff 59 12 03 ff 59 12 04 ff 5a 34 de"), {}, 453),
+        (MOTOR_AD + bytes.fromhex("03 ff 59 12"), {}, 89),
+        (MOTOR_AD, {}, 0),
+        (None, {0x345A: b"", 0x1220: b"\xff"}, 32),
+        (None, COLLAPSED_MANUFACTURER_DATA, None),
+        (MOTOR_AD + bytes.fromhex("05 ff 59 12"), COLLAPSED_MANUFACTURER_DATA, None),
+    ],
+)
+def test_motor_model_reads_ordered_company_groups(raw, manufacturer, number):
+    assert app.advertised_motor_model(manufacturer, raw) == number
+
+
+@pytest.mark.parametrize(
+    ("raw", "manufacturer", "suggestion", "selected", "wire_route"),
+    [
+        pytest.param(
+            DISCOVERY_473,
+            COLLAPSED_MANUFACTURER_DATA,
+            app.DEFAULT_HIGH,
+            app.DEFAULT_HIGH,
+            "p2",
+            id="high",
+        ),
+        pytest.param(
+            DISCOVERY_450,
+            COLLAPSED_MANUFACTURER_DATA,
+            app.DEFAULT_LOW,
+            app.DEFAULT_LOW,
+            "p1",
+            id="boundary",
+        ),
+        pytest.param(
+            DISCOVERY_473,
+            COLLAPSED_MANUFACTURER_DATA,
+            app.DEFAULT_HIGH,
+            "32",
+            "p1",
+            id="manual-override",
+        ),
+        pytest.param(None, {0x1220: b""}, "32", "32", "p1", id="catalog-model"),
+        pytest.param(None, COLLAPSED_MANUFACTURER_DATA, None, "725", "p2", id="missing-raw"),
+    ],
+)
+async def test_motor_setup_suggests_the_advertised_route_and_allows_override(
+    hass, raw, manufacturer, suggestion, selected, wire_route
+):
+    from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    flow._async_transport_note = AsyncMock(return_value="")
+    flow._discovery_info = _make_service_info(
+        name="Motor",
+        address=TEST_ADDRESS,
+        service_uuids=[app.MOTOR_SERVICE.upper()],
+        manufacturer_data=manufacturer,
+    )
+    flow._discovery_info.raw = raw
+
+    result = await start_new_bed(flow, "picked", APP, address=TEST_ADDRESS)
+    assert result["step_id"] == "profile_questions"
+    assert suggested(result, PRODUCT) == (app.PRODUCTS[suggestion] if suggestion else None)
+
+    result = await flow.async_step_profile_questions({PRODUCT: selected, RECEIVER: OTHER})
+    assert result["errors"] == {RECEIVER: "cheers_smart_butler_confirm_receiver"}
+    result = await flow.async_step_profile_questions({PRODUCT: selected, RECEIVER: TEST_ADDRESS})
+    assert result["step_id"] == "finish_settings"
+    profile = app.profile(flow._manual_data[PRODUCT])
+    assert profile is not None and profile.route == wire_route
 
 
 @pytest.mark.parametrize("route", NEW_BED_ROUTES)

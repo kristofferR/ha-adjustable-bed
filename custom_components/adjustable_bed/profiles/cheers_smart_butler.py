@@ -7,10 +7,11 @@ from dataclasses import dataclass, replace
 from typing import Final, Literal
 
 from ..beds.relax_motion.catalog import CHEERS, Model
+from ..bluetooth_freshness import raw_advertises_128bit_service
 from ..codec.relax_motion import SERVICE as MOTOR_SERVICE
 from ..execution import LATCHED_HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
 from .cheers_receivers import MATTRESS_EXACT_NAME, MATTRESS_NAME_PREFIXES
-from .relax_motion import axes
+from .relax_motion import advertisement, axes
 
 MOTOR_WRITE: Final = "6e403588-b5a3-f393-e0a9-e50e24dcca9e"
 MOTOR_NOTIFY: Final = "6e403589-b5a3-f393-e0a9-e50e24dcca9e"
@@ -30,6 +31,7 @@ _ADDRESS = re.compile(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
 MODELS: Final = {str(number): model for number, model in CHEERS.items()}
 DEFAULT_LOW: Final = "default_low"
 DEFAULT_HIGH: Final = "default_high"
+_LOW_MODEL_MAX: Final = 450
 # The app supplies the same controls for uncatalogued IDs on either route.
 _DEFAULT_MODEL: Final = Model(
     number=0,
@@ -47,7 +49,9 @@ _DEFAULT_MODEL: Final = Model(
 )
 _DEFAULT_MODELS: Final = {
     DEFAULT_LOW: _DEFAULT_MODEL,
-    DEFAULT_HIGH: replace(_DEFAULT_MODEL, number=451, label="Unlisted model (above 450)"),
+    DEFAULT_HIGH: replace(
+        _DEFAULT_MODEL, number=_LOW_MODEL_MAX + 1, label="Unlisted model (above 450)"
+    ),
 }
 PRODUCTS: Final = {
     MATTRESS: "Adjustable mattress",
@@ -116,7 +120,7 @@ def profile(product: object) -> Profile | None:
     model = MODELS.get(product) or _DEFAULT_MODELS.get(product)
     if model is None:
         return None
-    high = model.number > 450
+    high = model.number > _LOW_MODEL_MAX
     return Profile(
         "p2" if high else "p1",
         MOTOR_SERVICE,
@@ -126,6 +130,50 @@ def profile(product: object) -> Profile | None:
         STREAM_HOLD if high else LATCHED,
         model,
     )
+
+
+def _raw_manufacturer_groups(raw: bytes) -> dict[int, bytes] | None:
+    """Collect each company's payloads in the order of their Android scan fields."""
+    groups: dict[int, bytes] = {}
+    offset = 0
+    while offset < len(raw):
+        length = raw[offset]
+        if length == 0:
+            break
+        end = offset + length + 1
+        if end > len(raw):
+            return None
+        if raw[offset + 1] == 0xFF:
+            if length < 3:
+                return None
+            company = int.from_bytes(raw[offset + 2 : offset + 4], "little")
+            groups[company] = groups.get(company, b"") + raw[offset + 4 : end]
+        offset = end
+    return groups
+
+
+def advertised_motor_model(manufacturer_data: dict[int, bytes], raw: bytes | None) -> int | None:
+    """Recover the app's model number where the scanner preserved the needed bytes."""
+    if raw:
+        groups = _raw_manufacturer_groups(raw)
+        if groups is None:
+            return None
+        if groups:
+            return advertisement(groups)
+        if not manufacturer_data and raw_advertises_128bit_service(raw, MOTOR_SERVICE):
+            return 0
+    if not manufacturer_data:
+        return None
+    low_byte = min(manufacturer_data) & 0xFF
+    # A structured map can collapse repeated fields and change the extended sum.
+    return low_byte if low_byte != 0x59 else None
+
+
+def product_for_motor_model(number: int) -> str:
+    key = str(number)
+    if key in MODELS:
+        return key
+    return DEFAULT_HIGH if number > _LOW_MODEL_MAX else DEFAULT_LOW
 
 
 def address_matches(address: object, confirmed: object) -> bool:
