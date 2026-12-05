@@ -579,6 +579,7 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     ),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "svenson"): SideProfile("SVEN & SON 2.0.1", variant_owned=True),
     ("linak", "carpe_diem"): SideProfile("Carpe Diem Beds", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
+    ("linak", "iloom"): SideProfile("iloom bed control"),
     ("linak", "tempur_relax"): SideProfile(
         "Tempur Relax Control", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
         variant_owned=True, ordered_pair=True,

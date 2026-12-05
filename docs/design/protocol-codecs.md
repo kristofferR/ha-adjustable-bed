@@ -772,3 +772,12 @@ captured link before a separately verified ordinary connection. Position, sync,
 initialization and chair diagnostic builders have no selectable bed caller;
 they do not create controls or inferred feedback. No app, remote or measured
 hardware capability is inferred from shared UUIDs.
+
+
+## iloom bed control
+
+The iloom app uses the existing Linak addressed controls at selector zero. Its
+unaddressed single-byte STOP and validated Generic Access name are separate
+encoder forms. The iloom profile owns its four memory slots and timing. The
+Linak runtime extension binds movement and save writes to one BLE connection.
+See [iloom bed control](../beds/linak.md#iloom-bed-control).

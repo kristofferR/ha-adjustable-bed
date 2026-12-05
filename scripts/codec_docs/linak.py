@@ -2,8 +2,12 @@
 
 from itertools import combinations
 
-from custom_components.adjustable_bed.codec.linak import control_frame, selected_sections_frame
-from custom_components.adjustable_bed.profiles.linak import CARPE_DIEM
+from custom_components.adjustable_bed.codec.linak import (
+    control_frame,
+    global_stop,
+    selected_sections_frame,
+)
+from custom_components.adjustable_bed.profiles.linak import CARPE_DIEM, ILOOM, ILOOM_MOTORS
 
 from . import _ar_connect
 from ._common import Block, _block, _hex, _table
@@ -53,8 +57,40 @@ def carpe_timing() -> str:
     )
 
 
+def iloom_controls() -> str:
+    controls = [
+        (name.replace("legs_", "feet_").replace("_", " ").capitalize(), _hex(control_frame(word)))
+        for name, word in ILOOM_MOTORS.items()
+    ]
+    controls.extend((
+        ("Light on", _hex(control_frame(ILOOM.light_on))),
+        ("Light off", _hex(control_frame(ILOOM.light_off))),
+        ("STOP / release", _hex(global_stop())),
+    ))
+    for name, opcode in zip(ILOOM.memory_names, ILOOM.memory_opcodes, strict=True):
+        controls.extend((
+            (f"Recall {name}", _hex(control_frame(opcode))),
+            (f"Save {name}", " → ".join(
+                _hex(frame) for frame in (global_stop(), control_frame(ILOOM.save_opcode), control_frame(opcode))
+            )),
+        ))
+    return _block(
+        _table(("Control", "Bytes"), controls),
+        _table(
+            ("Operation", "Timing"),
+            (
+                ("Movement and recall", f"First frame after {ILOOM.refresh_ms} ms, then every {ILOOM.refresh_ms} ms"),
+                ("Release", f"{ILOOM.release_delay_ms} ms after the hold ends"),
+                ("Save", f"{ILOOM.save_gap_ms} ms after each completed write"),
+                ("Default idle connection", f"{ILOOM.idle_seconds} seconds"),
+            ),
+        ),
+    )
+
+
 BLOCKS: list[Block] = [
     *_ar_connect.BLOCKS,
+    ("docs/beds/linak.md", "linak-iloom", iloom_controls),
     ("docs/beds/linak.md", "linak-carpe-controls", carpe_controls),
     ("docs/beds/linak.md", "linak-carpe-timing", carpe_timing),
 ]
