@@ -276,6 +276,7 @@ from .const import (
     CONF_HAS_MASSAGE,
     CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
     CONF_HUGEL_CONFIRMED_ADDRESS,
+    CONF_IDLE_DISCONNECT_SECONDS,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_JENSEN_PIN,
     CONF_JIECANG_APP_LAYOUT,
@@ -467,6 +468,7 @@ from .profiles.flexx_motion import PROFILES as FLEXX_PROFILES
 from .profiles.jerome_adjustable_base import PRODUCT_CHOICES as JEROME_ADJUSTABLE_BASE_PRODUCTS
 from .profiles.likimio import ABM10 as LIKIMIO_ABM10
 from .profiles.likimio import CHOICES as LIKIMIO_CHOICES
+from .profiles.linak import ILOOM
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily0 import VARIANTS as MLILY0_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
@@ -3834,6 +3836,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question("active_sleep_auth_id", default="",
             validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))),),
         owns=dict.fromkeys(GENERIC_FIELDS - {CONF_DISABLE_ANGLE_SENSING}, SET_BY_PROFILE),
+    ),
+    "linak:iloom": SetupProfile(
+        owns={CONF_PROTOCOL_VARIANT: "iloom", CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: ILOOM.refresh_ms},
+        derive=lambda data: {
+            CONF_IDLE_DISCONNECT_SECONDS: data.get(CONF_IDLE_DISCONNECT_SECONDS, ILOOM.idle_seconds),
+        },
+        title=lambda _data: "iloom bed control",
     ),
     "linak:tempur_relax": SetupProfile(
         owns={CONF_PROTOCOL_VARIANT: "tempur_relax",
