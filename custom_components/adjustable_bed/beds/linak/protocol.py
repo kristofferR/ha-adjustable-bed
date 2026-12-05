@@ -348,7 +348,7 @@ LINAK_TIMER_ERRORS: Final[dict[int, str]] = {
 }
 
 
-def decode_timer(data: bytes | bytearray) -> LinakTimerState:
+def decode_timer(data: bytes | bytearray, *, signed_info: bool = False) -> LinakTimerState:
     """Decode timer info, lifecycle events, and timer errors."""
     if not data:
         raise ValueError("Linak timer data is empty")
@@ -356,16 +356,21 @@ def decode_timer(data: bytes | bytearray) -> LinakTimerState:
     if event in (0x20, 0x21):
         if len(data) < 4:
             raise ValueError("Linak timer info is truncated")
-        seconds = ((event & 1) << 16) | data[1] | (data[2] << 8)
+        seconds = ((event & 1) << 16) + int.from_bytes(data[1:3], "little", signed=signed_info)
+        enabled = seconds > 0
         first_action = None
-        if len(data) >= 8:
+        if len(data) >= 8 and (enabled or not signed_info):
             action = LINAK_ALARM_ACTIONS_BY_OPCODE.get(data[4])
             if action is None:
                 raise ValueError(f"Unknown Linak timer action opcode {data[4]}")
-            first_action = LinakAlarmStep(action, data[6], data[7])
+            first_action = LinakAlarmStep(
+                action,
+                int.from_bytes(data[6:7], signed=signed_info),
+                int.from_bytes(data[7:8], signed=signed_info),
+            )
         return LinakTimerState(
-            status="scheduled" if seconds else "disabled",
-            enabled=seconds > 0,
+            status="scheduled" if enabled else "disabled",
+            enabled=enabled,
             seconds=seconds,
             first_action=first_action,
         )

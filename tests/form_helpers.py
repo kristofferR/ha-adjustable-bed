@@ -38,6 +38,22 @@ def suggested(result: Mapping[str, Any], key: str) -> Any:
     return None if isinstance(marker.default, probatio.Undefined) else marker.default()
 
 
+async def past_fitting_apps(hass: Any, result: Mapping[str, Any]) -> Any:
+    """Reach the question Reconfigure asks once its shortcuts are declined.
+
+    That is "Choose another app or remote" where it offers to switch back, and
+    "search every app" where it first offers the apps made for the bed.
+    """
+    manager = hass.config_entries.flow
+    if result.get("step_id") == "reconfigure":
+        result = await manager.async_configure(
+            result["flow_id"], {"next_step_id": "reconfigure_choose"}
+        )
+    if result.get("step_id") == "reconfigure_fit":
+        result = await manager.async_configure(result["flow_id"], {"choice": "another"})
+    return result
+
+
 async def answer_app(hass: Any, result: Mapping[str, Any], choice: str) -> Any:
     """Answer the app question with a bed-type row, when the flow asks it.
 

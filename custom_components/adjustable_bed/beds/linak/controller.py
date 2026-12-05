@@ -1406,7 +1406,7 @@ class LinakController(BedController):
     def _handle_timer_data(self, data: bytes | bytearray) -> None:
         """Parse and publish timer info and lifecycle events."""
         try:
-            timer = decode_timer(data)
+            timer = decode_timer(data, signed_info=self._profile is LinakProfile.AA_CONTROL_MY_BED)
         except ValueError as err:
             _LOGGER.warning("Ignoring invalid Linak timer payload %s: %s", bytes(data).hex(), err)
             return

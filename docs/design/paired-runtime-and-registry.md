@@ -101,6 +101,39 @@ Single-address unpair retains its in-place config restoration and paired-only
 entity cleanup. Failures restoring its configuration or reloading it are reported
 without hiding the original failure.
 
+## Changing a pair's app in place
+
+Reconfigure changes a combined bed without separating it, through the same
+staged transaction as one bed (`profile_migration.py`). The snapshot holds the
+whole entry, which the change must still match, and the setup of the receiver
+being changed.
+
+A two-address pair changes both sides together, and only while both run the
+same profile id. The left side answers the app's questions. A new route then
+gives the right side the left side's whole staged setup, so the route's
+defaults and answers replace the settings of the route it leaves; a change
+within one route sets or removes on the right what it set or removed on the
+left. The right side keeps what is its own (address, name, adapter, PIN, bond
+state) and is paired and checked the same way. The staged pair must pass the
+rules that combine two beds, including a known motor layout on both sides: a
+layout known only once connected is never inferred from the same choice on
+both sides. `rebuild_pair_entry_data()` writes each side's descriptor
+and its `origin_data`, so a later split keeps the applied setup. It folds the
+inheritable options into the sides and drops shared parent settings the sides
+no longer agree on, so nothing shadows a side's new setup.
+
+A single-address pair keeps its Left, Right and Both controls when the new
+setup has them without a check on the connected receiver;
+`rebuild_single_address_pair_entry_data()` derives the sides again. Turning
+the sides off later keeps every row the standalone setup itself builds, since
+the list of original rows describes the app the sides were turned on with.
+
+A change that cannot run combined shows the reason and offers the split. A
+standard Octo side is minted from what the connected bed reported, so a pair
+cannot change to it in place. `tests/test_reconfigure_changes.py` covers both
+pair modes, the refusals, a failed check on the second receiver and switching
+back.
+
 ## Stale entity rows
 
 Entity builders only build. Every platform records the unique IDs it creates in

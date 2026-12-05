@@ -187,6 +187,10 @@ app's 24-hour recurrence.
 | Query channel 1 | `20` | Timer |
 | Turn off | `89 3B 80 00`, then `40` | Configuration, then Timer |
 
+Timer readback follows the app's signed countdown. The high-time flag adds
+65,536 seconds, and a result at or below zero indicates a disabled timer.
+The app reads signed lifetime and pause values for the first action.
+
 The app sends favorite recalls, saves and its main-screen massage controls to
 its primary receiver. In Home Assistant, a combined bed uses the action's
 selected physical side or sides.
