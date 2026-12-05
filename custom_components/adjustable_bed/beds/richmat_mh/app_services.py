@@ -114,6 +114,8 @@ async def handle_control(call: ServiceCall) -> None:
                     not isinstance(controller, RichmatMHAppController) or motor_group not in controller.motor_groups
                 ):
                     raise invalid("feature_not_supported", device_name=target.name, feature=f"the {group} motor group")
+                if transmit_mode is not None and isinstance(controller, RichmatMHAppController):
+                    controller.validate_transmit_mode(transmit_mode)
                 controllers.append(controller)
         for controller in controllers:
             if transmit_mode is not None:

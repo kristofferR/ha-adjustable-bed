@@ -167,6 +167,7 @@ from .const import (
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
@@ -4742,7 +4743,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             questions=(Question(
                 CONF_PROTOCOL_VARIANT,
                 _routes(bed_type),
-                (lambda _data: REQUIRED) if bed_type == BED_TYPE_RICHMAT_THOMAS else "auto",
+                (lambda _data: REQUIRED)
+                if bed_type in (BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH) else "auto",
             ),),
             validate=_richmat_mh_errors,
             imports=("beds.richmat_mh.controller",),

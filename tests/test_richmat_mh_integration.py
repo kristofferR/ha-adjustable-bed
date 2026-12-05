@@ -50,7 +50,7 @@ def test_profile_registration(bed_type: str) -> None:
     # The app is an answer of the Richmat question and has its own searchable row.
     rows = {option["value"]: option["label"] for option in get_bed_type_options()}
     assert rows[bed_type] == BED_TYPE_DISPLAY_NAMES[bed_type]
-    explicit_layout = bed_type == "richmat_thomas"
+    explicit_layout = bed_type in ("richmat_thomas", "posh_lavish")
     assert is_valid_variant_for_bed_type(bed_type, VARIANT_AUTO) is not explicit_layout
     assert _name_rule_setup_name(bed_type, "7IRM0001") == (
         {} if explicit_layout else {CONF_BLE_DEVICE_NAME: "7IRM0001"}
@@ -80,6 +80,7 @@ async def test_offline_factory_reads_only_the_stored_raw_name(bed_type: str) -> 
     assert controller.protocol_diagnostics["richmat_mh_model"] == {
         "ruf_betten": "bqrm",
         "richmat_thomas": None,
+        "posh_lavish": None,
     }.get(bed_type, "cerm")
 
 

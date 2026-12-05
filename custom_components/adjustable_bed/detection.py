@@ -204,6 +204,7 @@ from .const import (
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
@@ -963,6 +964,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RICHMAT_REVIVE: "Revive Control app",
     BED_TYPE_RICHMAT_BEST_MATTRESS: "Best Mattress app",
     BED_TYPE_RICHMAT_BLVD_HOME: "Blvd Home app",
+    BED_TYPE_POSH_LAVISH: "Posh+ Lavish app",
     BED_TYPE_RICHMAT_HARMONY: "HARMONY app",
     BED_TYPE_RICHMAT_IDEALBED: "Idealbed app",
     "ultramatic_smart_bed": "Ultramatic Smart Bed app",
@@ -1317,6 +1319,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_ZINUS,
         BED_TYPE_DAUPHIN,
         BED_TYPE_RICHMAT_THOMAS,
+        BED_TYPE_POSH_LAVISH,
         BED_TYPE_DEWERT_SMART_REMOTE,
         *OKIN_GATEWAY_APP_TYPES,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -2907,6 +2910,16 @@ def _detect_bed_type_with_app_candidates(
         elif result.bed_type != BED_TYPE_RICHMAT_APP:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_RICHMAT_APP]))
             result.signals.append("name:richmat_app_candidate")
+
+    if first.name(BED_TYPE_POSH_LAVISH) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        # These app-local wizard IDs are also valid names for other Richmat apps.
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_RICHMAT, 0.3, [*result.signals])
+        if result.bed_type == BED_TYPE_RICHMAT:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_POSH_LAVISH]
+            result.signals.append("app_hint:posh_lavish")
 
     if first.name(BED_TYPE_JEROME_ADJUSTABLE_BASE) and result.bed_type == BED_TYPE_RICHMAT:
         # The scan substrings are shared. Offer the app without selecting it or a product.
