@@ -5466,6 +5466,45 @@ ai_bed:
       selector:
         boolean:
 
+ai_bed_qc:
+  name: AI Bed production-line QC check
+  description: Run a diagnostic that can move the bed and operate its accessories.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    items:
+      name: Checks
+      required: true
+      selector:
+        select:
+          multiple: true
+          options:
+            - head_lift
+            - foot_lift
+            - head_vibration
+            - foot_vibration
+            - left_waist
+            - right_waist
+            - constant_heat
+            - under_bed_light
+          translation_key: ai_bed_qc_item
+    confirmed:
+      name: Confirm the bed is clear
+      description: Confirm that the bed is unoccupied and has room to move.
+      required: true
+      selector:
+        boolean:
+
 name_memory:
   fields:
     device_id:

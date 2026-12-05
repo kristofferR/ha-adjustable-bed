@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
+from functools import reduce
+from operator import xor
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -392,7 +394,7 @@ async def test_native_number_callbacks_emit_frames():
 
 
 async def test_shared_alarm_service_passes_preflight_to_actual_writer(
-    hass, mock_coordinator_connected, mock_bleak_client
+    hass, mock_coordinator_connected, mock_bleak_client, mock_async_ble_device_from_address
 ):
     from unittest.mock import patch
 
@@ -417,6 +419,7 @@ async def test_shared_alarm_service_passes_preflight_to_actual_writer(
     entry.add_to_hass(hass)
     target = AdjustableBedCoordinator(hass, entry)
     target._max_retries = 1
+    mock_async_ble_device_from_address.return_value.name = "MpeV3B-5E-M3"
     hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = target
     profile = PROFILES["305"]
     char = SimpleNamespace(
@@ -458,6 +461,28 @@ async def test_shared_alarm_service_passes_preflight_to_actual_writer(
             )
             packets = [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list]
             assert codec.schedule(0x1E, 7, 45, 2) in packets
+
+            heat_on = False
+
+            async def qc_write(_char, packet, *, response):
+                nonlocal heat_on
+                if packet[2] == 0x47:
+                    _qc_notify(mock_bleak_client, 0x48, [0] * 13 + [8])
+                elif packet[2] == 0x46:
+                    _qc_notify(mock_bleak_client, 0x46, [0, 0, 0, 4 if heat_on else 0])
+                elif packet[2] == 0x12:
+                    heat_on = bool(packet[3])
+
+            mock_bleak_client.write_gatt_char.side_effect = qc_write
+            assert await hass.services.async_call(
+                const.DOMAIN, "ai_bed_qc",
+                {"device_id": "bed", "items": ["constant_heat"], "confirmed": True},
+                blocking=True,
+                return_response=True,
+            ) == {"verdicts": {
+                "constant_heat": {"result": "pass", "reason": "none", "presence": "connected"}
+            }}
+            assert not heat_on
         finally:
             await target.async_shutdown()
 
@@ -511,6 +536,88 @@ async def test_manual_qc_readings_follow_esp_m3_settings_gate(name, available):
         with pytest.raises(ValueError, match="ESP M3"):
             await ctrl.action("qc_sample")
         assert not written(c)
+
+
+async def test_production_qc_requires_confirmation_before_targeting(hass, monkeypatch):
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.adjustable_bed.beds.ai_bed import services
+
+    targets = MagicMock()
+    monkeypatch.setattr(services, "_call_targets", targets)
+    services.register_services(hass)
+    with pytest.raises(ServiceValidationError, match="confirmation"):
+        await hass.services.async_call(
+            "adjustable_bed", "ai_bed_qc",
+            {"device_id": "bed", "items": ["head_lift"], "confirmed": False},
+            blocking=True, return_response=True,
+        )
+    targets.assert_not_called()
+
+
+async def test_production_qc_uses_observed_receiver_name():
+    c, ctrl, _ = make()
+    ctrl.name = "MpeV3B-5E-M3"
+    await ctrl.start_notify()
+    from homeassistant.exceptions import ServiceValidationError
+
+    with pytest.raises(ServiceValidationError) as error:
+        await ctrl.run_production_qc(("head_lift",))
+    assert error.value.translation_key == "ai_bed_qc_receiver"
+    assert not written(c)
+
+
+def _qc_notify(client, opcode, payload):
+    callback = client.start_notify.await_args.args[1]
+    body = bytes((0xBB, len(payload) + 4, opcode, *payload))
+    callback(None, bytearray(body + bytes([reduce(xor, body, 0)])))
+
+
+@pytest.mark.parametrize("abort", [None, "cancel", "error", "disconnected"])
+async def test_production_qc_samples_and_same_link_cleanup(abort):
+    from homeassistant.exceptions import ServiceValidationError
+
+    c, ctrl, _ = make(properties=("write", "notify"))
+    ctrl._live_name = "MpeV3B-5E-M3"
+    await ctrl.start_notify()
+    client = c.client
+    replacement = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+    heating = False
+
+    async def write(_char, packet, *, response):
+        nonlocal heating
+        assert response
+        if packet.hex() == "aa0447e9":
+            _qc_notify(client, 0x48, [0] * 13 + [8])
+        elif packet.hex() == "aa0446e8":
+            _qc_notify(client, 0x46, [0, 0, 0, 4 if heating else 0])
+        elif packet.hex() == "aa051204b9":
+            heating = True
+            if abort == "cancel":
+                c.cancel_command.set()
+            elif abort == "error":
+                raise OSError("write failed after delivery")
+            elif abort == "disconnected":
+                c.client = replacement
+                ctrl.on_disconnect()
+
+    client.write_gatt_char.side_effect = write
+    expected = ["aa0447e9", "aa0446e8", "aa051204b9"]
+    if abort is None:
+        assert await ctrl.run_production_qc(("constant_heat",)) == {
+            "constant_heat": {"result": "pass", "reason": "none", "presence": "connected"}
+        }
+        expected += ["aa0446e8", "aa051200bd"]
+    elif abort == "disconnected":
+        with pytest.raises(ServiceValidationError) as error:
+            await ctrl.run_production_qc(("constant_heat",))
+        assert error.value.translation_key == "ai_bed_qc_cleanup"
+        replacement.write_gatt_char.assert_not_awaited()
+    else:
+        with pytest.raises(asyncio.CancelledError if abort == "cancel" else OSError):
+            await ctrl.run_production_qc(("constant_heat",))
+        expected += ["aa080800000000aa", "aa054600e9", "aa06160202ba", "aa051c00b3", "aa051200bd"]
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == expected
 
 
 async def test_periodic_hold_absorbs_gatt_write_latency(clock):
@@ -663,9 +770,6 @@ async def test_held_back_command_frames_have_honest_delivery(case):
 async def test_registered_service_keeps_prepare_and_write_in_each_sequential_session(
     hass, monkeypatch, action
 ):
-    from functools import reduce
-    from operator import xor
-
     from homeassistant.exceptions import ServiceValidationError
     from pytest_homeassistant.common import MockConfigEntry
 

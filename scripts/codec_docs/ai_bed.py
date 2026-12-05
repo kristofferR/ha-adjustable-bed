@@ -1,6 +1,7 @@
 """AI Bed reference tables rendered through their proved codecs."""
 
 from custom_components.adjustable_bed.beds.ai_bed.controller import FIXED, FIXED_LABELS
+from custom_components.adjustable_bed.beds.ai_bed.qc import ITEMS
 from custom_components.adjustable_bed.codec import ai_bed as codec
 from custom_components.adjustable_bed.profiles.ai_bed import PROFILES, Profile
 from custom_components.adjustable_bed.profiles.mpe_v2 import (
@@ -55,6 +56,18 @@ def routes() -> str:
     )
 
 
+def qc_phases() -> str:
+    rows = []
+    for name, item in ITEMS.items():
+        packets = [phase.packet for phase in item.phases if phase.packet]
+        if item.finish:
+            packets.append(item.finish)
+        rows.append((name.replace("_", " ").capitalize(), ", ".join(map(_hex, packets))))
+    return _block(
+        _table(("Check", "Phase writes"), rows)
+    )
+
+
 def mpe_models() -> str:
     return _block(
         _table(
@@ -86,6 +99,7 @@ def mpe_comfort() -> str:
 BLOCKS: list[Block] = [
     ("docs/beds/ai_bed.md", "ai-bed-routes", routes),
     ("docs/beds/ai_bed.md", "ai-bed-primary", primary),
+    ("docs/beds/ai_bed.md", "ai-bed-qc", qc_phases),
     ("docs/beds/ai_bed.md", "ai-bed-v2-controls", lambda: _block(route_commands(PROFILES["201"]))),
     ("docs/beds/ai_bed.md", "mpe-models", mpe_models),
     ("docs/beds/ai_bed.md", "mpe-v2-controls", lambda: _block(route_commands(MODEL_PROFILES["202"]))),

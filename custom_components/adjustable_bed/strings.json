@@ -12062,6 +12062,25 @@
         }
       }
     },
+    "ai_bed_qc": {
+      "name": "AI Bed production-line QC check",
+      "description": "Run a diagnostic that can move the bed and operate its accessories.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "items": {
+          "name": "Checks"
+        },
+        "confirmed": {
+          "name": "Confirm the bed is clear",
+          "description": "Confirm that the bed is unoccupied and has room to move."
+        }
+      }
+    },
     "myside": {
       "name": "My Side repeat alarms and sleep link",
       "description": "Query or change repeat alarms on Coaxing products, or query a Sleep product’s linked sensor name. Query alarms and receive list replies before changing them. Add can only replace an alarm explicitly deleted in this connection. A changed alarm needs fresh readback before another edit or toggle.",
@@ -17845,6 +17864,15 @@
     "confirmation_required": {
       "message": "Turn on the confirmation to {action}."
     },
+    "ai_bed_qc_receiver": {
+      "message": "This diagnostic requires a connected AI Bed with an ESP32 M3 Bluetooth name."
+    },
+    "ai_bed_qc_cleanup": {
+      "message": "Home Assistant could not send all stop and cleanup commands to the bed. Use the physical remote to stop it and turn off its accessories."
+    },
+    "ai_bed_qc_cancelled": {
+      "message": "The AI Bed production-line QC check was cancelled before it returned a verdict."
+    },
     "field_required": {
       "message": "Fill in {field} for this choice."
     },
@@ -19488,6 +19516,18 @@
     }
   },
   "selector": {
+    "ai_bed_qc_item": {
+      "options": {
+        "head_lift": "Head lift",
+        "foot_lift": "Foot lift",
+        "head_vibration": "Head vibration",
+        "foot_vibration": "Foot vibration",
+        "left_waist": "Left lumbar airbag",
+        "right_waist": "Right lumbar airbag",
+        "constant_heat": "Heat",
+        "under_bed_light": "Under-bed light"
+      }
+    },
     "taly_comfort_operation": {
       "options": {
         "light_power": "Set light power",
