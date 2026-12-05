@@ -1757,7 +1757,8 @@ one direction command. The dashboard and the standard
 [renewable holds](../SERVICES.md#renewable-holds) sustain a single direction
 while requested. Stop ends the refresh. **Reset bed position** asks for
 confirmation and requests the engine position after the reset. **Undo bed
-movement** uses the last position captured before movement on that receiver.
+movement** uses a position reported before movement on that receiver. The
+integration requests a fresh report before sending a position target.
 
 Use the three stock memory positions or a Position Finder button for the fitted
 actuators. The **Apply Lattoflex drawing position** action takes the five drawing

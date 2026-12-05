@@ -77,6 +77,7 @@ class _Link:
     requested: set[app.Family] = field(default_factory=set)
     subscription: object | None = None
     settings: dict[app.Family, app.AccessoryInfo] = field(default_factory=dict)
+    used_engine_report: app.Report | None = None
 
     @property
     def bed_info(self) -> app.BedInfo | None:
@@ -460,6 +461,7 @@ class LattoflexController(BedController):
         axis: str | None = None,
         family: app.Family | None = None,
         validate: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
     ) -> None:
         caller_is_cancelling = capture_caller_cancellation()
         context = current_command_context()
@@ -497,7 +499,7 @@ class LattoflexController(BedController):
                 link.tx.uuid, frame, cancel_event=cancel, response=False,
                 characteristic=link.tx, expected_client=link.client, before_write=admit,
                 track_command_write=family is None, settle_write=True, write_timeout=_IO_TIMEOUT,
-                write_operation=dispatch,
+                write_operation=dispatch, on_write=on_write,
             )
         except (_DispatchEnded, ConnectionError):
             if family is None:
@@ -510,12 +512,23 @@ class LattoflexController(BedController):
         self._live(link, require_bed=True)
         cancel = self._coordinator.cancel_command
         frame = codec.command(app.DIRECTIONS[axis][0 if up else 1])
-        before = link.reports.get(app.Family.ENGINE)
         loop = asyncio.get_running_loop()
         due = loop.time()
         bounded_ms = min(duration_ms, HOLD_CEILING_MS)
         end = due + bounded_ms / 1000
-        for elapsed in range(0, bounded_ms, app.REFRESH_MS):
+        before = link.reports.get(app.Family.ENGINE)
+        if before is link.used_engine_report:
+            before = None
+        first = True
+
+        def remember_if_first() -> None:
+            nonlocal first
+            if first:
+                self._remember_position(before)
+                first = False
+            link.used_engine_report = link.reports.get(app.Family.ENGINE)
+
+        for _ in range(0, bounded_ms, app.REFRESH_MS):
             if cancel.is_set():
                 note_frame_skipped()
                 return
@@ -525,11 +538,9 @@ class LattoflexController(BedController):
                 await cancellable(asyncio.sleep(delay), cancel)
             expires = min(end, due + _REFRESH)
             try:
-                await self._write(link, frame, cancel, expires, axis=axis)
+                await self._write(link, frame, cancel, expires, axis=axis, on_write=remember_if_first)
             except _DispatchEnded:
                 return
-            if elapsed == 0:
-                self._remember_position(before)
             now = loop.time()
             if now >= expires:
                 return
@@ -599,13 +610,25 @@ class LattoflexController(BedController):
 
     async def _send_control(
         self, link: _Link, frame: bytes, validate: Callable[[], None] | None = None,
+        *, on_write: Callable[[], None] | None = None,
     ) -> bool:
         cancel = self._coordinator.cancel_command
+        sent = False
+
+        def mark_sent() -> None:
+            nonlocal sent
+            sent = True
+            if on_write is not None:
+                on_write()
+
         try:
-            await self._write(link, frame, cancel, asyncio.get_running_loop().time() + _REFRESH, validate=validate)
+            await self._write(
+                link, frame, cancel, asyncio.get_running_loop().time() + _REFRESH,
+                validate=validate, on_write=mark_sent,
+            )
         except _DispatchEnded:
             return False
-        return not cancel.is_set()
+        return sent
 
     async def _refresh_report(self, link: _Link, family: app.Family) -> None:
         cancel = self._coordinator.cancel_command
@@ -620,20 +643,33 @@ class LattoflexController(BedController):
         query_after: bool = False, release_repeat: bool = False,
     ) -> None:
         link = self._ready_link()
-        before = link.reports.get(app.Family.ENGINE)
+        before: app.Report | None = None
 
         def validate() -> None:
             if (info := link.bed_info) is None or not info.mask & axes:
                 note_frame_skipped()
                 raise invalid("lattoflex_axis")
 
-        if not await self._send_control(link, frame, validate):
-            return
         if remember:
-            self._remember_position(before)
+            validate()
+            previous = link.reports.get(app.Family.ENGINE)
+            await self._refresh_report(link, app.Family.ENGINE)
+            report = link.reports.get(app.Family.ENGINE)
+            if report is not previous:
+                before = report
+
+        def record_position_write() -> None:
+            link.used_engine_report = link.reports.get(app.Family.ENGINE)
+            if remember:
+                self._remember_position(before)
+
+        if not await self._send_control(link, frame, validate, on_write=record_position_write):
+            return
+        if self._coordinator.cancel_command.is_set():
+            return
         if release_repeat:
             await cancellable(asyncio.sleep(app.LANDSCAPE_REFRESH_S), self._coordinator.cancel_command)
-            await self._send_control(link, frame, validate)
+            await self._send_control(link, frame, validate, on_write=record_position_write)
         if query_after:
             await self._refresh_report(link, app.Family.ENGINE)
 
@@ -748,16 +784,15 @@ class LattoflexController(BedController):
         on = (before.on or level is not None) if enabled is None else enabled
         level = (level if level is not None else min(max(1, before.level), 6)) if on else 0
         setting = app.AccessoryInfo(on, level, minutes)
-        sent = False
-
         def publish(delivery: Delivery) -> None:
-            if sent and delivery is Delivery.SENT and self._current(link) and link.settings.get(family) is before:
+            if delivery is Delivery.SENT and self._current(link) and link.settings.get(family) is before:
                 link.settings[family] = setting
                 self.forward_controller_state_updates(*_accessory_state(family, setting))
 
         with delivered(publish):
-            sent = await self._send_control(link, app.accessory_frame(family, level, minutes), validate)
-        if sent:
+            if not await self._send_control(link, app.accessory_frame(family, level, minutes), validate):
+                raise asyncio.CancelledError
+        if not self._coordinator.cancel_command.is_set():
             await self._refresh_report(link, family)
 
     @property

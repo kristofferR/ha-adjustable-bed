@@ -29,6 +29,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.pairing import standalone_only_app
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import lattoflex as app
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, _settings
@@ -264,7 +265,7 @@ async def test_confirmed_reset_undo_finder_and_stock_memory(bluez_transport, has
         assert not device.sent
         await entity.async_press_confirmed(True)
         assert [(round((at - start) * 1000), frame) for at, frame in device.sent] == [
-            (0, "0000"), (100, "003d3f"),
+            (100, "003d3f"), (100, "0000"), (200, "003d3f"),
         ]
         assert controller.controller_button_available("lattoflex_undo_position")
         assert controller.persisted_app_state == {"undo": [125, 250, 125, 200, 250]}
@@ -275,9 +276,37 @@ async def test_confirmed_reset_undo_finder_and_stock_memory(bluez_transport, has
         await controller.preset_memory(2)
         await controller.apply_drawing(app.drawing_targets(20, 40, 60, 20, 100))
         assert [frame for _, frame in device.sent] == [
-            "000e013f7dfa7dc8fa", "003d3f", "000e013f7d7d4baf00", "000e013f6400eed500",
-            "000e013f326496c8fa",
+            "000e013f7dfa7dc8fa", "003d3f", "003d3f", "000e013f7d7d4baf00",
+            "003d3f", "000e013f6400eed500", "003d3f", "000e013f326496c8fa",
         ]
+
+
+@pytest.mark.parametrize("reply", [True, False])
+async def test_undo_uses_only_the_engine_reply_before_the_latest_target(bluez_transport, reply):
+    replies = dict(INERT_REPLIES)
+    device = receiver(bluez_transport, replies=replies)
+    _, controller, session = await controller_for(device)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        await controller.preset_memory(1)
+        device.sent.clear()
+        if reply:
+            # It reached memory 1 without an unsolicited engine report.
+            replies["003d3f"] = "3f01faaf8c1e0000"
+        else:
+            del replies["003d3f"]
+        await controller.preset_memory(2)
+        requests = ["003d3f"] * (1 if reply else app.QUERY_ATTEMPTS)
+        assert [frame for _, frame in device.sent] == [*requests, "000e013f6400eed500"]
+
+        device.sent.clear()
+        if reply:
+            await controller.undo_position()
+            assert [frame for _, frame in device.sent] == ["000e013ffaaf8c1e00", "003d3f"]
+        else:
+            with pytest.raises(ServiceValidationError):
+                await controller.undo_position()
+            assert not device.sent
 
 
 async def test_only_fitted_finder_axis_and_accessories_are_admitted(bluez_transport):
@@ -296,6 +325,17 @@ async def test_only_fitted_finder_axis_and_accessories_are_admitted(bluez_transp
         with pytest.raises(ServiceValidationError):
             await controller.lights_toggle()
         assert not device.sent
+
+
+async def test_directional_controls_do_not_reuse_an_engine_report_for_undo(bluez_transport):
+    device = receiver(bluez_transport)
+    _, controller, session = await controller_for(device)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        await controller.move_head_up()
+        assert controller.controller_button_available("lattoflex_undo_position")
+        await controller.move_head_down()
+        assert not controller.controller_button_available("lattoflex_undo_position")
 
 
 async def test_accessory_controls_follow_reported_power_and_stock_settings(bluez_transport):
@@ -579,4 +619,47 @@ async def test_scheduler_stop_settles_one_submitted_write_without_release_or_rec
         device.client.pair.assert_not_called()
     finally:
         settled.set()
+        await coordinator.async_shutdown()
+
+
+async def test_scheduler_stop_publishes_an_accessory_write_that_already_submitted(
+    hass, mock_coordinator_connected, mock_establish_connection, bluez_transport,
+):
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+
+    entry = MockConfigEntry(domain=const.DOMAIN, data=selection())
+    entry.add_to_hass(hass)
+    device = receiver(bluez_transport)
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = device.client
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    submitted = asyncio.Event()
+    finish_write = asyncio.Event()
+    try:
+        with virtual_clock():
+            assert await coordinator.async_connect()
+            assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True
+            call = device.client._backend._bus.call
+            call.reset_mock()
+
+            async def write(message):
+                assert bytes(message.body[0]) == bytes.fromhex("0011003c")
+                submitted.set()
+                await finish_write.wait()
+                return bluez_transport.ok
+
+            call.side_effect = write
+            control = asyncio.create_task(coordinator.async_execute_controller_command(lambda ctrl: ctrl.lights_off()))
+            async with asyncio.timeout(2):
+                await submitted.wait()
+                stop = coordinator.admit_stop_command()
+                await asyncio.sleep(0)
+                assert coordinator.cancel_command.is_set()
+                finish_write.set()
+                await asyncio.gather(control, stop, return_exceptions=True)
+            assert stop.exception() is None
+            assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is False
+            call.assert_awaited_once()
+    finally:
+        finish_write.set()
         await coordinator.async_shutdown()
