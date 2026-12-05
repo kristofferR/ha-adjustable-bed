@@ -977,7 +977,9 @@ an empty `weekdays` list means the next occurrence) and the clock with
 
 ### Casper Base
 
-
+On products with the ordinary under-bed light, `light_rgb`, `light_seconds`
+and `light_off` wait for a moving preset to finish. The most recent light and
+timer requests are kept during that wait.
 The [Casper Base guide](beds/casper-base.md#configuration-actions) explains
 each operation and how to add the separate sleep sensor and remote.
 

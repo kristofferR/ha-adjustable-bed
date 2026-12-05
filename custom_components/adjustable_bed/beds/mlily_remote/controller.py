@@ -79,6 +79,8 @@ async def invoke(controller: BedController, action: str, *, save: bool = False) 
 class MlilyRemoteController(CasperBaseController):
     """Reuse product actions/memory mapping, with this app's lifecycle and gates."""
 
+    offers_ordinary_light = False
+
     profiles = PROFILES
     action_catalog = ACTIONS
     action_prefix = "mlily_remote_"
@@ -311,6 +313,11 @@ class MlilyRemoteController(CasperBaseController):
         assert code is not None
         if not save or await self._wait(SAVE_MS / 1000):
             await self._write(codec.function(code, side, single=link.legacy), link)
+
+    @property
+    def estimated_position_motor_groups(self) -> Mapping[str, tuple[str, ...]]:
+        """None: this bed's own recall buttons do not mark estimates unknown."""
+        return {}
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:

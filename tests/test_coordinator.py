@@ -28,6 +28,7 @@ from custom_components.adjustable_bed.command_scheduler import (
 from custom_components.adjustable_bed.const import (
     BED_MOTOR_PULSE_DEFAULTS,
     BED_TYPE_BEDTECH,
+    BED_TYPE_CASPER_BASE,
     BED_TYPE_KEESON,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LINAK,
@@ -810,6 +811,51 @@ class TestSleepNumberMcrCoordinatorLifecycle:
         coordinator._on_disconnect(mock_bleak_client)
 
         assert coordinator._reconnect_timer is None
+
+    @pytest.mark.parametrize(
+        ("bed_type", "variant", "recovers"),
+        [(BED_TYPE_CASPER_BASE, "caspermax", True), (BED_TYPE_KEESON, "auto", False)],
+    )
+    async def test_always_connected_casper_base_recovers_a_dropped_link(
+        self, hass: HomeAssistant, bed_type: str, variant: str, recovers: bool
+    ):
+        """An always-connected Casper Base reconnects on a timer after a drop.
+
+        Other always-connected beds still wait for the next command (#700).
+        """
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data={
+                CONF_ADDRESS: "AA:BB:CC:DD:EE:71",
+                CONF_BED_TYPE: bed_type,
+                CONF_PROTOCOL_VARIANT: variant,
+                CONF_MOTOR_COUNT: 2,
+                CONF_CONNECTION_MODE: "always",
+            },
+            unique_id="AA:BB:CC:DD:EE:71",
+        )
+        entry.add_to_hass(hass)
+        coordinator = AdjustableBedCoordinator(hass, entry)
+        assert coordinator._uses_persistent_connection()
+
+        # A held link drops without anyone asking for it.
+        client = MagicMock(is_connected=False)
+        coordinator._client = client
+        with patch.object(
+            coordinator, "async_connect", AsyncMock(return_value=True)
+        ) as connect:
+            coordinator._on_disconnect(client)
+            assert (coordinator._reconnect_timer is not None) is recovers
+            if recovers:
+                # Fire the timer instead of waiting for it.
+                coordinator._reconnect_timer.cancel()
+                coordinator._reconnect_timer = None
+                coordinator._schedule_auto_reconnect()
+                reconnect = coordinator._reconnect_task
+                assert reconnect is not None
+                await reconnect
+            assert connect.await_count == (1 if recovers else 0)
+        coordinator._cancel_auto_reconnect()
 
     @pytest.mark.parametrize("command_running", [False, True])
     async def test_auto_reconnect_ignores_stop_left_over_from_idle(
