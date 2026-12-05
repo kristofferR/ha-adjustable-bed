@@ -800,6 +800,18 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 wake_action="zero_g", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
             )
             plan.append(Command(f"set_alarm:{enabled}", lambda c, r=alarm: set_morpheus_alarm(c, r), True))
+    if (
+        controller._coordinator.bed_type == "harlequin"
+        and controller.profile.split_sleep
+    ):
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, hour=7, minute=30, weekdays=tuple(range(7)),
+                wake_action="zero_g", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     for name in sorted(LATE_ACTIONS):
         if _overrides(controller, name):
             plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
@@ -1991,6 +2003,12 @@ def _harlequin_scenario(sid: str, variant: str, name: str, payload: str) -> Scen
         "write:2a000005810900ffff00002225124b": "2a000005810e00010000010001",
         "write:2a0000078100": "2a0000078109000001000000001103",
     } if variant.startswith("xiaobao") else {}
+    if variant == "xiaobao_split":
+        replies.update({
+            "write:2a010003810101": "2a010003810801000000000000",
+            "write:2a020003810101": "2a020003810801000000000000",
+            "write:2a000002810103": "2a00000281010300235802320000",
+        })
     return Scenario(
         id=sid, bed_type="harlequin", protocol_variant=variant, layout_id="harlequin",
         factory_kwargs={"device_name": name, "manufacturer_data": {0x59: bytes.fromhex(payload)}},

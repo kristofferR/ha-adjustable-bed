@@ -1532,14 +1532,16 @@ def render_harlequin_controls() -> str:
     rows.extend((
         row("Stretch", lambda p: p.stretch(2)),
         row("Toggle massage", lambda p: None if p.sleep else p.massage("toggle", 2)),
-        row("Turn massage on", lambda p: p.massage("on") if p.sleep and not p.split else None),
-        row("Turn massage off", lambda p: p.massage("off") if p.sleep and not p.split else None),
-        *(row(f"Cycle massage {key}", lambda p, key=key: None if p.sleep and p.split else p.massage(key, 2))
-          for key in ("timer", "mode", "head", "foot")),
+        row("Turn massage on", lambda p: p.massage("on", 2) if p.sleep else None),
+        row("Turn massage off", lambda p: p.massage("off", 2) if p.sleep else None),
+        row("Cycle massage intensity", lambda p: p.massage("intensity", 2) if p.split_sleep else None),
+        *(row(f"Cycle massage {key}", lambda p, key=key: p.massage(key, 2)) for key in ("timer", "mode")),
+        *(row(f"Cycle massage {key}", lambda p, key=key: None if p.split_sleep else p.massage(key, 2))
+          for key in ("head", "foot")),
         *(row(f"Save {key.replace('_', ' ')}", lambda p, key=key: p.save(key, 2) if p.sleep else None)
           for key in harlequin.SAVE_SELECTORS),
-        row("Set alarm example", lambda p: None if p.sleep and p.split else p.alarm_setup(6, 45, 0x7F, 5, True, 2)),
-        row("Disable alarm", lambda p: None if p.sleep and p.split else p.alarm_close(2)),
+        row("Set alarm example", lambda p: p.alarm_setup(6, 45, 0x7F, 5, True, 2)),
+        row("Disable alarm", lambda p: p.alarm_close(2)),
     ))
     return _block(_table((
         "Control", "Okin 24", "XiaoBao and XiaoBao Single",

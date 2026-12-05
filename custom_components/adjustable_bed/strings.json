@@ -18941,6 +18941,9 @@
     "harlequin_settings_reply": {
       "message": "The bed did not return its current sleep settings. Try again."
     },
+    "harlequin_alarm_conflict": {
+      "message": "The other side already has an alarm at that time. Choose a different time."
+    },
     "sleeptime_gatt": {
       "message": "The Bluetooth device lacks the write and status channels Sleeptime needs."
     },

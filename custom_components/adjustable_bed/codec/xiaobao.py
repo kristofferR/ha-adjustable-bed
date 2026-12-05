@@ -37,16 +37,20 @@ def save(selector: int, side: int = 0) -> bytes:
     return _prefix(side) + bytes((5, 1, selector))
 
 
-def massage(selector: int) -> bytes:
+def massage(selector: int, side: int = 0) -> bytes:
     """Encode an ordinary massage action."""
-    return b"\xaa\x00\x00\x02\x01\x01" + bytes((selector,))
+    return _prefix(side, 2) + bytes((1, 1, selector))
 
 
-def alarm(fields: Sequence[int]) -> bytes:
+def split_massage_cycle(side: int, control: int) -> bytes:
+    return _prefix(side, 2) + bytes((5, 3, side, control, 1))
+
+
+def alarm(fields: Sequence[int], side: int = 0) -> bytes:
     """Encode the one-slot alarm update."""
     if len(fields) != 7:
         raise ValueError("The XiaoBao alarm carries seven field bytes")
-    return b"\xaa\x00\x00\x03\x02\x08\x01" + bytes(fields)
+    return _prefix(side, 3) + b"\x02\x08\x01" + bytes(fields)
 
 
 def clock(fields: Sequence[int]) -> bytes:
@@ -63,7 +67,12 @@ def box_alarm_record(opcode: int, fields: Sequence[int]) -> bytes:
     return bytes((0xAA, 0, 0, 3, opcode, 7, *fields))
 
 
-BOX_ALARM_QUERY: Final = b"\x2a\x00\x00\x03\x81\x01\x01"
+def alarm_query(side: int = 0) -> bytes:
+    return bytes((0x2A, side, 0, 3, 0x81, 1, 1))
+
+
+BOX_ALARM_QUERY: Final = alarm_query()
+MASSAGE_QUERY: Final = b"\x2a\x00\x00\x02\x81\x01\x03"
 STATE_QUERY: Final = b"\x2a\x00\x00\x07\x81\x00"
 MFP_QUERY: Final = b"\x2a\x00\x00\x05\x81\x09\x00\xff\xff\x00\x00\x22\x25\x12\x4b"
 
@@ -92,6 +101,36 @@ def alarm_status(data: bytes) -> AlarmStatus | None:
     return AlarmStatus(
         0 if data[7] == 0x80 else data[7], data[8], data[10], data[11], data[9] == 1, data[12] == 1,
     )
+
+
+def split_alarm_status(data: bytes) -> tuple[int, AlarmStatus] | None:
+    if (
+        len(data) < 13 or data[0] != 0x2A or data[1] not in (1, 2)
+        or data[2:7] != b"\x00\x03\x81\x08\x01"
+    ):
+        return None
+    repeat = data[7] & 0x7F if data[7] >= 0x80 else 0
+    return data[1], AlarmStatus(repeat, data[8], data[10], data[11], data[9] == 1, data[12] == 1)
+
+
+@dataclass(frozen=True, slots=True)
+class MassageStatus:
+    mode: int
+    intensity: int
+    timer_minutes: int
+
+
+def split_massage_status(data: bytes) -> tuple[MassageStatus, MassageStatus] | None:
+    if (
+        len(data) < 14 or data[:2] != b"\x2a\x00" or data[3:5] != b"\x02\x81" or data[6] != 3
+    ):
+        return None
+
+    def decode(offset: int) -> MassageStatus:
+        ticks = int.from_bytes(data[offset + 1:offset + 3], "little")
+        return MassageStatus(data[offset] >> 4, data[offset] & 0x0F, ticks // 600 + 1 if ticks else 0)
+
+    return decode(8), decode(11)
 
 
 @dataclass(frozen=True, slots=True)
