@@ -232,6 +232,7 @@ from .const import (
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
+    BED_TYPE_WELLNESS_RETREAT,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -416,6 +417,7 @@ from .profiles import (
     softide_335,
     svenson,
     vispring,
+    wellness_retreat,
 )
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
@@ -2452,6 +2454,17 @@ def _discovered_name_seed(
     return {CONF_BLE_DEVICE_NAME: discovered.name, **data}
 
 
+def _wellness_retreat_validate(data: Mapping[str, Any]) -> dict[str, str]:
+    from .codec.sleep_assistant import wellness_identity
+
+    name = data.get(CONF_BLE_DEVICE_NAME)
+    try:
+        wellness_identity(name if isinstance(name, str) else "")
+    except ValueError:
+        return {CONF_BLE_DEVICE_NAME: "wellness_retreat_identity"}
+    return {}
+
+
 def _sleeptime_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -3863,6 +3876,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         seed=_discovered_name_seed,
         validate=_sleep_assist_pro_validate,
         derive=_sleep_assist_pro_derive,
+    ),
+    BED_TYPE_WELLNESS_RETREAT: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: True,
+            CONF_HAS_LIGHT: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: "auto",
+            CONF_MOTOR_PULSE_DELAY_MS: wellness_retreat.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_PRODUCT_TYPE, wellness_retreat.LAYOUTS),
+            Question(CONF_BLE_DEVICE_NAME, text=True),
+        ),
+        seed=_discovered_name_seed,
+        validate=_wellness_retreat_validate,
+        derive=lambda data: {CONF_MOTOR_COUNT: 3 if data.get(CONF_PRODUCT_TYPE) == "renew" else 2},
     ),
     "sleep_assistant": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE,

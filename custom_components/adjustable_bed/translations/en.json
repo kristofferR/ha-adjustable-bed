@@ -1387,6 +1387,7 @@
       "dorsal_roomi_receiver": "Choose a receiver whose Bluetooth name contains QRRM for Roomi controls.",
       "relax_motion_model": "Enter the model number the Relax Motion app shows for your bed.",
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
+      "wellness_retreat_identity": "Enter the Bluetooth ID from Wellness Retreat. It ends in eight digits.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
@@ -2507,6 +2508,7 @@
       "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
+      "wellness_retreat_identity": "Enter the Bluetooth ID from Wellness Retreat. It ends in eight digits.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
@@ -9070,6 +9072,9 @@
       "lattoflex_heating_level": {
         "name": "Heating level"
       },
+      "wellness_retreat_light_colour": {
+        "name": "Under-bed light colour"
+      },
       "tsi_rfp_massage_frequency": {
         "name": "Massage frequency"
       },
@@ -9722,6 +9727,14 @@
     "select": {
       "lattoflex_heating_timer": {
         "name": "Heating timer"
+      },
+      "wellness_retreat_side": {
+        "name": "Bed side",
+        "state": {
+          "both": "Both sides",
+          "side_a": "Side A",
+          "side_b": "Side B"
+        }
       },
       "cheers_smart_butler_head_massage": {
         "name": "Head massage mode",
@@ -16041,6 +16054,15 @@
     },
     "tsi_rfp_unsupported": {
       "message": "This control is unavailable for the TSI RFP receiver."
+    },
+    "wellness_retreat_gatt": {
+      "message": "This receiver is missing the Bluetooth characteristics required by Wellness Retreat."
+    },
+    "wellness_retreat_settings": {
+      "message": "Choose a Wellness Retreat layout and enter its Bluetooth ID ending in eight digits."
+    },
+    "wellness_retreat_control": {
+      "message": "This control or value is unavailable on the selected Wellness Retreat layout."
     },
     "ergo_wellness_gatt": {
       "message": "The Ergo Wellness Bluetooth service or its control characteristics are missing or ambiguous."

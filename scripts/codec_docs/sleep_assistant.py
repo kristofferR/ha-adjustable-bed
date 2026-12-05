@@ -1,7 +1,7 @@
 """Render the Sleep Assistant codec reference from shipped data."""
 
 from custom_components.adjustable_bed.codec import sleep_assistant as codec
-from custom_components.adjustable_bed.profiles import ergoguest
+from custom_components.adjustable_bed.profiles import ergoguest, wellness_retreat
 from custom_components.adjustable_bed.profiles import sleep_assistant as app
 
 from . import _ergosportive, _softide
@@ -16,6 +16,7 @@ def bed_types() -> dict[str, tuple[str, ...]]:
         "softide": tuple(f"softide:{key}" for key in _softide.app.MODELS),
         "softide_335": tuple(f"softide_335:{key}" for key in _softide.softide_335.ROUTES),
         "sleep_assistant": ("sleep_assistant",),
+        "wellness_retreat": tuple(f"wellness_retreat:{layout}" for layout in wellness_retreat.LAYOUTS),
         "ergosportive": ("ergosportive:remote", "ergosportive:hardware221"),
     }
 
@@ -95,3 +96,22 @@ def ergoguest_commands() -> str:
 
 
 BLOCKS.append((GUIDE, "ergoguest-commands", ergoguest_commands))
+
+def wellness_commands() -> str:
+    return _block(
+        _table(
+            ("Action", "Layouts", "Both sides", "Side A", "Side B"),
+            (
+                (
+                    action.replace("_", " ").capitalize(),
+                    ", ".join(wellness_retreat.LAYOUTS[key] for key in wellness_retreat.LIMITED_COMMANDS[action])
+                    if action in wellness_retreat.LIMITED_COMMANDS else "All",
+                    *(_hex(wellness_retreat.frame(word, side)) for side in wellness_retreat.SIDES.values()),
+                )
+                for action, word in wellness_retreat.COMMANDS.items()
+            ),
+        )
+    )
+
+
+BLOCKS.append((GUIDE, "wellness-retreat-commands", wellness_commands))
