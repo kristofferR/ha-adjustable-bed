@@ -90538,7 +90538,7 @@
 "button:ai_bed_sleep_aid_recall": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06140f00b7",1,0]]},
 "button:ai_bed_sleep_aid_program": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06140e00b6",1,0]]},
 "button:ai_bed_wake_up_recall": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06140c00b4",1,0]]},
-"button:mpe_read_settings": {"status":"ok","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]}
+"button:mpe_read_settings": {"status":"ok","writes":[[0,"0000ffe1",false,"aa04228c",1,0],[7,"0000ffe1",false,"aa04a30d",1,0]]}
 }},
 "mpe_v2:h122": {
 "info": {"bed_type": "mpe_v2", "controller": "MpeAdaptiveController", "module": "ai_bed.adaptive", "pulse": [10, 100]},
