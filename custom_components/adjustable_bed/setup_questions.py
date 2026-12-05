@@ -5710,7 +5710,6 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={
             CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: True,
-            CONF_DISABLE_ANGLE_SENSING: False,
             CONF_MOTOR_PULSE_DELAY_MS: 300,
         },
     ),

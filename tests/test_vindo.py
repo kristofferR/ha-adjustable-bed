@@ -10,6 +10,7 @@ from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed import async_migrate_entry
 from custom_components.adjustable_bed.beds import vindo
 from custom_components.adjustable_bed.beds.vindo import VindoController
 from custom_components.adjustable_bed.const import (
@@ -109,7 +110,8 @@ def test_discovery_offers_vindo_beside_the_shared_linak_route(name):
     assert BED_TYPE_VINDO not in (detect_bed_type_detailed(info).ambiguous_types or ())
 
 
-async def test_old_vindo_setup_value_still_allows_position_sliders(hass):
+@pytest.mark.parametrize("minor_version", [11, 12], ids=["old-fixed-value", "user-disabled"])
+async def test_vindo_position_sliders_respect_the_saved_choice_after_migration(hass, minor_version):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -117,16 +119,22 @@ async def test_old_vindo_setup_value_still_allows_position_sliders(hass):
             CONF_BED_TYPE: BED_TYPE_VINDO,
             CONF_DISABLE_ANGLE_SENSING: True,
         },
+        version=5,
+        minor_version=minor_version,
     )
     entry.add_to_hass(hass)
+    await async_migrate_entry(hass, entry)
     coordinator = AdjustableBedCoordinator(hass, entry)
     coordinator._controller = VindoController(coordinator)
 
+    assert entry.minor_version == 12
+    assert coordinator.disable_angle_sensing is (minor_version == 12)
+    expected = {"back_position", "legs_position"} if minor_version == 11 else set()
     assert {
         entity.entity_description.key
         for entity in _number_entities_for(hass, coordinator)
         if isinstance(entity, AdjustableBedPositionNumber)
-    } == {"back_position", "legs_position"}
+    } == expected
 
 
 async def test_position_subscriptions_gate_writes_and_guard_old_callbacks(receiver):

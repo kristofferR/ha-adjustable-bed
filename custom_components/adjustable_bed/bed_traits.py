@@ -995,17 +995,13 @@ def connection_mode_is_fixed(bed_type: str | None, protocol_variant: str | None 
 def reads_positions(data: Mapping[str, object]) -> bool:
     """Return whether an entry (or paired side) reads the bed's position.
 
-    Routes that require position sensing take precedence over saved values.
-    Other routes use the saved choice or default to reading when supported.
+    The saved choice wins; without one, a bed reads its position exactly when
+    its route reports one. Flows store the choice only when it differs.
     """
-    bed_type = data.get(CONF_BED_TYPE)
-    if bed_type == BED_TYPE_VINDO:
-        # Both position subscriptions are required for control. The old setup value
-        # predates the sliders and was never a sensing preference.
-        return True
     stored = data.get(CONF_DISABLE_ANGLE_SENSING)
     if isinstance(stored, bool):
         return not stored
+    bed_type = data.get(CONF_BED_TYPE)
     variant = data.get(CONF_PROTOCOL_VARIANT)
     return bed_type_has_position_feedback(
         bed_type if isinstance(bed_type, str) else None,
