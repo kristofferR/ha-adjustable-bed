@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
+from zoneinfo import ZoneInfo
 
 import pytest
 from bleak.backends.bluezdbus import manager as bluez
@@ -740,3 +741,16 @@ def test_one_shot_uses_the_app_local_day_boundary(when, weekdays):
     )
     assert app.alarm_target("p1", alarm).weekdays == weekdays
     assert app.p2_alarm_frame(app.alarm_target("p2", alarm)) == bytes((7, 5, weekdays, 5, 0, 0, 0, 1, 1))
+
+
+@pytest.mark.parametrize(("now", "hour", "minute"), [
+    (datetime(2026, 10, 25, 12), 0, 0),
+    (datetime(2026, 3, 29, 1), 2, 30),
+])
+def test_one_shot_advances_to_monday_across_dst(now, hour, minute):
+    alarm = AlarmRequest(
+        enabled=True, hour=hour, minute=minute, wake_action="memory_1",
+        reference_time=now.replace(tzinfo=ZoneInfo("Europe/Oslo")),
+    )
+    assert app.alarm_target("p1", alarm).weekdays == 0x02
+    assert app.alarm_target("p2", alarm).weekdays == 0x02

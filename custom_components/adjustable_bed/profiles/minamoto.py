@@ -77,14 +77,14 @@ def alarm_weekdays(alarm: AlarmRequest) -> int:
         return 0x80 | sum({1 << ((day + 1) % 7) for day in alarm.weekdays})
     now = alarm.reference_time
     target = now.replace(hour=alarm.hour, minute=alarm.minute, second=0, microsecond=0)
-    elapsed = (
-        now - target if now.tzinfo is None else now.astimezone(UTC) - target.astimezone(UTC)
-    )
-    if elapsed >= timedelta(milliseconds=1):
-        target = (
-            target + timedelta(days=1) if now.tzinfo is None
-            else datetime.fromtimestamp(target.timestamp() + 86400, now.tzinfo)
-        )
+    elapsed = now - target
+    nonexistent = False
+    if now.tzinfo is not None:
+        target_utc = target.astimezone(UTC)
+        elapsed = now.astimezone(UTC) - target_utc
+        nonexistent = target_utc.astimezone(now.tzinfo).replace(tzinfo=None) != target.replace(tzinfo=None)
+    if nonexistent or elapsed >= timedelta(milliseconds=1):
+        target += timedelta(days=1)
     return 1 << (target.isoweekday() % 7)
 
 
