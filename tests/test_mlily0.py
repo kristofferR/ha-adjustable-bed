@@ -174,6 +174,38 @@ async def test_restore_is_silent_and_explicit_reapply_uses_enum_default(restored
     await controller.stop_notify()
 
 
+@pytest.mark.parametrize(
+    ("product", "wake_action", "high_frame"),
+    [
+        ("bedc", "flat", "6e060131a6"),
+        ("bedc", "zero_g", "6e060145ba"),
+        ("bedc", "anti_snore", "6e060146bb"),
+        ("bedc", "reading", "6e0601f267"),
+        ("bedc", "tv", "6e060158cd"),
+        ("bedM6", "yoga", "6e06016be0"),
+        ("bedc", "get_up", "6e060159ce"),
+        ("bedHP", "lounge", "6e060159ce"),
+        ("M2Pro", "deep_sleep", "6e06018e03"),
+        ("bedc", "memory_1", "6e06012ea3"),
+        ("bedM6", "memory_2", "6e06012fa4"),
+    ],
+)
+async def test_reapply_alarm_uses_saved_enum_default_for_each_preset(product, wake_action, high_frame):
+    # The restored enum's off_14 supplies the high frame, including on
+    # products with different opcodes for the same preset in their picker.
+    controller, coordinator = make(product)
+    controller.restore_persisted_app_state({
+        "hour": 12, "minute": 30, "wake_action": wake_action, "daily": True,
+    })
+    await controller.start_notify()
+    button = next(spec for spec in controller.controller_button_specs if spec.key == "mlily0_reapply_alarm")
+    now = datetime(2026, 11, 27, 7, 0, tzinfo=UTC)
+    with patch("custom_components.adjustable_bed.beds.mlily0.controller.dt_util.now", return_value=now):
+        await button.press_fn(controller)
+    assert frames(coordinator) == ["6e054a00bd", high_frame, "6e1401fe81"]
+    await controller.stop_notify()
+
+
 async def test_reapply_without_an_acknowledged_alarm_sends_nothing():
     controller, c = make()
     await controller.start_notify()
