@@ -24,10 +24,12 @@ from custom_components.adjustable_bed.command_scheduler import (
     delivered,
 )
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_LINAK,
     BED_TYPE_LUNA,
     CONF_BED_TYPE,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_PROTOCOL_VARIANT,
+    LINAK_CONTROL_SERVICE_UUID,
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -192,6 +194,13 @@ def test_luna_advertisement_priority_and_generic_heart_rate_exclusion():
     assert app.advertised_route("ck001", [app.XIAOMENG_ADVERTISEMENT], {}) is None
     info = _make_service_info(name="Heart rate monitor", service_uuids=[app.XIAOMENG_ADVERTISEMENT])
     assert detect_bed_type_detailed(info).bed_type != BED_TYPE_LUNA
+
+
+def test_luna_detection_uses_aidi_name_when_service_is_shared():
+    info = _make_service_info(name="JDY-16", service_uuids=[LINAK_CONTROL_SERVICE_UUID, app.AIDI_SERVICE])
+    result = detect_bed_type_detailed(info)
+    assert result.bed_type == BED_TYPE_LINAK
+    assert BED_TYPE_LUNA in (result.ambiguous_types or ())
 
 
 @pytest.mark.parametrize(

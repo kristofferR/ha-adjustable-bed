@@ -467,6 +467,7 @@ from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
 from .profiles.langjue import ALYA_LABEL, ALYA_VARIANT
+from .profiles.luna import AIDI_NAME as LUNA_AIDI_NAME
 from .profiles.luna import CHOICES as LUNA_CHOICES
 from .profiles.luna import Route as LunaRoute
 from .profiles.luna import advertised_route as advertised_luna_route
@@ -1889,9 +1890,8 @@ def _detect_with_first_pass(
     service_info: BluetoothServiceInfoBleak, first: FirstPass
 ) -> DetectionResult:
     """Offer Good Vibe Sleep without changing an existing receiver/app choice."""
-    identity = (getattr(service_info, "service_data", None) or {}).get(
-        ERGOBQ_IDENTITY_SERVICE, b""
-    )
+    service_data = getattr(service_info, "service_data", None) or {}
+    identity = service_data.get(ERGOBQ_IDENTITY_SERVICE, b"")
     if ergobq_product(identity, service_info.name) is not None:
         signals = ["service_data:ergobq_bed"]
         if first.name("ergobq"):
@@ -1906,8 +1906,9 @@ def _detect_with_first_pass(
         confidence = 0.9 if TALY_SERVICE in service_info.service_uuids else 0.65
         return DetectionResult(BED_TYPE_TALY, confidence, ["name:taly_sleep"])
     result = _detect_bed_type_with_app_candidates(service_info, first)
+    luna_name = service_info.name or ""
     luna_route = advertised_luna_route(
-        service_info.name or "", service_info.service_uuids or (), service_info.service_data or {},
+        luna_name, service_info.service_uuids or (), service_data,
     )
     if luna_route is not None and not any(
         signal.startswith("excluded:") or signal == "name:suta_accessory"
@@ -1919,9 +1920,11 @@ def _detect_with_first_pass(
             if luna_route is not LunaRoute.XIAOMENG:
                 result = DetectionResult(BED_TYPE_LUNA, 0.3, [*result.signals, signal])
         elif result.bed_type != BED_TYPE_LUNA and (
-            luna_route is not LunaRoute.OKIN or first.service(BED_TYPE_LUNA)
+            first.service(BED_TYPE_LUNA)
+            or luna_route not in (LunaRoute.AIDI, LunaRoute.OKIN, LunaRoute.XIAOMENG)
+            or (luna_route is LunaRoute.AIDI and LUNA_AIDI_NAME in luna_name.casefold())
         ):
-            # The Smartbed scan name also covers other, already identified routes.
+            # Shared services and the Smartbed scan name do not identify this app.
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_LUNA]))
             result.signals.append(signal)
     from .profiles.ai_bed import candidate as ai_bed_candidate
