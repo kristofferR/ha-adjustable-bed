@@ -529,10 +529,15 @@ to set automatic anti-snore or read local history. On connection, Home
 Assistant syncs the clock then requests settings, including Privacy and
 the automatic anti-snore status and level. Privacy readback uses byte 18
 on older receivers and bit 1 of byte 19 for a `SENSOR_VOICE` receiver
-with firmware newer than 1.0. History returns received records and leaves
-acknowledgement to the app by default. Set `acknowledge: true` on a history
-request to send two acknowledgements 100 ms apart after a completed read
-with decoded records.
+with firmware newer than 1.0. Unknown or disabled anti-snore levels display
+as Low, matching the app.
+
+History collects records until one second of silence and returns both the
+received records and reports. Reports use the app's day and night gap
+thresholds and ten-minute minimum span. Set `acknowledge: true` to send two
+acknowledgements 100 ms apart after preparing the result, even when a
+completed reply yielded no report. By default the service leaves the
+history unacknowledged.
 
 Confirm the **Test anti-snore head lift** or **Test anti-snore elevation**
 button to try that movement. Home Assistant repeats the app’s demo command

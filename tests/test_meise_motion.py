@@ -489,12 +489,12 @@ async def test_startup_hydrates_sleep_settings_from_notifications(connected_bed)
     spec = next(spec for spec in c.controller_state_sensor_specs if spec.state_key == runtime.ANTI_SNORE_LEVEL)
     level_entity = AdjustableBedControllerStateSensor(co, spec)
     assert level_entity.native_value == "Medium"
-    for value, label in ((1, "Low"), (6, "High"), (4, None)):
+    for value, label in ((1, "Low"), (6, "High"), (4, "Low")):
         notify(sender, sleep_settings_reply(level=value))
         assert level_entity.native_value == label
-    notify(sender, sleep_settings_reply(anti_snore=False))
+    notify(sender, sleep_settings_reply(anti_snore=False, level=6))
     assert co.controller_state[runtime.ANTI_SNORE] is False
-    assert level_entity.native_value is None
+    assert level_entity.native_value == "Low"
 
 
 async def test_live_sleep_entities_clear_on_privacy_and_disconnect(connected_bed):
@@ -744,7 +744,14 @@ async def test_history_reads_full_rows_with_elapsed_cutoff_and_never_confirms(be
         await asyncio.sleep(.15)
         callback(sender, row + b"\xde\xad")
         result = await request
-    assert result.has_reply and [record.raw for record in result.rows] == [row]
+    assert result == {
+        "received": True,
+        "records": [{
+            "time": "2025-03-08T11:30:00-05:00",
+            "heart": 73, "breath": 14, "state": 3, "sleep_state": 1,
+        }],
+        "reports": [],
+    }
     assert [data.hex() for data in frames(client)] == ["01b101", "01b101"]
 
 
@@ -792,8 +799,8 @@ async def test_cancelled_demo_skips_the_repeat_and_stops(bed):
     assert [data.hex() for data in frames(client)] == ["040b020101", "05020000000000"]
 
 
-@pytest.mark.parametrize("reply", ["valid", "invalid", "missing"])
-async def test_history_action_only_acknowledges_qualifying_reads(
+@pytest.mark.parametrize("reply", ["report", "short", "invalid", "empty", "missing"])
+async def test_history_action_acknowledges_completed_replies(
     hass, connected_bed, monkeypatch, reply,
 ):
     _, _, client = connected_bed
@@ -801,14 +808,24 @@ async def test_history_action_only_acknowledges_qualifying_reads(
     monkeypatch.setattr(
         history.dt_util, "now", lambda: datetime(2026, 3, 9, 12, tzinfo=ZoneInfo("UTC"))
     )
-    status = 3 if reply == "valid" else 2
+    status = 2 if reply == "invalid" else 3
     row = bytes((0xA6, 0x31, 0, 73, 14, status, 1, 126, 2, 8, 11, 30))
+    reports_at_ack = []
+    build_reports = history._reports
+
+    def prepare_reports(rows):
+        reports = build_reports(rows)
+        reports_at_ack.append(len(reports))
+        return reports
+
+    monkeypatch.setattr(history, "_reports", prepare_reports)
     with virtual_clock() as clock:
         times = []
 
         def write(_characteristic, data, *, response):
             times.append(clock.now)
             if data == b"\x01\xb3\x01":
+                assert reports_at_ack == [int(reply == "report")]
                 callback(sender, row)
 
         client.write_gatt_char.side_effect = write
@@ -820,24 +837,68 @@ async def test_history_action_only_acknowledges_qualifying_reads(
             return_response=True,
         ))
         await asyncio.sleep(.15)
-        if reply != "missing":
+        if reply == "report":
+            mid = bytes((0xA6, 0x30, 0, 78, 17, 5, 2, 126, 2, 8, 11, 32))
+            callback(sender, (row[:-1] + b"\x28") + row + mid)
+            await asyncio.sleep(.65)
+            # Duplicate 11:30, a sample at 11:35, and a separate short 11:46 group.
+            callback(sender, row[:3] + b"\x55" + row[4:] + row[:-1] + b"\x23" + row[:-1] + b"\x2e")
+            await asyncio.sleep(.6)
+            # Even an empty A6 30 callback extends the current read.
+            callback(sender, bytes.fromhex("a63000"))
+        elif reply == "empty":
+            callback(sender, bytes.fromhex("a63000"))
+        elif reply != "missing":
             callback(sender, row)
         result = await request
 
-    assert result["received"] == (reply != "missing")
-    assert result["acknowledged"] == (reply == "valid")
+    assert result["received"] == result["acknowledged"] == (reply != "missing")
     expected = ["01b102", "01b102"]
-    if reply == "valid":
+    if reply != "missing":
         expected += ["01b301", "01b301"]
         assert times[-1] - times[-2] == pytest.approx(.1)
-        assert times[-2] - times[0] == pytest.approx(1.15)
-        assert len(result["records"]) == 1
+        assert times[-2] - times[0] == pytest.approx(2.4 if reply == "report" else 1.15)
+    assert len(result["records"]) == (6 if reply == "report" else 1 if reply == "short" else 0)
+    if reply == "report":
+        report, = result["reports"]
+        assert (report["start"], report["end"]) == (
+            "2026-03-08T11:30:00+00:00", "2026-03-08T11:40:00+00:00",
+        )
+        assert [(r["time"][14:16], r["heart"]) for r in report["records"]] == [
+            ("30", 73), ("31", 75), ("32", 78), ("35", 73), ("40", 73),
+        ]
+        assert report["records"][1] == {
+            "time": "2026-03-08T11:31:00+00:00",
+            "heart": 75, "breath": 15, "state": 3, "sleep_state": 1,
+        }
     else:
-        assert result["records"] == []
+        assert result["reports"] == []
     assert [data.hex() for data in frames(client)] == expected
 
 
-@pytest.mark.parametrize("failure", ["cancelled", "timeout", "overflow", "ack_write"])
+def test_history_report_uses_elapsed_gaps_at_daylight_saving_change():
+    zone = ZoneInfo("America/New_York")
+    row = bytes.fromhex("a63100490e03017e0208013a")
+    times = [(1, 58), (3, 0), (3, 8)]
+    samples = [
+        history.Record(row, datetime(2026, 3, 8, hour, minute, tzinfo=zone))
+        for hour, minute in times
+    ]
+    report, = history._reports(samples)
+    assert isinstance(report, dict)
+    records = report["records"]
+    assert isinstance(records, list)
+    expected = (
+        "2026-03-08T01:58:00-05:00",
+        "2026-03-08T01:59:00-05:00",
+        "2026-03-08T03:00:00-04:00",
+        "2026-03-08T03:08:00-04:00",
+    )
+    for sample, stamp in zip(records, expected, strict=True):
+        assert isinstance(sample, dict) and sample["time"] == stamp
+
+
+@pytest.mark.parametrize("failure", ["cancelled", "timeout", "overflow", "report", "ack_write"])
 async def test_interrupted_history_reads_and_acknowledgements(
     hass, connected_bed, monkeypatch, failure,
 ):
@@ -851,6 +912,11 @@ async def test_interrupted_history_reads_and_acknowledgements(
         monkeypatch.setattr(history, "TRANSFER_SECONDS", 1.0)
     if failure == "ack_write":
         client.write_gatt_char.side_effect = [None, None, BleakError("acknowledgement write failed")]
+    elif failure == "report":
+        def failed_to_prepare(_rows):
+            raise ValueError("report preparation failed")
+
+        monkeypatch.setattr(history, "_reports", failed_to_prepare)
 
     row = bytes((0xA6, 0x31, 0, 73, 14, 3, 1, 126, 2, 8, 11, 30))
     expected = ["01b102", "01b102"]
@@ -877,6 +943,10 @@ async def test_interrupted_history_reads_and_acknowledgements(
             with pytest.raises(BleakError, match="acknowledgement write failed"):
                 await request
             expected.append("01b301")
+        elif failure == "report":
+            with pytest.raises(ServiceValidationError) as error:
+                await request
+            assert str(error.value.__cause__) == "report preparation failed"
         else:
             with pytest.raises(ServiceValidationError) as error:
                 await request
