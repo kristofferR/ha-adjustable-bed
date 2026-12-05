@@ -8980,6 +8980,12 @@
       }
     },
     "number": {
+      "mattress1st_head_lift_target": {
+        "name": "Head lift target"
+      },
+      "mattress1st_foot_lift_target": {
+        "name": "Foot lift target"
+      },
       "active_sleep_firmness_head": {
         "name": "Head firmness"
       },
@@ -15881,6 +15887,9 @@
     },
     "mattress1st_stop_unconfirmed": {
       "message": "Home Assistant could not confirm Stop on the original Mattress1st connection. Use the bed's remote if it is still moving."
+    },
+    "mattress1st_lift_target_invalid": {
+      "message": "Choose a whole-number lift target from 0 to 100."
     },
     "rize_contempo_iii_receiver": {
       "message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Contempo III receiver."

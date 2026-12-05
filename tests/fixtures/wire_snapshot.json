@@ -51628,7 +51628,11 @@
 "button:program_memory_4": {"status":"ok","writes":[[0,"6af87926",true,"552471",1,0]]},
 "button:massage_full": {"status":"ok","writes":[[0,"6af87926",true,"55540a0b",1,0],[7,"6af87926",true,"55530a0c",1,0]]},
 "button:massage_wave_1": {"status":"ok","writes":[[0,"6af87926",true,"553560",1,0],[7,"6af87926",true,"554114",1,0]]},
-"button:massage_wave_2": {"status":"ok","writes":[[0,"6af87926",true,"553560",1,0],[7,"6af87926",true,"554217",1,0]]}
+"button:massage_wave_2": {"status":"ok","writes":[[0,"6af87926",true,"553560",1,0],[7,"6af87926",true,"554217",1,0]]},
+"number:mattress1st_head_lift_target=0": {"status":"ok","writes":[[0,"6af87926",true,"55510004",1,0]]},
+"number:mattress1st_head_lift_target=100": {"status":"ok","writes":[[0,"6af87926",true,"55516460",1,0]]},
+"number:mattress1st_foot_lift_target=0": {"status":"ok","writes":[[0,"6af87926",true,"55520007",1,0]]},
+"number:mattress1st_foot_lift_target=100": {"status":"ok","writes":[[0,"6af87926",true,"55526463",1,0]]}
 }},
 "mattress1st:without-response": {
 "info": {"bed_type": "mattress1st", "controller": "Mattress1stController", "module": "reverie.mattress1st", "pulse": [1, 100]},
@@ -51720,7 +51724,11 @@
 "button:massage_head_up": {"status":"ok","writes":[[0,"6af87926",false,"553164",1,0],[100,"6af87926",false,"550055",1,0]]},
 "button:massage_head_down": {"status":"ok","writes":[[0,"6af87926",false,"553366",1,0],[100,"6af87926",false,"550055",1,0]]},
 "button:massage_foot_up": {"status":"ok","writes":[[0,"6af87926",false,"553267",1,0],[100,"6af87926",false,"550055",1,0]]},
-"button:massage_foot_down": {"status":"ok","writes":[[0,"6af87926",false,"553461",1,0],[100,"6af87926",false,"550055",1,0]]}
+"button:massage_foot_down": {"status":"ok","writes":[[0,"6af87926",false,"553461",1,0],[100,"6af87926",false,"550055",1,0]]},
+"number:mattress1st_head_lift_target=0": {"status":"ok","writes":[[0,"6af87926",false,"55510004",1,0]]},
+"number:mattress1st_head_lift_target=100": {"status":"ok","writes":[[0,"6af87926",false,"55516460",1,0]]},
+"number:mattress1st_foot_lift_target=0": {"status":"ok","writes":[[0,"6af87926",false,"55520007",1,0]]},
+"number:mattress1st_foot_lift_target=100": {"status":"ok","writes":[[0,"6af87926",false,"55526463",1,0]]}
 }},
 "mattresspoint": {
 "info": {"bed_type": "mattresspoint", "controller": "MattressPointController", "module": "mattresspoint.controller", "pulse": [10, 100]},

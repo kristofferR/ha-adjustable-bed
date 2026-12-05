@@ -57,6 +57,7 @@ from .command_scheduler import (
 )
 from .const import (
     BED_TYPE_LINAK,
+    BED_TYPE_RIZE_AVIADA,
     BED_TYPE_SECRET_MOTIONBED,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
@@ -870,16 +871,21 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
             child.bed_type == BED_TYPE_SECRET_MOTIONBED for _, child in targets
         )
         linak_ordered = all(ordered(child) for _, child in targets)
+        aviada_ordered = len(targets) == 2 and all(
+            child.bed_type == BED_TYPE_RIZE_AVIADA for _, child in targets
+        )
         frames = None
         if reservation_kind is not CommandKind.INSPECTION:
             if secret_pair:
                 frames = _OrderedFrames([SIDE_RIGHT, SIDE_LEFT])
             elif linak_ordered:
                 frames = _OrderedFrames([side for side, _ in targets])
+            elif aviada_ordered:
+                frames = _OrderedFrames([SIDE_LEFT, SIDE_RIGHT])
         secret_operation: SecretMotionBedPairOperation | None = None
         # One admitted gesture has one tap budget and cadence, owned by primary.
         pulse_plan: tuple[int, int] | None = None
-        if frames is not None:
+        if frames is not None and not aviada_ordered:
             from .coordinator import AdjustableBedCoordinator
 
             primary = targets[0][1]
@@ -943,7 +949,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                     async def operate() -> None:
                         if secret_operation is not None:
                             await secret_operation.run(partial(op, child))
-                        elif frames is not None and resources == frozenset({"configuration"}):
+                        elif linak_ordered and frames is not None and resources == frozenset({"configuration"}):
                             context = current_command_context()
                             assert context is not None
                             await frames.run(side, lambda: op(child), cancel=context.cancel_event)

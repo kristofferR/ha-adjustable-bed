@@ -1354,12 +1354,15 @@ receiver without sending control or session frames.
 The selected Bluetooth source must report a recent raw advertisement containing
 the Nordic UART service UUID. The connection must expose one writable Nordic
 UART RX characteristic. Use an ESPHome Bluetooth proxy that reports raw
-advertisements and can clear its cached GATT table. Each entry
-controls one physical receiver. For the Rize Aviada - O app, select its
+advertisements and can clear its cached GATT table. For a tandem bed with two
+receivers, set up and verify each address separately, then use **Combine two beds**.
+For the Rize Aviada - O app, select its
 [Okin CST route](okin-nframe.md#okin-cst).
 
 #### Features
 
+- The combined controls send each command to the left receiver, then the right.
+  Each side also has its own controls.
 - Head, Foot and Legs controls send one start and release after the requested
   time. Legs is the third lift axis labeled Leg in the app.
   Stop ends an active hold and can send a lift stop on a current connection.

@@ -67,7 +67,6 @@ from .const import (
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MAJESTICHOME,
-    BED_TYPE_MATTRESS1ST,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MORPHEUS,
@@ -79,7 +78,6 @@ from .const import (
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
     BED_TYPE_RIZE,
-    BED_TYPE_RIZE_AVIADA,
     BED_TYPE_ROEWA_LEGACY,
     BED_TYPE_RONDURE,
     BED_TYPE_SHERWOOD,
@@ -256,7 +254,6 @@ KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS: Final = (
 PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
     "taly": "Taly Sleep",
-    BED_TYPE_RIZE_AVIADA: "Rize Aviada",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
     BED_TYPE_HARLEQUIN: "Harlequin adjustable mattress",
     BED_TYPE_STAREEP: "Stareep app",
@@ -276,7 +273,6 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_TEMPUR_CHINA: "Tempur China",
     BED_TYPE_SHERWOOD: "Sherwood Bedding",
     BED_TYPE_SMARTREST: "Smartrest Motion Bed",
-    BED_TYPE_MATTRESS1ST: "Mattress1st Remote",
     BED_TYPE_BEYOSA: "Beyosa",
     BED_TYPE_AXIS: "Axis Adjustable Base",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
