@@ -17,6 +17,7 @@ sends, and when, belongs to its profile (``profiles/ff_frame.py``).
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
 
@@ -104,3 +105,26 @@ def alarm(
         0x02,
         bytes((switch, bcd(hour), bcd(minute), 0, weekday_mask, repeat, mode, massage, sound)),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class ElectrobedAlarmReport:
+    enabled: bool
+    time: str | None = None
+    weekdays: tuple[int, ...] = ()
+    mode: int | None = None
+    massage: bool = False
+    ring: bool = False
+
+
+def parse_electrobed_alarm(data: bytes) -> ElectrobedAlarmReport | None:
+    if HEADER + b"\x01\x00\x03\x0b\x00" in data:
+        return ElectrobedAlarmReport(False)
+    if len(data) >= 17 and HEADER + b"\x01\x00\x04\x13" in data:
+        return ElectrobedAlarmReport(
+            enabled=data[8] == 0x0F,
+            time=f"{data[9]:02x}:{data[10]:02x}",
+            weekdays=tuple(day for day in range(1, 8) if data[12] & (1 << day)),
+            mode=data[14], massage=data[15] == 1, ring=data[16] == 1,
+        )
+    return None

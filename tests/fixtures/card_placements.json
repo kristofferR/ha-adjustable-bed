@@ -83,6 +83,9 @@
  "binary_sensor:dunlopillo_under_bed_light": {
   "card_section": "hidden"
  },
+ "binary_sensor:electrobed_alarm_enabled": {
+  "card_section": "hidden"
+ },
  "binary_sensor:enso2_light_on": {
   "card_section": "hidden"
  },
@@ -6963,6 +6966,15 @@
   "card_role": "timer"
  },
  "sensor:easy_rest_alarm_time": {
+  "card_section": "hidden"
+ },
+ "sensor:electrobed_foot_level": {
+  "card_section": "hidden"
+ },
+ "sensor:electrobed_frequency": {
+  "card_section": "hidden"
+ },
+ "sensor:electrobed_head_level": {
   "card_section": "hidden"
  },
  "sensor:enso2_alarm_status": {

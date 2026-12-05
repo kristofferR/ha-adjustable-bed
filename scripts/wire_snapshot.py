@@ -2073,6 +2073,20 @@ def taly_scenarios() -> list[Scenario]:
     return scenarios
 
 
+def _electrobed_scenario(sid: str, title: str, *, q2: bool) -> Scenario:
+    return Scenario(
+        id=sid, bed_type="electrobed", layout_id="electrobed",
+        factory_kwargs={"device_name": title},
+        replies={
+            "write:ffffffff01000111": "ffffffff0100030b00",
+            "write:ffffffff01000a0b0f2104": "ffffffff01000a0b001004",
+            "write:ffffffff050005ff23c728": "ffffffff05000105",
+            ("write:ffffffff03002800039f09" if q2 else "write:ffffffff03002800091f0e"):
+                ("ffffffff0306000a" if q2 else "ffffffff031200aa"),
+        },
+    )
+
+
 def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
@@ -2620,6 +2634,8 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "askona":
         return Scenario(id="askona", bed_type="askona", protocol_variant="633", layout_id="askona",
                         replies={"0000ffe4-0000-1000-8000-00805f9b34fb": "0000000044002c030634120000400000"})
+    if bed_type == "electrobed":
+        return _electrobed_scenario("electrobed", "S3-4", q2=True)
     if bed_type == "berun":
         return Scenario(id="berun", bed_type="berun", protocol_variant="v6", layout_id="berun:v6")
     data: dict[str, Any] = {"product_type": "nerum"} if bed_type == "nerum" else {"product_type": "2"} if bed_type == "enso" else {}
@@ -2970,6 +2986,10 @@ def route_scenarios() -> list[Scenario]:
 
     scenarios: list[Scenario] = [Scenario(id=f"askona:{model}", bed_type="askona", protocol_variant=model, layout_id="askona",
         replies={"0000ffe4-0000-1000-8000-00805f9b34fb": "00000000000000000000000000000000" if model == "180x200" else "00000000640024010300010000004000000000"}) for model in ("180x200", "element")]
+    scenarios.extend(_electrobed_scenario(f"electrobed:{layout}", name, q2=q2) for layout, name, q2 in (
+        ("w3", "QMS-NQ", False), ("w3_qms3", "QMS3", True), ("w4", "QMS-MQ", True),
+        ("w13", "S5-Y", False),
+    ))
     scenarios += [Scenario(id=f"sven:{model}", bed_type="sven", protocol_variant=model, entry_data={"protocol_variant": model, "motor_count": count}, layout_id="sven") for model, count in (("classic", 2), ("harmony", 3), ("bliss", 4), ("platinum", 4), ("unknown", 2))]
     scenarios.extend(
         Scenario(
@@ -5294,7 +5314,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
             return
-        if controller._coordinator.bed_type in {"dandy_home", "easyctrl", "smart_sleep", "cheerssleep", "enso2", "relax_motion", "comfortbase_ore"}:
+        if controller._coordinator.bed_type in {"dandy_home", "easyctrl", "smart_sleep", "cheerssleep", "enso2", "relax_motion", "comfortbase_ore", "electrobed"}:
             # These v5 profiles own startup in their hook, without session helpers.
             await controller.async_on_connect(None)
             return

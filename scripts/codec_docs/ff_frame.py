@@ -150,8 +150,8 @@ def render_ff_frame_profiles() -> str:
                 f"five memory queries, {QMS_TRIMIX.query_spacing_ms} ms apart",
             ),
             (
-                "ELECTROBED S3-4",
-                "Subscribe to FFE1 when it supports notifications",
+                "ELECTROBED",
+                "FFE1 notifications; startup clock and queries",
                 f"tap: {ff_profiles.ELECTROBED_S3_4.press_ms} ms, then release",
             ),
         ),
@@ -211,7 +211,7 @@ def render_ff_frame_transports() -> str:
                 (
                     "Any discovered service",
                     f"`{ff_codec.CHARACTERISTIC_UUID}` (one writable instance)",
-                    "ELECTROBED S3-4",
+                    "ELECTROBED",
                 ),
             ),
         )
@@ -222,15 +222,24 @@ def render_ff_frame_electrobed() -> str:
     profile = ff_profiles.ELECTROBED_S3_4
     lift_up, lift_down = profile.movement["lift"]
     return _block(
+        _table(("Bluetooth name includes", "Layout", "Adjustments"), (
+            (name, label, ", ".join(axis.replace("_", " and ").capitalize() for axis in layout.movement))
+            for name, label, layout in (
+                ("QMS-NQ or QMS3", "K2 / W3", ff_profiles.ELECTROBED_W3),
+                ("QMS-MQ", "K2 / W4", ff_profiles.ELECTROBED_W4),
+                ("S3-4", "K9 / W11", profile),
+                ("S5-Y", "K11 / W13", ff_profiles.ELECTROBED_W13),
+            )
+        )),
         _table(
-            ("Control", "Raise (hex)", "Lower (hex)", "Release (hex)"),
+            ("S3-4 control", "Raise (hex)", "Lower (hex)", "Release (hex)"),
             (
                 (axis.capitalize(), _hex(up), _hex(down), _hex(profile.stop))
                 for axis, (up, down) in profile.movement.items()
             ),
         ),
         _table(
-            ("Shortcut", "Press (hex)", "Release (hex)"),
+            ("S3-4 shortcut", "Press (hex)", "Release (hex)"),
             (
                 ("Flat", _hex(profile.flat), "n/a"),
                 ("Rise", _hex(lift_up), _hex(profile.stop)),

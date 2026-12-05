@@ -507,7 +507,6 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_SLEEPYS_BOX24: _ControllerSpec("sleepys.controller", "SleepysBox24Controller"),
     BED_TYPE_LATTOFLEX: _ControllerSpec("vibradorm.lattoflex", "LattoflexController"),
     BED_TYPE_VIBRADORM: _ControllerSpec("vibradorm.controller", "VibradormController"),
-    BED_TYPE_ELECTROBED: _ControllerSpec("electrobed", "ElectrobedController"),
     BED_TYPE_TITAN_ENSO: _ControllerSpec("keeson.titan_enso", "TitanEnsoController"),
     BED_TYPE_SOFLIER: _ControllerSpec("keeson.soflier", "SoflierController"),
     BED_TYPE_GARDAFLEX: _ControllerSpec("keeson.gardaflex", "GardaflexController"),
@@ -522,6 +521,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
 # Bed types whose controller needs the variant, entry data, the advertisement
 # or the live GATT table. Each builder lives in its bed module.
 _BUILDERS: Final[dict[str, _BuilderSpec]] = {
+    BED_TYPE_ELECTROBED: _BuilderSpec("electrobed"),
     **dict.fromkeys(MOTECK_TBA3_BED_TYPES, _BuilderSpec("moteck_tba3")),
     BED_TYPE_LANGJUE: _BuilderSpec("langjue"),
     BED_TYPE_CHEERS_SMART_BUTLER: _BuilderSpec("cheers_smart_butler.controller"),

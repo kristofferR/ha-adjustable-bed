@@ -536,7 +536,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_SLEEPYS_ELITE_APP: SideProfile("Sleepy's Elite app", frozenset({CONF_HAS_MASSAGE})),
     BED_TYPE_MOTION_BED: SideProfile("Motion Bed"),
-    BED_TYPE_ELECTROBED: SideProfile("ELECTROBED"),
+    BED_TYPE_ELECTROBED: SideProfile("ELECTROBED", frozenset({CONF_BLE_DEVICE_NAME})),
     # The command selector's change sets the app's UI selector.
     BED_TYPE_STARCODE_ABM5_4: SideProfile("AdjustableM5X4", frozenset({CONF_STARCODE_UI_SELECTOR})),
     BED_TYPE_STARCODE_M5X5: SideProfile("AdjustableM5X5"),

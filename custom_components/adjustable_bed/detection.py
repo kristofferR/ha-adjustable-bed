@@ -1137,7 +1137,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_VMATBASIC: "V-MAT Basic app",
     BED_TYPE_STARCODE_ABM5_4: "AdjustableM5X4 app",
     BED_TYPE_MOTION_BED: "Motion Bed app",
-    BED_TYPE_ELECTROBED: "ELECTROBED app (S3-4)",
+    BED_TYPE_ELECTROBED: "ELECTROBED app",
     BED_TYPE_DOUBLESLEEP: "OKIN SleepEase (DoubleSleep / XiaoBao)",
     BED_TYPE_HARLEQUIN: "Harlequin adjustable mattress",
     BED_TYPE_STAREEP: "Stareep app (R3, S3 and MI 70)",
