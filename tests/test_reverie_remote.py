@@ -7,9 +7,12 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.config_entries import SOURCE_USER
+from homeassistant.const import CONF_ADDRESS
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.reverie.remote import ReverieRemoteController
 from custom_components.adjustable_bed.codec import reverie as codec
@@ -18,9 +21,13 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_REMOTE,
     CONF_BED_TYPE,
+    CONF_CONNECTION_MODE,
+    DOMAIN,
     REVERIE_CHAR_UUID,
     REVERIE_SERVICE_UUID,
 )
+from custom_components.adjustable_bed.controller_factory import create_controller
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from tests.form_helpers import start_new_bed
@@ -57,6 +64,7 @@ def build_link(properties=("write", "write-without-response", "notify")):
         services=[SimpleNamespace(uuid=REVERIE_SERVICE_UUID, characteristics=[writer])],
         write_gatt_char=AsyncMock(),
         start_notify=AsyncMock(),
+        stop_notify=AsyncMock(),
         read_gatt_char=AsyncMock(),
     )
     coordinator = MagicMock(
@@ -144,6 +152,63 @@ async def test_stop_never_reaches_a_replacement_session():
     assert written(original) == ["550257"]
     replacement.client.write_gatt_char.assert_not_awaited()
     coordinator.retain_failed_hold_release.assert_called_once()
+
+
+@pytest.mark.parametrize("motor_stop", [False, True])
+async def test_stop_clears_failed_lift_release_only_after_retry_succeeds(hass, motor_stop):
+    _, _, link, _ = build_link()
+    client = link.client
+
+    async def disconnect():
+        client.is_connected = False
+
+    client.disconnect = AsyncMock(side_effect=disconnect)
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:12",
+            CONF_BED_TYPE: BED_TYPE_REVERIE_REMOTE,
+            CONF_CONNECTION_MODE: "idle",
+        },
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    controller = await create_controller(coordinator, BED_TYPE_REVERIE_REMOTE, None, None)
+    assert isinstance(controller, ReverieRemoteController)
+    coordinator._client = client
+    coordinator._controller = controller
+    await controller.async_on_connect(SimpleNamespace(
+        client=client,
+        is_current=lambda: coordinator.client is client and client.is_connected,
+        async_start_notify=controller.start_notify,
+    ))
+
+    async def stop():
+        if motor_stop:
+            await coordinator.async_stop_motor(lambda ctrl: ctrl.move_back_stop(), "motor:back")
+        else:
+            await coordinator.async_stop_command()
+
+    client.write_gatt_char.side_effect = [None, BleakError("release"), BleakError("retry"), None]
+    try:
+        with (
+            virtual_clock(),
+            patch.object(coordinator, "async_ensure_connected", AsyncMock(return_value=True)),
+        ):
+            with pytest.raises(BleakError):
+                await controller.hold_control("back_up", 500)
+            assert coordinator.has_failed_hold_release
+            with pytest.raises(HomeAssistantError) as err:
+                await stop()
+            assert err.value.translation_key == "bed_stop_unconfirmed"
+            assert coordinator.has_failed_hold_release
+            await stop()
+            assert not coordinator.has_failed_hold_release
+            client.write_gatt_char.side_effect = None
+            await coordinator.async_execute_controller_command(lambda ctrl: ctrl.hold_control("back_up", 500))
+        assert written(client) == ["550154", "55ffaa", "55ffaa", "55ffaa", "550154", "55ffaa"]
+    finally:
+        await coordinator.async_shutdown()
 
 
 async def test_directions_and_auxiliary_writes_match_reported_order():

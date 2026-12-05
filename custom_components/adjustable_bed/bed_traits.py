@@ -802,6 +802,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_REVERIE_REMOTE: replace(
         _NO_ANGLES, allow_position_estimates=False, owns_device_info_reads=True,
         scoped_hold_release=True, single_address_native_both=False, session_bound_stop=True,
+        cancellation_only_stop=True,
     ),
     BED_TYPE_REVERIE_NIGHTSTAND: BedTraits(
         position_feedback=True,

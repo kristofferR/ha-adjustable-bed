@@ -267,6 +267,12 @@ class ReverieRemoteController(ReverieController):
                 link, codec.frame((release_opcode,)), cancel=asyncio.Event(), track=False
             )
 
+        async def retry_release() -> None:
+            try:
+                await send_release()
+            except (BleakError, OSError) as err:
+                raise BedNotConnectedError("bed_stop_unconfirmed") from err
+
         async def release() -> None:
             if not submitted:
                 return
@@ -274,7 +280,7 @@ class ReverieRemoteController(ReverieController):
                 await send_release()
             except Exception as err:
                 if motor:
-                    self._coordinator.retain_failed_hold_release(send_release)
+                    self._coordinator.retain_failed_hold_release(retry_release)
                     if context is not None:
                         context.hold_cleanup_error = err
                 raise
