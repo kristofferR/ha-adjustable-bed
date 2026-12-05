@@ -13,6 +13,8 @@ from ..execution import STREAM_HOLD
 from .okin_nframe import Hold, OkinNFrameProfile
 
 type Route = Literal["15_22_15a", "24_xx_xx"]
+NAME_PREFIXES: Final = ("okin", "smartbed")
+FRAGMENT_BYTES: Final = 20
 REFRESH_MS: Final = 300
 STOP_MS: Final = 100
 SAVE_MS: Final = 5000
@@ -44,6 +46,9 @@ TRANSPORTS: Final[dict[Route, Transport]] = {
         "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
     ),
 }
+SERVICE_UUIDS: Final = frozenset(
+    uuid for transport in TRANSPORTS.values() for uuid in (transport.service, transport.notify_service)
+)
 _KEYS: Final = {
     "stop": 0,
     "head_up": 1,
@@ -148,9 +153,17 @@ def alarm_request(route: Route, request: AlarmRequest) -> Alarm:
     )
 
 
-def parse_alarms(route: Route, data: bytes) -> tuple[tuple[int, Alarm], ...]:
-    """Only complete, unfragmented chunks; never infer the unresolved List dispatch."""
-    if len(data) >= 11 and data[:3] == b"\xed\x80\x03":
+_PAIR_ALARM_HEADER: Final = b"\xed\x80\x03"
+_SLOT_ALARM_HEADERS: Final = (b"\xa5\x0c", b"\xa5\x0d")
+
+
+def parse_alarms(
+    route: Route, data: bytes, *, current: bytes | None = None
+) -> tuple[tuple[int, Alarm], ...]:
+    """Admit the current chunk, then decode the alarm candidate's own header."""
+    if current is not None and not current.startswith((_PAIR_ALARM_HEADER, *_SLOT_ALARM_HEADERS)):
+        return ()
+    if len(data) >= 11 and data.startswith(_PAIR_ALARM_HEADER):
         return tuple(
             (
                 slot,
@@ -164,15 +177,19 @@ def parse_alarms(route: Route, data: bytes) -> tuple[tuple[int, Alarm], ...]:
             )
             for slot, offset in ((1, 3), (2, 7))
         )
-    if len(data) >= 10 and data[:2] in (b"\xa5\x0c", b"\xa5\x0d"):
+    if len(data) >= 10 and data.startswith(_SLOT_ALARM_HEADERS):
         week, kind, hour, minute = data[4:8]
         opened = data[9] >= 1 and not (data[9] == 1 and not any((week, kind, hour, minute)))
         return ((data[1] - 11, Alarm(hour, minute, week, kind, opened)),)
     return ()
 
 
-def parse_massage(route: Route, data: bytes) -> tuple[int, int, int, int] | None:
-    if route != "24_xx_xx" or len(data) < 9 or data[:2] != b"\xa5\x0b":
+def parse_massage(
+    route: Route, data: bytes, *, current: bytes | None = None
+) -> tuple[int, int, int, int] | None:
+    """Check the current chunk's header and decode fields from the candidate."""
+    header = data if current is None else current
+    if route != "24_xx_xx" or len(data) < 9 or not header.startswith(b"\xa5\x0b"):
         return None
     return (
         (int.from_bytes(data[4:6], "big") + 599) // 600,

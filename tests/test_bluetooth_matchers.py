@@ -106,6 +106,31 @@ def test_simmons_blue_gate_admits_mixed_case_without_other_evidence() -> None:
     assert not first_pass(unrelated).name(const.BED_TYPE_SIMMONS_BLUE)
 
 
+@pytest.mark.parametrize(
+    ("name", "service"),
+    [
+        ("oKiN-BLE001", const.KEESON_BASE_SERVICE_UUID),
+        ("sMaRtBeD001", const.NORDIC_UART_SERVICE_UUID),
+    ],
+)
+def test_meisemobell_mixed_case_names_offer_an_app_on_a_recognized_bed(name, service):
+    info = _info(name=name, service_uuids=(service.upper(),))
+    assert first_pass(info).name(const.BED_TYPE_MEISEMOBELL)
+    detected = detect_bed_type_detailed(info)
+    assert detected.bed_type not in (None, const.BED_TYPE_MEISEMOBELL)
+    assert const.BED_TYPE_MEISEMOBELL in (detected.ambiguous_types or ())
+    assert not first_pass(_info(name=f" {name}")).name(const.BED_TYPE_MEISEMOBELL)
+
+
+def test_meisemobell_broad_prefix_does_not_start_discovery() -> None:
+    info = _info(name="Okinawa")
+    assert DOMAIN not in _gate().match_domains(info)
+    assert first_pass(info).name(const.BED_TYPE_MEISEMOBELL)
+    detected = detect_bed_type_detailed(info)
+    assert detected.bed_type != const.BED_TYPE_MEISEMOBELL
+    assert const.BED_TYPE_MEISEMOBELL not in (detected.ambiguous_types or ())
+
+
 def test_cheers_mattress_discovery_requires_more_than_a_numeric_prefix() -> None:
     gate = _gate()
     assert DOMAIN not in gate.match_domains(_info(name="0123"))
@@ -171,7 +196,7 @@ def test_matcher_count_stays_bounded() -> None:
     "name",
     [
         "Firmware Update", "WarmTouch 12", "Wormhole", "Warmup4ie", "Terminal",
-        "Sleep Sound", "SleepPhones", "Okinawa", "sTaRlInK", "warmup", "firmware",
+        "Sleep Sound", "SleepPhones", "sTaRlInK", "warmup", "firmware",
     ],
 )
 def test_unrelated_names_do_not_reach_discovery(name: str) -> None:
