@@ -1,4 +1,4 @@
-"""Config entry migration of values released in v4.0.2, through schema 5.6."""
+"""Config entry migrations, including the paired data restored on unpair."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from custom_components.adjustable_bed import (
     migrate_v5_2_entry,
     migrate_v5_3_data,
     migrate_v5_6_entry,
+    migrate_v5_12_entry,
 )
 from custom_components.adjustable_bed.bed_traits import reads_positions
 from custom_components.adjustable_bed.const import (
@@ -25,6 +26,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_OCTO,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_STARCODE_M1X12,
+    BED_TYPE_VINDO,
     CONF_BED_TYPE,
     CONF_CONNECTION_MODE,
     CONF_DISABLE_ANGLE_SENSING,
@@ -83,7 +85,7 @@ async def test_ore_alias_becomes_sino(hass: HomeAssistant) -> None:
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert entry.data[CONF_PROTOCOL_VARIANT] == KEESON_VARIANT_SINO
     assert entry.data[CONF_PROFILE_ID] == "keeson:sino"
 
@@ -140,7 +142,7 @@ async def test_other_entries_keep_their_settings(hass: HomeAssistant) -> None:
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     migrated = dict(entry.data)
     assert migrated.pop(CONF_PROFILE_ID) == BED_TYPE_LINAK
     assert migrated.pop(CONF_PROFILE_MIGRATION)["fields"] == {
@@ -281,7 +283,7 @@ async def test_a_4x_pair_drops_obsolete_keys_on_its_way_to_5_2(hass: HomeAssista
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert "pair_schema_version" not in entry.data
     assert dict(entry.options) == {"later_key": 3}
     migrated_left, migrated_right = entry.data[CONF_PAIR_CHILDREN]
@@ -319,7 +321,7 @@ async def test_a_5_1_entry_without_obsolete_keys_only_moves_to_the_current_schem
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert dict(entry.data) == data
     assert dict(entry.options) == {"later_key": 2}
 
@@ -383,7 +385,7 @@ async def test_schema_5_3_turns_massage_off_without_a_massage_page(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert entry.data[CONF_HAS_MASSAGE] is False
     assert entry.data[CONF_PROFILE_MIGRATION] == {
         "from_version": 5,
@@ -407,7 +409,7 @@ async def test_schema_5_3_leaves_a_layout_with_massage_alone(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert dict(entry.data) == data
 
 
@@ -516,7 +518,7 @@ async def test_a_4x_entry_turns_massage_off_on_its_way_to_5_3(hass: HomeAssistan
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert entry.data[CONF_HAS_MASSAGE] is False
     record = entry.data[CONF_PROFILE_MIGRATION]
     assert (record["from_version"], record["from_minor_version"]) == (4, 1)
@@ -624,7 +626,7 @@ async def test_schema_5_5_stores_an_octo_layout_as_its_override(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert entry.data[CONF_OCTO_MOTOR_COUNT_OVERRIDE] == expected
     assert entry.data[CONF_PROFILE_MIGRATION]["octo_motor_count_override"] == ["data"]
 
@@ -872,7 +874,7 @@ async def test_a_5_5_entry_moves_to_5_6(hass: HomeAssistant) -> None:
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert entry.data[CONF_CONNECTION_MODE] == CONNECTION_MODE_RELEASE
     assert "connection_profile" not in entry.data
     assert entry.data[CONF_PROFILE_MIGRATION]["settings_5_6"]["data"] == [
@@ -1235,13 +1237,38 @@ async def test_a_5_6_okin_cb24_bed_loads_as_smartbed_with_its_entity_ids(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert entry.data[CONF_BED_TYPE] == "smartbed"
     runtime = loaded_runtime(hass, entry.entry_id)
     assert runtime is not None and type(runtime.controller) is SmartBedController
     for key, row in kept.items():
         assert registry.async_get(row.entity_id).unique_id == f"{address}_{key}"
         assert hass.states.get(row.entity_id) is not None
+
+
+def test_schema_5_12_clears_vindo_sensing_default_on_its_paired_side_and_origin() -> None:
+    left = {CONF_BED_TYPE: BED_TYPE_VINDO, CONF_DISABLE_ANGLE_SENSING: True}
+    right = {CONF_BED_TYPE: BED_TYPE_LINAK, CONF_DISABLE_ANGLE_SENSING: True}
+    data = {
+        CONF_PAIR_ID: "pair",
+        CONF_BED_TYPE: BED_TYPE_VINDO,
+        CONF_PAIR_CHILDREN: [
+            {
+                **left,
+                CONF_SIDE: "left",
+                KEY_ORIGIN_DATA: left,
+                KEY_ORIGIN_OPTIONS: {CONF_DISABLE_ANGLE_SENSING: True, CONF_PREFERRED_ADAPTER: "hci1"},
+            },
+            {**right, CONF_SIDE: "right", KEY_ORIGIN_DATA: right},
+        ],
+    }
+
+    updated, options = migrate_v5_12_entry(data, {})
+
+    assert reads_positions(effective_child_data(updated, "left", options))
+    assert updated[CONF_PAIR_CHILDREN][0][KEY_ORIGIN_DATA] == {CONF_BED_TYPE: BED_TYPE_VINDO}
+    assert updated[CONF_PAIR_CHILDREN][0][KEY_ORIGIN_OPTIONS] == {CONF_PREFERRED_ADAPTER: "hci1"}
+    assert updated[CONF_PAIR_CHILDREN][1] == data[CONF_PAIR_CHILDREN][1]
 
 
 @pytest.mark.parametrize(
@@ -1660,7 +1687,7 @@ async def test_a_5_8_sbi_one_address_pair_loads_as_the_qplus_app_and_keeps_its_s
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     # The bed stored no selection, which is Both on either route; its sides keep theirs.
     assert [entry.data[CONF_PROFILE_ID], *(c[CONF_PROFILE_ID] for c in entry.data[CONF_PAIR_CHILDREN])] == [
         "qplus_app",
@@ -1982,7 +2009,7 @@ async def test_a_5_9_serta_bed_loads_as_the_serta_mp_remote_app(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert entry.data[CONF_PROFILE_ID] == "serta_mp_remote"
     assert type(loaded_runtime(hass, entry.entry_id).controller) is SertaMPRemoteController
     for key, row in kept.items():
@@ -2180,7 +2207,7 @@ async def test_a_5_10_leggett_mlrm_bed_loads_as_the_mlrm_bed_type(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 11)
+    assert (entry.version, entry.minor_version) == (5, 12)
     assert entry.data[CONF_PROFILE_ID] == "leggett_wilinke"
     runtime = loaded_runtime(hass, entry.entry_id)
     assert type(runtime.controller) is LeggettWilinkeController

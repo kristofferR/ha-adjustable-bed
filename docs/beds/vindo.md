@@ -146,10 +146,16 @@ deadline expires.
 
 ## Position Feedback / Notifications
 
+The back and legs sliders show the app's 0–100% display scale. The app maps
+the reported counts with `100 × (count / 423 − 0.06)` for the back and
+`100 × (count / 319.6 − 0.06)` for the legs, clamped to 0–100%. Setting a slider
+converts the percentage back to a raw target and seeks only that motor.
+The seek requires fresh reports, stops within 15 counts and runs for up to
+20 seconds. Hardware travel and the percentage scale are unverified.
+
 The first two bytes of each report are an unsigned little-endian count.
 Additional bytes are ignored. Download Home Assistant diagnostics while the
-bed is connected to see its latest raw counts. Physical position sliders
-require a verified scale and travel range for each axis.
+bed is connected to see its latest raw counts.
 
 ## Command Timing
 

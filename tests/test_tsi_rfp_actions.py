@@ -12,6 +12,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds import tsi_rfp as runtime
 from custom_components.adjustable_bed.codec import tsi_rfp as codec
+from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
     BED_TYPE_TSI_RFP,
     CONF_BED_TYPE,
@@ -50,8 +51,8 @@ async def test_late_followup_cannot_admit_another_toggle_through_ha(
         domain=DOMAIN,
         title="TSI RFP test receiver",
         unique_id=ADDRESS,
-        version=5,
-        minor_version=11,
+        version=AdjustableBedConfigFlow.VERSION,
+        minor_version=AdjustableBedConfigFlow.MINOR_VERSION,
         data={
             **mock_config_entry_data,
             CONF_ADDRESS: ADDRESS,

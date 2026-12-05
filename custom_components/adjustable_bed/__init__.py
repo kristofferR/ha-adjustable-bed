@@ -59,6 +59,7 @@ from .const import (
     BED_TYPE_SMARTBED,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_VIBRADORM,
+    BED_TYPE_VINDO,
     CB24_BED_SELECTION_A,
     CB24_BED_SELECTION_B,
     CB24_BED_SELECTION_DEFAULT,
@@ -1589,6 +1590,39 @@ def migrate_v5_11_entry(
     return new_data, new_options
 
 
+def migrate_v5_12_entry(
+    data: Mapping[str, Any], options: Mapping[str, Any]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Remove Vindö's old fixed sensing value from the entries that saved it."""
+
+    def drop_fixed_value(
+        settings: Mapping[str, Any], bed: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        updated = dict(settings)
+        if (
+            bed.get(CONF_BED_TYPE) == BED_TYPE_VINDO
+            and updated.get(CONF_DISABLE_ANGLE_SENSING) is True
+        ):
+            updated.pop(CONF_DISABLE_ANGLE_SENSING)
+        return updated
+
+    children = data.get(CONF_PAIR_CHILDREN)
+    if not isinstance(children, list) or data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS:
+        return drop_fixed_value(data, data), drop_fixed_value(options, data)
+
+    # A separate-address pair's parent settings may have been chosen for both sides.
+    updated_children = []
+    for child in children:
+        if isinstance(child, Mapping):
+            child = drop_fixed_value(child, child)
+            if isinstance(origin := child.get(KEY_ORIGIN_DATA), Mapping):
+                child[KEY_ORIGIN_DATA] = drop_fixed_value(origin, origin)
+                if isinstance(origin_options := child.get(KEY_ORIGIN_OPTIONS), Mapping):
+                    child[KEY_ORIGIN_OPTIONS] = drop_fixed_value(origin_options, origin)
+        updated_children.append(child)
+    return {**data, CONF_PAIR_CHILDREN: updated_children}, dict(options)
+
+
 def _massage_button_unique_ids(data: Mapping[str, Any], turned_off: list[str]) -> set[str]:
     """Return the unique ids of the massage buttons Massage on gave these runtimes."""
     from .button import BUTTON_DESCRIPTIONS
@@ -1901,6 +1935,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         )
         if renamed:
             _async_sync_profile_ids(hass, entry)
+
+    if entry.version == 5 and entry.minor_version < 12:
+        data, options = migrate_v5_12_entry(entry.data, entry.options)
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, minor_version=12
+        )
 
     _LOGGER.debug(
         "Migration complete for config entry %s (%s), now at version %s",

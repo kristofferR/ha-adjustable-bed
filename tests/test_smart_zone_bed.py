@@ -313,7 +313,11 @@ async def test_home_assistant_exposes_the_selected_zones_and_side_actions(
     mock_establish_connection.side_effect = None
     mock_establish_connection.return_value = client
     entry = MockConfigEntry(
-        domain=DOMAIN, title="Smart Zone Bed", unique_id=ADDRESS, version=5, minor_version=11,
+        domain=DOMAIN,
+        title="Smart Zone Bed",
+        unique_id=ADDRESS,
+        version=config_flow.AdjustableBedConfigFlow.VERSION,
+        minor_version=config_flow.AdjustableBedConfigFlow.MINOR_VERSION,
         data={
             **mock_config_entry_data, CONF_ADDRESS: ADDRESS, CONF_BED_TYPE: BED_TYPE_SMART_ZONE_BED,
             CONF_PRODUCT_TYPE: "6ZONE",
