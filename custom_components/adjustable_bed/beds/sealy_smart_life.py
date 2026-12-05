@@ -22,7 +22,7 @@ from ..profiles import sealy_smart_life as app
 from ..profiles.sleep_assist_pro import EE00
 from ..state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from .base import LIGHT_REPORT_WAIT_SECONDS, BedController, require_controller
-from .catalog_buttons import Kind, catalog_button, massage_button, unique_buttons
+from .catalog_buttons import Kind, catalog_button, massage_button, save_button, unique_buttons
 from .entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
@@ -418,7 +418,27 @@ class SealySmartLifeController(BedController):
         await self._gesture(app.RECALL["memory"], held=True)
 
     async def program_memory(self, memory_num: int) -> None:
-        raise self.not_supported("saving memory presets")
+        raise invalid("button_confirmation_required")
+
+    @property
+    def supports_memory_programming(self) -> bool:
+        return True
+
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return True
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset({1})
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
+        if memory_num != 1:
+            raise self.not_supported("memory preset")
+        await self._save_preset("memory")
+
+    async def _save_preset(self, preset: str) -> None:
+        await self._gesture(app.RECALL[preset], held=True, duration_ms=app.PRESET_SAVE_MS)
 
     @property
     def supports_preset_tv(self) -> bool:
@@ -483,15 +503,15 @@ class SealySmartLifeController(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        async def require_confirmation(_controller: BedController) -> None:
+            raise invalid("button_confirmation_required")
+
         def tap(action: str) -> MotorCommandCallable:
             return lambda ctrl: require_controller(ctrl, SealySmartLifeController)._gesture(
                 app.TAPS[action]
             )
 
         def demo(height: wire.DemoHeight) -> ControllerButtonSpec | None:
-            async def require_confirmation(_controller: BedController) -> None:
-                raise invalid("button_confirmation_required")
-
             async def press(ctrl: BedController) -> None:
                 await require_controller(ctrl, SealySmartLifeController)._demo(height)
 
@@ -504,6 +524,21 @@ class SealySmartLifeController(BedController):
                 requires_confirmation=True,
                 enforce_confirmation=True,
                 combine_sides=False,
+                invalidates_position=True,
+                scheduler_resource="motor:*",
+            )
+
+        def save(key: str, preset: str, label: str) -> ControllerButtonSpec:
+            async def press(ctrl: BedController) -> None:
+                await require_controller(ctrl, SealySmartLifeController)._save_preset(preset)
+
+            return save_button(
+                key,
+                label,
+                require_confirmation,
+                confirmed_press_fn=press,
+                requires_confirmation=True,
+                enforce_confirmation=True,
                 invalidates_position=True,
                 scheduler_resource="motor:*",
             )
@@ -523,6 +558,9 @@ class SealySmartLifeController(BedController):
                     tap("pre_relax"),
                     invalidates_position=True,
                 ),
+                save("program_memory_1", "memory", "Save memory 1"),
+                save("program_tv", "tv", "Save TV position"),
+                save("program_reading", "reading", "Save reading position"),
                 massage_button("leg_massage", "Cycle leg massage intensity", tap("leg_massage")),
                 massage_button("massage_timer", "Cycle massage timer", tap("massage_timer")),
                 *(demo(height) for height in wire.DEMO_ENDINGS),
