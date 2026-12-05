@@ -21,7 +21,9 @@ PRESETS: Final = {
     "anti_snore": Coordinates(9, 0, 0),
 }
 HEAT_LEVEL_MAX: Final = 30
-HEAT_TIMER_HOURS: Final = 2
+HEAT_HIGH_POWER_LEVEL: Final = 24
+HEAT_LOW_POWER_TIMER_HOURS: Final = 12
+HEAT_TIMER_HOURS: Final = (2, HEAT_LOW_POWER_TIMER_HOURS)
 
 WRITE_PACING: Final = 0.100
 SAMPLE_TIMEOUT: Final = 2.0

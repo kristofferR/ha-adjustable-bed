@@ -15374,7 +15374,7 @@
         },
         "timer_hours": {
           "name": "Heat timer",
-          "description": "Send a two-hour timer request after the bed confirms all six levels. The timer request has no side selection."
+          "description": "Set a timer for both sides after the bed confirms all six levels. Choose 12 hours when heat is on and every zone is below level 24."
         }
       }
     },
@@ -17865,7 +17865,10 @@
       "message": "Choose an M3 Ambient heat side and one or more valid heat zones."
     },
     "ambient_heat_timer": {
-      "message": "The available M3 Ambient heat timer duration is two hours."
+      "message": "Choose a heat timer of 2 or 12 hours."
+    },
+    "ambient_low_power_heat_timer": {
+      "message": "The 12-hour heat timer requires heat on and all six zones below level 24."
     },
     "ambient_heat_unknown": {
       "message": "The bed did not report all six heat zones. No heat setting was sent."

@@ -4590,6 +4590,8 @@ ambient_set_heat:
           options:
             - label: "2 hours"
               value: "2"
+            - label: "12 hours (low heat)"
+              value: "12"
 ambient_set_rgb:
   fields:
     device_id:
