@@ -70,16 +70,18 @@ def select_receiver(client: BleakClient, address: str, transport: str = "auto") 
         codec.TRANSPORTS[key].service_uuid: key
         for key in NEOMOTION.transports if transport in ("auto", key)
     }
-    candidates = [
-        receiver for service in client.services
+    # The app overwrites its role slots as it visits successive copies of a
+    # service. Keep the last complete copy while keeping its roles together.
+    candidates = {
+        key: receiver for service in client.services
         if (key := choices.get(service.uuid.lower())) is not None
         and (receiver := receiver_roles(service, key, notify_only=True, require_name_notify=False)) is not None
-    ]
+    }
     if len(candidates) > 1:
         raise BedNotConnectedError("neomotion_transport_ambiguous")
     if not candidates:
         raise BedNotConnectedError("neomotion_gatt")
-    return candidates[0]
+    return next(iter(candidates.values()))
 
 
 class NeomotionController(QualifiedJiecangController[_Session], YogaPresetActions):

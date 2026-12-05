@@ -50,10 +50,10 @@ def require_roles(client: BleakClient, profile: app.Profile) -> Roles:
     ):
         raise BedNotConnectedError("cheers_smart_butler_gatt")
     writers = [char for char in service.characteristics if char.uuid.lower() == profile.writer]
-    if len(writers) != 1 or len(modes := _WRITE_MODES.intersection(writers[0].properties)) != 1:
+    if len(writers) != 1 or not (modes := _WRITE_MODES.intersection(writers[0].properties)):
         raise BedNotConnectedError("cheers_smart_butler_gatt")
     writer = writers[0]
-    response = "write" in modes
+    response = "write-without-response" not in modes
     mattress = profile.route == "mattress"
     # The low-ID app can choose any primary service. A different writer or
     # notifier anywhere could take precedence over the declared fallback.

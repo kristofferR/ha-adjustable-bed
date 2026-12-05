@@ -5,13 +5,14 @@ from typing import Final
 
 from ..codec import okin_nframe as codec
 from ..const import BED_TYPE_DEWERT_SMART_REMOTE
-from ..execution import STREAM_HOLD
+from ..execution import ExecutionCapabilities
 from .okin_nframe import Hold, OkinNFrameProfile
 
 REFRESH_MS: Final = 90
 POLL_SECONDS: Final = 2.0
 RANGE_SERVICE: Final = "90311623-25fa-3346-12ef-3cfb7a2556ac"
 FEEDBACK_REQUEST: Final = codec.request(4)
+LIGHT_KEYS: Final = {"lamp": 0x0C, "under_bed_light": 0x03}
 
 # The exact handsender.csv labels select visible rows, independently of GATT.
 LAYOUTS: Final = MappingProxyType({
@@ -45,7 +46,10 @@ PROFILE: Final = OkinNFrameProfile(
         "chair_up": 0x40, "chair_down": 0x80,
     }),
     hold=Hold(repeat_ms=REFRESH_MS, releases=11, release_ms=REFRESH_MS),
-    execution=STREAM_HOLD,
+    execution=ExecutionCapabilities(
+        hold="stream",
+        concurrent=frozenset(f"motor:{axis}" for axis in LAYOUTS["bed 4mot 10 buttons"]),
+    ),
 )
 
 

@@ -32,6 +32,8 @@ from ...errors import BedNotConnectedError, invalid
 from ...profiles.jiecang import (
     BEYOSA,
     BEYOSA_LIGHT_TIMEOUTS,
+    BEYOSA_RELAY_RELEASE_MS,
+    BEYOSA_RELAY_TOGGLE,
     BEYOSA_WAKE_CODES,
     BeyosaProfile,
     beyosa_confirmation_matches,
@@ -49,6 +51,7 @@ from ..base import BedController, ProfileExecution
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable, settled
 from ..entity_specs import ControllerButtonSpec, MotorControlSpec
+from .qualified import ordered_receivers
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -79,6 +82,11 @@ class _Link:
     notify: BleakGATTCharacteristic
     name: BleakGATTCharacteristic
     response: bool
+    earlier_data: tuple[BleakGATTCharacteristic, ...]
+
+    @property
+    def data_channels(self) -> tuple[BleakGATTCharacteristic, ...]:
+        return (*self.earlier_data, self.notify)
 
 
 class _MissedRefresh(Exception):
@@ -86,7 +94,7 @@ class _MissedRefresh(Exception):
 
 
 def select_link(client: BleakClient | None, data: Mapping[str, object]) -> _Link:
-    """Require the selected address and an isolated, complete GATT tuple."""
+    """Require the confirmed address and use the final complete R1/R2 tuple."""
     address = data.get(CONF_ADDRESS)
     choice = data.get(CONF_BEYOSA_RECEIVER)
     route = BEYOSA.receivers.get(choice) if isinstance(choice, str) else None
@@ -99,40 +107,20 @@ def select_link(client: BleakClient | None, data: Mapping[str, object]) -> _Link
     ):
         raise BedNotConnectedError("beyosa_receiver")
 
-    roles = (route.write_uuid, route.notify_uuid, route.name_uuid)
-    known_services = {transport.service_uuid for transport in codec.TRANSPORTS.values()}
-    known_roles = {
-        uuid
-        for transport in codec.TRANSPORTS.values()
-        for uuid in (transport.write_uuid, transport.notify_uuid, transport.name_uuid)
-        if uuid
-    }
     services = client.services
-    matching_services = [service for service in services if service.uuid.lower() in known_services]
-    if len(matching_services) != 1 or matching_services[0].uuid.lower() != route.service_uuid:
+    receivers = ordered_receivers(
+        services, ("g1", "g3"), gatt_error="beyosa_receiver",
+        notify_only=True, require_name_notify=False,
+    )
+    if not any(receiver.transport == choice for receiver in receivers):
         raise BedNotConnectedError("beyosa_receiver")
-    service = matching_services[0]
-    members: dict[str, BleakGATTCharacteristic] = {}
-    for discovered in services:
-        for characteristic in discovered.characteristics:
-            uuid = characteristic.uuid.lower()
-            if uuid not in known_roles:
-                continue
-            if discovered is not service or uuid not in roles or uuid in members:
-                raise BedNotConnectedError("beyosa_receiver")
-            members[uuid] = characteristic
-    if len(members) != len(roles) or len({char.handle for char in members.values()}) != len(roles):
-        raise BedNotConnectedError("beyosa_receiver")
-    out, notify = members[route.write_uuid], members[route.notify_uuid]
-    assert route.name_uuid is not None
+    selected = receivers[-1]
+    assert selected.name is not None
     # Use the acknowledged mode when offered. The stock app's effective ATT mode is unknown.
-    response = "write" in out.properties
-    if (
-        not (response or "write-without-response" in out.properties)
-        or "notify" not in notify.properties
-    ):
-        raise BedNotConnectedError("beyosa_receiver")
-    return _Link(client, services, out, notify, members[route.name_uuid], response)
+    return _Link(
+        client, services, selected.write, selected.data, selected.name, "write" in selected.write.properties,
+        tuple(receiver.data for receiver in receivers[:-1]),
+    )
 
 
 class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
@@ -151,6 +139,7 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
         self._bilateral = layout == "standard_4_bilateral"
         self._split = self._bilateral or layout in {"standard_3_split_upper", "split_series"}
         self._has_massage = data.get(CONF_HAS_MASSAGE) is True
+        self._legacy_no_massage = data.get(CONF_HAS_MASSAGE) is False
         self._has_light = data.get(CONF_HAS_LIGHT) is True
         self._software: tuple[int, int, int] | None = None
         self._last_software: tuple[int, int, int] | None = None
@@ -283,29 +272,31 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
                 self._ready()
                 return
             subscription = (link, generation)
-            pending: list[bytes] = []
+            channels = link.data_channels
+            pending: list[tuple[str, bytes]] = []
             subscribing = True
 
             def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
-                if sender is not link.notify or not self._current(*subscription):
+                if not any(sender is channel for channel in channels) or not self._current(*subscription):
                     return
                 payload = bytes(data)
                 if self._subscription is subscription:
                     self.forward_raw_notification(sender.uuid, payload)
                     self._receive(payload)
                 elif subscribing:
-                    pending.append(payload)
+                    pending.append((sender.uuid, payload))
 
             async def subscribe() -> None:
                 nonlocal subscribing
                 try:
-                    async with asyncio.timeout(_IO_TIMEOUT):
-                        await link.client.start_notify(link.notify, receive)
-                    if not self._current(*subscription):
-                        raise BedNotConnectedError()
+                    for channel in channels:
+                        async with asyncio.timeout(_IO_TIMEOUT):
+                            await link.client.start_notify(channel, receive)
+                        if not self._current(*subscription):
+                            raise BedNotConnectedError()
                     self._subscription = subscription
-                    for payload in pending:
-                        self.forward_raw_notification(link.notify.uuid, payload)
+                    for uuid, payload in pending:
+                        self.forward_raw_notification(uuid, payload)
                         self._receive(payload)
                 finally:
                     subscribing = False
@@ -318,8 +309,11 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
             session, self._subscription = self._subscription, None
             if session is not None and self._current(*session):
                 link, _ = session
-                async with asyncio.timeout(_IO_TIMEOUT):
-                    await link.client.stop_notify(link.notify)
+                for channel in link.data_channels:
+                    if not self._current(*session):
+                        return
+                    async with asyncio.timeout(_IO_TIMEOUT):
+                        await link.client.stop_notify(channel)
 
     def on_disconnect(self) -> None:
         self._subscription = self._link = None
@@ -606,7 +600,10 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
 
     move_feet_down = move_feet_stop = move_feet_up
 
-    async def _tap_and_release(self, command: bytes, release_ms: int, *, movement: bool = True) -> None:
+    async def _tap_and_release(
+        self, command: bytes, release_ms: int, *, movement: bool = True,
+        release_frames: tuple[bytes, ...] = (codec.LONG_RELEASE,),
+    ) -> None:
         session = self._ready()
         loop = asyncio.get_running_loop()
         cancel = self._coordinator.cancel_command
@@ -628,7 +625,7 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
                     loop.time() if cancelled_at is None else cancelled_at,
                 )
             else:
-                await self._release(session, ((release_ms, codec.LONG_RELEASE),), started)
+                await self._release(session, tuple((release_ms, frame) for frame in release_frames), started)
 
         async with self.releasing(release):
             await self._send(session, command, cancel, on_submit=dispatched)
@@ -798,6 +795,27 @@ class BeyosaController(ProfileExecution[BeyosaProfile], BedController):
 
     supports_light_color_control = supports_discrete_light_control = supports_lights
     supports_light_level_control = supports_light_timer = supports_lights
+
+    @property
+    def supports_light_toggle_control(self) -> bool:
+        software = self._software if self._subscription is not None else self._last_software
+        return (
+            self._has_light and software is not None and not self._rgb_supported
+            and (software[0] >= 2 or not self._legacy_no_massage)
+        )
+
+    @property
+    def exposes_assumed_toggle_light(self) -> bool:
+        return False
+
+    async def lights_toggle(self) -> None:
+        if not self.supports_light_toggle_control:
+            note_frame_skipped()
+            raise self.not_supported("under-bed light toggle")
+        await self._tap_and_release(
+            BEYOSA_RELAY_TOGGLE, BEYOSA_RELAY_RELEASE_MS, movement=False,
+            release_frames=(codec.SHORT_RELEASE, codec.LONG_RELEASE),
+        )
 
     @property
     def supports_rgb_turn_on(self) -> bool:

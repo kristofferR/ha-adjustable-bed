@@ -46,9 +46,9 @@ reply.
 
 ### Write Mode
 
-The selected writer must expose one supported write mode. Home Assistant uses
-that mode directly. If the notification characteristic is present, it must
-expose one subscription mode and a CCCD.
+The selected writer must expose a supported write mode. If both modes are
+available, Home Assistant writes without response. If the notification
+characteristic is present, it must expose one subscription mode and a CCCD.
 
 ## Detection / Setup
 

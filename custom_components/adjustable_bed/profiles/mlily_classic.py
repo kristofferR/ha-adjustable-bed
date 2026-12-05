@@ -41,6 +41,7 @@ class Faceplate:
     massage_off: Action | None = None
     popup: bool = False
     alarm: bool = False
+    reset: Action | None = None
     execution = STREAM_HOLD
 
     @property
@@ -597,6 +598,7 @@ _BASE_FACEPLATES: Final = {
         _BACK, _LEGS, flat=_FLAT, zero_g=_ZERO_G, anti_snore=_ANTI_SNORE, memories=(_M1,),
         light=_LIGHT, massage_up=_MASSAGE_UP, massage_down=(Action(0x4D), Action(0x4F)),
         massage_mode=Action(0x39), massage_off=Action(0x47),
+        reset=Action(0x62),
     ),
     "TWRM": Faceplate(_OLD_BACK, _OLD_LEGS, both=_OLD_BOTH, flat=Action(0x31, 0x32)),
     "Y6RM": Faceplate(
@@ -610,6 +612,11 @@ _BASE_FACEPLATES: Final = {
 DISCOVERY_PREFIXES: Final = (*_BASE_FACEPLATES, "MPE_HJ002")
 FACEPLATES: Final = {
     **_BASE_FACEPLATES,
+    "FNRM": Faceplate(
+        _BACK, _LEGS, flat=_FLAT, zero_g=_ZERO_G, anti_snore=_ANTI_SNORE,
+        memories=(_M1,), light=_LIGHT, massage_up=_MASSAGE_UP,
+        massage_off=Action(0x5E), massage_mode=Action(0x48),
+    ),
     **{code: profile for codes, profile in _STATIC_FACEPLATES for code in codes.split()},
 }
 VARIANTS: Final = {code: code for code in sorted(FACEPLATES)}

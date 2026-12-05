@@ -107,6 +107,35 @@ async def test_coordinator_initializes_required_channel_with_angles_disabled(has
     await controller.stop_notify()
 
 
+async def test_sequential_release_caches_the_controller_that_sent_the_recall(hass):
+    _, coordinator, initial = runtime(hass, "caspermax")
+    coordinator.cache_capability_controller()
+    assert coordinator.capability_controller is initial
+    recalling = CasperBaseController(coordinator, product="caspermax")
+    coordinator._controller = recalling
+    await recalling.start_notify()
+    coordinator._link_ready = True
+    await recalling.async_perform_casper_base_action("LoungePosition")
+
+    old_client = coordinator.client
+    assert old_client is not None
+
+    async def disconnect():
+        old_client.is_connected = False
+
+    old_client.disconnect = AsyncMock(side_effect=disconnect)
+    assert await coordinator.async_disconnect("sequential_switch")
+    assert coordinator.capability_controller is recalling
+
+    _, mock = make("caspermax")
+    coordinator._client = mock.client
+    replacement = CasperBaseController(coordinator, product="caspermax")
+    coordinator._controller = replacement
+    await replacement.start_notify()
+    mock.client.write_gatt_char.assert_not_awaited()
+    await replacement.stop_notify()
+
+
 async def test_remote_remains_connection_only_through_coordinator(hass):
     _, coordinator, _ = runtime(hass)
     controller = CasperRemoteController(coordinator)
