@@ -240,6 +240,7 @@ from .const import (
     RICHMAT_MH_BED_TYPES,
     SERTA_MP_REMOTE_BACK_MAX_ANGLE,
     SERTA_MP_REMOTE_LEGS_MAX_ANGLE,
+    SOFTIDE_EEBB_BED_TYPES,
     STARCODE_APP_CONNECTION_TIMEOUT_SECONDS,
     VARIANT_AUTO,
     resolve_explicit_bed_type,
@@ -531,6 +532,13 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     "ergosportive": _NO_ANGLES_SCOPED,
     "softide": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, connection_timeout=10, cancellation_only_stop=True),
+    **dict.fromkeys(
+        SOFTIDE_EEBB_BED_TYPES,
+        replace(
+            _NO_ANGLES, allow_position_estimates=False, cancellation_only_stop=True,
+            scoped_hold_release=True, owns_device_info_reads=True, single_address_native_both=False,
+        ),
+    ),
     BED_TYPE_SOFTIDE_335: replace(
         _NO_ANGLES, allow_position_estimates=False, cancellation_only_stop=True,
         scoped_hold_release=True, owns_device_info_reads=True, single_address_native_both=False,
@@ -1054,6 +1062,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
      "wsilver_products", "yamada", "ormatek", "konfurt", "softide", "powersbedding", "intellibed",
+     *SOFTIDE_EEBB_BED_TYPES,
     }
 )
 

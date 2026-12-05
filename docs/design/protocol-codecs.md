@@ -745,6 +745,13 @@ command lane, hold leases and native entity shapes. No sibling capability or
 schedule selects Softide. See [Softide](../beds/sleep-assistant.md#softide).
 
 
+Luxury 2.0 Remote, Softide BLE H and Softide BLE M share the timestamps and
+sum/OR/XOR trailer in `codec/softide_eebb.py`. Their frozen 28-byte controls
+cannot be reproduced by Sleep Assistant's 14-byte AA carrier. Independent
+profiles declare the fixed or selectable side byte and the available movement
+keys. The shared controller owns the captured FFF6 link and FFF2 subscription.
+See [Softide BLE remotes](../beds/softide-eebb.md).
+
 ## RÖWA
 
 RÖWA Fernbedienung 1.1.0 reproduces all 17 frozen write vectors through
