@@ -12,16 +12,24 @@ import pytest
 import voluptuous as vol
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow
+from custom_components.adjustable_bed.alarm import WEEKDAYS, AlarmRequest
+from custom_components.adjustable_bed.beds.builder import BuildContext
 from custom_components.adjustable_bed.beds.mattresspoint.controller import (
     ALARM_ENABLED,
     ALARM_TIME,
     MASSAGE_ACTIVE,
+    MASSAGE_FOOT,
+    MASSAGE_HEAD,
+    MASSAGE_MODE,
+    MASSAGE_TIMER,
     MattressPointController,
+    build_controller,
 )
+from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.codec import okin_nframe as codec
 from custom_components.adjustable_bed.command_scheduler import (
     CommandIntent,
@@ -36,6 +44,7 @@ from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_co
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.profiles import mattresspoint as app
 from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
+from tests.alarm_helpers import call_set_alarm
 from tests.form_helpers import NEW_BED_ROUTES, form_fields, marker_default, start_new_bed
 from tests.hold_lease_wire import Write, leased_hold, virtual_clock
 from tests.test_config_flow import _patch_gate
@@ -111,7 +120,9 @@ def test_all_frozen_vectors_use_existing_codec(v):
         assert now.isoweekday() == p["weekday"]
         got = app.clock(now)
     elif kind == "alarm":
-        got = app.alarm(**p)
+        position, wake = p["position"], p["wake"]
+        mode = 8 if position else (5, 1, 2, 3)[min(wake, 3)]
+        got = app.alarm(mode=mode, **{k: value for k, value in p.items() if k not in ("position", "wake")})
     else:
         report = codec.SingleRecordParser().feed(expected)
         assert isinstance(report, codec.MassageReport)
@@ -164,16 +175,19 @@ async def test_native_setup_always_requires_explicit_box(hass, route):
 async def test_factory_admits_only_selected_box_controls(box, axes):
     ctrl = await _create_controller_for_bed_type("mattresspoint", box)
     assert tuple(s.key for s in ctrl.motor_control_specs) == axes
-    assert not ctrl.supports_memory_programming and not ctrl.supports_preset_flat
-    assert ctrl.alarm_capability is None
+    assert not ctrl.supports_memory_programming and ctrl.supports_preset_flat
+    assert ctrl.supports_preset_zero_g
+    assert ctrl.supports_preset_tv is (box == "BOX2422")
+    assert ctrl.alarm_capability.wake_actions == ("massage", "memory_1", "zero_g", "lounge", "tv")
     assert ctrl.requires_linked_live_readiness
     assert ctrl.execution.declared == {"hold", "hold_controls"}
     assert ctrl.execution.hold_for("back_up") == "stream"
-    assert ctrl.execution.hold_for("flat") is None
+    assert ctrl.execution.hold_for("flat") == "stream"
     assert not ctrl.execution.concurrent
     assert not ctrl.supports_single_address_pairing
-    with pytest.raises(HomeAssistantError):
-        ctrl.validate_hold_control("flat", 300)
+    if box == "BOX2442":
+        with pytest.raises(HomeAssistantError):
+            ctrl.validate_hold_control("tv", 300)
 
 
 async def connected(box="BOX2442"):
@@ -188,6 +202,170 @@ async def connected(box="BOX2442"):
     await ctrl.async_discover_capabilities()
     await ctrl.start_notify()
     return ctrl, coordinator, client
+
+
+@pytest.mark.parametrize(("payload", "stored", "box"), (
+    (b"\0\0\0\0\x02", "BOX2442", "BOX2422"),
+    (b"\0\0\0\0\x04", "BOX2422", "BOX2442"),
+    (b"\x02", "BOX2422", "BOX2442"),
+    (b"\0\0\0\x02", "BOX2422", "BOX2422"),
+    (None, "BOX2422", "BOX2422"),
+))
+async def test_live_box_uses_first_manufacturer_value(payload, stored, box):
+    coord = _FactoryCoordinator()
+    manufacturer_data = {17: payload, 42: b"\0\0\0\0\x02"} if payload is not None else {}
+    ctx = BuildContext(
+        coordinator=coord, bed_type="mattresspoint", variant=stored,
+        client=_client(), manufacturer_data=manufacturer_data,
+    )
+    assert (await build_controller(ctx)).variant == box
+
+
+async def test_setup_seeds_the_box_from_fresh_advertisements(hass, monkeypatch):
+    from homeassistant.components import bluetooth
+
+    from custom_components.adjustable_bed.setup_questions import _mattresspoint_seed
+
+    def info(data, *, age=0):
+        result = _make_service_info("SmartBed", DATA[CONF_ADDRESS], manufacturer_data={7: data})
+        result.time = advertisement_time_marker() - age
+        result.connectable = True
+        return result
+
+    stale = info(b"\0\0\0\0\x02", age=120)
+    fresh = info(b"\0\0\0\0\x04")
+    monkeypatch.setattr(bluetooth, "async_last_service_info", lambda *_a, **_kw: fresh)
+    assert _mattresspoint_seed(hass, DATA, stale)[CONF_PROTOCOL_VARIANT] == "BOX2442"
+    malformed = info(b"\0\0\0\x04")
+    assert _mattresspoint_seed(hass, DATA, malformed)[CONF_PROTOCOL_VARIANT] == "BOX2422"
+
+
+@pytest.mark.parametrize(("box", "control", "frame", "initial"), (
+    ("BOX2422", "tv", "05020000400000", 1),
+    ("BOX2422", "lounge", "05020000200000", 1),
+    ("BOX2422", "anti_snore", "05020000800000", 1),
+    ("BOX2422", "flat", "05020800000000", 2),
+    ("BOX2442", "zero_g", "05020000100000", 2),
+))
+async def test_presets_tap_and_hold_repeat_the_same_literal(box, control, frame, initial):
+    ctrl, _, client = await connected(box)
+    preset, stop = bytes.fromhex(frame), bytes.fromhex("05020000000000")
+    with virtual_clock():
+        await getattr(ctrl, f"preset_{control}")()
+        assert _writes(client) == [preset] * initial + [stop]
+        client.write_gatt_char.reset_mock()
+        await ctrl.hold_control(control, 650)
+    assert _writes(client) == [preset] * (initial + 2) + [stop]
+
+
+@pytest.mark.parametrize("box", ("BOX2422", "BOX2442"))
+async def test_save_and_reset_use_explicit_confirmed_six_second_holds(box):
+    ctrl, _, client = await connected(box)
+    specs = {spec.key: spec for spec in ctrl.controller_button_specs}
+    assert ("mattresspoint_save_tv" in specs) is (box == "BOX2422")
+    for key, pattern, presses in (
+        ("mattresspoint_save_zero_g", "05020000100000", 21),
+        ("mattresspoint_reset_positions", "05020800100000", 20),
+    ):
+        spec = specs[key]
+        assert spec.enforce_confirmation and spec.requires_confirmation and spec.hold is None
+        with virtual_clock():
+            await spec.press_fn(ctrl)
+        assert _writes(client) == [bytes.fromhex(pattern)] * presses + [bytes.fromhex("05020000000000")]
+        client.write_gatt_char.reset_mock()
+
+
+@pytest.mark.parametrize(("action", "hour", "minute", "days", "frame"), (
+    ("memory_1", 8, 31, (), "07054005081f000100"),
+    ("memory_1", 8, 30, (), "07058005081e000100"),
+    ("massage", 6, 45, (0, 3), "07059208062d000100"),
+    ("zero_g", 6, 45, (6,), "07058101062d000100"),
+    ("lounge", 6, 45, (6,), "07058102062d000100"),
+    ("tv", 6, 45, (6,), "07058103062d000100"),
+))
+async def test_alarm_frames_keep_retries_separate_from_refresh(hass, monkeypatch, action, hour, minute, days, frame):
+    from homeassistant.util import dt as dt_util
+
+    ctrl, _, client = await connected()
+    now = datetime.fromisoformat("2026-12-05T08:30:00+01:00")
+    monkeypatch.setattr(dt_util, "now", lambda: now)
+    with virtual_clock():
+        await call_set_alarm(hass, ctrl, {
+            "enabled": True, "time": f"{hour:02d}:{minute:02d}", "wake_action": action,
+            "weekdays": [WEEKDAYS[day] for day in days], "confirm_custom_position": True,
+        }, bed_type="mattresspoint")
+    assert _writes(client) == [bytes.fromhex(frame)] * 3 + [b"\x00\xc0"] * 2
+
+
+async def test_alarm_mode_and_repeat_state_follow_report_and_disabled_defaults(monkeypatch):
+    from homeassistant.util import dt as dt_util
+
+    now = datetime.fromisoformat("2026-12-05T08:30:00+01:00")
+    monkeypatch.setattr(dt_util, "now", lambda: now)
+    ctrl, coord, client = await connected()
+    char, receive = client.start_notify.await_args.args
+    receive(char, bytearray.fromhex("a50c0e00040207000001"))
+    receive(char, bytearray.fromhex("a50c0e009208062d0001"))
+    assert ctrl.protocol_diagnostics["alarm_report"] == {
+        "enabled": True, "time": "06:45", "wake_action": "massage", "position": "lounge",
+        "repeat_mask": 0x92, "weekdays": ["monday", "thursday"],
+    }
+    receive(char, bytearray.fromhex("ed800300040207000001"))
+    request = AlarmRequest(
+        enabled=True, hour=6, minute=45, weekdays=(0, 3), wake_action="massage",
+        reference_time=now,
+    )
+    with virtual_clock():
+        await ctrl.configure_alarm(request)
+    assert _writes(client)[0] == bytes.fromhex("07051208062d000100")
+    receive(char, bytearray.fromhex("a50c0e00040207000000"))
+    assert coord.controller_state[ALARM_TIME] is None
+    assert ctrl.protocol_diagnostics["alarm_report"] == {
+        "enabled": False, "time": "08:30",
+        "wake_action": "massage", "position": "memory_1", "repeat_mask": 0xFF,
+        "weekdays": ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+    }
+
+
+async def test_massage_requires_power_and_decodes_reported_steps():
+    ctrl, coord, client = await connected()
+    char, receive = client.start_notify.await_args.args
+    with pytest.raises(ServiceValidationError):
+        await ctrl.massage("head_up")
+    assert not _writes(client)
+    receive(char, bytearray.fromhex("a50b0e000259040106"))
+    keys = (MASSAGE_ACTIVE, MASSAGE_TIMER, MASSAGE_MODE, MASSAGE_HEAD, MASSAGE_FOOT)
+    assert tuple(coord.controller_state[key] for key in keys) == (True, 20, 4, 1, 3)
+    with virtual_clock():
+        loop = asyncio.get_running_loop()
+        now = loop.time()
+        times = []
+        client.write_gatt_char.side_effect = lambda *_a, **_kw: times.append(loop.time() - now)
+        await ctrl.massage("head_up")
+        await ctrl.massage("timer")
+    assert times == pytest.approx([0, 0.2, 0.2, 0.2])
+    assert _writes(client) == [bytes.fromhex(frame) for frame in ("05020000080000", "00b0", "05020000020000", "00b0")]
+    receive(char, bytearray.fromhex("a50b0e000259040000"))
+    assert tuple(coord.controller_state[key] for key in keys) == (False, 0, 0, 0, 0)
+
+
+@pytest.mark.parametrize(("control", "frame"), (
+    ("massage_on", "05020000010000"),
+    ("massage_off", "05020200000000"),
+    ("massage_timer", "05020000020000"),
+))
+async def test_held_massage_repeats_then_refreshes_without_motor_stop(control, frame):
+    ctrl, _, client = await connected()
+    char, receive = client.start_notify.await_args.args
+    receive(char, bytearray.fromhex("a50b0e000259040106"))
+    with virtual_clock():
+        loop = asyncio.get_running_loop()
+        now = loop.time()
+        times = []
+        client.write_gatt_char.side_effect = lambda *_a, **_kw: times.append(loop.time() - now)
+        await ctrl.hold_control(control, 650)
+    assert times == pytest.approx([0, 0.3, 0.6, 0.65])
+    assert _writes(client) == [bytes.fromhex(frame)] * 3 + [b"\x00\xb0"]
 
 
 @pytest.mark.parametrize(
@@ -207,8 +385,7 @@ async def test_alarm_time_from_report_and_reset_on_disconnect(header, fields, en
     char, receive = client.start_notify.await_args.args
     receive(char, bytearray.fromhex(header + fields))
     assert coord.controller_state[ALARM_ENABLED] is enabled
-    (spec,) = ctrl.controller_state_sensor_specs
-    assert spec.state_key == ALARM_TIME
+    assert any(spec.state_key == ALARM_TIME for spec in ctrl.controller_state_sensor_specs)
     assert coord.controller_state[ALARM_TIME] == time
     ctrl.on_disconnect()
     assert coord.controller_state[ALARM_TIME] is None

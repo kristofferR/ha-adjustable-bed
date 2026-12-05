@@ -697,6 +697,15 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
             alarm = AlarmRequest(enabled=enabled, hour=7, minute=30, weekdays=(0, 1, 2, 3, 4),
                                  wake_action=wake, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", alarm), True))
+    if controller._coordinator.bed_type == "mattresspoint":
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for action, weekdays in (("memory_1", ()), ("massage", (0, 3))):
+            alarm = AlarmRequest(
+                enabled=True, hour=6, minute=45, wake_action=action, weekdays=weekdays,
+                confirm_custom_position=True, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{action}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "movita":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
@@ -2478,7 +2487,8 @@ def default_scenario(bed_type: str) -> Scenario:
         })
     if bed_type == "mattresspoint":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="BOX2422",
-                        layout_id="mattresspoint")
+                        layout_id="mattresspoint",
+                        replies={"*": "a50b0e000259040106", "write:00b0": "a50b0e000259040106"})
     if bed_type == const.BED_TYPE_SLEEPTIME:
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="205",
@@ -4860,7 +4870,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         from bleak.backends.device import BLEDevice
 
         client._connected_device = BLEDevice(client.address, "KSSLBED00DEMO", {})
-    if scenario.bed_type in {"bedtech_bed_control", "richmat_easy_rest", "ergoguest", "konfurt", "movita", "roewa"} or (
+    if scenario.bed_type in {"bedtech_bed_control", "richmat_easy_rest", "ergoguest", "konfurt", "movita", "roewa", "mattresspoint"} or (
         scenario.bed_type == "solace" and scenario.protocol_variant in ("flexirest", "sleep_sophie")
     ) or (
         scenario.bed_type == "stareep" and CONF_STAREEP_APP_PROFILE in scenario.entry_data

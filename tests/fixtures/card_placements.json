@@ -2350,6 +2350,10 @@
  "button:mattresspoint_release": {
   "card_section": "hidden"
  },
+ "button:mattresspoint_reset_positions": {
+  "card_section": "presets",
+  "card_role": "save"
+ },
  "button:maxprime_massage_timer_toggle": {
   "card_section": "massage"
  },
@@ -7316,6 +7320,18 @@
  },
  "sensor:mattresspoint_alarm_time": {
   "card_section": "utility"
+ },
+ "sensor:mattresspoint_massage_foot_level": {
+  "card_section": "hidden"
+ },
+ "sensor:mattresspoint_massage_head_level": {
+  "card_section": "hidden"
+ },
+ "sensor:mattresspoint_massage_mode": {
+  "card_section": "hidden"
+ },
+ "sensor:mattresspoint_massage_timer": {
+  "card_section": "hidden"
  },
  "sensor:meise_motion_alarm_time": {
   "card_section": "hidden"

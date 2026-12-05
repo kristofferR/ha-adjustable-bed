@@ -5824,6 +5824,9 @@
       "mattresspoint_release": {
         "name": "Release held control"
       },
+      "mattresspoint_reset_positions": {
+        "name": "Reset saved positions"
+      },
       "dreamotion_smart_back": {
         "name": "Cycle back massage"
       },
@@ -8467,6 +8470,18 @@
       },
       "mattresspoint_alarm_time": {
         "name": "Bed alarm time"
+      },
+      "mattresspoint_massage_timer": {
+        "name": "Massage timer setting"
+      },
+      "mattresspoint_massage_mode": {
+        "name": "Massage mode"
+      },
+      "mattresspoint_massage_head_level": {
+        "name": "Head massage level"
+      },
+      "mattresspoint_massage_foot_level": {
+        "name": "Foot massage level"
       },
       "amada_alarm_repeat": {
         "name": "Bed alarm repeat days"
@@ -18801,6 +18816,9 @@
     },
     "mattresspoint_hold": {
       "message": "Choose a hold duration between 1 and 60000 milliseconds."
+    },
+    "mattresspoint_massage_inactive": {
+      "message": "Start massage before changing its timer, level, or mode."
     },
     "sven_massage_concurrent": {
       "message": "Sven & Son massage needs concurrent Bluetooth connections for a paired bed. Use concurrent connections or control movement only."

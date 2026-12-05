@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Final
 
+from homeassistant.const import UnitOfTime
 from homeassistant.util import dt as dt_util
 
-from ...card import CARD_HIDDEN, CARD_MASSAGE, CARD_UTILITY
+from ...alarm import ALARM_WRITE_ADMISSION, WEEKDAYS, AlarmCapability, AlarmRequest
+from ...card import CARD_HIDDEN, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
 from ...codec import okin_nframe as codec
 from ...command_scheduler import note_frame_skipped
 from ...controller_state import StateKey
@@ -16,9 +20,11 @@ from ...profiles import mattresspoint as app
 from ...profiles.okin_nframe import OkinNFrameProfile
 from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
-from ..catalog_buttons import massage_button
+from ..cancellation import settled
+from ..catalog_buttons import massage_button, save_button, save_name
 from ..entity_specs import (
     ControllerButtonSpec,
+    ControllerHoldSpec,
     ControllerMotorHoldSpec,
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
@@ -33,8 +39,17 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 MASSAGE_ACTIVE: Final = StateKey[bool | None]("mattresspoint_massage_active")
+MASSAGE_TIMER: Final = StateKey[int | None]("mattresspoint_massage_timer")
+MASSAGE_MODE: Final = StateKey[int | None]("mattresspoint_massage_mode")
+MASSAGE_HEAD: Final = StateKey[int | None]("mattresspoint_massage_head_level")
+MASSAGE_FOOT: Final = StateKey[int | None]("mattresspoint_massage_foot_level")
 ALARM_ENABLED: Final = StateKey[bool | None]("mattresspoint_alarm_enabled")
 ALARM_TIME: Final = StateKey[str | None]("mattresspoint_alarm_time")
+ALARM_CAPABILITY: Final = AlarmCapability(
+    wake_actions=tuple(app.ALARM_ACTIONS),
+    weekdays=True,
+    confirm_actions=frozenset(app.ALARM_ACTIONS) - {"massage"},
+)
 _RELEASE: Final = "mattresspoint_release"
 
 
@@ -58,13 +73,30 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         self.profile = app.PROFILES[variant]
         self._massage_version = self._alarm_version = 0
         self._raw_report: codec.MassageReport | codec.ShortAlarmReport | None = None
+        self._alarm_report: dict[str, object] | None = None
+        self._alarm_position = "memory_1"
+        self._alarm_mask = 0xFF
+        self._alarm_local_time = dt_util.now()
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        return True
+
+    @property
+    def has_dynamic_controller_entities(self) -> bool:
+        return True
 
     def on_disconnect(self) -> None:
         self._massage_version += 1
         self._alarm_version += 1
         self._raw_report = None
+        self._alarm_report = None
+        self._alarm_position = "memory_1"
+        self._alarm_mask = 0xFF
+        self._alarm_local_time = dt_util.now()
         self.forward_controller_state_updates(
-            MASSAGE_ACTIVE(None), ALARM_ENABLED(None), ALARM_TIME(None)
+            MASSAGE_ACTIVE(None), MASSAGE_TIMER(None), MASSAGE_MODE(None),
+            MASSAGE_HEAD(None), MASSAGE_FOOT(None), ALARM_ENABLED(None), ALARM_TIME(None),
         )
         super().on_disconnect()
 
@@ -91,18 +123,39 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         self._raw_report = report
         if isinstance(report, codec.MassageReport):
             self._massage_version += 1
-            self.forward_controller_state_updates(MASSAGE_ACTIVE(bool(report.head or report.foot)))
-        else:
-            self._alarm_version += 1
-            alarm_time = (
-                f"{report.hour:02d}:{report.minute:02d}"
-                if report.enabled and report.hour < 24 and report.minute < 60
-                else None
-            )
+            active = bool(report.head or report.foot)
+            mode = report.mode if report.mode in (1, 2, 3, 4) else None
             self.forward_controller_state_updates(
-                ALARM_ENABLED(bool(report.enabled)),
-                ALARM_TIME(alarm_time),
+                MASSAGE_ACTIVE(active),
+                MASSAGE_TIMER(10 * app.massage_timer_bucket(report.seconds) if active else 0),
+                MASSAGE_MODE(mode if active else 0),
+                MASSAGE_HEAD(min(report.head, 3)),
+                MASSAGE_FOOT(min(report.foot, 3)),
             )
+        else:
+            self._receive_alarm(report)
+
+    def _receive_alarm(self, report: codec.ShortAlarmReport) -> None:
+        self._alarm_version += 1
+        enabled = bool(report.enabled)
+        if enabled:
+            self._alarm_mask = report.week
+            action = next((key for key, code in app.ALARM_ACTIONS.items() if code == report.mode), "tv")
+            if action != "massage":
+                self._alarm_position = action
+            hour, minute = report.hour, report.minute
+        else:
+            self._alarm_mask = 0xFF
+            self._alarm_position = "memory_1"
+            action = "massage"
+            hour, minute = self._alarm_local_time.hour, self._alarm_local_time.minute
+        time = f"{hour:02d}:{minute:02d}" if hour < 24 and minute < 60 else None
+        self._alarm_report = {
+            "enabled": enabled, "time": time, "wake_action": action,
+            "position": self._alarm_position, "repeat_mask": self._alarm_mask,
+            "weekdays": [day for i, day in enumerate(WEEKDAYS) if self._alarm_mask & app.weekday_bit(i)],
+        }
+        self.forward_controller_state_updates(ALARM_ENABLED(enabled), ALARM_TIME(time if enabled else None))
 
     async def _sequence(
         self,
@@ -112,6 +165,8 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         cancel: asyncio.Event,
         *,
         track: bool = True,
+        before_first_send: Callable[[], None] | None = None,
+        after_write: Callable[[], None] | None = None,
     ) -> None:
         start = asyncio.get_running_loop().time()
         remaining = len(offsets)
@@ -119,16 +174,22 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         def written() -> None:
             nonlocal remaining
             remaining -= 1
+            if after_write is not None:
+                after_write()
 
         try:
             for offset in offsets:
                 if await _wait(cancel, start + offset / 1000 - asyncio.get_running_loop().time()):
-                    note_frame_skipped()
+                    if track:
+                        note_frame_skipped()
                     return
                 # Finish a submitted write before cancellation may settle sent state.
-                await self._write(link, frame, cancel, track=track, on_write=written)
+                await self._write(
+                    link, frame, cancel, track=track, on_write=written,
+                    before_send=before_first_send if remaining == len(offsets) else None,
+                )
         except BaseException:
-            if remaining:
+            if track and remaining:
                 note_frame_skipped()
             raise
 
@@ -141,7 +202,11 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(f"{axis}_{d}" for axis in self.profile.axes for d in ("up", "down"))
+        return (
+            *(f"{axis}_{d}" for axis in self.profile.axes for d in ("up", "down")),
+            *app.PRESETS_BY_BOX[self.variant],
+            *app.MASSAGE_HOLDS,
+        )
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:
@@ -151,9 +216,16 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        await self._held(
-            codec.frame40(self.profile.keys[control]), self.leased_hold_ms(duration_ms)
-        )
+        duration = self.leased_hold_ms(duration_ms)
+        if control in app.MASSAGE_HOLDS:
+            await self.massage(app.MASSAGE_HOLDS[control], duration)
+        elif control in app.PRESETS:
+            if control != "flat":
+                # A recall hold must release before the gesture becomes Save.
+                duration = min(duration, app.SAVE_MS - app.REFRESH_MS)
+            await self._preset(control, duration)
+        else:
+            await self._held(codec.frame40(self.profile.keys[control]), duration)
 
     def motor_pulse_settings(self) -> tuple[int, int]:
         return self._coordinator.motor_pulse_count, app.REFRESH_MS
@@ -203,7 +275,34 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
     move_head_stop = move_back_stop = move_feet_stop = move_legs_stop = OkinUartController.stop_all
 
     async def preset_flat(self) -> None:
-        raise self.not_supported("flat")
+        await self._preset("flat")
+
+    async def preset_zero_g(self) -> None:
+        await self._preset("zero_g")
+
+    async def preset_tv(self) -> None:
+        await self._preset("tv")
+
+    async def preset_lounge(self) -> None:
+        await self._preset("lounge")
+
+    async def preset_anti_snore(self) -> None:
+        await self._preset("anti_snore")
+
+    async def _preset(self, preset: str, duration_ms: int | None = None) -> None:
+        if preset not in app.PRESETS_BY_BOX[self.variant]:
+            raise self.not_supported(preset)
+        initial_writes = 2 if preset in ("flat", "zero_g") else 1
+        await self._held(
+            codec.frame40(app.PRESETS[preset]), duration_ms or app.REFRESH_MS,
+            initial_writes=initial_writes, max_writes=initial_writes if duration_ms is None else None,
+        )
+
+    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
+        control = key.removeprefix("preset_")
+        if control in app.PRESETS_BY_BOX[self.variant]:
+            return ControllerHoldSpec(control, release_button_key=_RELEASE)
+        return None
 
     async def preset_memory(self, memory_num: int) -> None:
         self.validate_memory_recall(memory_num)
@@ -215,17 +314,32 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
     def exposes_assumed_toggle_light(self) -> bool:
         return False
 
-    # Preset hold/save/reset/model gating remains S02. No memory entities are invented.
     @property
     def supports_preset_flat(self) -> bool:
-        return False
+        return True
+
+    @property
+    def supports_preset_zero_g(self) -> bool:
+        return True
+
+    @property
+    def supports_preset_tv(self) -> bool:
+        return "tv" in app.PRESETS_BY_BOX[self.variant]
+
+    @property
+    def supports_preset_lounge(self) -> bool:
+        return "lounge" in app.PRESETS_BY_BOX[self.variant]
+
+    @property
+    def supports_preset_anti_snore(self) -> bool:
+        return "anti_snore" in app.PRESETS_BY_BOX[self.variant]
 
     @property
     def supports_lights(self) -> bool:
         return True
 
     async def lights_toggle(self) -> None:
-        await self.write_command(app.LIGHT)
+        await self._held(app.LIGHT, app.REFRESH_MS, single=True, release_delay_ms=app.LIGHT_RELEASE_DELAY_MS)
 
     @property
     def supports_massage(self) -> bool:
@@ -258,34 +372,89 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
             ),
         )
 
-    async def massage(self, action: str) -> None:
+    async def massage(self, action: str, duration_ms: int | None = None) -> None:
         link = self._live()
         version = self._massage_version
+        power = action in ("on", "off")
+        if not power and self._coordinator.controller_state.get(MASSAGE_ACTIVE) is not True:
+            raise invalid("mattresspoint_massage_inactive")
 
-        def current() -> bool:
-            return self._current(link) and self._massage_version == version
+        cancel = self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        written = False
 
-        if action in ("on", "off"):
-            with self.sent_state(MASSAGE_ACTIVE(action == "on"), is_current=current):
+        def mark_written() -> None:
+            nonlocal written
+            written = True
+
+        updates = (MASSAGE_ACTIVE(action == "on"),) if power else ()
+        try:
+            with self.sent_state(
+                *updates, is_current=lambda: self._current(link) and self._massage_version == version
+            ):
                 await self._sequence(
-                    link, codec.frame40(app.MASSAGE[action]), (0,), self._coordinator.cancel_command
+                    link, codec.frame40(app.MASSAGE[action]),
+                    tuple(range(0, duration_ms or 1, app.REFRESH_MS)), cancel, after_write=mark_written,
                 )
-        else:
-            await self.write_command(codec.frame40(app.MASSAGE[action]))
+                if duration_ms is not None:
+                    await _wait(cancel, start + duration_ms / 1000 - loop.time())
+        finally:
+            if written and (power or action == "timer") and self._current(link):
+                await settled(self._write(link, app.MASSAGE_QUERY, asyncio.Event(), track=False))
+        if not (power or action == "timer") and not await _wait(cancel, app.MASSAGE_REFRESH_MS / 1000):
+            await self._write(link, app.MASSAGE_QUERY, cancel, track=False)
 
     async def massage_off(self) -> None:
         await self.massage("off")
 
     async def disable_alarm(self) -> None:
+        await self._set_alarm(app.ALARM_DISABLE, None)
+
+    @property
+    def alarm_capability(self) -> AlarmCapability:
+        return ALARM_CAPABILITY
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        if not alarm.enabled:
+            return
+        if not alarm.time_provided or not (0 <= alarm.hour < 24 and 0 <= alarm.minute < 60):
+            raise invalid("alarm_time_required")
+        if alarm.wake_action not in app.ALARM_ACTIONS:
+            raise invalid("alarm_wake_action_required", device_name=self._coordinator.name)
+        if alarm.wake_action in ALARM_CAPABILITY.confirm_actions and not alarm.confirm_custom_position:
+            raise invalid("alarm_confirmation_required", device_name=self._coordinator.name)
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        self.validate_alarm(alarm)
+        if not alarm.enabled:
+            await self.disable_alarm()
+            return
+        repeat = 0x80
+        if alarm.weekdays:
+            repeat = self._alarm_mask & 0x80
+            for day in alarm.weekdays:
+                repeat |= app.weekday_bit(day)
+        now = alarm.reference_time
+        frame = app.alarm(
+            repeat=repeat, mode=app.ALARM_ACTIONS[alarm.wake_action], hour=alarm.hour,
+            minute=alarm.minute, now_hour=now.hour, now_minute=now.minute, weekday=now.isoweekday(),
+        )
+        await self._set_alarm(frame, f"{alarm.hour:02d}:{alarm.minute:02d}")
+
+    async def _set_alarm(self, frame: bytes, time: str | None) -> None:
         link, version = self._live(), self._alarm_version
+        cancel = self._coordinator.cancel_command
         with self.sent_state(
-            ALARM_ENABLED(False),
-            ALARM_TIME(None),
+            ALARM_ENABLED(time is not None),
+            ALARM_TIME(time),
             is_current=lambda: self._current(link) and self._alarm_version == version,
         ):
             await self._sequence(
-                link, app.ALARM_DISABLE, app.ALARM_OFFSETS, self._coordinator.cancel_command
+                link, frame, app.ALARM_OFFSETS, cancel, before_first_send=ALARM_WRITE_ADMISSION.get()
             )
+        # The phone's refresh can overwrite the delayed settings. Run it after them.
+        await self._sequence(link, app.ALARM_QUERY, app.ALARM_REFRESH_OFFSETS, cancel, track=False)
 
     async def query_alarm(self) -> None:
         await self._sequence(
@@ -308,11 +477,28 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         return (
             *(
+                save_button(
+                    f"mattresspoint_save_{preset}", save_name(preset),
+                    lambda c, p=preset: require_controller(c, MattressPointController)._preset(p, app.SAVE_MS),
+                    scheduler_resource="*", enforce_confirmation=True,
+                )
+                for preset in app.PRESETS_BY_BOX[self.variant]
+                if preset != "flat"
+            ),
+            ControllerButtonSpec(
+                "mattresspoint_reset_positions", "Reset saved positions",
+                lambda c: require_controller(c, MattressPointController)._held(app.RESET, app.SAVE_MS),
+                translation_key="mattresspoint_reset_positions", scheduler_resource="*",
+                requires_confirmation=True, enforce_confirmation=True,
+                entity_registry_enabled_default=False, card=CARD_PRESET_SAVE,
+            ),
+            *(
                 massage_button(
                     f"mattresspoint_{action}",
                     label,
                     lambda c, a=action: require_controller(c, MattressPointController).massage(a),
                     scheduler_resource="*",
+                    hold=ControllerHoldSpec("massage_timer", release_button_key=_RELEASE) if action == "timer" else None,
                 )
                 for action, label in (
                     ("timer", "Cycle massage timer"),
@@ -357,6 +543,11 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
             ),
         )
 
+    def controller_button_available(self, key: str) -> bool:
+        if key.startswith("mattresspoint_save_"):
+            return key.removeprefix("mattresspoint_save_") in app.PRESETS_BY_BOX[self.variant]
+        return super().controller_button_available(key)
+
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
         return (
@@ -383,12 +574,14 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
                 entity_registry_enabled_default=True,
                 card=CARD_UTILITY,
             ),
+            ControllerStateSensorSpec(MASSAGE_TIMER, MASSAGE_TIMER, MASSAGE_TIMER, "mdi:timer-outline", UnitOfTime.MINUTES),
+            ControllerStateSensorSpec(MASSAGE_MODE, MASSAGE_MODE, MASSAGE_MODE, "mdi:sine-wave"),
+            ControllerStateSensorSpec(MASSAGE_HEAD, MASSAGE_HEAD, MASSAGE_HEAD, "mdi:vibrate"),
+            ControllerStateSensorSpec(MASSAGE_FOOT, MASSAGE_FOOT, MASSAGE_FOOT, "mdi:vibrate"),
         )
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
-        from dataclasses import asdict
-
         report = self._raw_report
         last_report = asdict(report) if report is not None else None
         if isinstance(report, codec.MassageReport) and last_report is not None:
@@ -397,13 +590,15 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         return {
             "app": "com.okin.MattressPoint 1.0.3 (5)",
             "box": self.variant,
-            "source_status": "PARTIAL",
             "hardware": "UNVERIFIED",
             "last_report": last_report,
+            "alarm_report": self._alarm_report,
         }
 
 
 async def build_controller(ctx: BuildContext) -> MattressPointController:
-    if ctx.variant is None or ctx.variant not in app.PROFILES:
+    box = app.advertised_box(ctx.manufacturer_data or {}) if ctx.client is not None else None
+    variant = box or ctx.variant
+    if variant is None or variant not in app.PROFILES:
         raise invalid("mattresspoint_variant")
-    return MattressPointController(ctx.coordinator, ctx.variant)
+    return MattressPointController(ctx.coordinator, variant)
