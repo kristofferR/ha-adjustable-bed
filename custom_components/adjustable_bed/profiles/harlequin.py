@@ -19,13 +19,11 @@ MANUFACTURER_ID: Final = 0x59
 REFRESH_MS: Final = 300
 PRESET_HOLD_LIMIT_MS: Final = 5500
 ALARM_REFRESH_SECONDS: Final = 0.3
+MASSAGE_REFRESH_SECONDS: Final = 0.3
 ANTI_SNORE_REFRESH_SECONDS: Final = 0.3
 SENSITIVITY_REFRESH_SECONDS: Final = 0.2
 OKIN_STATUS_QUERIES: Final = (okin_nframe.request(0xB0), okin_nframe.request(0xC0))
-XIAOBAO_STATUS_QUERIES: Final = (
-    b"\x2a\x00\x00\x02\x81\x01\x03",
-    b"\x2a\x00\x00\x03\x81\x01\x01",
-)
+XIAOBAO_STATUS_QUERIES: Final = (xiaobao.MASSAGE_QUERY, xiaobao.BOX_ALARM_QUERY)
 
 DIRECTIONS: Final = {"head_up": 1, "head_down": 2, "foot_up": 4, "foot_down": 8}
 PRESETS: Final = {
@@ -43,6 +41,7 @@ OKIN_MASSAGE: Final = {
 XIAOBAO_MASSAGE: Final = {
     "on": 0x40, "off": 0x41, "timer": 1, "mode": 1, "head": 0, "foot": 0,
 }
+XIAOBAO_SPLIT_MASSAGE_CYCLES: Final = {"intensity": 1, "timer": 2, "mode": 3}
 SAVE_SELECTORS: Final = {
     "zero_g": 0x21, "reading": 0x22, "tv": 0x23, "anti_snore": 0x24,
     "memory_1": 0x25, "memory_2": 0x26,
@@ -66,6 +65,10 @@ class HarlequinProfile:
     split: bool = False
     double: bool = False
 
+    @property
+    def split_sleep(self) -> bool:
+        return self.sleep and self.split
+
     def position(self, word: int, side: int = 1) -> bytes:
         selector = side if self.split else 0
         return xiaobao.position(word, selector) if self.sleep else okin_nframe.frame40(word, selector)
@@ -81,6 +84,10 @@ class HarlequinProfile:
         return xiaobao.stretch(side if self.split else 0) if self.sleep else self.position(0x80000000, side)
 
     def massage(self, action: str, side: int = 1) -> bytes:
+        if self.split_sleep:
+            if action in ("on", "off"):
+                return xiaobao.massage(XIAOBAO_MASSAGE[action], side)
+            return xiaobao.split_massage_cycle(side, XIAOBAO_SPLIT_MASSAGE_CYCLES[action])
         if self.sleep:
             return xiaobao.massage(XIAOBAO_MASSAGE[action])
         if self.split and action in ("head", "foot"):
@@ -89,10 +96,12 @@ class HarlequinProfile:
 
     def alarm_close(self, side: int = 1) -> bytes:
         if self.sleep:
-            return xiaobao.alarm((0,) * 7)
+            return xiaobao.alarm((0,) * 7, side if self.split else 0)
         return okin_nframe.alarm((0, 0, 0, 0, 0, 0, side if self.split else 0), reserved=0)
 
     def alarm_setup(self, hour: int, minute: int, repeat: int, wake: int, flag: bool, side: int = 1) -> bytes:
+        if self.split_sleep:
+            return xiaobao.alarm((repeat, wake, 1, hour, minute, 0, int(flag)), side)
         if self.sleep:
             return xiaobao.alarm((int(flag), wake, 1, hour, minute, 0, repeat))
         return okin_nframe.alarm(
@@ -116,6 +125,9 @@ class HarlequinProfile:
     @property
     def status_queries(self) -> tuple[bytes, bytes]:
         return XIAOBAO_STATUS_QUERIES if self.sleep else OKIN_STATUS_QUERIES
+
+    def alarm_query(self, side: int) -> bytes:
+        return xiaobao.alarm_query(side) if self.split_sleep else self.status_queries[1]
 
     def clock_frame(self, now: datetime) -> bytes:
         year = (now.year - 2000) & 0xFF

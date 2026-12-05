@@ -10,13 +10,20 @@ import pytest
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.adapter import AdapterSelectionResult
-from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.alarm import WEEKDAYS, AlarmRequest
 from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
-from custom_components.adjustable_bed.beds.harlequin import HarlequinController, build_controller
+from custom_components.adjustable_bed.beds.harlequin import (
+    ALARM_ENABLED,
+    ALARM_TIME,
+    ALARM_WEEKDAYS,
+    HarlequinController,
+    build_controller,
+)
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.codec import xiaobao
@@ -31,6 +38,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import harlequin
 from custom_components.adjustable_bed.services import async_register_services
+from custom_components.adjustable_bed.state_keys import MASSAGE_ACTIVE, MASSAGE_TIMER_MINUTES
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, answer_app
 from tests.test_controller_contract import _FactoryCoordinator
@@ -40,6 +48,7 @@ from tests.test_vmatbasic_public import close
 
 OKIN = harlequin.PROFILES["okin24"]
 XIAOBAO = harlequin.PROFILES["xiaobao"]
+XIAOBAO_SPLIT = harlequin.PROFILES["xiaobao_split"]
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 OKIN_AD = {0x59: bytes.fromhex("0000000002")}
 
@@ -63,6 +72,8 @@ def _client(**kwargs):
         ("okin24", ["00b0", "00c0"], "07041a0b0102062d09"),
         ("xiaobao", ["2a000002810103", "2a000003810101"], "aa00000301081a0c0102062d09fb"),
         ("xiaobao_single", ["2a000002810103", "2a000003810101"], "aa00000301081a0c0102062d09fb"),
+        ("xiaobao_split", ["2a000002810103", "2a010003810101", "2a020003810101"],
+         "aa00000301081a0c0102062d09fb"),
     ],
 )
 async def test_status_and_clock_use_frozen_frames_on_the_subscribed_link(variant, queries, clock):
@@ -490,6 +501,162 @@ def test_one_shot_alarm_uses_the_next_local_weekday():
     assert harlequin.alarm_repeat((0, 6), saturday, 12, 29) == 0x03
     fall_back = datetime(2026, 10, 25, 12, tzinfo=ZoneInfo("Europe/Oslo"))
     assert harlequin.alarm_repeat((), fall_back, 0, 0) == 0x02
+
+
+@pytest.mark.parametrize(("side", "frames"), [
+    (const.SIDE_LEFT, (
+        "aa010002010140", "aa010002010141", "aa0100020503010101", "aa0100020503010201", "aa0100020503010301",
+    )),
+    (const.SIDE_RIGHT, (
+        "aa020002010140", "aa020002010141", "aa0200020503020101", "aa0200020503020201", "aa0200020503020301",
+    )),
+])
+async def test_split_massage_uses_selected_side_for_all_five_controls(side, frames):
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, XIAOBAO_SPLIT)
+    controller._select_side(side)
+    power = next(spec for spec in controller.controller_switch_specs if spec.key == "harlequin_massage")
+    buttons = {spec.key: spec for spec in controller.controller_button_specs}
+    assert "harlequin_massage_head" not in buttons and "harlequin_massage_foot" not in buttons
+    assert controller.supports_massage and power.state_key is MASSAGE_ACTIVE
+    assert not controller.supports_head_massage_intensity_up_control
+    assert not controller.supports_foot_massage_intensity_up_control
+
+    with virtual_clock() as time:
+        writes = []
+
+        async def write(_char, data, *, response):
+            assert response is False
+            writes.append((round(time.now * 1000), data.hex()))
+
+        client.write_gatt_char.side_effect = write
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        await power.set_fn(controller, True)
+        await power.set_fn(controller, False)
+        await buttons["harlequin_massage_intensity"].press_fn(controller)
+        await buttons["harlequin_massage_timer"].press_fn(controller)
+        await controller.massage_mode_step()
+
+    assert writes == [
+        entry for step, frame in enumerate(frames)
+        for entry in ((step * 300, frame), ((step + 1) * 300, "2a000002810103"))
+    ]
+
+
+async def test_split_status_updates_follow_the_selected_side_and_clear_on_disconnect(hass):
+    entry = MockConfigEntry(domain=const.DOMAIN, data={
+        CONF_ADDRESS: ADDRESS, CONF_NAME: "Harlequin", const.CONF_BED_TYPE: const.BED_TYPE_HARLEQUIN,
+        const.CONF_PROTOCOL_VARIANT: "xiaobao_split",
+    })
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    controller = HarlequinController(coordinator, XIAOBAO_SPLIT)
+    state = coordinator.controller_state
+    controller._notification(bytes.fromhex("2a010003810801820101071e01"))
+    controller._notification(bytes.fromhex("2a0200038108017f0901062d00"))
+    controller._notification(bytes.fromhex("2a00000281010300230000325802"))
+    assert state[ALARM_TIME] == "07:30"
+    assert state[ALARM_ENABLED] is True
+    assert state[ALARM_WEEKDAYS] == ("monday",)
+    assert state[MASSAGE_ACTIVE] is False
+    assert state[MASSAGE_TIMER_MINUTES] == 0
+    alarms = controller.protocol_diagnostics["split_alarms"]
+    assert isinstance(alarms, dict) and "flag" not in alarms[const.SIDE_LEFT]
+
+    controller._select_side(const.SIDE_RIGHT)
+    controller._notification(bytes.fromhex("2a000003810801800000000000"))
+    controller._notification(bytes.fromhex("2a000002810103002300003258"))
+    assert state[ALARM_TIME] == "06:45"
+    assert state[ALARM_WEEKDAYS] == ()
+    assert state[MASSAGE_ACTIVE] is True
+    assert state[MASSAGE_TIMER_MINUTES] == 2
+    controller.on_disconnect()
+    assert all(state[key] is None for key in (ALARM_TIME, ALARM_ENABLED, MASSAGE_ACTIVE, MASSAGE_TIMER_MINUTES))
+
+
+@pytest.mark.parametrize(("side", "first_query", "peer_query", "setup", "close_frame", "error"), [
+    (const.SIDE_LEFT, "2a010003810101", "2a020003810101", "aa0100030208017f0101071e0001",
+     "aa01000302080100000000000000", None),
+    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", "aa0200030208017f0101071e0001",
+     "aa02000302080100000000000000", None),
+    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", "aa0200030208017f0101071e0000",
+     "aa02000302080100000000000000", None),
+    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", None, None, "harlequin_alarm_conflict"),
+    (const.SIDE_RIGHT, "2a020003810101", "2a010003810101", None, None, "alarm_refresh_needed"),
+], ids=["left", "right", "invert-reported-flag", "peer-conflict", "missing-peer-reply"])
+async def test_public_split_alarm_uses_current_reports_and_admitted_side(
+    hass, side, first_query, peer_query, setup, close_frame, error,
+):
+    entry = MockConfigEntry(domain=const.DOMAIN, data={
+        CONF_ADDRESS: ADDRESS, CONF_NAME: "Harlequin", const.CONF_BED_TYPE: const.BED_TYPE_HARLEQUIN,
+        const.CONF_PROTOCOL_VARIANT: "xiaobao_split",
+    })
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    client = coordinator._client = _client()
+    controller = coordinator._controller = HarlequinController(coordinator, XIAOBAO_SPLIT)
+    controller._select_side(side)
+    await async_register_services(hass)
+    now = datetime(2026, 12, 1, 6, 45, 9, tzinfo=UTC)
+    request = {
+        "device_id": "selected", "enabled": True, "time": "07:30:00",
+        "weekdays": list(WEEKDAYS), "wake_action": "zero_g",
+    }
+
+    try:
+        with (
+            virtual_clock() as time,
+            patch("custom_components.adjustable_bed.beds.harlequin.dt_util.now", return_value=now),
+            patch("custom_components.adjustable_bed.services._resolve_sided_targets",
+                  return_value=([(coordinator, const.SIDE_BOTH)], [])),
+        ):
+            await controller.async_discover_capabilities()
+            await controller.start_notify()
+            coordinator._link_ready = True
+            sender, receive = client.start_notify.await_args.args
+            writes = []
+            if error == "alarm_refresh_needed":
+                receive(sender, bytes.fromhex("2a010003810801000000000000"))
+
+            async def write(_char, data, *, response):
+                assert response is False
+                frame = data.hex()
+                writes.append((round(time.now * 1000), frame))
+                if frame == peer_query:
+                    if error == "alarm_refresh_needed":
+                        receive(sender, bytes.fromhex("2a020003810801000000000000"))
+                        return
+                    report = "820101071e00" if error == "harlequin_alarm_conflict" else "000000000000"
+                elif frame == first_query:
+                    flag = setup is not None and setup.endswith("00")
+                    report = "820101062d01" if flag else "000000000000"
+                else:
+                    return
+                receive(sender, bytes.fromhex(f"2a{data[1]:02x}0003810801{report}"))
+                if frame == peer_query:
+                    controller._select_side(const.SIDE_RIGHT if side == const.SIDE_LEFT else const.SIDE_LEFT)
+
+            client.write_gatt_char.side_effect = write
+            if error:
+                with pytest.raises(ServiceValidationError) as raised:
+                    await hass.services.async_call(const.DOMAIN, "set_alarm", request, blocking=True)
+                assert raised.value.translation_key == error
+                assert writes == [(0, peer_query)]
+                return
+
+            await hass.services.async_call(const.DOMAIN, "set_alarm", request, blocking=True)
+            controller._select_side(side)
+            await hass.services.async_call(
+                const.DOMAIN, "set_alarm", {"device_id": "selected", "enabled": False}, blocking=True,
+            )
+            assert writes == [
+                (0, peer_query), (0, first_query), (0, "aa00000301081a0c0102062d0900"),
+                (0, setup), (300, first_query), (300, close_frame), (600, first_query),
+            ]
+    finally:
+        await close(coordinator)
 
 
 async def test_mfp_probe_failure_keeps_the_split_movement_session_available():

@@ -13,7 +13,7 @@ from homeassistant.util import dt as dt_util
 
 from ..alarm import ALARM_WRITE_ADMISSION, WEEKDAYS, AlarmCapability, AlarmRequest
 from ..app_session import app_session
-from ..card import CARD_CONTROLLED_SIDE, CARD_MASSAGE
+from ..card import CARD_CONTROLLED_SIDE, CARD_MASSAGE, CARD_MASSAGE_TIMER
 from ..codec import xiaobao
 from ..command_scheduler import command_frames_counted, note_frame_skipped
 from ..command_target import admitted_command_target
@@ -22,6 +22,7 @@ from ..controller_state import StateKey
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
 from ..profiles import harlequin
+from ..state_keys import MASSAGE_ACTIVE, MASSAGE_TIMER_MINUTES
 from .base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from .cancellation import cancellable
 from .catalog_buttons import Kind, catalog_button, massage_button, save_button
@@ -34,6 +35,7 @@ from .entity_specs import (
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
     MotorControlSpec,
+    massage_timer_sensor_spec,
 )
 from .lifecycle import CapabilitySnapshotPolicy, ControllerSession
 from .okin_uart import OkinUartController, _wait
@@ -90,6 +92,9 @@ class HarlequinController(OkinUartController):
         if self._settings.slow_supported is None:
             self._settings.slow_supported = cached_slow
         self._alarm: xiaobao.AlarmStatus | None = None
+        self._split_alarms: dict[int, xiaobao.AlarmStatus] = {}
+        self._alarm_events = (asyncio.Event(), asyncio.Event())
+        self._split_massage: tuple[xiaobao.MassageStatus, xiaobao.MassageStatus] | None = None
         self._sleep_state: xiaobao.SleepSettings | None = None
         self._reported_anti_snore: xiaobao.SleepSettings | None = None
         self._settings_event = asyncio.Event()
@@ -109,11 +114,17 @@ class HarlequinController(OkinUartController):
         side = admitted_command_target(self._coordinator) or self._settings.side
         return 2 if side == SIDE_RIGHT else 1
 
+    def _displayed_side(self) -> int:
+        return 2 if self._settings.side == SIDE_RIGHT else 1
+
     def _select_side(self, side: str) -> None:
         if not self.profile.split or side not in (SIDE_LEFT, SIDE_RIGHT):
             raise invalid("option_unavailable")
         self._settings.side = side
         self.forward_controller_state_updates(SELECTED_SIDE(side))
+        if self.profile.split_sleep:
+            self._publish_alarm(self._split_alarms.get(self._displayed_side()))
+            self._publish_massage()
 
     def _idle_release_frame(self) -> bytes:
         return self.profile.position(0, self._wire_side())
@@ -224,20 +235,23 @@ class HarlequinController(OkinUartController):
                 ("tv", "Save TV position"), ("anti_snore", "Save anti-snore"),
             )
         ) if self.profile.sleep else ()
-        massage = ()
-        if self.supports_massage:
-            massage = (massage_button(
-                "harlequin_massage_timer", "Cycle massage timer",
-                lambda ctrl: require_controller(ctrl, HarlequinController)._massage("timer"),
+        massage = (massage_button(
+            "harlequin_massage_timer", "Cycle massage timer",
+            lambda ctrl: require_controller(ctrl, HarlequinController)._massage("timer"),
+        ),)
+        if self.profile.split_sleep:
+            massage += (massage_button(
+                "harlequin_massage_intensity", "Cycle massage intensity",
+                lambda ctrl: require_controller(ctrl, HarlequinController)._massage("intensity"),
             ),)
-            if self.profile.split:
-                massage += tuple(
-                    massage_button(
-                        f"harlequin_massage_{key}", label,
-                        lambda ctrl, action=key: require_controller(ctrl, HarlequinController)._massage(action),
-                    )
-                    for key, label in (("head", "Step left massage intensity"), ("foot", "Step right massage intensity"))
+        elif self.profile.split:
+            massage += tuple(
+                massage_button(
+                    f"harlequin_massage_{key}", label,
+                    lambda ctrl, action=key: require_controller(ctrl, HarlequinController)._massage(action),
                 )
+                for key, label in (("head", "Step left massage intensity"), ("foot", "Step right massage intensity"))
+            )
         return (
             ControllerButtonSpec(
                 "harlequin_status_refresh", "Refresh bed status",
@@ -253,12 +267,12 @@ class HarlequinController(OkinUartController):
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
         if not self.profile.sleep:
             return ()
-        massage = (ControllerSwitchSpec(
+        return (ControllerSwitchSpec(
             "harlequin_massage", "harlequin_massage",
             lambda ctrl, on: require_controller(ctrl, HarlequinController)._massage("on" if on else "off"),
+            state_key=MASSAGE_ACTIVE if self.profile.split_sleep else None,
             icon="mdi:vibrate", card=CARD_MASSAGE,
-        ),) if self.supports_massage else ()
-        return (*massage, ControllerSwitchSpec(
+        ), ControllerSwitchSpec(
             "harlequin_anti_snore", "harlequin_anti_snore",
             lambda ctrl, on: require_controller(ctrl, HarlequinController)._set_anti_snore(int(on)),
             state_key=ANTI_SNORE,
@@ -270,7 +284,7 @@ class HarlequinController(OkinUartController):
 
     @property
     def supports_massage(self) -> bool:
-        return not (self.profile.split and self.profile.sleep)
+        return True
 
     @property
     def auto_enable_massage(self) -> bool:
@@ -289,10 +303,12 @@ class HarlequinController(OkinUartController):
         return not self.profile.split
 
     async def _massage(self, control: str) -> None:
-        if not self.supports_massage:
+        if self.profile.split_sleep and control in ("head", "foot"):
             raise self.not_supported("massage")
         link, cancel = self._live(), self._coordinator.cancel_command
         if await self._write(link, self.profile.massage(control, self._wire_side()), cancel):
+            if self.profile.split_sleep and await _wait(cancel, harlequin.MASSAGE_REFRESH_SECONDS):
+                return
             await self._write(link, self.profile.status_queries[0], cancel, track=False)
 
     async def massage_toggle(self) -> None:
@@ -311,7 +327,10 @@ class HarlequinController(OkinUartController):
 
     async def async_refresh_diagnostics(self) -> None:
         link, cancel = self._live(), self._coordinator.cancel_command
-        for query in self.profile.status_queries:
+        queries = self.profile.status_queries
+        if self.profile.split_sleep:
+            queries = (queries[0], self.profile.alarm_query(1), self.profile.alarm_query(2))
+        for query in queries:
             await self._write(link, query, cancel)
         if self.profile.sleep:
             for query in (xiaobao.MFP_QUERY, xiaobao.STATE_QUERY):
@@ -338,7 +357,17 @@ class HarlequinController(OkinUartController):
         return self._notification
 
     def _notification(self, data: bytes) -> None:
-        if (alarm := self.profile.alarm_status(data)) is not None:
+        if self.profile.split_sleep:
+            if (report := xiaobao.split_alarm_status(data)) is not None:
+                side, alarm = report
+                self._split_alarms[side] = alarm
+                self._alarm_events[side - 1].set()
+                if side == self._displayed_side():
+                    self._publish_alarm(alarm)
+            if (massage := xiaobao.split_massage_status(data)) is not None:
+                self._split_massage = massage
+                self._publish_massage()
+        elif (alarm := self.profile.alarm_status(data)) is not None:
             self._alarm = alarm
             self._publish_alarm(alarm)
         if not self.profile.sleep:
@@ -367,8 +396,15 @@ class HarlequinController(OkinUartController):
                 SENSITIVITY_LEFT(_level(settings.left)), SENSITIVITY_RIGHT(_level(settings.right)),
             )
 
-    def _publish_alarm(self, alarm: xiaobao.AlarmStatus) -> None:
-        if alarm.enabled:
+    def _publish_massage(self) -> None:
+        status = self._split_massage[self._displayed_side() - 1] if self._split_massage else None
+        self.forward_controller_state_updates(
+            MASSAGE_ACTIVE(status.timer_minutes > 0 if status is not None else None),
+            MASSAGE_TIMER_MINUTES(status.timer_minutes if status is not None else None),
+        )
+
+    def _publish_alarm(self, alarm: xiaobao.AlarmStatus | None) -> None:
+        if alarm is not None and alarm.enabled:
             self.forward_controller_state_updates(
                 ALARM_TIME(f"{alarm.hour:02}:{alarm.minute:02}"
                            if alarm.hour < 24 and alarm.minute < 60 else None),
@@ -376,11 +412,17 @@ class HarlequinController(OkinUartController):
                                      if alarm.repeat & (1 << ((i + 1) % 7)))),
                 ALARM_WAKE(harlequin.WAKE_NAMES.get(alarm.wake)),
             )
-        self.forward_controller_state_updates(ALARM_ENABLED(alarm.enabled))
+        elif self.profile.split_sleep:
+            self.forward_controller_state_updates(ALARM_TIME(None), ALARM_WEEKDAYS(None), ALARM_WAKE(None))
+        self.forward_controller_state_updates(ALARM_ENABLED(alarm.enabled if alarm is not None else None))
 
     def on_disconnect(self) -> None:
         super().on_disconnect()
         self._alarm = self._sleep_state = None
+        self._split_alarms.clear()
+        for event in self._alarm_events:
+            event.set()
+        self._split_massage = None
         self._reported_anti_snore = None
         self._mfp_light = None
         self._mfp_features = ()
@@ -392,23 +434,41 @@ class HarlequinController(OkinUartController):
         )
         if self.profile.sleep:
             self._publish_strength()
+        if self.profile.split_sleep:
+            self._publish_massage()
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
-        return {
+        diagnostics = {
             "alarm": asdict(self._alarm) if self._alarm is not None else None,
             "sleep_settings": asdict(self._sleep_state) if self._sleep_state is not None else None,
             "slow_anti_snore": self._settings.slow_supported,
             "mfp_normal_light": self._mfp_light,
             "mfp_feature_ids": self._mfp_features,
         }
+        if self.profile.split_sleep:
+            diagnostics["split_alarms"] = {
+                label: {key: value for key, value in asdict(self._split_alarms[side]).items() if key != "flag"}
+                for side, label in ((1, SIDE_LEFT), (2, SIDE_RIGHT)) if side in self._split_alarms
+            }
+            diagnostics["split_massage"] = (
+                dict(zip((SIDE_LEFT, SIDE_RIGHT), map(asdict, self._split_massage), strict=True))
+                if self._split_massage else None
+            )
+        return diagnostics
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        return (ControllerStateSensorSpec(
+        alarm = ControllerStateSensorSpec(
             "harlequin_alarm_time", "harlequin_alarm_time", ALARM_TIME, "mdi:alarm",
             attribute_keys=(ALARM_ENABLED, ALARM_WEEKDAYS, ALARM_WAKE),
-        ),) if self.alarm_capability is not None else ()
+        )
+        if self.profile.split_sleep:
+            return alarm, massage_timer_sensor_spec(
+                "harlequin_massage_timer_remaining", "massage_timer", MASSAGE_TIMER_MINUTES,
+                card=CARD_MASSAGE_TIMER,
+            )
+        return (alarm,)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -561,17 +621,14 @@ class HarlequinController(OkinUartController):
         await self.write_command(self.profile.clock_frame(dt_util.now()))
 
     @property
-    def alarm_capability(self) -> AlarmCapability | None:
-        if self.profile.split and self.profile.sleep:
-            return None
+    def alarm_capability(self) -> AlarmCapability:
         return AlarmCapability(
             weekdays=True, wake_actions=tuple(harlequin.WAKE_ACTIONS),
             confirm_actions=frozenset(("memory_1", "memory_2")),
+            live_check=self.profile.split_sleep,
         )
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
-        if self.alarm_capability is None:
-            raise self.not_supported("alarm setup")
         if alarm.enabled and (
             alarm.wake_action not in harlequin.WAKE_ACTIONS
             or not 0 <= alarm.hour < 24
@@ -580,29 +637,95 @@ class HarlequinController(OkinUartController):
         ):
             raise invalid("option_unavailable")
 
+    def alarm_record_identity(self, alarm: AlarmRequest) -> tuple[int, int] | None:
+        if not self.profile.split_sleep:
+            return None
+        # Keep the side admitted in preflight and track changes to the other alarm's time.
+        side = alarm.record_identity[0] if alarm.record_identity else self._wire_side()
+        other = self._split_alarms.get(3 - side)
+        if not alarm.enabled:
+            return side, 0
+        if other is None:
+            return side, -2
+        return side, other.hour * 60 + other.minute if other.enabled else -1
+
+    def _check_split_alarm(self, side: int, alarm: AlarmRequest) -> None:
+        other = self._split_alarms.get(3 - side)
+        if other is None:
+            raise invalid("alarm_refresh_needed")
+        if other.enabled and (other.hour, other.minute) == (alarm.hour, alarm.minute):
+            raise invalid("harlequin_alarm_conflict")
+
+    async def _read_split_alarm(self, link: Link, cancel: asyncio.Event, side: int) -> None:
+        reported = self._alarm_events[side - 1]
+        reported.clear()
+        if not await self._write(link, self.profile.alarm_query(side), cancel, track=False):
+            raise asyncio.CancelledError
+        try:
+            async with asyncio.timeout(1):
+                await cancellable(reported.wait(), cancel)
+        except TimeoutError as error:
+            raise invalid("alarm_refresh_needed") from error
+        self._live(link)
+
+    async def _prepare_split_alarm(
+        self, link: Link, cancel: asyncio.Event, side: int, alarm: AlarmRequest, *, refresh: bool,
+    ) -> None:
+        peer = 3 - side
+        if refresh or peer not in self._split_alarms:
+            await self._read_split_alarm(link, cancel, peer)
+        self._check_split_alarm(side, alarm)
+        if refresh or side not in self._split_alarms:
+            await self._read_split_alarm(link, cancel, side)
+
+    async def check_alarm(self, alarm: AlarmRequest) -> None:
+        if self.profile.split_sleep and alarm.enabled:
+            await self._prepare_split_alarm(
+                self._live(), self._coordinator.cancel_command, self._wire_side(), alarm, refresh=True,
+            )
+
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)
         link, cancel = self._live(), self._coordinator.cancel_command
-        side = self._wire_side()
+        side = alarm.record_identity[0] if self.profile.split_sleep and alarm.record_identity else self._wire_side()
         admit = ALARM_WRITE_ADMISSION.get()
+
+        def before_send() -> None:
+            if admit is not None:
+                admit()
+            if self.profile.split_sleep and alarm.enabled:
+                self._check_split_alarm(side, alarm)
+
+        def invalidate_side() -> None:
+            if self.profile.split_sleep:
+                self._split_alarms.pop(side, None)
+                if side == self._displayed_side():
+                    self._publish_alarm(None)
+
         frame = self.profile.alarm_close(side)
         if alarm.enabled:
+            if self.profile.split_sleep:
+                await self._prepare_split_alarm(link, cancel, side, alarm, refresh=alarm.record_identity is None)
             now = dt_util.now()
             if not await self._write(
-                link, self.profile.clock_frame(now), cancel, track=False, before_send=admit,
+                link, self.profile.clock_frame(now), cancel, track=False, before_send=before_send,
             ):
                 note_frame_skipped()
                 return
+            flag = self._alarm.flag if self._alarm is not None and not self.profile.split else False
+            if self.profile.split_sleep:
+                reported = self._split_alarms.get(side)
+                flag = not (reported is not None and reported.enabled and reported.flag)
             frame = self.profile.alarm_setup(
                 alarm.hour, alarm.minute, harlequin.alarm_repeat(alarm.weekdays, now, alarm.hour, alarm.minute),
                 harlequin.WAKE_ACTIONS[alarm.wake_action],
-                self._alarm.flag if self._alarm is not None and not self.profile.split else False,
+                flag,
                 side,
             )
-        if await self._write(link, frame, cancel, before_send=admit) and not await _wait(
+        if await self._write(link, frame, cancel, before_send=before_send, on_submit=invalidate_side) and not await _wait(
             cancel, harlequin.ALARM_REFRESH_SECONDS,
         ):
-            await self._write(link, self.profile.status_queries[1], cancel, track=False)
+            await self._write(link, self.profile.alarm_query(side), cancel, track=False)
 
     async def _recall(self, key: str) -> None:
         if self.profile.sleep:
