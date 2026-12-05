@@ -336,8 +336,9 @@ Assistant holds blocks the physical Bluetooth remote and the bed's app.
   or after the window, the next command reconnects.
 - **Always stay connected**: keeps the link while Home Assistant runs. Use it
   only for mains-powered beds: it blocks the vendor app and any Bluetooth
-  remote (RF remotes are unaffected) and keeps the bed's radio active. If the
-  link drops, the next command reconnects it.
+  remote (RF remotes are unaffected) and keeps the bed's radio active. Casper
+  Base and some other models retry an unexpected drop automatically. Most
+  models reconnect on the next command.
 - Concurrent combined-bed actions retain both links until both sides finish,
   including STOP cleanup, then start the handoff window together. Sequential
   pairs still release one side before connecting the other.

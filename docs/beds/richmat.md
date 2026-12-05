@@ -3805,6 +3805,11 @@ Only stored products use these further actions:
 - Every light operation needs the product's light flag and the light capability
   reply; the RGB flag selects the `rgb_*` operations, otherwise the ordinary
   ones.
+- The ordinary light scales RGB channels for brightness and adjusts color bytes
+  when the payload or checksum would contain a frame marker. On MAX hardware,
+  a command sent immediately after a light write could be dropped, and light
+  writes could interrupt a moving preset. Home Assistant spaces commands after
+  light writes and defers light updates until the preset has had time to settle.
 - The countdown alarm sends `6E 06 minutes_high mode sum8` first, then
   `6E 05 minutes_low 00 sum8`; cancel sends `6e 06 00 00 74`, then
   `6e 05 00 00 73`.

@@ -124,6 +124,31 @@ async def test_tracked_moves_follow_direction_and_combined_motors(
     assert bed.tracking(["back", "legs"])
 
 
+async def test_cancel_before_a_direction_frame_does_not_credit_travel(
+    hass: HomeAssistant, clock: Clock
+) -> None:
+    from custom_components.adjustable_bed.command_scheduler import (
+        _CURRENT_COMMAND_CONTEXT,
+        CommandContext,
+        CommandKind,
+    )
+
+    manager = await calibrated(hass)
+    ctrl = controller(hass, LEFT)
+    command = pe.track_motor_command(hass, "back", "up", moving(clock, 2.0, asyncio.CancelledError()))
+    context = CommandContext(
+        object(), asyncio.Event(), 0, "back", CommandKind.COMMAND, None, frozenset({"back"})
+    )
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        with pytest.raises(asyncio.CancelledError):
+            await command(ctrl)
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    back = manager.beds[LEFT].motors["back"]
+    assert back.percent == 0.0 and back.state is EstimateState.TRACKING
+
+
 async def test_a_failed_release_after_a_cancelled_move_is_not_travel(
     hass: HomeAssistant, clock: Clock
 ) -> None:
@@ -723,6 +748,8 @@ async def test_lower_to_flat_runs_past_full_travel_and_keeps_unknown(
 
 def test_octo_and_richmat_declare_their_estimated_motors() -> None:
     from custom_components.adjustable_bed.beds.base import BedController
+    from custom_components.adjustable_bed.beds.casper_base.catalog import PRODUCTS
+    from custom_components.adjustable_bed.beds.casper_base.controller import CasperBaseController
     from custom_components.adjustable_bed.beds.octo.controller import (
         OctoController,
         OctoStar2Controller,
@@ -730,12 +757,15 @@ def test_octo_and_richmat_declare_their_estimated_motors() -> None:
     from custom_components.adjustable_bed.beds.richmat.controller import RichmatController
     from custom_components.adjustable_bed.beds.rmcontrol.controller import RmcontrolController
 
-    def groups(cls: type[BedController], keys: tuple[str, ...]) -> object:
-        stub = SimpleNamespace(motor_control_specs=tuple(SimpleNamespace(key=k) for k in keys))
+    def groups(cls: type[BedController], keys: tuple[str, ...], **extra: object) -> object:
+        stub = SimpleNamespace(
+            motor_control_specs=tuple(SimpleNamespace(key=k) for k in keys), **extra
+        )
         prop = cls.estimated_position_motor_groups
         assert isinstance(prop, property) and prop.fget is not None
         return prop.fget(stub)
 
+    max_ = PRODUCTS["caspermax"]
     assert groups(OctoController, ("tv_lift",)) == {"tv_lift": ("tv_lift",)}
     assert groups(OctoController, ("back", "legs", "back_legs")) == {
         "back": ("back",),
@@ -754,6 +784,18 @@ def test_octo_and_richmat_declare_their_estimated_motors() -> None:
         "feet": ("feet",),
         "head_feet": ("head", "feet"),
         "pillow": (),
+    }
+    assert groups(CasperBaseController, ("back", "legs", "head", "lumbar"), product=max_) == {
+        "back": ("back",),
+        "legs": ("legs",),
+        "head": ("head",),
+        "lumbar": (),
+    }
+    assert groups(CasperBaseController, ("back", "legs", "head_feet", "motor_3"), product=max_) == {
+        "back": ("back",),
+        "legs": ("legs",),
+        "head_feet": ("back", "legs"),
+        "motor_3": (),
     }
     assert groups(RmcontrolController, ("head", "feet")) == {}
     assert groups(BedController, ("back", "legs")) == {}
@@ -871,3 +913,13 @@ async def test_stop_during_lower_both_ends_the_whole_request(
     monkeypatch.setattr("custom_components.adjustable_bed.services._async_timed_move", timed_move)
     await pe.async_lower_to_flat(hass, manager, manager.beds.values())
     assert moved == ["left:back"]
+
+
+async def test_untracked_preset_hook_makes_estimates_unknown(hass: HomeAssistant) -> None:
+    manager = await calibrated(hass)
+    bed = manager.beds[LEFT]
+    pe.notify_untracked_preset(
+        SimpleNamespace(hass=hass, entry=SimpleNamespace(entry_id="entry"), address=LEFT)
+    )
+    assert bed.state("back") is EstimateState.UNKNOWN
+    assert bed.state("legs") is EstimateState.UNKNOWN

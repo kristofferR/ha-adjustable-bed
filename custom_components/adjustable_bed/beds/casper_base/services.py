@@ -106,6 +106,11 @@ async def handle(call: ServiceCall, *, hush: bool = False, luuna: bool = False) 
         validate=lambda controller: controller.validate_casper_base_request(request),
         cancel_running=request.operation == "sensor_stop"
         or (request.operation in ("sensor_live", "snore_detector") and not request.enabled),
+        # A reopened sequential light link can be waiting for its recall.
+        # A later motor command must be able to cancel the wait.
+        resource=None
+        if not hush and request.operation in ("light_rgb", "light_seconds", "light_off")
+        else "configuration",
     )
 
 

@@ -69,6 +69,7 @@ from .const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AXIS,
     BED_TYPE_BEYOSA,
+    BED_TYPE_CASPER_BASE,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORTBASE_ORE,
@@ -655,9 +656,9 @@ class CoordinatorConnectionMixin:
         Other persistent links (such as Sleep Number MCR and "Always stay
         connected") reconnect on the next command instead.
         """
-        # Retaining an RF eco BT link (staircase, or FurniMove on that receiver)
-        # must not disable recovery from an unexpected drop.
+        # These receivers can recover a held link without repeatedly dropping it idle.
         if self._bed_type in (
+            BED_TYPE_CASPER_BASE,
             BED_TYPE_OKIN_RF_ECO_BT,
             BED_TYPE_FURNIMOVE,
             BED_TYPE_GMMOTOR_SLEEP_MM,

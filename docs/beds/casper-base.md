@@ -1,6 +1,6 @@
 # Casper Base app
 
-**Status:** Not yet tested
+**Status:** Confirmed working on Casper Base MAX
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -27,9 +27,10 @@
 |----------|-----|------------|
 | ✅ | [Casper Base](https://play.google.com/store/apps/details?id=com.richmat.casperbase) 1.0.8 (version code 10800) | `com.richmat.casperbase` |
 
-This support is not yet tested on a real bed: how the motors move, firmware
-differences and sensor accuracy are unconfirmed. If you own one, a
-[support report](../GETTING_HELP.md) helps.
+Casper Base MAX hardware testing covered calibrated movement, presets,
+under-bed lighting and reconnecting after a dropped Bluetooth link. For other
+products and the separate sleep sensors, a
+[support report](../GETTING_HELP.md) helps confirm behavior.
 
 ## Features
 
@@ -40,9 +41,10 @@ differences and sensor accuracy are unconfirmed. If you own one, a
 | Presets | ✅ (TV, Lounge, Anti-snore, Zero-G; recall and save) | ✅ (same) |
 | Memory Presets | ✅ (1 slot, recall and save) | ✅ (1 slot, recall and save) |
 | Massage | ✅ (head/foot intensity, mode change, all off; 10/20/30-minute timers as the **Massage timer** select) | ✅ (same; different all-off opcode) |
-| Lights | ✅ (Light Board button) | ✅ (Light Board and Bed Light buttons; a light control once the bed reports one) |
+| Lights | ✅ (Light board button) | ✅ (Light board and Light buttons, plus under-bed color, brightness and timer after discovery) |
 | RGB, music, alarms, sensor menu | ❌ | ❌ |
 | Position Feedback | ❌ (raw motor values in diagnostics only) | ❌ (same) |
+| Estimated positions | ✅ (back and legs) | ✅ (back, legs and head tilt) |
 | Left and right sides on one address | ❌ (only the stored L400SH and L300SH) | ❌ (same) |
 
 - Stored profiles define their own motors, presets, memory slots, massage,
@@ -61,8 +63,17 @@ differences and sensor accuracy are unconfirmed. If you own one, a
 - All named buttons appear in the card's utility section.
 - PRO has back, legs and lumbar. MAX adds pillow control and uses different
   lumbar and pillow opcodes.
-- Raw motor values appear in diagnostics only; they are not angles or
-  positions.
+- [Estimated positions](../ESTIMATED_POSITIONS.md) use calibrated motor travel
+  times. Flat, preset recall and automatic anti-snore make the estimates
+  unknown. Products with hardware alarms do not offer estimates because the
+  bed can move on its own when an alarm fires.
+- The **Under-bed lights** entity appears after the bed confirms it has ordinary
+  light controls. Home Assistant shows the last light command it sent. The
+  **Light timer** offers **Always On** and 1 through 15 minutes. The bed turns the
+  light off when the timer expires without reporting the change.
+- While a recalled preset is moving, light changes wait up to 45 seconds.
+  The latest light setting and timer are sent after the wait. Manual movement
+  or Stop ends the wait early.
 - Save buttons explicitly request programming; the app's three-second gesture
   does not require holding a Home Assistant button.
 - Actions the bed cannot save have no save button.
@@ -102,6 +113,9 @@ stored-product choices are further products the app recognizes when it restores
 a saved profile; they do not mean another app's bed works the same way. The product owns the motor layout and accessory controls.
 Configure two-address paired sides separately. Sleep sensors and the RCRM handset
 use separate entries.
+
+With **Always stay connected**, Home Assistant automatically tries to regain a
+Casper Base Bluetooth connection after an unexpected drop.
 
 ## Configuration actions
 

@@ -16289,6 +16289,12 @@
     "silksnow_action": {
       "message": "This S&S Base product does not offer that control."
     },
+    "casper_base_light_unavailable": {
+      "message": "The bed has not reported its light controls on this connection. Reconnect and try again."
+    },
+    "casper_base_light_timer": {
+      "message": "Choose Always On or a duration from 1 to 15 minutes."
+    },
     "silksnow_light": {
       "message": "The bed has not reported its light controls on this connection. Reconnect and try again."
     },

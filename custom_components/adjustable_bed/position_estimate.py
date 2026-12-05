@@ -44,6 +44,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .command_scheduler import Delivery, current_command_context, delivered
 from .const import CONF_SIDE, DOMAIN, SIDE_BOTH
 from .errors import failed, invalid
 from .pairing import iter_children
@@ -853,6 +854,13 @@ def notify_release_failed(coordinator: object) -> None:
         bed.abandon_moves(EstimateReason.FAILED_MOVE)
 
 
+def notify_untracked_preset(coordinator: object) -> None:
+    """Controller hook: the bed starts a recall the integration cannot time."""
+    bed = _bed_for_coordinator(coordinator)
+    if bed is not None:
+        bed.invalidate(EstimateReason.HARDWARE_PRESET)
+
+
 # ------------------------------------------------------------ command wrappers
 def _clock() -> float:
     return time.monotonic()
@@ -872,16 +880,27 @@ async def _run_tracked(
 ) -> None:
     token = bed.begin_move(motors)
     started = _clock()
+    result = Delivery.SENT
+    scheduled = current_command_context() is not None
+
+    def record(delivery: Delivery) -> None:
+        nonlocal result
+        result = delivery
+
+    def elapsed() -> float:
+        return 0.0 if scheduled and result is Delivery.NONE else _clock() - started
+
     try:
-        await command(controller)
+        with delivered(record):
+            await command(controller)
     except asyncio.CancelledError:
         # STOP or a replacing command ended the move; the stop time is known.
-        bed.end_move(token, direction, _clock() - started)
+        bed.end_move(token, direction, elapsed())
         raise
     except BaseException:
         bed.end_move(token, direction, None)
         raise
-    bed.end_move(token, direction, _clock() - started)
+    bed.end_move(token, direction, elapsed())
 
 
 def track_motor_command(
