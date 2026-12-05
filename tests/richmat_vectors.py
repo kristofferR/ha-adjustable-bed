@@ -2177,6 +2177,8 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
     # Thomas Cole Sleep 1.0.1. Legacy mode-0 formula expansions from its stock
     # buttons plus literals from the stock version and accessory senders.
     "richmat_mh_thomas": frozenset({
+        # Remote tab bindings addendum Q1: LED, factory reset and synchronization.
+        "6e010050bf", "6e010062d1", "6e0100bc2b",
         # Follow-up addendum Q1 legacy memory, Q3 extra axes, and Q6 massage.
         "6e01002190", "6e01002291", "6e01002392", "6e010032a1", "6e010033a2",
         "6e010036a5", "6e010037a6", "6e010038a7", "6e010039a8", "6e01003aa9",

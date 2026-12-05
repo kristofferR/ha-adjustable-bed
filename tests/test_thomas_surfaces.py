@@ -118,6 +118,35 @@ async def test_motor_tab_buttons_send_tap_then_end(selector, method, literal):
     assert frames(client) == [literal, RELEASE]
 
 
+async def test_earm_movie_and_yoga_have_distinct_save_buttons():
+    client = receiver()
+    _, controller = await build(client, model="earm")
+    await connect(controller)
+    buttons = {spec.key: spec for spec in controller.controller_button_specs}
+    movie, yoga = buttons["richmat_mh_64"], buttons["richmat_mh_f1"]
+    assert (movie.name, yoga.name) == ("Save Movie", "Save Yoga")
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await movie.press_fn(controller)
+        await yoga.press_fn(controller)
+    assert frames(client) == ["6e010064d3", RELEASE, "6e0100f160", RELEASE]
+
+
+async def test_massage_off_can_share_the_ten_minute_timer_frame():
+    client = receiver()
+    _, controller = await build(client, model="a7rn")
+    await connect(controller)
+    assert controller.massage_timer_options == [10, 20, 30]
+    off = next(spec for spec in controller.controller_button_specs if spec.key == "richmat_mh_5f")
+    assert off.name == "Massage off"
+    assert off.entity_registry_enabled_default
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await controller.set_massage_timer(10)
+        await off.press_fn(controller)
+    assert frames(client) == ["6e01005fce", RELEASE] * 2
+
+
 async def test_other_ver2_selectors_keep_the_first_typed_map():
     client = receiver()
     replies(client, version="6e900002ff")

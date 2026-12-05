@@ -113,5 +113,5 @@ LAYOUTS: Final = _layouts()
 EXAMPLE_LAYOUTS: Final = (
     "6brm", "y5rm", "garm", "uzrm", "earm", "acrn", "l7rm", "2i", "3i", "4i", WAIST_ONLY,
     "4i_2", "b1rn", "c5rn", "cfrm", "e6rm", "hsrm", "p2rm", "uyrm", "zqrm",
-    "a5rn", "bfrn", "hxrm", "6crm", "7irm", "burn",
+    "a5rn", "a7rn", "bfrn", "hxrm", "6crm", "7irm", "burn",
 )

@@ -745,8 +745,8 @@ Each gesture keeps its chosen mode through release.
 | EARm Standard | Anti-snore save | `6E 01 00 69 D8` |
 | EARm Standard | Movie mode recall | `6E 01 00 58 C7` |
 | EARm Standard | Movie mode save | `6E 01 00 64 D3` |
-| EARm Standard | Movie mode recall | `6E 01 00 58 C7` |
-| EARm Standard | Movie mode save | `6E 01 00 F1 60` |
+| EARm Standard | Yoga recall | `6E 01 00 58 C7` |
+| EARm Standard | Yoga save | `6E 01 00 F1 60` |
 | EARm Standard | Memory 1 recall | `6E 01 00 2E 9D` |
 | EARm Standard | Memory 1 save | `6E 01 00 2B 9A` |
 | EARm Standard | Memory 2 recall | `6E 01 00 2F 9E` |
@@ -1177,6 +1177,33 @@ Each gesture keeps its chosen mode through release.
 | A5RN | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | A5RN | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
 | A5RN | Under-bed light off | `6E 01 00 75 E4` |
+| A7RN Standard | Head up | `6E 01 00 24 93` |
+| A7RN Standard | Head down | `6E 01 00 25 94` |
+| A7RN Standard | Foot up | `6E 01 00 26 95` |
+| A7RN Standard | Foot down | `6E 01 00 27 96` |
+| A7RN Standard | Pillow up | `6E 01 00 3F AE` |
+| A7RN Standard | Pillow down | `6E 01 00 40 AF` |
+| A7RN Standard | Lumbar up | `6E 01 00 41 B0` |
+| A7RN Standard | Lumbar down | `6E 01 00 42 B1` |
+| A7RN Standard | Flat | `6E 01 00 31 A0` |
+| A7RN Standard | Under-bed light | `6E 01 00 3C AB` |
+| A7RN Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| A7RN Standard | Zero gravity save | `6E 01 00 66 D5` |
+| A7RN Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| A7RN Standard | Anti-snore save | `6E 01 00 69 D8` |
+| A7RN Standard | TV recall | `6E 01 00 58 C7` |
+| A7RN Standard | TV save | `6E 01 00 64 D3` |
+| A7RN Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| A7RN Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| A7RN Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| A7RN Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| A7RN Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| A7RN Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| A7RN Standard | Massage mode | `6E 01 00 48 B7` |
+| A7RN Standard | 10 minutes | `6E 01 00 5F CE` |
+| A7RN Standard | 20 minutes | `6E 01 00 63 D2` |
+| A7RN Standard | 30 minutes | `6E 01 00 61 D0` |
+| A7RN Standard | Massage off | `6E 01 00 5F CE` |
 | BFRN Standard | Head up | `6E 01 00 24 93` |
 | BFRN Standard | Head down | `6E 01 00 25 94` |
 | BFRN Standard | Foot up | `6E 01 00 26 95` |
