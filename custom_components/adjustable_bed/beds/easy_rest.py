@@ -600,11 +600,22 @@ class EasyRestController(PeriodicOkinUartController):
         )
         if not frames:
             note_frame_skipped()
-        for frame in frames:
-            if not await self._send_frame(link, frame, cancel):
-                return
-        if frames:
-            await self._send_frame(link, self.stop_frame, cancel, track=False)
+            await self._send_frame(link, query, cancel, track=False)
+            return
+        submitted = False
+
+        def mark_submitted() -> None:
+            nonlocal submitted
+            submitted = True
+
+        async def release() -> None:
+            if submitted:
+                await self._release(link)
+
+        async with self.releasing(release):
+            for frame in frames:
+                if not await self._send_frame(link, frame, cancel, on_submit=mark_submitted):
+                    return
         await self._send_frame(link, query, cancel, track=False)
 
     async def massage_head_up(self) -> None:

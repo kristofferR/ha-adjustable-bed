@@ -526,6 +526,36 @@ async def test_cb25_star_timer_queries_before_sending_without_a_session_report(r
     ] if report_available else ["5ab000a5"])
 
 
+@pytest.mark.parametrize("interruption", ["cancel", "write_error"])
+async def test_cb25_massage_stops_after_cancel_or_failed_massage_write(runtime, interruption):
+    controller, coordinator, client = runtime
+    _device_info(client)
+    with virtual_clock():
+        await _connect(controller, coordinator, "STAR254201")
+        client.write_gatt_char.reset_mock()
+        sender, receive = client.start_notify.await_args.args
+        receive(sender, bytearray.fromhex("a50b000007090321") + bytearray(12))
+        timer = next(spec for spec in controller.controller_button_specs if spec.key == "easy_rest_massage_timer")
+        timer_frame = bytes.fromhex("5a010310306fa5")
+
+        async def interrupt(_char, data, *, response):
+            if data == timer_frame:
+                if interruption == "cancel":
+                    coordinator.cancel_command.set()
+                elif _wire(client).count(timer_frame.hex()) == 2:
+                    raise RuntimeError("massage write interrupted")
+
+        client.write_gatt_char.side_effect = interrupt
+        if interruption == "cancel":
+            await timer.press_fn(controller)
+        else:
+            with pytest.raises(RuntimeError, match="massage write interrupted"):
+                await timer.press_fn(controller)
+
+    repeats = 1 if interruption == "cancel" else 2
+    assert _wire(client) == [*[timer_frame.hex()] * repeats, "5a010310300fa5"]
+
+
 async def test_cb25_alarm_uses_retained_slot_zero_and_release_uses_position_stop(runtime):
     controller, coordinator, client = runtime
     _device_info(client)
