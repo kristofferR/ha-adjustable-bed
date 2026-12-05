@@ -4848,6 +4848,9 @@
       "richmat_mh_toggle_smart_set_lock": {
         "name": "Toggle smart set lock"
       },
+      "richmat_thomas_synchronize": {
+        "name": "Synchronize"
+      },
       "richmat_thomas_child_lock": {
         "name": "Toggle child lock"
       },
@@ -14587,8 +14590,8 @@
       }
     },
     "richmat_mh_control": {
-      "name": "Nisco and MLILY Supreme: run control",
-      "description": "Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls.",
+      "name": "Richmat app: run control",
+      "description": "Run a Nisco or MLILY Supreme control, read a setting, or set the transmit mode for those apps or Thomas Cole Sleep.",
       "fields": {
         "device_id": {
           "name": "Bed",
