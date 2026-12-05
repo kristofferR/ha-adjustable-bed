@@ -14,7 +14,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_written
+from ...command_scheduler import note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
 from ...errors import invalid
 from ...profiles.motionflex import LIGHT_DELAY_S, MENU_DELAY_S, PRODUCTS, REFRESH_MS, TRANSPORTS
@@ -342,6 +342,8 @@ class MotionFlexController(RichmatProfileController):
             packet = self._frame(link, code)
             for _ in range(refreshes):
                 if not await self._write(link, packet, dispatch=mark_submitted, deadline=deadline):
+                    if not submitted:
+                        note_frame_skipped()
                     break
         finally:
             if submitted:

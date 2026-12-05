@@ -470,6 +470,26 @@ async def test_series_hold_releases_only_after_submitting_movement(route, moveme
     assert times == pytest.approx([0.1, 0.2, 0.3])
 
 
+@pytest.mark.parametrize(
+    ("duration_ms", "delivery", "expected"),
+    [(50, "none", []), (250, "sent", ["6e01002493", "6e01002493", "6e01006edd"])],
+)
+async def test_series_hold_reports_delivery_from_submitted_movement(duration_ms, delivery, expected):
+    from custom_components.adjustable_bed import command_scheduler as scheduler
+    from tests.test_shown_state import _running_command
+
+    controller, c = await ready("series_1")
+    deliveries = []
+    token = scheduler._CURRENT_COMMAND_CONTEXT.set(_running_command(c.cancel_command))
+    try:
+        with scheduler.delivered(deliveries.append):
+            await controller.hold_control("head_up", duration_ms)
+    finally:
+        scheduler._CURRENT_COMMAND_CONTEXT.reset(token)
+    assert deliveries == [scheduler.Delivery(delivery)]
+    assert frames(c) == expected
+
+
 async def test_cancelled_successful_timer_write_still_updates_native_sent_state():
     from custom_components.adjustable_bed import command_scheduler as scheduler
     from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
