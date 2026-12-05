@@ -13913,6 +13913,34 @@
 "stop:lift_open": {"status":"ok","writes":[[100,"0000fff3",false,"41542b494f323d30",1,0],[400,"0000fff3",false,"41542b494f323d31",1,0]]},
 "stop:lift_close": {"status":"ok","writes":[[0,"0000fff3",false,"41542b494f333d30",1,0],[357,"0000fff3",false,"41542b494f333d31",1,0]]}
 }},
+"cheers_smart_bed:storage_101": {
+"info": {"bed_type": "cheers_smart_bed", "controller": "CheersSmartBedController", "module": "cheers_smart_bed", "pulse": [10, 100]},
+"commands": {
+"connect": {"status":"ok","writes":[[1000,"0000fff3",false,"41542b415554483d313233343536",1,0]]},
+"head_up": {"error":"ServiceValidationError","status":"error","writes":[]},
+"head_down": {"error":"ServiceValidationError","status":"error","writes":[]},
+"head_stop": {"status":"no_writes"},
+"back_up": {"error":"ServiceValidationError","status":"error","writes":[]},
+"back_down": {"error":"ServiceValidationError","status":"error","writes":[]},
+"back_stop": {"status":"no_writes"},
+"legs_up": {"error":"ServiceValidationError","status":"error","writes":[]},
+"legs_down": {"error":"ServiceValidationError","status":"error","writes":[]},
+"legs_stop": {"status":"no_writes"},
+"feet_up": {"error":"ServiceValidationError","status":"error","writes":[]},
+"feet_down": {"error":"ServiceValidationError","status":"error","writes":[]},
+"feet_stop": {"status":"no_writes"},
+"stop_all": {"status":"no_writes"},
+"preset_flat": {"error":"ServiceValidationError","status":"error","writes":[]},
+"memory_recall_1": {"error":"ServiceValidationError","status":"error","writes":[]},
+"memory_program_1": {"error":"ServiceValidationError","status":"error","writes":[]},
+"cover:lift_open": {"status":"ok","writes":[[0,"0000fff3",false,"41542b494f323d30",1,0],[357,"0000fff3",false,"41542b494f323d31",1,0]]},
+"cover:lift_close": {"status":"ok","writes":[[0,"0000fff3",false,"41542b494f333d30",1,0],[357,"0000fff3",false,"41542b494f333d31",1,0]]},
+"cover:lift_stop": {"status":"no_writes"},
+"hold_lift_up": {"status":"ok","writes":[[0,"0000fff3",false,"41542b494f323d30",1,0],[1107,"0000fff3",false,"41542b494f323d31",1,0]]},
+"hold_lift_down": {"status":"ok","writes":[[0,"0000fff3",false,"41542b494f333d30",1,0],[1107,"0000fff3",false,"41542b494f333d31",1,0]]},
+"stop:lift_open": {"status":"ok","writes":[[0,"0000fff3",false,"41542b494f323d30",1,0],[357,"0000fff3",false,"41542b494f323d31",1,0]]},
+"stop:lift_close": {"status":"ok","writes":[[0,"0000fff3",false,"41542b494f333d30",1,0],[357,"0000fff3",false,"41542b494f333d31",1,0]]}
+}},
 "cheers_smart_butler": {
 "info": {"bed_type": "cheers_smart_butler", "controller": "CheersSmartButlerController", "module": "cheers_smart_butler.controller", "pulse": [10, 100]},
 "commands": {
