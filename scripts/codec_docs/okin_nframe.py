@@ -946,8 +946,8 @@ def render_shuda_controls() -> str:
 
 
 def render_minamoto() -> str:
-    """Render Minamoto's two explicit control routes and P2 alarm records."""
-    from datetime import datetime
+    """Render Minamoto's two explicit control and alarm routes."""
+    from custom_components.adjustable_bed.alarm import AlarmRequest
 
     local_time = datetime(2026, 12, 1, 7, 45, 58)
     controls = [
@@ -966,27 +966,38 @@ def render_minamoto() -> str:
         )
         for route in minamoto.MEMORY_2
     ]
-    alarms = (
-        ("Set slot 1, Monday at 08:10, Memory 1", minamoto.AlarmReport(1, 8, 10, 0x82, 5, True)),
-        ("Set slot 2, Saturday at 22:37, Memory 2", minamoto.AlarmReport(2, 22, 37, 0xC0, 6, True)),
-        ("Disable slot 1", minamoto.AlarmReport(1, 0, 0, 0, 0, False)),
-        ("Disable slot 2", minamoto.AlarmReport(2, 0, 0, 0, 0, False)),
+    examples = (
+        ("Set slot 1, Monday at 08:10, Memory 1", 1, True, 8, 10, (0,)),
+        ("Set slot 2, Saturday at 22:37, Memory 2", 2, True, 22, 37, (5,)),
+        ("Disable slot 1", 1, False, 0, 0, ()),
+        ("Disable slot 2", 2, False, 0, 0, ()),
     )
+    alarms = []
+    for label, slot, enabled, hour, minute, weekdays in examples:
+        request = AlarmRequest(
+            slot=slot, enabled=enabled, hour=hour, minute=minute, weekdays=weekdays,
+            wake_action=f"memory_{slot}", reference_time=local_time,
+        )
+        empty_sibling = minamoto.AlarmReport(3 - slot, 0, 0, 0, 0, False)
+        alarms.append((
+            label,
+            _hex(minamoto.p1_alarm_frame(minamoto.alarm_target("p1", request), empty_sibling)),
+            _hex(minamoto.p2_alarm_frame(minamoto.alarm_target("p2", request))),
+        ))
     return _block(
         _table(("Control", "P1", "P2"), controls),
         _table(("Route", "Clock example (2026-12-01 07:45:58 local)", "Alarm list query"), utility),
-        _table(("P2 alarm example", "Frame"), (
-            (label, _hex(minamoto.p2_alarm_frame(target))) for label, target in alarms
-        )),
+        _table(("Alarm example", "P1 with the other slot empty", "P2"), alarms),
         _table(
             ("Timing", "Delay"),
             (
                 ("Held position refresh", f"{minamoto.REFRESH_INTERVAL * 1000:g} ms"),
+                ("Memory save hold", f"{minamoto.MEMORY_SAVE_MS / 1000:g} s"),
                 ("STOP after release", ", ".join(
                     f"+{offset * 1000:g} ms" for offset in minamoto.RELEASE_OFFSETS
                 )),
                 ("P2 alarm query gap", f"{minamoto.QUERY_GAP * 1000:g} ms"),
-                ("P2 requery after an alarm write", f"{minamoto.ALARM_REQUERY_DELAY * 1000:g} ms"),
+                ("Requery after an alarm write", f"{minamoto.ALARM_REQUERY_DELAY * 1000:g} ms"),
             ),
         ),
     )
@@ -1407,6 +1418,13 @@ def render_easy_rest() -> str:
     rows.extend((
         ("Flat", _hex(okin_codec.frame40(easy_rest.FLAT))),
         ("STOP", _hex(okin_codec.frame40(easy_rest.STOP))),
+        *((key.replace("_", " ").capitalize(), _hex(okin_codec.frame40(word)))
+          for key, word in easy_rest.PRESETS.items()),
+        ("Toggle under-bed light", _hex(okin_codec.frame40(easy_rest.LIGHT_TOGGLE))),
+        *((f"Cycle massage {key}", _hex(okin_codec.frame40(word)))
+          for key, word in easy_rest.MASSAGE_KEYS.items()),
+        ("Query light and massage", _hex(easy_rest.STATUS_QUERIES[0])),
+        ("Query alarm", _hex(easy_rest.STATUS_QUERIES[1])),
     ))
     return _block(_table(("Control", "Okin N-frame"), rows))
 
@@ -1456,6 +1474,17 @@ def render_harlequin_controls() -> str:
         ("Flat", "Zero gravity", "Reading", "TV", "Anti-snore", "Memory 1", "Memory 2"),
         harlequin.PRESETS, strict=True,
     ))
+    rows.extend((
+        ("Stretch", _hex(okin.stretch), _hex(xiaobao.stretch)),
+        ("Toggle massage", _hex(okin.massage("toggle")), "Unavailable"),
+        ("Turn massage on", "Unavailable", _hex(xiaobao.massage("on"))),
+        ("Turn massage off", "Unavailable", _hex(xiaobao.massage("off"))),
+        *((f"Cycle massage {key}", _hex(okin.massage(key)), _hex(xiaobao.massage(key)))
+          for key in ("timer", "mode", "head", "foot")),
+        *((f"Save {key.replace('_', ' ')}", "Unavailable", _hex(xiaobao.save(key)))
+          for key in harlequin.SAVE_SELECTORS),
+        ("Disable alarm", _hex(okin.alarm_close), _hex(xiaobao.alarm_close)),
+    ))
     return _block(_table(("Control", "Okin 24", "XiaoBao and XiaoBao Single"), rows))
 
 
@@ -1464,6 +1493,7 @@ def render_harlequin_timing() -> str:
     return _block(_table(("Control", "Okin 24", "XiaoBao and XiaoBao Single"), [
         ("Held direction", refresh, refresh),
         ("Recall", f"{refresh}, up to {harlequin.PRESET_HOLD_LIMIT_MS / 1000:g} seconds", "One write"),
+        ("Stretch", refresh, refresh),
     ]))
 
 

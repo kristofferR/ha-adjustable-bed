@@ -68,7 +68,9 @@ def _census(profile: MaloufAppProfile | MaloufRouteProfile) -> set[str]:
                 selectors = (0, 1) if action in profile.selector_actions else (0,)
                 census |= {codec.command(transport, code, selector=s).hex() for s in selectors}
             continue
-        words = {*profile.okin.values(), *_save_words(profile.save_words)}
+        words = set(profile.okin.values())
+        if route.save is not None:
+            words.update(_save_words(profile.save_words))
         census |= {codec.command(transport, word).hex() for word in words}
         if route.status_query:
             census.add(codec.STATUS_QUERY.hex())

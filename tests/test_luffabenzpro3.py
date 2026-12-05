@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from bleak.exc import BleakError
+from bleak_esphome.backend.client import ESPHomeClient
 from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import ServiceValidationError
@@ -208,6 +209,27 @@ def test_reject_backends_that_cannot_fence_queued_motion(mock_bleak_client, monk
     with pytest.raises(BedNotConnectedError) as raised:
         admission.LUFFABENZPRO3_RECEIVER.resolve_roles(mock_bleak_client, ADDRESS)
     assert raised.value.translation_key == key
+
+
+async def test_response_only_proxy_fences_release_after_uncertain_write(runtime, monkeypatch):
+    target, client = runtime
+    writer = _gatt(client)
+    client._backend = Mock(
+        spec=ESPHomeClient, address=ADDRESS, _address_as_int=int(ADDRESS.replace(":", ""), 16),
+        _source="AA:BB:CC:DD:EE:02", _client=object(),
+    )
+    monkeypatch.setattr(target, "_async_refresh_proxy_gatt_client", AsyncMock())
+    assert await target.async_connect()
+    controller = target.controller
+    assert isinstance(controller, control.Luffabenzpro3Controller)
+    client.write_gatt_char.side_effect = TimeoutError
+    with pytest.raises(BedNotConnectedError):
+        await controller.hold_control("back_up", 100)
+    client.write_gatt_char.assert_awaited_once_with(writer, FRAMES["head-up"], response=True)
+    with pytest.raises(BedNotConnectedError):
+        await controller.stop_all()
+    assert client.write_gatt_char.await_count == 1
+    target._cancel_disconnect_timer()
 
 
 async def test_frozen_motion_presets_and_programming(runtime):

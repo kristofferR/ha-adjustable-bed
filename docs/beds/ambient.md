@@ -26,7 +26,7 @@
 | Massage | Independent shoulder and feet levels from off through level 3, plus a button to turn both zones off |
 | Lights | On, off and RGB |
 | Ventilation | Independent left and right fan levels |
-| Heat | Three zones per side and an optional two-hour timer |
+| Heat | Three zones per side and an optional 2- or 12-hour timer |
 | Diagnostics | Power supply and control-box firmware |
 
 ## Protocol Details
@@ -110,7 +110,8 @@ shared controls. Fan and heat have their own left and right channels.
 | Query right fan | `51 9F 03 01 09 FD` |
 | Query firmware | `51 9F 03 01 22 16` |
 | Six-zone target, all levels 0 (codec example) | `51 9F 01 08 03 06 00 00 00 00 00 00 02` |
-| Start the two-hour heat timer | `51 9F 55 03 AA 01 02 F5` |
+| Start the 2-hour heat timer | `51 9F 55 03 AA 01 02 F5` |
+| Start the 12-hour heat timer | `51 9F 55 03 AA 01 0C FF` |
 | Left fan off | `51 9F 01 03 08 01 00 FD` |
 | Right fan level 10 | `51 9F 01 03 09 01 32 30` |
 <!-- /generated -->
@@ -158,8 +159,9 @@ and firmware. State updates come from notifications.
 The **Refresh bed state** button repeats the read-only startup queries. Every
 heat change first reads all six current levels and keeps the untouched zones
 from that response. After a heat write, only a new checksum-valid report
-matching all six bytes confirms the change. A request with a two-hour timer
-sends it only after confirmation, on the same connection. Turning off both
+matching all six bytes confirms the change. The optional timer waits for confirmation
+on the same connection and applies to both sides. The 12-hour timer is available
+when heat is on and every zone is below level 24. Turning off both
 massage zones sends shoulder off first, then feet off after that write succeeds.
 Each position command is a single target. There is no protocol STOP or held
 refresh.

@@ -4590,6 +4590,8 @@ ambient_set_heat:
           options:
             - label: "2 hours"
               value: "2"
+            - label: "12 hours (low heat)"
+              value: "12"
 ambient_set_rgb:
   fields:
     device_id:
@@ -5929,3 +5931,159 @@ taly_temperature:
           options: ["0","1","2"]
           mode: dropdown
           translation_key: taly_temperature_duration
+
+sleep_assist_pro_timed_flat:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    minutes:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 120
+          step: 20
+
+sleep_assist_pro_anti_snore_hours:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    start_hour:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: -1
+          max: 23
+          step: 1
+    end_hour:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: -1
+          max: 23
+          step: 1
+
+sleep_assist_pro_anti_snore_parameters:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    level:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 3
+          step: 1
+    intensity:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 255
+          step: 1
+    samples:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 255
+          step: 1
+    period:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 255
+          step: 1
+    movement:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 255
+          step: 1
+
+sleep_assist_pro_motion_parameters:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    lift_time:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 65535
+          step: 1
+    lift_speed:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 255
+          step: 1
+    down_time:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 65535
+          step: 1
+    down_speed:
+      required: true
+      selector:
+        number:
+          mode: box
+          min: 0
+          max: 255
+          step: 1
+    confirmed:
+      default: false
+      selector:
+        boolean: {}

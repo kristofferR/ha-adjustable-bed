@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 MANUFACTURER_ID: Final = 0x59
 REFRESH_MS: Final = 300
 PRESET_HOLD_LIMIT_MS: Final = 5500
+ALARM_REFRESH_SECONDS: Final = 0.3
 OKIN_STATUS_QUERIES: Final = (okin_nframe.request(0xB0), okin_nframe.request(0xC0))
 XIAOBAO_STATUS_QUERIES: Final = (
     b"\x2a\x00\x00\x02\x81\x01\x03",
@@ -32,6 +33,16 @@ PRESETS: Final = {
     "anti_snore": (0x00008000, 4),
     "memory_1": (0x00010000, 5),
     "memory_2": (0x00040000, 6),
+}
+OKIN_MASSAGE: Final = {
+    "toggle": 0x100, "timer": 0x200, "foot": 0x400, "head": 0x800, "mode": 0x10000000,
+}
+XIAOBAO_MASSAGE: Final = {
+    "on": 0x40, "off": 0x41, "timer": 1, "mode": 1, "head": 0, "foot": 0,
+}
+SAVE_SELECTORS: Final = {
+    "zero_g": 0x21, "reading": 0x22, "tv": 0x23, "anti_snore": 0x24,
+    "memory_1": 0x25, "memory_2": 0x26,
 }
 
 
@@ -53,6 +64,26 @@ class HarlequinProfile:
     def recall(self, key: str) -> bytes:
         word, slot = PRESETS[key]
         return xiaobao.recall(slot) if self.sleep else okin_nframe.frame40(word)
+
+    @property
+    def stretch(self) -> bytes:
+        return xiaobao.STRETCH if self.sleep else okin_nframe.frame40(0x80000000)
+
+    def massage(self, action: str) -> bytes:
+        if self.sleep:
+            return xiaobao.massage(XIAOBAO_MASSAGE[action])
+        return okin_nframe.frame40(OKIN_MASSAGE[action])
+
+    @property
+    def alarm_close(self) -> bytes:
+        fields = (0,) * 7
+        if self.sleep:
+            return xiaobao.alarm(fields)
+        return okin_nframe.alarm(fields, reserved=0)
+
+    def save(self, key: str) -> bytes:
+        """Encode a save for the sleep-model gesture."""
+        return xiaobao.save(SAVE_SELECTORS[key])
 
     @property
     def status_queries(self) -> tuple[bytes, bytes]:

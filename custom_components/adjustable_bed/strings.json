@@ -206,7 +206,7 @@
       },
       "retry_lattoflex_receiver": {
         "title": "Check the Lattoflex receiver",
-        "description": "Wake **{name}**, close the Lattoflex app and try again. Home Assistant needs a direct Linux Bluetooth adapter using BlueZ and a reply from the selected receiver.\n\n{capabilities}",
+        "description": "Wake **{name}**, close the Lattoflex app and try again. Home Assistant needs a BlueZ adapter or an active ESPHome Bluetooth proxy, and a reply from the selected receiver.\n\n{capabilities}",
         "data": {
           "action": "What next"
         }
@@ -252,7 +252,7 @@
       },
       "retry_hugel_receiver": {
         "title": "Check the Hugel Motion Plus receiver",
-        "description": "Wake **{name}**, close Hugel® Smart Bed Control and use a local BlueZ Bluetooth adapter. Home Assistant needs a recent advertisement from the selected address and the receiver’s write and notification channels.\n\n{capabilities}",
+        "description": "Wake **{name}**, close Hugel® Smart Bed Control and use a BlueZ adapter or an active ESPHome proxy. Home Assistant needs a recent advertisement from the selected address and the receiver’s write and notification channels.\n\n{capabilities}",
         "submit": "Continue",
         "data": {
           "action": "What next"
@@ -721,6 +721,7 @@
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
+          "ergo_wellness_dual_readings": "Separate sleep readings for each side",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
@@ -820,6 +821,7 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
+          "ergo_wellness_dual_readings": "Turn on if the app shows separate sleep readings for the left and right sides.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
@@ -828,7 +830,7 @@
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
         },
         "sections": {
@@ -1271,7 +1273,7 @@
       "dewert_smart_remote_confirmation_required": "Enter the address of the same receiver you selected from DEWERT smart remote.",
       "okin_remote_bts_receiver": "Confirm this exact Bluetooth address in OKIN smart remote 2.1.",
       "secret_motionbed_confirm_receiver": "Enter the address of this exact receiver from the Secret Motion Bed app.",
-      "softide_335_name_route": "Enter the exact Bluetooth name shown by Softide and choose the matching SFD1 Bluetooth option. The 14S and 20S matches are case-sensitive.",
+      "softide_335_name_route": "Enter the exact Bluetooth name shown by Softide and choose the matching Bluetooth option. The 14S and 20S matches are case-sensitive.",
       "dr_oz_confirm_receiver": "Confirm the selected Bluetooth address in the Dr Oz Base app.",
       "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
       "jd_jingzao_choose_layout": "Choose the Normal or Plus Bluetooth layout shown in the app.",
@@ -1559,6 +1561,7 @@
           "agingplace_bed_mode": "Sensor display mode",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
+          "ergo_wellness_dual_readings": "Separate sleep readings for each side",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
@@ -1643,6 +1646,7 @@
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
+          "ergo_wellness_dual_readings": "Turn on if the app shows separate sleep readings for the left and right sides.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
@@ -1700,7 +1704,7 @@
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
         }
       },
@@ -1879,6 +1883,7 @@
           "agingplace_bed_mode": "Sensor display mode",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
+          "ergo_wellness_dual_readings": "Separate sleep readings for each side",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
@@ -1947,6 +1952,7 @@
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
+          "ergo_wellness_dual_readings": "Turn on if the app shows separate sleep readings for the left and right sides.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
@@ -2004,7 +2010,7 @@
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -2146,6 +2152,7 @@
           "agingplace_bed_mode": "Sensor display mode",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
+          "ergo_wellness_dual_readings": "Separate sleep readings for each side",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
@@ -2214,6 +2221,7 @@
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
+          "ergo_wellness_dual_readings": "Turn on if the app shows separate sleep readings for the left and right sides.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
@@ -2271,7 +2279,7 @@
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -2512,6 +2520,9 @@
   },
   "entity": {
     "button": {
+      "ergo_wellness_self_check": {
+        "name": "Run bed self-check"
+      },
       "dauphin_refresh": {
         "name": "Refresh bed state"
       },
@@ -2874,6 +2885,9 @@
       },
       "sleep_assist_pro_light_toggle": {
         "name": "Toggle under-bed light"
+      },
+      "ergoguest_anti_snore_query": {
+        "name": "Refresh anti-snore sensitivity"
       },
       "sleep_assist_pro_refresh_info": {
         "name": "Refresh bed information"
@@ -3744,6 +3758,9 @@
       },
       "minamoto_refresh_alarms": {
         "name": "Refresh alarms"
+      },
+      "minamoto_enable_alarm": {
+        "name": "Enable saved alarm {slot}"
       },
       "simmons_inclined_left": {
         "name": "Inclined left"
@@ -6407,6 +6424,15 @@
       }
     },
     "sensor": {
+      "ergo_wellness_circulation_ends": {
+        "name": "Circulation mode ends"
+      },
+      "ergo_wellness_sleep_ends": {
+        "name": "Sleep mode ends"
+      },
+      "ergo_wellness_relax_ends": {
+        "name": "Relax mode ends"
+      },
       "zinus_massage_timer": {
         "name": "Massage timer"
       },
@@ -8109,6 +8135,14 @@
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
+      "easy_rest_alarm_time": {
+        "name": "Bed alarm time",
+        "state_attributes": {
+          "easy_rest_alarm_enabled": {
+            "name": "Alarm enabled"
+          }
+        }
+      },
       "mattresspoint_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -8153,6 +8187,9 @@
       }
     },
     "switch": {
+      "harlequin_massage": {
+        "name": "Massage"
+      },
       "taly_temperature_power": {
         "name": "Heating and cooling"
       },
@@ -8551,6 +8588,9 @@
       }
     },
     "binary_sensor": {
+      "sleep_assist_pro_sleep_routine": {
+        "name": "Sleep routine active"
+      },
       "aminach_control_light_available": {
         "name": "Bed light available"
       },
@@ -10872,6 +10912,114 @@
     }
   },
   "services": {
+    "sleep_assist_pro_timed_flat": {
+      "name": "Schedule flat position",
+      "description": "Lower the bed after the selected delay. Use 0 to cancel.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Choose 20, 40, 60, 80, 100 or 120 minutes, or 0 to cancel."
+        }
+      }
+    },
+    "sleep_assist_pro_anti_snore_hours": {
+      "name": "Set anti-snore active hours",
+      "description": "Set when automatic anti-snore intervention can run.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "start_hour": {
+          "name": "Start hour",
+          "description": "Use local time from 0 to 23, or -1 for the app's unset option."
+        },
+        "end_hour": {
+          "name": "End hour",
+          "description": "Use local time from 0 to 23, or -1 for the app's unset option."
+        }
+      }
+    },
+    "sleep_assist_pro_anti_snore_parameters": {
+      "name": "Set anti-snore parameters",
+      "description": "Enter the intervention values for this bed.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "level": {
+          "name": "Sensitivity",
+          "description": "0 is off, 1 is high, 2 is medium and 3 is low."
+        },
+        "intensity": {
+          "name": "Trigger intensity",
+          "description": "Use the value for this bed."
+        },
+        "samples": {
+          "name": "Sample count",
+          "description": "Use the value for this bed."
+        },
+        "period": {
+          "name": "Sampling period",
+          "description": "Use the value for this bed."
+        },
+        "movement": {
+          "name": "Movement setting",
+          "description": "Use the value for this bed."
+        }
+      }
+    },
+    "sleep_assist_pro_motion_parameters": {
+      "name": "Set bed movement parameters",
+      "description": "Apply the lift and lowering settings for this bed model.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "lift_time": {
+          "name": "Lift time",
+          "description": "Use the value specified for this bed model."
+        },
+        "lift_speed": {
+          "name": "Lift speed",
+          "description": "Use the value specified for this bed model."
+        },
+        "down_time": {
+          "name": "Lowering time",
+          "description": "Use the value specified for this bed model."
+        },
+        "down_speed": {
+          "name": "Lowering speed",
+          "description": "Use the value specified for this bed model."
+        },
+        "confirmed": {
+          "name": "Confirm movement settings",
+          "description": "Confirm that these values are for your bed model."
+        }
+      }
+    },
     "taly_airbag": {
       "name": "Control Taly air chambers",
       "description": "Configure massage, autofit, or a Sealy Trial sequence.",
@@ -15374,7 +15522,7 @@
         },
         "timer_hours": {
           "name": "Heat timer",
-          "description": "Send a two-hour timer request after the bed confirms all six levels. The timer request has no side selection."
+          "description": "Set a timer for both sides after the bed confirms all six levels. Choose 12 hours when heat is on and every zone is below level 24."
         }
       }
     },
@@ -16122,7 +16270,7 @@
       "message": "Reconnect the bed to confirm authentication and its last request before trying again."
     },
     "active_sleep_auth_id_required": {
-      "message": "Enter your existing 16-character Active Sleep authentication ID in Configure. This integration cannot obtain an ID or register an account."
+      "message": "Enter your existing Active Sleep authentication ID in Configure. This integration cannot obtain an ID or register an account."
     },
     "active_sleep_auth_rejected": {
       "message": "The bed rejected the existing authentication ID. Check it in Configure."
@@ -16320,7 +16468,7 @@
       "message": "The connected bed did not provide an unambiguous {receiver} receiver for the selected Leva model. Check the Bluetooth device and receiver selection."
     },
     "softide_335_receiver_mismatch": {
-      "message": "This device did not provide the Bluetooth name and control channels required by the selected Softide 3.3.5 route. Check the device and the SFD1 Bluetooth option."
+      "message": "This device did not provide the Bluetooth name and control channels required by the selected Softide 3.3.5 route. Check the device and the Bluetooth option."
     },
     "softide_335_live_name": {
       "message": "The connected scanner did not provide a recent Bluetooth advertisement with the exact Softide 3.3.5 device name. Check the device and the name in the app."
@@ -16413,10 +16561,13 @@
       "message": "Minamoto Bed does not support moving for a specified duration."
     },
     "minamoto_alarm_receiver": {
-      "message": "Changing an alarm requires a P2 receiver with a Bluetooth name beginning with SmartBed."
+      "message": "Changing an alarm requires a Bluetooth name beginning with OKIN for P1 or SmartBed for P2."
     },
     "minamoto_alarm_gatt": {
-      "message": "Changing an alarm requires one matching SmartBed Bluetooth write and notification channel."
+      "message": "Changing an alarm requires one matching Bluetooth write and notification channel."
+    },
+    "minamoto_alarm_not_saved": {
+      "message": "Home Assistant has no saved schedule for alarm slot {slot}. Set its time and wake position first."
     },
     "minamoto_alarm_no_reply": {
       "message": "The bed did not report the alarm slots needed for this change."
@@ -16890,7 +17041,7 @@
       "message": "Select the original app and its layout, then confirm the exact Bluetooth receiver."
     },
     "okin_legacy_bluez": {
-      "message": "This receiver requires a local Bluetooth adapter using BlueZ."
+      "message": "This receiver requires a BlueZ adapter or an active ESPHome Bluetooth proxy."
     },
     "okin_legacy_roles": {
       "message": "The receiver is missing a unique Bluetooth control or notification channel in the expected service."
@@ -16908,7 +17059,7 @@
       "message": "Reconfigure the bed and confirm the exact receiver the Lattoflex app controls."
     },
     "lattoflex_backend": {
-      "message": "Lattoflex needs a local Linux Bluetooth adapter."
+      "message": "Lattoflex requires a BlueZ adapter or an active ESPHome Bluetooth proxy."
     },
     "lattoflex_roles": {
       "message": "The selected receiver does not expose the Lattoflex command and notification channels."
@@ -17013,13 +17164,13 @@
       "message": "This receiver does not expose the MOTECK TBA5 Bluetooth write and notification channels."
     },
     "moteck_tba5_adapter": {
-      "message": "Choose a direct Home Assistant Bluetooth adapter with a verifiable address for MOTECK TBA5."
+      "message": "Choose a BlueZ adapter or an ESPHome proxy that reports its Bluetooth adapter address."
     },
     "moteck_tba5_identity": {
       "message": "The MOTECK TBA5 address exchange did not complete. Close the phone app, wake the bed and try again."
     },
     "dr_oz_advertisement": {
-      "message": "Home Assistant needs a recent raw Bluetooth advertisement with the Dr Oz Base name and service from the adapter that connects to this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
+      "message": "Home Assistant needs a recent raw Bluetooth advertisement from the adapter that connects to this Dr Oz Base receiver. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
     },
     "dr_oz_backend": {
       "message": "The Home Assistant management Bluetooth adapter cannot safely control this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
@@ -17049,7 +17200,7 @@
       "message": "The selected ErgoGuest receiver did not provide its Bluetooth command channel."
     },
     "hugel_native_bluez": {
-      "message": "Hugel Motion Plus requires a local Bluetooth adapter using BlueZ."
+      "message": "Hugel Motion Plus requires a BlueZ adapter or an active ESPHome Bluetooth proxy."
     },
     "hugel_gatt_roles": {
       "message": "The selected Hugel receiver did not provide the expected Bluetooth write and notification channels."
@@ -17070,10 +17221,10 @@
       "message": "Try a local Bluetooth adapter. Tempur China needs a write-without-response channel on an ESPHome proxy."
     },
     "luffabenzpro3_management_backend": {
-      "message": "LUFFABENZPRO3 cannot use this Bluetooth proxy. Use a local Bluetooth adapter or a compatible proxy."
+      "message": "LUFFABENZPRO3 cannot use the Home Assistant Bluetooth management backend. Use a BlueZ adapter or an active ESPHome proxy."
     },
     "luffabenzpro3_proxy_write": {
-      "message": "This Bluetooth proxy needs a write-without-response channel for LUFFABENZPRO3. Try a local Bluetooth adapter."
+      "message": "The Bluetooth proxy could not verify the selected LUFFABENZPRO3 receiver address. Try another adapter."
     },
     "hugel_receiver_confirmation": {
       "message": "Open Reconfigure and confirm the exact Bluetooth address that the Hugel app controls."
@@ -17865,7 +18016,10 @@
       "message": "Choose an M3 Ambient heat side and one or more valid heat zones."
     },
     "ambient_heat_timer": {
-      "message": "The available M3 Ambient heat timer duration is two hours."
+      "message": "Choose a heat timer of 2 or 12 hours."
+    },
+    "ambient_low_power_heat_timer": {
+      "message": "The 12-hour heat timer requires heat on and all six zones below level 24."
     },
     "ambient_heat_unknown": {
       "message": "The bed did not report all six heat zones. No heat setting was sent."

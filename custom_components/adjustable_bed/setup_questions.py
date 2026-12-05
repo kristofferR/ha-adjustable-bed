@@ -261,6 +261,7 @@ from .const import (
     CONF_EMONS_CONFIRMED_ADDRESS,
     CONF_ENSO2_PROPERTY_FALLBACK,
     CONF_ERGO_WELLNESS_BED_ID,
+    CONF_ERGO_WELLNESS_DUAL_READINGS,
     CONF_ERGO_WELLNESS_TIMED_MODES,
     CONF_FSM_RELAX_MEMORY_NAMES,
     CONF_FURNIMOVE_REMOTE,
@@ -461,6 +462,7 @@ from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.motionflex import PRODUCTS as MOTIONFLEX_PRODUCTS
 from .profiles.motionflex import SERIES_CHOICES as MOTIONFLEX_SERIES_CHOICES
+from .profiles.mpe_v2 import COMFORT_MODELS as MPE_COMFORT_MODELS
 from .profiles.muuegm import CHOICES as MUUEGM_CHOICES
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.myside import PROFILES as MYSIDE_PROFILES
@@ -3660,6 +3662,38 @@ def _jd_jingzao_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return JD_JINGZAO_LAYOUTS
 
 
+def _jd_jingzao_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    from .bluetooth_freshness import has_fresh_advertisement_timestamp
+    from .profiles.keeson import jd_jingzao_layout_for_name
+
+    seeded = dict(data)
+    address = data.get(CONF_ADDRESS)
+    if not isinstance(address, str):
+        return seeded
+    if (
+        discovered is None
+        or discovered.address.casefold() != address.casefold()
+        or not has_fresh_advertisement_timestamp(discovered)
+    ):
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    name = seeded.get(CONF_BLE_DEVICE_NAME)
+    if (
+        discovered is not None
+        and discovered.connectable
+        and discovered.device.address.casefold() == address.casefold()
+        and has_fresh_advertisement_timestamp(discovered)
+    ):
+        name = discovered.device.name
+    if isinstance(name, str) and (layout := jd_jingzao_layout_for_name(name)) is not None:
+        return {**seeded, CONF_BLE_DEVICE_NAME: name, CONF_PRODUCT_TYPE: layout}
+    seeded.pop(CONF_BLE_DEVICE_NAME, None)
+    return seeded
+
+
 def _jd_jingzao_errors(data: Mapping[str, Any]) -> dict[str, str]:
     errors = {}
     if not data.get(CONF_ADDRESS) or data.get(CONF_JD_JINGZAO_RECEIVER) != data[CONF_ADDRESS]:
@@ -3668,6 +3702,13 @@ def _jd_jingzao_errors(data: Mapping[str, Any]) -> dict[str, str]:
     if not isinstance(layout, str) or layout not in _jd_jingzao_layouts(data):
         errors[CONF_PRODUCT_TYPE] = "jd_jingzao_choose_layout"
     return errors
+
+
+_MPE_COMFORT: Final[FieldCondition] = {
+    "field": CONF_PROTOCOL_VARIANT,
+    "operator": ConditionOperator.IN,
+    "value": list(MPE_COMFORT_MODELS),
+}
 
 
 SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
@@ -4000,20 +4041,31 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 CONF_JD_JINGZAO_RECEIVER,
                 lambda data: {data[CONF_ADDRESS]: "Yes, I confirmed this receiver in the app"},
             ),
-            Question(CONF_PRODUCT_TYPE, _jd_jingzao_layouts),
+            Question(
+                CONF_PRODUCT_TYPE, _jd_jingzao_layouts,
+                when={"field": CONF_BLE_DEVICE_NAME, "operator": ConditionOperator.NOT_EXISTS},
+            ),
         ),
         validate=_jd_jingzao_errors,
+        seed=_jd_jingzao_seed,
         imports=("profiles.keeson",),
     ),
     BED_TYPE_MPE_V2: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: False,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
         },
-        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_MPE_V2), lambda _data: REQUIRED),),
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_MPE_V2), lambda _data: REQUIRED),
+            Question(CONF_HAS_MASSAGE, default=False, when=_MPE_COMFORT),
+            Question(CONF_HAS_LIGHT, default=False, when=_MPE_COMFORT),
+        ),
+        derive=lambda data: (
+            {} if data.get(CONF_PROTOCOL_VARIANT) in MPE_COMFORT_MODELS
+            else {CONF_HAS_MASSAGE: False, CONF_HAS_LIGHT: False}
+        ),
     ),
     "suta": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
@@ -4051,6 +4103,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(
             Question(CONF_ERGO_WELLNESS_BED_ID, text=True),
             Question(CONF_ERGO_WELLNESS_TIMED_MODES, default=False),
+            Question(CONF_ERGO_WELLNESS_DUAL_READINGS, default=False),
         ),
         check=_ergo_wellness_check,
         title=lambda _data: "Ergo Wellness",
@@ -5690,6 +5743,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: softide_335.REFRESH_MS,
         },
         questions=(
+            Question(CONF_PRODUCT_TYPE, softide_335.MODEL_CHOICES, softide_335.DEFAULT_MODEL, searchable=True),
             Question(CONF_PROTOCOL_VARIANT, softide_335.CHOICES),
             Question(CONF_BLE_DEVICE_NAME, text=True),
         ),

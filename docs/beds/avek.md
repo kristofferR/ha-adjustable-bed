@@ -186,12 +186,11 @@ Select the receiver's Bluetooth address, choose **MOTECK TBA5**, then select
 **One motor** or **Back and foot**. You can enter the address
 manually if the receiver advertises without a name.
 
-Use a direct Home Assistant Bluetooth adapter running BlueZ. The integration
-uses the preferred adapter when it can reach the bed and has a free slot.
-It can fall back to another eligible BlueZ adapter. Home Assistant checks the
-receiver's fixed service, RX writer, TX notifications and descriptor.
-Each connection verifies the initiating adapter against BlueZ and completes the
-address exchange. Android's default selects writes without response when RX
+Use a BlueZ adapter or an active ESPHome proxy that reports its Bluetooth
+controller address. The integration prefers the configured adapter when it can
+reach the bed and has a free slot. Home Assistant checks the receiver's fixed
+service, RX writer, TX notifications and descriptor, then completes the address
+exchange using the connected Bluetooth adapter's address. Android's default selects writes without response when RX
 advertises that property, including when RX advertises both write properties.
 An RX characteristic with only Write uses a response.
 

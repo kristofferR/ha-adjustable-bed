@@ -1742,8 +1742,8 @@ Based on `com.vibradorm.vmatbasic` 2.4.3 (14) (`basic`, `cbi` and `xtbox` in
 #### Setup
 
 Choose **Lattoflex app**, select the Bluetooth address used by the app and
-confirm that it controls that receiver. Setup uses a local Linux Bluetooth
-adapter with the BlueZ D-Bus backend. Close the phone app before checking the
+confirm that it controls that receiver. Setup uses a local Bluetooth adapter
+running BlueZ or an active ESPHome proxy. Close the phone app before checking the
 connection. The integration requires the CBI write and notification channels
 inside service `1525` and a bed information reply from that subscription.
 Choose this profile explicitly. The shared Vibradorm advertisement and the bed

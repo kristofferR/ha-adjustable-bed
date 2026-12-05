@@ -2241,7 +2241,7 @@ def default_scenario(bed_type: str) -> Scenario:
         name = "Softide test receiver"
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="sfd1_p1",
-            entry_data={"ble_device_name": name},
+            entry_data={"ble_device_name": name, "product_type": "44"},
         )
     if bed_type == "ergosportive":
         from custom_components.adjustable_bed.profiles.ergosportive import CONTROLS
@@ -3978,7 +3978,7 @@ def build_scenarios() -> list[Scenario]:
     scenarios.append(Scenario(
         id="softide_335:sfd1_p2", bed_type=const.BED_TYPE_SOFTIDE_335,
         protocol_variant="sfd1_p2",
-        entry_data={"ble_device_name": "Softide test 14S"},
+        entry_data={"ble_device_name": "Softide test 14S", "product_type": "59"},
     ))
     scenarios.extend((
         okin_smart_remote_scenario("okin_remote_bts:legacy", "bedding-all", "legacy"),
@@ -4023,7 +4023,7 @@ def build_scenarios() -> list[Scenario]:
                 CONF_MALOUF_APP_MODEL: "GoodLifePremierBase",
             },
         )
-        for route in ("p1", "p2")
+        for route in ("p1", "p2", "p3")
     )
     scenarios.append(hastens_scenario("hastens:rf-eco-bt:p2", "RF eco BT", "p2"))
     scenarios.append(dewert_smart_remote_scenario("dewert_smart_remote:p1b", "p1b"))
@@ -4198,7 +4198,11 @@ def build_scenarios() -> list[Scenario]:
         entry_data={**jingzao.entry_data, "product_type": "104"},
     ))
     scenarios.append(Scenario(id="mpe_v2:202", bed_type="mpe_v2", protocol_variant="202",
-                              layout_id="mpe_v2", entry_data={"ble_device_name": "MpeV2B-2"}))
+                              layout_id="mpe_v2", entry_data={
+                                  "ble_device_name": "MpeV2B-2",
+                                  const.CONF_HAS_MASSAGE: True,
+                                  const.CONF_HAS_LIGHT: True,
+                              }))
     for model, name, layout in (
         ("305", "MpeV3B-5", "mpe_v2"),
         ("limos", "limos", "mpe_v2"),
@@ -4874,10 +4878,11 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             from custom_components.adjustable_bed.bluetooth_freshness import (
                 advertisement_time_marker,
             )
+            from custom_components.adjustable_bed.codec.malouf import TRANSPORTS
 
-            # Synthetic scan packet with an audited name marker and FEE9 service.
-            raw = bytes.fromhex("05095152524d0303e9fe")
             coordinator = controller._coordinator
+            okin = controller.client.services.get_service(TRANSPORTS["okin_legacy"].command_service)
+            raw = b"\x05\x09OKIN" if okin else b"\x05\x09QRRM\x03\x03\xe9\xfe"
             source = "dr-oz-wire"
             controller.client._connected_scanner = SimpleNamespace(source=source)
             address = coordinator.address
@@ -4894,7 +4899,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             with patch.object(bluetooth, "async_scanner_by_source", return_value=scanner):
                 await controller.async_discover_capabilities()
             coordinator.connection_generation += 1
-            await controller.async_on_connect(None)
+            await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
             return
         if controller._coordinator.bed_type == "easy_rest":
             from unittest.mock import patch
