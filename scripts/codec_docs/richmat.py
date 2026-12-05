@@ -2274,7 +2274,11 @@ def render_jerome_adjustable_commands() -> str:
         for name, label in (("head", "Head"), ("feet", "Foot"), ("head_feet", "Head and foot"))
         for direction, code in zip(("up", "down"), jerome.MOTORS[name], strict=True)
     ]
-    rows += [("STOP", codec.STOP, "All models"), ("Flat", jerome.FLAT, "All models")]
+    rows += [
+        ("STOP", codec.STOP, "All models"),
+        ("Flat", jerome.FLAT, "All models"),
+        ("Flat (long press)", jerome.FLAT_LONG_PRESS, "All models"),
+    ]
     rows += [
         (f"{PRESET_NAMES[name]} {gesture}", code, "Wave" if name in ("lounge", "memory_2") else "All models")
         for name, codes in jerome.PRESETS.items()
@@ -2314,6 +2318,7 @@ def render_jerome_adjustable_timing() -> str:
                 ("Local clock", "After the probes"),
                 ("Movement", f"First tick after {jerome.TICK_MS} ms, then every {jerome.TICK_MS} ms"),
                 ("Preset save", f"One write after {jerome.PRESET_SAVE_S:g} s"),
+                ("Flat (long press)", f"One write after {jerome.FLAT_LONG_PRESS_S:g} s"),
                 ("Partial notification expiry", f"{jerome.RECEIVE_EXPIRY_S:g} s"),
             ),
         ),
