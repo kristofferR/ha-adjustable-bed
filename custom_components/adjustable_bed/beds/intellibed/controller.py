@@ -15,7 +15,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.exceptions import HomeAssistantError
 
 from ...card import CARD_LIGHTING, CARD_MASSAGE
-from ...command_scheduler import note_frame_skipped
+from ...command_scheduler import CommandKind, note_frame_skipped
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles.intellibed import (
@@ -487,6 +487,7 @@ class IntellibedController(ProfileExecution[Profile], BedController):
         setting = self.profile.timers.get(minutes)
         if setting is None:
             raise invalid("option_unavailable")
+        self._coordinator.require_persistent_command_connection("intellibed_timer_concurrent")
         link, token = self._subscribed_link()
         cancel = self._coordinator.cancel_command
         current = partial(self._subscription_is_current, link, token)
@@ -528,7 +529,7 @@ class IntellibedController(ProfileExecution[Profile], BedController):
             await asyncio.sleep(minutes * 60 + HHC_TIMER_FINISH_MS / 1000)
             if admitted():
                 await self._coordinator.async_execute_controller_command(
-                    turn_off, cancel_running=False, admit_if=admitted,
+                    turn_off, cancel_running=False, kind=CommandKind.SAFETY, admit_if=admitted,
                 )
         except (HomeAssistantError, TimeoutError) as error:
             _LOGGER.debug("Intellibed timer expiry did not finish: %s", error)

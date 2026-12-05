@@ -1878,7 +1878,8 @@ four writes to the same subscription.
 
 The massage timer offers 10, 20 and 30 minutes. Home Assistant keeps the
 connection open while counting down and sends head and foot massage off when
-it expires. **Increase massage timer** sends the app's separate receiver
+it expires. Two-address pairs need concurrent Bluetooth connections to start
+this countdown. **Increase massage timer** sends the app's separate receiver
 command. It does not change Home Assistant's countdown. The receiver's
 timer behavior remains unverified.
 

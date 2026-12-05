@@ -19,6 +19,7 @@ from custom_components.adjustable_bed.beds.intellibed.controller import (
     IntellibedController,
 )
 from custom_components.adjustable_bed.codec import keeson, motomotion
+from custom_components.adjustable_bed.command_scheduler import CommandKind
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.detection import detect_bed_type, detect_new_bed
 from custom_components.adjustable_bed.discovery_hints import first_pass
@@ -46,6 +47,7 @@ def make_bed(route="old"):
     coordinator = _FactoryCoordinator()
     coordinator.record_command_trace = MagicMock()
     coordinator.cancel_command = asyncio.Event()
+    coordinator.require_persistent_command_connection = MagicMock()
     coordinator.address = "AA:BB:CC:DD:17:20"
     client = SimpleNamespace(
         is_connected=True,
@@ -167,8 +169,9 @@ async def test_hhc_timer_writes_selector_and_turns_off_each_zone(minutes, frame)
     coordinator.handle_controller_state_updates = state_writer(state)
     coordinator.handle_controller_state_update = lambda key, value: state.update({key: value})
 
-    async def execute(operation, *, cancel_running, admit_if):
+    async def execute(operation, *, cancel_running, kind, admit_if):
         assert not cancel_running and admit_if()
+        assert kind is CommandKind.SAFETY
         await operation(bed)
 
     coordinator.async_execute_controller_command = execute
