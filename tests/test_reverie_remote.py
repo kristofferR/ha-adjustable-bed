@@ -16,7 +16,10 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.reverie.remote import ReverieRemoteController
 from custom_components.adjustable_bed.codec import reverie as codec
-from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+from custom_components.adjustable_bed.config_flow import (
+    AdjustableBedConfigFlow,
+    _confident_auto_detect,
+)
 from custom_components.adjustable_bed.const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_REMOTE,
@@ -95,6 +98,7 @@ def test_scanner_suggests_the_app_without_replacing_protocol_108(name, selected)
         _make_service_info(name=name, service_uuids=[REVERIE_SERVICE_UUID])
     )
     assert result.bed_type == BED_TYPE_REVERIE
+    assert _confident_auto_detect(result) == BED_TYPE_REVERIE
     assert (BED_TYPE_REVERIE_REMOTE in (result.ambiguous_types or ())) is selected
 
 

@@ -19,6 +19,7 @@ from ...errors import BedNotConnectedError, bluetooth_errors_translated, failed,
 from ...execution import LATCHED_HOLD_CEILING_MS
 from ...profiles import reverie_remote as app
 from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION
+from ..base import BedController
 from ..catalog_buttons import Kind, catalog_button, massage_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -60,6 +61,8 @@ class _Link:
 
 class ReverieRemoteController(ReverieController):
     """Use Protocol 108 commands with the Remote app's own gesture and light rules."""
+
+    read_positions = BedController.read_positions
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
@@ -186,9 +189,6 @@ class ReverieRemoteController(ReverieController):
     def on_disconnect(self) -> None:
         self._link = None
         super().on_disconnect()
-
-    async def read_positions(self, motor_count: int = 2) -> None:
-        """No position query is defined for this app."""
 
     async def _frame(
         self,
