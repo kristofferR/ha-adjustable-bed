@@ -216,6 +216,7 @@ from .const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_REVERIE_PAIRLINK,
+    BED_TYPE_REVERIE_REMOTE,
     BED_TYPE_RICHMAT,
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
@@ -294,6 +295,7 @@ from .const import (
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
+    BED_TYPE_WELLNESS_RETREAT,
     BED_TYPE_YAMADA,
     BED_TYPE_ZERO_G,
     BED_TYPE_ZINUS,
@@ -478,6 +480,8 @@ from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.okimiki import scan_matches as okimiki_scan_matches
 from .profiles.onlysnore import advertisement as onlysnore_advertisement
 from .profiles.relax_motion import discovery_matches as relax_motion_matches
+from .profiles.reverie_remote import LABEL as REVERIE_REMOTE_LABEL
+from .profiles.reverie_remote import NAME as REVERIE_REMOTE_NAME
 from .profiles.richmat import GARVEE_LABEL, GARVEE_VARIANT
 from .profiles.saatva import SCAN_UUIDS as SAATVA_SCAN_UUIDS
 from .profiles.sealy import matches_name as sealy_name
@@ -787,6 +791,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
     BED_TYPE_OKIN_REMOTE_BTS: "OKIN smart remote 2.1 app (DewertOkin)",
     "sleep_assistant": "Sleep Assist",
+    BED_TYPE_WELLNESS_RETREAT: "Wellness Retreat",
     BED_TYPE_SMART_LIFE_BASE: "Smart Life Base",
     BED_TYPE_AXIS: "Axis Adjustable Base",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
@@ -1070,6 +1075,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_OCTO: "OCTO Smart Control",
     BED_TYPE_COSYWORLD: "Cosyworld Smart Control",
     BED_TYPE_REVERIE: "Reverie app",
+    BED_TYPE_REVERIE_REMOTE: REVERIE_REMOTE_LABEL,
     BED_TYPE_REVERIE_NIGHTSTAND: "Reverie Nightstand app",
     BED_TYPE_REVERIE_PAIRLINK: "Reverie Pairlink (R510L / Harmoniq)",
     BED_TYPE_SMART_BASE: "Smart Base app (200IV2 / A8RM)",
@@ -3019,6 +3025,19 @@ def _detect_bed_type_with_app_candidates(
             result = DetectionResult("sven", 0.3, [*result.signals, signal])
         elif result.bed_type != "sven":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "sven"]))
+            result.signals.append(signal)
+    if (
+        first.name(BED_TYPE_REVERIE_REMOTE)
+        and service_info.name == REVERIE_REMOTE_NAME
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        signal = "app_hint:reverie_remote"
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_REVERIE_REMOTE, 0.3, [*result.signals, signal])
+        elif result.bed_type != BED_TYPE_REVERIE_REMOTE:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_REVERIE_REMOTE,
+            ]))
             result.signals.append(signal)
     if (
         cheers_smart_bed_app.picker_name(service_info.name or "")

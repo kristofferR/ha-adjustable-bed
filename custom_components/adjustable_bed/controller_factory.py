@@ -191,6 +191,7 @@ from .const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_REVERIE_PAIRLINK,
+    BED_TYPE_REVERIE_REMOTE,
     BED_TYPE_RICHMAT,
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
@@ -257,6 +258,7 @@ from .const import (
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
+    BED_TYPE_WELLNESS_RETREAT,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -381,6 +383,7 @@ class _BuilderSpec:
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
+    BED_TYPE_REVERIE_REMOTE: _ControllerSpec("reverie.remote", "ReverieRemoteController"),
     BED_TYPE_DUNLOPILLO_OFFLINE: _ControllerSpec(
         "furnimove.dunlopillo", "DunlopilloOfflineController"
     ),
@@ -552,6 +555,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_SHUS: _BuilderSpec("shus.controller"),
     BED_TYPE_TRUEMOTION: _BuilderSpec("truemotion.controller"),
     "sleep_assistant": _BuilderSpec("sleep_assistant.controller"),
+    BED_TYPE_WELLNESS_RETREAT: _BuilderSpec("sleep_assistant.wellness_retreat"),
     BED_TYPE_SMART_LIFE_BASE: _BuilderSpec("sleep_assistant.smart_life_base"),
     BED_TYPE_AXIS: _BuilderSpec("keeson.axis"),
     BED_TYPE_SLEEP_ASSIST_PRO: _BuilderSpec("keeson.sleep_assist_pro"),

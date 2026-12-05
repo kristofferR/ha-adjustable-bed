@@ -4,11 +4,13 @@ from ..const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_REVERIE_PAIRLINK,
+    BED_TYPE_REVERIE_REMOTE,
     REVERIE_NIGHTSTAND_SERVICE_UUID,
     REVERIE_PAIRLINK_SERVICE_UUID,
     REVERIE_SERVICE_UUID,
 )
-from ._hints import Hint, manufacturer, services
+from ..profiles.reverie_remote import NAME as REVERIE_REMOTE_NAME
+from ._hints import Hint, manufacturer, names, services
 
 # PairLink advertisement records: either company key, payload starting 0xC0.
 PAIRLINK_MANUFACTURER_IDS = frozenset({0xFFFF, 0x05B9})
@@ -16,6 +18,7 @@ PAIRLINK_MANUFACTURER_PREFIX = b"\xc0"
 
 HINTS: tuple[Hint, ...] = (
     *services(REVERIE_SERVICE_UUID, bed_types={BED_TYPE_REVERIE}),
+    names(REVERIE_REMOTE_NAME, bed_types={BED_TYPE_REVERIE_REMOTE}, connectable=True),
     *services(REVERIE_NIGHTSTAND_SERVICE_UUID, bed_types={BED_TYPE_REVERIE_NIGHTSTAND}),
     *services(REVERIE_PAIRLINK_SERVICE_UUID, bed_types={BED_TYPE_REVERIE_PAIRLINK}),
     *(

@@ -27,7 +27,7 @@ from ..base import BedController
 from . import rise
 
 OPERATIONS = (
-    "query", "rgb", "lamp_timer", "massage_timer", "massage_popup",
+    "query", "rgb", "lamp_timer", "aroma", "massage_timer", "massage_popup",
 )
 FIELDS: dict[vol.Marker, object] = {
     vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
@@ -35,6 +35,9 @@ FIELDS: dict[vol.Marker, object] = {
     vol.Optional("rgb_color"): vol.All(vol.ExactSequence((cv.byte, cv.byte, cv.byte)), vol.Coerce(tuple)),
     vol.Optional("seconds"): vol.All(cv.positive_int, vol.Range(max=300)),
     vol.Optional("timer_save", default=False): cv.boolean,
+    vol.Optional("aroma_times"): vol.All(
+        vol.ExactSequence((cv.positive_int, cv.positive_int, cv.positive_int)), vol.Coerce(tuple)
+    ),
     vol.Optional("progress"): vol.All(cv.positive_int, vol.Range(max=5)),
     vol.Optional("popup"): vol.In(("15", "30", "45", "toggle")),
 }
@@ -49,6 +52,7 @@ async def handle_richmat_rise(call: ServiceCall) -> None:
         cast(rise.Operation, call.data["operation"]), color=call.data.get("rgb_color"),
         seconds=call.data.get("seconds"), timer_save=call.data["timer_save"],
         progress=call.data.get("progress"), popup=call.data.get("popup"),
+        aroma_values=call.data.get("aroma_times"),
     )
     targets = _call_targets(call)
     admissions = [_capture_command_admission(coordinator, side, ("configuration",)) for coordinator, side in targets]

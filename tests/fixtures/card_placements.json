@@ -1544,6 +1544,12 @@
   "card_role": "up",
   "card_motor": "easyctrl_seat_4"
  },
+ "button:electrobed_decline": {
+  "card_section": "presets"
+ },
+ "button:electrobed_rise": {
+  "card_section": "presets"
+ },
  "button:elevate_actuator_1_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -5721,6 +5727,12 @@
   "card_section": "motors",
   "card_motor": "lumbar"
  },
+ "number:reverie_remote_back_target": {
+  "card_section": "utility"
+ },
+ "number:reverie_remote_legs_target": {
+  "card_section": "utility"
+ },
  "number:richmat_app_angle": {
   "card_section": "utility"
  },
@@ -5924,6 +5936,9 @@
  "number:vmatbasic_mood_speed": {
   "card_section": "lighting",
   "card_role": "mood"
+ },
+ "number:wellness_retreat_light_colour": {
+  "card_section": "lighting"
  },
  "select:active_sleep_speed": {
   "card_section": "utility"
@@ -6400,6 +6415,9 @@
  "select:vmatbasic_mood_palette": {
   "card_section": "lighting",
   "card_role": "mood"
+ },
+ "select:wellness_retreat_side": {
+  "card_section": "motors"
  },
  "sensor:active_sleep_height": {
   "card_section": "utility"

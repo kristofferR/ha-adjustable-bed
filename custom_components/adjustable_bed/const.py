@@ -489,6 +489,7 @@ BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
 BED_TYPE_SEALY_SMART_LIFE: Final = "sealy_smart_life"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
+BED_TYPE_WELLNESS_RETREAT: Final = "wellness_retreat"
 BED_TYPE_SMART_LIFE_BASE: Final = "smart_life_base"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_AEROFLEX: Final = "aeroflex"
@@ -583,6 +584,7 @@ BED_TYPE_SOLACE: Final = "solace"
 BED_TYPE_MOTOSLEEP: Final = "motosleep"
 
 BED_TYPE_REVERIE: Final = "reverie"
+BED_TYPE_REVERIE_REMOTE: Final = "reverie_remote"
 BED_TYPE_MATTRESS1ST: Final = "mattress1st"
 CONF_MATTRESS1ST_CONFIRMED_ADDRESS: Final = "mattress1st_confirmed_address"
 BED_TYPE_LEGGETT_PLATT: Final = "leggett_platt"  # Finds Gen2 or MlRM when it connects
@@ -1087,6 +1089,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_VISPRING,
     BED_TYPE_SLEEP_ASSISTANT,
+    BED_TYPE_WELLNESS_RETREAT,
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_AXIS,
     BED_TYPE_SLEEP_ASSIST_PRO,
@@ -1212,6 +1215,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SOLACE,
     BED_TYPE_MOTOSLEEP, BED_TYPE_RONCO_MOTION,
     BED_TYPE_REVERIE,
+    BED_TYPE_REVERIE_REMOTE,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_KEESON,
     BED_TYPE_ERGOMOTION,
