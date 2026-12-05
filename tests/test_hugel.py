@@ -16,6 +16,7 @@ from bleak import BleakClient
 from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
 from bleak.backends.bluezdbus.defs import BLUEZ_ERROR_IN_PROGRESS
 from bleak.exc import BleakError
+from bleak_esphome.backend.client import ESPHomeClient
 from dbus_fast import Message, MessageType
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -278,6 +279,35 @@ async def test_session_confirmation_and_finite_control_cadence(runtime):
     target._cancel_disconnect_timer()
 
 
+async def test_esphome_save_requires_confirmation_and_holds_slot(runtime, monkeypatch):
+    target, client, writer, _notify, _bus = runtime
+    client._backend = Mock(
+        spec=ESPHomeClient, address=ADDRESS, _address_as_int=int(ADDRESS.replace(":", ""), 16),
+        _source="AA:BB:CC:DD:EE:02", _client=object(),
+    )
+    monkeypatch.setattr(
+        target, "_async_refresh_proxy_gatt_client", AsyncMock(),
+    )
+    with virtual_clock() as clock:
+        assert await target.async_connect()
+        assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [CONFIRM] * 5
+        client.write_gatt_char.reset_mock()
+        controller = target.controller
+        assert isinstance(controller, hugel.HugelController)
+        save = next(spec for spec in controller.controller_button_specs if spec.key == "program_memory_4")
+        assert save.enforce_confirmation and save.hold is None
+        with pytest.raises(ServiceValidationError):
+            await controller.program_memory(4)
+        client.write_gatt_char.assert_not_awaited()
+        start = clock.time()
+        await target.async_execute_controller_command(save.press_fn)
+        writes = client.write_gatt_char.await_args_list
+        assert clock.time() - start == pytest.approx(5.3)
+        assert [call.args[1] for call in writes] == [_ORDINARY["memory-d"]] * 17 + [STOP]
+        assert all(call.args[0] is writer and call.kwargs == {"response": True} for call in writes)
+    target._cancel_disconnect_timer()
+
+
 async def test_under_bed_light_button_uses_admitted_writer_and_release(runtime):
     target, _client, writer, _notify, bus = runtime
     events = []
@@ -292,8 +322,10 @@ async def test_under_bed_light_button_uses_admitted_writer_and_release(runtime):
     with virtual_clock():
         assert await target.async_connect()
         assert [frame for frame, _ in events] == [CONFIRM] * 5
-        (spec,) = target.controller.controller_button_specs
-        assert spec.key == "hugel_under_bed_light"
+        spec = next(
+            spec for spec in target.controller.controller_button_specs
+            if spec.key == "hugel_under_bed_light"
+        )
         assert spec.card == CARD_LIGHTING
         assert spec.hold is None
         start = asyncio.get_running_loop().time()

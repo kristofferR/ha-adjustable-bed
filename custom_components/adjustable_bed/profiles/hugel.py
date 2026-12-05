@@ -10,6 +10,7 @@ REFRESH_MS: Final = 300
 RELEASE_MS: Final = 100
 PRESS_MS: Final = 450
 MAX_HOLD_MS: Final = 5_000
+MEMORY_SAVE_MS: Final = 5_200
 CONFIRMATION_COUNT: Final = 5
 CONFIRMATION_INTERVAL_S: Final = 1.0
 CONFIRMATION: Final = keeson.checked(b"\xe1\x80\x05")

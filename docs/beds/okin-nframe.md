@@ -8792,9 +8792,8 @@ Based on RÖWA Fernbedienung 1.1.0.
 
 Select the exact stock app and layout in setup. Confirm that the app moves
 your bed at the Bluetooth address shown in Home Assistant. Setup verifies the
-selected receiver's Bluetooth services through a local Linux adapter using
-BlueZ. All controls require that local adapter. Detection requires explicit
-app selection.
+selected receiver's Bluetooth services through a local BlueZ adapter or an
+active ESPHome proxy. Detection requires explicit app selection.
 
 Each connection checks for a unique command and notification characteristic
 inside the Key/LED service. The marker selects R1 when it appears inside that
@@ -8815,9 +8814,9 @@ A tap sends a single key frame. A hold refreshes one active key at a
 time and uses the normal Home Assistant lease ceiling. When a hold ends, the
 controller attempts one neutral burst on the connection that received the
 movement. Stop ends the active hold and waits for this release. A submitted
-write keeps the Bluetooth lane until BlueZ replies or the one-second transport
-watchdog expires. If BlueZ cannot confirm the write, Home Assistant retires that
-link. Stop reports an unresolved movement even after disconnect. A later movement
+write keeps the Bluetooth lane until the transport replies or the one-second
+watchdog expires. An uncertain write retires the link. On ESPHome, the proxy
+must also confirm disconnection before a new command can use the receiver. Stop reports an unresolved movement even after disconnect. A later movement
 with a completed neutral burst clears that outcome.
 
 #### Notifications
@@ -8851,7 +8850,8 @@ A confirmed save sends nine arm frames followed by five slot frames. The
 controller blocks saving when the receiver reports the child lock indicator
 as active.
 
-Enable the synchronization, outlet, child lock or massage buttons in the
+Enable **Alternate memory 3** in the entity registry to send the auxiliary
+page's key. Enable the synchronization, outlet, child lock or massage buttons in the
 entity registry if your receiver has those features. They send a short
 press of the corresponding handset key.
 
@@ -8877,6 +8877,7 @@ press of the corresponding handset key.
 | Memory 2 | four_axes | `E5 FE 16 00 00 20 00 E6` | `04 02 00 00 20 00` |
 | Memory 3 | four_axes | `E5 FE 16 00 00 40 00 C6` | `04 02 00 00 40 00` |
 | Under-bed light | four_axes | `E5 FE 16 00 02 00 00 04` | `04 02 00 02 00 00` |
+| Alternate memory 3 | four_axes | `E5 FE 16 00 00 30 00 D6` | `04 02 00 00 30 00` |
 | Synchronization | four_axes | `E5 FE 16 00 00 01 00 05` | `04 02 00 00 01 00` |
 | Outlet | four_axes | `E5 FE 16 00 00 02 00 04` | `04 02 00 00 02 00` |
 | Child lock | four_axes | `E5 FE 16 08 00 00 00 FE` | `04 02 08 00 00 00` |
@@ -8927,8 +8928,9 @@ that characteristic before subscribing to LED notifications.
 
 #### Controls
 
-Legacy RÖWA offers four memory recall keys. Saving requires receiver evidence
-of how the separate Store key interacts with a memory key. **Lower all
+Legacy RÖWA offers four memory recall keys. Enable **Memory store** in the
+entity registry to send the handset's independent Store key. How the receiver
+combines Store with a memory key remains unverified. **Lower all
 sections** uses all four down bits even in the two- and three-section layouts.
 
 <!-- generated:roewa-legacy-controls -->
@@ -8956,6 +8958,7 @@ sections** uses all four down bits even in the two- and three-section layouts.
 | Memory 3 | hs2, hs3, hs4 | `E5 FE 16 00 00 40 00 C6` | `04 02 00 00 40 00` |
 | Memory 4 | hs2, hs3, hs4 | `E5 FE 16 00 00 80 00 86` | `04 02 00 00 80 00` |
 | Under-bed light | hs2, hs3, hs4 | `E5 FE 16 00 02 00 00 04` | `04 02 00 02 00 00` |
+| Memory store | hs2, hs3, hs4 | `E5 FE 16 00 01 00 00 05` | `04 02 00 01 00 00` |
 | Neutral | hs2, hs3, hs4 | `E5 FE 16 00 00 00 00 06` | `04 02 00 00 00 00` |
 
 | Role | Service | Characteristic |

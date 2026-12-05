@@ -105,6 +105,21 @@ def receiver(route="r1", *, native=True):
     return result
 
 
+@pytest.mark.parametrize(("bed", "variant", "key", "command"), [
+    (FROLI, "four_axes", "auxiliary_memory_3", "040200003000"),
+    (ROEWA, "hs2", "memory_store", "040200010000"),
+])
+async def test_optional_handset_memory_keys(bed, variant, key, command):
+    device = receiver()
+    with virtual_clock():
+        _, controller = await controller_for(device, selection(bed, variant))
+        button = next(spec for spec in controller.controller_button_specs if spec.key == key)
+        assert button.entity_registry_enabled_default is False
+        await button.press_fn(controller)
+    writes = [event[3] for event in device.calls if event[3]]
+    assert writes == [command, *([FRAMES["r1"][0]] * app.RELEASE_BEFORE_REFRESH)]
+
+
 def session(coordinator, client):
     generation = coordinator.connection_generation
     return SimpleNamespace(

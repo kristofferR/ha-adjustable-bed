@@ -26,11 +26,13 @@ from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
 from ..entity_specs import ControllerMotorHoldSpec, MotorControlSpec
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
+from ..proxy_write import esphome_peer
 
 if TYPE_CHECKING:
     from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
     from bleak.backends.characteristic import BleakGATTCharacteristic
     from bleak.backends.service import BleakGATTServiceCollection
+    from bleak_esphome.backend.client import ESPHomeClient
     from dbus_fast.aio import MessageBus
 
     from ...coordinator import AdjustableBedCoordinator
@@ -47,8 +49,9 @@ class _DispatchEnded(Exception):
 class _Link:
     client: BleakClient
     address: str
-    backend: BleakClientBlueZDBus
-    bus: MessageBus
+    backend: BleakClientBlueZDBus | None
+    bus: MessageBus | None
+    proxy: ESPHomeClient | None
     services: BleakGATTServiceCollection
     tx: BleakGATTCharacteristic
     rx: BleakGATTCharacteristic
@@ -66,7 +69,8 @@ class _Link:
             not self.client.is_connected
             or self.client.address.casefold() != self.address.casefold()
             or native_bluez_backend(self.client) is not self.backend
-            or self.backend._bus is not self.bus
+            or (self.backend is not None and self.backend._bus is not self.bus)
+            or esphome_peer(self.client, self.address) is not self.proxy
             or self.client.services is not self.services
         ):
             raise BedNotConnectedError()
@@ -115,6 +119,14 @@ class _Link:
             if family is not None:
                 self.requested.add(family)
 
+        if self.proxy is not None:
+            check()
+            submitted()
+            await self.client.write_gatt_char(self.tx, frame, response=False)
+            note_write_not_counted()  # Only the enclosing movement write records delivery.
+            return
+
+        assert self.backend is not None
         await write_bluez_with_admission(
             self.client, self.backend, self.tx, frame,
             response=False, admit=check, on_submit=submitted if family is not None else None,
@@ -133,7 +145,9 @@ def _select_link(client: BleakClient, address: str, data: Mapping[str, object]) 
     if not client.is_connected:
         raise BedNotConnectedError()
     backend = native_bluez_backend(client)
-    if backend is None or (bus := backend._bus) is None:
+    bus = backend._bus if backend is not None else None
+    proxy = esphome_peer(client, address)
+    if bus is None and proxy is None:
         raise BedNotConnectedError("lattoflex_backend")
 
     table = client.services
@@ -159,7 +173,7 @@ def _select_link(client: BleakClient, address: str, data: Mapping[str, object]) 
     rx = role(codec.RESPONSE_CHAR_UUID, "notify")
     if tx.handle == rx.handle:
         raise BedNotConnectedError("lattoflex_roles")
-    return _Link(client, address, backend, bus, table, tx, rx)
+    return _Link(client, address, backend, bus, proxy, table, tx, rx)
 
 
 async def _query(

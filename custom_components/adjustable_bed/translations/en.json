@@ -206,7 +206,7 @@
       },
       "retry_lattoflex_receiver": {
         "title": "Check the Lattoflex receiver",
-        "description": "Wake **{name}**, close the Lattoflex app and try again. Home Assistant needs a direct Linux Bluetooth adapter using BlueZ and a reply from the selected receiver.\n\n{capabilities}",
+        "description": "Wake **{name}**, close the Lattoflex app and try again. Home Assistant needs a BlueZ adapter or an active ESPHome Bluetooth proxy, and a reply from the selected receiver.\n\n{capabilities}",
         "data": {
           "action": "What next"
         }
@@ -252,7 +252,7 @@
       },
       "retry_hugel_receiver": {
         "title": "Check the Hugel Motion Plus receiver",
-        "description": "Wake **{name}**, close Hugel® Smart Bed Control and use a local BlueZ Bluetooth adapter. Home Assistant needs a recent advertisement from the selected address and the receiver’s write and notification channels.\n\n{capabilities}",
+        "description": "Wake **{name}**, close Hugel® Smart Bed Control and use a BlueZ adapter or an active ESPHome proxy. Home Assistant needs a recent advertisement from the selected address and the receiver’s write and notification channels.\n\n{capabilities}",
         "submit": "Continue",
         "data": {
           "action": "What next"
@@ -16890,7 +16890,7 @@
       "message": "Select the original app and its layout, then confirm the exact Bluetooth receiver."
     },
     "okin_legacy_bluez": {
-      "message": "This receiver requires a local Bluetooth adapter using BlueZ."
+      "message": "This receiver requires a BlueZ adapter or an active ESPHome Bluetooth proxy."
     },
     "okin_legacy_roles": {
       "message": "The receiver is missing a unique Bluetooth control or notification channel in the expected service."
@@ -16908,7 +16908,7 @@
       "message": "Reconfigure the bed and confirm the exact receiver the Lattoflex app controls."
     },
     "lattoflex_backend": {
-      "message": "Lattoflex needs a local Linux Bluetooth adapter."
+      "message": "Lattoflex requires a BlueZ adapter or an active ESPHome Bluetooth proxy."
     },
     "lattoflex_roles": {
       "message": "The selected receiver does not expose the Lattoflex command and notification channels."
@@ -17013,7 +17013,7 @@
       "message": "This receiver does not expose the MOTECK TBA5 Bluetooth write and notification channels."
     },
     "moteck_tba5_adapter": {
-      "message": "Choose a direct Home Assistant Bluetooth adapter with a verifiable address for MOTECK TBA5."
+      "message": "Choose a BlueZ adapter or an ESPHome proxy that reports its Bluetooth adapter address."
     },
     "moteck_tba5_identity": {
       "message": "The MOTECK TBA5 address exchange did not complete. Close the phone app, wake the bed and try again."
@@ -17049,7 +17049,7 @@
       "message": "The selected ErgoGuest receiver did not provide its Bluetooth command channel."
     },
     "hugel_native_bluez": {
-      "message": "Hugel Motion Plus requires a local Bluetooth adapter using BlueZ."
+      "message": "Hugel Motion Plus requires a BlueZ adapter or an active ESPHome Bluetooth proxy."
     },
     "hugel_gatt_roles": {
       "message": "The selected Hugel receiver did not provide the expected Bluetooth write and notification channels."
@@ -17070,10 +17070,10 @@
       "message": "Try a local Bluetooth adapter. Tempur China needs a write-without-response channel on an ESPHome proxy."
     },
     "luffabenzpro3_management_backend": {
-      "message": "LUFFABENZPRO3 cannot use this Bluetooth proxy. Use a local Bluetooth adapter or a compatible proxy."
+      "message": "LUFFABENZPRO3 cannot use the Home Assistant Bluetooth management backend. Use a BlueZ adapter or an active ESPHome proxy."
     },
     "luffabenzpro3_proxy_write": {
-      "message": "This Bluetooth proxy needs a write-without-response channel for LUFFABENZPRO3. Try a local Bluetooth adapter."
+      "message": "The Bluetooth proxy could not verify the selected LUFFABENZPRO3 receiver address. Try another adapter."
     },
     "hugel_receiver_confirmation": {
       "message": "Open Reconfigure and confirm the exact Bluetooth address that the Hugel app controls."
