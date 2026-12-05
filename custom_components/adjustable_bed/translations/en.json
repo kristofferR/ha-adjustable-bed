@@ -8554,6 +8554,9 @@
       }
     },
     "switch": {
+      "purely_sleep_detection": {
+        "name": "Detection"
+      },
       "aireloom_outlet": {
         "name": "Power outlet"
       },
@@ -11286,6 +11289,13 @@
         }
       },
       "jerome_adjustable_base_side": {
+        "name": "Controlled side",
+        "state": {
+          "left": "Left",
+          "right": "Right"
+        }
+      },
+      "purely_sleep_side": {
         "name": "Controlled side",
         "state": {
           "left": "Left",
@@ -17117,13 +17127,22 @@
       "message": "Choose the buzzer alone, or turn the sound off to use a wake position or massage."
     },
     "purely_sleep_product_required": {
-      "message": "Choose NXPS200 (JLRN) or PS200 (VJRM) for Purely Sleep normal mode."
+      "message": "Choose your Purely Sleep product in setup."
     },
     "purely_sleep_gatt": {
       "message": "Purely Sleep needs one supported Bluetooth service with its exact writable characteristic and a notification channel."
     },
     "purely_sleep_version_one": {
-      "message": "This Purely Sleep bed reported protocol version 1. Version-one controls are not supported yet."
+      "message": "This control is unavailable in Purely Sleep protocol version 1."
+    },
+    "purely_sleep_clock_unavailable": {
+      "message": "The bed has not reported alarm support on this connection."
+    },
+    "purely_sleep_strip_unavailable": {
+      "message": "The bed has not reported color light support on this connection."
+    },
+    "purely_sleep_detection_unavailable": {
+      "message": "The bed has not reported detection support on this connection."
     },
     "active_sleep_normal_mode_required": {
       "message": "The bed must report normal operating mode before it can be controlled."

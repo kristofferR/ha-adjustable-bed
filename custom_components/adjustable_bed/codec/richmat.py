@@ -283,7 +283,12 @@ def light_timer(high: int, low: int) -> bytes:
 
 def rgb(red: int, green: int, blue: int) -> bytes:
     """Two frames in one write: ``6E 0C FF R sum8 6E 0D G B sum8``."""
-    return frame(BED, 0x0C, 0xFF, red) + frame(BED, 0x0D, green, blue)
+    return b"".join(rgb_records(red, green, blue))
+
+
+def rgb_records(red: int, green: int, blue: int) -> tuple[bytes, bytes]:
+    """The legacy RGB records for apps that queue each channel group separately."""
+    return frame(BED, 0x0C, 0xFF, red), frame(BED, 0x0D, green, blue)
 
 
 def local_group(name: str | None) -> bytes:

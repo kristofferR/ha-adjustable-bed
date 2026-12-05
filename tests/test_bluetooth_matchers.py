@@ -172,6 +172,30 @@ def test_ifit_is_offered_beside_the_existing_shared_receiver() -> None:
     assert recommend_profile({const.CONF_BED_TYPE: const.BED_TYPE_IFIT}, info, {}) is None
 
 
+@pytest.mark.parametrize(
+    ("local_name", "expected"),
+    [("Remote L&P sleeper", True), ("Remote L&Psleeper", False),
+     ("Remote COOL 123", True), ("Remote cool 123", False), (None, False)],
+)
+def test_purely_sleep_uses_the_case_sensitive_packet_name(local_name, expected):
+    info = _info("Cached COOL receiver")
+    packet_name = (local_name or "").encode()
+    info.raw = bytes((len(packet_name) + 1, 0x09)) + packet_name if packet_name else b""
+    assert bool(first_pass(info).name(const.BED_TYPE_PURELY_SLEEP)) is expected
+    result = detect_bed_type_detailed(info)
+    candidates = (result.bed_type, *(result.ambiguous_types or ()))
+    assert (const.BED_TYPE_PURELY_SLEEP in candidates) is expected
+
+
+def test_purely_sleep_is_offered_alongside_a_known_richmat_transport():
+    name = b"QRRM1234"
+    info = _info(name.decode(), service_uuids=(const.RICHMAT_WILINKE_SERVICE_UUIDS[2],))
+    info.raw = bytes((len(name) + 1, 0x09)) + name
+    result = detect_bed_type_detailed(info)
+    assert result.bed_type == const.BED_TYPE_RICHMAT
+    assert const.BED_TYPE_PURELY_SLEEP in (result.ambiguous_types or ())
+
+
 def test_cheers_mattress_discovery_requires_more_than_a_numeric_prefix() -> None:
     gate = _gate()
     assert DOMAIN not in gate.match_domains(_info(name="0123"))
