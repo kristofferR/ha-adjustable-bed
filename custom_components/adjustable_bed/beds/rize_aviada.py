@@ -259,6 +259,8 @@ class RizeAviadaController(Okin5ASessionController):
             submitted_at = loop.time()
 
         async def release() -> None:
+            if context is not None and context.finish_paired_frames is not None:
+                await context.finish_paired_frames()
             if submitted_at is None:
                 return
             try:

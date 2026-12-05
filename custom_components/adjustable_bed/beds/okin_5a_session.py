@@ -13,6 +13,7 @@ from ..address_lock import async_get_connect_lock
 from ..bluetooth_transport import client_source, esphome_backend
 from ..codec.okin_5a import TRANSPORTS
 from ..command_scheduler import (
+    PairedFramesEnded,
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
@@ -327,6 +328,9 @@ class Okin5ASessionController(Okin7ByteController):
             context is not None and context.paired_frame is not None
             and not session_frame and not cleanup_frame
         ):
-            await context.paired_frame(send)
+            try:
+                await context.paired_frame(send)
+            except PairedFramesEnded:
+                raise WriteEnded from None
         else:
             await send()

@@ -179,7 +179,8 @@ def test_manual_route_keeps_existing_profile_ids_and_aliases():
     assert not supports_single_address_pairing(BED)
 
 
-async def test_tandem_submits_each_ordinary_frame_to_left_then_right(
+@pytest.fixture
+async def tandem(
     hass, monkeypatch, enable_custom_integrations, raw_scanner,
     mock_coordinator_connected, mock_establish_connection,
 ):
@@ -202,6 +203,14 @@ async def test_tandem_submits_each_ordinary_frame_to_left_then_right(
     await hass.async_block_till_done()
     pair = entry_runtime(hass, entry.entry_id)
     assert isinstance(pair, PairedBedCoordinator)
+    try:
+        yield pair, left, right
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_tandem_submits_each_ordinary_frame_to_left_then_right(tandem):
+    pair, left, right = tandem
     writes = []
     right_started = asyncio.Event()
 
@@ -223,18 +232,47 @@ async def test_tandem_submits_each_ordinary_frame_to_left_then_right(
 
     left.write_gatt_char.side_effect = left_write
     right.write_gatt_char.side_effect = right_write
-    try:
-        await asyncio.wait_for(pair.async_execute_controller_command(adjust), timeout=5)
-        assert writes == [
-            (side, FRAMES[command])
-            for command in ("light_off", "flat")
-            for side in (const.SIDE_LEFT, const.SIDE_RIGHT)
-        ]
-        writes.clear()
-        await pair.async_execute_controller_command(lambda controller: controller.preset_flat(), side=const.SIDE_RIGHT)
-        assert writes == [(const.SIDE_RIGHT, FRAMES["flat"])]
-    finally:
-        assert await hass.config_entries.async_unload(entry.entry_id)
+    await asyncio.wait_for(pair.async_execute_controller_command(adjust), timeout=5)
+    assert writes == [
+        (side, FRAMES[command])
+        for command in ("light_off", "flat")
+        for side in (const.SIDE_LEFT, const.SIDE_RIGHT)
+    ]
+    writes.clear()
+    await pair.async_execute_controller_command(
+        lambda controller: controller.preset_flat(), side=const.SIDE_RIGHT,
+    )
+    assert writes == [(const.SIDE_RIGHT, FRAMES["flat"])]
+
+
+async def test_finite_tandem_massage_releases_both_sides_with_unequal_write_latency(tandem):
+    pair, left, right = tandem
+    hold = FRAMES["massage_up_held"]
+    release = FRAMES["intensity_release"]
+    writes = []
+
+    async def slow_left(_char, frame, **_kwargs):
+        writes.append((round(clock.now * 1000), const.SIDE_LEFT, frame))
+        if frame == hold and sum(side == const.SIDE_LEFT for _, side, _ in writes) == 1:
+            await asyncio.sleep(0.07)
+
+    async def fast_right(_char, frame, **_kwargs):
+        writes.append((round(clock.now * 1000), const.SIDE_RIGHT, frame))
+
+    left.write_gatt_char.side_effect = slow_left
+    right.write_gatt_char.side_effect = fast_right
+    with virtual_clock() as clock:
+        await asyncio.wait_for(
+            pair.async_execute_controller_command(
+                lambda controller: controller.hold_control("massage_up_held", 250),
+            ),
+            timeout=0.5,
+        )
+    assert writes[:2] == [(0, const.SIDE_LEFT, hold), (70, const.SIDE_RIGHT, hold)]
+    assert sorted(writes[-2:]) == [
+        (250, const.SIDE_LEFT, release), (250, const.SIDE_RIGHT, release),
+    ]
+    assert all(at < 250 and frame == hold for at, _, frame in writes[:-2])
 
 
 @pytest.mark.parametrize("mode", ("valid", "decoded_only", "stale", "source", "foreign", "writer", "backend"))

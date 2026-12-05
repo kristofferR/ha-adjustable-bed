@@ -49,6 +49,7 @@ from .command_scheduler import (
     CommandHandle,
     CommandKind,
     CommandOutcome,
+    PairedFramesEnded,
     PreparedCommandInvalidated,
     command_resources,
     current_command_context,
@@ -758,6 +759,14 @@ class _OrderedFrames:
         self.round = asyncio.get_running_loop().create_future()
         self.failure: BaseException | None = None
 
+    async def finish(self) -> None:
+        """Wake peers waiting for frames that a finished side won't submit."""
+        async with self.condition:
+            if self.failure is None:
+                self.failure = PairedFramesEnded()
+                self.round.set_result(None)
+                self.condition.notify_all()
+
     async def run(
         self, side: str, write: Callable[[], Awaitable[None]], *, cancel: asyncio.Event,
     ) -> None:
@@ -784,6 +793,8 @@ class _OrderedFrames:
                 completed = self.round
             await write()
             async with self.condition:
+                if self.failure is not None:
+                    raise self.failure
                 self.turn += 1
                 if self.turn == len(self.sides):
                     self.turn = 0
@@ -1089,6 +1100,8 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                         handle.context.pulse_count, handle.context.pulse_delay_ms = pulse_plan
                     if frames is not None:
                         handle.context.paired_frame = partial(frames.run, side, cancel=handle.context.cancel_event)
+                        if aviada_ordered:
+                            handle.context.finish_paired_frames = frames.finish
                     child.commit_prepared_command(handle)
                 committed = True
 
