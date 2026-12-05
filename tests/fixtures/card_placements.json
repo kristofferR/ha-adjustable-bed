@@ -4100,6 +4100,12 @@
  "button:truemotion_version": {
   "card_section": "hidden"
  },
+ "button:tsi_rfp_interrupt_routine": {
+  "card_section": "utility"
+ },
+ "button:tsi_rfp_restore_frequency": {
+  "card_section": "massage"
+ },
  "button:tsi_rfp_status_refresh": {
   "card_section": "hidden"
  },
@@ -5784,6 +5790,9 @@
  },
  "number:thrivesleep_light_seconds": {
   "card_section": "lighting"
+ },
+ "number:tsi_rfp_massage_frequency": {
+  "card_section": "massage"
  },
  "number:tv_lift_position_estimated": {
   "card_section": "motors",

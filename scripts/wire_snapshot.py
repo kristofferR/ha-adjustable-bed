@@ -2100,11 +2100,15 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == const.BED_TYPE_TSI_RFP:
         return Scenario(
             id=bed_type, bed_type=bed_type,
-            entry_data={const.CONF_TSI_RFP_RECEIVER: FakeClient.address},
+            entry_data={
+                const.CONF_TSI_RFP_RECEIVER: FakeClient.address,
+                const.CONF_TSI_RFP_LAYOUT: "BEST+_BOX",
+            },
             replies={
-                "write:0801040000000000": (
-                    "200604000000000000000000000300000000000031000000ceff000000230000"
-                ),
+                f"write:08{csn:02x}040000000000": (
+                    "2006040000000000000000000003000000000000000000000000000000230000"
+                )
+                for csn in range(1, 256)
             },
         )
     if bed_type == "dandy_home":
