@@ -22682,8 +22682,14 @@ controls appear. A8RM has back and leg movement, Flat, Zero gravity with a
 separate Save action, and a bed-light toggle. The toggle is a button because
 the handset does not report the light's state. Saving a memory or named preset
 requires confirmation. BNRM exposes its handset's Flat action and memory
-positions 1 and 3. D7RM can raise
-the head and foot together using a held button.
+positions 1 and 3. BLRM has an alternate Flat recall and save, and the BLRM
+and GGRM massage Off buttons use the app's layout-specific command. APRM's
+massage timers follow the handset's 15- and 30-minute labels.
+
+D7RM has a held head-and-foot raise. The reset action on equipped layouts
+requires confirmation. E3RM has a synchronization switch, while APRM and
+AQRM include the app's three separate movement mode buttons. Layouts with
+numbered mode tabs send the selected mode on framed connections.
 
 #### Timing
 
@@ -22742,37 +22748,38 @@ mode used by Home Assistant.
 | Back | ``34`` / ``37`` | ``6E 01 00 24 93`` / ``6E 01 00 25 94`` | 6BRM, TWRM |
 | Legs | ``36`` / ``41`` | ``6E 01 00 26 95`` / ``6E 01 00 27 96`` | 6BRM, TWRM |
 | Head feet | ``38`` / ``39`` | ``6E 01 00 29 98`` / ``6E 01 00 2A 99`` | 6BRM, TWRM |
-| Back | ``24`` / ``25`` | ``6E 01 00 24 93`` / ``6E 01 00 25 94`` | A0RM, A1RM, A8RM, APRM, AQRM, B8TT, B9TT, BLRM, BNRM, D7RM, E3RM, GGRM, I4RM, I5RM, WPRM, ZR00, ZR01, ZRA2, ZRI0 |
-| Legs | ``26`` / ``27`` | ``6E 01 00 26 95`` / ``6E 01 00 27 96`` | A0RM, A1RM, A8RM, APRM, AQRM, B8TT, B9TT, BLRM, BNRM, D7RM, E3RM, GGRM, I4RM, I5RM, WPRM, ZR00, ZRA2, ZRI0 |
+| Back | ``24`` / ``25`` | ``6E 01 00 24 93`` / ``6E 01 00 25 94`` | A0RM, A1RM, A8RM, APRM, AQRM, B8TT, B9TT, BLRM, BNRM, D7RM, E3RM, GGRM, I4RM, I5RM, WPRM, ZR00, ZR01, ZRA2, ZRI0, BTRM, BURM, BVRM, BWRM, DHRM, DIRM, DQRM, DRRM, DWRM, ECRM, EKRM, EPRM, F5RM, FNRM, G4RM, GHRM, GSRM |
+| Legs | ``26`` / ``27`` | ``6E 01 00 26 95`` / ``6E 01 00 27 96`` | A0RM, A1RM, A8RM, APRM, AQRM, B8TT, B9TT, BLRM, BNRM, D7RM, E3RM, GGRM, I4RM, I5RM, WPRM, ZR00, ZRA2, ZRI0, BTRM, BURM, BVRM, BWRM, DHRM, DIRM, DQRM, DRRM, DWRM, ECRM, EKRM, EPRM, F5RM, FNRM, G4RM, GHRM, GSRM |
 | Motor 3 | ``3F`` / ``40`` | ``6E 01 00 3F AE`` / ``6E 01 00 40 AF`` | A0RM, A1RM, GGRM, I4RM, I5RM |
-| Flat | ``31`` | ``6E 01 00 31 A0`` | A0RM, A1RM, A8RM, APRM, B8TT, B9TT, BLRM, D7RM, GGRM, I4RM, I5RM, ZRA2, ZRI0 |
-| Zero gravity | ``45`` / ``66`` | ``6E 01 00 45 B4`` / ``6E 01 00 66 D5`` | A0RM, A1RM, A8RM, B8TT, B9TT, BLRM, BNRM, D7RM, GGRM, I4RM, I5RM, ZRA2, ZRI0 |
-| Anti-snore | ``46`` / ``69`` | ``6E 01 00 46 B5`` / ``6E 01 00 69 D8`` | A0RM, BNRM, D7RM, GGRM, I4RM, I5RM, ZRA2, ZRI0 |
-| TV | ``58`` / ``64`` | ``6E 01 00 58 C7`` / ``6E 01 00 64 D3`` | A0RM, BLRM, BNRM |
-| Memory 1 | ``2E`` / ``2B`` | ``6E 01 00 2E 9D`` / ``6E 01 00 2B 9A`` | A0RM, A1RM, B9TT, BLRM, BNRM, D7RM, GGRM, I4RM, I5RM, ZRA2, ZRI0 |
-| Memory 2 | ``2F`` / ``2C`` | ``6E 01 00 2F 9E`` / ``6E 01 00 2C 9B`` | A0RM, A1RM, I5RM, ZRA2 |
+| Flat | ``31`` | ``6E 01 00 31 A0`` | A0RM, A1RM, A8RM, APRM, B8TT, B9TT, BLRM, D7RM, GGRM, I4RM, I5RM, ZRA2, ZRI0, BTRM, BURM, BVRM, BWRM, DHRM, DIRM, DQRM, DRRM, DWRM, ECRM, EKRM, EPRM, F5RM, FNRM, G4RM, GHRM, GSRM |
+| Zero gravity | ``45`` / ``66`` | ``6E 01 00 45 B4`` / ``6E 01 00 66 D5`` | A0RM, A1RM, A8RM, B8TT, B9TT, BLRM, BNRM, D7RM, GGRM, I4RM, I5RM, ZRA2, ZRI0, BURM, BVRM, DHRM, DIRM, DQRM, DRRM, DWRM, ECRM, EPRM, F5RM, FNRM, G4RM, GHRM, GSRM |
+| Anti-snore | ``46`` / ``69`` | ``6E 01 00 46 B5`` / ``6E 01 00 69 D8`` | A0RM, BNRM, D7RM, GGRM, I4RM, I5RM, ZRA2, ZRI0, BVRM, DHRM, DIRM, DQRM, DWRM, ECRM, EPRM, F5RM, FNRM, G4RM, GHRM, GSRM |
+| TV | ``58`` / ``64`` | ``6E 01 00 58 C7`` / ``6E 01 00 64 D3`` | A0RM, BLRM, BNRM, BURM, BVRM, DHRM, DIRM, DQRM, DWRM, GSRM |
+| Memory 1 | ``2E`` / ``2B`` | ``6E 01 00 2E 9D`` / ``6E 01 00 2B 9A`` | A0RM, A1RM, B9TT, BLRM, BNRM, D7RM, GGRM, I4RM, I5RM, ZRA2, ZRI0, BTRM, BURM, BVRM, BWRM, DHRM, DIRM, DQRM, DRRM, DWRM, ECRM, EPRM, F5RM, FNRM, G4RM, GHRM, GSRM |
+| Memory 2 | ``2F`` / ``2C`` | ``6E 01 00 2F 9E`` / ``6E 01 00 2C 9B`` | A0RM, A1RM, I5RM, ZRA2, BURM, BVRM, DHRM, DIRM, DWRM, ECRM, F5RM, GHRM |
 | Memory 3 | ``30`` / ``2D`` | ``6E 01 00 30 9F`` / ``6E 01 00 2D 9C`` | A0RM, BNRM, ZRA2 |
-| Increase head massage | ``4C`` | ``6E 01 00 4C BB`` | A0RM, A1RM, APRM, BLRM, BNRM, D7RM, GGRM, I4RM, I5RM, ZRI0 |
-| Increase foot massage | ``4E`` | ``6E 01 00 4E BD`` | A0RM, A1RM, APRM, B8TT, B9TT, BLRM, BNRM, D7RM, GGRM, I4RM, I5RM, ZRI0 |
-| Change massage mode | ``48`` | ``6E 01 00 48 B7`` | A0RM, A1RM, APRM, BLRM, BNRM, GGRM |
-| Turn off massage | ``5E`` | ``6E 01 00 5E CD`` | A0RM, A1RM, BNRM |
+| Increase head massage | ``4C`` | ``6E 01 00 4C BB`` | A0RM, A1RM, APRM, BLRM, BNRM, D7RM, GGRM, I4RM, I5RM, ZRI0, BURM, DHRM, DIRM, DWRM, F5RM, FNRM, GHRM, GSRM |
+| Increase foot massage | ``4E`` | ``6E 01 00 4E BD`` | A0RM, A1RM, APRM, B8TT, B9TT, BLRM, BNRM, D7RM, GGRM, I4RM, I5RM, ZRI0, BURM, DHRM, DWRM, F5RM, FNRM, GHRM, GSRM |
+| Change massage mode | ``48`` | ``6E 01 00 48 B7`` | A0RM, A1RM, APRM, BLRM, BNRM, GGRM, BURM, DHRM, DIRM, DWRM, F5RM, FNRM, GHRM, GSRM |
+| Turn off massage | ``5E`` | ``6E 01 00 5E CD`` | A0RM, A1RM, BNRM, DHRM, DWRM, F5RM, FNRM, GHRM, GSRM |
 | Motor 4 | ``41`` / ``42`` | ``6E 01 00 41 B0`` / ``6E 01 00 42 B1`` | A1RM, GGRM, I5RM |
-| Toggle bed light | ``3C`` | ``6E 01 00 3C AB`` | A1RM, A8RM, APRM, AQRM, BLRM, BNRM, D7RM, E3RM, GGRM, I4RM, I5RM, ZRI0 |
+| Toggle bed light | ``3C`` | ``6E 01 00 3C AB`` | A1RM, A8RM, APRM, AQRM, BLRM, BNRM, D7RM, E3RM, GGRM, I4RM, I5RM, ZRI0, BURM, DHRM, DIRM, DQRM, DWRM, F5RM, FNRM, GHRM, GSRM |
 | Zero gravity (held recall) | ``45`` / ``66`` | ``6E 01 00 45 B4`` / ``6E 01 00 66 D5`` | APRM |
 | Anti-snore (held recall) | ``46`` / ``69`` | ``6E 01 00 46 B5`` / ``6E 01 00 69 D8`` | APRM |
 | TV (held recall) | ``58`` / ``64`` | ``6E 01 00 58 C7`` / ``6E 01 00 64 D3`` | APRM |
 | Memory 1 (held recall) | ``2E`` / ``2B`` | ``6E 01 00 2E 9D`` / ``6E 01 00 2B 9A`` | APRM, AQRM, E3RM |
 | Memory 2 (held recall) | ``2F`` / ``2C`` | ``6E 01 00 2F 9E`` / ``6E 01 00 2C 9B`` | APRM, AQRM, E3RM |
-| Decrease head massage | ``4D`` | ``6E 01 00 4D BC`` | APRM, D7RM, I4RM, I5RM, ZRI0 |
+| Decrease head massage | ``4D`` | ``6E 01 00 4D BC`` | APRM, D7RM, I4RM, I5RM, ZRI0, DIRM |
 | Decrease foot massage | ``4F`` | ``6E 01 00 4F BE`` | APRM, B8TT, B9TT, D7RM, I4RM, I5RM, ZRI0 |
 | Massage on / off | ``5D`` / ``47`` | ``6E 01 00 5D CC`` / ``6E 01 00 47 B6`` | APRM, B9TT |
 | Flat (held recall) | ``31`` | ``6E 01 00 31 A0`` | AQRM |
 | Tilt | ``3F`` / ``40`` | ``6E 01 00 3F AE`` / ``6E 01 00 40 AF`` | BLRM, ZRI0 |
-| Lounge | ``59`` / ``65`` | ``6E 01 00 59 C8`` / ``6E 01 00 65 D4`` | BLRM |
-| Massage 10 minutes | ``5F`` | ``6E 01 00 5F CE`` | BLRM, BNRM, GGRM |
-| Massage 20 minutes | ``63`` | ``6E 01 00 63 D2`` | BLRM, BNRM, GGRM |
-| Massage 30 minutes | ``61`` | ``6E 01 00 61 D0`` | BLRM, BNRM, GGRM |
-| Head feet | ``29`` / ``2A`` | ``6E 01 00 29 98`` / ``6E 01 00 2A 99`` | BNRM, E3RM, ZRA2 |
+| Lounge | ``59`` / ``65`` | ``6E 01 00 59 C8`` / ``6E 01 00 65 D4`` | BLRM, BURM, DWRM, ECRM, GSRM |
+| Turn off massage | ``5F`` | ``6E 01 00 5F CE`` | BLRM, GGRM, BURM, DIRM |
+| Massage 10 minutes | ``5F`` | ``6E 01 00 5F CE`` | BLRM, BNRM, GGRM, BURM, DHRM, DIRM, DWRM, F5RM, FNRM, GHRM, GSRM |
+| Massage 20 minutes | ``63`` | ``6E 01 00 63 D2`` | BLRM, BNRM, GGRM, BURM, DHRM, DIRM, DWRM, F5RM, FNRM, GHRM, GSRM |
+| Massage 30 minutes | ``61`` | ``6E 01 00 61 D0`` | BLRM, BNRM, GGRM, BURM, DHRM, DIRM, DWRM, F5RM, FNRM, GHRM, GSRM |
+| Head feet | ``29`` / ``2A`` | ``6E 01 00 29 98`` / ``6E 01 00 2A 99`` | BNRM, E3RM, ZRA2, BURM, DHRM, DIRM, F5RM, GHRM, GSRM |
 | Flat | ``2F`` | ``6E 01 00 2F 9E`` | BNRM |
 | Raise head and foot (held) | ``29`` | ``6E 01 00 29 98`` | D7RM |
 | Massage wave | ``39`` | ``6E 01 00 39 A8`` | D7RM, I4RM, I5RM, ZRI0 |
@@ -22784,6 +22791,8 @@ mode used by Home Assistant.
 | Zero gravity | ``2F`` / ``2C`` | ``6E 01 00 2F 9E`` / ``6E 01 00 2C 9B`` | WPRM |
 | Lounge | ``2E`` / ``2B`` | ``6E 01 00 2E 9D`` / ``6E 01 00 2B 9A`` | WPRM |
 | Memory 1 | ``58`` / ``64`` | ``6E 01 00 58 C7`` / ``6E 01 00 64 D3`` | WPRM |
+| Toggle massage | ``5D`` | ``6E 01 00 5D CC`` | BVRM |
+| Massage vibration | ``D6`` | ``6E 01 00 D6 45`` | FNRM |
 | END | ``6E`` | ``6E 01 00 6E DD`` | All |
 <!-- /generated -->
 
@@ -23884,6 +23893,7 @@ the signed app's layout and GATT tables.
 #### Setup
 
 Choose **AxisDrive Bed Control app** and select the layout shown in the app.
+The picker includes the ordinary layouts with bound bed controls.
 **B6RU** is an alias for **B6RM**, while **6BRM** is a separate layout.
 Choose the app and layout explicitly even when the bed is already visible in
 Bluetooth discovery.
@@ -23905,13 +23915,13 @@ that service and sends P1 commands.
 | WLRM | Head and foot movement, Flat, lounge, TV, zero gravity, anti-snore and memories 2 and 3. |
 | Y4RM | Head and foot movement, Flat, lounge, TV, zero gravity, anti-snore, yoga and reading. |
 | YFRM and YGRM | Head and foot movement, memories, Flat, bed sync, under-bed light and button press mode. YGRM adds TV, anti-snore, zero gravity and massage controls. |
-| D1RM and U3RM | Head and foot movement, presets, memories, massage and under-bed light. |
-| Y6RM | Flat, presets, memories, massage intensity and mode, and under-bed light. |
+| D1RM and U3RM | Head and foot movement, presets, memories, massage and under-bed light. D1RM includes its timer slider values. U3RM can select motor 3, 4 or 5 for the additional up/down controls. |
+| Y6RM | Flat, presets, memories, massage intensity and mode, the 15/30/45 minute massage menu, and under-bed light. |
+| GVRM | Head/foot selection and the layout's legacy controls. Tagged buttons send their Head operands. The Foot branch has no assigned operand. |
 
 `Tap` and `Press and hold` change how YFRM and YGRM send presets and
 Flat. When using press and hold, use the separate save button to program a
-preset. Y6RM head and foot movement, the Y6RM timer menu and the D1RM
-timer slider are currently unavailable.
+preset. The Y6RM directional controls have no usable bed movement binding.
 
 <!-- generated:axisdrive-motion -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -23948,7 +23958,7 @@ Enable the **Read bed settings** diagnostic button or use
 **Classic Richmat app settings** with operation `query` to read LED
 capability on the current connection. The same action accepts `rgb` and
 `lamp_timeout` once the receiver reports LED support. Use **Set alarm** for
-countdown alarms on WLRM, Y6RM and YGRM, where the receiver confirms support.
+countdown alarms on layouts with alarm tags, where the receiver confirms support. The action choices include the permitted presets and massage zones for the selected layout.
 
 #### Evidence
 

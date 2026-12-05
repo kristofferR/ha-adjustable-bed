@@ -13,6 +13,7 @@ from custom_components.adjustable_bed.beds.richmat_classic.transport import ROUT
 from custom_components.adjustable_bed.const import BED_TYPE_RICHMAT_CLASSIC_APPS
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import svenson
+from tests.hold_lease_wire import virtual_clock
 from tests.test_richmat_classic_transport import Service, Services, channel, route
 from tests.test_richmat_family_flow import answer, fields, setup_flow
 
@@ -53,6 +54,8 @@ def controller_for(client, *, layout="A8RM", name="200IV2"):
         address=ADDRESS,
         record_command_trace=Mock(),
         mark_position_estimate_untrusted=Mock(),
+        handle_controller_state_update=Mock(),
+        handle_controller_state_updates=Mock(),
     )
     controller = SvenSonController(coordinator, device_name=name)
     return controller, SimpleNamespace(
@@ -61,6 +64,34 @@ def controller_for(client, *, layout="A8RM", name="200IV2"):
         is_current=lambda: coordinator.client is client,
         async_start_notify=controller.start_notify,
     )
+
+
+async def test_btrm_numbers_modes_in_both_command_and_release_packets():
+    client = client_for(route(0))
+    controller, session = controller_for(client, layout="BTRM", name="BTRM")
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        (selector,) = controller.controller_select_specs
+        assert selector.options == ("0", "1", "2")
+        for mode in selector.options[1:]:
+            await selector.select_fn(controller, mode)
+            await controller.preset_flat()
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "6e02010071", "6e010131a1", "6e01016ede", "6e010231a2", "6e01026edf",
+    ]
+
+
+async def test_svenson_reset_offers_only_a_confirmed_clear_action():
+    client = client_for(route(0))
+    controller, session = controller_for(client, layout="D7RM", name="D7RM")
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        reset = next(spec for spec in controller.controller_button_specs if spec.key == "svenson_reset")
+        assert reset.requires_confirmation and reset.enforce_confirmation and reset.hold is None
+        await reset.press_fn(controller)
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "6e02010071", "6e010062d1", "6e01006edd",
+    ]
 
 
 @pytest.mark.parametrize(
