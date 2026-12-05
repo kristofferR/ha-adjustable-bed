@@ -18571,6 +18571,9 @@
     "dreamsense_alarm_record": {
       "message": "Refresh the bed alarm list and choose a current alarm number."
     },
+    "dreamsense_alarm_full": {
+      "message": "The bed's repeating alarm list is full. Delete an alarm or edit one by number."
+    },
     "alarm_slot_required": {
       "message": "Choose the existing alarm number for {device_name}."
     },

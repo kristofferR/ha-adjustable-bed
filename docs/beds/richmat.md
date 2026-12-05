@@ -18415,7 +18415,7 @@ not imply absolute intensity levels.
 | Vibration mode, side 0, no release | `6E 01 00 D6 45` |
 | Single alarm: cancel | `6E 05 00 00 73` then `6E 06 00 00 74` |
 | List existing repeat alarms | `6E 20 08 05 01 00 00 9C` |
-| Update existing alarm 1 example | `6E 20 0D 05 01 01 01 01 45 07 1E 00 0E` |
+| Save repeat alarm 1 example | `6E 20 0D 05 01 01 01 01 45 07 1E 00 0E` |
 | Delete existing alarm 1 example | `6E 20 08 05 02 01 01 9F` |
 
 Clock, light and music capability probes run in that order at 300 ms intervals,
@@ -18483,12 +18483,16 @@ as given. On Blue it takes the select's durations (1800, 2400, 3000 and 3600 to
 sent as given, which is no stop of the slider and leaves the select unknown.
 Lighting settings and light off require a current light reply.
 
-Clock-enabled products use shared `sync_clock` and `set_alarm`. Repeat alarm
-updates require an explicit `slot` returned by the current connection's list.
-Turning a repeat alarm off clears its enabled bit while preserving its record;
-`dreamsense_delete_alarm` removes an existing `alarm_number`. New repeat-record
-creation is unavailable. **Refresh alarms** retrieves IDs; **Alarm response**
-includes the records as attributes. Both diagnostic entities start disabled.
+Clock-enabled products use shared `sync_clock` and `set_alarm`. On repeat
+alarm products, leave `slot` out of an enabled request to add an alarm at the
+lowest available number from 1 to 7. The receiver must return alarm list records
+on the current connection before Home Assistant can choose a slot. A receiver
+that sends no list records requires creating its first alarm in the app.
+Include a reported `slot` to edit or turn off that alarm. Turning it off clears
+its enabled bit and preserves the record. The controller requests an updated
+list 200 ms after saving. `dreamsense_delete_alarm` removes an existing
+`alarm_number`. **Refresh alarms** retrieves IDs and **Alarm response** includes
+the records as attributes. Both diagnostic entities start disabled.
 
 Clock, alarm, light, split and vibration settings target the physical bed without
 a side. Ordinary controls follow the selected side where supported. Audio,

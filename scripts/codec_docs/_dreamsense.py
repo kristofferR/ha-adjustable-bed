@@ -99,7 +99,7 @@ def render() -> str:
                 ("Vibration mode, side 0, no release", _hex(codec.function(0xD6))),
                 ("Single alarm: cancel", " then ".join(_hex(f) for f in codec.countdown(0, 0))),
                 ("List existing repeat alarms", _hex(p.alarm_list())),
-                ("Update existing alarm 1 example", _hex(p.alarm_add(1, 1, 69, 7, 30))),
+                ("Save repeat alarm 1 example", _hex(p.alarm_add(1, 1, 69, 7, 30))),
                 ("Delete existing alarm 1 example", _hex(p.alarm_delete(1))),
             ),
         ),
