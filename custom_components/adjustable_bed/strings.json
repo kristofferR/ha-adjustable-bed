@@ -14416,6 +14416,50 @@
         }
       }
     },
+    "mlily_classic_set_led_color": {
+      "name": "MLILY 1.0.3: set LED color",
+      "description": "Sets the color of the LED accessory reported by the bed.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds to control."
+        },
+        "rgb_color": {
+          "name": "Color",
+          "description": "The new color of the LED accessory."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a paired bed to control."
+        }
+      }
+    },
+    "mlily_classic_set_aroma_timers": {
+      "name": "MLILY 1.0.3: set aroma timers",
+      "description": "Sets run and pause times for the bed's aromatherapy accessory.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds to control."
+        },
+        "mode_2_minutes": {
+          "name": "Mode 2 run time",
+          "description": "How many minutes mode 2 runs."
+        },
+        "mode_3_minutes": {
+          "name": "Mode 3 run time",
+          "description": "How many minutes mode 3 runs before pausing."
+        },
+        "pause_hours": {
+          "name": "Mode 3 pause time",
+          "description": "How many hours mode 3 pauses between runs."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a paired bed to control."
+        }
+      }
+    },
     "mlily_remote": {
       "name": "MLILY Remote: settings",
       "description": "Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock.",
@@ -17612,6 +17656,9 @@
     },
     "mlily_classic_led_missing": {
       "message": "The bed did not report a supported LED light."
+    },
+    "mlily_classic_aroma_missing": {
+      "message": "The bed did not report an aromatherapy accessory."
     },
     "mlily_classic_led_timeout": {
       "message": "Enter a light timeout in whole seconds from 0 to 300."

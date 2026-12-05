@@ -2401,6 +2401,7 @@ def render_mlily_classic() -> str:
         for label, action in (
             ("Flat", faceplate.flat), ("Under-bed light toggle", faceplate.light),
             ("Massage mode", faceplate.massage_mode), ("Massage off", faceplate.massage_off),
+            ("Reset bed settings", faceplate.reset),
         ):
             if action:
                 actions[label] = action
@@ -2429,7 +2430,11 @@ def render_mlily_classic() -> str:
             ("Cancel alarm", " / ".join(_hex(p) for p in codec.countdown(0, 0))),
             ("LED capability probe", _hex(classic_frames.LAMP_QUERY)),
             ("LED timeout at 300 seconds", _hex(codec.light_timer(300 >> 8, 300))),
+            ("LED color #123456", _hex(codec.rgb(0x12, 0x34, 0x56))),
             ("Aroma capability probe", _hex(classic_frames.AROMA_QUERY)),
+            ("Aroma mode 2 at 60 minutes, mode 3 at 1 minute and pause at 12 hours",
+             " / ".join(_hex(classic_frames.aroma(opcode, value))
+                        for opcode, value in ((0x1B, 60), (0x1C, 1), (0x1D, 12)))),
         )),
     )
 
@@ -2449,6 +2454,7 @@ def render_mlily_classic_timing() -> str:
          _hex(classic_frames.release("FRAMED")), _hex(classic_frames.release("RAW"))),
         ("Settings capability probes", f"{classic_frames.QUERY_SPACING_MS} ms apart", "Direct", "Direct"),
         ("Alarm countdown writes", f"{classic_frames.ALARM_SPACING_MS} ms apart", "Direct", "Direct"),
+        ("Aroma timer writes", f"{classic_frames.SETTINGS_SPACING_MS} ms apart", "Direct", "Direct"),
     )))
 
 

@@ -105,6 +105,8 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`meise_motion_sleep`](#meise_motion_sleep) | meise.motion sleep settings | Configure automatic anti-snore or read local history on Sleep receivers. |
 | [`mline_command`](#mline_command) | M Line: settings | Sets sleep privacy or anti-snore, reads the current settings or alarm, or downloads sleep history. |
 | [`mlily`](#mlily) | MLILY: settings | Sets the alarm, light, massage and anti-snore options of an MLILY bed, or reads and sets its separate sleep sensor. |
+| [`mlily_classic_set_led_color`](#mlily_classic_set_led_color) | MLILY 1.0.3: set LED color | Sets the color of the LED accessory reported by the bed. |
+| [`mlily_classic_set_aroma_timers`](#mlily_classic_set_aroma_timers) | MLILY 1.0.3: set aroma timers | Sets run and pause times for the bed's aromatherapy accessory. |
 | [`motion_bed_action`](#motion_bed_action) | Motion Bed: run control | Run a control by its name, such as kuaijie_k2mfragment_flat. The Motion Bed guide lists the common names; the bed's diagnostics list every name it accepts. Saving, clearing, resetting and changing modules need confirmation. |
 | [`motion_bed_air_setting`](#motion_bed_air_setting) | Motion Bed: air settings | Reads or saves the air strength and optional timer of one air mode. |
 | [`motion_bed_audio`](#motion_bed_audio) | Motion Bed: audio | Select a track, preview a track, or set volume on a target that reports audio support. |
@@ -2001,6 +2003,25 @@ refresh the list. See the [MLILY Control guide](beds/richmat.md#mlily-control).
 MLILY 3.1.1 (`com.richmat.mlily0`) uses **Set alarm** for its product-specific
 wake actions and once/daily repeat, and **Set bed clock** for local time. See
 [MLILY 3.1.1](beds/richmat.md#mlily-311).
+
+### MLILY 1.0.3 accessories
+
+These actions use a capability reply from the current Bluetooth connection.
+
+<a id="mlily_classic_set_led_color"></a>
+
+**Set LED color** (`mlily_classic_set_led_color`) requires `device_id` and
+`rgb_color`, an RGB triplet from 0 to 255 per channel. It addresses the
+reported LED accessory's color setting.
+
+<a id="mlily_classic_set_aroma_timers"></a>
+
+**Set aroma timers** (`mlily_classic_set_aroma_timers`) requires `device_id`,
+`mode_2_minutes` and `mode_3_minutes` (1 to 60 each), and `pause_hours` (1 to 12
+for mode 3). The timers are write-only.
+
+Both actions accept `side` for a paired bed. The [MLILY 1.0.3 guide](beds/richmat.md#mlily-103)
+describes the separate FNRM control-side selector.
 
 ## MLILY Remote
 
