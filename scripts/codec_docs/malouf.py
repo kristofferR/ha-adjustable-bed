@@ -298,12 +298,14 @@ def render_dr_oz_controls() -> str:
         ),
     )
     frames = _table(
-        ("Command", "Richmat framed", "Richmat single"),
+        ("Command", "Richmat framed", "Richmat single", "OKIN legacy"),
         (
             (
                 "Lounge" if action == "lounge" else _MALOUF_LABELS[action],
                 _hex(malouf_codec.command("richmat_framed", code)),
                 _hex(malouf_codec.command("richmat_single", code)),
+                _hex(malouf_codec.command("okin_legacy", profile.okin[action]))
+                if action in profile.okin else "—",
             )
             for action, code in profile.richmat.items()
         ),

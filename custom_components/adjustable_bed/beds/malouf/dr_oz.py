@@ -1,4 +1,4 @@
-"""Explicit Dr Oz Base 1.0.6 Richmat receivers and their link-bound controls."""
+"""Explicit Dr Oz Base 1.0.6 receivers and their link-bound controls."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from homeassistant.const import CONF_ADDRESS
 
 from ...bluetooth_freshness import fresh_raw_advertisement_from_source
 from ...bluetooth_transport import client_source, client_uses_hci_management
-from ...codec.malouf import TRANSPORTS, Family, TransportKey, command
+from ...codec.malouf import STOP_OPCODE, STOP_WORD, TRANSPORTS, Family, TransportKey, command
 from ...command_scheduler import (
     CommandContext,
     capture_caller_cancellation,
@@ -27,10 +27,11 @@ from ...const import (
     CONF_MALOUF_APP_PROFILE,
 )
 from ...errors import BedNotConnectedError, DrOzAdvertisementError, DrOzBackendError
-from ...profiles.malouf import DR_OZ, DR_OZ_MODELS, DR_OZ_TRANSPORTS
+from ...profiles.malouf import DR_OZ, DR_OZ_MODELS, DR_OZ_RICHMAT_TRANSPORTS
+from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
-from .app import MaloufAppController
+from .app import MASSAGE_REMAINING_MINUTES, MaloufAppController
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -39,30 +40,34 @@ if TYPE_CHECKING:
 
     from ...coordinator import AdjustableBedCoordinator
     from ..base import BedController
-    from ..entity_specs import MotorControlSpec
+    from ..entity_specs import ControllerStateSensorSpec, MotorControlSpec
     from ..lifecycle import ControllerSession
 
-_SCAN_SERVICES: Final = frozenset(TRANSPORTS[key].command_service for key in DR_OZ_TRANSPORTS)
+_SCAN_SERVICES: Final = frozenset(
+    TRANSPORTS[key].command_service for key in DR_OZ_RICHMAT_TRANSPORTS
+)
 _MOVE_ACTIONS: Final = {"back": "head", "legs": "foot", "tilt": "tilt", "lumbar": "lumbar"}
 _WRITE_TIMEOUT: Final = 5.0
 _FRAMES: Final = {
-    transport: frozenset(command(transport, opcode) for opcode in DR_OZ.richmat.values())
-    for transport in DR_OZ_TRANSPORTS
+    transport: frozenset(
+        command(transport, opcode)
+        for opcode in (DR_OZ.richmat if TRANSPORTS[transport].family == "richmat" else DR_OZ.okin).values()
+    )
+    for transport in DR_OZ.routes
 }
 
 
-def _has_scan_evidence(hass: HomeAssistant, address: str, source: str | None) -> bool:
+def _scan_family(hass: HomeAssistant, address: str, source: str | None) -> Family | None:
     """Use the actual link source's current, connectable raw advertisement."""
     raw = fresh_raw_advertisement_from_source(hass, address, source)
     if raw is None:
-        return False
+        return None
     # HA's decoded name and service list can carry values from older packets.
     packet = parse_advertisement_data((raw,))
-    return (
-        packet.local_name is not None
-        and DR_OZ.family(packet.local_name) == "richmat"
-        and bool(_SCAN_SERVICES.intersection(packet.service_uuids))
-    )
+    family = DR_OZ.family(packet.local_name)
+    if family == "richmat" and not _SCAN_SERVICES.intersection(packet.service_uuids):
+        return None
+    return family
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +76,7 @@ class ReceiverLink:
     tx: BleakGATTCharacteristic
     transport: TransportKey
     backend: object
+    rx: BleakGATTCharacteristic | None = None
 
 
 def select_link(
@@ -95,14 +101,16 @@ def select_link(
     # The management client's internal ATT queue can retry after admission ends.
     if client_uses_hci_management(client):
         raise DrOzBackendError
-    if not _has_scan_evidence(hass, address, client_source(client)):
+    family = _scan_family(hass, address, client_source(client))
+    if family is None:
         raise DrOzAdvertisementError
 
     try:
         table = client.services
     except BleakError as err:
         raise BedNotConnectedError("dr_oz_gatt") from err
-    for transport in DR_OZ_TRANSPORTS:
+    candidates = DR_OZ_RICHMAT_TRANSPORTS if family == "richmat" else ("okin_legacy",)
+    for transport in candidates:
         spec = TRANSPORTS[transport]
         services = [service for service in table if service.uuid.lower() == spec.command_service]
         if not services:
@@ -120,7 +128,19 @@ def select_link(
         (tx,) = writers
         if "write" not in tx.properties or table.get_characteristic(tx.handle) is not tx:
             break
-        return ReceiverLink(client, tx, transport, backend)
+        readers = [
+            char
+            for notify_service in table
+            if notify_service.uuid.lower() == spec.notify_service
+            for char in notify_service.characteristics
+            if char.uuid.lower() == spec.notify_characteristic
+        ]
+        rx = readers[0] if len(readers) == 1 else None
+        if rx is not None and (
+            "notify" not in rx.properties or table.get_characteristic(rx.handle) is not rx
+        ):
+            rx = None
+        return ReceiverLink(client, tx, transport, backend, rx)
     raise BedNotConnectedError("dr_oz_gatt")
 
 
@@ -140,11 +160,15 @@ class DrOzController(MaloufAppController):
             model=coordinator.entry.data[CONF_MALOUF_APP_MODEL],
         )
         self._link: ReceiverLink | None = None
+        self._notifying: ReceiverLink | None = None
         self._generation: int | None = None
+        # Sequential pairs cache this controller's capabilities between links.
+        self._verified_family: Family = "richmat"
+        self._verified_feedback = False
 
     @property
     def _family(self) -> Family:
-        return "richmat"
+        return self._verified_family
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -153,6 +177,30 @@ class DrOzController(MaloufAppController):
     @property
     def supports_light_toggle_control(self) -> bool:
         return self.supports_lights
+
+    @property
+    def exposes_light_toggle_with_feedback(self) -> bool:
+        return True
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        return self.supports_lights and self._verified_feedback
+
+    @property
+    def requires_notification_channel(self) -> bool:
+        return self._link is not None and self._link.rx is not None
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        return super().controller_state_sensor_specs if self._verified_feedback else ()
+
+    @property
+    def supports_massage_toggle_control(self) -> bool:
+        return False
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return False
 
     @property
     def commands_share_timer(self) -> bool:
@@ -179,15 +227,55 @@ class DrOzController(MaloufAppController):
             self._coordinator.hass, client, self._coordinator.address, self._coordinator.entry.data
         )
         self._transport = self._link.transport
+        self._verified_family = TRANSPORTS[self._transport].family
+        self._verified_feedback = self._link.rx is not None
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self._generation = self._coordinator.connection_generation
         self._require_link()
+        if self.requires_notification_channel:
+            await session.async_start_notify()
 
     def on_disconnect(self) -> None:
+        if self._light_status is not None:
+            self._light_status = None
+            self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, None)
+        if self._massage_remaining is not None:
+            self._massage_remaining = None
+            self.forward_controller_state_update(MASSAGE_REMAINING_MINUTES, None)
+        self._notifying = None
         self._link = None
         self._generation = None
         self._transport = None
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        link = self._require_link()
+        rx = link.rx
+        if rx is None:
+            return
+
+        def handle(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+            if self._notifying is link and self._is_current(link) and sender.handle == rx.handle:
+                if len(data) in (16, 20):
+                    self._notification_handler(sender, data)
+                else:
+                    self.forward_raw_notification(sender.uuid, bytes(data))
+
+        async with self.ble_lock:
+            if not self._is_current(link) or self._notifying is link:
+                return
+            self._notifying = link
+            try:
+                await link.client.start_notify(rx, handle)
+            except BaseException:
+                self._notifying = None
+                raise
+
+    async def stop_notify(self) -> None:
+        async with self.ble_lock:
+            link, self._notifying = self._notifying, None
+            if link is not None and link.rx is not None and self._is_current(link):
+                await link.client.stop_notify(link.rx)
 
     def _is_current(self, link: ReceiverLink) -> bool:
         return (
@@ -296,8 +384,9 @@ class DrOzController(MaloufAppController):
         await self.write_command(self._frame(action))
 
     async def _stop_on(self, link: ReceiverLink, *, cleanup: bool = False) -> bool:
+        stop = STOP_WORD if link.transport == "okin_legacy" else STOP_OPCODE
         return await self._write_on(
-            link, command(link.transport, DR_OZ.richmat["stop"]), asyncio.Event(), cleanup=cleanup
+            link, command(link.transport, stop), asyncio.Event(), cleanup=cleanup
         )
 
     async def _send_stop(self) -> None:
@@ -394,7 +483,9 @@ class DrOzController(MaloufAppController):
                     context.cleanup_stop_sent = stopped
 
         async with self.releasing(release):
-            await self._write_on(link, frame, cancel, on_submit=submitted)
+            for _ in range(route.recall.repeats):
+                if not await self._write_on(link, frame, cancel, on_submit=submitted):
+                    break
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
