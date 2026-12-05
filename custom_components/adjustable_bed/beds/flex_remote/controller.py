@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Final
 from weakref import WeakSet
 
 from bleak.exc import BleakError
@@ -22,12 +22,19 @@ from ...command_scheduler import (
     note_frame_skipped,
 )
 from ...const import DEVICE_INFO_SERVICE_UUID
+from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...execution import HOLD_CEILING_MS, ExecutionCapabilities
 from ...profiles import flex_remote as app
+from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
-from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
+from ..entity_specs import (
+    ControllerButtonSpec,
+    ControllerMotorHoldSpec,
+    ControllerSwitchSpec,
+    MotorControlSpec,
+)
 from .transport import PROXY_WRITE_TIMEOUT, write_proxy_response, write_rejected
 
 if TYPE_CHECKING:
@@ -88,13 +95,17 @@ def _characteristics(service: BleakGATTService, uuid: str) -> list[BleakGATTChar
     return [char for char in service.characteristics if char.uuid.lower() == uuid]
 
 
-def _writer(service: BleakGATTService, uuid: str) -> _Writer | None:
+def _writer(
+    service: BleakGATTService, uuid: str, *, allow_dual_mode: bool = False,
+) -> _Writer | None:
     matches = _characteristics(service, uuid)
     if len(matches) != 1:
         return None
     char = matches[0]
     modes = {"write", "write-without-response"}.intersection(char.properties)
-    return _Writer(char, "write" in modes) if len(modes) == 1 else None
+    if not modes or (len(modes) != 1 and not allow_dual_mode):
+        return None
+    return _Writer(char, "write" in modes)
 
 
 def _notifier(service: BleakGATTService, uuid: str) -> BleakGATTCharacteristic | None:
@@ -111,22 +122,23 @@ def _notifier(service: BleakGATTService, uuid: str) -> BleakGATTCharacteristic |
 
 
 def select_key_channel(
-    client: BleakClient, address: str,
+    client: BleakClient, address: str, *, aireloom: bool = False,
 ) -> tuple[_Writer, BleakGATTCharacteristic, bool]:
     """Qualify the selected physical peer and exact key service for setup and runtime."""
+    error_key = "aireloom_key_channel" if aireloom else "flex_remote_key_channel"
     if not client.is_connected or client.address.casefold() != address.casefold():
-        raise BedNotConnectedError("flex_remote_key_channel")
+        raise BedNotConnectedError(error_key)
     service = _service(client, app.KEY_SERVICE)
     if service is None:
-        raise BedNotConnectedError("flex_remote_key_channel")
-    writer = _writer(service, app.KEY_WRITE)
+        raise BedNotConnectedError(error_key)
+    writer = _writer(service, app.KEY_WRITE, allow_dual_mode=aireloom)
     feedback = _notifier(service, app.KEY_NOTIFY)
     markers = _characteristics(service, app.K1_MARKER)
     if (
         writer is None or feedback is None or len(markers) > 1
         or writer.characteristic.handle == feedback.handle
     ):
-        raise BedNotConnectedError("flex_remote_key_channel")
+        raise BedNotConnectedError(error_key)
     return writer, feedback, bool(markers)
 
 
@@ -135,6 +147,7 @@ class FlexRemoteController(BedController):
 
     _link: _Link | None = None
     _stream: _Stream | None = None
+    _aireloom = False
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -173,7 +186,7 @@ class FlexRemoteController(BedController):
         self._ready_link()
 
     async def async_on_connect(self, session: ControllerSession) -> None:
-        self._link = None
+        self.on_disconnect()
         client = session.client
         address = self._coordinator.address.upper()
         if (
@@ -181,13 +194,13 @@ class FlexRemoteController(BedController):
             or session.address.upper() != address
         ):
             raise BedNotConnectedError()
-        writer, feedback, k1 = select_key_channel(client, address)
+        writer, feedback, k1 = select_key_channel(client, address, aireloom=self._aireloom)
         address_lock = async_get_connect_lock(self._coordinator.hass, address)
         if address_lock.proxy_disconnect_pending:
             raise BedNotConnectedError("bed_stop_unconfirmed")
         css = None
         if css_service := _service(client, app.CSS_SERVICE):
-            css_writer = _writer(css_service, app.CSS_WRITE)
+            css_writer = _writer(css_service, app.CSS_WRITE, allow_dual_mode=self._aireloom)
             css_feedback = _notifier(css_service, app.CSS_NOTIFY)
             if css_writer is not None and css_feedback is not None and len({
                 writer.characteristic.handle, feedback.handle,
@@ -249,7 +262,9 @@ class FlexRemoteController(BedController):
             raise BedNotConnectedError()
         self._check_link(link)
         if link.css_setup_failed:
-            raise BedNotConnectedError("flex_remote_key_channel")
+            raise BedNotConnectedError(
+                "aireloom_key_channel" if self._aireloom else "flex_remote_key_channel"
+            )
         if link.css is not None:
             writer, feedback = link.css
             if feedback.handle not in link.subscriptions:
@@ -289,6 +304,7 @@ class FlexRemoteController(BedController):
                 link.mask, status = update
                 if status is not None:
                     link.status = status
+                self._publish_indicators(link.mask)
 
         async with self._ble_lock:
             self._check_link(link)
@@ -315,9 +331,15 @@ class FlexRemoteController(BedController):
                     async with asyncio.timeout(_IO_TIMEOUT):
                         await link.client.stop_notify(char)
             link.mask = link.status = link.range_raw = None
+            self._publish_indicators(None)
 
     def on_disconnect(self) -> None:
-        self._link = None
+        link, self._link = self._link, None
+        if link is not None and link.mask is not None:
+            self._publish_indicators(None)
+
+    def _publish_indicators(self, mask: int | None) -> None:
+        """Expose the indicators an app profile uses as entity state."""
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -326,9 +348,12 @@ class FlexRemoteController(BedController):
             return {}
         diagnostics: dict[str, object] = {"wire_mode": "K1" if link.k1 else "K0"}
         if link.mask is not None:
-            diagnostics["app_indicators"] = {
+            indicators = {
                 role: bool(link.mask & bit) for role, bit in app.INDICATORS.items()
             }
+            if self._aireloom:
+                indicators["movement_group"] = indicators.pop("lock")
+            diagnostics["app_indicators"] = indicators
         if link.status is not None:
             diagnostics["key_status_raw"] = link.status
         if link.range_raw is not None:
@@ -597,7 +622,7 @@ class FlexRemoteController(BedController):
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in app.MOVEMENT:
-            raise invalid("flex_remote_control")
+            raise invalid("aireloom_control" if self._aireloom else "flex_remote_control")
         if type(duration_ms) is not int or not 1 <= duration_ms <= HOLD_CEILING_MS:
             raise invalid("okin_gateway_hold_duration", limit=HOLD_CEILING_MS)
 
@@ -626,7 +651,7 @@ class FlexRemoteController(BedController):
                 self.validate_hold_control(control, duration)
                 await self._press(mask, duration, cancel_event or self._coordinator.cancel_command)
                 return
-        raise invalid("flex_remote_control")
+        raise invalid("aireloom_control" if self._aireloom else "flex_remote_control")
 
     async def move_back_up(self) -> None:
         await self._tap("back_up")
@@ -702,4 +727,55 @@ class FlexRemoteController(BedController):
                 ("lock", "Toggle lock", "mdi:lock"),
                 ("light", "Toggle light", "mdi:lightbulb"),
             )
+        )
+
+
+AIRELOOM_OUTLET_ON: Final = StateKey[bool | None]("aireloom_outlet_on")
+
+
+class AireloomRemoteController(FlexRemoteController):
+    """Use the same key protocol with Aireloom's light and outlet indicators."""
+
+    _aireloom = True
+
+    @property
+    def supports_lights(self) -> bool:
+        return True
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        return True
+
+    async def lights_toggle(self) -> None:
+        await self._press_accessory("light")
+
+    async def _apply_light_toggle(self, on: bool) -> None:
+        await self.lights_toggle()
+
+    def _publish_indicators(self, mask: int | None) -> None:
+        self.forward_controller_state_updates(
+            UNDER_BED_LIGHTS_ON(None if mask is None else bool(mask & app.INDICATORS["light"])),
+            AIRELOOM_OUTLET_ON(None if mask is None else bool(mask & app.INDICATORS["outlet"])),
+        )
+
+    async def set_outlet(self, on: bool) -> None:
+        mask = self._ready_link().mask
+        if mask is None:
+            raise invalid("aireloom_outlet_state_unknown")
+        if bool(mask & app.INDICATORS["outlet"]) != on:
+            await self._press_accessory("outlet")
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        return (ControllerSwitchSpec(
+            "aireloom_outlet", "aireloom_outlet",
+            lambda ctrl, on: require_controller(ctrl, AireloomRemoteController).set_outlet(on),
+            state_key=AIRELOOM_OUTLET_ON, icon="mdi:power-socket",
+        ),)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return tuple(
+            replace(spec, key=spec.key.replace("flex_", "aireloom_", 1))
+            for spec in super().controller_button_specs
         )

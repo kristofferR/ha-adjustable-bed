@@ -30,7 +30,11 @@ from homeassistant.setup import async_setup_component
 from custom_components.adjustable_bed import config_flow, const, coordinator_connection
 from custom_components.adjustable_bed.adapter import AdapterSelectionResult
 from custom_components.adjustable_bed.address_lock import async_get_connect_lock
-from custom_components.adjustable_bed.beds.flex_remote.controller import FlexRemoteController
+from custom_components.adjustable_bed.beds.flex_remote.controller import (
+    AIRELOOM_OUTLET_ON,
+    AireloomRemoteController,
+    FlexRemoteController,
+)
 from custom_components.adjustable_bed.bluetooth_transport import TransportClass, client_source
 from custom_components.adjustable_bed.codec.okin_nframe import parse_flex_range, parse_flex_status
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
@@ -42,6 +46,7 @@ from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNo
 from custom_components.adjustable_bed.execution import HOLD_CEILING_MS
 from custom_components.adjustable_bed.profiles import flex_remote as app
 from custom_components.adjustable_bed.services import async_register_services
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.form_helpers import NEW_BED_ROUTES, form_fields, start_new_bed
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _fresh_gate
@@ -52,6 +57,10 @@ from tests.test_vibradorm_family_flow import bluetooth_patches
 
 VECTORS = json.loads(Path(__file__).with_name("fixtures").joinpath("flex_remote_vectors.json").read_text())
 FLEX = const.BED_TYPE_FLEX_REMOTE
+AIRELOOM = const.BED_TYPE_AIRELOOM_REMOTE
+AIRELOOM_LED_VECTORS = json.loads(
+    Path(__file__).with_name("fixtures").joinpath("aireloom_led_vectors.json").read_text()
+)
 
 
 def vector(control, k1):
@@ -77,6 +86,16 @@ def test_sealed_css_vectors():
     assert app.CSS_RANGE_REQUEST.hex() == VECTORS["css_request"]
     for raw, expected in VECTORS["css_feedback"]:
         assert parse_flex_range(bytes.fromhex(raw)) == expected
+
+
+@pytest.mark.parametrize(("k1", "raw", "previous", "expected", "status"), AIRELOOM_LED_VECTORS)
+def test_aireloom_led_vectors(k1, raw, previous, expected, status):
+    assert parse_flex_status(bytes.fromhex(raw), previous, k1=k1) == (expected, status)
+
+
+def test_aireloom_css_vectors():
+    assert app.CSS_RANGE_REQUEST.hex() == "0102"
+    assert parse_flex_range(bytes.fromhex("0103f4")) == -12
 
 
 def characteristic(uuid, handle, *props):
@@ -133,11 +152,11 @@ class Receiver:
         return [event[2] for event in self.events if event[:2] == ("write", self.writer)]
 
 
-async def attach(hass, receiver):
-    entry = entry_for(hass, {const.CONF_BED_TYPE: FLEX, const.CONF_CONNECTION_MODE: "always"})
+async def attach(hass, receiver, bed_type=FLEX):
+    entry = entry_for(hass, {const.CONF_BED_TYPE: bed_type, const.CONF_CONNECTION_MODE: "always"})
     coordinator = AdjustableBedCoordinator(hass, entry)
     coordinator._client = receiver.client
-    controller = await create_controller(coordinator, FLEX, "auto", receiver.client)
+    controller = await create_controller(coordinator, bed_type, "auto", receiver.client)
     assert isinstance(controller, FlexRemoteController)
     coordinator._controller = controller
     session = _ConnectSession(coordinator, receiver.client, {}, coordinator.connection_generation)
@@ -145,10 +164,13 @@ async def attach(hass, receiver):
 
 
 @pytest.mark.parametrize("route", NEW_BED_ROUTES)
-async def test_explicit_app_setup_for_shared_service(hass, route):
+@pytest.mark.parametrize(
+    ("bed_type", "label"), [(FLEX, "Flex Remote (DewertOkin) app"), (AIRELOOM, "Aireloom Remote")],
+)
+async def test_explicit_app_setup_for_shared_service(hass, route, bed_type, label):
     info = _make_service_info(name="Okin receiver", address=ADDRESS, service_uuids=[app.KEY_SERVICE])
     result = detect_bed_type_detailed(info)
-    assert result.bed_type != FLEX and FLEX not in result.ambiguous_types
+    assert result.bed_type != bed_type and bed_type not in result.ambiguous_types
 
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}
@@ -156,10 +178,10 @@ async def test_explicit_app_setup_for_shared_service(hass, route):
     flow._async_transport_note = AsyncMock(return_value="")
     picker = await flow.async_step_select_app()
     validator = form_fields(picker["data_schema"])[const.CONF_BED_TYPE]
-    assert validator("Flex Remote (DewertOkin) app") == FLEX
-    form = await start_new_bed(flow, route, FLEX, address=ADDRESS)
+    assert validator(label) == bed_type
+    form = await start_new_bed(flow, route, bed_type, address=ADDRESS)
     assert form["step_id"] == "finish_settings"
-    assert flow._manual_data[const.CONF_BED_TYPE] == FLEX
+    assert flow._manual_data[const.CONF_BED_TYPE] == bed_type
     assert not {
         const.CONF_PROTOCOL_VARIANT, const.CONF_MOTOR_COUNT, const.CONF_HAS_MASSAGE, const.CONF_HAS_LIGHT,
     }.intersection(form_fields(form["data_schema"]))
@@ -193,6 +215,35 @@ async def test_exact_setup_order_and_notifications(hass, k1, css):
         await controller.stop_notify()
         receiver.emit(receiver.notifier, "0306020200" if k1 else "e4fe06020200")
         assert "app_indicators" not in controller.protocol_diagnostics
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("k1", [False, True])
+async def test_aireloom_publishes_current_light_and_outlet_indicators(hass, k1):
+    receiver = Receiver(k1=k1)
+    if k1:
+        receiver.writer.properties.append("write")
+    _, coordinator, controller, session = await attach(hass, receiver, AIRELOOM)
+    assert isinstance(controller, AireloomRemoteController)
+    try:
+        await controller.async_on_connect(session)
+        with pytest.raises(ServiceValidationError) as error:
+            await controller.set_outlet(True)
+        assert error.value.translation_key == "aireloom_outlet_state_unknown"
+        receiver.emit(receiver.notifier, "0306020200" if k1 else "e4fe06020200")
+        assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True
+        assert coordinator.controller_state.get(AIRELOOM_OUTLET_ON) is True
+        await controller.set_outlet(True)
+        await controller.lights_on()
+        assert not receiver.frames
+        with virtual_clock():
+            await controller.set_outlet(False)
+        assert receiver.frames[0] == vector("outlet", k1)
+        assert all(event[-1] is True for event in receiver.events if event[:2] == ("write", receiver.writer))
+        await controller.stop_notify()
+        assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is None
+        assert coordinator.controller_state.get(AIRELOOM_OUTLET_ON) is None
     finally:
         await coordinator.async_shutdown()
 
@@ -371,8 +422,14 @@ async def test_hold_ceiling_and_release_tail_after_a_rejected_zero(hass):
         await coordinator.async_shutdown()
 
 
-@pytest.mark.parametrize("invalid_role", [None, "peer", "write", "cccd"])
-async def test_public_setup_verifies_and_saves_only_exact_roles(hass, enable_custom_integrations, invalid_role):
+@pytest.mark.parametrize(
+    ("bed_type", "label", "invalid_role"),
+    [(FLEX, "Flex Remote (DewertOkin) app", role) for role in (None, "peer", "write", "cccd")]
+    + [(AIRELOOM, "Aireloom Remote", role) for role in (None, "write")],
+)
+async def test_public_setup_verifies_and_saves_only_exact_roles(
+    hass, enable_custom_integrations, bed_type, label, invalid_role,
+):
     receiver = Receiver()
     if invalid_role == "peer":
         receiver.client.address = "AA:BB:CC:DD:EE:00"
@@ -388,7 +445,7 @@ async def test_public_setup_verifies_and_saves_only_exact_roles(hass, enable_cus
         result = await manager.async_init(const.DOMAIN, context={"source": "user"})
         flow_id = result["flow_id"]
         result = await manager.async_configure(flow_id, {CONF_ADDRESS: "select_by_app"})
-        result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: "Flex Remote (DewertOkin) app"})
+        result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: label})
         assert result["step_id"] == "manual_entry"
         result = await manager.async_configure(flow_id, {CONF_ADDRESS: ADDRESS})
         assert result["step_id"] == "finish_settings"
@@ -400,9 +457,9 @@ async def test_public_setup_verifies_and_saves_only_exact_roles(hass, enable_cus
         if invalid_role is None:
             result = await manager.async_configure(flow_id, {})
             assert result["type"] == FlowResultType.CREATE_ENTRY
-            assert result["data"][const.CONF_BED_TYPE] == FLEX
+            assert result["data"][const.CONF_BED_TYPE] == bed_type
         else:
-            assert "Flex Remote needs a writable key channel" in result["description_placeholders"]["capabilities"]
+            assert "needs a writable key channel" in result["description_placeholders"]["capabilities"]
             with pytest.raises(InvalidData):
                 await manager.async_configure(flow_id, {"action": "finish"})
             assert not hass.config_entries.async_entries(const.DOMAIN)

@@ -7870,6 +7870,9 @@
  "switch:ai_bed_massage_head": {
   "card_section": "massage"
  },
+ "switch:aireloom_outlet": {
+  "card_section": "utility"
+ },
  "switch:ar_connect_silent": {
   "card_section": "utility"
  },
