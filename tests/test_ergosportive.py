@@ -328,6 +328,7 @@ async def test_remote_reply_updates_and_handled_brightness(
     report = controller.protocol_diagnostics["remote_report"]
     assert isinstance(report, dict)
     assert report["flat_alarm"]["hour"] == 5
+    assert [alarm["hour"] for alarm in report["alarms"]] == [0, 1, 2, 3, 4]
     controller.on_disconnect()
     assert state[UNDER_BED_LIGHTS_ON] is None
     assert state[bed.BRIGHTNESS] is None
@@ -343,7 +344,7 @@ async def test_report_probes_and_explicit_clock_frames(hass, mock_bleak_client, 
         await controller.sync_clock()
     assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
         b"AA0100090022E0F7FF1F01DD55", b"AA0100090022E0F7FF1F01DD55",
-        b"7102060680", b"7308141A0C05060C2238D9",
+        b"7102060680", b"610473653D3F46", b"7308141A0C05060C2238D9",
         bytes.fromhex("aa03000a00040100000000faf355"),
     ]
 

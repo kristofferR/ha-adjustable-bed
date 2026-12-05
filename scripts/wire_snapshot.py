@@ -470,6 +470,24 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
             side = "right" if variant == "hub-a3" else ""
             plan.append(Command("taly:refresh", TemperatureAction("refresh", side=side).execute, True))
 
+    if controller._coordinator.bed_type == "ergosportive":
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        alarm = AlarmRequest(
+            enabled=True, slot=1, hour=7, minute=30, weekdays=(0,),
+            wake_action="none" if controller.profile.secondary_release else "zero_g",
+            light_effect="fade_on" if controller.profile.secondary_release else None,
+            light_duration=20 if controller.profile.secondary_release else None,
+            reference_time=FROZEN_BASE,
+        )
+
+        async def set_ergosportive_alarm(ctrl: Any) -> None:
+            await ctrl.async_prepare_alarm_capability()
+            await ctrl.configure_alarm(alarm)
+
+        plan.append(Command("ergosportive:alarm", set_ergosportive_alarm, True))
+        plan.append(Command("ergosportive:timed_flat", _method("set_timed_flat", 20), True))
+
     # Added coverage: further memory slots, other actions and controller specs.
     for slot in range(2, slots + 1):
         plan.append(
@@ -2381,7 +2399,8 @@ def default_scenario(bed_type: str) -> Scenario:
         from custom_components.adjustable_bed.profiles.ergosportive import CONTROLS
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="remote",
                         entry_data={"protocol_variant": "remote", "product_type": "old_dsp_normal", "ergosportive_controls": list(CONTROLS)},
-                        layout_id="ergosportive")
+                        layout_id="ergosportive",
+                        replies={"write:373930333136303230313641": "8b00000216000001050200"})
     if bed_type == "roewa":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="remote2Drive",
             entry_data={"protocol_variant": "remote2Drive"}, layout_id="roewa",
@@ -3454,7 +3473,12 @@ def route_scenarios() -> list[Scenario]:
                 scenarios.append(Scenario(id=f"softide:{model}:{route}{suffix}", bed_type="softide",
                     protocol_variant=model, layout_id="softide", properties=properties,
                     entry_data={"protocol_variant": model, "product_type": route, "ble_device_name": "KSWF16S182"}))
-    scenarios.append(dataclasses.replace(default_scenario("ergosportive"), id="ergosportive:hardware221", protocol_variant="hardware221", entry_data={**default_scenario("ergosportive").entry_data, "protocol_variant": "hardware221"}, layout_id="ergosportive"))
+    scenarios.append(dataclasses.replace(
+        default_scenario("ergosportive"), id="ergosportive:hardware221",
+        protocol_variant="hardware221",
+        entry_data={**default_scenario("ergosportive").entry_data, "protocol_variant": "hardware221"},
+        replies={"write:373930333136303230313641": "8b00000221000001050209"},
+    ))
     scenarios.append(dataclasses.replace(default_scenario("kingkoil"), id="kingkoil:KSBT03CL", protocol_variant="KSBT03CL", layout_id="kingkoil"))
     for route in ("p1", "p2"):
         for layout, count in (("20", 2), ("30", 3), ("31", 3), ("40", 4)):

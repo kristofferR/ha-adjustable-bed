@@ -71,6 +71,7 @@ ALARM_SOUNDS: Final = (
     "music_4",
     "music_5",
 )
+ALARM_LIGHT_EFFECTS: Final = ("turn_on", "turn_off", "fade_on", "fade_off")
 
 MASSAGE_ZONES: Final = ("head", "feet", "both", "wave")
 MATTRESS_SIDES: Final = ("left", "right", "both")
@@ -91,6 +92,8 @@ OPTIONAL_FIELDS: Final = (
     "mattress_side",
     "sound",
     "light",
+    "light_effect",
+    "light_duration",
     "gentle_wake",
     "confirm_custom_position",
 )
@@ -130,6 +133,8 @@ class AlarmCapability:
     mattress_sides: tuple[str, ...] = ()
     sounds: tuple[str, ...] = ()
     light: bool = False
+    light_effects: tuple[str, ...] = ()
+    light_durations: tuple[int, ...] = ()
     gentle_wake: bool = False
     # The bed refuses to turn an alarm on without an explicit wake action.
     requires_wake_action: bool = False
@@ -151,6 +156,7 @@ class AlarmCapability:
             raise ValueError("Live alarm slots require a live check")
         unknown = set(self.wake_actions).difference(WAKE_ACTIONS)
         unknown |= set(self.sounds).difference(ALARM_SOUNDS)
+        unknown |= set(self.light_effects).difference(ALARM_LIGHT_EFFECTS)
         unknown |= set(self.massage_zones).difference(MASSAGE_ZONES)
         if unknown:
             raise ValueError(f"Unknown alarm choices: {sorted(unknown)}")
@@ -172,6 +178,8 @@ class AlarmCapability:
             "mattress_side": bool(self.mattress_sides),
             "sound": bool(self.sounds),
             "light": self.light,
+            "light_effect": bool(self.light_effects),
+            "light_duration": bool(self.light_durations),
             "gentle_wake": self.gentle_wake,
             "confirm_custom_position": bool(self.confirm_actions),
         }[name]
@@ -200,6 +208,8 @@ class AlarmRequest:
     mattress_side: str | None = None
     sound: str = "none"
     light: bool = False
+    light_effect: str | None = None
+    light_duration: int | None = None
     gentle_wake: bool = False
     confirm_custom_position: bool = False
     # Internal, captured by live preflight; never accepted from service input.

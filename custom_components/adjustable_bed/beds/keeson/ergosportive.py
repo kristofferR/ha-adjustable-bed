@@ -5,16 +5,27 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from datetime import datetime
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.util import dt as dt_util
 
+from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHTING, CARD_MASSAGE_TIMER
+from ...codec import ergosportive_settings as settings
 from ...codec import sleep_assistant as codec
-from ...codec.sleep_assist_pro import MCU_CAPACITY_QUERY, alarm_record, mcu_capacity_marker
+from ...codec.sleep_assist_pro import (
+    MCU_CAPACITY_QUERY,
+    AlarmRecord,
+    alarm_record,
+    anti_snore_settings,
+    mcu_capacity_marker,
+)
 from ...command_scheduler import current_command_context
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
@@ -47,6 +58,13 @@ BREATHING: Final = StateKey[int | None]("ergosportive_breathing_rate")
 PRESENCE: Final = StateKey[bool | None]("ergosportive_presence")
 TWITCH: Final = StateKey[int | None]("ergosportive_twitch")
 BRIGHTNESS: Final = StateKey[int | None]("ergosportive_brightness")
+SNORE_LEVEL: Final = StateKey[str | None]("ergosportive_anti_snore_level")
+SNORE_ANGLE: Final = StateKey[int | None]("ergosportive_anti_snore_angle")
+STORAGE: Final = StateKey[bool | None]("ergosportive_storage")
+DIAGNOSIS_KEYS: Final = {
+    component: StateKey[bool | None](f"ergosportive_{component}_connected")
+    for component in ("head_motor", "foot_motor", "head_massage", "foot_massage")
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,6 +123,10 @@ def _action(name: str) -> MotorCommandCallable:
     return run
 
 
+async def _confirm_diagnosis(_controller: BedController) -> None:
+    raise invalid("confirmation_required", action="run the bed self-check")
+
+
 class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
     """No companion-app session, implicit model selection or cross-app gates."""
 
@@ -114,14 +136,24 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._address = coordinator.address.upper()
         self._link: Link | None = None
         self._subscription: object | None = None
+        self._subscription_ready = False
         self._clock_reply: asyncio.Task[None] | None = None
         self._sensors = {
             side: codec.ErgoSportiveSensor() for side, _ in profile.sensor_layout.channels
         }
         self._versions: dict[str, str | None] = {}
+        self._firmware: tuple[str, str] | None = None
+        self._firmware_received = asyncio.Event()
+        self._settings_clock_until = 0.0
+        self._clock_on_snore_level = False
+        self._angle_received = asyncio.Event()
+        self._angle_layout = "single"
+        self._storage_type: int | None = None
+        self._storage_received = asyncio.Event()
+        self._diagnosis: settings.Diagnosis | None = None
         self._control_box: tuple[str, int] | None = None
         self._remote_status: dict[str, object] = {}
-        self._alarm_reports = 0
+        self._alarm_reports: list[AlarmRecord | None] = []
         self._brightness_pending = False
 
     @property
@@ -167,7 +199,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             self._live(link, cleanup=True)
         except ConnectionError:
             return False
-        return token is not None and self._subscription is token
+        return token is not None and self._subscription is token and self._subscription_ready
 
     async def async_discover_capabilities(self) -> None:
         self.on_disconnect()
@@ -194,21 +226,31 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             for frame in codec.split_notifications(packet):
                 self._receive_sleep_sample(frame)
                 self._receive_remote(frame)
-                if len(frame) == 11 and frame[0] == 0x88 and (
+                time_request = bool(frame) and frame[0] == 0x88
+                pending = asyncio.get_running_loop().time() < self._settings_clock_until
+                remote_clock = len(frame) == 11 and time_request and not pending
+                settings_clock = pending and (
+                    time_request or self._clock_on_snore_level and anti_snore_settings(frame) is not None
+                )
+                if settings_clock:
+                    self._settings_clock_until = 0.0
+                if (remote_clock or settings_clock) and (
                     self._clock_reply is None or self._clock_reply.done()
                 ):
                     def current() -> bool:
                         return self._owns_link(link, token)
 
-                    async def reply(controller: BedController) -> None:
+                    async def reply(controller: BedController, *, release: bool = remote_clock) -> None:
                         if controller is self and current():
-                            await self._send_clock(link, token, track=False)
+                            await self._send_clock(link, token, track=False, remote_release=release)
 
                     self._clock_reply = queue_clock_reply(self._coordinator, current, reply)
 
         try:
             await link.client.start_notify(link.notify, receive)
             self._live(link)
+            if self._subscription is token:
+                self._subscription_ready = True
         except BaseException:
             if self._subscription is token:
                 self._subscription = None
@@ -217,6 +259,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
     async def stop_notify(self) -> None:
         link, subscribed = self._link, self._subscription is not None
         self._subscription = None
+        self._subscription_ready = False
         self.invalidate_diagnostics()
         if (
             link is not None
@@ -244,13 +287,22 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
     def invalidate_diagnostics(self) -> None:
         self._sensors = {side: codec.ErgoSportiveSensor() for side in self._sensors}
         self._versions.clear()
+        self._firmware_received.set()
+        self._angle_received.set()
+        self._storage_received.set()
+        self._storage_type = None
+        self._settings_clock_until = 0.0
+        self._clock_on_snore_level = False
         self._clock_reply = None
         self._control_box = None
         self._remote_status.clear()
-        self._alarm_reports = 0
+        self._alarm_reports.clear()
         self._brightness_pending = False
+        self._diagnosis = None
         self.forward_controller_state_updates(
             BRIGHTNESS(None), UNDER_BED_LIGHTS_ON(None), MASSAGE_TIMER_MINUTES(None),
+            SNORE_LEVEL(None), SNORE_ANGLE(None), STORAGE(None),
+            *(key(None) for key in DIAGNOSIS_KEYS.values()),
             *(key(None) for side in self._sensors for key in (
                 SENSOR_KEYS[side].heart, SENSOR_KEYS[side].breathing,
                 SENSOR_KEYS[side].presence, SENSOR_KEYS[side].movement,
@@ -259,8 +311,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
 
     @property
     def _hardware_218(self) -> bool:
-        bt, mcu = self._versions.get("bt"), self._versions.get("mcu")
-        return bt is not None and mcu is not None and float(bt) >= 2.18 and float(mcu) >= 2.05
+        return self._alarm_edition is app.AlarmEdition.FADE
 
     def _receive_remote(self, frame: bytes) -> None:
         if 11 <= len(frame) < 25 and frame[0] == 0x8B:
@@ -269,6 +320,30 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 name: codec.version_fields(raw, kind)
                 for name, kind in (("bt", 1), ("mcu", 2), ("dsp", 3))
             }
+            bt, mcu = self._versions["bt"], self._versions["mcu"]
+            if bt is not None and mcu is not None:
+                self._firmware = (bt, mcu)
+                self._firmware_received.set()
+        if (anti_snore := anti_snore_settings(frame)) is not None:
+            self._remote_status["anti_snore"] = asdict(anti_snore)
+            self.forward_controller_state_updates(SNORE_LEVEL(anti_snore.sensitivity))
+        if len(frame) >= 6 and frame[2:4] == b"\x06\x87":
+            self._angle_received.set()
+            self.forward_controller_state_updates(SNORE_ANGLE(settings.angle(frame, self._angle_layout)))
+        if len(frame) == 7 and frame[0] == 0x90 and frame[5] in range(4):
+            self._storage_type = frame[5]
+            self._storage_received.set()
+            self.forward_controller_state_updates(STORAGE(frame[5] != 0))
+        if (diagnosis := settings.diagnosis(frame)) is not None:
+            self._diagnosis = diagnosis
+            self.forward_controller_state_updates(
+                *(key(value) for key, value in zip(
+                    DIAGNOSIS_KEYS.values(),
+                    (diagnosis.head_motor, diagnosis.foot_motor,
+                     diagnosis.head_massage, diagnosis.foot_massage),
+                    strict=True,
+                ))
+            )
         if (current := codec.ergosportive_control_box(frame)) is not None:
             previous = self._control_box
             # The app stores the latest name and the lowest nonzero version.
@@ -282,12 +357,13 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         if len(frame) == 23 and frame[2:4] == b"\x10\x9c":
             self._remote_status["one_key_reply"] = (frame[17] >> 4, frame[17] & 15)
         if len(frame) == 10 and frame[0] == 0x83:
-            self._alarm_reports = (self._alarm_reports + 1) % 6
-            if not self._alarm_reports:
-                record = alarm_record(frame)
-                self._remote_status["flat_alarm"] = (
-                    asdict(record) if record is not None and record.action_code else None
-                )
+            record = alarm_record(frame)
+            self._alarm_reports.append(record if record is not None and record.action_code else None)
+            if len(self._alarm_reports) == 6:
+                records = [asdict(alarm) if alarm is not None else None for alarm in self._alarm_reports]
+                self._remote_status["alarms"] = records[:5]
+                self._remote_status["flat_alarm"] = records[5]
+                self._alarm_reports.clear()
         box, version = self._control_box or ("", 0)
         newer_box = (box.lower().startswith("smart_") and version >= 113) or (
             box.lower().startswith("gm_dfu") and version >= 130
@@ -311,6 +387,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
 
     def on_disconnect(self) -> None:
         self._link, self._subscription = None, None
+        self._subscription_ready = False
         self.invalidate_diagnostics()
 
     async def _send(
@@ -334,9 +411,9 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             nonlocal written
             written = True
 
-        def admit() -> None:
+        def admit(first_chunk: bool) -> None:
             self._live(link, cleanup=cleanup)
-            if token is None or self._subscription is not token:
+            if token is None or self._subscription is not token or not self._subscription_ready:
                 raise BedNotConnectedError("ergosportive_subscription")
             if not cleanup and (
                 cancel.is_set()
@@ -354,21 +431,29 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 )
             ):
                 raise asyncio.CancelledError
-            if on_start is not None:
+            if first_chunk and on_start is not None:
                 on_start()
 
         async def send() -> None:
-            await self._write_gatt_with_retry(
-                link.write.uuid,
-                frame,
-                cancel_event=cancel,
-                characteristic=link.write,
-                expected_client=link.client,
-                response=link.response,
-                before_write=admit,
-                on_write=delivered,
-                track_command_write=track and not cleanup,
-            )
+            nonlocal written
+            limit = link.write.max_write_without_response_size if not link.response else len(frame)
+            if not isinstance(limit, int) or limit < 1:
+                limit = 20
+            for offset in range(0, len(frame), limit):
+                written = False
+                await self._write_gatt_with_retry(
+                    link.write.uuid,
+                    frame[offset : offset + limit],
+                    cancel_event=cancel,
+                    characteristic=link.write,
+                    expected_client=link.client,
+                    response=link.response,
+                    before_write=partial(admit, offset == 0),
+                    on_write=delivered,
+                    track_command_write=track and not cleanup,
+                )
+                if not written:
+                    return
 
         await settled(send())
         if not written:
@@ -595,9 +680,11 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
     async def sync_clock(self) -> None:
         await self._send_clock(self._live(), self._subscription, track=True)
 
-    async def _send_clock(self, link: Link, token: object | None, *, track: bool) -> None:
+    async def _send_clock(
+        self, link: Link, token: object | None, *, track: bool, remote_release: bool = True,
+    ) -> None:
         attempted = False
-        release = not self._hardware_218
+        release = remote_release and not self._hardware_218
 
         def dispatched() -> None:
             nonlocal attempted
@@ -618,12 +705,194 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         start = loop.time()
-        self._alarm_reports = 0
+        self._alarm_reports.clear()
         for offset, frame in (
             (0.6, MCU_CAPACITY_QUERY), (1.0, MCU_CAPACITY_QUERY), (1.6, codec.ALARM_QUERY),
+            (2.0, codec.storage_query()),
         ):
             await cancellable(asyncio.sleep(max(0, start + offset - loop.time())), cancel)
             await self._send(link, frame, cancel, subscription=token)
+
+    @property
+    def _alarm_edition(self) -> app.AlarmEdition | None:
+        if self._firmware is not None:
+            return app.alarm_edition(*self._firmware)
+        if self.profile.secondary_release:
+            return app.AlarmEdition.FADE
+        return None
+
+    @property
+    def alarm_capability_requires_live(self) -> bool:
+        return True
+
+    async def _read_firmware(self) -> None:
+        if self._firmware is not None or self.profile.secondary_release:
+            return
+        link, token = self._live(), self._subscription
+        cancel = self._coordinator.cancel_command
+        self._firmware_received.clear()
+        try:
+            await self._send(link, codec.ANTI_SNORE_QUERY, cancel, subscription=token, track=False)
+            async with asyncio.timeout(1):
+                await cancellable(self._firmware_received.wait(), cancel)
+        except TimeoutError as err:
+            raise invalid("ergosportive_firmware") from err
+        self._live(link)
+        if self._firmware is None:
+            raise invalid("ergosportive_firmware")
+
+    async def async_prepare_alarm_capability(self) -> None:
+        await self._read_firmware()
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        if (edition := self._alarm_edition) is None:
+            return None
+        return AlarmCapability(
+            wake_actions=app.ALARM_POSITIONS[edition], weekdays=True, slots=5, requires_slot=True,
+            light_effects=app.ALARM_LIGHT_EFFECTS[edition],
+            light_durations=tuple(range(1, 61)) if edition is app.AlarmEdition.FADE else (),
+        )
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        capability = self.alarm_capability
+        if capability is None or not 1 <= alarm.slot <= 5:
+            raise invalid("ergosportive_alarm")
+        if alarm.enabled and (
+            alarm.wake_action not in capability.wake_actions
+            or alarm.light_effect is not None and alarm.light_effect not in capability.light_effects
+            or alarm.wake_action == "none" and alarm.light_effect is None
+            or alarm.light_duration is not None
+            and (
+                alarm.light_effect not in ("fade_on", "fade_off")
+                or alarm.light_duration not in capability.light_durations
+            )
+        ):
+            raise invalid("ergosportive_alarm")
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        self.validate_alarm(alarm)
+        link, token = self._live(), self._subscription
+        cancel = self._coordinator.cancel_command
+        edition = self._alarm_edition
+        assert edition is not None
+        extended = edition != app.AlarmEdition.LEGACY
+        admission = ALARM_WRITE_ADMISSION.get()
+        frame = settings.clear_alarm(alarm.slot, extended=extended)
+        if alarm.enabled:
+            effects = app.ALARM_LIGHT_EFFECTS[edition]
+            light = effects.index(alarm.light_effect) + 1 if alarm.light_effect else 0
+            duration = (alarm.light_duration or app.ALARM_FADE_DEFAULT) if edition is app.AlarmEdition.FADE else 0
+            frame = settings.alarm(
+                alarm.slot, alarm.hour, alarm.minute, alarm.wake_action,
+                sum(1 << ((day + 1) % 7) for day in alarm.weekdays),
+                extended=extended, light=light, duration=duration,
+            )
+
+        def admit() -> None:
+            if admission is not None:
+                admission()
+            if self._alarm_edition is not edition:
+                raise invalid("bed_changed")
+            self._expect_settings_clock()
+
+        if alarm.enabled:
+            await cancellable(asyncio.sleep(0.2), cancel)
+        await self._send(link, frame, cancel, subscription=token, on_start=admit)
+
+    async def set_timed_flat(self, minutes: int) -> None:
+        await self._read_firmware()
+        edition = self._alarm_edition
+        extended = edition != app.AlarmEdition.LEGACY
+        now = dt_util.now()
+        when = datetime.fromtimestamp(now.timestamp() + 60 * minutes, now.tzinfo)
+        frame = (
+            settings.alarm(6, when.hour, when.minute, "flat", 0, extended=extended)
+            if minutes else settings.clear_alarm(6, extended=extended)
+        )
+        await self.write_bed_settings((frame,))
+
+    async def set_storage(self, enabled: bool, side: str) -> None:
+        link, token = self._live(), self._subscription
+        cancel = self._coordinator.cancel_command
+        if side != "both":
+            await self._read_firmware()
+            self._live(link)
+            if self._firmware is not None:
+                bt, mcu = map(float, self._firmware)
+                if not (bt >= 2.16 and mcu > 1.16):
+                    side = "both"
+        if side != "both" and self._storage_type is None:
+            self._storage_received.clear()
+            await self._send(link, codec.storage_query(), cancel, subscription=token, track=False)
+            try:
+                async with asyncio.timeout(1):
+                    await cancellable(self._storage_received.wait(), cancel)
+            except TimeoutError as err:
+                raise invalid("ergosportive_storage_setting") from err
+            self._live(link)
+        storage_type = self._storage_type
+        if side != "both" and storage_type is None:
+            raise invalid("ergosportive_storage_setting")
+        argument = settings.storage_argument(enabled, side, storage_type)
+        if argument is None:
+            return
+
+        def started() -> None:
+            if side != "both" and self._storage_type not in (None, storage_type):
+                raise invalid("bed_changed")
+            self._storage_type = None
+            self.forward_controller_state_updates(STORAGE(None))
+
+        await self._send(link, settings.storage(argument), cancel, subscription=token, on_start=started)
+
+    async def write_bed_settings(
+        self, frames: tuple[bytes, ...], *, delay: float = 0,
+        angle_layout: str | None = None,
+        expects_clock: bool = False,
+    ) -> None:
+        link, token = self._live(), self._subscription
+        cancel = self._coordinator.cancel_command
+        if angle_layout is not None:
+            self._angle_layout = angle_layout
+
+        for index, frame in enumerate(frames):
+            if index and delay:
+                await cancellable(asyncio.sleep(delay), cancel)
+            await self._send(
+                link, frame, cancel, subscription=token,
+                on_start=self._expect_settings_clock if expects_clock and not index else None,
+            )
+
+    async def refresh_anti_snore(self, layout: str) -> None:
+        link, token = self._live(), self._subscription
+        cancel = self._coordinator.cancel_command
+        self._angle_layout = layout
+        self._angle_received.clear()
+        await self._send(link, settings.ANTI_SNORE_ANGLE_QUERY, cancel, subscription=token)
+        try:
+            async with asyncio.timeout(4):
+                await cancellable(self._angle_received.wait(), cancel)
+        except TimeoutError:
+            pass
+        await self._send(
+            link, codec.ANTI_SNORE_QUERY, cancel, subscription=token,
+            on_start=partial(self._expect_settings_clock, on_snore_level=True),
+        )
+
+    def _expect_settings_clock(self, *, on_snore_level: bool = False) -> None:
+        self._settings_clock_until = asyncio.get_running_loop().time() + 5
+        self._clock_on_snore_level = on_snore_level
+
+    async def run_diagnosis(self) -> None:
+        self._diagnosis = None
+        self.forward_controller_state_updates(*(key(None) for key in DIAGNOSIS_KEYS.values()))
+        link, token = self._live(), self._subscription
+        cancel = self._coordinator.cancel_command
+        await self._send(link, settings.DIAGNOSIS, cancel, subscription=token)
+        for interval in (0.3, 0.2, 0.2):
+            await cancellable(asyncio.sleep(interval), cancel)
+            await self._send(link, codec.instruction(0), cancel, subscription=token)
 
     @property
     def supports_memory_presets(self) -> bool:
@@ -718,6 +987,14 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             "mdi:refresh", diagnostic=True, inspection=True,
             translation_key="ergosportive_refresh_report",
         ))
+        buttons.append(ControllerButtonSpec(
+            "ergosportive_diagnosis", "Run bed self-check",
+            _confirm_diagnosis,
+            "mdi:stethoscope", diagnostic=True, cancel_movement=False,
+            requires_confirmation=True, enforce_confirmation=True,
+            confirmed_press_fn=lambda c: require_controller(c, ErgoSportiveController).run_diagnosis(),
+            translation_key="ergosportive_diagnosis",
+        ))
         return tuple(buttons)
 
     async def set_brightness(self, value: float) -> None:
@@ -774,23 +1051,27 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        sleep_sensors = tuple(
-            spec
-            for side in self._sensors
-            for keys in (SENSOR_KEYS[side],)
-            for spec in (
-                sleep_rate_sensor_spec("heart_rate", keys.heart, keys.heart, side),
-                sleep_rate_sensor_spec("breathing_rate", keys.breathing, keys.breathing, side),
-                ControllerStateSensorSpec(
-                    keys.movement,
-                    keys.movement,
-                    keys.movement,
-                    "mdi:motion-sensor",
-                    state_class=SensorStateClass.MEASUREMENT,
-                    entity_registry_enabled_default=True,
-                    entity_category=None,
-                ),
-            )
+        sleep_sensors = (
+            ControllerStateSensorSpec(SNORE_LEVEL, SNORE_LEVEL, SNORE_LEVEL, "mdi:sleep"),
+            ControllerStateSensorSpec(SNORE_ANGLE, SNORE_ANGLE, SNORE_ANGLE, "mdi:angle-acute", "°"),
+            *(
+                spec
+                for side in self._sensors
+                for keys in (SENSOR_KEYS[side],)
+                for spec in (
+                    sleep_rate_sensor_spec("heart_rate", keys.heart, keys.heart, side),
+                    sleep_rate_sensor_spec("breathing_rate", keys.breathing, keys.breathing, side),
+                    ControllerStateSensorSpec(
+                        keys.movement,
+                        keys.movement,
+                        keys.movement,
+                        "mdi:motion-sensor",
+                        state_class=SensorStateClass.MEASUREMENT,
+                        entity_registry_enabled_default=True,
+                        entity_category=None,
+                    ),
+                )
+            ),
         )
         if "massage_timer" not in self.profile.controls:
             return sleep_sensors
@@ -801,10 +1082,16 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
 
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
-        sleep_sensors = tuple(
-            sleep_flag_binary_sensor_spec("bed_presence", key, key, side)
-            for side in self._sensors
-            for key in (SENSOR_KEYS[side].presence,)
+        sleep_sensors = (
+            ControllerStateBinarySensorSpec(STORAGE, STORAGE, STORAGE, "mdi:database"),
+            *(ControllerStateBinarySensorSpec(
+                key, key, key, None, device_class=BinarySensorDeviceClass.CONNECTIVITY,
+            ) for key in DIAGNOSIS_KEYS.values()),
+            *(
+                sleep_flag_binary_sensor_spec("bed_presence", key, key, side)
+                for side in self._sensors
+                for key in (SENSOR_KEYS[side].presence,)
+            ),
         )
         if not self.profile.controls & {"lamp", "brightness"}:
             return sleep_sensors
@@ -823,6 +1110,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             "sensor_layout": self.profile.sensor,
             "controls": sorted(self.profile.controls),
             "versions": dict(self._versions),
+            "self_diagnosis": asdict(self._diagnosis) if self._diagnosis is not None else None,
             "control_box_version": self._control_box[1] if self._control_box is not None else None,
             "remote_report": dict(self._remote_status),
             "automatic_firmware_model_selection": False,

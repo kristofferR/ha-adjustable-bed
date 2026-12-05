@@ -2677,6 +2677,9 @@
       "ergosportive_refresh_report": {
         "name": "Refresh bed report"
       },
+      "ergosportive_diagnosis": {
+        "name": "Run bed self-check"
+      },
       "thighs_up": {
         "name": "Raise thighs"
       },
@@ -6915,6 +6918,12 @@
       "ergosportive_twitch": {
         "name": "Movement count"
       },
+      "ergosportive_anti_snore_level": {
+        "name": "Anti-snore sensitivity"
+      },
+      "ergosportive_anti_snore_angle": {
+        "name": "Anti-snore head angle"
+      },
       "ergosportive_twitch_left": {
         "name": "Left movement count"
       },
@@ -9014,6 +9023,21 @@
       },
       "ergosportive_lamp": {
         "name": "Bedside lamp"
+      },
+      "ergosportive_storage": {
+        "name": "Sleep data storage"
+      },
+      "ergosportive_head_motor_connected": {
+        "name": "Head motor connected"
+      },
+      "ergosportive_foot_motor_connected": {
+        "name": "Foot motor connected"
+      },
+      "ergosportive_head_massage_connected": {
+        "name": "Head massage connected"
+      },
+      "ergosportive_foot_massage_connected": {
+        "name": "Foot massage connected"
       },
       "hastens_preset_1_selected": {
         "name": "Memory 1 selected"
@@ -11721,6 +11745,33 @@
         }
       }
     },
+    "ergosportive_settings": {
+      "name": "Set ErgoSportive bed options",
+      "description": "Configure the alarm timer, sleep data storage, anti-snore settings, or bed calibration over Bluetooth.",
+      "fields": {
+        "device_id": {"name": "Bed", "description": "One or more ErgoSportive beds."},
+        "side": {"name": "Side", "description": "Which device in a Home Assistant pair to target."},
+        "operation": {"name": "Operation", "description": "Choose what to configure or read."},
+        "enabled": {"name": "Store sleep data", "description": "The requested sleep data storage state."},
+        "confirmed": {"name": "Confirm calibration", "description": "Confirm before replacing the bed's calibration."},
+        "minutes": {"name": "Flat timer", "description": "Choose 20, 40, 60, 80, 100, 120 or 240 minutes. Zero cancels."},
+        "storage_side": {"name": "Storage side", "description": "Which side of the receiver stores data. Leave unset for both or a single bed."},
+        "bed_layout": {"name": "Bed layout", "description": "The receiver's single or double bed setting for head angle calibration."},
+        "level": {"name": "Sensitivity", "description": "Choose the anti-snore sensitivity or turn it off."},
+        "head_angle": {"name": "Head angle", "description": "Optional head lift during anti-snore, from 5° to 30°."},
+        "intensity": {"name": "Trigger intensity", "description": "The bed's trigger intensity for the selected sensitivity."},
+        "samples": {"name": "Trigger sample count", "description": "The bed's trigger sample count for the selected sensitivity."},
+        "period": {"name": "Trigger period", "description": "The bed's trigger period setting for the selected sensitivity."},
+        "movement": {"name": "Trigger movement", "description": "The bed's movement setting for the selected sensitivity."},
+        "lift_time": {"name": "Lift time", "description": "Lift time from the bed model's calibration."},
+        "lift_speed": {"name": "Lift speed", "description": "Lift speed from the bed model's calibration."},
+        "down_time": {"name": "Lowering time", "description": "Lowering time from the bed model's calibration."},
+        "down_speed": {"name": "Lowering speed", "description": "Lowering speed from the bed model's calibration."},
+        "magnitude": {"name": "Sensor magnitude", "description": "The two hexadecimal digits from the bed's magnitude calibration."},
+        "queen_parameters": {"name": "Queen bed parameters", "description": "The 16 hexadecimal digits from the Queen leave-bed calibration."},
+        "king_parameters": {"name": "King bed parameters", "description": "The 16 hexadecimal digits from the King leave-bed calibration."}
+      }
+    },
     "sleep_assist_pro_motion_parameters": {
       "name": "Set bed movement parameters",
       "description": "Apply the lift and lowering settings for this bed model.",
@@ -12787,6 +12838,14 @@
         "light": {
           "name": "Light",
           "description": "Turn on the light when the alarm goes off."
+        },
+        "light_effect": {
+          "name": "Light effect",
+          "description": "How the light changes when the alarm goes off. Leave unset for no change."
+        },
+        "light_duration": {
+          "name": "Light duration",
+          "description": "How long the alarm's light fade lasts in minutes."
         },
         "sound": {
           "name": "Sound",
@@ -17097,6 +17156,18 @@
     "ergosportive_gatt": {
       "message": "This receiver is missing the ErgoSportive UART write or notification channel."
     },
+    "ergosportive_firmware": {
+      "message": "Wait for the bed to report its Bluetooth and controller firmware versions, then retry."
+    },
+    "ergosportive_alarm": {
+      "message": "Choose an alarm slot from 1 to 5 and a wake action or light effect supported by the bed's firmware."
+    },
+    "ergosportive_storage_setting": {
+      "message": "The bed needs to report a storage setting that supports this change on the selected side."
+    },
+    "ergosportive_settings": {
+      "message": "Provide the settings required for the selected ErgoSportive operation."
+    },
     "ergosportive_subscription": {
       "message": "Subscribe to the current ErgoSportive notification channel before sending a command."
     },
@@ -20972,6 +21043,44 @@
         "wake_mode_2": "Wake mode 2",
         "last_saved": "Last saved wake mode",
         "flat_sleep": "Flat sleep"
+      }
+    },
+    "set_alarm_light_effect": {
+      "options": {
+        "turn_on": "Turn light on",
+        "turn_off": "Turn light off",
+        "fade_on": "Fade light on",
+        "fade_off": "Fade light out"
+      }
+    },
+    "ergosportive_setting": {
+      "options": {
+        "anti_snore": "Set anti-snore sensitivity",
+        "anti_snore_schedule": "Set the anti-snore time limit",
+        "refresh_anti_snore": "Read anti-snore settings",
+        "calibrate_motion": "Set lift and lowering calibration",
+        "calibrate_magnitude": "Set sensor magnitude",
+        "calibrate_leave_bed": "Set leave-bed calibration",
+        "storage": "Set sleep data storage",
+        "timed_flat": "Set Flat timer"
+      }
+    },
+    "ergosportive_bed_layout": {
+      "options": {"single": "Single bed", "double": "Double bed"}
+    },
+    "ergosportive_anti_snore_level": {
+      "options": {"off": "Off", "low": "Low", "medium": "Medium", "high": "High"}
+    },
+    "ergosportive_flat_delay": {
+      "options": {
+        "0": "Cancel timer",
+        "20": "20 minutes",
+        "40": "40 minutes",
+        "60": "60 minutes",
+        "80": "80 minutes",
+        "100": "100 minutes",
+        "120": "120 minutes",
+        "240": "240 minutes"
       }
     },
     "set_alarm_sound": {
