@@ -667,7 +667,6 @@ CURRENT: Final = frozenset({"slikcore", "slikenhanced", "slikpremier"})
 EXCLUDED_ACTIONS: Final = frozenset(
     (
         "CheckMusic",
-        "CoaxingSleepMode",
         "MusicBlueToothSwitch",
         "MusicNextSong",
         "MusicPausePlay",
@@ -678,9 +677,16 @@ EXCLUDED_ACTIONS: Final = frozenset(
         "MusicVolumuUp",
     )
 )
-MASSAGE_TEXT: Final = frozenset(
-    {"Massage10MinuteTimer", "Massage20MinuteTimer", "Massage30MinuteTimer", "MassageModeAllOff"}
-)
+UNGUARDED_LONG: Final = frozenset({
+    "Massage10MinuteTimer", "Massage20MinuteTimer", "Massage30MinuteTimer",
+    "MassageModeAllOff", "MassageModeChange",
+    "FanAllOff", "FanConstantMode", "FanPulseMode", "FanWaveMode",
+    "HeatingHighGear", "HeatingLowGear", "HeatingOff",
+})
+TAP_RELEASE: Final = frozenset({
+    "MassageHeadInstensityStrengthen", "MassageFootInstensityStrengthen",
+    "Fan1InstensityStrengthen", "Fan2InstensityStrengthen",
+})
 
 _WAKE_ACTIONS: Final = {
     "TVPosition": "tv",
@@ -704,14 +710,17 @@ class SilkSnowProfile:
         return self.key in CURRENT
 
     @property
-    def alarm_actions(self) -> dict[str, int]:
+    def alarm_details(self) -> dict[str, Action]:
         # Both alarm pickers read product off_34. Normal presets are off_30.
         return {
-            _WAKE_ACTIONS[name]: short
+            _WAKE_ACTIONS[detail[0]]: detail
             for i in self.row[4]
-            for name, short, _ in (ACTIONS[i],)
-            if name in _WAKE_ACTIONS
+            if (detail := ACTIONS[i])[0] in _WAKE_ACTIONS
         }
+
+    @property
+    def alarm_actions(self) -> dict[str, int]:
+        return {key: detail[1] for key, detail in self.alarm_details.items()}
 
 
 PROFILES: Final = {key: SilkSnowProfile(key, row) for key, row in PRODUCTS.items() if key != "none"}

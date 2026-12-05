@@ -4,20 +4,24 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Generator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from functools import partial
-from typing import TYPE_CHECKING
+from math import isfinite
+from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...codec import richmat as codec
+from ...command_scheduler import note_frame_skipped
 from ...errors import BedNotConnectedError, invalid
-from ...profiles.silksnow import ACTIONS, EXCLUDED_ACTIONS, MASSAGE_TEXT, PROFILES
+from ...profiles.silksnow import ACTIONS, EXCLUDED_ACTIONS, PROFILES, TAP_RELEASE, UNGUARDED_LONG
+from ...profiles.silksnow_alarm import MODE_CODES, MODE_PREFIX
 from ...state_keys import LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..builder import BuildContext
+from ..cancellation import cancellable
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, ControllerHoldSpec
 from .controller import (
@@ -27,6 +31,7 @@ from .controller import (
     GATT,
     CasperBaseController,
 )
+from .controller import invoke as invoke_catalog_action
 from .protocol import RGB_TIMERS, Event, MainReceive, decode_main
 
 if TYPE_CHECKING:
@@ -34,6 +39,8 @@ if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ...coordinator import AdjustableBedCoordinator
+
+LEGACY_ACK_WAIT_S: Final = 1.0
 
 
 @dataclass(frozen=True)
@@ -49,6 +56,49 @@ class Operation:
     link: Link
     attempted: set[int] = field(default_factory=set)
     side: int | None = None
+
+
+@dataclass(frozen=True)
+class LegacyAlarm:
+    mode: str
+    time_ms: int | None
+
+    @property
+    def opcode(self) -> int | None:
+        return MODE_CODES[self.mode]
+
+    def as_state(self) -> dict[str, object]:
+        return {"type": MODE_PREFIX + self.mode, "clockDateTime": self.time_ms}
+
+    @classmethod
+    def from_state(cls, state: object) -> LegacyAlarm | None:
+        if state is None:
+            return None
+        if not isinstance(state, Mapping):
+            raise ValueError("Invalid saved Silk & Snow alarm")
+        mode = state.get("type")
+        if mode is None:
+            mode = MODE_PREFIX + "None"
+        if not isinstance(mode, str) or not mode.startswith(MODE_PREFIX):
+            raise ValueError("Invalid saved Silk & Snow alarm mode")
+        mode = mode.removeprefix(MODE_PREFIX)
+        if mode not in MODE_CODES:
+            raise ValueError("Invalid saved Silk & Snow alarm mode")
+        time_ms = state.get("clockDateTime")
+        if isinstance(time_ms, float) and isfinite(time_ms):
+            time_ms = int(time_ms)
+        if time_ms is not None and type(time_ms) is not int:
+            raise ValueError("Invalid saved Silk & Snow alarm time")
+        if state.get("repeatType") not in (None, "repeatNone", "repeatOnce", "repeatEveryDay"):
+            raise ValueError("Invalid saved Silk & Snow alarm repeat")
+        return cls(mode, time_ms)
+
+
+@dataclass(frozen=True)
+class AlarmConfirmation:
+    reply: str
+    alarm: LegacyAlarm | None
+    received: asyncio.Event = field(default_factory=asyncio.Event)
 
 
 class Receive(MainReceive):
@@ -135,6 +185,8 @@ class SilkSnowController(CasperBaseController):
             "silksnow_operation", default=None
         )
         self._receive = Receive()
+        self._legacy_alarm: LegacyAlarm | None = None
+        self._alarm_confirmation: AlarmConfirmation | None = None
 
     @property
     def supports_casper_base_controls(self) -> bool:
@@ -176,7 +228,14 @@ class SilkSnowController(CasperBaseController):
         finally:
             self._operation.reset(token)
 
-    async def _send(self, packet: bytes, *, cleanup: bool = False) -> None:
+    async def _send(
+        self,
+        packet: bytes,
+        *,
+        cleanup: bool = False,
+        track_command_write: bool = True,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
         operation = self._operation.get()
         link = self._live(operation.link if operation else None)
         await asyncio.sleep(0.1)
@@ -194,6 +253,8 @@ class SilkSnowController(CasperBaseController):
             characteristic=link.write,
             expected_client=link.client,
             before_write=attempted,
+            track_command_write=track_command_write,
+            on_submit=on_submit,
             settle_write=True,
             cancel_event=asyncio.Event() if cleanup else self._coordinator.cancel_command,
         )
@@ -215,7 +276,9 @@ class SilkSnowController(CasperBaseController):
                 ):
                     return
                 await self._send(
-                    codec.function(codec.STOP, side, single=operation.link.single), cleanup=True
+                    codec.function(codec.STOP, side, single=operation.link.single),
+                    cleanup=True,
+                    track_command_write=False,
                 )
 
         task = asyncio.create_task(release())
@@ -278,6 +341,9 @@ class SilkSnowController(CasperBaseController):
 
     def on_disconnect(self) -> None:
         self._link = None
+        if self._alarm_confirmation is not None:
+            self._alarm_confirmation.received.set()
+            self._alarm_confirmation = None
         super().on_disconnect()
         self.events.clear()
         self.alarms.clear()
@@ -319,7 +385,22 @@ class SilkSnowController(CasperBaseController):
             "product": self.product[0],
             "events": dict(self.events),
             "alarms": list(self.alarms),
+            "legacy_alarm": self._legacy_alarm.as_state() if self._legacy_alarm else None,
         }
+
+    @property
+    def _has_legacy_alarm(self) -> bool:
+        return bool(self.product[4]) and not self.product[10]
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, object] | None:
+        if not self._has_legacy_alarm:
+            return None
+        return {"legacy_alarm": self._legacy_alarm.as_state() if self._legacy_alarm else None}
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        if self._has_legacy_alarm:
+            self._legacy_alarm = LegacyAlarm.from_state(state.get("legacy_alarm"))
 
     def _publish(self) -> None:
         self.forward_controller_state_updates(
@@ -333,6 +414,12 @@ class SilkSnowController(CasperBaseController):
 
     def _consume(self, event: Event) -> None:
         super()._consume(event)
+        confirmation = self._alarm_confirmation
+        if confirmation is not None and event.name == confirmation.reply:
+            self._legacy_alarm = confirmation.alarm
+            self._alarm_confirmation = None
+            confirmation.received.set()
+            self._coordinator.save_app_state(self)
         if event.name in ("rgb_power", "white_led_power"):
             self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, event.values["value"] is True)
         elif event.name == "rgb_color":
@@ -363,15 +450,16 @@ class SilkSnowController(CasperBaseController):
             try:
                 for _ in range(self._coordinator.motor_pulse_count if moving else 1):
                     if self._coordinator.cancel_command.is_set():
+                        note_frame_skipped()
                         break
                     await self._opcode(opcode)
             finally:
-                if moving:
+                if moving or action in TAP_RELEASE:
                     await self._release(operation)
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(name for name in self.actions if name in MASSAGE_TEXT)
+        return tuple(name for name in self.actions if name in UNGUARDED_LONG)
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:
@@ -404,12 +492,14 @@ class SilkSnowController(CasperBaseController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        hold_actions = {f"casper_{name.lower()}": name for name in self.held_control_options}
         specs = tuple(
-            replace(s, hold=ControllerHoldSpec("MassageModeAllOff"))
-            if s.key == "casper_massagemodealloff"
+            replace(s, hold=ControllerHoldSpec(action))
+            if (action := hold_actions.get(s.key)) is not None
             else s
             for s in super().controller_button_specs
             if not s.key.startswith("casper_music_page_")
+            and s.key != "casper_coaxingsleepmode"
         )
         effects = (
             (
@@ -434,6 +524,13 @@ class SilkSnowController(CasperBaseController):
             )
             for action in effects
         ]
+        if "CoaxingSleepMode" in self.actions:
+            extra.append(catalog_button(
+                "silksnow_sleep_soothing",
+                "Sleep soothing",
+                partial(invoke_catalog_action, action="CoaxingSleepMode"),
+                kind=Kind.PRESET,
+            ))
         if self.product[10]:
             extra.append(
                 catalog_button("silksnow_alarm_refresh", "Refresh alarms", refresh, diagnostic=True)
@@ -619,6 +716,8 @@ class SilkSnowController(CasperBaseController):
         if self.command_side in ("left", "right"):
             return None
         actions = tuple(PROFILES[self.model].alarm_actions)
+        if self._has_legacy_alarm:
+            actions = (*actions, "last_saved")
         return AlarmCapability(
             wake_actions=actions,
             requires_wake_action=bool(actions),
@@ -630,6 +729,10 @@ class SilkSnowController(CasperBaseController):
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         self._global_control()
         if not alarm.enabled:
+            return
+        if alarm.wake_action == "last_saved" and self._has_legacy_alarm:
+            if self._legacy_alarm is None or self._legacy_alarm.opcode is None:
+                raise invalid("silksnow_alarm_no_saved_mode")
             return
         actions = PROFILES[self.model].alarm_actions
         if not actions:
@@ -654,18 +757,49 @@ class SilkSnowController(CasperBaseController):
         # Repeat preflight on the dispatch link, including after a sequential reconnect.
         await self.check_alarm(alarm)
         with self._transaction():
-            mode = PROFILES[self.model].alarm_actions[alarm.wake_action] if alarm.enabled else 0
-            if self.product[10]:
+            if self._has_legacy_alarm:
+                await self._configure_legacy_alarm(alarm)
+            elif self.product[10]:
                 if alarm.enabled:
+                    mode = PROFILES[self.model].alarm_actions[alarm.wake_action]
                     mask = 1 | sum(1 << (7 - day) for day in alarm.weekdays)
-                    packets = (codec.record(5, 1, 1, (alarm.slot, 0, alarm.hour, alarm.minute, mode, mask)),)
+                    await self._send(
+                        codec.record(5, 1, 1, (alarm.slot, 0, alarm.hour, alarm.minute, mode, mask))
+                    )
                 else:
-                    packets = (codec.record(5, 2, 1, (alarm.slot,)),)
+                    await self._send(codec.record(5, 2, 1, (alarm.slot,)))
             else:
-                minutes = alarm.minutes_until(dt_util.now()) if alarm.enabled else 0
-                packets = codec.countdown(minutes, mode)
-            for packet in packets:
-                await self._send(packet)
+                for packet in codec.countdown(0, 0):
+                    await self._send(packet)
+
+    async def _configure_legacy_alarm(self, alarm: AlarmRequest) -> None:
+        saved = None
+        mode = minutes = 0
+        if alarm.enabled:
+            if alarm.wake_action == "last_saved":
+                assert self._legacy_alarm is not None and self._legacy_alarm.opcode is not None
+                name, mode = self._legacy_alarm.mode, self._legacy_alarm.opcode
+            else:
+                name, mode, _ = PROFILES[self.model].alarm_details[alarm.wake_action]
+            saved = LegacyAlarm(name, int(alarm.occurrence().timestamp() * 1000))
+            minutes = alarm.minutes_until(dt_util.now())
+        low, high = codec.countdown(minutes, mode)
+        await self._send(low)
+        confirmation = AlarmConfirmation("clock_add_ok" if alarm.enabled else "clock_cancel_ok", saved)
+
+        def submitted() -> None:
+            if not confirmation.received.is_set():
+                self._alarm_confirmation = confirmation
+
+        try:
+            await self._send(high, on_submit=submitted)
+            if self._alarm_confirmation is confirmation:
+                with suppress(TimeoutError):
+                    async with asyncio.timeout(LEGACY_ACK_WAIT_S):
+                        await cancellable(confirmation.received.wait(), self._coordinator.cancel_command)
+        finally:
+            if self._alarm_confirmation is confirmation:
+                self._alarm_confirmation = None
 
     async def refresh_alarms(self) -> None:
         self._live()

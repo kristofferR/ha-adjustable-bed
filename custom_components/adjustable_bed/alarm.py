@@ -59,6 +59,7 @@ WAKE_ACTIONS: Final = (
     "wake_up",
     "wake_mode_1",
     "wake_mode_2",
+    "last_saved",
 )
 
 ALARM_SOUNDS: Final = (
