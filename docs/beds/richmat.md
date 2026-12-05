@@ -1204,6 +1204,8 @@ layout's wake presets and massage combinations. Choose a wake action, or choose
 **None** and enable massage where the layout offers it. BCRM, O0RM, OTRM and P1RM
 have a direct alarm shortcut. Other alarm layouts require a valid capability
 reply from the current receiver before programming or cancellation.
+Choose an alarm time within the next 24 elapsed hours, including when the
+clocks turn back.
 
 D1RM and D9RM expose the app's timer slider as **Timer** with Off, 2 hours,
 3 hours and 5 hours. Those labels follow the app. The timer's physical

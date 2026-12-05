@@ -275,6 +275,36 @@ async def test_easy_rest_alarm_shortcut_writes_both_frames_without_probe_or_rele
     ]
 
 
+@pytest.mark.parametrize("minute", (0, 59), ids=("exactly-24-hours", "over-24-hours"))
+async def test_easy_rest_alarm_uses_elapsed_hours_when_clocks_turn_back(hass, minute):
+    now = datetime(2026, 10, 25, tzinfo=ZoneInfo("Europe/Oslo"))
+    alarm = AlarmRequest(
+        enabled=True, hour=23, minute=minute, wake_action="zero_g", reference_time=now,
+    )
+    client = make_client()
+    controller, session = make_controller(hass, client, app.EASY_REST, "BCRM")
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info",
+              return_value=advertisement(local_name="BCRM", verified_app=app.EASY_REST)),
+        patch("homeassistant.util.dt.now", return_value=now),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        if minute == 59:
+            assert alarm.minutes_until() == 1499
+            with raises_key("richmat_easy_rest_alarm_countdown"):
+                await controller.check_alarm(alarm)
+            with raises_key("richmat_easy_rest_alarm_countdown"):
+                await controller.configure_alarm(alarm)
+            assert [packet.hex() for packet in frames(client)] == ["6e02010071"]
+        else:
+            await controller.check_alarm(alarm)
+            await controller.configure_alarm(alarm)
+            assert [packet.hex() for packet in frames(client)] == [
+                "6e02010071", "6e05a00013", "6e060545be",
+            ]
+
+
 async def test_easy_rest_settings_alarm_requires_valid_reply_and_a_layout_choice(hass):
     now = datetime(2026, 12, 5, 7, tzinfo=ZoneInfo("Europe/Oslo"))
     alarm = AlarmRequest(

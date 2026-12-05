@@ -94,6 +94,7 @@ _BUTTON_LABELS: Final = {
     },
 }
 
+_EASY_REST_ALARM_MAX_MINUTES: Final = 24 * 60
 _ALARM_ACTIONS: Final = {
     "tv": (0x58, 0x77, 0x7A, 0x7D),
     "anti_snore": (0x46, 0x78, 0x7B, 0x7E),
@@ -812,9 +813,21 @@ class SmartBaseController(AtlasLiftController):
             raise invalid("smart_base_settings")
         return choices[zone]
 
+    def _alarm_minutes(self, alarm: AlarmRequest) -> int:
+        if not alarm.enabled:
+            return 0
+        if self._app is p.EASY_REST and not alarm.time_provided:
+            return _EASY_REST_ALARM_MAX_MINUTES
+        minutes = alarm.minutes_until(dt_util.now())
+        if self._app is p.EASY_REST and minutes > _EASY_REST_ALARM_MAX_MINUTES:
+            raise invalid("richmat_easy_rest_alarm_countdown")
+        return minutes
+
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         super().validate_alarm(alarm)
         self._alarm_operand(alarm)
+        if self._app is p.EASY_REST:
+            self._alarm_minutes(alarm)
 
     async def check_alarm(self, alarm: AlarmRequest) -> None:
         if self._app is p.EASY_REST:
@@ -834,9 +847,7 @@ class SmartBaseController(AtlasLiftController):
         link = self._current_link()
         if not self._alarm_admitted:
             raise invalid("smart_base_settings")
-        minutes = alarm.minutes_until(dt_util.now()) if alarm.enabled else 0
-        if alarm.enabled and self._app is p.EASY_REST:
-            minutes = min(1440, minutes) if alarm.time_provided else 1440
+        minutes = self._alarm_minutes(alarm)
         admission = ALARM_WRITE_ADMISSION.get()
         cancel = self._coordinator.cancel_command
         packets = codec.countdown(minutes, self._alarm_operand(alarm))

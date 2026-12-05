@@ -17171,6 +17171,9 @@
     "smart_base_buzzer_combination": {
       "message": "Choose the buzzer alone, or turn the sound off to use a wake position or massage."
     },
+    "richmat_easy_rest_alarm_countdown": {
+      "message": "Choose an alarm time within the next 24 hours."
+    },
     "purely_sleep_product_required": {
       "message": "Choose NXPS200 (JLRN) or PS200 (VJRM) for Purely Sleep normal mode."
     },
