@@ -1,7 +1,7 @@
 """BANVILLE's independent receiver and bed layout selection."""
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from ..codec.banville import Driver
 
@@ -28,21 +28,37 @@ PREFIXES: Final[dict[Driver, str]] = {"p2": "smartbedd", "p1": "smartbed"}
 @dataclass(frozen=True, slots=True)
 class Profile:
     driver: Driver
-    motors: int
-    axes: tuple[tuple[str, int], ...]
+    layout: int | Literal["unknown"]
 
     @property
-    def has_accessories(self) -> bool:
-        return self.motors in (3, 4)
+    def motors(self) -> int:
+        return 4 if self.layout == "unknown" else self.layout
+
+    @property
+    def axes(self) -> tuple[tuple[str, int], ...]:
+        return _LAYOUTS[self.motors]
+
+    @property
+    def has_massage(self) -> bool:
+        return self.layout in (3, 4)
+
+    @property
+    def has_light(self) -> bool:
+        return self.layout in (3, 4, "unknown")
+
+    @property
+    def supports_massage_alarm(self) -> bool:
+        return self.layout in (3, 4, "unknown")
 
 
 DRIVERS: Final[tuple[Driver, ...]] = ("p1", "p2")
 PROFILES: Final = {
-    f"{driver}_{count}": Profile(driver, count, axes)
-    for driver in DRIVERS for count, axes in _LAYOUTS.items()
+    f"{driver}_{layout}": Profile(driver, layout)
+    for driver in DRIVERS for layout in (*_LAYOUTS, "unknown")
 }
 CHOICES: Final = {
-    key: f"{PREFIXES[profile.driver]} · {profile.motors} motors"
+    key: f"{PREFIXES[profile.driver]} · "
+    + ("Default layout" if profile.layout == "unknown" else f"{profile.motors} motors")
     for key, profile in PROFILES.items()
 }
 

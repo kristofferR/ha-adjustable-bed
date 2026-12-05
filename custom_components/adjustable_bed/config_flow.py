@@ -10335,8 +10335,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         report.banville_receiver_valid = False
                         info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
-                        name = advertised_local_name(info) or device.name
-                        validate_receiver(protocol_variant, name)
+                        validate_receiver(protocol_variant, device.name or advertised_local_name(info))
                         roles = gatt_roles(client.services)
                         if client.address.casefold() != address.casefold() or roles is None:
                             raise BedNotConnectedError("banville_receiver_mismatch")

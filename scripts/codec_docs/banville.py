@@ -30,11 +30,13 @@ MOTOR_LABELS = (
 
 def profiles() -> str:
     return _block(_table(
-        ("Choice", "Driver", "Controls", "Light and massage"),
+        ("Choice", "Driver", "Controls", "Light", "Massage controls", "Massage alarm"),
         (
             (app.CHOICES[key], profile.driver.upper(),
              ", ".join(AXES[axis] for axis, _ in profile.axes),
-             "Yes" if profile.has_accessories else "—")
+             "Yes" if profile.has_light else "—",
+             "Yes" if profile.has_massage else "—",
+             "Yes" if profile.supports_massage_alarm else "—")
             for key, profile in app.PROFILES.items()
         ),
     ))

@@ -2342,6 +2342,7 @@ def _detect_shared_app_candidates(
     platform_name: str | None,
 ) -> DetectionResult:
     """Append shared app hints while retaining earlier receiver priorities."""
+    from .profiles.banville import driver_from_name as banville_driver_from_name
     from .profiles.cheers_smart_butler import mattress_name, sofa_name
     from .profiles.mpe_v2 import receiver_model as mpe_model
     from .profiles.symphony import scan_matches as symphony_scan_matches
@@ -2704,6 +2705,18 @@ def _detect_shared_app_candidates(
     ):
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_EASY_REST]
         result.signals.append("advertisement:easy_rest_p1_candidate")
+    # BANVILLE's scan requires both the platform name and manufacturer data.
+    # Its names and unconstrained manufacturer records are shared with other apps.
+    device_name = getattr(getattr(service_info, "device", None), "name", None)
+    if (
+        result.confidence < 0.7
+        and service_info.manufacturer_data
+        and isinstance(device_name, str)
+        and banville_driver_from_name(device_name) is not None
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_BANVILLE]
+        result.signals.append("advertisement:banville_app_candidate")
     if (
         result.bed_type not in (None, BED_TYPE_MEISEMOBELL)
         and result.confidence < 0.7

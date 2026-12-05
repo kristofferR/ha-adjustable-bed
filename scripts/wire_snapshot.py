@@ -4204,7 +4204,7 @@ def build_scenarios() -> list[Scenario]:
         )
     )
     scenarios.extend(_banville_scenario(f"banville:{variant}", variant)
-                     for variant in ("p1_3", "p2_4", "p2_5"))
+                     for variant in ("p1_3", "p1_unknown", "p2_4", "p2_5", "p2_unknown"))
     scenarios.extend(taly_scenarios()[1:])
     scenarios.append(Scenario(
         id="softide_335:sfd1_p2", bed_type=const.BED_TYPE_SOFTIDE_335,

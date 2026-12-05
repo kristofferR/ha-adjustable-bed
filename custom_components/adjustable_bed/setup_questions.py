@@ -1243,7 +1243,7 @@ def _banville_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     profile = banville_app.PROFILES.get(data.get(CONF_PROTOCOL_VARIANT))
     if profile is None:
         return {}
-    return {CONF_MOTOR_COUNT: profile.motors, CONF_HAS_MASSAGE: profile.has_accessories}
+    return {CONF_MOTOR_COUNT: profile.motors, CONF_HAS_MASSAGE: profile.has_massage}
 
 
 def _motor_counts(bed_type: str) -> Callable[[Mapping[str, Any]], Mapping[Any, str]]:
