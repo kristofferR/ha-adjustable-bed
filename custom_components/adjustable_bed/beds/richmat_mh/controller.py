@@ -47,6 +47,7 @@ from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
 from ...profiles.richmat_thomas import APP as THOMAS_APP
 from ...profiles.richmat_thomas import LAYOUTS as THOMAS_LAYOUTS
+from ...profiles.richmat_thomas import MOTOR_GROUP as THOMAS_MOTOR_GROUP
 from ...state_keys import HEAT_LEVEL, MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
@@ -315,8 +316,6 @@ def resolve_model(
         return "sleep", None
     if app == "ruf":
         return ("bqrm", None) if protocol_variant in (None, VARIANT_AUTO, "model_bqrm") else (None, "unknown_model")
-    if app == THOMAS_APP and protocol_variant in (None, VARIANT_AUTO):
-        return None, "choose_model"
     if app == POSH_LAVISH and protocol_variant in (None, VARIANT_AUTO):
         # A scan-admissible four-character identifier does not pick the wizard model.
         return None, "choose_model"
@@ -327,7 +326,7 @@ def resolve_model(
         return None, "unknown_model"
     if not name or len(name) < 4:
         return None, "no_name"
-    if app in ("idealbed", "wsilver2", "americanstar", "bailey2", "tx", "bedtech_classic") and len(name) >= 10 and name[:10].lower() == COOL_TOUCH:
+    if app in ("idealbed", "wsilver2", "americanstar", "bailey2", "tx", "bedtech_classic", THOMAS_APP) and len(name) >= 10 and name[:10].lower() == COOL_TOUCH:
         return None, "choose_model"
     prefix = name[:4].lower()
     if prefix == "qrrm":
@@ -381,6 +380,8 @@ _BUTTON_GROUP_NAMES: Final = {
 }
 # Motor groups: stable entity key, translation by group.
 _AXES: Final = {
+    "ALL_MOTORS": ("all_motors", "all_motors"),
+    "LIFT": ("lift", "lift"),
     "HEAD": ("head", "head"),
     "Back": ("head", "back"),
     "FOOT": ("feet", "feet"),
@@ -2168,7 +2169,10 @@ async def build_controller(ctx: BuildContext) -> BedController:
         await ctx.preload("richmat_mh.thomas")
         from .thomas import ThomasController
 
-        return ThomasController(ctx.coordinator, protocol_variant=ctx.variant)
+        return ThomasController(
+            ctx.coordinator, protocol_variant=ctx.variant, device_name=ctx.live_device_name,
+            motor_group=ctx.data.get(THOMAS_MOTOR_GROUP),
+        )
     controller_class = RichmatMhController
     if ctx.bed_type in RUF_RICHMAT_APPS:
         await ctx.preload("ruf_richmat.controller")

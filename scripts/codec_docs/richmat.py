@@ -611,13 +611,16 @@ def render_richmat_mh_setup() -> str:
 
 
 def render_thomas_controls() -> str:
+    versions = {"L": "VER0", "C": "VER1", "D": "VER2"}
+
     def row(table: str, name: str, *frames: bytes) -> tuple[str, str, str]:
         return table, name, " / ".join(_hex(frame) for frame in frames)
 
     bed_rows = []
-    for key, layout in thomas_profile.LAYOUTS.items():
+    for key in thomas_profile.EXAMPLE_LAYOUTS:
         if key == thomas_profile.WAIST_ONLY:
             continue
+        layout = thomas_profile.LAYOUTS[key]
         model = thomas_bed.load_model(key)
         assert model is not None
         for control in model.controls:
@@ -626,7 +629,9 @@ def render_thomas_controls() -> str:
                 if control.area in {"motor", "memory"}
                 else control.label
             )
-            bed_rows.append(row(layout.label, name, mh_frames.control_frame(control.code)))
+            bed_rows.append(row(
+                f"{layout.label} {versions[control.route]}", name, mh_frames.control_frame(control.code)
+            ))
         if layout.child_lock is not None:
             bed_rows.append(row(layout.label, "Toggle child lock", mh_frames.control_frame(layout.child_lock)))
         if layout.factory_reset is not None:
@@ -636,13 +641,16 @@ def render_thomas_controls() -> str:
                                 *(mh_frames.control_frame(layout.synchronize, mode) for mode in range(3))))
         if layout.combined_up is not None:
             bed_rows.append(row(layout.label, "Raise head and foot", mh_frames.control_frame(layout.combined_up)))
-        if layout.color_page:
+        if layout.color_page or layout.rgb_page:
             bed_rows.extend((
-                row(layout.label, "Under-bed light off", mh_frames.control_frame(mh_frames.BTN_LED_OFF_CODE)),
                 row(layout.label, "RGB example (18, 52, 86)", mh_frames.rgb_frame(18, 52, 86)),
-                row(layout.label, "Light timer 0 or 15 minutes", mh_frames.light_timer_frame(0),
-                    mh_frames.light_timer_frame(900)),
+                row(layout.label, "Always on or maximum timer", mh_frames.light_timer_frame(0),
+                    mh_frames.light_timer_frame(900 if layout.color_page else 300)),
             ))
+        if layout.color_page:
+            bed_rows.append(
+                row(layout.label, "Under-bed light off", mh_frames.control_frame(mh_frames.BTN_LED_OFF_CODE))
+            )
         if layout.snore:
             bed_rows.append(row(layout.label, "Anti-snore position or off",
                                 mh_frames.snore_frame(0x46), mh_frames.snore_frame(0)))
@@ -651,8 +659,17 @@ def render_thomas_controls() -> str:
                                 *mh_frames.alarm_frames(350, 0x2E)))
     bed_rows.extend((
         row("2i, 3i, 4i", "Head target example (25°)", codec.record_20_len(1, 3, 1, (1, 0, 25))),
+        row("4i VER1", "Head target example (10°)", mh_frames.angle_frame(0, 10)),
+        row("4i VER1", "Example massage intensity 3 and 2", mh_frames.massage_intensity_frame(3, 2)),
         row("2i, 3i, 4i", "Alarm clock example (07:21:30)", *mh_frames.clock_frames(7, 21, 30)),
         row("4i", "Foot massage intensity example (5)", codec.record_20_len(2, 1, 1, (2, 5))),
+        row("Calendar layouts", "List alarms", codec.record_20_len(5, 1, 0, (0,))),
+        row("Calendar layouts", "Save slot 1 at 07:30 Monday",
+            codec.record_20_len(5, 1, 1, (1, 0, 7, 30, 0x45, 0x81))),
+        row("Calendar layouts", "Delete slot 1", codec.record_20_len(5, 2, 1, (1,))),
+        row("UYRM, VYRM", "Aroma mode 2, mode 3 and pause at defaults",
+            *(mh_frames.aroma_frame(fn, duration)
+              for fn, duration in zip(mh_frames.AROMA_FUNCTIONS, (1, 1, 2), strict=True))),
     ))
     bed_rows.append(row("All motor layouts", "End gesture", mh_frames.stop_frame()))
     waist_rows = [row("All sides", "Mode / off", *(mh_frames.waist_frame(mh_frames.WAIST_MODE, value) for value in range(len(mh_frames.WAIST_MODES))))]

@@ -839,11 +839,17 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
     if controller._coordinator.bed_type == "richmat_thomas" and controller.supports_richmat_mh_alarm:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
-        for enabled in (True, False):
+        capability = controller.alarm_capability
+        actions = capability.wake_actions if capability is not None else ()
+        wake_action = "memory_1" if "memory_1" in actions else next(
+            (action for action in actions if action != "none"), None
+        )
+        for enabled in (True, False) if wake_action is not None else (False,):
             request = AlarmRequest(
                 enabled=enabled, hour=7, minute=30,
+                weekdays=(0,) if enabled and capability is not None and capability.weekdays else (),
                 reference_time=FROZEN_BASE.replace(tzinfo=datetime.UTC),
-                wake_action="memory_1" if enabled else "none",
+                wake_action=wake_action if enabled and wake_action is not None else "none",
             )
             plan.append(Command(
                 "thomas_bed_alarm_set" if enabled else "thomas_bed_alarm_cancel",
@@ -3191,7 +3197,7 @@ def route_scenarios() -> list[Scenario]:
         MODEL_VARIANT_PREFIX,
         selectable_models,
     )
-    from custom_components.adjustable_bed.profiles.richmat_thomas import LAYOUTS as THOMAS_LAYOUTS
+    from custom_components.adjustable_bed.profiles import richmat_thomas
 
     for bed_type in sorted(const.RICHMAT_MH_BED_TYPES):
         if bed_type in const.RICHMAT_MH_APP_CATALOGS:
@@ -3218,7 +3224,7 @@ def route_scenarios() -> list[Scenario]:
             ))
             continue
         if bed_type == const.BED_TYPE_RICHMAT_THOMAS:
-            for model in models:
+            for model in richmat_thomas.EXAMPLE_LAYOUTS:
                 scenario = Scenario(
                     f"{bed_type}:model_{model}", bed_type, f"model_{model}", layout_id="richmat_revive",
                 )
@@ -3227,16 +3233,23 @@ def route_scenarios() -> list[Scenario]:
                         "write:6e9a000008": "6e900001ff",
                         "write:5e1b00017a": "5e1b000100000000000000000000000000000000000000000000000000007a",
                     })
-                elif THOMAS_LAYOUTS[model].angles:
+                elif richmat_thomas.LAYOUTS[model].angles:
                     scenario = dataclasses.replace(scenario, replies={
                         "write:6e9a000008": "6e900002ff",
                         "write:6e08010178": "6e09010078",
                     })
-                elif model == "garm":
+                elif model in ("garm", "cfrm"):
                     scenario = dataclasses.replace(scenario, replies={
                         "write:6e08010178": "6e09010078",
                         "write:6e0a000179": "6e0e00037f",
                     })
+                elif model == "4i_2":
+                    scenario = dataclasses.replace(scenario, replies={
+                        "write:6e9a000008": "6e900001ff",
+                        "write:6e0a000179": "6e0e00037f",
+                    })
+                elif model == "uyrm":
+                    scenario = dataclasses.replace(scenario, replies={"write:6e1a000088": "6e1a000189"})
                 scenarios.append(scenario)
             scenarios.append(Scenario(
                 "richmat_sleep_receiver:thomas", "richmat_sleep_receiver", "thomas",

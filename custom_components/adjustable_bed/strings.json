@@ -623,6 +623,7 @@
         "title": "{profile} settings",
         "description": "Answer what Home Assistant can't learn from the bed for **{profile}**. Settings the app sets itself, such as its motor count and timing, aren't asked.",
         "data": {
+          "richmat_thomas_motor_group": "Motor group",
           "softide_sensors": "Sleep sensor selection",
           "dandy_home_confirmed_address": "Stock app compatibility",
           "softide_prepare_massage": "Initialize massage frequency before first use",
@@ -5064,6 +5065,9 @@
       },
       "richmat_thomas_combined_up": {
         "name": "Raise head and foot"
+      },
+      "richmat_thomas_refresh_alarms": {
+        "name": "Refresh alarms"
       },
       "richmat_mh_toggle_smart_light_lock": {
         "name": "Toggle smart light lock"
@@ -16506,6 +16510,9 @@
     },
     "richmat_thomas_control": {
       "message": "This control is unavailable on the selected Thomas Cole Sleep layout."
+    },
+    "richmat_thomas_calendar_full": {
+      "message": "All seven alarm slots are in use. Choose an existing slot to update it."
     },
     "richmat_thomas_backend": {
       "message": "Choose a BlueZ Bluetooth adapter or a proxy to use adjustable base controls with Thomas Cole Sleep."

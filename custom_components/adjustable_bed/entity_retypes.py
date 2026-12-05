@@ -31,6 +31,7 @@ from .const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
+    BED_TYPE_RICHMAT_THOMAS,
     BED_TYPE_SCOTT_LIVING,
     DOMAIN,
 )
@@ -211,6 +212,13 @@ RETYPES: Final[tuple[Retype, ...]] = (
     ),
     # Bed-specific light durations that became the shared light timer.
     Retype("select", "controller_select_goodvibe_light_duration", "select", "light_timer"),
+    *(
+        Retype("number", key, "select", "light_timer", only_on=frozenset({BED_TYPE_RICHMAT_THOMAS}))
+        for key in (
+            "controller_number_richmat_mh_light_timer",
+            "controller_number_richmat_mh_light_timer_minutes",
+        )
+    ),
     # Light colors that were a 1-7 number are the app's seven swatches.
     Retype(
         "number",

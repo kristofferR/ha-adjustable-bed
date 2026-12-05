@@ -3214,6 +3214,9 @@
  "button:richmat_thomas_combined_up": {
   "card_section": "utility"
  },
+ "button:richmat_thomas_refresh_alarms": {
+  "card_section": "hidden"
+ },
  "button:richmat_thomas_synchronize": {
   "card_section": "utility"
  },
