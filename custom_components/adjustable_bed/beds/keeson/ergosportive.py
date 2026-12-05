@@ -502,7 +502,10 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         )
         try:
             if memory_hold:
-                next_tick += app.MEMORY_FIRST_MS / 1000
+                # The card leases after its tap/hold decision. A finite call
+                # owns the entire gesture and includes that decision interval.
+                delay_ms = app.MEMORY_FIRST_MS - (app.MEMORY_DECISION_MS if refreshes else 0)
+                next_tick += delay_ms / 1000
                 first_tick = min(next_tick, end) if end is not None else next_tick
                 await cancellable(
                     asyncio.sleep(max(0, first_tick - asyncio.get_running_loop().time())),
@@ -702,7 +705,9 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     _action(name),
                     scheduler_resource="*",
                     kind=Kind.LIGHT if name == "lamp" else Kind.PRESET,
-                    hold=ControllerHoldSpec(name, release_delay_ms=app.RELEASE_MS)
+                    hold=ControllerHoldSpec(
+                        name, start_delay_ms=app.MEMORY_DECISION_MS, tap_before_hold=True,
+                    )
                     if name in app.MEMORY_CONTROLS else None,
                 )
                 assert spec is not None

@@ -226,6 +226,11 @@ async def test_held_memory_service_repeats_slot_and_releases_once(
     entry, _ = await native(hass, mock_bleak_client, variant, ["position_2"])
     rows = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     memory = next(row for row in rows if row.unique_id.endswith("_ergosportive_position_2"))
+    state = hass.states.get(memory.entity_id)
+    assert state is not None
+    assert state.attributes["hold_start_delay_ms"] == 200
+    assert state.attributes["hold_release_delay_ms"] == 0
+    assert state.attributes["tap_before_hold"] is True
     mock_bleak_client.write_gatt_char.reset_mock()
     with virtual_clock() as clock:
         sent = []
@@ -237,6 +242,37 @@ async def test_held_memory_service_repeats_slot_and_releases_once(
         await hass.services.async_call(const.DOMAIN, "goto_preset", {
             "device_id": memory.device_id, "preset": 2, "duration": 0.65,
         }, blocking=True)
+    assert sent == [
+        (300, "aa03000a00040100400000baf355"),
+        (600, "aa03000a00040100400000baf355"),
+        (1150, "aa03000a00040100000000faf355"),
+    ]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_card_lease_stops_memory_at_release_and_sends_one_neutral(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+):
+    entry, _ = await native(hass, mock_bleak_client, "hardware221", ["position_2"])
+    rows = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    memory = next(row for row in rows if row.unique_id.endswith("_ergosportive_position_2"))
+    mock_bleak_client.write_gatt_char.reset_mock()
+    with virtual_clock() as clock:
+        sent = []
+
+        async def write(_char, value, **_kwargs):
+            sent.append((round(clock.now * 1000), value.hex()))
+
+        mock_bleak_client.write_gatt_char.side_effect = write
+        await asyncio.sleep(0.2)  # The card waits out the tap decision.
+        lease = {"device_id": memory.device_id, "hold_owner": "card", "hold_generation": 1}
+        start = asyncio.create_task(hass.services.async_call(
+            const.DOMAIN, "hold_control",
+            {**lease, "control": "position_2", "duration": 0.75}, blocking=True,
+        ))
+        await asyncio.sleep(0.45)
+        await hass.services.async_call(const.DOMAIN, "stop_all", lease, blocking=True)
+        await start
     assert sent == [
         (300, "aa03000a00040100400000baf355"),
         (600, "aa03000a00040100400000baf355"),

@@ -367,9 +367,10 @@ send once and follow the same release schedule. Brightness uses its own neutral
 follow-up after 200 ms, with no secondary frame. The lamp slider accepts whole
 levels from 1 to 13 and shows assumed state after successful delivery.
 
-Held memory sends its first slot key at 300 ms, repeats every 300 ms and
-uses one neutral release at 500 ms. Hardware221's secondary release applies
-to a tap of a memory key. A reported brightness value can update a pending
+The dashboard treats release before the 200 ms decision as a tap. Held
+memory sends its first slot key at 300 ms, repeats every 300 ms, then sends a
+neutral frame 500 ms after the hold ends. Hardware221's secondary release
+applies to a tap of a memory key. A reported brightness value can update a pending
 setting on the same connection.
 
 Cleanup finishes on its original link before a queued replacement can run.

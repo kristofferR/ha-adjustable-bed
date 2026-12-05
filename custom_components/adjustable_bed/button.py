@@ -1641,6 +1641,8 @@ class ControllerActionButton(AdjustableBedEntity, ButtonEntity):
             )
             if hold.release_button_key is not None:
                 attributes["hold_release_button_key"] = hold.release_button_key
+            if hold.tap_before_hold:
+                attributes["tap_before_hold"] = True
         return attributes
 
 
@@ -1818,6 +1820,8 @@ class PairedBedCombinedButton(RenamesInPlace, PlacedInCard, ButtonEntity):
                         hold_release_delay_ms=hold.release_delay_ms,
                         **lease,
                     )
+                    if hold.tap_before_hold:
+                        attributes["tap_before_hold"] = True
             return attributes
         action = self.entity_description.key
         controllers = [child.capability_controller for child in self._coordinator.children.values()]

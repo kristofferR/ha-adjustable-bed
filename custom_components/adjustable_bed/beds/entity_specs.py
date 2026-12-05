@@ -190,6 +190,7 @@ class ControllerHoldSpec:
     start_delay_ms: int = 0
     release_delay_ms: int = 0
     release_button_key: str | None = None
+    tap_before_hold: bool = field(default=False, kw_only=True)
 
     def __post_init__(self) -> None:
         _validate_hold_metadata(self.control, self.start_delay_ms, self.release_delay_ms)
