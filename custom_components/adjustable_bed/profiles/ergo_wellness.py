@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
-from typing import Final, Literal
+from dataclasses import dataclass
+from typing import Final, Literal, TypeGuard
 
 from ..codec import keeson as codec
 
@@ -39,12 +41,26 @@ CLICK: Final = {
 }
 TIMED_MODES: Final = {"circulation": 0x20000000, "sleep": 0x10000000, "relax": 0x08020000}
 DURATIONS: Final = {"massage": (8, 16, 60), "motion_light": (9, 17, 30)}
-_TIMER_KEYS: Final = frozenset(f"0x{word:08x}" for word in TIMED_MODES.values())
+_TIMER_MODES: Final = {f"0x{word:08x}": mode for mode, word in TIMED_MODES.items()}
 _TELEMETRY_REQUIRED: Final = frozenset({"si", "lb", "hr", "br"})
 _TELEMETRY_FIELDS: Final = _TELEMETRY_REQUIRED | {"bm", "sn"}
 
 
-def _int32(value: object) -> bool:
+@dataclass(frozen=True, slots=True)
+class TimedMode:
+    mode: str
+    seconds: int
+
+
+@dataclass(frozen=True, slots=True)
+class SleepReading:
+    side: int
+    occupied: bool
+    heart_rate: int
+    breathing_rate: int
+
+
+def _int32(value: object) -> TypeGuard[int]:
     return type(value) is int and -(2**31) <= value < 2**31
 
 
@@ -53,7 +69,7 @@ def _is_timer_reply(data: Mapping[str, object]) -> bool:
     return (
         data.keys() == {"key", "timer"}
         and isinstance(key, str)
-        and key in _TIMER_KEYS
+        and key in _TIMER_MODES
         and _int32(data["timer"])
     )
 
@@ -65,7 +81,18 @@ def is_timer_capture_reply(envelope: Mapping[str, object]) -> bool:
 
 
 def reply_shape(payload: bytes) -> Literal["timer", "telemetry"] | None:
-    """Recognize evidence-backed shapes without assigning state to their values."""
+    """Identify the two reply shapes used by the diagnostic counters."""
+    match decode_reply(payload):
+        case TimedMode():
+            return "timer"
+        case SleepReading():
+            return "telemetry"
+        case None:
+            return None
+
+
+def decode_reply(payload: bytes, *, single_sleeper: bool = False) -> TimedMode | SleepReading | None:
+    """Consume one complete indication, keeping timer and sleep samples distinct."""
     try:
         envelope = codec.parse_json_indication(payload, require_unique_keys=True)
     except RecursionError:
@@ -82,14 +109,16 @@ def reply_shape(payload: bytes) -> Literal["timer", "telemetry"] | None:
     if not isinstance(data, dict):
         return None
     if _is_timer_reply(data):
-        return "timer"
-    if (
-        _TELEMETRY_REQUIRED <= data.keys() <= _TELEMETRY_FIELDS
-        and all(_int32(value) for value in data.values())
-        and data["si"] in (0, 1)
-    ):
-        return "telemetry"
-    return None
+        return TimedMode(_TIMER_MODES[data["key"]], data["timer"])
+    required = _TELEMETRY_REQUIRED - {"si"} if single_sleeper else _TELEMETRY_REQUIRED
+    if not required <= data.keys() <= _TELEMETRY_FIELDS:
+        return None
+    if not all(_int32(value) for value in data.values()):
+        return None
+    side = data.get("si", 0)
+    if not single_sleeper and side not in (0, 1):
+        return None
+    return SleepReading(side, data["lb"] == 0, data["hr"], data["br"])
 
 
 def known_bed_id(value: object) -> str | None:
@@ -125,6 +154,14 @@ def remote_frame(action: str, device_id: str) -> bytes:
             word, ctrm, keykt, km = CLICK[action], 1, 0, 1
         fields = {"ctrm": ctrm, "key": f"{word:08x}", "keykt": keykt, "km": km}
     return codec.json_packet(2, fields, device_id, gson=True)
+
+
+def self_check_frame(device_id: str) -> bytes:
+    """The diagnostic screen uses JSONObject insertion order, unlike remote buttons."""
+    return json.dumps(
+        {"code": 4, "dvid": device_id, "cmd": {"key": "00400000", "km": 2}},
+        separators=(",", ":"), ensure_ascii=False,
+    ).encode()
 
 
 def duration_frame(setting: str, minutes: int, device_id: str) -> bytes:

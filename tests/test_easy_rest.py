@@ -15,6 +15,7 @@ from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.easy_rest import EasyRestController, resolve_receiver
 from custom_components.adjustable_bed.bluetooth_freshness import (
     MAX_ADVERTISEMENT_AGE_SECONDS,
@@ -59,6 +60,8 @@ FROZEN = {
     "foot_down": bytes.fromhex("05 02 00 00 00 08 00"),
     "head_foot_up": bytes.fromhex("05 02 00 00 00 05 00"),
     "head_foot_down": bytes.fromhex("05 02 00 00 00 0A 00"),
+    "lumbar_up": bytes.fromhex("05 02 00 00 00 40 00"),
+    "lumbar_down": bytes.fromhex("05 02 00 00 00 80 00"),
     "flat": bytes.fromhex("05 02 08 00 00 00 00"),
     "stop": bytes.fromhex("05 02 00 00 00 00 00"),
 }
@@ -124,7 +127,7 @@ def test_clock_uses_frozen_calendar_vectors(when, literal):
         }),
         ("a5 0b 00 00 07 09 00 00 00 00 00 00 00 02 00 00", {
             "under_bed_light_on": False,
-            "massage": {"timer_index": 0, "working": False, "mode": 0,
+            "massage": {"timer_index": 0, "working": True, "mode": 0,
                         "head_intensity": 0, "foot_intensity": 0},
         }),
         ("a5 b0 00 00 02 58 03 03 08 00 00 00 00 01 00 00", {
@@ -333,7 +336,7 @@ async def test_status_and_clock_are_explicit_and_use_admitted_link(runtime):
     ):
         await _connect(controller, coordinator)
         client.write_gatt_char.assert_not_awaited()
-        (refresh,) = controller.controller_button_specs
+        refresh = next(spec for spec in controller.controller_button_specs if spec.diagnostic)
         assert refresh.diagnostic
         await refresh.press_fn(controller)
         await controller.sync_clock()
@@ -349,6 +352,99 @@ async def test_status_and_clock_are_explicit_and_use_admitted_link(runtime):
     controller.on_disconnect()
     callback(char, report)
     assert controller.protocol_diagnostics == {}
+
+
+async def test_light_massage_and_alarm_use_periodic_writes_and_reported_state(runtime):
+    controller, coordinator, client = runtime
+    coordinator.handle_controller_state_updates = lambda *updates: coordinator.controller_state.update(
+        (update.key, update.value) for update in updates
+    )
+    with virtual_clock(), patch(
+        "custom_components.adjustable_bed.beds.easy_rest.dt_util.now",
+        return_value=datetime(2026, 12, 6, 23, 59, 58),
+    ):
+        await _connect(controller, coordinator)
+        await controller.lights_toggle()
+        await controller.massage_head_up()
+        await controller.massage_foot_up()
+        await controller.massage_mode_step()
+        timer = next(spec for spec in controller.controller_button_specs if spec.key == "easy_rest_massage_timer")
+        await timer.press_fn(controller)
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=6, minute=30, wake_action="massage",
+            reference_time=datetime(2026, 12, 6),
+        ))
+
+        char, callback = client.start_notify.await_args.args
+        callback(char, bytearray.fromhex("a5 0b 00 00 02 59 03 03 08 00 00 00 00 01 00 00"))
+        callback(char, bytearray.fromhex("a5 0c 00 00 ff 08 06 1e 00 01 00 00 00 00 00 00 00"))
+        assert coordinator.controller_state["under_bed_lights_on"] is True
+        assert coordinator.controller_state["massage_timer"] == 20
+        assert coordinator.controller_state["massage_head_intensity"] == 2
+        assert coordinator.controller_state["easy_rest_alarm_time"] == "06:30"
+        assert coordinator.controller_state["easy_rest_alarm_enabled"] is True
+        await controller.configure_alarm(AlarmRequest(
+            enabled=False, reference_time=datetime(2026, 12, 6),
+        ))
+
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "05020002000000", "00b0", "05020000000000",
+        "05020000080000", "00b0", "05020000040000", "00b0",
+        "05021000000000", "00b0", "05020000020000", "00b0",
+        "07041a0c0600173b3a", "0705ff08061e000100", "00c0",
+        "0705ff08061e000000", "00c0",
+    ]
+
+
+async def test_light_on_refreshes_state_after_reconnect(runtime):
+    controller, coordinator, client = runtime
+    coordinator.handle_controller_state_updates = lambda *updates: coordinator.controller_state.update(
+        (update.key, update.value) for update in updates
+    )
+    light_report = bytes.fromhex("a5 b0 00 00 00 00 00 00 00 00 00 00 00 01 00 00")
+    with virtual_clock():
+        await _connect(controller, coordinator)
+        sender, receive = client.start_notify.await_args.args
+        receive(sender, bytearray(light_report))
+        assert coordinator.controller_state["under_bed_lights_on"] is True
+
+        controller.on_disconnect()
+        assert coordinator.controller_state["under_bed_lights_on"] is None
+        await _connect(controller, coordinator)
+        sender, receive = client.start_notify.await_args.args
+        is_on = False
+
+        async def write(_characteristic, frame, *, response):
+            nonlocal is_on
+            if frame == bytes.fromhex("05020002000000"):
+                is_on = not is_on
+            if frame == bytes.fromhex("00b0"):
+                report = bytearray(light_report)
+                report[13] = int(is_on)
+                receive(sender, report)
+
+        client.write_gatt_char.side_effect = write
+        await controller.lights_on()
+
+    assert is_on
+    assert coordinator.controller_state["under_bed_lights_on"] is True
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "00b0", "00c0", "05020002000000", "00b0", "05020000000000",
+    ]
+
+
+async def test_presets_share_the_app_key_and_save_stops_at_55_writes(runtime):
+    controller, coordinator, client = runtime
+    with virtual_clock():
+        await _connect(controller, coordinator)
+        await controller.preset_memory(1)
+        recall = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+        client.write_gatt_char.reset_mock()
+        await controller.program_memory(1)
+    assert recall == ["05020001000000", "05020000000000"]
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        *["05020001000000"] * 55, "05020000000000",
+    ]
 
 
 @pytest.mark.parametrize("action", ["button", "clock"])
@@ -391,7 +487,7 @@ async def test_public_maintenance_queues_behind_the_hold_and_obeys_stop(hass, ac
                 const.DOMAIN, "sync_clock", {"device_id": "selected"}, blocking=True,
             )
         else:
-            (spec,) = controller.controller_button_specs
+            spec = next(spec for spec in controller.controller_button_specs if spec.diagnostic)
             (runtime,) = entity_runtimes(parent)
             entity = ControllerActionButton(runtime, spec)
             entity.hass = hass

@@ -1407,6 +1407,13 @@ def render_easy_rest() -> str:
     rows.extend((
         ("Flat", _hex(okin_codec.frame40(easy_rest.FLAT))),
         ("STOP", _hex(okin_codec.frame40(easy_rest.STOP))),
+        *((key.replace("_", " ").capitalize(), _hex(okin_codec.frame40(word)))
+          for key, word in easy_rest.PRESETS.items()),
+        ("Toggle under-bed light", _hex(okin_codec.frame40(easy_rest.LIGHT_TOGGLE))),
+        *((f"Cycle massage {key}", _hex(okin_codec.frame40(word)))
+          for key, word in easy_rest.MASSAGE_KEYS.items()),
+        ("Query light and massage", _hex(easy_rest.STATUS_QUERIES[0])),
+        ("Query alarm", _hex(easy_rest.STATUS_QUERIES[1])),
     ))
     return _block(_table(("Control", "Okin N-frame"), rows))
 
@@ -1456,6 +1463,17 @@ def render_harlequin_controls() -> str:
         ("Flat", "Zero gravity", "Reading", "TV", "Anti-snore", "Memory 1", "Memory 2"),
         harlequin.PRESETS, strict=True,
     ))
+    rows.extend((
+        ("Stretch", _hex(okin.stretch), _hex(xiaobao.stretch)),
+        ("Toggle massage", _hex(okin.massage("toggle")), "Unavailable"),
+        ("Turn massage on", "Unavailable", _hex(xiaobao.massage("on"))),
+        ("Turn massage off", "Unavailable", _hex(xiaobao.massage("off"))),
+        *((f"Cycle massage {key}", _hex(okin.massage(key)), _hex(xiaobao.massage(key)))
+          for key in ("timer", "mode", "head", "foot")),
+        *((f"Save {key.replace('_', ' ')}", "Unavailable", _hex(xiaobao.save(key)))
+          for key in harlequin.SAVE_SELECTORS),
+        ("Disable alarm", _hex(okin.alarm_close), _hex(xiaobao.alarm_close)),
+    ))
     return _block(_table(("Control", "Okin 24", "XiaoBao and XiaoBao Single"), rows))
 
 
@@ -1464,6 +1482,7 @@ def render_harlequin_timing() -> str:
     return _block(_table(("Control", "Okin 24", "XiaoBao and XiaoBao Single"), [
         ("Held direction", refresh, refresh),
         ("Recall", f"{refresh}, up to {harlequin.PRESET_HOLD_LIMIT_MS / 1000:g} seconds", "One write"),
+        ("Stretch", refresh, refresh),
     ]))
 
 

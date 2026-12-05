@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, TypedDict
 
 from bluetooth_data_tools import parse_advertisement_data
 
@@ -15,9 +15,13 @@ if TYPE_CHECKING:
 
     from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 
+    from ..alarm import AlarmRequest
+
 TICK_MS: Final = 100
 # A bounded Home Assistant tap spans more than one sender tick.
 TAP_MS: Final = 200
+PRESET_HOLD_MS: Final = 6000
+PRESET_ATTEMPTS: Final = 55
 STOP: Final = 0
 FLAT: Final = 0x08000000
 STATUS_QUERIES: Final = (codec.request(0xB0), codec.request(0xC0))
@@ -28,7 +32,22 @@ MOVEMENT: Final = MappingProxyType({
     "foot_down": 0x08,
     "head_foot_up": 0x05,
     "head_foot_down": 0x0A,
+    "lumbar_up": 0x40,
+    "lumbar_down": 0x80,
 })
+PRESETS: Final = MappingProxyType({
+    "zero_g": 0x1000, "reading": 0x2000, "tv": 0x4000, "anti_snore": 0x8000,
+    "memory_1": 0x10000,
+})
+PRESET_SAVE_LABELS: Final = {
+    "zero_g": "Save zero gravity", "reading": "Save reading position",
+    "tv": "Save TV position", "anti_snore": "Save anti-snore",
+}
+LIGHT_TOGGLE: Final = 0x20000
+MASSAGE_KEYS: Final = MappingProxyType({
+    "timer": 0x200, "head": 0x800, "foot": 0x400, "mode": 0x10000000,
+})
+WAKE_ACTIONS: Final = MappingProxyType({"zero_g": 1, "memory_1": 5, "massage": 8})
 _PREFIX: Final = "smartbed"
 _DOT_SELECTORS: Final = (b"DOT\x00\x00", b"DOT\x00\x01", b"DOT\x00\x02", b"DOT\x00\x04", b"DOT\x00\x31")
 
@@ -77,8 +96,40 @@ def clock_frame(now: datetime) -> bytes:
     ))
 
 
-def status_fields(data: bytes) -> dict[str, object]:
-    """Decode a complete CB24 Dot notification for diagnostics."""
+class AlarmStatus(TypedDict):
+    repeat_mask: int
+    wake_code: int
+    hour: int
+    minute: int
+    second: int
+    enabled: bool
+
+
+class MassageStatus(TypedDict):
+    timer_index: int
+    working: bool
+    mode: int
+    head_intensity: int
+    foot_intensity: int
+
+
+class BedStatus(TypedDict, total=False):
+    alarm: AlarmStatus
+    massage: MassageStatus
+    under_bed_light_on: bool
+
+
+def alarm_frame(alarm: AlarmRequest, reported: AlarmStatus | None) -> bytes:
+    """Enable the daily schedule or disable it while retaining known fields."""
+    if alarm.enabled:
+        return codec.alarm((0xFF, WAKE_ACTIONS[alarm.wake_action], alarm.hour, alarm.minute, 0, 1, 0))
+    if reported is None:
+        return codec.alarm((0, 0, 0, 0, 0, 0, 0))
+    return codec.alarm((reported["repeat_mask"], reported["wake_code"], reported["hour"], reported["minute"], 0, 0, 0))
+
+
+def status_fields(data: bytes) -> BedStatus:
+    """Decode a complete CB24 Dot notification."""
     if len(data) >= 17 and data.startswith(b"\xa5\x0c"):
         return {"alarm": {
             "repeat_mask": data[4], "wake_code": data[5], "hour": data[6],
@@ -86,12 +137,12 @@ def status_fields(data: bytes) -> dict[str, object]:
         }}
     if len(data) < 16 or data[:2] not in (b"\xa5\xb0", b"\xa5\x0b"):
         return {}
-    status: dict[str, object] = {"under_bed_light_on": bool(data[13] & 1)}
+    status: BedStatus = {"under_bed_light_on": bool(data[13] & 1)}
     if data[1] == 0x0B:
         timer = int.from_bytes(data[4:6], "big")
         bucket = (timer + 599) // 600 if 0 < timer <= 1800 else 0
         status["massage"] = {
-            "timer_index": bucket, "working": bool(bucket), "mode": data[6],
+            "timer_index": bucket, "working": timer > 0, "mode": data[6],
             "head_intensity": (data[7] + 1) // 2, "foot_intensity": (data[8] + 1) // 2,
         }
     return status

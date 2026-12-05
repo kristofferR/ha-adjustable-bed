@@ -53,6 +53,7 @@ def timing() -> str:
             ("Operation", "Timing"),
             (
                 ("Held refresh", f"{app.REFRESH_MS} ms"),
+                ("Preset save hold", f"{app.PRESET_SAVE_MS / 1000:g} s"),
                 ("Minimum spacing between write starts", f"{app.WRITE_SPACING_S * 1000:g} ms"),
                 (
                     "Status poll",

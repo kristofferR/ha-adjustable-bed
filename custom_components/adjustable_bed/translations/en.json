@@ -722,6 +722,7 @@
           "smartrest_confirmed_address": "Bluetooth address controlled by Smartrest Motion Bed",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
+          "ergo_wellness_dual_readings": "Separate sleep readings for each side",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
@@ -822,6 +823,7 @@
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
+          "ergo_wellness_dual_readings": "Turn on if the app shows separate sleep readings for the left and right sides.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
@@ -1562,6 +1564,7 @@
           "agingplace_bed_mode": "Sensor display mode",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
+          "ergo_wellness_dual_readings": "Separate sleep readings for each side",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
@@ -1646,6 +1649,7 @@
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
+          "ergo_wellness_dual_readings": "Turn on if the app shows separate sleep readings for the left and right sides.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
@@ -1884,6 +1888,7 @@
           "agingplace_bed_mode": "Sensor display mode",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
+          "ergo_wellness_dual_readings": "Separate sleep readings for each side",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
@@ -1952,6 +1957,7 @@
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
+          "ergo_wellness_dual_readings": "Turn on if the app shows separate sleep readings for the left and right sides.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
@@ -2153,6 +2159,7 @@
           "agingplace_bed_mode": "Sensor display mode",
           "ergo_wellness_bed_id": "Bed ID",
           "ergo_wellness_timed_modes": "Timed modes",
+          "ergo_wellness_dual_readings": "Separate sleep readings for each side",
           "agingplace_bed_side": "Sensor side",
           "agingplace_selected_side": "Chosen sensor side",
           "read_positions": "Read bed position",
@@ -2221,6 +2228,7 @@
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
           "ergo_wellness_bed_id": "Use your known Ergo Wellness bed ID. It must appear in this bed’s Bluetooth advertisement with the same capitalization.",
           "ergo_wellness_timed_modes": "Turn on if the Ergo Wellness app shows Circulation, Sleep and Relax in More Options for this bed. Use Flat to stop a timed mode.",
+          "ergo_wellness_dual_readings": "Turn on if the app shows separate sleep readings for the left and right sides.",
           "agingplace_bed_side": "The side whose occupancy, heart rate and breathing rate are shown when the bed has two sensors. It does not change which side the controls move.",
           "agingplace_selected_side": "The sensor side shown when Selectable side is chosen. This setting belongs to this physical bed.",
           "has_massage": "Show the massage controls.",
@@ -2540,6 +2548,9 @@
       },
       "shus_right_tv": {
         "name": "TV right"
+      },
+      "ergo_wellness_self_check": {
+        "name": "Run bed self-check"
       },
       "dauphin_refresh": {
         "name": "Refresh bed state"
@@ -6439,6 +6450,15 @@
       }
     },
     "sensor": {
+      "ergo_wellness_circulation_ends": {
+        "name": "Circulation mode ends"
+      },
+      "ergo_wellness_sleep_ends": {
+        "name": "Sleep mode ends"
+      },
+      "ergo_wellness_relax_ends": {
+        "name": "Relax mode ends"
+      },
       "zinus_massage_timer": {
         "name": "Massage timer"
       },
@@ -8141,6 +8161,14 @@
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
+      "easy_rest_alarm_time": {
+        "name": "Bed alarm time",
+        "state_attributes": {
+          "easy_rest_alarm_enabled": {
+            "name": "Alarm enabled"
+          }
+        }
+      },
       "mattresspoint_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -8185,6 +8213,9 @@
       }
     },
     "switch": {
+      "harlequin_massage": {
+        "name": "Massage"
+      },
       "taly_temperature_power": {
         "name": "Heating and cooling"
       },
@@ -17057,7 +17088,7 @@
       "message": "The MOTECK TBA5 address exchange did not complete. Close the phone app, wake the bed and try again."
     },
     "dr_oz_advertisement": {
-      "message": "Home Assistant needs a recent raw Bluetooth advertisement with the Dr Oz Base name and service from the adapter that connects to this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
+      "message": "Home Assistant needs a recent raw Bluetooth advertisement from the adapter that connects to this Dr Oz Base receiver. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
     },
     "dr_oz_backend": {
       "message": "The Home Assistant management Bluetooth adapter cannot safely control this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
