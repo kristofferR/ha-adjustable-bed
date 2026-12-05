@@ -107,6 +107,18 @@ async def test_without_a_lease_the_move_stays_finite(scenario: str) -> None:
     assert not wire.after
 
 
+@pytest.mark.parametrize("end_after_s", (0.05, 0.15))
+async def test_motionflex_lease_release_depends_on_the_first_tick(end_after_s: float) -> None:
+    wire = await leased_hold(
+        "motionflex:series_1:w1", _timed_move, end_after_s=end_after_s, end="expire"
+    )
+    if end_after_s < 0.1:
+        assert not wire.held and not wire.after
+    else:
+        assert [(write.at_ms, write.data.hex()) for write in wire.held] == [(100, "6e01002493")]
+        assert [write.data.hex() for write in wire.after] == [WILINKE_STOP]
+
+
 @pytest.mark.parametrize("leased", [True, False])
 async def test_rmcontrol_sustain_press_refreshes_until_the_lease_ends(leased: bool) -> None:
     """RMControl (rmc2) holds its catalog motion at the app's 100 ms cadence."""
