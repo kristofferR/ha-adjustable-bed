@@ -918,20 +918,18 @@ class ActiveSleepController(ProfileExecution, BedController):
                     )
 
         command = codec.preset(*target) if target else codec.arrow(codec.OPERATIONS[control])
+        generic_preset = self._is_generic_preset(control)
+        reached_axes = 2 if generic_preset else len(codec.AXES)
         self._expected_button = command[2]
         deadline = monotonic() + duration_ms / 1000
         try:
-            await cancellable(
-                asyncio.sleep(
-                    (
-                        self.profile.preset_delay_ms
-                        if target and self._spec and self._spec.model in (1, 3, 4)
-                        else self.profile.manual_delay_ms
-                    )
-                    / 1000
-                ),
-                self._coordinator.cancel_command,
-            )
+            if not generic_preset:
+                delay = (
+                    self.profile.preset_delay_ms
+                    if target and self._spec and self._spec.model in (1, 3, 4)
+                    else self.profile.manual_delay_ms
+                )
+                await cancellable(asyncio.sleep(delay / 1000), self._coordinator.cancel_command)
             while monotonic() < deadline:
                 guard()
                 await self._exchange(link, command, guard=guard, sent=sent)
@@ -943,7 +941,9 @@ class ActiveSleepController(ProfileExecution, BedController):
                         and self._position
                         and all(
                             t == 255 or t == c
-                            for t, c in zip(target, self._position.posture, strict=True)
+                            for t, c in zip(
+                                target[:reached_axes], self._position.posture[:reached_axes], strict=True
+                            )
                         )
                     ):
                         await cancellable(
@@ -1018,6 +1018,11 @@ class ActiveSleepController(ProfileExecution, BedController):
             raise invalid("active_sleep_reconnect_required")
         await self._release(link)
 
+    def _is_generic_preset(self, control: str) -> bool:
+        return (
+            control.startswith("template_") and self._spec is not None and self._spec.model == 0
+        )
+
     async def press(self, name: str) -> None:
         if name == "stop":
             await self.stop_all()
@@ -1061,7 +1066,7 @@ class ActiveSleepController(ProfileExecution, BedController):
             zones, mode = self._mattress_templates[int(name.rsplit("_", 1)[1]) - 1]
             await self.change_mattress(zones=zones, mode=mode, ventilation=False)
         else:
-            await self.hold_control(name, 1000)
+            await self.hold_control(name, HOLD_CEILING_MS if self._is_generic_preset(name) else 1000)
 
     async def change_setting(
         self, *, axis: str | None = None, enabled: bool = False, fast: bool | None = None

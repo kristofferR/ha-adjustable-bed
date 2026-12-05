@@ -9,7 +9,9 @@
 INTIME, ACTIVE_SLEEP, INTIME_COMFORT, INTIME_1000 and ACTIVE_SLEEP_BED_FMC.
 Controls appear only after the bed reports its model, presence and motor ranges.
 Model 0 uses the app's generic bed controls when the receiver reports a bed and
-valid motor ranges. Its first nine presets start with a press.
+valid motor ranges. A press starts one of its nine presets. The target stream
+stops after the back and legs reach their targets, on cancellation or after
+30 seconds.
 
 ## Apps
 

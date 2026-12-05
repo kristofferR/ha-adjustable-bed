@@ -447,7 +447,35 @@ async def test_model_zero_uses_generic_position_and_live_height_gate(bed, height
     assert all(spec.hold is None for spec in presets)
     ctrl._hold_movement = AsyncMock()
     await presets[0].press_fn(ctrl)
-    ctrl._hold_movement.assert_awaited_once_with("template_1", 1000, (70, 5, 30, 255))
+    ctrl._hold_movement.assert_awaited_once_with("template_1", HOLD_CEILING_MS, (70, 5, 30, 255))
+
+
+async def test_model_zero_preset_runs_past_one_second_and_releases_at_target(bed, monkeypatch):
+    from scripts.wire_snapshot import FakeClock, virtual_time
+
+    bed.model = 0
+    ctrl = await bed.connect()
+    ctrl.profile = replace(ctrl.profile, interval_ms=200, no_change_ms=2000, reached_stop_ms=1000)
+    clock = FakeClock()
+    ctrl._last_change = clock.now
+    writes = []
+    target = codec.preset(70, 5, 30, 255)
+
+    async def write(char, raw, **kwargs):
+        writes.append((clock.now, raw))
+        if raw == target and clock.now >= 1.2:
+            bed.position = replace(bed.position, posture=(70, 5, 40, 0))
+        await bed.write(char, raw, **kwargs)
+
+    bed.client.write_gatt_char.side_effect = write
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.active_sleep.controller.monotonic", clock.time)
+    with virtual_time(clock):
+        await ctrl.press("template_1")
+
+    assert writes[0] == (0, target)
+    assert any(at > 1 and raw == target for at, raw in writes)
+    assert writes[-1][1] == codec.arrow(0)
+    assert 3.2 < writes[-1][0] < 6
 
 
 @pytest.mark.parametrize("model", [6, 15])
