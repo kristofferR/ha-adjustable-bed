@@ -128,6 +128,8 @@ class EasyRestController(PeriodicOkinUartController):
         self._link_generation = None
         self._status = {}
         super().on_disconnect()
+        if self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is not None:
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
 
     def _new_notification_receiver(self) -> Callable[[bytes], None]:
         status = self._status

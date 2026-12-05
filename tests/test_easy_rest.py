@@ -396,6 +396,43 @@ async def test_light_massage_and_alarm_use_periodic_writes_and_reported_state(ru
     ]
 
 
+async def test_light_on_refreshes_state_after_reconnect(runtime):
+    controller, coordinator, client = runtime
+    coordinator.handle_controller_state_updates = lambda *updates: coordinator.controller_state.update(
+        (update.key, update.value) for update in updates
+    )
+    light_report = bytes.fromhex("a5 b0 00 00 00 00 00 00 00 00 00 00 00 01 00 00")
+    with virtual_clock():
+        await _connect(controller, coordinator)
+        sender, receive = client.start_notify.await_args.args
+        receive(sender, bytearray(light_report))
+        assert coordinator.controller_state["under_bed_lights_on"] is True
+
+        controller.on_disconnect()
+        assert coordinator.controller_state["under_bed_lights_on"] is None
+        await _connect(controller, coordinator)
+        sender, receive = client.start_notify.await_args.args
+        is_on = False
+
+        async def write(_characteristic, frame, *, response):
+            nonlocal is_on
+            if frame == bytes.fromhex("05020002000000"):
+                is_on = not is_on
+            if frame == bytes.fromhex("00b0"):
+                report = bytearray(light_report)
+                report[13] = int(is_on)
+                receive(sender, report)
+
+        client.write_gatt_char.side_effect = write
+        await controller.lights_on()
+
+    assert is_on
+    assert coordinator.controller_state["under_bed_lights_on"] is True
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "00b0", "00c0", "05020002000000", "00b0", "05020000000000",
+    ]
+
+
 async def test_presets_share_the_app_key_and_save_stops_at_55_writes(runtime):
     controller, coordinator, client = runtime
     with virtual_clock():
