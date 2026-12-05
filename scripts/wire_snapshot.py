@@ -2679,6 +2679,11 @@ def default_scenario(bed_type: str) -> Scenario:
                         "sleep_assist_pro_controls": ["head", "feet", "flat", "zero_g"]},
             replies={"write:37313032303630363830": ",".join(["83000000000000000000"] * 6)},
         )
+    if bed_type == const.BED_TYPE_WELLNESS_RETREAT:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
+            entry_data={const.CONF_BLE_DEVICE_NAME: "00000000", const.CONF_PRODUCT_TYPE: "renew"},
+        )
     if bed_type == const.BED_TYPE_SMART_LIFE_BASE:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
@@ -4042,6 +4047,11 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.append(Scenario(
+        id="wellness_retreat:relax", bed_type=const.BED_TYPE_WELLNESS_RETREAT,
+        layout_id="sleep_assistant",
+        entry_data={const.CONF_BLE_DEVICE_NAME: "00000000", const.CONF_PRODUCT_TYPE: "relax"},
+    ))
     from custom_components.adjustable_bed.profiles.luna import Route as LunaRoute
 
     scenarios.extend(
@@ -5318,7 +5328,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             return
         if controller._coordinator.bed_type in {
             "sven", "symphony", "linx", "lp_comfort", "agingplace", "ergo_wellness", "sleep_assistant",
-            "ergoguest", "smart_life_base", "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
+            "ergoguest", "smart_life_base", "wellness_retreat",
+            "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
             "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient",
             "ergobq", "ronco_motion", "aminach_control",
         }:
