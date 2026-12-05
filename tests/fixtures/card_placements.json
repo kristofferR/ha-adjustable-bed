@@ -2412,6 +2412,16 @@
  "button:mlily0_reapply_alarm": {
   "card_section": "utility"
  },
+ "button:mlily_classic_selected_section_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "mlily_classic_selected_section"
+ },
+ "button:mlily_classic_selected_section_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "mlily_classic_selected_section"
+ },
  "button:morpheus_refresh_alarm": {
   "card_section": "hidden"
  },
@@ -4896,6 +4906,10 @@
   "card_section": "motors",
   "card_motor": "malouf_tilt_head"
  },
+ "cover:mlily_classic_selected_section": {
+  "card_section": "motors",
+  "card_motor": "mlily_classic_selected_section"
+ },
  "cover:moteck_foot": {
   "card_section": "motors",
   "card_motor": "moteck_foot"
@@ -6319,6 +6333,12 @@
  },
  "select:maxprime_side": {
   "card_section": "motors"
+ },
+ "select:mlily_classic_mode": {
+  "card_section": "utility"
+ },
+ "select:mlily_classic_preset_gesture": {
+  "card_section": "utility"
  },
  "select:moodbase_sync_mode": {
   "card_section": "utility"

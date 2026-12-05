@@ -12,7 +12,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_LIGHTING
+from ...card import CARD_LIGHTING, CARD_MASSAGE
 from ...codec import richmat
 from ...command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
 from ...const import BED_TYPE_MLILY_CLASSIC, CONF_RICHMAT_CLASSIC_THIRD_SERVICE
@@ -25,13 +25,14 @@ from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
-from ..catalog_buttons import Kind, catalog_button, save_button
+from ..catalog_buttons import Kind, catalog_button, on_off_switch, save_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
 )
 from ..richmat_classic import protocol, rise
@@ -50,6 +51,7 @@ _PRESET_GESTURE: Final = StateKey[str | None]("mlily_classic_preset_gesture")
 _GESTURE_COMMANDS: Final = {"release": Action(0x21), "hold": Action(0x22)}
 _AUX_SECTION: Final = "auxiliary"
 _AUX_PRESETS: Final = {"head_lumbar": 0, "zero_g": 1, "tv": 1, "anti_snore": 1, "lounge": 2}
+_EXTRA_AXES: Final = ("lumbar", "tilt")
 _EXTRA_LABELS: Final = {
     "light_off": "Turn under-bed light off", "massage_on": "Start massage",
     "motor_timer": "Start motor timer", "zero_g_2": "Second zero gravity position",
@@ -415,7 +417,7 @@ class MlilyClassicController(BedController):
                 stop_fn=lambda controller: controller.stop_all(), scheduler_resource="motor:*", stop_scope="side",
             ))
         extras = dict(self.profile.additional)
-        for key in ("lumbar", "tilt"):
+        for key in _EXTRA_AXES:
             if f"{key}_up" in extras and f"{key}_down" in extras:
                 axes.append(MotorControlSpec(
                     key, key,
@@ -440,6 +442,17 @@ class MlilyClassicController(BedController):
     async def _extra_press(controller: BedController, *, key: str) -> None:
         target = require_controller(controller, MlilyClassicController)
         await target._press(dict(target.profile.additional).get(key))
+
+    def _single_axis_actions(self) -> dict[str, Action]:
+        extras = dict(self.profile.additional)
+        single = {}
+        for axis in _EXTRA_AXES:
+            up, down = f"{axis}_up", f"{axis}_down"
+            if up in extras and down not in extras:
+                single[up] = extras[up]
+            elif down in extras and up not in extras:
+                single[down] = extras[down]
+        return single
 
     @staticmethod
     async def _aux_press(controller: BedController, *, up: bool) -> None:
@@ -513,6 +526,7 @@ class MlilyClassicController(BedController):
     def held_control_options(self) -> tuple[str, ...]:
         return (
             *(key for key, action in self._preset_actions().items() if self._repeat_preset(key, action)),
+            *(key for key, action in self._single_axis_actions().items() if action.repeat),
             *(("selected_up", "selected_down") if self.faceplate == "U3RM" else ()),
         )
 
@@ -526,11 +540,14 @@ class MlilyClassicController(BedController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
+        duration_ms = self.leased_hold_ms(duration_ms)
         if control in ("selected_up", "selected_down"):
             action = app.U3RM_ARROWS[self._auxiliary][control == "selected_down"]
-            await self._press(action, duration_ms=self.leased_hold_ms(duration_ms))
+            await self._press(action, duration_ms=duration_ms)
+        elif (action := self._single_axis_actions().get(control)) is not None:
+            await self._press(action, duration_ms=duration_ms)
         else:
-            await self._recall_preset(control, duration_ms=self.leased_hold_ms(duration_ms))
+            await self._recall_preset(control, duration_ms=duration_ms)
 
     async def _recall_preset(self, key: str, *, duration_ms: int | None = None) -> None:
         action = self._preset_actions().get(key)
@@ -602,7 +619,22 @@ class MlilyClassicController(BedController):
 
     @property
     def supports_massage_off_control(self) -> bool:
-        return self.profile.massage_off is not None
+        return self.profile.massage_off is not None and not self._has_massage_switch
+
+    @property
+    def _has_massage_switch(self) -> bool:
+        return self.profile.massage_off is not None and "massage_on" in dict(self.profile.additional)
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self._has_massage_switch:
+            return ()
+        return (on_off_switch(
+            "mlily_classic_massage", "massage",
+            partial(self._extra_press, key="massage_on"),
+            lambda controller: controller.massage_off(),
+            card=CARD_MASSAGE,
+        ),)
 
     @property
     def supports_massage_toggle_control(self) -> bool:
@@ -725,7 +757,7 @@ class MlilyClassicController(BedController):
             ))
         extras = dict(self.profile.additional)
         for key, label in _EXTRA_LABELS.items():
-            if key not in extras:
+            if key not in extras or key == "massage_on" and self._has_massage_switch:
                 continue
             control = catalog_button(
                 f"mlily_classic_{key}", label, partial(self._extra_press, key=key),
@@ -738,6 +770,14 @@ class MlilyClassicController(BedController):
                     f"mlily_classic_save_{key}", f"Save {label.lower()}",
                     partial(self._extra_press, key=save_key),
                 ))
+        for key, action in self._single_axis_actions().items():
+            direction = catalog_button(
+                f"mlily_classic_{key}", key.replace("_", " ").capitalize(),
+                partial(self._extra_press, key=key), kind=Kind.MOTOR, invalidates_position=True,
+                hold=ControllerHoldSpec(key) if action.repeat else None,
+            )
+            assert direction is not None
+            specs.append(direction)
         if self.profile.reset is not None:
             reset = catalog_button(
                 "mlily_classic_reset", "Reset bed settings",

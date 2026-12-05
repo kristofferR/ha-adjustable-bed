@@ -487,10 +487,37 @@ async def test_gvrm_exposes_only_untagged_controls_on_the_bare_route(clock):
 async def test_a3rm_separates_old_massage_start_from_the_matching_timer_byte(clock):
     controller, c = make("A3RM")
     await controller.start_notify()
+    assert not controller.controller_switch_specs
     start = next(spec for spec in controller.controller_button_specs if spec.key == "mlily_classic_massage_on")
     await start.press_fn(controller)
     await controller.set_massage_timer(10)
     assert frames(c.client) == ["4c", "6e", "5f", "6e"]
+
+
+async def test_only_lumbar_down_is_available_as_a_held_button_on_unrm(clock):
+    controller, c = make("UNRM", route(0))
+    await controller.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    assert all(axis.key != "lumbar" for axis in controller.motor_control_specs)
+    (button,) = [spec for spec in controller.controller_button_specs if "lumbar_" in spec.key]
+    assert button.key == "mlily_classic_lumbar_down"
+    assert button.hold is not None
+    await button.press_fn(controller)
+    await controller.hold_control(button.hold.control, 200)
+    assert frames(c.client) == ["6e010040af"] * 3 + ["6e01006edd"] + ["6e010040af"] * 2 + ["6e01006edd"]
+
+
+@pytest.mark.parametrize(("faceplate", "off"), (("FCRM", "61"), ("IERM", "5e"), ("O5RM", "5f")))
+async def test_paired_massage_controls_are_one_switch(faceplate, off, clock):
+    controller, c = make(faceplate)
+    await controller.start_notify()
+    assert not controller.supports_massage_off_control
+    assert not any(spec.key == "mlily_classic_massage_on" for spec in controller.controller_button_specs)
+    (power,) = controller.controller_switch_specs
+    assert power.key == "mlily_classic_massage"
+    await power.set_fn(controller, True)
+    await power.set_fn(controller, False)
+    assert frames(c.client) == ["5d", "6e", off, "6e"]
 
 
 async def test_third_p1_mode_is_local_until_a_command_then_uses_the_same_end(clock):

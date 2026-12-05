@@ -4485,7 +4485,8 @@ and under-bed light controls appear. Layouts that can raise both sections
 together offer a button when there is no matching lower control. Massage timer
 choices use the durations shown on the chosen remote. Y6RM offers 10, 20 and
 30 minutes. The timer shows the most recent selection sent on the current
-connection.
+connection. Layouts with separate massage on and off commands offer one Massage
+switch. UNRM offers a **Lumbar down** button with hold to adjust.
 
 On P1, layouts with Left and Right tabs offer **Control side**. Layouts
 with three numbered tabs offer **Control mode**. The command and its release
