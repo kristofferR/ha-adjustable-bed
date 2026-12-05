@@ -1544,6 +1544,12 @@
   "card_role": "up",
   "card_motor": "easyctrl_seat_4"
  },
+ "button:electrobed_decline": {
+  "card_section": "presets"
+ },
+ "button:electrobed_rise": {
+  "card_section": "presets"
+ },
  "button:elevate_actuator_1_down": {
   "card_section": "motors",
   "card_role": "down",

@@ -27983,7 +27983,7 @@
 "feet_down": {"error":"ServiceValidationError","status":"error","writes":[]},
 "feet_stop": {"error":"ServiceValidationError","status":"error","writes":[]},
 "stop_all": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff0500000000d700",1,0]]},
-"preset_flat": {"error":"ServiceValidationError","status":"error","writes":[]},
+"preset_flat": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff0500000008d6c6",1,0]]},
 "memory_recall_1": {"error":"ServiceValidationError","status":"error","writes":[]},
 "memory_program_1": {"error":"ServiceValidationError","status":"error","writes":[]},
 "cover:back_open": {"as":"back_up","ok":"ok","status":"same"},
@@ -28000,7 +28000,9 @@
 "stop:legs_open": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff05000000065702",1,0],[300,"0000ffe1",false,"ffffffff0500000000d700",2,7]]},
 "stop:legs_close": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000796c2",1,0],[300,"0000ffe1",false,"ffffffff0500000000d700",2,7]]},
 "stop:lift_open": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000d16c5",1,0],[300,"0000ffe1",false,"ffffffff0500000000d700",2,7]]},
-"stop:lift_close": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000e56c4",1,0],[300,"0000ffe1",false,"ffffffff0500000000d700",2,7]]}
+"stop:lift_close": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000e56c4",1,0],[300,"0000ffe1",false,"ffffffff0500000000d700",2,7]]},
+"button:electrobed_rise": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000d16c5",1,0],[1000,"0000ffe1",false,"ffffffff0500000000d700",1,0]]},
+"button:electrobed_decline": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000e56c4",1,0],[1000,"0000ffe1",false,"ffffffff0500000000d700",1,0]]}
 }},
 "emons": {
 "info": {"bed_type": "emons", "controller": "EmonsController", "module": "emons", "pulse": [10, 100]},

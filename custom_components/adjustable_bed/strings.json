@@ -2646,6 +2646,12 @@
   },
   "entity": {
     "button": {
+      "electrobed_rise": {
+        "name": "Rise"
+      },
+      "electrobed_decline": {
+        "name": "Decline"
+      },
       "shus_relax": {
         "name": "Relax"
       },
