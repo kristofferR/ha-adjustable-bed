@@ -236,6 +236,13 @@ class RichmatClassicController(BedController):
     def _control_label(self, button: Control) -> str:
         return self._nordic_label(button) or resource_label(button.label)
 
+    def _validate_saved_alarm_selection(self, selected: object) -> None:
+        available = self._alarm_actions()
+        if self.app in RISE_APPS and isinstance(selected, str):
+            rise.alarm_action(available, tuple(selected.split(",")))
+        elif selected not in available:
+            raise ValueError("Saved alarm action is absent from this app layout")
+
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
         self._restore_wire(state)
         minutes = state.get("lamp_minutes", 0)
@@ -258,10 +265,7 @@ class RichmatClassicController(BedController):
         except ValueError as err:
             raise ValueError("Invalid saved RGB value") from err
         if selected is not None:
-            if self.app in RISE_APPS and isinstance(selected, str):
-                rise.alarm_action(self._alarm_actions(), tuple(selected.split(",")))
-            elif selected not in self._alarm_actions():
-                raise ValueError("Saved alarm action is absent from this app layout")
+            self._validate_saved_alarm_selection(selected)
         if type(progress) is not int or not 0 <= progress <= 5:
             raise ValueError("Invalid saved massage slider")
         menu = state.get("menu", [])

@@ -2914,6 +2914,7 @@ def route_scenarios() -> list[Scenario]:
             ("6brm-raw", "dorsal:n1", "6BRM", "6BRM"),
             ("e3rm", "smart_base", "209A05", "E3RM"),
             ("bnrm", "smart_base", "MPE_HJ006-1", "BNRM"),
+            ("btrm", "smart_base", "BTRM", "BTRM"),
             ("d7rm", "smart_base", "ZRS1", "D7RM"),
         )
     )
