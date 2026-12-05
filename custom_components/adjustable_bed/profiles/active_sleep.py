@@ -37,6 +37,8 @@ MATTRESS_TEMPLATES: Final = (
     ((4, 2, 1, 2, 1, 1), 11),
     ((5, 1, 5, 1, 1, 4), 12),
 )
+# The two user templates can be refreshed by a live mattress report.
+MATTRESS_TEMPLATE_SLOTS_BY_MODE: Final = {11: 3, 12: 4}
 
 
 @dataclass(frozen=True, slots=True)
