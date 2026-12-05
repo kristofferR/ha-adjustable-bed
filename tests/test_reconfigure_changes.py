@@ -31,12 +31,16 @@ from custom_components.adjustable_bed.pairing import (
 )
 from custom_components.adjustable_bed.previous_setup import async_previous_setup
 from custom_components.adjustable_bed.profile_migration import MigrationSnapshot
+from tests.test_app_family_flow import CUSTOMATIC
 from tests.test_limoss_family_flow import limoss_client
+from tests.test_sleepys_family_flow import gatt_client
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
 LEFT = "AA:BB:CC:DD:EE:01"
 RIGHT = "AA:BB:CC:DD:EE:02"
 LINAK_SERVICE = "99fa0001-338a-1024-8a49-009c0215f78a"
+CLARITY = const.BED_TYPE_CUSTOMATIC_CLARITY
+REMEDY = const.BED_TYPE_CUSTOMATIC_REMEDY
 ADVERTISED = "custom_components.adjustable_bed.fitting_apps.bluetooth.async_last_service_info"
 
 
@@ -256,14 +260,59 @@ async def test_switching_back_restores_what_ran_whatever_was_saved_since(
 async def test_a_combined_bed_changes_both_sides_and_checks_each_receiver(
     hass, enable_custom_integrations
 ):
-    entry = combined_bed(hass, const.BED_TYPE_LIMOSS, {const.CONF_MOTOR_PULSE_COUNT: 7})
+    entry = combined_bed(hass, CLARITY, {const.CONF_MOTOR_PULSE_COUNT: 7})
     before = (dict(entry.data), dict(entry.options))
-    # An automation presses Flat for both sides, a control the new app lacks.
-    both_flat = er.async_get(hass).async_get_or_create(
+    with ExitStack() as stack:
+        connect = bluetooth_patches(stack, gatt_client(CUSTOMATIC))
+        connect.side_effect = lambda *_args, **_kwargs: gatt_client(CUSTOMATIC)
+        result = await reconfigure(hass, entry, {"choice": "remedy"})
+        assert result["step_id"] == "migration_confirm"
+        # Each receiver was checked.
+        assert connect.await_count == 2
+        assert "Both sides change together" in result["description_placeholders"]["summary"]
+        assert (dict(entry.data), dict(entry.options)) == before
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"action": "apply"}
+        )
+        assert result["reason"] == "migration_applied"
+        assert entry.data[const.CONF_BED_TYPE] == REMEDY
+        for side, address, name in (("left", LEFT, "Left bed"), ("right", RIGHT, "Right bed")):
+            setup = side_setup(entry.data, side, entry.options)
+            assert setup[const.CONF_BED_TYPE] == REMEDY
+            # Each receiver keeps what is its own.
+            assert (setup[CONF_ADDRESS], setup[CONF_NAME]) == (address, name)
+            assert setup[const.CONF_PROFILE_ID] == REMEDY
+            # A later split keeps the setup that was applied.
+            standalone, _options = standalone_config_after_split(entry.data, entry.options, side)
+            assert standalone[const.CONF_BED_TYPE] == REMEDY
+        # The shared option now lives on each side, where nothing shadows it.
+        assert const.CONF_MOTOR_PULSE_COUNT not in entry.options
+
+        # Switching back restores both sides, with the shared option they had.
+        result = await reconfigure(
+            hass, entry, {"next_step_id": "reconfigure_switch_back"}, {"action": "apply"}
+        )
+    assert result["reason"] == "migration_applied"
+    for side in ("left", "right"):
+        setup = side_setup(entry.data, side, entry.options)
+        assert setup[const.CONF_BED_TYPE] == CLARITY
+        assert setup[const.CONF_MOTOR_PULSE_COUNT] == 7
+
+
+async def test_the_review_names_automations_that_use_a_control_for_both_sides(
+    hass, enable_custom_integrations
+):
+    entry = combined_bed(hass, "bedgear")
+    registry = er.async_get(hass)
+    # The left side has a preset the new app lacks, and so has the bed as a whole.
+    registry.async_get_or_create(
+        "button", const.DOMAIN, f"{LEFT}_preset_zero_g", config_entry=entry
+    )
+    both = registry.async_get_or_create(
         "button",
         const.DOMAIN,
         _paired_entity_unique_id(
-            SimpleNamespace(pair_id=entry.data[const.CONF_PAIR_ID]), "preset_flat_both"
+            SimpleNamespace(pair_id=entry.data[const.CONF_PAIR_ID]), "preset_zero_g_both"
         ),
         config_entry=entry,
     )
@@ -272,65 +321,29 @@ async def test_a_combined_bed_changes_both_sides_and_checks_each_receiver(
         "automation",
         {
             "automation": {
-                "alias": "Both sides flat",
-                "triggers": {"trigger": "event", "event_type": "morning"},
-                "actions": {"action": "button.press", "target": {"entity_id": both_flat.entity_id}},
+                "alias": "Both sides zero gravity",
+                "triggers": {"trigger": "event", "event_type": "evening"},
+                "actions": {"action": "button.press", "target": {"entity_id": both.entity_id}},
             }
         },
     )
     await hass.async_block_till_done()
-    with ExitStack() as stack:
-        connect = bluetooth_patches(stack, limoss_client("write", "notify"))
-        connect.side_effect = lambda *_args, **_kwargs: limoss_client("write", "notify")
-        result = await reconfigure(
-            hass, entry, {"choice": "limoss_remote"}, {const.CONF_PRODUCT_TYPE: "bed"}
-        )
-        assert result["step_id"] == "migration_confirm"
-        assert connect.await_count == 2
-        assert "Both sides change together" in result["description_placeholders"]["summary"]
-        assert "- Both sides flat" in result["description_placeholders"]["summary"]
-        assert (dict(entry.data), dict(entry.options)) == before
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {"action": "apply"}
-        )
-    assert result["reason"] == "migration_applied"
-    assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_LIMOSS_REMOTE
-    for side, address, name in (("left", LEFT, "Left bed"), ("right", RIGHT, "Right bed")):
-        setup = side_setup(entry.data, side, entry.options)
-        assert setup[const.CONF_BED_TYPE] == const.BED_TYPE_LIMOSS_REMOTE
-        assert setup[const.CONF_PRODUCT_TYPE] == "bed"
-        # Each receiver keeps what is its own.
-        assert (setup[CONF_ADDRESS], setup[CONF_NAME]) == (address, name)
-        assert setup[const.CONF_PROFILE_ID] == const.BED_TYPE_LIMOSS_REMOTE
-        # A later split keeps the setup that was applied.
-        standalone, _options = standalone_config_after_split(entry.data, entry.options, side)
-        assert standalone[const.CONF_BED_TYPE] == const.BED_TYPE_LIMOSS_REMOTE
-    # The shared option now lives on each side, where nothing shadows it.
-    assert const.CONF_MOTOR_PULSE_COUNT not in entry.options
-
-    # Switching back restores both sides, with the shared option they had.
-    result = await reconfigure(
-        hass, entry, {"next_step_id": "reconfigure_switch_back"}, {"action": "apply"}
-    )
-    assert result["reason"] == "migration_applied"
-    for side in ("left", "right"):
-        setup = side_setup(entry.data, side, entry.options)
-        assert setup[const.CONF_BED_TYPE] == const.BED_TYPE_LIMOSS
-        assert setup[const.CONF_MOTOR_PULSE_COUNT] == 7
+    result = await reconfigure(hass, entry, {const.CONF_BED_TYPE: "motosleep"})
+    assert result["step_id"] == "migration_confirm"
+    assert "- Both sides zero gravity" in result["description_placeholders"]["summary"]
+    hass.config_entries.flow.async_abort(result["flow_id"])
 
 
 async def test_a_combined_bed_keeps_its_setup_when_one_receiver_fails_the_check(
     hass, enable_custom_integrations
 ):
-    entry = combined_bed(hass, const.BED_TYPE_LIMOSS)
+    entry = combined_bed(hass, CLARITY)
     before = dict(entry.data)
     with ExitStack() as stack:
-        connect = bluetooth_patches(stack, limoss_client("write", "notify"))
-        # The right receiver lacks what the app needs.
-        connect.side_effect = [limoss_client("write", "notify"), limoss_client("write")]
-        result = await reconfigure(
-            hass, entry, {"choice": "limoss_remote"}, {const.CONF_PRODUCT_TYPE: "bed"}
-        )
+        connect = bluetooth_patches(stack, gatt_client(CUSTOMATIC))
+        # The right receiver lacks the app's command endpoint.
+        connect.side_effect = [gatt_client(CUSTOMATIC), gatt_client()]
+        result = await reconfigure(hass, entry, {"choice": "remedy"})
         assert result["step_id"] == "migration_check_failed"
         assert result["description_placeholders"]["name"] == "Right bed"
         result = await hass.config_entries.flow.async_configure(
@@ -344,36 +357,49 @@ async def test_a_combined_bed_keeps_its_setup_when_one_receiver_fails_the_check(
 async def test_a_new_app_gives_the_right_side_the_setup_that_was_reviewed(
     hass, enable_custom_integrations
 ):
+    count, delay = const.get_motor_pulse_defaults(REMEDY, "auto")
     # The left side already has the new app's timing; the right side has its own.
     entry = combined_bed(
         hass,
-        const.BED_TYPE_LIMOSS,
-        left={const.CONF_MOTOR_PULSE_COUNT: 10, const.CONF_MOTOR_PULSE_DELAY_MS: 100},
+        CLARITY,
+        left={const.CONF_MOTOR_PULSE_COUNT: count, const.CONF_MOTOR_PULSE_DELAY_MS: delay},
         right={
-            const.CONF_MOTOR_PULSE_COUNT: 3,
+            const.CONF_MOTOR_PULSE_COUNT: count + 3,
             const.CONF_PREFERRED_ADAPTER: "hci1",
             const.CONF_CONNECTION_MODE: "always",
             const.CONF_IDLE_DISCONNECT_SECONDS: 90,
         },
     )
     with ExitStack() as stack:
-        connect = bluetooth_patches(stack, limoss_client("write", "notify"))
-        connect.side_effect = lambda *_args, **_kwargs: limoss_client("write", "notify")
-        result = await reconfigure(
-            hass,
-            entry,
-            {"choice": "limoss_remote"},
-            {const.CONF_PRODUCT_TYPE: "bed"},
-            {"action": "apply"},
-        )
+        connect = bluetooth_patches(stack, gatt_client(CUSTOMATIC))
+        connect.side_effect = lambda *_args, **_kwargs: gatt_client(CUSTOMATIC)
+        result = await reconfigure(hass, entry, {"choice": "remedy"}, {"action": "apply"})
     assert result["reason"] == "migration_applied"
     left, right = (side_setup(entry.data, side, entry.options) for side in const.PAIR_SIDES)
-    assert right[const.CONF_MOTOR_PULSE_COUNT] == left[const.CONF_MOTOR_PULSE_COUNT] == 10
+    assert right[const.CONF_MOTOR_PULSE_COUNT] == left[const.CONF_MOTOR_PULSE_COUNT] == count
     # How the right receiver is reached is still its own.
     assert right[const.CONF_PREFERRED_ADAPTER] == "hci1"
     assert right[const.CONF_CONNECTION_MODE] == "always"
     assert right[const.CONF_IDLE_DISCONNECT_SECONDS] == 90
     assert not {const.CONF_PREFERRED_ADAPTER, const.CONF_CONNECTION_MODE} & left.keys()
+
+
+async def test_a_combined_bed_never_changes_to_an_app_that_reads_its_motors_when_connected(
+    hass, enable_custom_integrations
+):
+    # Limoss Remote learns each receiver's motors from the receiver itself.
+    entry = combined_bed(hass, const.BED_TYPE_LIMOSS)
+    before = dict(entry.data)
+    with ExitStack() as stack:
+        connect = bluetooth_patches(stack, limoss_client("write", "notify"))
+        result = await reconfigure(
+            hass, entry, {"choice": "limoss_remote"}, {const.CONF_PRODUCT_TYPE: "bed"}
+        )
+    assert result["step_id"] == "migration_split"
+    assert "once it is connected on its own" in result["description_placeholders"]["reason"]
+    # Told before either receiver is touched.
+    connect.assert_not_awaited()
+    assert entry.data == before
 
 
 async def test_a_combined_bed_never_assumes_a_motor_layout_it_cannot_know(

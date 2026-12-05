@@ -4072,12 +4072,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             layouts: dict[str, dict[str, Any] | None] = {}
             for side, setup in setups.items():
                 async with async_staged_runtime(self.hass, entry, setup) as runtime:
+                    controller = runtime.capability_controller if runtime is not None else None
                     layouts[side] = (
-                        _motor_layout(
-                            runtime.capability_controller,
-                            setup.get(CONF_MOTOR_COUNT, DEFAULT_MOTOR_COUNT),
-                        )
-                        if runtime is not None
+                        _motor_layout(controller, setup.get(CONF_MOTOR_COUNT, DEFAULT_MOTOR_COUNT))
+                        # A controller that reads its motors from the connected
+                        # receiver has not done so here.
+                        if controller is not None
+                        and controller.controller_entity_discovery_complete
                         else None
                     )
             left_layout, right_layout = layouts[SIDE_LEFT], layouts[SIDE_RIGHT]
