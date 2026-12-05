@@ -330,15 +330,13 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
             if reply.alarm is not None and self.profile.coaxing:
                 alarm = reply.alarm
                 number = alarm.number
+                # Any valid report proves occupancy, even when it cannot
+                # update a row in the displayed list.
+                self._occupied_alarm_ids.add(number)
+                self._alarm_slot_tokens[number] = object()
+                self._alarm_generation += 1
                 known = any(old.number == number for old in self.alarms)
-                display = reply.event == "alarm_list" or known or number in self._pending_alarm_ids
-                if display or number in self._alarm_slot_tokens:
-                    # A later report can reclaim a deleted slot even when the
-                    # update has no current list record to replace.
-                    self._occupied_alarm_ids.add(number)
-                    self._alarm_slot_tokens[number] = object()
-                    self._alarm_generation += 1
-                if display:
+                if reply.event == "alarm_list" or known or number in self._pending_alarm_ids:
                     self.alarms = [old for old in self.alarms if old.number != alarm.number]
                     self.alarms.append(alarm)
                     self._pending_alarm_ids.discard(alarm.number)

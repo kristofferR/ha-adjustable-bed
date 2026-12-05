@@ -56,6 +56,22 @@ async def test_add_uses_records_already_received_without_querying(hass, runtime,
         assert frames(client) == [expected]
 
 
+async def test_update_before_any_list_record_reserves_its_slot_and_invalidates_admission(
+    hass, runtime,
+):
+    _, ctrl, client, device = runtime
+    admission = ctrl.alarm_admission()
+    receive_alarm(ctrl, OLD, direction=3)
+    assert ctrl.alarms == []
+
+    with raises_key("myside_alarm_changed"):
+        await ctrl.operation("add", hour=7, minute=30, mode="memory1", admission=admission)
+    assert frames(client) == []
+
+    await invoke(hass, [device.id], "add", hour=7, minute=30, mode="memory1", weekdays=["monday"])
+    assert frames(client) == ["6e0d200501010200071e2e8178"]
+
+
 async def test_consecutive_replacements_consume_deleted_slots_and_accept_new_slot_update(
     hass, runtime
 ):
