@@ -1511,6 +1511,7 @@
           "preferred_adapter": "Bluetooth adapter",
           "cb24_bed_selection": "Bed side",
           "protocol_variant": "Bed model or remote",
+          "richmat_thomas_motor_group": "Motor group",
           "richmat_remote": "Richmat remote",
           "rmcontrol_product": "RMControl product",
           "rmcontrol_side": "RMControl side",
