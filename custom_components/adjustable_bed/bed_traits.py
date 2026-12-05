@@ -434,7 +434,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "morpheus": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, session_bound_stop=True,
     ),
-    "intellibed": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    "intellibed": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True),
     "powersbedding": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "hestia_motion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_COMFORTBASE_ORE: replace(

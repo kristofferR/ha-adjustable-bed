@@ -30,6 +30,8 @@ class Layout:
     angles: tuple[tuple[int, str, int], ...] = ()
     intensity: bool = False
     combined_up: int | None = None
+    synchronize: int | None = None
+    factory_reset: int | None = None
 
 
 _HEAD_FOOT: Final = (("HEAD", 0x24, 0x25), ("FOOT", 0x26, 0x27))
@@ -81,6 +83,7 @@ LAYOUTS: Final = {
         _THREE_MEMORIES,
         (_ZERO_G, _TV, ("Lounge", 0x59, 0x65)),
         (("Massage intensity up", 0x34), *_MASSAGE),
+        factory_reset=0x62,
     ),
     "earm": Layout(
         "EARm",
@@ -92,6 +95,8 @@ LAYOUTS: Final = {
         light=0x3C,
         alarm=(0x45, 0x46, 0x58, 0xF0, 0x2E, 0x2F),
     ),
+    "acrn": Layout("ACRN", _HEAD_FOOT, 0x31, synchronize=0xBC),
+    "l7rm": Layout("L7RM", _HEAD_FOOT, 0x31, synchronize=0xBC),
     "2i": Layout("2i", _HEAD_FOOT, 0x31, _MEMORY[:1], alarm=(0x2E,), angles=_IDEA_ANGLES),
     "3i": Layout("3i", _HEAD_FOOT, 0x31, _MEMORY, (_ZERO_G,), alarm=(0x2E,), angles=_IDEA_ANGLES),
     "4i": Layout(

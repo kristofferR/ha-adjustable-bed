@@ -184,7 +184,7 @@ def custom_schedule(
 
 
 def diy_length(data: bytes) -> int | None:
-    """The proven fixed/TLV length recognizer, not the deferred DP41 parser."""
+    """Recognize the fixed/TLV length shared by DIY programs and DP41."""
     if len(data) < 2:
         return None
     pos = 2
@@ -382,6 +382,9 @@ def parse_dps(data: bytes) -> dict[int, Value]:
             raise ValueError("Truncated DP value")
         raw_value = data[pos : pos + size]
         pos += size
+        if id == 41 and kind != Kind.RAW:
+            result.pop(id, None)
+            continue
         value: Value = raw_value
         if kind == Kind.BOOL and size == 1:
             value = raw_value[0] != 0
@@ -406,3 +409,12 @@ def parse_info(data: bytes) -> dict[int, bytes]:
         result[tag] = data[pos : pos + size]
         pos += size
     return result
+
+
+def device_info(data: bytes) -> tuple[str | None, str | None, str | None]:
+    """Decode the app's product, hardware and normalized firmware fields."""
+    fields = parse_info(data)
+    product, hardware, firmware = (
+        fields.get(tag, b"").decode("utf-8", errors="replace").rstrip("\x00") for tag in (1, 2, 3)
+    )
+    return product or None, hardware or None, firmware.removeprefix("V") or None
