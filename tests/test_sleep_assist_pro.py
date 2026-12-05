@@ -625,6 +625,63 @@ async def _setup_native_pro(hass, client, route, controls, *, light=False, name=
     return entry
 
 
+@pytest.mark.parametrize(
+    ("service", "fields", "expected"),
+    [
+        ("timed_flat", {"minutes": 20}, b"7B0706062800800001C8"),
+        ("anti_snore_hours", {"start_hour": 6, "end_hour": 21}, b"7A0606000015000064"),
+        (
+            "anti_snore_parameters",
+            {"level": 1, "intensity": 2, "samples": 3, "period": 4, "movement": 5},
+            bytes.fromhex("373831353031303230303030303330303030303530303030303030303030303430303633"),
+        ),
+        (
+            "motion_parameters",
+            {"lift_time": 40, "lift_speed": 60, "down_time": 1800, "down_speed": 60, "confirmed": True},
+            bytes.fromhex("aa0501090028003c08073c4155"),
+        ),
+    ],
+)
+@pytest.mark.parametrize("route", ("p3", "p1"))
+async def test_settings_actions_use_the_service_registry(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    monkeypatch, service, fields, expected, route,
+):
+    from homeassistant.helpers import device_registry as dr
+
+    entry = await _setup_native_pro(hass, mock_bleak_client, route, ["head"])
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    now = datetime(2026, 11, 26, 6, 20, tzinfo=UTC)
+    monkeypatch.setattr("homeassistant.util.dt.now", lambda: now)
+    write = mock_bleak_client.write_gatt_char
+    write.reset_mock()
+
+    async def run(data):
+        await hass.services.async_call(
+            const.DOMAIN, f"sleep_assist_pro_{service}",
+            {"device_id": device.id, **data}, blocking=True,
+        )
+
+    if route != "p3":
+        with pytest.raises(ServiceValidationError) as error:
+            await run(fields)
+        assert error.value.translation_key == "feature_not_supported"
+        write.assert_not_awaited()
+        return
+
+    if service == "motion_parameters":
+        with pytest.raises(ServiceValidationError) as error:
+            await run({key: value for key, value in fields.items() if key != "confirmed"})
+        assert error.value.translation_key == "confirmation_required"
+        write.assert_not_awaited()
+
+    await run(fields)
+    characteristic = mock_bleak_client.services.get_characteristic(app.NORDIC_0001.write_uuid)
+    assert [(call.args[0], call.args[1]) for call in write.await_args_list] == [
+        (characteristic, expected[offset:offset + 20]) for offset in range(0, len(expected), 20)
+    ]
+
+
 @pytest.mark.parametrize("stop_during_read", [False, True])
 async def test_public_refresh_presses_queue_and_stop_can_cancel_them(
     hass, mock_coordinator_connected, mock_establish_connection, mock_bleak_client,
