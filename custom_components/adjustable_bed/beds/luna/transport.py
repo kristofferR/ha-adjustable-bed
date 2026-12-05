@@ -105,6 +105,10 @@ class LunaController(ProfileExecution[Profile], BedController):
         return False
 
     @property
+    def requires_notification_channel(self) -> bool:
+        return self.route is not Route.AIDI
+
+    @property
     def control_characteristic_uuid(self) -> str:
         return self._link.tx.uuid if self._link is not None else self.profile.write or ""
 
@@ -135,7 +139,7 @@ class LunaController(ProfileExecution[Profile], BedController):
         ):
             raise BedNotConnectedError("luna_receiver")
         self._link = link = resolve_link(client, self.route, session.is_current)
-        await self.start_notify()
+        await session.async_start_notify()
         await self._startup(link)
         self._check(link)
 

@@ -101,7 +101,6 @@ from .const import (
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MORPHEUS,
-    BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MPE_V2,
     BED_TYPE_NEOMOTION,
     BED_TYPE_OKIN_REMOTE_BTS,
@@ -140,6 +139,7 @@ from .const import (
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
     KEESON_VARIANT_SIALIY,
+    MOTECK_ADAPTER_BED_TYPES,
     OKIMAT_SERVICE_UUID,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -988,7 +988,7 @@ class CoordinatorConnectionMixin:
 
             reconnect_client = LiftBedBleakClient
             reconnect_kwargs = {"lift_bed_route": lift_bed_route}
-        if self._bed_type == BED_TYPE_MOTECK_TBA5:
+        if self._bed_type in MOTECK_ADAPTER_BED_TYPES:
             from .beds.moteck_tba5.connection import MoteckTba5BleakClient, MoteckTba5Routing
 
             reconnect_client = MoteckTba5BleakClient
@@ -1341,7 +1341,7 @@ class CoordinatorConnectionMixin:
                             self.hass, self._address, variant, name, evidence.source,
                         )
                         connection_class = softide_335_link.Softide335BleakClient
-                elif self._bed_type == BED_TYPE_MOTECK_TBA5:
+                elif self._bed_type in MOTECK_ADAPTER_BED_TYPES:
                     await async_import_modules(self.hass, "beds.moteck_tba5.connection")
                     from .beds.moteck_tba5.connection import (
                         MoteckTba5BleakClient,
@@ -1723,7 +1723,7 @@ class CoordinatorConnectionMixin:
                         BED_TYPE_MATTRESS1ST,
                         BED_TYPE_LP_COMFORT,
                         BED_TYPE_LUNA,
-                        BED_TYPE_MOTECK_TBA5,
+                        *MOTECK_ADAPTER_BED_TYPES,
                         BED_TYPE_RIZE_AVIADA,
                         *IFLEX_RECEIVER_KEYS,
                         BED_TYPE_MPE_V2,
@@ -1886,7 +1886,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE, BED_TYPE_NEOMOTION,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
-                            BED_TYPE_LUNA, BED_TYPE_MOTECK_TBA5, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
+                            BED_TYPE_LUNA, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
                             BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
                             BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
                             *IFLEX_RECEIVER_KEYS,

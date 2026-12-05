@@ -103,6 +103,7 @@ from .const import (
     BED_TYPE_LUNA,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
+    BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -110,6 +111,7 @@ from .const import (
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
+    BED_TYPE_MOTECK_TBA3,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
@@ -175,6 +177,7 @@ from .const import (
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
+    BED_TYPE_UMEC_TBA3,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
     BED_TYPE_VIVASLEEP,
@@ -238,6 +241,7 @@ from .const import (
     SOLACE_VARIANT_WOOSA,
     STAR_ELEVATE_VARIANT_M1X12,
 )
+from .profiles import moteck_tba3
 
 
 def hidden_generic_fields(bed_type: str | None, variant: str | None) -> frozenset[str]:
@@ -263,6 +267,9 @@ class SideProfile:
     primary_features: frozenset[str] = frozenset()
 
 
+_MOTECK_MOTOR_KEYS: Final = frozenset(moteck_tba3.MOTOR_FIELDS.values())
+
+
 _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "taly": SideProfile("Taly Sleep", variant_owned=True),
     "ar_connect": SideProfile("AR Connect", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
@@ -279,7 +286,10 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_AEROFLEX: SideProfile("Aeroflex"),
     BED_TYPE_AEROFLEX_BED: SideProfile("Aeroflex Bed"),
     BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5"),
+    BED_TYPE_MOTECK_TBA3: SideProfile("BLE Adapter (MOTECK)", _MOTECK_MOTOR_KEYS),
+    BED_TYPE_UMEC_TBA3: SideProfile("UMEC BLE Adapter", _MOTECK_MOTOR_KEYS),
     "ifit": SideProfile("iFit"),
+    BED_TYPE_MATTRESS1ST: SideProfile("Mattress1st Remote"),
     BED_TYPE_RIZE_AVIADA: SideProfile(
         "Rize Aviada", frozenset({CONF_RIZE_AVIADA_RECEIVER}),
     ),

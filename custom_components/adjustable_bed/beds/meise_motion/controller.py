@@ -63,6 +63,7 @@ ALARM_POSITION: Final = StateKey[str | None]("wake_action")
 WEEKDAYS: Final = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
 WRITE_ROLES: Final = {wire.NORDIC_SERVICE: wire.NORDIC_WRITE, wire.FFE_SERVICE: wire.FFE_WRITE}
 RECEIVE_ROLES: Final = {wire.NORDIC_SERVICE: wire.NORDIC_NOTIFY, wire.FFE_NOTIFY_SERVICE: wire.FFE_NOTIFY}
+ANTI_SNORE_REPEAT_SECONDS: Final = 0.3
 
 
 class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportController):
@@ -610,28 +611,51 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
         link, cancel = self._live(), self._coordinator.cancel_command
         frame = settings.anti_snore(position, level) if enabled else wire.anti_snore(False, 0, 0)
         await self._write(link, frame, cancel)
-        if await self._pause(0.3, cancel):
+        if await self._pause(ANTI_SNORE_REPEAT_SECONDS, cancel):
             note_frame_skipped()
             return
         await self._write(link, frame, cancel)
         await self._check_state(link, cancel, track=False)
 
-    async def read_history(self, *, all_records: bool) -> HistoryRead:
+    async def anti_snore_demo(self, position: int) -> None:
+        self.validate_sleep_settings()
+        self.validate_user_control()
+        link, cancel = self._live(), self._coordinator.cancel_command
+        self._validate_write_link(link)
+        generation = self._coordinator.connection_generation
+        frame = wire.anti_snore(True, 1, position, demo=True)
+        if cancel.is_set():
+            note_frame_skipped()
+            return
+        async with self.releasing(lambda: self._release(link, generation)):
+            await self._write(link, frame, cancel)
+            if await self._pause(ANTI_SNORE_REPEAT_SECONDS, cancel):
+                note_frame_skipped()
+                return
+            await self._write(link, frame, cancel)
+
+    async def _write_history_pair(self, link: Link, frame: bytes, cancel: asyncio.Event) -> None:
+        await self._write(link, frame, cancel)
+        if await self._pause(0.1, cancel):
+            note_frame_skipped()
+            raise invalid("meise_motion_history_cancelled")
+        await self._write(link, frame, cancel)
+        if cancel.is_set():
+            raise invalid("meise_motion_history_cancelled")
+
+    async def read_history(self, *, all_records: bool, acknowledge: bool = False) -> HistoryRead:
         self.validate_sleep_settings()
         if self._history is not None:
             raise invalid("meise_motion_history_busy")
         link, cancel = self._live(), self._coordinator.cancel_command
         self._validate_write_link(link)
         key = "gainAllHistoricalData" if all_records else "gainNewHistoricalData"
-        frame = wire.AUXILIARY[key]
         transfer = self._history = HistoryRead()
         try:
-            await self._write(link, frame, cancel)
-            if await self._pause(0.1, cancel):
-                note_frame_skipped()
-                raise invalid("meise_motion_history_cancelled")
-            await self._write(link, frame, cancel)
+            await self._write_history_pair(link, wire.AUXILIARY[key], cancel)
             await transfer.collect(lambda: self._validate_write_link(link), cancel)
+            if acknowledge and transfer.rows:
+                await self._write_history_pair(link, wire.AUXILIARY["confirmGainHistoryData"], cancel)
             return transfer
         finally:
             self._history = None
@@ -661,6 +685,23 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
                     enforce_confirmation=True,
                 )
                 for key, label in (("zero_g", "Save zero gravity"), ("tv", "Save TV position"))
+            )
+        if self.sleep_settings:
+            specs.extend(
+                ControllerButtonSpec(
+                    f"meise_motion_anti_snore_demo_{name}",
+                    f"Test anti-snore {name} movement",
+                    lambda c, position=position: cast(MeiseMotionController, c).anti_snore_demo(position),
+                    translation_key=f"meise_motion_anti_snore_demo_{name}",
+                    icon="mdi:sleep",
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    combine_sides=False,
+                    cancel_movement=True,
+                    invalidates_position=True,
+                    scheduler_resource="*",
+                )
+                for name, position in app.POSITIONS.items()
             )
         if self.supports_massage:
             for key, label, action in app.MASSAGE:

@@ -23,7 +23,12 @@ from custom_components.adjustable_bed.command_scheduler import (
     Delivery,
     delivered,
 )
-from custom_components.adjustable_bed.const import BED_TYPE_LUNA, CONF_BED_TYPE
+from custom_components.adjustable_bed.const import (
+    BED_TYPE_LUNA,
+    CONF_BED_TYPE,
+    CONF_DISABLE_ANGLE_SENSING,
+    CONF_PROTOCOL_VARIANT,
+)
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.coordinator_connection import _ConnectSession
@@ -71,9 +76,12 @@ def _receiver(route, *, response=True, fallback=False):
     return client, writer, notifier
 
 
-async def _attach(hass, route, *, response=True, fallback=False):
+async def _attach(hass, route, *, response=True, fallback=False, disable_angles=None):
     client, writer, notifier = _receiver(route, response=response, fallback=fallback)
-    entry = entry_for(hass, {CONF_BED_TYPE: BED_TYPE_LUNA})
+    data = {CONF_BED_TYPE: BED_TYPE_LUNA, CONF_PROTOCOL_VARIANT: route.value}
+    if disable_angles is not None:
+        data[CONF_DISABLE_ANGLE_SENSING] = disable_angles
+    entry = entry_for(hass, data)
     coordinator = AdjustableBedCoordinator(hass, entry)
     coordinator._client = client
     controller = await create_controller(coordinator, BED_TYPE_LUNA, route.value, client)
@@ -135,14 +143,20 @@ async def test_aidi_memory_queues_its_preamble_and_uses_reported_angles(hass):
     coordinator, controller, client, _, notifier = await _attach(hass, app.Route.AIDI)
     assert isinstance(controller, LunaAidiController)
     try:
-        seen = []
-        await controller.start_notify(lambda axis, value: seen.append((axis, value)))
         callback = client.start_notify.await_args.args[1]
         callback(notifier, bytearray.fromhex("ffffffff01001814000c221a05aa55353500df05"))
-        assert seen == [("back", 34), ("legs", 26)]
+        assert coordinator.position_data == {"back": 34, "legs": 26}
         with virtual_clock():
             await controller.program_memory_confirmed(1)
         assert _writes(client) == [bytes.fromhex("ffffffff0500000000d700"), bytes.fromhex("ffffffff050000a00a2f07")]
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_aidi_position_subscription_respects_disabled_angles(hass):
+    coordinator, _, client, _, _ = await _attach(hass, app.Route.AIDI, disable_angles=True)
+    try:
+        client.start_notify.assert_not_awaited()
     finally:
         await coordinator.async_shutdown()
 

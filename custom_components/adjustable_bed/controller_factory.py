@@ -267,6 +267,7 @@ from .const import (
     LEGGETT_VARIANT_GEN2,
     LEGGETT_VARIANT_MLRM,
     LOGICDATA_CHAR_UUID,
+    MOTECK_TBA3_BED_TYPES,
     NORDIC_UART_WRITE_CHAR_UUID,
     OKIMAT_WRITE_CHAR_UUID,
     OKIN_GATEWAY_APP_TYPES,
@@ -514,6 +515,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
 # Bed types whose controller needs the variant, entry data, the advertisement
 # or the live GATT table. Each builder lives in its bed module.
 _BUILDERS: Final[dict[str, _BuilderSpec]] = {
+    **dict.fromkeys(MOTECK_TBA3_BED_TYPES, _BuilderSpec("moteck_tba3")),
     BED_TYPE_LANGJUE: _BuilderSpec("langjue"),
     BED_TYPE_CHEERS_SMART_BUTLER: _BuilderSpec("cheers_smart_butler.controller"),
     BED_TYPE_SECRET_MOTIONBED: _BuilderSpec("secret_motionbed"),
