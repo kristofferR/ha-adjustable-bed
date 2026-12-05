@@ -1413,8 +1413,9 @@ mode remain unverified.
 
 **App:** Easy Rest 1.1.1 (3), `com.richmat.easyrest`
 
-**Status:** Hardware unverified. This app covers A8RM, A0RM and A1RM. The
-Okin Easy Rest ER-800 A30 uses a different protocol.
+**Status:** Hardware unverified. This app covers A8RM, A0RM, A1RM and 136
+layouts with an alarm or timer slider. The Okin Easy Rest ER-800 A30 uses
+a different protocol.
 
 #### Setup
 
@@ -1424,6 +1425,8 @@ app. A8RM has two motors, 400I and 200U&I select the three-motor A0RM, and
 recent raw Complete Local Name and current GATT table during setup,
 Reconfigure and reconnect. Use an adapter or proxy that reports raw
 advertisements. An ESPHome proxy must also support clearing the GATT cache.
+For a receiver that opens the app's layout picker, select the code loaded in
+that picker.
 
 #### Controls
 
@@ -1434,12 +1437,26 @@ panel's separate save command. Use **Refresh bed settings** to check for a
 light report or [Set aroma timers](../SERVICES.md#set_aroma_timers) when the
 receiver reports the aroma accessory.
 
+The shared [Set alarm](../SERVICES.md#set_alarm) action offers the selected
+layout's wake presets and massage combinations. Choose a wake action, or choose
+**None** and enable massage where the layout offers it. BCRM, O0RM, OTRM and P1RM
+have a direct alarm shortcut. Other alarm layouts require a valid capability
+reply from the current receiver before programming or cancellation.
+Choose an alarm time within the next 24 elapsed hours, including when the
+clocks turn back.
+
+D1RM and D9RM expose the app's timer slider as **Timer** with Off, 2 hours,
+3 hours and 5 hours. Those labels follow the app. The timer's physical
+destination and elapsed durations are unverified.
+
 #### Timing
 
 Home Assistant uses the app's W1, W2, Nordic UART and W4 priority.
 Subscription precedes framed startup. Nordic UART sends raw keys and skips
 framed startup. Held movement refreshes until release and sends neutral on
 the original connection. Preset presses send neutral after the tap delay.
+The alarm sends its two frames 300 ms apart. The timer sends one framed
+write on every supported route, including Nordic UART.
 
 <!-- generated:richmat-easy-rest -->
 | Action | W1 value |
@@ -1494,6 +1511,8 @@ A complete, valid LED report on the current connection supplies the light's
 on/off state and enables RGB and the 0–300 second timeout. Home Assistant
 remembers the last timeout it sent. The Easy Rest app labels zero as automatic
 mode. The receiver's behavior at zero is unverified.
+Valid alarm acknowledgements appear in diagnostics. The acknowledgements
+report completion of Set or Cancel.
 
 
 ### BedTech

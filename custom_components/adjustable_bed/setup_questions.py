@@ -517,6 +517,7 @@ from .profiles.smart_base import SMART_BASE as SMART_BASE_A8RM
 from .profiles.smart_base import TICK_MS as A8RM_TICK_MS
 from .profiles.smart_base import app_layout as smart_base_layout
 from .profiles.smart_base import layout_choices as smart_base_layout_choices
+from .profiles.smart_base import receiver_layout as a8rm_receiver_layout
 from .profiles.smart_base import smart_base_receiver_layout
 from .validators import MLINE_PROTOCOL_LABELS, SMART_SLEEP_CONTROLS, get_variants_for_bed_type
 
@@ -1643,6 +1644,22 @@ def _smart_base_seed(
         if layout == "A8RM":
             return {**data, CONF_PRODUCT_TYPE: SMART_BASE_A8RM.product}
         if layout and smart_base_layout(SMART_BASE_A8RM, layout) is not None:
+            return {**data, CONF_PRODUCT_TYPE: layout}
+    return dict(data)
+
+
+def _easy_rest_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+
+    if (name := advertised_local_name(discovered)) and CONF_PRODUCT_TYPE not in data:
+        if name == EASY_REST_A8RM.receiver_name:
+            return {**data, CONF_PRODUCT_TYPE: EASY_REST_A8RM.product}
+        layout = a8rm_receiver_layout(name)
+        if layout == "OTRM" and hass.config.language.partition("-")[0] == "ru":
+            layout = "O0RM"
+        if layout and smart_base_layout(EASY_REST_A8RM, layout) is not None:
             return {**data, CONF_PRODUCT_TYPE: layout}
     return dict(data)
 
@@ -5855,7 +5872,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 if (layout := smart_base_layout(app, data.get(CONF_PRODUCT_TYPE))) is not None
                 else {}
             ),
-            seed=_smart_base_seed if app is SMART_BASE_A8RM else None,
+            seed=_smart_base_seed if app is SMART_BASE_A8RM else _easy_rest_seed if app is EASY_REST_A8RM else None,
         )
         for app in (SMART_BASE_A8RM, BEDTECH_A8RM, EASY_REST_A8RM)
     },

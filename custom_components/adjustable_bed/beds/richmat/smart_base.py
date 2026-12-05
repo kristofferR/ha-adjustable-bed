@@ -63,6 +63,7 @@ REMOTE_MODE: Final = StateKey[str | None]("smart_base_remote_mode")
 PRESS_STYLE: Final = StateKey[str | None]("smart_base_press_style")
 HEAD_OR_FOOT: Final = StateKey[str | None]("smart_base_head_or_foot")
 FAN_TIMER: Final = StateKey[int | None]("smart_base_fan_timer")
+EASY_REST_TIMER: Final = StateKey[str | None]("richmat_easy_rest_timer")
 
 _PRESETS: Final = ("flat", "zero_g", "anti_snore", "tv", "lounge")
 _BUTTON_LABELS: Final = {
@@ -93,6 +94,7 @@ _BUTTON_LABELS: Final = {
     },
 }
 
+_EASY_REST_ALARM_MAX_MINUTES: Final = 24 * 60
 _ALARM_ACTIONS: Final = {
     "tv": (0x58, 0x77, 0x7A, 0x7D),
     "anti_snore": (0x46, 0x78, 0x7B, 0x7E),
@@ -166,7 +168,7 @@ def select_link(client: BleakClient, app: p.A8rmApp, *, address: str = "") -> _L
         if not write_roles.intersection(tx[0].properties) or not notify_roles.intersection(rx[0].properties):
             raise failed(app.gatt_error)
         return _Link(client, tx[0], rx[0], route.single)
-    if app is p.SMART_BASE and len(services) >= 3:
+    if app in (p.SMART_BASE, p.EASY_REST) and len(services) >= 3:
         chars = services[2].characteristics
         tx = next((char for char in reversed(chars) if _WRITE_ROLES.intersection(char.properties)), None)
         rx = next((char for char in reversed(chars) if (_NOTIFY_ROLES | {"read"}).intersection(char.properties)), None)
@@ -210,7 +212,7 @@ class SmartBaseController(AtlasLiftController):
     @property
     def persisted_app_state(self) -> Mapping[str, object]:
         state = {"lamp_seconds": self._seconds}
-        if self._has_fan_timer:
+        if self._has_fan_timer or self._has_easy_rest_timer:
             state["fan_hours"] = self._fan_hours
         return state
 
@@ -219,7 +221,10 @@ class SmartBaseController(AtlasLiftController):
         if type(value) is int and 0 <= value <= 300:
             self._seconds = value
         value = state.get("fan_hours")
-        if type(value) is int and value in range(6) and self._has_fan_timer:
+        if type(value) is int and (
+            self._has_fan_timer and value in range(6)
+            or self._has_easy_rest_timer and str(value) in p.EASY_REST_TIMER_OPTIONS
+        ):
             self._fan_hours = value
         # Restoring a local preference neither writes nor admits capabilities.
 
@@ -277,6 +282,8 @@ class SmartBaseController(AtlasLiftController):
                 self.forward_controller_state_update(HEAD_OR_FOOT, self._head_or_foot)
             if self._has_fan_timer:
                 self.forward_controller_state_update(FAN_TIMER, self._fan_hours)
+            if self._has_easy_rest_timer and self._fan_hours is not None:
+                self.forward_controller_state_update(EASY_REST_TIMER, str(self._fan_hours))
         except BaseException:
             if self._link is link:
                 self.on_disconnect()
@@ -298,12 +305,12 @@ class SmartBaseController(AtlasLiftController):
                 return
             value = bytes(data)
             self.forward_raw_notification(sender.uuid, value)
-            if self._app is p.SMART_BASE:
+            if self._app is p.SMART_BASE or self._app is p.EASY_REST and self._offers_alarm:
                 parsed = self._reports.feed(value)
                 if parsed is None:
                     return
                 value = parsed
-                if ack := _ALARM_ACKS.get(value):
+                if (ack := _ALARM_ACKS.get(value)) and self._offers_alarm:
                     self._alarm_ack = ack
             if (flag := p.FLAGS.get(value)) and (flag != "alarm" or self._offers_alarm):
                 self._flags.add(flag)
@@ -340,7 +347,7 @@ class SmartBaseController(AtlasLiftController):
         self.forward_controller_state_updates(
             UNDER_BED_LIGHTS_ON(None), UNDER_BED_LIGHTS_RGB(None), LAMP_SECONDS(None),
             MASSAGE_TIMER_MINUTES(None), REMOTE_MODE(None), SYNCHRO_MODE(None),
-            PRESS_STYLE(None), HEAD_OR_FOOT(None), FAN_TIMER(None),
+            PRESS_STYLE(None), HEAD_OR_FOOT(None), FAN_TIMER(None), EASY_REST_TIMER(None),
         )
 
     @property
@@ -574,6 +581,11 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        if self._has_easy_rest_timer:
+            return (ControllerSelectSpec(
+                "richmat_easy_rest_timer", "richmat_easy_rest_timer", EASY_REST_TIMER,
+                p.EASY_REST_TIMER_OPTIONS, self._set_easy_rest_timer,
+            ),)
         if styles := self._press_styles:
             return (ControllerSelectSpec(
                 "smart_base_press_style", "richmat_classic_hold", PRESS_STYLE,
@@ -603,7 +615,7 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def _labelled_sides(self) -> bool:
-        return self._app is p.SMART_BASE and self._layout is not None and self._layout.highest_mode == 1
+        return self._app is not p.BEDTECH and self._layout is not None and self._layout.highest_mode == 1
 
     @property
     def _framed_mode_available(self) -> bool:
@@ -746,17 +758,15 @@ class SmartBaseController(AtlasLiftController):
             await cancellable(asyncio.sleep(p.TICK_MS / 1000), cancel)
 
     async def _cancel_alarm(self) -> None:
-        link = self._current_link()
-        if not self._alarm_admitted:
-            raise invalid("smart_base_settings")
-        cancel = self._coordinator.cancel_command
-        for packet in codec.countdown(0, 0):
-            await self._write_on(link, packet, cancel)
-            await cancellable(asyncio.sleep(p.ALARM_MS / 1000), cancel)
+        await self.configure_alarm(AlarmRequest(enabled=False, reference_time=dt_util.now()))
+
+    @property
+    def _has_alarm_shortcut(self) -> bool:
+        return self._app is p.EASY_REST and self._product in p.EASY_REST_ALARM_SHORTCUTS
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
-        if self._app is p.EASY_REST or self._layout is None or not self._layout.alarm_actions:
+        if self._layout is None or not self._layout.alarm_actions:
             return None
         tags = self._layout.alarm_actions
         zones = tuple(
@@ -766,8 +776,14 @@ class SmartBaseController(AtlasLiftController):
         actions = tuple(dict.fromkeys(
             action for tag in tags
             if (action := _ALARM_ALIASES.get(tag, tag)) in _ALARM_ACTIONS or action in _ALARM_STANDALONE
-            if self._app is not p.SMART_BASE or action != "zero_g_2"
+            if self._app is p.BEDTECH or action != "zero_g_2"
         ))
+        if self._app is p.EASY_REST:
+            return AlarmCapability(
+                wake_actions=(*actions, "none") if zones else actions,
+                massage=bool(zones), massage_zones=zones, live_check=not self._has_alarm_shortcut,
+                requires_wake_action=True,
+            )
         return AlarmCapability(
             wake_actions=(*actions, "none"), massage=bool(zones), massage_zones=zones,
             sounds=("none", "alarm"), live_check=True,
@@ -776,6 +792,14 @@ class SmartBaseController(AtlasLiftController):
     def _alarm_operand(self, alarm: AlarmRequest) -> int:
         if not alarm.enabled:
             return 0
+        if self._app is p.EASY_REST:
+            capability = self.alarm_capability
+            if (
+                capability is None or alarm.wake_action not in capability.wake_actions
+                or alarm.sound != "none"
+                or alarm.massage and (alarm.massage_zone or "both") not in capability.massage_zones
+            ):
+                raise invalid("smart_base_settings")
         if alarm.sound == "alarm":
             if self._app is not p.SMART_BASE and (alarm.wake_action != "none" or alarm.massage):
                 raise invalid("smart_base_buzzer_combination")
@@ -789,11 +813,27 @@ class SmartBaseController(AtlasLiftController):
             raise invalid("smart_base_settings")
         return choices[zone]
 
+    def _alarm_minutes(self, alarm: AlarmRequest) -> int:
+        if not alarm.enabled:
+            return 0
+        if self._app is p.EASY_REST and not alarm.time_provided:
+            return _EASY_REST_ALARM_MAX_MINUTES
+        minutes = alarm.minutes_until(dt_util.now())
+        if self._app is p.EASY_REST and minutes > _EASY_REST_ALARM_MAX_MINUTES:
+            raise invalid("richmat_easy_rest_alarm_countdown")
+        return minutes
+
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         super().validate_alarm(alarm)
         self._alarm_operand(alarm)
+        if self._app is p.EASY_REST:
+            self._alarm_minutes(alarm)
 
     async def check_alarm(self, alarm: AlarmRequest) -> None:
+        if self._app is p.EASY_REST:
+            if not self._offers_alarm:
+                raise invalid("smart_base_settings")
+            self.validate_alarm(alarm)
         link = self._current_link()
         if self._alarm_admitted:
             return
@@ -807,13 +847,24 @@ class SmartBaseController(AtlasLiftController):
         link = self._current_link()
         if not self._alarm_admitted:
             raise invalid("smart_base_settings")
-        minutes = alarm.minutes_until(dt_util.now()) if alarm.enabled else 0
+        minutes = self._alarm_minutes(alarm)
         admission = ALARM_WRITE_ADMISSION.get()
         cancel = self._coordinator.cancel_command
         packets = codec.countdown(minutes, self._alarm_operand(alarm))
-        for packet in packets:
-            await self._write_on(link, packet, cancel, before_write=admission)
-            await cancellable(asyncio.sleep(p.ALARM_MS / 1000), cancel)
+        def admit_first() -> None:
+            if admission is not None:
+                admission()
+            self._alarm_ack = None
+
+        for index, packet in enumerate(packets):
+            before_write = admit_first if index == 0 else admission
+            await self._write_on(link, packet, cancel, before_write=before_write)
+            try:
+                await cancellable(asyncio.sleep(p.ALARM_MS / 1000), cancel)
+            except asyncio.CancelledError:
+                if index == 0:
+                    note_frame_skipped()
+                raise
 
     @property
     def supports_massage_timer(self) -> bool:
@@ -829,6 +880,11 @@ class SmartBaseController(AtlasLiftController):
             return [15, 30, 45]
         if self._app is p.BEDTECH and self._product in ("D1RM", "D9RM"):
             return [10, 20, 30]
+        if self._app is p.EASY_REST and self._layout:
+            return sorted(
+                int(key.removeprefix("massage_timer_")) for key in self._layout.bindings
+                if key.startswith("massage_timer_")
+            )
         return [n for n in (10, 20, 30) if self._has(f"massage_timer_{n}")]
 
     @property
@@ -844,7 +900,7 @@ class SmartBaseController(AtlasLiftController):
         if minutes not in self.massage_timer_options and (minutes or not self.massage_timer_can_turn_off):
             raise invalid("option_unavailable")
         with self.sent_state(MASSAGE_TIMER_MINUTES(minutes), is_current=lambda: self._link is link):
-            if self._product == "Y6RM" and (minutes or self._app is p.SMART_BASE):
+            if self._product == "Y6RM" and self._app is not p.EASY_REST and (minutes or self._app is p.SMART_BASE):
                 code = {0: 0x5E, 15: 0x5F, 30: 0x63, 45: 0x61}[minutes]
                 await self._write_on(link, codec.command(code), self._coordinator.cancel_command)
             elif self._product in ("D1RM", "D9RM"):
@@ -874,7 +930,7 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def _alarm_admitted(self) -> bool:
-        return self._offers_alarm and "alarm" in self._flags
+        return self._offers_alarm and (self._has_alarm_shortcut or "alarm" in self._flags)
 
     @property
     def _offers_alarm(self) -> bool:
@@ -1010,6 +1066,25 @@ class SmartBaseController(AtlasLiftController):
     @property
     def _has_fan_timer(self) -> bool:
         return self._app is p.SMART_BASE and self._product in ("D1RM", "D9RM")
+
+    @property
+    def _has_easy_rest_timer(self) -> bool:
+        return self._app is p.EASY_REST and self._product in p.EASY_REST_TIMER_OFF
+
+    @staticmethod
+    async def _set_easy_rest_timer(controller: BedController, option: str) -> None:
+        target = require_controller(controller, SmartBaseController)
+        if not target._has_easy_rest_timer or option not in p.EASY_REST_TIMER_OPTIONS:
+            raise invalid("option_unavailable")
+        code = p.EASY_REST_TIMER_OFF[target._product] if option == "0" else p.EASY_REST_TIMER_CODES[option]
+        link = target._current_link()
+
+        def remember(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT and target._link is link:
+                target._fan_hours = int(option)
+
+        with target.sent_state(EASY_REST_TIMER(option), is_current=lambda: target._link is link), delivered(remember):
+            await target._write_on(link, codec.command(code), target._coordinator.cancel_command)
 
     async def _set_fan_hours(self, value: float) -> None:
         if not self._has_fan_timer or value not in range(6):
