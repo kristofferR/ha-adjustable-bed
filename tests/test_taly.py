@@ -1102,6 +1102,64 @@ async def test_shared_massage_alarm_checks_peers_under_the_gatt_lock(
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
+async def test_hub_uses_broadcast_clock_observer_and_alarm_for_a_single_frame(
+    hass, taly_action_device
+):
+    client, scope, _ = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    coordinator = entry_runtime(hass, entry.entry_id)
+    controller = coordinator.controller
+    assert isinstance(controller, TalyController)
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, ADDRESS), entry.entry_id)
+    assert device is not None
+
+    with virtual_clock(), raises_key("alarm_not_supported"):
+        await _set_massage_alarm(hass, device.id)
+    assert not frames(client)
+
+    # The right frame is no longer bound. The single left frame is now the
+    # intended destination of the hub's unaddressed alarm and observer traffic.
+    emit(client, bytes.fromhex("FFFFFFFF010027141201110304684523A1000000"))
+    target = controller.target(F.BED, "left")
+
+    async def reply(_uuid, data, **_kwargs):
+        if data == TX["observer-presence"]:
+            emit(client, scope + bytes.fromhex("01000C0B010000"))
+        elif data == MASSAGE_ALARM:
+            emit(client, target.scope + bytes.fromhex("010004130F07150082000201010000"))
+
+    client.write_gatt_char.side_effect = reply
+    with virtual_clock():
+        async with controller.transaction() as link:
+            await controller._refresh(link, target, startup=True)
+        await _set_massage_alarm(hass, device.id)
+
+    assert frames(client)[0][:8] == bytes.fromhex("FFFFFFFF01000111")
+    assert frames(client)[1] == TX["observer-presence"]
+    assert frames(client)[-1] == MASSAGE_ALARM
+    assert controller.feedback(target)["observer"] is True
+    assert controller.feedback(target)["alarm"]["enabled"] is True
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
+async def test_hub_temperature_schedule_uses_broadcast_on_the_hub(taly_action_device):
+    client, _, call = taly_action_device
+
+    async def reply(_uuid, data, **_kwargs):
+        if data[7] == 0x12:
+            emit(client, wire.BROADCAST + RX["temp-schedule-toggle-reply"][4:])
+
+    client.write_gatt_char.side_effect = reply
+    await call("taly_temperature", "save_schedule", slot="right", hour=21, minute=45)
+    assert frames(client) == [
+        wire.TemperatureSchedule(2, 1, 10, 0, 28, 0, 1, 1).encode(),
+        wire.temperature_alarm(21, 45, 2, 10, 0),
+        TX["temp-info"],
+    ]
+    assert all(frame[:4] == wire.BROADCAST for frame in frames(client))
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
 async def test_taly_hub_service_reconnects_and_resolves_slot(
     hass, taly_action_device, mock_establish_connection
 ):
