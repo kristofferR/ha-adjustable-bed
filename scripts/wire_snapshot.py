@@ -1969,9 +1969,14 @@ def _ar_connect_scenario(sid: str = "ar_connect", *, mask: int | None = 0xc0,
                     layout_id="ar_connect:alarm" if alarm else "ar_connect" if mask is not None else "ar_connect:standard", replies=replies)
 
 def _harlequin_scenario(sid: str, variant: str, name: str, payload: str) -> Scenario:
+    replies = {
+        "write:2a000005810900ffff00002225124b": "2a000005810e00010000010001",
+        "write:2a0000078100": "2a0000078109000001000000001103",
+    } if variant.startswith("xiaobao") else {}
     return Scenario(
         id=sid, bed_type="harlequin", protocol_variant=variant, layout_id="harlequin",
         factory_kwargs={"device_name": name, "manufacturer_data": {0x59: bytes.fromhex(payload)}},
+        replies=replies,
     )
 
 
@@ -4343,6 +4348,8 @@ def build_scenarios() -> list[Scenario]:
                  layout_id="ultramatic_smart_bed"),
         _harlequin_scenario("harlequin:xiaobao", "xiaobao", "sleepbt-example", "00000000000086"),
         _harlequin_scenario("harlequin:xiaobao_single", "xiaobao_single", "sleepbt-example", "00000000000088"),
+        _harlequin_scenario("harlequin:okin24_split", "okin24_split", "smartbed-example", "0000000004"),
+        _harlequin_scenario("harlequin:xiaobao_split", "xiaobao_split", "sleepbt-example", "00000000000089"),
         replace(
             default_scenario(const.BED_TYPE_BEYOND_SLEEP),
             id="beyond_sleep:star", layout_id=const.BED_TYPE_BEYOND_SLEEP,

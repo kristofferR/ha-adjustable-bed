@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import TYPE_CHECKING, Final
 
 from bluetooth_data_tools import parse_advertisement_data
@@ -18,6 +19,8 @@ MANUFACTURER_ID: Final = 0x59
 REFRESH_MS: Final = 300
 PRESET_HOLD_LIMIT_MS: Final = 5500
 ALARM_REFRESH_SECONDS: Final = 0.3
+ANTI_SNORE_REFRESH_SECONDS: Final = 0.3
+SENSITIVITY_REFRESH_SECONDS: Final = 0.2
 OKIN_STATUS_QUERIES: Final = (okin_nframe.request(0xB0), okin_nframe.request(0xC0))
 XIAOBAO_STATUS_QUERIES: Final = (
     b"\x2a\x00\x00\x02\x81\x01\x03",
@@ -44,6 +47,13 @@ SAVE_SELECTORS: Final = {
     "zero_g": 0x21, "reading": 0x22, "tv": 0x23, "anti_snore": 0x24,
     "memory_1": 0x25, "memory_2": 0x26,
 }
+WAKE_ACTIONS: Final = {"zero_g": 1, "flat": 9, "memory_1": 5, "memory_2": 6, "massage": 8}
+WAKE_NAMES: Final = {code: action for action, code in WAKE_ACTIONS.items()}
+LEVELS: Final = {"low": 1, "medium": 2, "high": 3}
+SLOW_PWM: Final = {"low": 30, "medium": 50, "high": 70}
+SLOW_PWM_OFFSET: Final = 25
+SLOW_PWM_SLIDER_MAX: Final = 55
+SLOW_TIMER: Final = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,37 +63,55 @@ class HarlequinProfile:
     selector: int
     model: int
     sleep: bool = False
+    split: bool = False
+    double: bool = False
 
-    def position(self, word: int) -> bytes:
-        return xiaobao.position(word) if self.sleep else okin_nframe.frame40(word)
+    def position(self, word: int, side: int = 1) -> bytes:
+        selector = side if self.split else 0
+        return xiaobao.position(word, selector) if self.sleep else okin_nframe.frame40(word, selector)
 
-    @property
-    def stop(self) -> bytes:
-        return xiaobao.STOP if self.sleep else okin_nframe.frame40(3)
+    def stop(self, side: int = 1) -> bytes:
+        return xiaobao.stop(side if self.split else 0) if self.sleep else self.position(3, side)
 
-    def recall(self, key: str) -> bytes:
+    def recall(self, key: str, side: int = 1) -> bytes:
         word, slot = PRESETS[key]
-        return xiaobao.recall(slot) if self.sleep else okin_nframe.frame40(word)
+        return xiaobao.recall(slot, side if self.split else 0) if self.sleep else self.position(word, side)
 
-    @property
-    def stretch(self) -> bytes:
-        return xiaobao.STRETCH if self.sleep else okin_nframe.frame40(0x80000000)
+    def stretch(self, side: int = 1) -> bytes:
+        return xiaobao.stretch(side if self.split else 0) if self.sleep else self.position(0x80000000, side)
 
-    def massage(self, action: str) -> bytes:
+    def massage(self, action: str, side: int = 1) -> bytes:
         if self.sleep:
             return xiaobao.massage(XIAOBAO_MASSAGE[action])
-        return okin_nframe.frame40(OKIN_MASSAGE[action])
+        if self.split and action in ("head", "foot"):
+            side = 1 if action == "head" else 2
+        return self.position(OKIN_MASSAGE[action], side)
 
-    @property
-    def alarm_close(self) -> bytes:
-        fields = (0,) * 7
+    def alarm_close(self, side: int = 1) -> bytes:
         if self.sleep:
-            return xiaobao.alarm(fields)
-        return okin_nframe.alarm(fields, reserved=0)
+            return xiaobao.alarm((0,) * 7)
+        return okin_nframe.alarm((0, 0, 0, 0, 0, 0, side if self.split else 0), reserved=0)
 
-    def save(self, key: str) -> bytes:
+    def alarm_setup(self, hour: int, minute: int, repeat: int, wake: int, flag: bool, side: int = 1) -> bytes:
+        if self.sleep:
+            return xiaobao.alarm((int(flag), wake, 1, hour, minute, 0, repeat))
+        return okin_nframe.alarm(
+            (int(flag), wake, hour, minute, 0, 1, side if self.split else 1), reserved=repeat,
+        )
+
+    def alarm_status(self, data: bytes) -> xiaobao.AlarmStatus | None:
+        if self.sleep:
+            return xiaobao.alarm_status(data)
+        if len(data) >= 11 and data.startswith(b"\xa5\x0c"):
+            return xiaobao.AlarmStatus(
+                0 if data[4] == 0x80 else data[4], data[5], data[6], data[7],
+                data[9] == 1, data[10] == 1,
+            )
+        return None
+
+    def save(self, key: str, side: int = 1) -> bytes:
         """Encode a save for the sleep-model gesture."""
-        return xiaobao.save(SAVE_SELECTORS[key])
+        return xiaobao.save(SAVE_SELECTORS[key], side if self.split else 0)
 
     @property
     def status_queries(self) -> tuple[bytes, bytes]:
@@ -101,16 +129,29 @@ class HarlequinProfile:
 
 PROFILES: Final = {
     "okin24": HarlequinProfile("Okin 24", "smartbed", 0x02, 6),
-    "xiaobao": HarlequinProfile("XiaoBao", "sleepbt", 0x86, 10135, sleep=True),
+    "okin24_split": HarlequinProfile("Okin 24 Split", "smartbed", 0x04, 7, split=True),
+    "xiaobao": HarlequinProfile("XiaoBao", "sleepbt", 0x86, 10135, sleep=True, double=True),
     "xiaobao_single": HarlequinProfile("XiaoBao Single", "sleepbt", 0x88, 10137, sleep=True),
+    "xiaobao_split": HarlequinProfile(
+        "XiaoBao Split", "sleepbt", 0x89, 10138, sleep=True, split=True, double=True,
+    ),
 }
 CHOICES: Final = {key: profile.label for key, profile in PROFILES.items()}
+
+
+def alarm_repeat(weekdays: tuple[int, ...], now: datetime, hour: int, minute: int) -> int:
+    """Use Sunday as bit zero, choosing the next local calendar day for a one-shot."""
+    if not weekdays:
+        today = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        target = now if today.timestamp() >= now.timestamp() else now + timedelta(days=1)
+        weekdays = (target.weekday(),)
+    return sum(1 << ((day + 1) % 7) for day in set(weekdays))
 
 
 def matches_receiver(
     profile: HarlequinProfile, name: str | None, manufacturer: Mapping[int, bytes]
 ) -> bool:
-    """Require the route's platform name and positive non-split model selector."""
+    """Require the route's platform name and positive model selector."""
     if name is None or not name.lower().startswith(profile.name_prefix):
         return False
     return _matches_selector(profile, manufacturer.get(MANUFACTURER_ID, b""))

@@ -4,8 +4,10 @@ import asyncio
 from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
@@ -17,6 +19,7 @@ from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEAS
 from custom_components.adjustable_bed.beds.harlequin import HarlequinController, build_controller
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.button import ControllerActionButton
+from custom_components.adjustable_bed.codec import xiaobao
 from custom_components.adjustable_bed.command_scheduler import (
     _CURRENT_COMMAND_CONTEXT,
     CommandContext,
@@ -81,7 +84,8 @@ async def test_status_and_clock_use_frozen_frames_on_the_subscribed_link(variant
         await controller.sync_clock()
 
     writes = client.write_gatt_char.await_args_list
-    assert [call.args[1].hex() for call in writes] == [*queries, clock]
+    extra = ["2a000005810900ffff00002225124b", "2a0000078100"] if variant.startswith("xiaobao") else []
+    assert [call.args[1].hex() for call in writes] == [*queries, *extra, clock]
     assert all(call.kwargs == {"response": False} for call in writes)
 
 
@@ -165,7 +169,7 @@ async def test_public_maintenance_queues_behind_the_hold_and_obeys_stop(hass, ac
 
     movement = [OKIN.position(1).hex()] * (1 if stop else 3) + [OKIN.position(0).hex()]
     after = ["00b0", "00c0"] if action == "button" else ["07041a0b0102062d09"]
-    assert frames == movement + ([OKIN.stop.hex()] if stop else after)
+    assert frames == movement + ([OKIN.stop().hex()] if stop else after)
 
 
 def _raw_sighting(source, seen_at, selector, *, local_name="SmartBed"):
@@ -302,7 +306,7 @@ def test_frozen_non_split_frames():
         profile = harlequin.PROFILES[variant]
         frames = (
             *(profile.position(word) for word in (1, 2, 4, 8, 0)),
-            profile.stop,
+            profile.stop(),
             *(profile.recall(key) for key in ("flat", "zero_g", "reading", "tv", "anti_snore", "memory_1", "memory_2")),
         )
         assert tuple(frame.hex() for frame in frames) == tuple(row[column] for row in FROZEN)
@@ -330,8 +334,9 @@ async def test_extended_commands_use_receiver_specific_frames(
         await controller.hold_control("stretch", 301)
         await controller.massage_head_up()
         await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=datetime.now(UTC)))
+    movement = [stretch, stretch, release] if variant == "okin24" else [stretch]
     assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
-        stretch, stretch, release, massage, query, close, alarm_query,
+        *movement, massage, query, close, alarm_query,
     ]
 
 
@@ -353,24 +358,265 @@ def test_frozen_xiaobao_saves_and_massage():
     ("okin24", "SmartBed", 0x59, "000000000200", True),
     ("okin24", "SmartBed", 0x59, "00000000020000", False),
     ("okin24", "SmartBed", 0x59, "0000000004", False),
+    ("okin24_split", "SmartBed", 0x59, "0000000004", True),
+    ("okin24_split", "SmartBed", 0x59, "000000000400", True),
+    ("okin24_split", "SmartBed", 0x59, "00000000040000", False),
     ("okin24", "SmartBed", 0xB2, "0000000002", False),
     ("okin24", "SleepBT", 0x59, "0000000002", False),
     ("xiaobao", "SleepBT", 0x59, "00000000000086", True),
     ("xiaobao", "SleepBT", 0x59, "00000000000088", False),
     ("xiaobao_single", "SleepBT", 0x59, "00000000000088", True),
     ("xiaobao_single", "SleepBT", 0x59, "00000000000089", False),
+    ("xiaobao_split", "SleepBT", 0x59, "00000000000089", True),
+    ("xiaobao_split", "SleepBT", 0x59, "00000000000086", False),
 ])
 async def test_live_route_selection(variant, name, company, value, accepted):
     ctx = SimpleNamespace(
         variant=variant, client=_client(), live_device_name=name,
         advertisement_local_name=None, manufacturer_data={company: bytes.fromhex(value)},
-        coordinator=_FactoryCoordinator(),
+        coordinator=_FactoryCoordinator(), stored_capabilities=lambda _key: None,
     )
     if accepted:
         assert (await build_controller(ctx)).profile is harlequin.PROFILES[variant]
     else:
         with pytest.raises(BedNotConnectedError, match="selected Harlequin receiver"):
             await build_controller(ctx)
+
+
+@pytest.mark.parametrize(("variant", "motion", "release", "stop", "recall"), [
+    ("okin24_split", "05020000000102", "05020000000002", "05020000000301", "05020001000001"),
+    ("xiaobao_split", "aa0200010104010000", "aa0200010104000000", "aa0100010200", "aa010001030105"),
+])
+async def test_split_hold_keeps_its_release_side_across_local_selection(
+    variant, motion, release, stop, recall,
+):
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, harlequin.PROFILES[variant])
+    side = controller.controller_select_specs[0].local_select_fn
+    assert side is not None
+    side(const.SIDE_RIGHT)
+
+    async def change_side(_char, _data, **_kwargs):
+        side(const.SIDE_LEFT)
+
+    client.write_gatt_char.side_effect = change_side
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        await controller.hold_control("head_up", 301)
+        await controller.stop_all()
+        if variant == "okin24_split":
+            await controller.hold_control("memory_1", 1)
+            expected = [motion, motion, release, stop, recall, "05020000000001"]
+        else:
+            await controller.preset_memory(1)
+            await controller.program_memory(2)
+            expected = [motion, motion, release, stop, recall, "aa010001050126"]
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == expected
+
+
+def test_split_sleep_preset_and_save_vectors():
+    profile = harlequin.PROFILES["xiaobao_split"]
+    assert [profile.recall(key, 2).hex() for key in harlequin.PRESETS] == [
+        "aa020001030109", "aa020001030101", "aa020001030102", "aa020001030103",
+        "aa020001030104", "aa020001030105", "aa020001030106",
+    ]
+    assert [profile.save(key, 2).hex() for key in harlequin.SAVE_SELECTORS] == [
+        "aa020001050121", "aa020001050122", "aa020001050123", "aa020001050124",
+        "aa020001050125", "aa020001050126",
+    ]
+    assert profile.stretch(2).hex() == "aa02000901080000008000000000"
+    legacy = harlequin.PROFILES["okin24_split"]
+    assert [legacy.massage(key, 2).hex() for key in ("toggle", "mode", "timer", "head", "foot")] == [
+        "05020000010002", "05021000000002", "05020000020002", "05020000080001", "05020000040002",
+    ]
+
+
+@pytest.mark.parametrize(("variant", "reply", "clock", "setup", "query"), [
+    ("okin24", "a50c00007f05062d000101", "07041a0b0102062d09", "07050105062d0001017f", "00c0"),
+    ("okin24_split", "a50c00007f05062d000101", "07041a0b0102062d09", "07050005062d0001027f", "00c0"),
+    ("xiaobao", "2a0000038108017f0501062d01", "aa00000301081a0c0102062d0900",
+     "aa000003020801010501062d007f", "2a000003810101"),
+])
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_alarm_setup_preserves_reported_flag_when_its_route_is_known(
+    variant, reply, clock, setup, query, enabled,
+):
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, harlequin.PROFILES[variant])
+    if controller.profile.split:
+        controller._select_side(const.SIDE_RIGHT)
+    now = datetime(2026, 12, 1, 6, 45, 9, tzinfo=UTC)
+    with (
+        virtual_clock() as time,
+        patch("custom_components.adjustable_bed.beds.harlequin.dt_util.now", return_value=now),
+    ):
+        sent = []
+
+        async def write(_char, data, **_kwargs):
+            sent.append((round(time.now * 1000), data.hex()))
+
+        client.write_gatt_char.side_effect = write
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        char, notify = client.start_notify.await_args.args
+        report = bytearray.fromhex(reply)
+        report[9] = int(enabled)
+        notify(char, report)
+        assert controller.protocol_diagnostics["alarm"] == {
+            "repeat": 127, "wake": 5, "hour": 6, "minute": 45, "enabled": enabled, "flag": True,
+        }
+        capability = controller.alarm_capability
+        assert capability is not None and capability.confirm_actions == {"memory_1", "memory_2"}
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=6, minute=45, wake_action="memory_1", weekdays=tuple(range(7)),
+            confirm_custom_position=True, reference_time=now,
+        ))
+    assert sent == [(0, clock), (0, setup), (300, query)]
+    controller.on_disconnect()
+    assert controller.protocol_diagnostics["alarm"] is None
+
+
+def test_one_shot_alarm_uses_the_next_local_weekday():
+    saturday = datetime(2026, 12, 5, 12, 30, 1, tzinfo=UTC)
+    assert harlequin.alarm_repeat((), saturday, 12, 31) == 0x40
+    assert harlequin.alarm_repeat((), saturday.replace(second=0), 12, 30) == 0x40
+    assert harlequin.alarm_repeat((), saturday, 12, 30) == 0x01
+    assert harlequin.alarm_repeat((), saturday, 12, 29) == 0x01
+    assert harlequin.alarm_repeat((0, 6), saturday, 12, 29) == 0x03
+    fall_back = datetime(2026, 10, 25, 12, tzinfo=ZoneInfo("Europe/Oslo"))
+    assert harlequin.alarm_repeat((), fall_back, 0, 0) == 0x02
+
+
+async def test_mfp_probe_failure_keeps_the_split_movement_session_available():
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, harlequin.PROFILES["xiaobao_split"])
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        client.write_gatt_char.side_effect = BleakError("Optional MFP query failed")
+        await controller.async_after_connect(SimpleNamespace(is_current=lambda: True))
+        client.write_gatt_char.side_effect = None
+        client.write_gatt_char.reset_mock()
+        await controller.hold_control("head_up", 1)
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "aa0100010104010000", "aa0100010104000000",
+    ]
+
+
+async def test_sleep_settings_use_reported_fields_and_query_after_writes():
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, harlequin.PROFILES["xiaobao_split"])
+    with virtual_clock() as clock:
+        sent = []
+
+        async def write(_char, data, **_kwargs):
+            sent.append((round(clock.now * 1000), data.hex()))
+
+        client.write_gatt_char.side_effect = write
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        char, notify = client.start_notify.await_args.args
+        notify(char, bytearray.fromhex("2a000005810e00010000010001"))
+        notify(char, bytearray.fromhex("2a000005810e00020207001100"))
+        notify(char, bytearray.fromhex("2a000007810900000100000000a70b"))
+        assert controller.protocol_diagnostics["mfp_feature_ids"] == (7, 17)
+        assert controller.protocol_diagnostics["sleep_settings"] == {
+            "mode": 0, "strength": 1, "pwm": 0, "part": 11, "left": 7, "right": 10,
+        }
+        assert not any("sonic" in spec.key for spec in controller.controller_switch_specs)
+        number, = controller.controller_number_specs
+        await number.set_fn(controller, 55)
+        await controller._set_demo(True)
+        notify(char, bytearray.fromhex("2a000007810902000450000000a70b"))
+        await controller._set_demo(False)
+        notify(char, bytearray.fromhex("2a000007810900000100000000a70b"))
+        await controller._set_sensitivity("high", right=True)
+        notify(char, bytearray.fromhex("2a00000781090100011e000000a70b"))
+        await controller._set_demo(False)
+        await controller._set_demo(True)
+        assert sent == [
+            (0, "aa000007010802020401500a0000"), (300, "2a0000078100"),
+            (300, "aa0100010200"), (600, "2a0000078100"),
+            (600, "aa00000704030b0703"), (800, "2a0000078100"),
+            (800, "aa000007010802020401500a0000"), (1100, "2a0000078100"),
+        ]
+    controller.on_disconnect()
+    assert controller.protocol_diagnostics["sleep_settings"] is None
+    assert xiaobao.sleep_settings(bytes.fromhex("2a000007810902000450000000")) is None
+
+
+async def test_cached_slow_capability_can_stage_and_use_pwm_before_reconnect_reply():
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    session = SimpleNamespace(is_current=lambda: True, persist_capability_snapshot=MagicMock())
+    controller = HarlequinController(coordinator, XIAOBAO, cached_slow=True)
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        await controller.async_after_connect(session)
+        number, = controller.controller_number_specs
+        await number.set_fn(controller, 55)
+        await controller._set_anti_snore(1)
+
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "2a000005810900ffff00002225124b",
+        "aa000007010801020401500a0000",
+        "2a0000078100",
+    ]
+    char, notify = client.start_notify.await_args.args
+    notify(char, bytearray.fromhex("2a000005810e00010000000001"))
+    assert controller.controller_number_specs == ()
+    session.persist_capability_snapshot.assert_called_once()
+
+
+@pytest.mark.parametrize("change", ["sensitivity", "demo"])
+async def test_consecutive_sleep_settings_changes_wait_for_current_report(change):
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, harlequin.PROFILES["xiaobao_split"])
+    queries = 0
+
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        char, notify = client.start_notify.await_args.args
+        notify(char, bytearray.fromhex("2a0000078109000001000000001103"))
+
+        async def write(_char, data, **_kwargs):
+            nonlocal queries
+            if data == xiaobao.STATE_QUERY:
+                queries += 1
+                if queries == 2:
+                    report = (
+                        "2a0000078109000001000000001303"
+                        if change == "sensitivity" else "2a0000078109020001000000001103"
+                    )
+                    notify(char, bytearray.fromhex(report))
+
+        client.write_gatt_char.side_effect = write
+        if change == "sensitivity":
+            await controller._set_sensitivity("high")
+            await controller._set_sensitivity("high", right=True)
+            expected = ("aa0000070403030301", "aa0000070403030303")
+        else:
+            await controller._set_demo(True)
+            await controller._set_demo(False)
+            expected = ("aa00000701080202010100000000", "aa0100010200")
+
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        expected[0], "2a0000078100", "2a0000078100", expected[1], "2a0000078100",
+    ]
 
 
 @pytest.mark.parametrize("profile", [OKIN, XIAOBAO])
@@ -520,7 +766,7 @@ async def test_public_stop_settles_release_and_never_crosses_links(hass, reconne
             await stop
             expected = [OKIN.position(1), OKIN.position(0)]
             if not gesture:
-                expected.append(OKIN.stop)
+                expected.append(OKIN.stop())
         assert [call.args[1] for call in original.write_gatt_char.await_args_list] == expected
     finally:
         finish.set()

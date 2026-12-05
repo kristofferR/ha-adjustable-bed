@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 
 from custom_components.adjustable_bed.beds.adjustable_lumbar import (
@@ -1489,39 +1490,48 @@ def render_harlequin_receivers() -> str:
 
 
 def render_harlequin_controls() -> str:
-    okin = harlequin.PROFILES["okin24"]
-    xiaobao = harlequin.PROFILES["xiaobao"]
+    profiles = tuple(harlequin.PROFILES[key] for key in ("okin24", "xiaobao", "okin24_split", "xiaobao_split"))
+
+    def row(
+        label: str, frame: Callable[[harlequin.HarlequinProfile], bytes | None],
+    ) -> tuple[str, ...]:
+        return (label, *(_hex(data) if (data := frame(profile)) else "Unavailable" for profile in profiles))
+
     rows = [
-        (label, _hex(okin.position(word)), _hex(xiaobao.position(word)))
+        row(label, lambda p, word=word: p.position(word, 2))
         for label, word in zip(("Head up", "Head down", "Foot up", "Foot down"),
                                harlequin.DIRECTIONS.values(), strict=True)
     ]
-    rows.extend((("Direction release", _hex(okin.position(0)), _hex(xiaobao.position(0))),
-                 ("Stop", _hex(okin.stop), _hex(xiaobao.stop))))
-    rows.extend((label, _hex(okin.recall(key)), _hex(xiaobao.recall(key))) for label, key in zip(
+    rows.extend((row("Direction release", lambda p: p.position(0, 2)),
+                 row("Stop", lambda p: p.stop(2))))
+    rows.extend(row(label, lambda p, key=key: p.recall(key, 2)) for label, key in zip(
         ("Flat", "Zero gravity", "Reading", "TV", "Anti-snore", "Memory 1", "Memory 2"),
         harlequin.PRESETS, strict=True,
     ))
     rows.extend((
-        ("Stretch", _hex(okin.stretch), _hex(xiaobao.stretch)),
-        ("Toggle massage", _hex(okin.massage("toggle")), "Unavailable"),
-        ("Turn massage on", "Unavailable", _hex(xiaobao.massage("on"))),
-        ("Turn massage off", "Unavailable", _hex(xiaobao.massage("off"))),
-        *((f"Cycle massage {key}", _hex(okin.massage(key)), _hex(xiaobao.massage(key)))
+        row("Stretch", lambda p: p.stretch(2)),
+        row("Toggle massage", lambda p: None if p.sleep else p.massage("toggle", 2)),
+        row("Turn massage on", lambda p: p.massage("on") if p.sleep and not p.split else None),
+        row("Turn massage off", lambda p: p.massage("off") if p.sleep and not p.split else None),
+        *(row(f"Cycle massage {key}", lambda p, key=key: None if p.sleep and p.split else p.massage(key, 2))
           for key in ("timer", "mode", "head", "foot")),
-        *((f"Save {key.replace('_', ' ')}", "Unavailable", _hex(xiaobao.save(key)))
+        *(row(f"Save {key.replace('_', ' ')}", lambda p, key=key: p.save(key, 2) if p.sleep else None)
           for key in harlequin.SAVE_SELECTORS),
-        ("Disable alarm", _hex(okin.alarm_close), _hex(xiaobao.alarm_close)),
+        row("Set alarm example", lambda p: None if p.sleep and p.split else p.alarm_setup(6, 45, 0x7F, 5, True, 2)),
+        row("Disable alarm", lambda p: None if p.sleep and p.split else p.alarm_close(2)),
     ))
-    return _block(_table(("Control", "Okin 24", "XiaoBao and XiaoBao Single"), rows))
+    return _block(_table((
+        "Control", "Okin 24", "XiaoBao and XiaoBao Single",
+        "Okin 24 Split, right", "XiaoBao Split, right",
+    ), rows))
 
 
 def render_harlequin_timing() -> str:
     refresh = f"Immediate, then every {harlequin.REFRESH_MS} ms until release"
-    return _block(_table(("Control", "Okin 24", "XiaoBao and XiaoBao Single"), [
+    return _block(_table(("Control", "Okin 24 and Okin 24 Split", "XiaoBao receivers"), [
         ("Held direction", refresh, refresh),
         ("Recall", f"{refresh}, up to {harlequin.PRESET_HOLD_LIMIT_MS / 1000:g} seconds", "One write"),
-        ("Stretch", refresh, refresh),
+        ("Stretch", refresh, "One write"),
     ]))
 
 

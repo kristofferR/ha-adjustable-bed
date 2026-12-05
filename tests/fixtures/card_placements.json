@@ -5565,6 +5565,9 @@
  "number:goodvibe_snore_time": {
   "card_section": "utility"
  },
+ "number:harlequin_anti_snore_pwm": {
+  "card_section": "utility"
+ },
  "number:head_position": {
   "card_section": "motors",
   "card_motor": "head"
@@ -6236,6 +6239,18 @@
   "card_section": "utility"
  },
  "select:goodvibe_side": {
+  "card_section": "motors"
+ },
+ "select:harlequin_anti_snore_strength": {
+  "card_section": "utility"
+ },
+ "select:harlequin_sensitivity_left": {
+  "card_section": "utility"
+ },
+ "select:harlequin_sensitivity_right": {
+  "card_section": "utility"
+ },
+ "select:harlequin_side": {
   "card_section": "motors"
  },
  "select:heat_level": {
@@ -7141,6 +7156,9 @@
   "card_section": "utility"
  },
  "sensor:goodvibe_status": {
+  "card_section": "hidden"
+ },
+ "sensor:harlequin_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:head_angle": {
@@ -8303,6 +8321,12 @@
   "card_section": "utility"
  },
  "switch:ghostbed_snore_left": {
+  "card_section": "utility"
+ },
+ "switch:harlequin_anti_snore": {
+  "card_section": "utility"
+ },
+ "switch:harlequin_anti_snore_demo": {
   "card_section": "utility"
  },
  "switch:harlequin_massage": {
