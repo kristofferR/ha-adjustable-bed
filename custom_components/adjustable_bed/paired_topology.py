@@ -49,6 +49,7 @@ from .command_scheduler import (
     CommandHandle,
     CommandKind,
     CommandOutcome,
+    PairedFramesEnded,
     PreparedCommandInvalidated,
     command_resources,
     current_command_context,
@@ -57,6 +58,7 @@ from .command_scheduler import (
 )
 from .const import (
     BED_TYPE_LINAK,
+    BED_TYPE_RIZE_AVIADA,
     BED_TYPE_SECRET_MOTIONBED,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
@@ -747,6 +749,18 @@ class _SideLaneTopology(PairTopology):
         """Run one command across several sides under the group lock."""
 
 
+@contextlib.asynccontextmanager
+async def _paired_frame_wait(deadline: float | None) -> AsyncGenerator[None]:
+    timeout = asyncio.timeout_at(deadline)
+    try:
+        async with timeout:
+            yield
+    except TimeoutError:
+        if timeout.expired():
+            raise PairedFramesEnded from None
+        raise
+
+
 class _OrderedFrames:
     """Order each linked callback while both existing reservations own their links."""
 
@@ -757,10 +771,19 @@ class _OrderedFrames:
         self.round = asyncio.get_running_loop().create_future()
         self.failure: BaseException | None = None
 
+    async def finish(self) -> None:
+        """Wake peers waiting for frames that a finished side won't submit."""
+        async with self.condition:
+            if self.failure is None:
+                self.failure = PairedFramesEnded()
+                self.round.set_result(None)
+                self.condition.notify_all()
+
     async def run(
         self, side: str, write: Callable[[], Awaitable[None]], *, cancel: asyncio.Event,
+        deadline: float | None = None,
     ) -> None:
-        frame = asyncio.create_task(self._run(side, write))
+        frame = asyncio.create_task(self._run(side, write, deadline))
         cancelled = asyncio.create_task(cancel.wait())
         try:
             await asyncio.wait((frame, cancelled), return_when=asyncio.FIRST_COMPLETED)
@@ -773,26 +796,36 @@ class _OrderedFrames:
                 frame.cancel()
             await asyncio.gather(frame, cancelled, return_exceptions=True)
 
-    async def _run(self, side: str, write: Callable[[], Awaitable[None]]) -> None:
+    async def _run(
+        self, side: str, write: Callable[[], Awaitable[None]], deadline: float | None,
+    ) -> None:
+        started_write = False
         try:
-            async with self.condition:
+            async with _paired_frame_wait(deadline), self.condition:
                 await self.condition.wait_for(lambda: self.failure is not None or self.sides[self.turn] == side)
                 if self.failure is not None:
-                    note_frame_skipped()
                     raise self.failure
                 completed = self.round
+            # Settle this receiver's own write. The deadline bounds only the
+            # wait for the peer to start or finish its part of the round.
+            started_write = True
             await write()
             async with self.condition:
+                if self.failure is not None:
+                    raise self.failure
                 self.turn += 1
                 if self.turn == len(self.sides):
                     self.turn = 0
                     completed.set_result(None)
                     self.round = asyncio.get_running_loop().create_future()
                 self.condition.notify_all()
-            await asyncio.shield(completed)
+            async with _paired_frame_wait(deadline):
+                await asyncio.shield(completed)
             if self.failure is not None:
                 raise self.failure
         except BaseException as error:
+            if not started_write:
+                note_frame_skipped()
             async with self.condition:
                 self.failure = error
                 if not self.round.done():
@@ -870,16 +903,21 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
             child.bed_type == BED_TYPE_SECRET_MOTIONBED for _, child in targets
         )
         linak_ordered = all(ordered(child) for _, child in targets)
+        aviada_ordered = len(targets) == 2 and all(
+            child.bed_type == BED_TYPE_RIZE_AVIADA for _, child in targets
+        )
         frames = None
         if reservation_kind is not CommandKind.INSPECTION:
             if secret_pair:
                 frames = _OrderedFrames([SIDE_RIGHT, SIDE_LEFT])
             elif linak_ordered:
                 frames = _OrderedFrames([side for side, _ in targets])
+            elif aviada_ordered:
+                frames = _OrderedFrames([SIDE_LEFT, SIDE_RIGHT])
         secret_operation: SecretMotionBedPairOperation | None = None
         # One admitted gesture has one tap budget and cadence, owned by primary.
         pulse_plan: tuple[int, int] | None = None
-        if frames is not None:
+        if frames is not None and not aviada_ordered:
             from .coordinator import AdjustableBedCoordinator
 
             primary = targets[0][1]
@@ -943,7 +981,7 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                     async def operate() -> None:
                         if secret_operation is not None:
                             await secret_operation.run(partial(op, child))
-                        elif frames is not None and resources == frozenset({"configuration"}):
+                        elif linak_ordered and frames is not None and resources == frozenset({"configuration"}):
                             context = current_command_context()
                             assert context is not None
                             await frames.run(side, lambda: op(child), cancel=context.cancel_event)
@@ -1083,6 +1121,8 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
                         handle.context.pulse_count, handle.context.pulse_delay_ms = pulse_plan
                     if frames is not None:
                         handle.context.paired_frame = partial(frames.run, side, cancel=handle.context.cancel_event)
+                        if aviada_ordered:
+                            handle.context.finish_paired_frames = frames.finish
                     child.commit_prepared_command(handle)
                 committed = True
 

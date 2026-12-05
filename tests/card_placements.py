@@ -235,6 +235,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.fsm_relax.controller import FsmRelaxSetup
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
     from custom_components.adjustable_bed.beds.langjue import LangjueController
+    from custom_components.adjustable_bed.beds.moteck_tba3 import MoteckTba3Controller
     from custom_components.adjustable_bed.beds.okimiki.controller import OkimikiController
     from custom_components.adjustable_bed.beds.onlysnore.controller import OnlySnoreController
     from custom_components.adjustable_bed.beds.ore_ultramatic.controller import (
@@ -288,6 +289,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         cheers_smart_butler,
         dorsal,
         likimio,
+        moteck_tba3,
         relax_motion,
         truemotion,
     )
@@ -321,6 +323,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
                         controller, _capabilities=capabilities,
                         setup=FsmRelaxSetup("bed", bool(flags & 1), bool(flags & 2)),
                     )
+        if isinstance(controller, MoteckTba3Controller):
+            yield variant(controller, _layout=moteck_tba3.LAYOUTS["4"])
         if isinstance(controller, NativeController):
             yield variant(controller, mask=0xf0, axes=("back", "legs", "head", "feet"))
             headboard = HeadboardController(controller._coordinator)

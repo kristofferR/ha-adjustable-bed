@@ -400,6 +400,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | AVEK Ergo System | `avek` | 10 | 90 ms |
 | BANVILLE SMART CONTROL app | `banville` | 1 | 200 ms |
 | BicoFlex (OKIN smart remote) | `bicoflex` | 4 | 90 ms |
+| BLE Adapter (MOTECK) | `moteck_tba3` | 1 | 80 ms |
 | Calma / 까르마 app | `calma` | 4 | 100 ms |
 | Caresse app (Limoss) | `caresse_limoss` | 10 | 60 ms |
 | Comfort Enhancements app | `comfort_enhancements` | 5 | 200 ms |
@@ -488,6 +489,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Tempur China app | `tempur_china` | 1 | 100 ms |
 | Titan by Enso | `titan_enso` | 1 | 100 ms |
 | Ultramatic Smart Bed app | `ultramatic_smart_bed` | 4 | 300 ms |
+| UMEC BLE Adapter | `umec_tba3` | 1 | 120 ms |
 | V-MAT Basic app | `vmatbasic` | 34 | 30 ms |
 | Vindö (Carpe Diem Beds) | `vindo` | 4 | 300 ms |
 | Vispring Remote | `vispring` | 2 | 90 ms |

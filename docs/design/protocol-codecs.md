@@ -774,6 +774,15 @@ they do not create controls or inferred feedback. No app, remote or measured
 hardware capability is inferred from shared UUIDs.
 
 
+## BLE Adapter and UMEC BLE Adapter
+
+The MOTECK BLE Adapter and UMEC BLE Adapter use AVEK's existing B0 controls
+and the matching B1 adapter-address encoder used by AMINACH. The frozen
+vectors cover all four layout classes, changed motor mappings, direction
+reversal and the identity exchange. Both profiles share the MOTECK session
+and its bounded cancellation. Each profile keeps its own refresh timing.
+See [BLE Adapter and UMEC BLE Adapter](../beds/avek.md#ble-adapter-and-umec-ble-adapter).
+
 ## Caresse (Limoss)
 
 Caresse 1.3 reproduces all 48 frozen frames through the Limoss DD codec.
