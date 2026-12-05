@@ -34,3 +34,12 @@ for app, member in (("sleep_evolution", "nu503"), ("wsilver_legacy", "silver")):
             values.extend(branch.get("strings", branch.get("sends", [])))
         gathered.setdefault(f"{app}:{code}", set()).update(literal[v] for v in values)
     FROZEN_FRAMES.update((key, frozenset(values)) for key, values in gathered.items())
+
+
+# ZERO G 1.1, com.remfit.kk. Expected attempts are copied from the corrected
+# clean-room report and retain one element for every Android writer call.
+ZERO_G = json.loads(
+    gzip.decompress(
+        (Path(__file__).parent / "fixtures/richmat_legacy/zero_g.json.gz").read_bytes()
+    )
+)

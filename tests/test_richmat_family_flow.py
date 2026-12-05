@@ -33,6 +33,7 @@ APPS = [
     "luniosmart",
     "sleep_evolution",
     "wsilver_legacy",
+    "zero_g",
     "sonicsleep",
     "super_colchones",
     "mlily",

@@ -464,6 +464,7 @@ from .const import (
     SIDE_BOTH,
     SIDE_LEFT,
     SIDE_RIGHT,
+    SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     STARCODE_APP_CONNECTION_TIMEOUT_SECONDS,
@@ -1200,6 +1201,7 @@ def _bed_type_selector(
             "suta",
             "sleep_evolution",
             "wsilver_legacy",
+            "zero_g",
             BED_TYPE_MLILY,
             BED_TYPE_OKIMIKI,
             BED_TYPE_MLILY_REMOTE,
@@ -1742,7 +1744,7 @@ _APP_SETUP_STEPS: Final[dict[str, str]] = {
 def _name_rule_setup_name(bed_type: str | None, name: str | None) -> dict[str, str]:
     """Keep the raw Bluetooth name an app name rule reads, never the display name."""
     if (
-        bed_type not in NAME_RULE_VARIANTS_BY_BED_TYPE and bed_type not in (BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, "bedgear", "l2motion", BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "suta", BED_TYPE_TRUEMOTION, "sleep_evolution", "wsilver_legacy")
+        bed_type not in NAME_RULE_VARIANTS_BY_BED_TYPE and bed_type not in (BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, "bedgear", "l2motion", BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "suta", BED_TYPE_TRUEMOTION, "sleep_evolution", "wsilver_legacy", "zero_g")
     ) or name is None or is_mac_like_name(name):
         return {}
     return {CONF_BLE_DEVICE_NAME: name}
@@ -1843,7 +1845,9 @@ def _motor_count_options(
         return [1, 2, 3, 4]
     if bed_type == BED_TYPE_OKIN_CST:
         return [3] if protocol_variant in OKIN_CST_THREE_MOTOR_VARIANTS else [2]
-    if bed_type == BED_TYPE_SOLACE and protocol_variant in (SOLACE_VARIANT_WOOSA, SOLACE_VARIANT_SOPHIE):
+    if bed_type == BED_TYPE_SOLACE and protocol_variant in (
+        SOLACE_VARIANT_WOOSA, SOLACE_VARIANT_SOPHIE, SOLACE_VARIANT_SLEEP_SOPHIE,
+    ):
         return [2]
     return [2, 3, 4]
 
