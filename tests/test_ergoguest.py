@@ -1,6 +1,7 @@
 """ErgoGuest A142 vectors, notification admission and scheduler behavior."""
 
 import asyncio
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -617,6 +618,28 @@ async def test_anti_snore_refresh_only_publishes_valid_connection_feedback(hass,
     await coordinator.controller.stop_notify()
     receive(notify, high)
     assert hass.states.get(sensor).state == "unknown"
+
+
+@pytest.mark.parametrize("opcode", (0x88, 0x8E))
+async def test_clock_reply_uses_current_subscription(hass, bed, monkeypatch, opcode):
+    coordinator, client = bed
+    now = datetime(2026, 11, 26, 15, 10, 12, tzinfo=UTC)
+    monkeypatch.setattr("homeassistant.util.dt.now", lambda: now)
+    notify, receive = client.start_notify.await_args.args
+    controller = coordinator.controller
+    assert isinstance(controller, ErgoGuestController)
+    with virtual_clock():
+        receive(notify, bytearray([opcode]) + bytearray(10))
+        reply = controller._clock_reply
+        assert reply is not None
+        await reply
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        b"7308141A0B1A040F0A0C08",
+    ]
+    await coordinator.controller.stop_notify()
+    receive(notify, bytearray([opcode]) + bytearray(10))
+    await hass.async_block_till_done()
+    assert client.write_gatt_char.await_count == 1
 
 
 async def test_timer_cycle_invalidates_old_duration_until_report(hass, bed):

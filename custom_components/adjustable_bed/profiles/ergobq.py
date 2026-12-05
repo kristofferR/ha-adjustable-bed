@@ -11,6 +11,7 @@ PRODUCTS: Final = {
     "txbazdssmqcnndfc": "ErgoBQ BED (product c)",
     "txbazdssmqcnndfd": "ErgoBQ BED (product d)",
 }
+SCAN_NAMES: Final = ("BSQ", "MindLax")
 SERIAL: Final = "ergobq_serial"
 STAMP: Final = "ergobq_stamp"
 SCENES: Final = {

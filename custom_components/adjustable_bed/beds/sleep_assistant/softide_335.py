@@ -1,4 +1,4 @@
-"""Softide 3.3.5's SFD1 controls and original-link key release."""
+"""Softide 3.3.5 controls and original-link key release."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from ...command_scheduler import (
     note_frame_skipped,
     note_write_not_counted,
 )
-from ...const import CONF_BLE_DEVICE_NAME
+from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE
 from ...errors import BedNotConnectedError
 from ...profiles import softide_335 as app
 from ..base import BedController
@@ -42,17 +42,19 @@ class _PressEnded(Exception):
 
 
 class Softide335Controller(BedController):
-    """Run a single SFD1 key at a time on the explicitly selected receiver."""
+    """Run a single key at a time on the explicitly selected receiver."""
 
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
         variant: str,
         receiver_name: str | None,
+        model: str = app.DEFAULT_MODEL,
     ) -> None:
         super().__init__(coordinator)
         self._variant = variant
         self._receiver_name = receiver_name
+        self._model = model
         self._link: transport.Link | None = None
 
     @property
@@ -76,11 +78,17 @@ class Softide335Controller(BedController):
         return True
 
     @property
+    def supports_motor_control(self) -> bool:
+        return self._model not in app.PRESET_ONLY_MODELS
+
+    @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(app.MOVEMENT)
+        return tuple(app.MOVEMENT) if self.supports_motor_control else ()
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        if not self.supports_motor_control:
+            return ()
         return tuple(
             replace(
                 spec,
@@ -379,6 +387,8 @@ class Softide335Controller(BedController):
                     raise
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
+        if control not in self.held_control_options:
+            raise self.not_supported("this movement")
         await self._press(app.MOVEMENT[control], self.leased_hold_ms(duration_ms))
 
     async def _tap(self, control: str) -> None:
@@ -422,10 +432,17 @@ async def build_controller(ctx: BuildContext) -> Softide335Controller:
     """Build the selected profile without treating discovery metadata as identity."""
     name = ctx.data.get(CONF_BLE_DEVICE_NAME)
     variant = ctx.variant
-    if variant is None or variant not in app.ROUTES:
+    model = ctx.data.get(CONF_PRODUCT_TYPE, app.DEFAULT_MODEL)
+    if (
+        variant is None
+        or variant not in app.ROUTES
+        or not isinstance(model, str)
+        or model not in app.MODEL_CHOICES
+    ):
         raise BedNotConnectedError(transport.RECEIVER_ERROR)
     return Softide335Controller(
         ctx.coordinator,
         variant,
         name if isinstance(name, str) else None,
+        model,
     )
