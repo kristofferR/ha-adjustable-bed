@@ -1,4 +1,4 @@
-"""The fixed W1 A8RM panel for Smart Base, Bedtech Bed Control and Richmat Easy Rest.
+"""Smart Base, Bedtech Bed Control and Richmat Easy Rest panels.
 
 Accepted frozen report: com.richmat.smartbase-1.3.1-2026-11-27-queueA139-inputs01.
 Motor numbers do not establish physical geometry or a side selector.
@@ -67,6 +67,7 @@ PROFILE: Final = RichmatProfile(
 )
 MOTORS: Final = ((0x24, 0x25), (0x26, 0x27))
 INITIALIZE: Final = codec.frame(0x6E, 2, 1, 0)
+ALARM_QUERY: Final = codec.frame(0x6E, 8, 1, 1)
 QUERIES: Final = (codec.frame(0x6E, 0x0A, 0, 1), codec.frame(0x6E, 0x1A, 0, 0))
 # Only whole, exact five-byte notifications have accepted parser evidence.
 FLAGS: Final = {
@@ -75,3 +76,90 @@ FLAGS: Final = {
     codec.frame(0x6E, 0x0E, 0, 1): "led_off",
     codec.frame(0x6E, 0x1A, 0, 1): "aroma",
 }
+
+# Bedtech 2.2.11 and Easy Rest 1.1.1 independently resolve these names.
+NAME_LAYOUTS: Final = {
+    "200IV2": "A8RM", "200I": "A8RM", "208A14": "A8RM", "FC200": "A8RM",
+    "200U&I": "A0RM", "400I": "A0RM", "800I": "A1RM",
+    "MPE_HJ001": "ZRA2", "MPE_HJ002": "TWRM", "MPE_HJ003": "WPRM",
+    "MPE_HJ005": "WPRM", "MPE_HJ006": "BNRM", "MPE_HJ008": "BLRM",
+    "MPE_HJ010": "ZRA2", "MPE_HJ011": "ZRA2", "MPE_HJ012": "ZRA2",
+}
+EASY_REST_LAYOUTS: Final = frozenset({"A0RM", "A1RM"})
+EASY_REST_NAMES: Final = (*sorted(EASY_REST_LAYOUTS), *(name for name, layout in NAME_LAYOUTS.items() if layout in EASY_REST_LAYOUTS))
+BEDTECH_NAMES: Final = (*EASY_REST_NAMES, *(name for name, layout in NAME_LAYOUTS.items() if layout not in (*EASY_REST_LAYOUTS, "A8RM")))
+
+
+@dataclass(frozen=True, slots=True)
+class Binding:
+    """One resource action with its independent framed and raw operands."""
+
+    framed: int
+    raw: int | None
+    delay_ms: int
+    held: bool
+    raw_release: bool
+
+
+@dataclass(frozen=True, slots=True)
+class Layout:
+    highest_mode: int
+    alarm_actions: tuple[str, ...]
+    bindings: Mapping[str, Binding]
+
+    @property
+    def motors(self) -> tuple[int, ...]:
+        return tuple(
+            index for index in range(1, 8)
+            if all(f"motor_{index}_{direction}" in self.bindings for direction in ("up", "down"))
+        )
+
+    @property
+    def massage(self) -> bool:
+        return any(key.startswith("massage_") for key in self.bindings)
+
+
+def bedtech_layouts() -> Mapping[str, Layout]:
+    """Return the layouts imported by setup or controller creation."""
+
+    from .smart_base_layouts import LAYOUTS
+
+    return LAYOUTS
+
+
+def app_layout(app: A8rmApp, product: object) -> Layout | None:
+    """The shipped A8RM product retains its original entity layout."""
+    if not isinstance(product, str) or product == app.product:
+        return None
+    if app is BEDTECH or app is EASY_REST and product in EASY_REST_LAYOUTS:
+        return bedtech_layouts().get(product)
+    return None
+
+
+def layout_choices(app: A8rmApp) -> dict[str, str]:
+    label = "200IV2 / A8RM" if app is BEDTECH else "A8RM"
+    keys = sorted(EASY_REST_LAYOUTS) if app is EASY_REST else bedtech_layouts()
+    choices = {app.product: label}
+    for key in keys:
+        aliases = [name for name, layout in NAME_LAYOUTS.items() if layout == key]
+        choices[key] = f"{key} ({', '.join(aliases)})" if aliases else key
+    return choices
+
+
+def receiver_layout(name: str) -> str | None:
+    upper = name.upper()
+    if "209A05" in upper or upper.startswith(("COOL TOUCH", "QRRM")):
+        return None  # The app opens its manual layout picker for these names.
+    for width in (9, 8, 7, 6, 5, 4):
+        if (layout := NAME_LAYOUTS.get(upper[:width])) is not None:
+            return layout
+    return upper.strip()[:4]
+
+
+def receiver_matches(raw_name: bytes, app: A8rmApp, product: object) -> bool:
+    name = raw_name.decode(errors="replace")
+    if product is None or product == app.product:
+        return name == app.receiver_name
+    if app_layout(app, product) is None:
+        return False
+    return receiver_layout(name) in (product, None)

@@ -12025,6 +12025,32 @@
         }
       }
     },
+    "set_aroma_timers": {
+      "name": "Set aroma timers",
+      "description": "Sets the run and pause times on Bedtech and Easy Rest receivers that report aromatherapy support.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds."
+        },
+        "mode_2_minutes": {
+          "name": "Mode 2 duration",
+          "description": "Aroma run time in mode 2, in minutes."
+        },
+        "mode_3_minutes": {
+          "name": "Mode 3 duration",
+          "description": "Aroma run time in mode 3, in minutes."
+        },
+        "pause_hours": {
+          "name": "Pause",
+          "description": "Pause between aroma runs in mode 3, in hours."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a paired bed to control."
+        }
+      }
+    },
     "aeroflex_aroma_timers": {
       "name": "Set Aeroflex aroma timers",
       "description": "Sets aromatherapy durations after the Aeroflex receiver reports that it has the accessory.",
@@ -16425,6 +16451,9 @@
     },
     "smart_base_settings": {
       "message": "Reconnect and refresh bed settings. The bed must report this feature on the current connection; choose a valid color or 0 to 300 seconds."
+    },
+    "smart_base_buzzer_combination": {
+      "message": "Choose the buzzer alone, or turn the sound off to use a wake position or massage."
     },
     "purely_sleep_product_required": {
       "message": "Choose NXPS200 (JLRN) or PS200 (VJRM) for Purely Sleep normal mode."

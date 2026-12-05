@@ -490,6 +490,8 @@ from .profiles.saatva import LAYOUTS as SAATVA_LAYOUTS
 from .profiles.smart_base import BEDTECH as BEDTECH_A8RM
 from .profiles.smart_base import EASY_REST as EASY_REST_A8RM
 from .profiles.smart_base import TICK_MS as A8RM_TICK_MS
+from .profiles.smart_base import app_layout as smart_base_layout
+from .profiles.smart_base import layout_choices as smart_base_layout_choices
 from .validators import MLINE_PROTOCOL_LABELS, SMART_SLEEP_CONTROLS, get_variants_for_bed_type
 
 if TYPE_CHECKING:
@@ -5440,19 +5442,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     **{
         app.key: SetupProfile(
+            imports=("profiles.smart_base_layouts",),
             owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
                   CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: A8RM_TICK_MS,
                   CONF_PROTOCOL_VARIANT: "auto"},
-            questions=(Question(CONF_PRODUCT_TYPE, {app.product: label}, REQUIRED),),
+            questions=(Question(
+                CONF_PRODUCT_TYPE, lambda _data, app=app: smart_base_layout_choices(app),
+                REQUIRED, searchable=True,
+            ),),
             validate=lambda data, app=app: (
                 {} if data.get(CONF_PRODUCT_TYPE) == app.product
+                or smart_base_layout(app, data.get(CONF_PRODUCT_TYPE)) is not None
                 else {CONF_PRODUCT_TYPE: app.product_error}
             ),
+            derive=lambda data, app=app: (
+                {CONF_MOTOR_COUNT: min(4, max(2, len(layout.motors))), CONF_HAS_MASSAGE: layout.massage}
+                if (layout := smart_base_layout(app, data.get(CONF_PRODUCT_TYPE))) is not None
+                else {}
+            ),
         )
-        for app, label in (
-            (BEDTECH_A8RM, "200IV2 / A8RM (FEE9)"),
-            (EASY_REST_A8RM, "A8RM (FEE9)"),
-        )
+        for app in (BEDTECH_A8RM, EASY_REST_A8RM)
     },
     BED_TYPE_COMFORT_BED: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,

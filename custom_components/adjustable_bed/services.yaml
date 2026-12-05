@@ -244,6 +244,41 @@ hold_control:
           max: 9007199254740992
           mode: box
 
+set_aroma_timers:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    mode_2_minutes:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+    mode_3_minutes:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+    pause_hours:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 12
+          unit_of_measurement: h
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
 aeroflex_aroma_timers:
   fields:
     device_id:

@@ -30,7 +30,10 @@ from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APPS
 from .beds.silvermotion.discovery import scan_matches as silvermotion_scan_matches
 from .beds.starcode.abm5_4_profiles import TRANSPORTS as STARCODE_ABM5_4_TRANSPORTS
 from .beds.svane.state import is_svane_discovery_name
-from .bluetooth_freshness import has_fresh_complete_local_name
+from .bluetooth_freshness import (
+    has_fresh_complete_local_name,
+    has_fresh_complete_local_name_matching,
+)
 from .bluetooth_transport import advertised_local_name
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
@@ -469,6 +472,7 @@ from .profiles.sealy import matches_name as sealy_name
 from .profiles.simmons_blue import NAME_PREFIX as SIMMONS_BLUE_PREFIX
 from .profiles.sinca_comfort import scan_name as sinca_scan_name
 from .profiles.smart_base import EASY_REST as EASY_REST_A8RM
+from .profiles.smart_base import EASY_REST_LAYOUTS, receiver_layout
 from .profiles.smart_base import NAME as SMART_BASE_NAME
 from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
 from .profiles.sophie import accepts_name as accepts_sophie_name
@@ -2525,6 +2529,21 @@ def _detect_shared_app_candidates(
             result.ambiguous_types = list(
                 dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_RICHMAT_EASY_REST])
             )
+    if not any(signal.startswith("excluded:") for signal in result.signals):
+        for app_type in (BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST):
+            if not first.name(app_type) or not has_fresh_complete_local_name_matching(
+                service_info,
+                lambda name, app_type=app_type: (
+                    (layout := receiver_layout(name.decode(errors="replace"))) is not None
+                    and layout != "A8RM"
+                    and (app_type == BED_TYPE_BEDTECH_BED_CONTROL or layout in EASY_REST_LAYOUTS)
+                ),
+            ):
+                continue
+            if result.bed_type is None:
+                result.bed_type, result.confidence = app_type, 0.3
+            elif result.bed_type != app_type:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), app_type]))
     if (
         isinstance(local_name, str)
         and ATLAS_LIFT_NAME_HINT.matches_name(local_name)

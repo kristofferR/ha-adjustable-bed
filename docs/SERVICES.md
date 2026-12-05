@@ -32,6 +32,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`sleepfunction_settings`](#sleepfunction_settings) | SleepFunction: set fan and aroma | Sets the head fan, foot fan or aroma of a SleepFunction bed. |
 | [`name_memory`](#name_memory) | Name a favorite | Saves the favorite label locally for apps that support editable favorites. |
 | [`forget_memory`](#forget_memory) | Forget a favorite | Removes the local favorite and clears an alarm using it; does not erase the bed position. |
+| [`set_aroma_timers`](#set_aroma_timers) | Set aroma timers | Sets the aromatherapy run times and pause on compatible Bedtech and Easy Rest beds. |
 | [`aeroflex_aroma_timers`](#aeroflex_aroma_timers) | Set Aeroflex aroma timers | Sets aromatherapy durations after the receiver reports the accessory. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
@@ -535,6 +536,19 @@ module; on a hub, select the module first.
 this action to resynchronize it.
 HJBed's own `hjbed` action also keeps its Set bed clock operation, which does
 the same. A bed whose two sides share one receiver has its clock set once.
+
+### `set_aroma_timers`
+
+Sets aromatherapy timers on a Bedtech Bed Control or Richmat Easy Rest
+receiver that reports the accessory on its current connection.
+
+| Field | Values |
+|-------|--------|
+| `device_id` | One or more bed devices |
+| `mode_2_minutes` | 1 to 60 minutes |
+| `mode_3_minutes` | 1 to 60 minutes |
+| `pause_hours` | 1 to 12 hours between runs in mode 3 |
+| `side` | Optional side of a combined bed |
 
 ### `aeroflex_aroma_timers`
 
