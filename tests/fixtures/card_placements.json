@@ -3438,6 +3438,9 @@
   "card_role": "up",
   "card_motor": "sleep_assist_pro_side_b"
  },
+ "button:sleep_sophie_refresh": {
+  "card_section": "hidden"
+ },
  "button:sleepfunction_scoped_catalog_action": {
   "card_section": "utility"
  },

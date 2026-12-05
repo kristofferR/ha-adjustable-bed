@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from abc import abstractmethod
 from collections.abc import Callable, Collection
+from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -31,6 +33,7 @@ from ...state_keys import (
     UNDER_BED_LIGHTS_ON,
 )
 from ..base import BedController, require_controller
+from ..cancellation import settled
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
@@ -63,6 +66,12 @@ _LOGGER = logging.getLogger(__name__)
 
 
 _PRESET_LABELS = {"tv": "TV", "zero_g": "zero gravity", "anti_snore": "anti-snore"}
+_MOTOR_COMMANDS = {
+    "back_up": C.MOTOR_BACK_UP,
+    "back_down": C.MOTOR_BACK_DOWN,
+    "legs_up": C.MOTOR_LEGS_UP,
+    "legs_down": C.MOTOR_LEGS_DOWN,
+}
 # The app's alarm modes as shared wake actions; side models' "both" is zero gravity.
 _WAKE_ACTIONS = {
     "no_action": "none",
@@ -80,23 +89,15 @@ def _alarm_modes(name: str) -> tuple[str, ...]:
     return ("no_action", *(mode for mode in modes if mode != "no_action"))
 
 
-class SophieController(SolaceController):
-    """One latched motor command, conditional alarm/sync and per-link startup."""
+class SophieControls(SolaceController):
+    """Shared latched movement, presets, comfort controls and FFE1 session."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
         self._generation = 0
         self._notify_client: BleakClient | None = None
-        self._notify_char: BleakGATTCharacteristic | None = None
+        self._notify_chars: tuple[BleakGATTCharacteristic, ...] = ()
         self._startup_task: asyncio.Task[None] | None = None
-
-    @property
-    def profile(self) -> SolaceProfile:
-        return SOLACE_PROFILES["sophie"]
-
-    @property
-    def _query_family(self) -> str:
-        return "q2" if app.named_queries(self._coordinator.ble_device_name) else "q1"
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -115,56 +116,31 @@ class SophieController(SolaceController):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return ("back_up", "back_down", "legs_up", "legs_down")
+        return tuple(_MOTOR_COMMANDS)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
         if control not in self.held_control_options:
             raise ValueError("Unsupported Sophie held control")
-        command = {
-            "back_up": C.MOTOR_BACK_UP,
-            "back_down": C.MOTOR_BACK_DOWN,
-            "legs_up": C.MOTOR_LEGS_UP,
-            "legs_down": C.MOTOR_LEGS_DOWN,
-        }[control]
-        await self._run_motor(command, duration_ms)
+        await self._run_motor(_MOTOR_COMMANDS[control], duration_ms)
 
     @property
     def supports_single_address_pairing(self) -> bool:
         return False
 
     @property
-    def supports_discrete_light_control(self) -> bool:
-        return True
-
-    @property
-    def supports_light_state_feedback(self) -> bool:
-        return True
-
-    @property
-    def supports_clock_sync(self) -> bool:
-        return True
-
-    @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        # Brightness is queried on every connection. The app's movement/massage
-        # header literal has no proven effect, so it is not exposed.
         return tuple(
             ControllerButtonSpec(
                 f"sophie_program_{key}",
                 f"Save or clear {label} position",
-                lambda c, key=key: require_controller(c, SophieController).save_preset(key),
+                lambda c, key=key: require_controller(c, SophieControls).save_preset(key),
                 translation_key=f"sophie_program_{key}",
                 requires_confirmation=True,
                 card=CARD_PRESET_SAVE,
             )
             for key, label in _PRESET_LABELS.items()
         )
-
-    @property
-    def supports_synchro(self) -> bool:
-        # Keep the switch stable before the support reply; execution is gated.
-        return True
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
@@ -179,50 +155,39 @@ class SophieController(SolaceController):
             )
         )
 
-    @property
-    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
-        return (
-            ControllerStateBinarySensorSpec(
-                "sophie_alarm_enabled",
-                "sophie_alarm_enabled",
-                ALARM_ENABLED,
-                "mdi:alarm",
-                attribute_keys=(
-                    ALARM_SUPPORTED,
-                    ALARM_TIME,
-                    ALARM_WEEKDAYS,
-                    ALARM_MODE,
-                    ALARM_MASSAGE,
-                    ALARM_RING,
-                ),
-                entity_registry_enabled_default=True,
-                entity_category=None,
-            ),
-            *(
-                ControllerStateBinarySensorSpec(
-                    f"sophie_{key}_saved",
-                    f"sophie_{key}_saved",
-                    preset_selected(key),
-                    "mdi:content-save",
-                )
-                for key in app.PRESET_KEYS
-            ),
-        )
-
     def _link(self) -> tuple[BleakClient, BleakGATTCharacteristic]:
         client = self.client
         if client is None or not client.is_connected:
             raise ConnectionError("Sophie is disconnected")
         # The app retains the last FFE1 under any service. Never infer FFE0.
-        chars = [
+        chars = self._characteristics(client)
+        if not chars:
+            raise ConnectionError("Sophie FFE1 characteristic is missing")
+        return client, chars[-1]
+
+    def _characteristics(self, client: BleakClient) -> tuple[BleakGATTCharacteristic, ...]:
+        return tuple(
             char
             for service in client.services
             for char in service.characteristics
             if char.uuid.lower() == codec.CHARACTERISTIC_UUID
-        ]
-        if not chars:
-            raise ConnectionError("Sophie FFE1 characteristic is missing")
-        return client, chars[-1]
+        )
+
+    async def _write_payload(
+        self,
+        client: BleakClient,
+        char: BleakGATTCharacteristic,
+        command: bytes,
+        generation: int,
+        cancel_event: asyncio.Event | None,
+        *,
+        response: bool | None = None,
+    ) -> None:
+        if response is None:
+            response = "write" in char.properties
+        self._record_command_trace(char.uuid, command, response=response, characteristic=char)
+        await client.write_gatt_char(char, command, response=response)
+        note_frame_written(cancel_event)
 
     async def _write_link(
         self,
@@ -241,11 +206,12 @@ class SophieController(SolaceController):
                 or not client.is_connected
             ):
                 raise ConnectionError("Sophie session changed")
-            response = "write" in char.properties
-            self._record_command_trace(char.uuid, command, response=response, characteristic=char)
             # No app repeat, retry or fixed write type is proven.
-            await client.write_gatt_char(char, command, response=response)
-            note_frame_written(cancel_event)
+            write = self._write_payload(client, char, command, generation, cancel_event)
+            if command in _MOTOR_COMMANDS.values():
+                await settled(write, eager_start=True)
+            else:
+                await write
 
     async def write_command(
         self,
@@ -323,6 +289,198 @@ class SophieController(SolaceController):
         # 2-second delayed callback. Only replies establish receiver saved state.
         await self.write_command(codec.control(code, arg=arg))
 
+    async def massage_off(self) -> None:
+        await super().massage_off()
+        self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(0))
+
+    async def set_massage_timer(self, minutes: int) -> None:
+        if minutes not in (0, 10, 20, 30):
+            raise ValueError("Invalid Sophie massage timer")
+        selected = self._coordinator.controller_state.get(MASSAGE_TIMER_MINUTES)
+        value = 0 if minutes == selected else minutes
+        updates: list[StateUpdate] = [MASSAGE_TIMER_MINUTES(value)]
+        if value == 0:
+            # Cancelling stops the massage; the app clears its three indicators too.
+            updates += [HEAD_LEVEL(0), FOOT_LEVEL(0), WAVE(0)]
+        with self.sent_state(*updates):
+            await super().set_massage_timer(value)
+
+    @property
+    def light_timer_options(self) -> list[str]:
+        return ["10 min", "8 hours", "10 hours"]
+
+    async def set_light_timer(self, timer_option: str) -> None:
+        if timer_option not in self.light_timer_options:
+            raise ValueError("Invalid Sophie light timer")
+        with self._light_timer_state(timer_option):
+            await super().set_light_timer(timer_option)
+
+    def _light_timer_state(self, timer_option: str) -> AbstractContextManager[None]:
+        return self.sent_state(LIGHT_TIMER_OPTION(timer_option))
+
+    def _notification_targets(
+        self, client: BleakClient, default: BleakGATTCharacteristic
+    ) -> tuple[BleakGATTCharacteristic, ...]:
+        return (default,)
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        self._notify_callback = callback
+        self._generation += 1
+        client, char = self._link()
+        generation = self._generation
+        self._notify_client, self._notify_chars = client, ()
+
+        def receive(sender: object, data: bytearray) -> None:
+            if generation == self._generation and client is self.client and client.is_connected:
+                self._handle_notification(sender, data)
+
+        for target in self._notification_targets(client, char):
+            await client.start_notify(target, receive)
+            self._notify_chars += (target,)
+
+    async def async_after_connect(self, session: ControllerSession) -> None:
+        self._cancel_startup()
+        generation = self._generation
+        self._startup_task = asyncio.create_task(self._startup(session, generation))
+
+    @abstractmethod
+    def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
+        """Return timed queries or app-owned startup operations."""
+
+    async def _startup_step(self, frame: bytes | None, generation: int) -> None:
+        if frame is None:
+            await self.sync_clock()
+        else:
+            await self.write_command(frame)
+
+    async def _startup(self, session: ControllerSession, generation: int) -> None:
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        schedule = self._startup_schedule()
+        try:
+            for offset, frame in sorted(schedule, key=lambda row: row[0]):
+                await asyncio.sleep(max(0, start + offset / 1000 - loop.time()))
+                if generation != self._generation or not session.is_current():
+                    return
+
+                async def query(controller: BedController, frame: bytes | None = frame) -> None:
+                    if (
+                        controller is self
+                        and generation == self._generation
+                        and session.is_current()
+                    ):
+                        await self._startup_step(frame, generation)
+
+                try:
+                    await self._coordinator.async_execute_controller_query(
+                        query,
+                        skip_disconnect=True,
+                        preemptible=True,
+                        run_if=lambda: generation == self._generation and session.is_current(),
+                    )
+                except asyncio.CancelledError:
+                    # Command preemption ends this query, not the remaining startup.
+                    task = asyncio.current_task()
+                    if (
+                        task is None
+                        or task.cancelling()
+                        or generation != self._generation
+                        or not session.is_current()
+                    ):
+                        raise
+        except (BleakError, ConnectionError, RuntimeError) as err:
+            _LOGGER.debug("Sophie startup query ended: %s", err)
+
+    def _cancel_startup(self) -> None:
+        if self._startup_task is not None:
+            self._startup_task.cancel()
+            self._startup_task = None
+
+    async def stop_notify(self) -> None:
+        self._generation += 1
+        self._cancel_startup()
+        client, chars = self._notify_client, self._notify_chars
+        self._notify_client, self._notify_chars = None, ()
+        if client is not None and client.is_connected:
+            for char in chars:
+                await client.stop_notify(char)
+
+    def on_disconnect(self) -> None:
+        self._generation += 1
+        self._cancel_startup()
+        self._notify_client, self._notify_chars = None, ()
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return tuple(
+            ControllerStateBinarySensorSpec(
+                f"sophie_{key}_saved",
+                f"sophie_{key}_saved",
+                preset_selected(key),
+                "mdi:content-save",
+            )
+            for key in app.PRESET_KEYS
+        )
+
+    async def async_read_device_info(self, session: ControllerSession) -> bool:
+        return True
+
+
+class SophieController(SophieControls):
+    """Sophie app with conditional alarm, brightness, clock and synchronization."""
+
+    @property
+    def profile(self) -> SolaceProfile:
+        return SOLACE_PROFILES["sophie"]
+
+    @property
+    def _query_family(self) -> str:
+        return "q2" if app.named_queries(self._coordinator.ble_device_name) else "q1"
+
+    @property
+    def supports_discrete_light_control(self) -> bool:
+        return True
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        return True
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    @property
+    def supports_synchro(self) -> bool:
+        # Keep the switch stable before the support reply; execution is gated.
+        return True
+
+    def on_disconnect(self) -> None:
+        super().on_disconnect()
+        # Support replies describe the physical bed and survive an idle disconnect.
+        self.forward_controller_state_updates(SYNCHRO_MODE(None))
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return (
+            ControllerStateBinarySensorSpec(
+                "sophie_alarm_enabled",
+                "sophie_alarm_enabled",
+                ALARM_ENABLED,
+                "mdi:alarm",
+                attribute_keys=(
+                    ALARM_SUPPORTED,
+                    ALARM_TIME,
+                    ALARM_WEEKDAYS,
+                    ALARM_MODE,
+                    ALARM_MASSAGE,
+                    ALARM_RING,
+                ),
+                entity_registry_enabled_default=True,
+                entity_category=None,
+            ),
+            *super().controller_state_binary_sensor_specs,
+        )
+
     async def sync_clock(self) -> None:
         now = dt_util.now()
         await self.write_command(codec.clock(now, now.isoweekday()))
@@ -399,34 +557,6 @@ class SophieController(SolaceController):
                 sound=int(ring),
             )
         )
-        # An unsuccessful or skipped write must not persist an Android-style
-        # local alarm. Reported state remains authoritative.
-
-    async def massage_off(self) -> None:
-        await super().massage_off()
-        self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(0))
-
-    async def set_massage_timer(self, minutes: int) -> None:
-        if minutes not in (0, 10, 20, 30):
-            raise ValueError("Invalid Sophie massage timer")
-        selected = self._coordinator.controller_state.get(MASSAGE_TIMER_MINUTES)
-        value = 0 if minutes == selected else minutes
-        updates: list[StateUpdate] = [MASSAGE_TIMER_MINUTES(value)]
-        if value == 0:
-            # Cancelling stops the massage; the app clears its three indicators too.
-            updates += [HEAD_LEVEL(0), FOOT_LEVEL(0), WAVE(0)]
-        with self.sent_state(*updates):
-            await super().set_massage_timer(value)
-
-    @property
-    def light_timer_options(self) -> list[str]:
-        return ["10 min", "8 hours", "10 hours"]
-
-    async def set_light_timer(self, timer_option: str) -> None:
-        if timer_option not in self.light_timer_options:
-            raise ValueError("Invalid Sophie light timer")
-        await super().set_light_timer(timer_option)
-        self.forward_controller_state_updates(LIGHT_TIMER_OPTION(timer_option))
 
     async def set_light_level(self, level: int) -> None:
         if LIGHT_LEVEL not in self._coordinator.controller_state:
@@ -445,24 +575,6 @@ class SophieController(SolaceController):
     async def lights_off(self) -> None:
         await self.set_light_level(0)
 
-    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
-        self._notify_callback = callback
-        self._generation += 1
-        client, char = self._link()
-        generation = self._generation
-        self._notify_client, self._notify_char = client, char
-
-        def receive(sender: object, data: bytearray) -> None:
-            if generation == self._generation and client is self.client and client.is_connected:
-                self._handle_notification(sender, data)
-
-        await client.start_notify(char, receive)
-
-    async def async_after_connect(self, session: ControllerSession) -> None:
-        self._cancel_startup()
-        generation = self._generation
-        self._startup_task = asyncio.create_task(self._startup(session, generation))
-
     def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
         queries = C.QUERY_Q2 if self._query_family == "q2" else C.QUERY_Q1
         schedule: list[tuple[int, bytes | None]] = [
@@ -475,71 +587,6 @@ class SophieController(SolaceController):
             (app.LIGHT_QUERY_DELAY_MS, C.LIGHT_STATUS_QUERY),
         ]
         return schedule
-
-    async def _startup(self, session: ControllerSession, generation: int) -> None:
-        loop = asyncio.get_running_loop()
-        start = loop.time()
-        schedule = self._startup_schedule()
-        try:
-            for offset, frame in sorted(schedule, key=lambda row: row[0]):
-                await asyncio.sleep(max(0, start + offset / 1000 - loop.time()))
-                if generation != self._generation or not session.is_current():
-                    return
-
-                async def query(controller: BedController, frame: bytes | None = frame) -> None:
-                    if (
-                        controller is self
-                        and generation == self._generation
-                        and session.is_current()
-                    ):
-                        if frame is None:
-                            await self.sync_clock()
-                        else:
-                            await self.write_command(frame)
-
-                try:
-                    await self._coordinator.async_execute_controller_query(
-                        query,
-                        skip_disconnect=True,
-                        preemptible=True,
-                        run_if=lambda: generation == self._generation and session.is_current(),
-                    )
-                except asyncio.CancelledError:
-                    # Command preemption ends this query, not the remaining startup.
-                    task = asyncio.current_task()
-                    if (
-                        task is None
-                        or task.cancelling()
-                        or generation != self._generation
-                        or not session.is_current()
-                    ):
-                        raise
-        except (BleakError, ConnectionError, RuntimeError) as err:
-            _LOGGER.debug("Sophie startup query ended: %s", err)
-
-    def _cancel_startup(self) -> None:
-        if self._startup_task is not None:
-            self._startup_task.cancel()
-            self._startup_task = None
-
-    async def stop_notify(self) -> None:
-        self._generation += 1
-        self._cancel_startup()
-        client, char = self._notify_client, self._notify_char
-        self._notify_client = self._notify_char = None
-        if client is not None and char is not None and client.is_connected:
-            await client.stop_notify(char)
-
-    def on_disconnect(self) -> None:
-        self._generation += 1
-        self._cancel_startup()
-        self._notify_client = self._notify_char = None
-        # Support replies describe this physical bed, not the lifetime of its
-        # BLE link. Offline preflight must retain them across idle disconnects.
-        self.forward_controller_state_updates(SYNCHRO_MODE(None))
-
-    async def async_read_device_info(self, session: ControllerSession) -> bool:
-        return True
 
     def _parse_control_updates(self, data: bytes) -> list[StateUpdate]:
         """Shared saved-preset and massage records, with app-selected query family."""

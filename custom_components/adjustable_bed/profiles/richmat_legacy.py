@@ -1,4 +1,4 @@
-"""App-qualified fixed ASCII controls from SleepEvolution and W.Silver 3.x."""
+"""App-qualified fixed ASCII controls over Nordic UART."""
 
 from __future__ import annotations
 
@@ -9,12 +9,14 @@ from functools import cache
 from pathlib import Path
 from typing import Final, NotRequired, TypedDict, cast
 
+from ..const import BED_TYPE_ZERO_G
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
-APP_NAMES: Final = {
+_LEGACY_APP_NAMES: Final = {
     "sleep_evolution": "SleepEvolution",
     "wsilver_legacy": "W.Silver Products (3.x)",
 }
+APP_NAMES: Final = {**_LEGACY_APP_NAMES, BED_TYPE_ZERO_G: "ZERO G"}
 
 
 class BranchData(TypedDict):
@@ -71,10 +73,15 @@ class Action:
     down_by_selection: tuple[tuple[str, ...], ...] = ()
     axis_value: int | None = None
     reset_counter: bool = False
+    delayed_save: tuple[int, str] | None = None
+    repositions: bool = False
+    destructive: bool = False
 
     @property
     def programmable(self) -> bool:
-        return any(b.threshold is not None for _, b in self.branches)
+        return self.delayed_save is not None or any(
+            b.threshold is not None for _, b in self.branches
+        )
 
     @property
     def choices(self) -> tuple[int, ...]:
@@ -92,6 +99,16 @@ class Action:
 
 
 @dataclass(frozen=True, slots=True)
+class RoutineStage:
+    duration_ms: int
+    marker_period_ms: int
+    marker: str
+    refresh: str
+    release: str
+    marker_limit: int | None
+
+
+@dataclass(frozen=True, slots=True)
 class LegacyProfile:
     key: str
     app: str
@@ -99,6 +116,11 @@ class LegacyProfile:
     routes: tuple[str, ...]
     schedules: tuple[tuple[str, int, int], ...]
     actions: tuple[Action, ...]
+    startup: tuple[str, ...] = ()
+    routine: tuple[RoutineStage, ...] = ()
+    single_tick_press: bool = False
+    prefer_unacknowledged: bool = False
+    stop_control: str | None = None
 
     execution: ExecutionCapabilities = field(init=False)
 
@@ -162,7 +184,7 @@ def profiles() -> dict[str, LegacyProfile]:
             ((screen["code"], screen["initial_ms"], screen["period_ms"]),),
             actions,
         )
-    for app in APP_NAMES:
+    for app in _LEGACY_APP_NAMES:
         primary, massage = result[f"{app}:BE"], result.pop(f"{app}:BE_massage")
         result[primary.key] = replace(
             primary,
@@ -170,7 +192,9 @@ def profiles() -> dict[str, LegacyProfile]:
             actions=primary.actions
             + tuple(replace(a, key="massage_" + a.key) for a in massage.actions),
         )
-    return result
+    from .zero_g import zero_g_profiles
+
+    return result | zero_g_profiles()
 
 
 def choices(app: str) -> dict[str, str]:
