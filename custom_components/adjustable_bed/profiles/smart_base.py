@@ -4,13 +4,9 @@ Accepted frozen report: com.richmat.smartbase-1.3.1-2026-11-27-queueA139-inputs0
 Motor numbers do not establish physical geometry or a side selector.
 """
 
-import gzip
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass
-from functools import cache
-from pathlib import Path
-from typing import Final, cast
+from typing import Final
 
 from ..codec import richmat as codec
 from ..const import BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST
@@ -123,16 +119,12 @@ class Layout:
         return any(key.startswith("massage_") for key in self.bindings)
 
 
-@cache
 def bedtech_layouts() -> Mapping[str, Layout]:
-    """Read the user-facing bindings selected from the frozen Bedtech matrix."""
-    path = Path(__file__).with_name("data") / "smart_base_bedtech.json.gz"
-    with gzip.open(path, "rt", encoding="utf-8") as source:
-        rows = cast(dict[str, tuple[int, list[str], dict[str, tuple[int, int | None, int, bool, bool]]]], json.load(source))
-    return {
-        key: Layout(modes, tuple(alarm), {name: Binding(*values) for name, values in bindings.items()})
-        for key, (modes, alarm, bindings) in rows.items()
-    }
+    """Return the layouts imported by setup or controller creation."""
+
+    from .smart_base_layouts import LAYOUTS
+
+    return LAYOUTS
 
 
 def app_layout(app: A8rmApp, product: object) -> Layout | None:

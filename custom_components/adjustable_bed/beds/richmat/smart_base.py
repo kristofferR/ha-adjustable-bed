@@ -25,6 +25,7 @@ from ...command_scheduler import Delivery, current_command_context, delivered, n
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, failed, invalid
+from ...import_executor import async_import_modules
 from ...profiles import smart_base as p
 from ...state_keys import (
     MASSAGE_TIMER_MINUTES,
@@ -519,10 +520,11 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        if self._has("style_hold"):
+        styles = tuple(style for style in ("release", "hold") if self._has(f"style_{style}"))
+        if styles:
             return (ControllerSelectSpec(
                 "smart_base_press_style", "richmat_classic_hold", PRESS_STYLE,
-                ("release", "hold"), self._set_press_style,
+                styles, self._set_press_style,
             ),)
         if self._product == "GVRM":
             return (ControllerSelectSpec(
@@ -731,11 +733,10 @@ class SmartBaseController(AtlasLiftController):
         link = self._current_link()
         if not self._alarm_admitted:
             raise invalid("smart_base_settings")
-        now = dt_util.now()
-        minutes = ((alarm.hour - now.hour) * 60 + alarm.minute - now.minute) % 1440 or 1440
+        minutes = alarm.minutes_until(dt_util.now()) if alarm.enabled else 0
         admission = ALARM_WRITE_ADMISSION.get()
         cancel = self._coordinator.cancel_command
-        packets = codec.countdown(minutes if alarm.enabled else 0, self._alarm_operand(alarm))
+        packets = codec.countdown(minutes, self._alarm_operand(alarm))
         for packet in packets:
             await self._write_on(link, packet, cancel, before_write=admission)
             await cancellable(asyncio.sleep(p.ALARM_MS / 1000), cancel)
@@ -959,4 +960,7 @@ class SmartBaseController(AtlasLiftController):
 
 
 async def build_verified_app(ctx: BuildContext) -> SmartBaseController:
-    return SmartBaseController(ctx.coordinator, app=p.VERIFIED_APPS[ctx.bed_type])
+    app = p.VERIFIED_APPS[ctx.bed_type]
+    if ctx.data.get(CONF_PRODUCT_TYPE) != app.product:
+        await async_import_modules(ctx.coordinator.hass, "profiles.smart_base_layouts")
+    return SmartBaseController(ctx.coordinator, app=app)

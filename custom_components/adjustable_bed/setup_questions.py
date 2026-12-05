@@ -5383,6 +5383,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     **{
         app.key: SetupProfile(
+            imports=("profiles.smart_base_layouts",),
             owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
                   CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: A8RM_TICK_MS,
                   CONF_PROTOCOL_VARIANT: "auto"},

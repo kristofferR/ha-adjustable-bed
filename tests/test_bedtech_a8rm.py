@@ -2,8 +2,12 @@
 
 import asyncio
 import json
+import sys
+from datetime import datetime
 from pathlib import Path
+from threading import get_ident
 from unittest.mock import AsyncMock, MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 import voluptuous as vol
@@ -11,8 +15,9 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed import catalog_json, const
 from custom_components.adjustable_bed.address_lock import async_get_connect_lock
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.richmat.smart_base import SmartBaseController
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.codec import richmat as codec
@@ -169,6 +174,76 @@ async def test_bedtech_reset_requires_confirmation_and_aroma_requires_report(has
     assert [packet.hex() for packet in frames(client)] == [
         "6e02010071", "6e010062d1", "6e01006edd", "6e1a000088", "6e1b00018a", "6e1c003cc6", "6e1d000c97",
     ]
+
+
+@pytest.mark.parametrize("product", ["APRM", "AQRM", "C2RM", "C9RM"])
+async def test_bedtech_press_style_sends_both_catalog_operands(hass, product):
+    client = make_client()
+    controller, session = make_controller(hass, client, app.BEDTECH, product)
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(local_name=product)),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        (spec,) = controller.controller_select_specs
+        assert spec.options == ("release", "hold")
+        await spec.select_fn(controller, "hold")
+        await spec.select_fn(controller, "release")
+    assert [packet.hex() for packet in frames(client)] == [
+        "6e02010071", "6e01002291", "6e01006edd", "6e01002190", "6e01006edd",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("reference", "dispatch", "hour"),
+    [
+        (datetime(2026, 12, 5, 6, 59, 59), datetime(2026, 12, 5, 7, 0, 1), 7),
+        (datetime(2026, 3, 29, 1, 59, 59), datetime(2026, 3, 29, 1, 59, 59), 3),
+    ],
+)
+async def test_bedtech_alarm_keeps_the_requested_occurrence(hass, reference, dispatch, hour):
+    oslo = ZoneInfo("Europe/Oslo")
+    alarm = AlarmRequest(
+        enabled=True, hour=hour, wake_action="tv", reference_time=reference.replace(tzinfo=oslo),
+    )
+    client = make_client()
+    controller, session = make_controller(hass, client, app.BEDTECH, "P1RM")
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(local_name="P1RM")),
+        patch("homeassistant.util.dt.now", return_value=dispatch.replace(tzinfo=oslo)),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        report(controller, client, "6e09010078")
+        await controller.configure_alarm(alarm)
+    assert [packet.hex() for packet in frames(client)] == [
+        "6e02010071", "6e05010074", "6e060058cc",
+    ]
+
+
+async def test_bedtech_picker_loads_a_cold_catalog_off_the_event_loop(hass):
+    module_name = "custom_components.adjustable_bed.profiles.smart_base_layouts"
+    previous_module = sys.modules.pop(module_name, None)
+    loader = catalog_json.load
+    loop_thread = get_ident()
+    loader_threads = []
+
+    def record_thread(directory, name):
+        if name == "smart_base_bedtech":
+            loader_threads.append(get_ident())
+        return loader(directory, name)
+
+    try:
+        with patch.object(catalog_json, "load", side_effect=record_thread):
+            form = await setup_flow(hass).async_step_richmat_family({"choice": app.BEDTECH.key})
+        assert form["step_id"] == "profile_questions"
+        assert len(loader_threads) == 1
+        assert loader_threads[0] != loop_thread
+    finally:
+        if previous_module is not None:
+            sys.modules[module_name] = previous_module
+        else:
+            sys.modules.pop(module_name, None)
 
 
 async def test_easy_rest_a0rm_setup_keeps_selected_layout_and_numeric_axes(hass):
