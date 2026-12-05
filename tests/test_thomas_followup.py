@@ -36,7 +36,8 @@ from tests.test_richmat_thomas import (
         ("eArM motor", "auto", "earm", None),
         ("qrrm motor", "auto", None, "choose_model"),
         ("Cool Touch BLE", "auto", None, "choose_model"),
-        ("6crm motor", "auto", None, "unknown_model"),
+        ("6crm motor", "auto", "6crm", None),
+        ("z9z9 motor", "auto", None, "unknown_model"),
         ("qrrm motor", "model_4i_2", "4i_2", None),
     ],
 )
