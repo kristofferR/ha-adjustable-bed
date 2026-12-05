@@ -134,11 +134,10 @@ def test_frozen_codec_vectors_and_model_gates():
     for label, axis in (("Back", "back"), ("Legs", "legs"), ("Waist (third UI axis)", "lumbar")):
         for direction, command in zip(("up", "down"), app.P2_MOVES[axis], strict=True):
             p2_commands[f"{label} {direction}"] = command
-    for index, recall in enumerate(app.P2_RECALL, 1):
-        p2_commands[f"Recall memory {index}"] = recall
-    assert {key: relax_motion.normal(value).hex() for key, value in p2_commands.items()} == {
-        key: P2[key] for key in p2_commands
-    }
+    for label, commands in (("Recall", app.P2_RECALL), ("Save", app.P2_SAVE)):
+        for slot, command in enumerate(commands, 1):
+            p2_commands[f"{label} memory {slot}"] = command
+    assert {key: relax_motion.normal(value).hex() for key, value in p2_commands.items()} == P2
 
     assert ascii_io.initialize().hex() == P3["initializer"]
     assert {
@@ -174,7 +173,11 @@ def test_discovery_is_an_explicit_choice(name, uuids, offered):
 
 
 @pytest.mark.parametrize("route", NEW_BED_ROUTES)
-async def test_setup_requires_product_and_address(hass, route):
+@pytest.mark.parametrize(
+    ("product", "wire_route", "motors"),
+    [("725", "p2", 3), (app.DEFAULT_LOW, "p1", 2), (app.DEFAULT_HIGH, "p2", 2)],
+)
+async def test_setup_requires_product_and_address(hass, route, product, wire_route, motors):
     from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 
     flow = AdjustableBedConfigFlow()
@@ -191,14 +194,20 @@ async def test_setup_requires_product_and_address(hass, route):
         RECEIVER: "cheers_smart_butler_confirm_receiver",
     }
     result = await flow.async_step_profile_questions(
-        {PRODUCT: "725", RECEIVER: TEST_ADDRESS.lower()}
+        {PRODUCT: product, RECEIVER: TEST_ADDRESS.lower()}
     )
     assert result["step_id"] == "finish_settings"
-    assert flow._manual_data[const.CONF_MOTOR_COUNT] == 3
+    assert flow._manual_data[const.CONF_MOTOR_COUNT] == motors
+    profile = app.profile(flow._manual_data[PRODUCT])
+    assert profile is not None and profile.route == wire_route
+    if product in (app.DEFAULT_LOW, app.DEFAULT_HIGH):
+        assert profile.model is not None
+        assert profile.model.base and profile.model.initial_memory == 2
+        assert not (profile.model.presets or profile.model.head_massage or profile.model.light)
 
 
 @pytest.mark.parametrize("product", ["32", "725", app.MATTRESS])
-@pytest.mark.parametrize("failure", ["address", "dual-mode", "missing-role", "competing"])
+@pytest.mark.parametrize("failure", ["address", "missing-role", "competing"])
 def test_receiver_admission_fails_closed(product, failure):
     profile = app.profile(product)
     assert profile is not None
@@ -210,8 +219,6 @@ def test_receiver_admission_fails_closed(product, failure):
     data = entry_data(product)
     if failure == "address":
         receiver_address = OTHER
-    elif failure == "dual-mode":
-        writer.properties = ["write", "write-without-response"]
     elif failure == "missing-role":
         writer.properties = ["read"]
     else:
@@ -259,6 +266,8 @@ async def test_registered_entry_and_actions(
     )
     mock_async_ble_device_from_address.return_value.name = "E104-BT01" if mattress else "Motor"
     writer = client.services.get_characteristic(profile.writer)
+    if product == "725":
+        writer.properties = ["write", "write-without-response"]
     entry = MockConfigEntry(
         domain=const.DOMAIN, data=entry_data(product), version=5, unique_id=TEST_ADDRESS
     )
@@ -296,7 +305,7 @@ async def test_registered_entry_and_actions(
             blocking=True,
         )
         assert all(
-            call.args[0] is writer and call.kwargs == {"response": not mattress}
+            call.args[0] is writer and call.kwargs == {"response": product == "32"}
             for call in client.write_gatt_char.await_args_list
         )
         if mattress:
@@ -343,13 +352,55 @@ async def test_registered_entry_and_actions(
             )
             client.write_gatt_char.reset_mock()
         if product == "725":
-            await hass.services.async_call(
-                const.DOMAIN,
-                "goto_preset",
-                {"device_id": device.id, "preset": 2},
-                blocking=True,
+            with pytest.raises(ServiceValidationError) as error:
+                await hass.services.async_call(
+                    const.DOMAIN, "save_preset", {"device_id": device.id, "preset": 1}, blocking=True
+                )
+            assert error.value.translation_key == "button_confirmation_required"
+            client.write_gatt_char.assert_not_awaited()
+            registered = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            for slot in range(1, 6):
+                target = {"device_id": device.id, "preset": slot}
+                await hass.services.async_call(const.DOMAIN, "goto_preset", target, blocking=True)
+                assert wire(client) == [P2["Global STOP"], P2[f"Recall memory {slot}"]]
+                client.write_gatt_char.reset_mock()
+                await hass.services.async_call(
+                    const.DOMAIN, "save_preset", {**target, "confirmed": True}, blocking=True
+                )
+                assert wire(client) == [P2[f"Save memory {slot}"]]
+                client.write_gatt_char.reset_mock()
+
+                entity_id = next(
+                    entity.entity_id
+                    for entity in registered
+                    if entity.unique_id == coordinator.entity_unique_id(f"program_memory_{slot}")
+                )
+                state = hass.states.get(entity_id)
+                assert state is not None and state.attributes["requires_confirmation"] is True
+                with pytest.raises(ServiceValidationError) as error:
+                    await hass.services.async_call(
+                        "button", "press", {"entity_id": entity_id}, blocking=True
+                    )
+                assert error.value.translation_key == "button_confirmation_required"
+                client.write_gatt_char.assert_not_awaited()
+                await hass.services.async_call(
+                    const.DOMAIN,
+                    "press_confirmed",
+                    {"entity_id": entity_id, "confirmed": True},
+                    blocking=True,
+                )
+                assert wire(client) == [P2[f"Save memory {slot}"]]
+                client.write_gatt_char.reset_mock()
+        if product == "32":
+            registered = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+            rhythm = next(
+                entity for entity in registered
+                if entity.unique_id.endswith("cheers_smart_butler_rhythm_3")
             )
-            assert wire(client) == [P2["Global STOP"], P2["Recall memory 2"]]
+            await hass.services.async_call(
+                "button", "press", {"entity_id": rhythm.entity_id}, blocking=True
+            )
+            assert wire(client) == ["0801010000000000", "0901000000000000"]
         if mattress:
             with pytest.raises(ServiceValidationError):
                 await hass.services.async_call(
@@ -614,9 +665,7 @@ async def test_registered_global_massage_stop_is_independent_of_rhythm(
         assert stop is None
     else:
         assert stop is not None
-        assert "cheers_smart_butler_rhythm_1" not in {
-            spec.key for spec in controller.controller_button_specs
-        }
+        assert not any("rhythm" in spec.key for spec in controller.controller_button_specs)
         with virtual_clock():
             await hass.services.async_call(
                 "button", "press", {"entity_id": stop.entity_id}, blocking=True

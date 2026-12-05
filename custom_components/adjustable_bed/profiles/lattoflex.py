@@ -15,8 +15,11 @@ from ..execution import STREAM_HOLD
 
 EXECUTION: Final = STREAM_HOLD
 REFRESH_MS: Final = 100
+LANDSCAPE_REFRESH_S: Final = 0.12
 QUERY_INTERVAL: Final = 0.1
 QUERY_ATTEMPTS: Final = 5
+RESET: Final = codec.command(0)
+DRAWING_MAX: Final = 250
 
 # Report bit order is also the order of the one-byte engine fields.
 DIRECTIONS: Final = {
@@ -28,6 +31,39 @@ DIRECTIONS: Final = {
 }
 AXIS_BITS: Final = {axis: 1 << index for index, axis in enumerate(DIRECTIONS)}
 AXIS_MASK: Final = sum(AXIS_BITS.values())
+
+type Targets = tuple[int, int, int, int, int]
+
+
+@dataclass(frozen=True, slots=True)
+class FinderPosition:
+    name: str
+    mask: int
+    targets: Targets
+
+
+FINDER_POSITIONS: Final = (
+    FinderPosition("Raised back", 2, (38, 50, 0, 0, 0)),
+    FinderPosition("Leg pain position", 2, (100, 0, 238, 213, 0)),
+    FinderPosition("Fit a sheet", 8, (125, 125, 75, 175, 0)),
+    FinderPosition("Knee support", 2, (0, 0, 63, 50, 0)),
+    FinderPosition("Full body stretch", 2, (250, 175, 140, 30, 0)),
+    FinderPosition("Raised legs for circulation", 2, (100, 0, 238, 213, 0)),
+    FinderPosition("Lower back pain position", 2, (100, 0, 238, 213, 0)),
+    FinderPosition("Lumbar relief position", 2, (0, 0, 63, 63, 0)),
+    FinderPosition("Getting up", 2, (0, 150, 0, 0, 0)),
+    FinderPosition("Heavy legs, short rest", 16, (100, 0, 0, 0, 250)),
+    FinderPosition("Heavy legs, longer rest", 16, (50, 0, 0, 0, 100)),
+    FinderPosition("Vacuum under the foot of the bed", 2, (0, 250, 250, 250, 250)),
+    FinderPosition("Raised legs, longer rest", 16, (50, 0, 0, 0, 100)),
+    FinderPosition("Raised legs, short rest", 16, (100, 0, 0, 0, 250)),
+    FinderPosition("Relaxation position", 2, (50, 68, 140, 0, 0)),
+)
+MEMORY_POSITIONS: Final[tuple[Targets, ...]] = (
+    (250, 175, 140, 30, 0),
+    (100, 0, 238, 213, 0),
+    (50, 68, 140, 0, 0),
+)
 
 
 class Family(IntEnum):
@@ -48,7 +84,7 @@ class BedInfo:
 
 @dataclass(frozen=True, slots=True)
 class EngineInfo:
-    axes: tuple[int, int, int, int, int]
+    axes: Targets
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +95,12 @@ class AccessoryInfo:
 
 
 type Report = BedInfo | EngineInfo | AccessoryInfo
+
+MEMORY_SETTINGS: Final = {Family.LAMP: (3, 60), Family.HEATING: (6, 15)}
+TIMERS: Final = {
+    Family.LAMP: {"Off": 0, **{f"{minutes} min": minutes for minutes in range(2, 61, 2)}},
+    Family.HEATING: {f"{minutes} min": minutes for minutes in sorted((1, 15, *range(2, 61, 2)))},
+}
 
 
 def confirmed_receiver(data: Mapping[str, object], address: str) -> bool:
@@ -77,6 +119,23 @@ def confirmed_receiver(data: Mapping[str, object], address: str) -> bool:
 def query(family: Family) -> bytes:
     """Build the ordinary read-only request for a report family."""
     return codec.command(Family.BED, bytes((family,)))
+
+
+def target_frame(targets: Targets) -> bytes:
+    """Set the app's five engine targets in report order."""
+    return codec.command(0x0E, bytes((1, Family.ENGINE, *targets)))
+
+
+def drawing_targets(head: int, back: int, legs: int, feet: int, height: int) -> Targets:
+    """Convert whole-number drawing percentages, including the inverted foot."""
+    head, back, legs, feet, height = (
+        (percent * DRAWING_MAX + 50) // 100 for percent in (head, back, legs, feet, height)
+    )
+    return head, back, legs, DRAWING_MAX - feet, height
+
+
+def accessory_frame(family: Family, level: int, minutes: int) -> bytes:
+    return codec.command(family, bytes((level, minutes)))
 
 
 def parse_report(data: bytes) -> tuple[Family, Report] | None:

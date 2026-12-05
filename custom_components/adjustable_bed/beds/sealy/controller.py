@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Final, cast
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util.dt import now as local_now
 
 from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER
 from ...command_scheduler import (
@@ -98,6 +99,13 @@ class SealyController(Okin7ByteController):
         return True
 
     @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    async def sync_clock(self) -> None:
+        await self.write_command(app.clock_frame(local_now()))
+
+    @property
     def auto_stops_on_idle(self) -> bool:
         return False
 
@@ -155,7 +163,6 @@ class SealyController(Okin7ByteController):
             "product": app.LAYOUTS[self.profile.layout],
             "anti_pinch_status": self._anti_pinch,
             "massage_wave": self._wave,
-            "clock_conversion": "unverified",
         }
 
     @property
@@ -392,6 +399,8 @@ class SealyController(Okin7ByteController):
         link, cancel, epoch = self._live(), self._startup_cancel, self._startup_epoch
         if cancel is None:
             raise failed("sealy_session_changed")
+        if epoch is not None:
+            await self._frame(link, app.clock_frame(local_now()), cancel, own=False, startup_epoch=epoch)
         await cancellable(asyncio.sleep(app.QUERY_DELAY_MS / 1000), cancel)
         self._live(link)
         for key in ("query_anti_pinch", "query_massage"):

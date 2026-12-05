@@ -328,6 +328,11 @@ class BedController(GattWriter):
         """Absolute expiry when the profile limits the whole merged stream."""
         return None
 
+    @asynccontextmanager
+    async def stream_session(self) -> AsyncGenerator[None]:
+        """Prepare the live link before the first merged motion is timed."""
+        yield
+
     async def write_stream_tick(self, members: tuple[StreamMember, ...]) -> None:
         """Write one composed refresh carrying every live member."""
         raise NotImplementedError("This controller does not compose concurrent motors")
@@ -2198,6 +2203,11 @@ class BedController(GattWriter):
         default declares no motors.
         """
         return {}
+
+    @property
+    def estimated_movement_requires_delivery(self) -> bool:
+        """Whether estimates require a counted direction frame to credit travel."""
+        return False
 
     # Lumbar motor control (optional - only some beds have this)
 

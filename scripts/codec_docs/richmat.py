@@ -67,6 +67,9 @@ from custom_components.adjustable_bed.profiles import richmat as richmat_profile
 from custom_components.adjustable_bed.profiles import richmat_resource_apps as resource_profiles
 from custom_components.adjustable_bed.profiles import richmat_thomas as thomas_profile
 from custom_components.adjustable_bed.profiles import sonicsleep as sonic
+from custom_components.adjustable_bed.profiles.aeroflex_bed_catalog import (
+    layout_for as aeroflex_layout,
+)
 from custom_components.adjustable_bed.profiles.okimiki import WIRE as OKIMIKI
 from custom_components.adjustable_bed.profiles.richmat_legacy import profiles as legacy_profiles
 from scripts.codec_docs import (
@@ -2411,6 +2414,7 @@ def render_mlily_classic() -> str:
         for label, action in (
             ("Flat", faceplate.flat), ("Under-bed light toggle", faceplate.light),
             ("Massage mode", faceplate.massage_mode), ("Massage off", faceplate.massage_off),
+            ("Reset bed settings", faceplate.reset),
         ):
             if action:
                 actions[label] = action
@@ -2439,7 +2443,11 @@ def render_mlily_classic() -> str:
             ("Cancel alarm", " / ".join(_hex(p) for p in codec.countdown(0, 0))),
             ("LED capability probe", _hex(classic_frames.LAMP_QUERY)),
             ("LED timeout at 300 seconds", _hex(codec.light_timer(300 >> 8, 300))),
+            ("LED color #123456", _hex(codec.rgb(0x12, 0x34, 0x56))),
             ("Aroma capability probe", _hex(classic_frames.AROMA_QUERY)),
+            ("Aroma mode 2 at 60 minutes, mode 3 at 1 minute and pause at 12 hours",
+             " / ".join(_hex(classic_frames.aroma(opcode, value))
+                        for opcode, value in ((0x1B, 60), (0x1C, 1), (0x1D, 12)))),
         )),
     )
 
@@ -2459,6 +2467,7 @@ def render_mlily_classic_timing() -> str:
          _hex(classic_frames.release("FRAMED")), _hex(classic_frames.release("RAW"))),
         ("Settings capability probes", f"{classic_frames.QUERY_SPACING_MS} ms apart", "Direct", "Direct"),
         ("Alarm countdown writes", f"{classic_frames.ALARM_SPACING_MS} ms apart", "Direct", "Direct"),
+        ("Aroma timer writes", f"{classic_frames.SETTINGS_SPACING_MS} ms apart", "Direct", "Direct"),
     )))
 
 
@@ -2608,45 +2617,69 @@ def render_aeroflex_bed() -> str:
                 f"`{route.notify_uuid}`",
             )
 
-    def frames(code: aeroflex_bed.Code) -> tuple[str, str]:
-        return (
-            _hex(codec.encode("wilinke", code.framed)),
-            _hex(codec.encode("nordic", code.operand(raw=True))),
-        )
+    def bindings(name: str, *, raw: bool) -> dict[str, tuple[str, str]]:
+        layout = aeroflex_layout(name, raw=raw)
+        commands: dict[str, tuple[str, str]] = {}
 
-    rows = []
-    for name, layout in aeroflex_bed.LAYOUTS.items():
-        rows.extend((name, key, *frames(code)) for key, code in layout.movement.items())
+        def add(key: str, label: str, code: aeroflex_bed.Code | None) -> None:
+            if code is not None:
+                wire = "nordic" if raw else "wilinke"
+                commands[key] = label, _hex(codec.encode(wire, code.operand(raw=raw)))
+
+        for key, code in layout.movement.items():
+            if key not in layout.actions:
+                add(key, key.replace("_", " ").capitalize(), code)
         for key, preset in (
             *layout.presets.items(),
-            *((f"memory {slot}", preset) for slot, preset in enumerate(layout.memory, 1)),
+            *((f"memory_{slot}", preset) for slot, preset in enumerate(layout.memory, 1)),
         ):
-            rows.append((name, f"{key} recall", *frames(preset.recall)))
-            if preset.save is not None:
-                rows.append((name, f"{key} save", *frames(preset.save)))
-        if layout.massage:
-            raw_actions = layout.massage_for(raw=True)
-            for key in dict.fromkeys((*layout.massage, *raw_actions)):
-                framed, raw = layout.massage.get(key), raw_actions.get(key)
-                rows.append((
-                    name, key,
-                    frames(framed)[0] if framed is not None else "Unavailable",
-                    frames(raw)[1] if raw is not None else "Unavailable",
-                ))
-            rows.extend((name, f"massage {minutes} min", *frames(code))
-                        for minutes, code in aeroflex_bed.MASSAGE_MINUTES.items())
-        if layout.light is not None:
-            rows.append((
-                name, "Under-bed light toggle", frames(layout.light)[0],
-                frames(layout.light)[1] if layout.raw_light else "Unavailable",
-            ))
-    rows.extend((
-        ("All", "Startup", _hex(classic_frames.INITIALIZE), "None"),
-        ("All", "Touch release", *frames(aeroflex_bed.Code(codec.STOP))),
-    ))
+            if preset is not None:
+                label = key.replace("_", " ")
+                add(key, label.capitalize(), preset.recall)
+                add(f"save_{key}", f"Save {label}", preset.save)
+        for key, code in layout.massage_for(raw=raw).items():
+            add(key, key.replace("_", " ").capitalize(), code)
+        timers = aeroflex_bed.MASSAGE_MINUTES if name in aeroflex_bed.LAYOUTS and layout.massage else layout.timers
+        for minutes, code in timers.items():
+            add(f"massage_{minutes}", f"Massage for {minutes} minutes", code)
+        if not raw or layout.raw_light:
+            add("light", "Under-bed light toggle", layout.light)
+        add("light_off", "Turn off under-bed light", layout.light_off)
+        add("massage_off", "Turn off massage", layout.massage_off)
+        for key, action in layout.actions.items():
+            label = action.label + (" (Head selected)" if action.head_only else "")
+            add(key, label, action.code)
+            add(f"save_{key}", f"Save {label.lower()}", action.save)
+        return commands
+
+    rows: dict[tuple[str, str, str], set[str]] = {}
+    for name in aeroflex_bed.LAYOUT_LABELS:
+        framed, raw = bindings(name, raw=False), bindings(name, raw=True)
+        for key in framed.keys() | raw.keys():
+            label = (framed.get(key) or raw[key])[0]
+            framed_value = framed[key][1] if key in framed else "Unavailable"
+            raw_value = raw[key][1] if key in raw else "Unavailable"
+            rows.setdefault((label, framed_value, raw_value), set()).add(name)
+
     return _block(
         _table(("Receiver priority", "Service", "Write", "Receive"), role_rows()),
-        _table(("Layout", "Control", "WiLinke", "Nordic UART"), rows),
+        _table(("Control", "WiLinke", "Nordic UART", "Layouts"), (
+            ("Startup", _hex(classic_frames.INITIALIZE), "None", "All"),
+            ("Touch release", _hex(codec.command(codec.STOP)), _hex(bytes((codec.STOP,))), "All"),
+            *((*row, ", ".join(sorted(layouts))) for row, layouts in sorted(rows.items())),
+        )),
+        _table(("Settings command", "WiLinke and Nordic UART"), (
+            ("Alarm capability probe", _hex(classic_frames.ALARM_QUERY)),
+            ("Alarm in one minute, TV position", " / ".join(_hex(p) for p in codec.countdown(1, 0x58))),
+            ("Cancel alarm", " / ".join(_hex(p) for p in codec.countdown(0, 0))),
+            ("LED capability probe", _hex(classic_frames.LAMP_QUERY)),
+            ("LED timeout at 300 seconds", _hex(codec.light_timer(300 >> 8, 300))),
+            ("LED color #01DDFF", _hex(codec.rgb(1, 221, 255))),
+            ("Aroma capability probe", _hex(classic_frames.AROMA_QUERY)),
+            ("Aroma modes 2 and 3 at 1 and 60 minutes, mode 3 pause at 12 hours",
+             " / ".join(_hex(classic_frames.aroma(opcode, value))
+                        for opcode, value in ((0x1B, 1), (0x1C, 60), (0x1D, 12)))),
+        )),
     )
 
 

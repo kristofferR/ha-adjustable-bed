@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -22,6 +23,16 @@ from tests.entity_surface import _Runtime
 from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.sealy_vectors import COMMANDS
+
+LOCAL_CLOCK = "07041a0b13040c2238"
+
+
+@pytest.fixture(autouse=True)
+def fixed_sealy_clock(monkeypatch):
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.sealy.controller.local_now",
+        lambda: datetime(2026, 11, 19, 12, 34, 56),
+    )
 
 
 @pytest.mark.parametrize("key,literal", COMMANDS.items())
@@ -119,14 +130,15 @@ def frames(client):
 async def test_layout_and_startup(layout):
     c, _, client, _ = await bed(layout)
     assert frames(client) == [
-        COMMANDS[k] for k in ("initialize", "query_anti_pinch", "query_massage")
+        COMMANDS["initialize"], LOCAL_CLOCK, COMMANDS["query_anti_pinch"], COMMANDS["query_massage"],
     ]
     assert [call.kwargs["response"] for call in client.write_gatt_char.await_args_list] == [
         True,
         False,
         False,
+        False,
     ]
-    assert c.supports_clock_sync is False
+    assert c.supports_clock_sync
     assert c.alarm_capability is None
     assert c.memory_slot_count == 2
     assert c.supports_single_address_pairing is False
@@ -135,6 +147,30 @@ async def test_layout_and_startup(layout):
     assert {s.key for s in c.motor_control_specs} == {"head", "feet", "both"}
     assert c.supports_massage and c.supports_lights
     assert all(s.hold is None for s in c.controller_button_specs if s.requires_confirmation)
+
+
+@pytest.mark.parametrize(
+    ("local", "expected"),
+    [
+        (datetime(2001, 1, 1), "070401010101000000"),
+        (datetime(2026, 11, 19, 12, 34, 56), LOCAL_CLOCK),
+        (datetime(2026, 11, 22, 23, 58, 59), "07041a0b1607173a3b"),
+    ],
+)
+def test_clock_uses_dart_vm_local_calendar_fields(local, expected):
+    assert app.clock_frame(local).hex() == expected
+
+
+async def test_shared_clock_sync_rebuilds_the_frame_at_invocation(monkeypatch):
+    c, _, client, _ = await bed()
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.sealy.controller.local_now",
+        lambda: datetime(2001, 1, 1),
+    )
+    client.write_gatt_char.reset_mock()
+    await c.sync_clock()
+    assert frames(client) == ["070401010101000000"]
+    assert not client.write_gatt_char.await_args.kwargs["response"]
 
 
 async def test_massage_is_one_switch_without_a_toggle_button():

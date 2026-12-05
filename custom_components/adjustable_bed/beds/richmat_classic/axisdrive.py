@@ -21,14 +21,17 @@ from ...command_scheduler import (
     note_frame_skipped,
 )
 from ...const import CONF_MOTOR_PULSE_COUNT, CONF_RICHMAT_CLASSIC_THIRD_SERVICE
+from ...controller_state import StateKey
 from ...errors import invalid
 from ...profiles.axisdrive import LONG_PRESS_TICKS
-from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
+from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..cancellation import cancellable, settled
+from ..catalog_buttons import massage_button
 from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec
 from . import protocol as p
-from .caller import Selection, effective_status
+from . import rise
+from .caller import Selection, effective_status, transition
 from .controller import BEFORE_SETTINGS_WRITE, control_node
 from .profiles import Control
 from .receive import MalformedFrame, ReceiveState
@@ -39,6 +42,10 @@ from .transport import Transport, select
 
 _HOLD_MODE_BY_BUTTON: Final = {"btnRelease": "release", "btnHold": "hold"}
 _LIGHT_RESOURCE: Final = "@string/com_ubl_on_off"
+_AXIS: Final = StateKey[str | None]("axisdrive_selected_motor")
+_TIMER_NODES: Final = {"A3RM": {10: 23, 20: 24, 30: 25}, "YGRM": {15: 29, 30: 30}}
+_SLIDER: Final = {0: 0x5E, 120: 0x5F, 180: 0x63, 300: 0x61}
+_GVRM_NORDIC_SAVES: Final = {9: "Save memory 1", 13: "Save memory 2"}
 
 
 def select_axisdrive(client: BleakClient, *, address: str, third_service: bool) -> Transport:
@@ -124,7 +131,14 @@ class AxisDriveController(SessionController):
         self._release_owner = None
         self._notifications_started = False
         self._rejection = None
-        self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None), UNDER_BED_LIGHTS_RGB(None))
+        self.forward_controller_state_updates(
+            UNDER_BED_LIGHTS_ON(None), UNDER_BED_LIGHTS_RGB(None), MASSAGE_TIMER_MINUTES(None)
+        )
+
+    def _publish(self) -> None:
+        super()._publish()
+        if self.layout == "U3RM":
+            self.forward_controller_state_update(_AXIS, self._selection.press_flag[-1])
 
     def on_disconnect(self) -> None:
         self._reset_session_state()
@@ -181,6 +195,13 @@ class AxisDriveController(SessionController):
             or (button.excluded_long if long else button.excluded_short)
         ):
             raise invalid("axisdrive_control")
+        if self.layout == "GVRM" and status == 1:
+            session = self._captured_session()
+            if session is None:
+                raise invalid("axisdrive_gatt")
+            if transition(button, self.layout, session.wire, selection, "DOWN", app=self.app).payload is None:
+                note_frame_skipped()
+                return
         context = current_command_context()
         leased = context is not None and context.lease is not None
         if leased and not self._keeps(button, selection):
@@ -273,9 +294,21 @@ class AxisDriveController(SessionController):
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 
+    def _nordic_label(self, button: Control) -> str | None:
+        if self.layout == "GVRM" and self._resolved_wire == "RAW" and button.node in _GVRM_NORDIC_SAVES:
+            return _GVRM_NORDIC_SAVES[button.node]
+        return super()._nordic_label(button)
+
     def _control_label(self, button: Control) -> str:
         if button.short == "23" and self.layout in ("YFRM", "YGRM"):
             return "Sync bed movement"
+        if self.layout == "U3RM" and button.tag in ("51", "52"):
+            return "Selected motor up" if button.tag == "51" else "Selected motor down"
+        if self.layout == "GVRM":
+            if label := {5: "Selected motor up", 7: "Flat", 8: "Off", 11: "Lounge", 12: "Selected motor down"}.get(button.node):
+                return label
+        if self.layout == "YGRM" and button.node in (29, 30):
+            return f"Massage timer {15 if button.node == 29 else 30} minutes"
         label = super()._control_label(button)
         for source, part in (
             ("Motor 1+2 ", "Head and foot "),
@@ -380,12 +413,22 @@ class AxisDriveController(SessionController):
             or button.resource_keys.get("press_short") == _LIGHT_RESOURCE
             and not self._nordic_label(button)
         }
+        confirmed = {c.node for c in self._controls if c.resource_keys.get("press_short") == "@string/com_reset"}
+        if self.layout == "GVRM":
+            if self._resolved_wire == "RAW":
+                confirmed.update(_GVRM_NORDIC_SAVES)
+            else:
+                excluded.update(map(str, _GVRM_NORDIC_SAVES))
+        controls = [
+            replace(spec, requires_confirmation=True, enforce_confirmation=True, hold=None)
+            if spec.key != "richmat_classic_release" and control_node(spec.key) in confirmed else spec
+            for spec in super().controller_button_specs
+            if spec.key.removeprefix("richmat_classic_") not in excluded
+        ]
+        if self.layout == "Y6RM":
+            controls.append(massage_button("axisdrive_massage_toggle", "Toggle massage", self._toggle_popup_massage))
         return (
-            *(
-                spec
-                for spec in super().controller_button_specs
-                if spec.key.removeprefix("richmat_classic_") not in excluded
-            ),
+            *controls,
             ControllerButtonSpec(
                 "axisdrive_query",
                 "Read bed settings",
@@ -398,12 +441,17 @@ class AxisDriveController(SessionController):
         )
 
     def controller_button_available(self, key: str) -> bool:
-        if key in ("axisdrive_query", "richmat_classic_release"):
+        if key in ("axisdrive_query", "axisdrive_massage_toggle", "richmat_classic_release"):
             return True
         try:
             button = self._button(control_node(key))
         except ValueError:
             return False
+        if self.layout == "GVRM" and button.node in _GVRM_NORDIC_SAVES:
+            return self._resolved_wire == "RAW" and key == f"richmat_classic_{button.node}_raw"
+        if self.layout == "GVRM" and self._resolved_wire:
+            if transition(button, self.layout, self._resolved_wire, self._selection, "DOWN", app=self.app).payload is None:
+                return False
         if button.view_id.endswith("Long") and self._selection.hold is None:
             # Before either selector is pressed, Android uses XML visibility.
             return not self._hidden(button)
@@ -411,12 +459,65 @@ class AxisDriveController(SessionController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        return tuple(
+        shared = tuple(
             replace(spec, select_fn=_select_hold, local_select_fn=None)
             if spec.key == "richmat_classic_hold"
             else spec
             for spec in super().controller_select_specs
         )
+        if self.layout != "U3RM":
+            return shared
+        return (*shared, ControllerSelectSpec(
+            "axisdrive_selected_motor", "dreamlab_axis", _AXIS,
+            ("3", "4", "5"), self._set_motor,
+        ))
+
+    @staticmethod
+    async def _set_motor(controller: BedController, choice: str) -> None:
+        target = require_controller(controller, AxisDriveController)
+        target._selection = replace(target._selection, press_flag={"3": "53", "4": "54", "5": "55"}[choice])
+        target._publish()
+
+    @staticmethod
+    async def _toggle_popup_massage(controller: BedController) -> None:
+        await require_controller(controller, AxisDriveController).write_command(p.massage_popup("toggle"))
+
+    @property
+    def supports_massage_timer(self) -> bool:
+        return bool(self.massage_timer_options)
+
+    @property
+    def auto_enable_massage(self) -> bool:
+        return self.supports_massage_timer
+
+    @property
+    def massage_timer_is_assumed(self) -> bool:
+        return True
+
+    @property
+    def massage_timer_options(self) -> list[int]:
+        if self.layout == "D1RM":
+            return [120, 180, 300]
+        if self.layout == "Y6RM":
+            return [15, 30, 45]
+        return list(_TIMER_NODES.get(self.layout, {}))
+
+    @property
+    def massage_timer_can_turn_off(self) -> bool:
+        return self.layout == "D1RM"
+
+    async def set_massage_timer(self, minutes: int) -> None:
+        if minutes not in self.massage_timer_options and (minutes != 0 or not self.massage_timer_can_turn_off):
+            raise NotImplementedError
+        with self._transaction() as session, self.sent_state(
+            MASSAGE_TIMER_MINUTES(minutes), is_current=lambda: self.settings_transport is session,
+        ):
+            if self.layout == "D1RM":
+                await self.write_command(p.control(bytes((_SLIDER[minutes],)), "FRAMED"))
+            elif self.layout == "Y6RM":
+                await self.write_command(p.massage_popup(str(minutes)))
+            else:
+                await self.execute_action(_TIMER_NODES[self.layout][minutes])
 
     async def select_hold(self, value: str) -> None:
         button = next(
@@ -471,6 +572,11 @@ class AxisDriveController(SessionController):
         capability = p.alarm_capability(self._alarm_actions())
         return replace(capability, live_check=True) if capability else None
 
+    def _validate_saved_alarm_selection(self, selected: object) -> None:
+        if not isinstance(selected, str):
+            raise ValueError("Invalid saved alarm selection")
+        rise.alarm_action(self._alarm_actions(), tuple(selected.split("+")))
+
     def _alarm_operation(self, alarm: AlarmRequest) -> tuple[str | None, tuple[bytes, bytes]]:
         available = self._alarm_actions()
         if not available:
@@ -478,7 +584,8 @@ class AxisDriveController(SessionController):
         if not alarm.enabled:
             return None, p.alarm(0, 0)
         try:
-            (action,) = p.alarm_choices(available, alarm)
+            choices = p.alarm_choices(available, alarm)
+            operand = rise.alarm_action(available, choices)
         except ValueError as err:
             capability = p.alarm_capability(available)
             raise invalid(
@@ -487,7 +594,7 @@ class AxisDriveController(SessionController):
                 wake_action=alarm.wake_action,
                 wake_actions=", ".join(capability.wake_actions) if capability else "",
             ) from err
-        return action, p.alarm(alarm.minutes_until(), available[action])
+        return "+".join(choices), p.alarm(alarm.minutes_until(), operand)
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         self._alarm_operation(alarm)

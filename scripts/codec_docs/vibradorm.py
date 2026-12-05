@@ -343,6 +343,19 @@ def render_lattoflex_commands() -> str:
             ("Information request", "CBI frame"),
             ((family.name.capitalize(), _hex(lattoflex.query(family))) for family in lattoflex.Family),
         ),
+        _table(
+            ("Position or accessory", "CBI frame"),
+            (
+                ("Reset bed position", _hex(lattoflex.RESET)),
+                ("Flat", _hex(lattoflex.target_frame((0, 0, 0, 0, 0)))),
+                *((f"Memory {slot}", _hex(lattoflex.target_frame(targets)))
+                  for slot, targets in enumerate(lattoflex.MEMORY_POSITIONS, start=1)),
+                *((position.name, _hex(lattoflex.target_frame(position.targets)))
+                  for position in lattoflex.FINDER_POSITIONS),
+                *((f"{family.name.capitalize()} memory", _hex(lattoflex.accessory_frame(family, *setting)))
+                  for family, setting in lattoflex.MEMORY_SETTINGS.items()),
+            ),
+        ),
         f"Direction refresh is every {lattoflex.REFRESH_MS} ms during a hold. "
         f"Each information request tries up to {lattoflex.QUERY_ATTEMPTS} times, "
         f"with a {lattoflex.QUERY_INTERVAL * 1000:g} ms delay between attempts.",

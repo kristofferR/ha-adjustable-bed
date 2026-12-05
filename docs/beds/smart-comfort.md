@@ -25,7 +25,7 @@ lumbar controls, as both apps do, even where a seat lacks that motor.
 | Position feedback | ✅ Head, reclining and lumbar as 0-100 % of travel (read-only, no sliders) | Same |
 | Memory | Two slots, recall and save | Same |
 | Accessories | Per-seat cup power, base RGB/brightness/power, reading light power/brightness | Same |
-| Bluetooth rename | 1–16 ASCII characters (no accented letters) | Same |
+| Bluetooth rename | 1–16 UTF-8 bytes | Same |
 | Massage / alarm / coupled control | ❌ | ❌ |
 
 ## Choosing a profile
@@ -81,9 +81,8 @@ Motor: `E5 FE 16 low high mask 01 checksum`.
 Accessory: `E5 FE 16 value argument mask group checksum`.
 RGB: `E5 FE 16 blue green red (mask | 10) checksum`.
 
-Rename is raw, without checksum, padding, terminator or framing. The Java app
-uses its default charset; only ASCII is portable enough to expose here. Use the
-standard `adjustable_bed.rename` action.
+The standard `adjustable_bed.rename` action sends the whole name as raw UTF-8.
+The name must occupy 1–16 bytes, including any multibyte characters.
 
 ### Write Mode
 

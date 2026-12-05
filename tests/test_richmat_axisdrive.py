@@ -146,6 +146,103 @@ def _notify(client, frame):
     callback(sender, bytearray.fromhex(frame))
 
 
+async def test_u3rm_selects_each_tagged_motor_on_the_current_link():
+    client = _client(_route(0))
+    controller, _ = _controller(client, layout="U3RM")
+    with virtual_clock():
+        await controller.start_notify()
+        selector = next(spec for spec in controller.controller_select_specs if spec.key == "axisdrive_selected_motor")
+        assert selector.options == ("3", "4", "5")
+        for choice in selector.options:
+            await selector.select_fn(controller, choice)
+            await controller.execute_action(8)
+            await controller.execute_action(11)
+    assert _writes(client) == [
+        "6e02010071", "6e01003fae", "6e01006edd", "6e010040af", "6e01006edd",
+        "6e010041b0", "6e01006edd", "6e010042b1", "6e01006edd",
+        "6e010071e0", "6e01006edd", "6e010072e1", "6e01006edd",
+    ]
+
+
+@pytest.mark.parametrize(("route", "frames"), [(0, ["6e02010071", "6e010037a6", "6e01006edd"]), (2, ["37", "6e"])])
+async def test_gvrm_head_sends_legacy_operand_and_foot_leaves_it_unassigned(route, frames):
+    client = _client(_route(route))
+    controller, _ = _controller(client, layout="GVRM")
+    with virtual_clock():
+        await controller.start_notify()
+        selector = next(spec for spec in controller.controller_select_specs if spec.key == "richmat_classic_head_foot")
+        await controller.execute_action(5)
+        await selector.select_fn(controller, "foot")
+        assert not controller.controller_button_available("richmat_classic_5")
+        await controller.execute_action(5)
+    assert _writes(client) == frames
+
+
+@pytest.mark.parametrize("route", [0, 2])
+async def test_gvrm_memory_saves_are_confirmed_and_nordic_only(route):
+    client = _client(_route(route))
+    controller, _ = _controller(client, layout="GVRM")
+    with virtual_clock():
+        await controller.start_notify()
+        specs = {spec.key: spec for spec in controller.controller_button_specs}
+        for node, slot in [(9, 1), (13, 2)]:
+            key = f"richmat_classic_{node}"
+            assert key not in specs
+            assert not controller.controller_button_available(key)
+            save = f"{key}_raw"
+            assert controller.controller_button_available(save) == (route == 2)
+            if route == 2:
+                spec = specs[save]
+                assert spec.name == f"Save memory {slot}"
+                assert spec.requires_confirmation and spec.enforce_confirmation and spec.hold is None
+                await spec.press_fn(controller)
+            else:
+                assert save not in specs
+    assert _writes(client) == (["6e02010071"] if route == 0 else ["43", "6e", "45", "6e"])
+
+
+@pytest.mark.parametrize(("layout", "minutes", "frame"), [("D1RM", 300, "6e010061d0"), ("Y6RM", 15, "6e01005fce")])
+async def test_axisdrive_direct_timer_paths_keep_framing_on_nordic(layout, minutes, frame):
+    client = _client(_route(2))
+    controller, _ = _controller(client, layout=layout)
+    with virtual_clock():
+        await controller.start_notify()
+        await controller.set_massage_timer(minutes)
+    assert _writes(client) == [frame]
+
+
+async def test_axisdrive_alarm_combines_and_restores_a_layout_preset_with_its_massage_zones():
+    client = _client(_route(0))
+    controller, _ = _controller(client, layout="A9RM")
+    capability = controller.alarm_capability
+    assert capability is not None
+    assert "both" in capability.massage_zones
+    alarm = AlarmRequest(
+        enabled=True, hour=7, wake_action="zero_g", massage=True, massage_zone="both",
+        reference_time=datetime(2026, 12, 5, 6, 59, tzinfo=UTC),
+    )
+
+    def reply(_, data, **kwargs):
+        frame = {
+            "6e08010178": "6e09010078",
+            "6e060079ed": "6e07010177",
+        }.get(data.hex())
+        if frame:
+            _notify(client, frame)
+
+    with virtual_clock(), patch.object(AlarmRequest, "minutes_until", return_value=1):
+        await controller.start_notify()
+        client.write_gatt_char.side_effect = reply
+        await controller.configure_alarm(alarm)
+    assert _writes(client)[-2:] == ["6e05010074", "6e060079ed"]
+
+    saved = controller.persisted_app_state
+    assert saved["alarm_selection"] == "node_13+node_17"
+    restored, _ = _controller(_client(_route(0)), layout="A9RM")
+    restored.restore_persisted_app_state(saved)
+    assert restored.persisted_app_state == saved
+
+
 @pytest.mark.parametrize(
     ("index", "first", "end"),
     (
@@ -323,7 +420,7 @@ async def test_real_ha_flow_entry_and_hold_action(
     flow._selected_protocol_variant = "axisdrive"
     form = await flow.async_step_manual_entry({CONF_ADDRESS: ADDRESS})
     assert form["step_id"] == "profile_questions"
-    invalid = await flow.async_step_profile_questions({CONF_PRODUCT_TYPE: "GVRM"})
+    invalid = await flow.async_step_profile_questions({CONF_PRODUCT_TYPE: "TEST"})
     assert invalid["errors"] == {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
     client = _client(_route(2), _route(0))
     client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)

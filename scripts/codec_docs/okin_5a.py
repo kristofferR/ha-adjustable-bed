@@ -332,7 +332,7 @@ def render_sealy_timing() -> str:
                 ("Element reset", f"Ordinary STOP twice, then one reset at {sealy.PROGRAM_MS} ms"),
                 (
                     "Startup",
-                    f"Initializer with response, subscribe, query anti-pinch and massage after {sealy.QUERY_DELAY_MS} ms",
+                    f"Initializer with response, subscribe, send local clock, query anti-pinch and massage after {sealy.QUERY_DELAY_MS} ms",
                 ),
                 ("Normal write mode", "Without response"),
             ),
