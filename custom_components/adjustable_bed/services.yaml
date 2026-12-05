@@ -5608,6 +5608,35 @@ ar_connect_routine:
           options: [both, left, right]
           translation_key: side
 
+lattoflex_apply_position:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    head:
+      required: true
+      selector: &lattoflex_drawing_percent
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+    back:
+      required: true
+      selector: *lattoflex_drawing_percent
+    legs:
+      required: true
+      selector: *lattoflex_drawing_percent
+    feet:
+      required: true
+      selector: *lattoflex_drawing_percent
+    bed_height:
+      required: true
+      selector: *lattoflex_drawing_percent
+
 vibradorm_set_mood_color:
   name: Set mood light color
   description: Set the mood light color on a Froli Control remote with mood lighting.

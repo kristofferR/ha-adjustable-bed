@@ -2544,6 +2544,18 @@
   },
   "entity": {
     "button": {
+      "lattoflex_reset_position": {
+        "name": "Reset bed position"
+      },
+      "lattoflex_undo_position": {
+        "name": "Undo bed movement"
+      },
+      "lattoflex_lamp_memory": {
+        "name": "Light memory"
+      },
+      "lattoflex_heating_memory": {
+        "name": "Heating memory"
+      },
       "tsi_rfp_interrupt_routine": {
         "name": "Interrupt bed routine"
       },
@@ -8241,6 +8253,9 @@
       }
     },
     "switch": {
+      "lattoflex_heating": {
+        "name": "Heating"
+      },
       "harlequin_massage": {
         "name": "Massage"
       },
@@ -9052,6 +9067,9 @@
       }
     },
     "number": {
+      "lattoflex_heating_level": {
+        "name": "Heating level"
+      },
       "tsi_rfp_massage_frequency": {
         "name": "Massage frequency"
       },
@@ -9702,6 +9720,9 @@
       }
     },
     "select": {
+      "lattoflex_heating_timer": {
+        "name": "Heating timer"
+      },
       "cheers_smart_butler_head_massage": {
         "name": "Head massage mode",
         "state": {
@@ -11322,6 +11343,18 @@
           "name": "Confirmed",
           "description": "Confirm that you want to send this action."
         }
+      }
+    },
+    "lattoflex_apply_position": {
+      "name": "Apply Lattoflex drawing position",
+      "description": "Move a Lattoflex bed to a position on the app’s drawing scale.",
+      "fields": {
+        "device_id": { "name": "Bed" },
+        "head": { "name": "Head position" },
+        "back": { "name": "Back position" },
+        "legs": { "name": "Leg position" },
+        "feet": { "name": "Foot position" },
+        "bed_height": { "name": "Bed height" }
       }
     },
     "vibradorm_set_mood_color": {
@@ -17223,6 +17256,18 @@
     },
     "lattoflex_axis": {
       "message": "The Lattoflex receiver did not report this actuator."
+    },
+    "lattoflex_undo": {
+      "message": "Move the bed after it reports its current position to capture a position to undo to."
+    },
+    "lattoflex_accessory": {
+      "message": "The Lattoflex receiver did not report this accessory."
+    },
+    "lattoflex_accessory_report": {
+      "message": "The Lattoflex receiver has not returned this accessory’s settings."
+    },
+    "lattoflex_accessory_setting": {
+      "message": "Choose one of the accessory’s available levels or timers."
     },
     "comfortbase_ore_selection": {
       "message": "Reconfigure the bed and confirm its Bluetooth address and model in ComfortBase."
