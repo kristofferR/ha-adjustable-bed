@@ -278,6 +278,9 @@
  "binary_sensor:sinca_anti_snore": {
   "card_section": "hidden"
  },
+ "binary_sensor:sleep_assist_pro_sleep_routine": {
+  "card_section": "hidden"
+ },
  "binary_sensor:sleeptracker_light_on": {
   "card_section": "lighting"
  },
@@ -1625,6 +1628,9 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "ergobq_motor_4"
+ },
+ "button:ergoguest_anti_snore_query": {
+  "card_section": "hidden"
  },
  "button:eshine_massage_foot_strength": {
   "card_section": "massage"
