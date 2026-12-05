@@ -17,7 +17,10 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import _async_setup_paired_entry, config_flow, const
 from custom_components.adjustable_bed.app_profiles import per_side_profile, profile_settings
 from custom_components.adjustable_bed.beds.keeson.jd_jingzao import JingzaoController, select_link
-from custom_components.adjustable_bed.bluetooth_freshness import FreshnessStatus
+from custom_components.adjustable_bed.bluetooth_freshness import (
+    FreshnessStatus,
+    advertisement_time_marker,
+)
 from custom_components.adjustable_bed.command_scheduler import (
     _CURRENT_COMMAND_CONTEXT,
     CommandContext,
@@ -601,7 +604,15 @@ async def test_setup_and_reconfigure_require_the_selected_fresh_receiver(
     )
     evidence, device = _fresh_gate("hci0", -55)
     device.address = ADDRESS
-    device.name = "KSBT01C000015046"
+    expected_layout = ("104" if route == "discovery" else "103") if status == "qualified" else None
+    device.name = {"103": "KSBT01C000015046", "104": "ksbt03ca0000001"}.get(expected_layout, "KSBT receiver")
+    if expected_layout is not None:
+        info = mock_bluetooth_service_info
+        info.address = info.device.address = ADDRESS
+        info.name = info.device.name = device.name
+        info.connectable = True
+        info.time = advertisement_time_marker()
+        monkeypatch.setattr(config_flow.bluetooth, "async_last_service_info", lambda *a, **kw: info)
     if status == "stale":
         evidence = replace(evidence, status=FreshnessStatus.MISSING)
     monkeypatch.setattr(config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)))
@@ -642,10 +653,14 @@ async def test_setup_and_reconfigure_require_the_selected_fresh_receiver(
         result = await _typed(hass, BED)
     assert result["step_id"] == "profile_questions"
     assert suggested(result, CONFIRM) is None
-    assert suggested(result, "product_type") is None
+    fields = {field.schema for field in result["data_schema"].schema}
+    assert ("product_type" in fields) is (expected_layout is None)
     flow_id = result["flow_id"]
 
-    result = await manager.async_configure(flow_id, {CONFIRM: ADDRESS, "product_type": "104"})
+    answers = {CONFIRM: ADDRESS}
+    if expected_layout is None:
+        answers["product_type"] = "104"
+    result = await manager.async_configure(flow_id, answers)
     if entry is None:
         result = await _settings(hass, result, {"name": "Bed"})
     result = await _advance_progress(hass, result)
@@ -672,7 +687,8 @@ async def test_setup_and_reconfigure_require_the_selected_fresh_receiver(
             result = await manager.async_configure(flow_id, {})
             assert result["type"] is FlowResultType.CREATE_ENTRY
             assert result["data"][CONFIRM] == ADDRESS
-            assert result["data"]["product_type"] == "104"
+            assert result["data"]["product_type"] == expected_layout
+            assert result["data"][const.CONF_BLE_DEVICE_NAME] == device.name
         else:
             with pytest.raises(InvalidData):
                 await manager.async_configure(flow_id, {"action": "finish"})
