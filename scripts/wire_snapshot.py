@@ -4197,7 +4197,11 @@ def build_scenarios() -> list[Scenario]:
         entry_data={**jingzao.entry_data, "product_type": "104"},
     ))
     scenarios.append(Scenario(id="mpe_v2:202", bed_type="mpe_v2", protocol_variant="202",
-                              layout_id="mpe_v2", entry_data={"ble_device_name": "MpeV2B-2"}))
+                              layout_id="mpe_v2", entry_data={
+                                  "ble_device_name": "MpeV2B-2",
+                                  const.CONF_HAS_MASSAGE: True,
+                                  const.CONF_HAS_LIGHT: True,
+                              }))
     for model, name, layout in (
         ("305", "MpeV3B-5", "mpe_v2"),
         ("limos", "limos", "mpe_v2"),
