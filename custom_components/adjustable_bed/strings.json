@@ -14910,7 +14910,7 @@
       }
     },
     "richmat_legacy": {
-      "name": "SleepEvolution and W.Silver Products: run control",
+      "name": "Richmat legacy: run control",
       "description": "Run a control from the selected app and name prefix, as a press or a save.",
       "fields": {
         "device_id": {
@@ -14928,6 +14928,10 @@
         "duration_ms": {
           "name": "Press length",
           "description": "Milliseconds, 1 to 60000. Applies to a press only."
+        },
+        "confirmed": {
+          "name": "Confirm save",
+          "description": "Required for ZERO G controls that can overwrite a position, including presses long enough to save."
         },
         "side": {
           "name": "Side",
@@ -19380,6 +19384,7 @@
         "mlily_classic": "MLILY 1.0.3 app",
         "sleep_evolution": "SleepEvolution app",
         "wsilver_legacy": "W.Silver Products app (older version)",
+        "zero_g": "ZERO G app (Remfit)",
         "nisco": "Nisco app",
         "mlily_supreme": "MLILY Supreme app",
         "okimiki": "Okimiki app",
