@@ -193,21 +193,43 @@ async def test_calendar_first_gap_and_post_write_refresh(monkeypatch):
             notify(client, "6e200d0501020100")
             notify(client, "071e45818f")
 
-    client.write_gatt_char.side_effect = write
+    alarm = AlarmRequest(
+        enabled=True, hour=7, minute=30, weekdays=(0,), wake_action="zero_g",
+        reference_time=now, slot_provided=False,
+    )
     client.write_gatt_char.reset_mock()
     with virtual_clock():
         await controller.refresh_calendar()
-        await controller.configure_alarm(AlarmRequest(
-            enabled=True, hour=7, minute=30, weekdays=(0,), wake_action="zero_g",
-            reference_time=now, slot_provided=False,
-        ))
+        with pytest.raises(ServiceValidationError) as error:
+            await controller.check_alarm(alarm)
+        assert error.value.translation_key == "alarm_refresh_needed"
+        with pytest.raises(ServiceValidationError):
+            await controller.configure_alarm(alarm)
+        assert frames(client) == [
+            "6e2008050100009c", "6e200c0802016553f100ff4d", "6e200d080301350b0e150d142b",
+        ]
+
+        # The list reply arrived after the refresh returned. Keep the known slot.
+        notify(client, "6e200d0501020100")
+        notify(client, "071e45818f")
+        client.write_gatt_char.side_effect = write
+        await controller.check_alarm(alarm)
+        await controller.configure_alarm(alarm)
         await controller.configure_alarm(AlarmRequest(enabled=False, slot=2, reference_time=now))
     assert frames(client) == [
         "6e2008050100009c", "6e200c0802016553f100ff4d", "6e200d080301350b0e150d142b",
-        "6e2008050100009c", "6e200d0501010200071e45818f", "6e2008050100009c",
+        "6e200d0501010200071e45818f", "6e2008050100009c",
         "6e200805020102a0", "6e2008050100009c",
     ]
     assert controller.protocol_diagnostics["calendar_alarms"]["1"]["time"] == "07:30"
+
+    await controller.stop_notify()
+    client.write_gatt_char.side_effect = None
+    await connect(controller)
+    client.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError):
+        await controller.configure_alarm(alarm)
+    assert frames(client) == []
 
 
 async def test_rgb_and_aroma_use_separate_live_pages():

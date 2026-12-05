@@ -2177,6 +2177,16 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
     # Thomas Cole Sleep 1.0.1. Legacy mode-0 formula expansions from its stock
     # buttons plus literals from the stock version and accessory senders.
     "richmat_mh_thomas": frozenset({
+        # Follow-up addendum Q1 legacy memory, Q3 extra axes, and Q6 massage.
+        "6e01002190", "6e01002291", "6e01002392", "6e010032a1", "6e010033a2",
+        "6e010036a5", "6e010037a6", "6e010038a7", "6e010039a8", "6e01003aa9",
+        "6e01003dac", "6e01003ead", "6e010043b2", "6e010044b3", "6e010047b6",
+        "6e01004dbc", "6e01004fbe", "6e010056c5", "6e010057c6", "6e01005bca",
+        "6e01005ccb", "6e01005dcc", "6e010067d6", "6e010068d7", "6e01006cdb",
+        "6e010070df", "6e010073e2", "6e010074e3", "6e01009100", "6e01009201",
+        "6e01009c0b", "6e01009d0c", "6e01009e0d", "6e01009f0e", "6e0100a110",
+        "6e0100a211", "6e0100af1e", "6e0100b221", "6e0100b322", "6e0100f05f",
+        "6e0100f160", "6e0100f463", "6e0100f564",
         "6e9a000008", "6e02010071", "6e08010178", "6e0a000179", "6e1a000088",
         "5e1a000179", "5e1b00017a", "6e2100008f", "6e22000090", "6e9ac000c8",
         "6e15010185", "6e9a100018", "6e9a300139", "6e9a30023a", "6e9a30033b",

@@ -482,7 +482,22 @@ class ThomasController(RichmatMhController):
             await super().check_alarm(alarm)
             return
         self.validate_alarm(alarm)
-        self._require_calendar(self._ready_link())
+        link = self._ready_link()
+        self._require_calendar(link)
+        self._calendar_slot(link, alarm)
+
+    @staticmethod
+    def _calendar_slot(link: _Link, alarm: AlarmRequest) -> int:
+        if alarm.slot_provided:
+            return alarm.slot
+        # The app chooses from its existing rows. No record means the list may
+        # still be on its way, so an empty cache cannot establish a free slot.
+        if not link.calendar:
+            raise invalid("alarm_refresh_needed")
+        for slot in range(1, 8):
+            if slot not in link.calendar:
+                return slot
+        raise invalid("richmat_thomas_calendar_full")
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         if not self._calendar_page():
@@ -490,14 +505,11 @@ class ThomasController(RichmatMhController):
             return
         self.validate_alarm(alarm)
         link = self._ready_link()
-        slot = alarm.slot
-        if alarm.enabled:
+        self._require_calendar(link)
+        slot = self._calendar_slot(link, alarm)
+        if alarm.enabled and alarm.slot_provided:
             await self._list_calendar(link)
             await asyncio.sleep(wire.ALARM_TASK_SLEEP_S)
-            if not alarm.slot_provided:
-                slot = next((slot for slot in range(1, 8) if slot not in link.calendar), 0)
-                if not slot:
-                    raise invalid("richmat_thomas_calendar_full")
         if alarm.enabled:
             layout = self._layout
             assert layout is not None
