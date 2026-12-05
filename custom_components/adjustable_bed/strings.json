@@ -5352,6 +5352,9 @@
       "stareep_106_query_version": {
         "name": "Request receiver version"
       },
+      "stareep_lullaby_standard": {
+        "name": "Use standard lullaby settings"
+      },
       "stareep_106_query_child_lock": {
         "name": "Request child lock status"
       },
@@ -8601,6 +8604,9 @@
       "luffabenzpro3_regular_sleep": {
         "name": "Regular sleep"
       },
+      "stareep_lullaby_sync": {
+        "name": "Lullaby sync"
+      },
       "stareep_back_massage": {
         "name": "Back massage"
       },
@@ -8993,6 +8999,9 @@
       }
     },
     "binary_sensor": {
+      "stareep_alarm_enabled": {
+        "name": "Wake alarm enabled"
+      },
       "luna_light_state": {
         "name": "Under-bed light"
       },
@@ -9552,6 +9561,18 @@
       },
       "luffabenzpro3_massage_level": {
         "name": "Massage intensity"
+      },
+      "stareep_lullaby_start_frequency": {
+        "name": "Lullaby start frequency"
+      },
+      "stareep_lullaby_end_frequency": {
+        "name": "Lullaby end frequency"
+      },
+      "stareep_lullaby_maximum_brightness": {
+        "name": "Lullaby maximum brightness"
+      },
+      "stareep_lullaby_minimum_brightness": {
+        "name": "Lullaby minimum brightness"
       },
       "stareep_back_massage_intensity": {
         "name": "Back massage intensity"
@@ -10362,6 +10383,14 @@
           "30": "30 minutes",
           "60": "60 minutes",
           "90": "90 minutes"
+        }
+      },
+      "stareep_sleep_aid_rate": {
+        "name": "Sleep aid rate",
+        "state": {
+          "fast": "Fast",
+          "moderate": "Moderate",
+          "slow": "Slow"
         }
       },
       "stareep_back_massage_timer": {
@@ -16519,6 +16548,9 @@
     },
     "stareep_massage_intensity_unavailable": {
       "message": "Start massage in this zone before changing its intensity."
+    },
+    "stareep_lullaby_minimum_above_maximum": {
+      "message": "Lullaby minimum brightness must be {maximum}% or lower."
     },
     "stareep_snore_unavailable": {
       "message": "The Stareep bed has not reported a connected anti-snore module on this Bluetooth connection."

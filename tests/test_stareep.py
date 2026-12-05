@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -50,6 +51,7 @@ from custom_components.adjustable_bed.state_keys import (
     massage_intensity,
 )
 from tests import stareep_vectors as vectors
+from tests.alarm_helpers import call_set_alarm
 from tests.app_state_helpers import stored_app_state, write_app_state
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, answer_app
@@ -241,7 +243,10 @@ class _Table(list):
         return self.characteristics.get(handle)
 
 
-def _client(capacity=21, *, response=vectors.MI_BASE_PRESENT, query=codec.BASE_QUERY):
+def _client(
+    capacity=21, *, response=vectors.MI_BASE_PRESENT, query=codec.BASE_QUERY,
+    fi_firmware=(0, 0, 1), fi_rate=1,
+):
     writer = SimpleNamespace(
         uuid=WRITE,
         service_uuid=SERVICE,
@@ -271,6 +276,10 @@ def _client(capacity=21, *, response=vectors.MI_BASE_PRESENT, query=codec.BASE_Q
         await write(char, data, **kwargs)
         if data == query and response is not None:
             _notify(client, bytes.fromhex(response))
+        if data.hex() == vectors.FI_FIRMWARE_QUERY and fi_firmware is not None:
+            _notify(client, b"\xff" * 4 + b"\x01\x01" + bytes(7) + bytes(fi_firmware))
+        if data.hex() == vectors.FI_RATE_QUERY and fi_rate is not None:
+            _notify(client, bytes.fromhex("01001d140a00") + bytes((fi_rate,)) + bytes(9))
 
     client.write_gatt_char.side_effect = poll
     client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
@@ -910,6 +919,222 @@ async def test_stretch_stop_reports_link_loss_without_using_replacement(hass):
     replacement.write_gatt_char.assert_not_awaited()
 
 
+@pytest.mark.parametrize("variant", ("fi10", "fi12"))
+async def test_fi_complex_scene_honors_axis_and_timing_rules(hass, variant):
+    client = _client()
+    coordinator, controller = await _controller(hass, variant, client)
+    buttons = {spec.key: spec for spec in controller.controller_button_specs}
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        sent_at = []
+
+        async def write(_char, _frame, *, response):
+            sent_at.append(loop.time() - start)
+
+        client.write_gatt_char.side_effect = write
+        await coordinator.async_execute_controller_command(
+            buttons["stareep_fi_flexible_help_stand"].press_fn
+        )
+        assert _writes(client) == list(vectors.FI_FLEXIBLE_STAND)
+        assert sent_at == pytest.approx([0, 0.2, 0.4, 0.8, 60.8, 120.8])
+        assert loop.time() - start == pytest.approx(180.8)
+        client.write_gatt_char.reset_mock()
+        sent_at.clear()
+        start = loop.time()
+        await coordinator.async_execute_controller_command(
+            buttons["stareep_fi_post_standing_relax"].press_fn
+        )
+        expected = [
+            "ffffffff0500000055173f", "ffffffff050000001656ce",
+            "ffffffff01001614550208000000000000008604",
+            "ffffffff01001614550314000000000000009304",
+        ]
+        if variant == "fi12":
+            expected.extend(vectors.FI_FLEXIBLE_STAND[1:3])
+        assert _writes(client) == expected
+        assert sent_at == pytest.approx([0, 0.2, *(0.6 + n * 0.2 for n in range(len(expected) - 2))])
+
+
+async def test_fi_blind_box_does_not_repeat_its_last_pair(hass, monkeypatch):
+    samples = iter(((20, 15), (20, 20)))
+    offered = []
+
+    def choose(pairs):
+        offered.append(pairs)
+        return next(samples)
+
+    monkeypatch.setattr(runtime, "choice", choose)
+    client = _client()
+    coordinator, controller = await _controller(hass, "fi21", client)
+    button = next(spec for spec in controller.controller_button_specs if spec.key == "stareep_fi_blind_box")
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        await coordinator.async_execute_controller_command(button.press_fn)
+        assert loop.time() - start == pytest.approx(0.2)
+        assert _writes(client) == list(vectors.FI_BLIND_BOX)
+        await coordinator.async_execute_controller_command(button.press_fn)
+    assert len(offered[0]) == 108 and (20, 15) in offered[0]
+    assert len(offered[1]) == 107 and (20, 15) not in offered[1]
+
+
+@pytest.mark.parametrize("replacement", ("flat", "cradle_sleep", "relieve_pressure"))
+async def test_fi_scene_replaces_only_unsubmitted_stretch_frames(hass, replacement):
+    client = _client()
+    coordinator, controller = await _controller(hass, "fi10", client)
+    specs = {spec.key: spec for spec in controller.controller_button_specs}
+    started = asyncio.Event()
+
+    async def write(_char, frame, *, response):
+        if frame.hex() == vectors.FI_STRETCH_RAISE[0]:
+            started.set()
+
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        client.write_gatt_char.side_effect = write
+        first = ControllerActionButton(coordinator, specs["stareep_stretch"])
+        first.hass = hass
+        running = asyncio.create_task(first.async_press())
+        await started.wait()
+        if replacement == "flat":
+            await coordinator.async_execute_controller_command(
+                lambda ctrl: ctrl.preset_flat(), cancel_running=True,
+            )
+        else:
+            new = ControllerActionButton(coordinator, specs[f"stareep_fi_{replacement}"])
+            new.hass = hass
+            await new.async_press()
+        await running
+    expected = {
+        "flat": [vectors.FI_OTHER["FI_FLAT"]],
+        "cradle_sleep": ["ffffffff050000006a572f"],
+        "relieve_pressure": list(vectors.FI_106_LEG_ELEVATION),
+    }
+    assert _writes(client) == [vectors.FI_STRETCH_RAISE[0], *expected[replacement]]
+
+
+@pytest.mark.parametrize(("variant", "version", "available"), (
+    ("fi10", (4, 0, 11), False), ("fi11", (4, 0, 12), True), ("fi12", (4, 1, 0), True),
+    ("fi21", (1, 6, 13), False), ("fi22", (1, 6, 14), True), ("fi10", None, False),
+))
+async def test_fi_sleep_aid_rate_firmware_gate(hass, variant, version, available):
+    client = _client(fi_firmware=version)
+    coordinator, controller = await _controller(hass, variant, client)
+    rate = next(spec for spec in controller.controller_select_specs if spec.key == "stareep_sleep_aid_rate")
+    assert rate.available_fn is not None
+    assert not rate.available_fn(controller)
+    with virtual_clock():
+        await controller.start_notify()
+        assert rate.available_fn(controller) is available
+        assert vectors.FI_FIRMWARE_QUERY in _writes(client)
+        assert (vectors.FI_RATE_QUERY in _writes(client)) is available
+        if available:
+            assert coordinator.controller_state.get(rate.state_key) == "moderate"
+            client.write_gatt_char.reset_mock()
+            for option in rate.options:
+                await coordinator.async_execute_controller_command(
+                    lambda ctrl, option=option: rate.select_fn(ctrl, option)
+                )
+                assert coordinator.controller_state.get(rate.state_key) == option
+            assert _writes(client) == list(vectors.FI_RATE_WRITES)
+            _notify(client, bytes.fromhex("ffffffff01001d140a0000000000000000003804"))
+            assert coordinator.controller_state.get(rate.state_key) == "slow"
+        else:
+            with pytest.raises(ServiceValidationError):
+                await rate.select_fn(controller, "slow")
+
+
+async def test_mi30_lullaby_wire_and_report_guard(hass):
+    client = _client()
+    coordinator, controller = await _controller(hass, "mi30", client)
+    numbers = {spec.key.removeprefix("stareep_lullaby_"): spec for spec in controller.controller_number_specs}
+    sync, = controller.controller_switch_specs
+    standard = next(spec for spec in controller.controller_button_specs if spec.key == "stareep_lullaby_standard")
+    standard_values = codec._frame(bytes.fromhex("a9010c0a6419010c04"))
+
+    async def set_number(name, value):
+        await coordinator.async_execute_controller_command(lambda ctrl: numbers[name].set_fn(ctrl, value))
+
+    with virtual_clock():
+        await controller.start_notify()
+        _notify(client, standard_values)
+        assert coordinator.controller_state.get(sync.state_key) is True
+        assert coordinator.controller_state.get(numbers["minimum_brightness"].state_key) == 25
+        client.write_gatt_char.reset_mock()
+        await coordinator.async_execute_controller_command(lambda ctrl: sync.set_fn(ctrl, True))
+        await coordinator.async_execute_controller_command(lambda ctrl: sync.set_fn(ctrl, False))
+        _notify(client, standard_values)
+        assert coordinator.controller_state.get(sync.state_key) is False
+        await set_number("start_frequency", 12)
+        await set_number("end_frequency", 10)
+        await set_number("maximum_brightness", 80)
+        await set_number("minimum_brightness", 25)
+        with pytest.raises(ServiceValidationError):
+            await set_number("minimum_brightness", 81)
+        assert _writes(client) == [
+            vectors.MI_LULLABY[name]
+            for name in ("on", "off", "start_12", "end_10", "max_80_min_25", "min_25")
+        ]
+        await set_number("maximum_brightness", 20)
+        assert coordinator.controller_state.get(numbers["minimum_brightness"].state_key) == 20
+        assert codec._elements(bytes.fromhex(_writes(client)[-1])) == (
+            (0xA9, bytes.fromhex("ffffff1414ffffff")),
+        )
+        await coordinator.async_execute_controller_command(standard.press_fn)
+        assert _writes(client)[-1] == vectors.MI_LULLABY["standard"]
+        await asyncio.sleep(5)
+        _notify(client, standard_values)
+        assert coordinator.controller_state.get(sync.state_key) is True
+        assert coordinator.controller_state.get(numbers["minimum_brightness"].state_key) == 25
+        state = controller.persisted_app_state
+        assert state is not None
+        await controller.stop_notify()
+        replacement = _client()
+        new_coordinator, new_controller = await _controller(hass, "mi30", replacement)
+        new_controller.restore_persisted_app_state(state)
+        await new_controller.start_notify()
+        replacement.write_gatt_char.reset_mock()
+        await new_coordinator.async_execute_controller_command(
+            lambda ctrl: numbers["maximum_brightness"].set_fn(ctrl, 80),
+        )
+        assert _writes(replacement) == [vectors.MI_LULLABY["max_80_min_25"]]
+        await new_controller.stop_notify()
+
+
+async def test_fi_wake_alarm_and_buzzer_share_one_record(hass, monkeypatch):
+    client = _client()
+    coordinator, controller = await _controller(hass, "fi21", client)
+    owner = {"bed_type": const.BED_TYPE_STAREEP}
+    enabled, = controller.controller_state_binary_sensor_specs
+    buzzer, = enabled.attribute_keys
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        for on, sound in ((True, "alarm"), (True, "none"), (False, "alarm")):
+            await call_set_alarm(hass, controller, {"enabled": on, "time": "07:30:00", "sound": sound}, **owner)
+        assert loop.time() - start == pytest.approx(0.4)
+        assert _writes(client) == list(vectors.FI_WAKE_ALARM)
+        _notify(client, bytes.fromhex("ffffffff010004130f071e0000000300014c04"))
+        assert coordinator.controller_state.get(enabled.state_key) is True
+        assert coordinator.controller_state.get(buzzer) is True
+        await call_set_alarm(hass, controller, {
+            "enabled": True, "time": "07:30:00", "weekdays": ["monday", "sunday"],
+            "wake_action": "zero_g", "massage": True,
+        }, **owner)
+        assert _writes(client)[-1] == "ffffffff0100021301071e008201010100bd04"
+        monkeypatch.setattr(runtime.dt_util, "now", lambda: datetime(2026, 12, 5, 22, 30, 45))
+        await controller.sync_clock()
+        assert _writes(client)[-1] == "ffffffff01000111161e2d061a0c05a104"
+
+
 async def test_fi_settings_on_explicit_four_motor_model(hass):
     client = _client()
     coordinator, controller = await _controller(hass, "fi21", client)
@@ -918,7 +1143,10 @@ async def test_fi_settings_on_explicit_four_motor_model(hass):
         assert _writes(client) == [
             vectors.FI_OTHER[key]
             for key in ("FI_LIGHT_QUERY", "FI_CHILD_LOCK_QUERY", "FI_SNORE_QUERY")
-        ] + [vectors.FI_SENSOR_QUERY, vectors.FI_MASSAGE_QUERY, "ffffffff01001a140a0000000000000000003504"]
+        ] + [
+            vectors.FI_SENSOR_QUERY, vectors.FI_MASSAGE_QUERY,
+            "ffffffff01001a140a0000000000000000003504", vectors.FI_FIRMWARE_QUERY,
+        ]
         client.write_gatt_char.reset_mock()
         _notify(client, bytes.fromhex("ffffffff0500010723"))
         assert coordinator.controller_state[LIGHT_LEVEL] == 7
@@ -930,7 +1158,8 @@ async def test_fi_settings_on_explicit_four_motor_model(hass):
                 _notify(client, ff_frame.summed(1, 0x2C, bytes.fromhex("ff020011000000")))
 
         client.write_gatt_char.side_effect = reply
-        await controller.controller_select_specs[0].select_fn(controller, "immediate")
+        snore = next(spec for spec in controller.controller_select_specs if spec.key == "stareep_snore_mode")
+        await snore.select_fn(controller, "immediate")
     assert _writes(client) == [
         vectors.FI_OTHER["FI_LIGHT_OFF"],
         vectors.FI_LIGHT[0],

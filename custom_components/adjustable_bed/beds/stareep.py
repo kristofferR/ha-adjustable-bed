@@ -7,11 +7,14 @@ import sys
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from functools import partial
+from random import choice
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
-from homeassistant.const import UnitOfTime
+from homeassistant.const import PERCENTAGE, UnitOfTime
+from homeassistant.util import dt as dt_util
 
+from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ..card import CARD_CLIMATE, CARD_MASSAGE
 from ..codec import stareep_mi as codec
 from ..command_scheduler import (
@@ -23,7 +26,7 @@ from ..command_scheduler import (
     note_write_not_counted,
 )
 from ..const import CONF_STAREEP_APP_PROFILE, CONF_STAREEP_RECEIVER
-from ..controller_state import StateKey
+from ..controller_state import StateKey, StateUpdate
 from ..errors import BedNotConnectedError, bluetooth_errors_translated, invalid
 from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import stareep as app
@@ -45,6 +48,7 @@ from .entity_specs import (
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
+    ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
     ControllerTemperatureSpec,
@@ -73,6 +77,23 @@ _CHILD_LOCK: Final = StateKey[bool | None]("stareep_child_lock")
 _SNORE_MODE: Final = StateKey[str | None]("stareep_snore_mode")
 _SNORE_SENSITIVITY: Final = StateKey[str | None]("stareep_snore_sensitivity")
 _SLEEP_MASSAGE: Final = StateKey[bool | None]("stareep_sleep_massage")
+_FI_RATE: Final = StateKey[str | None]("stareep_sleep_aid_rate")
+_ALARM_ENABLED: Final = StateKey[bool | None]("stareep_alarm_enabled")
+_ALARM_BUZZER: Final = StateKey[bool | None]("stareep_alarm_buzzer")
+_FI_ALARM: Final = AlarmCapability(
+    wake_actions=tuple(app.FI_ALARM_MODES), weekdays=True, massage=True, sounds=("none", "alarm"),
+)
+_LULLABY_SYNC: Final = StateKey[bool | None]("stareep_lullaby_sync")
+_LULLABY_NUMBERS: Final = {
+    field: StateKey[int | None](f"stareep_lullaby_{field.name.lower()}")
+    for field in codec.LullabyField if field is not codec.LullabyField.SYNC
+}
+_LULLABY_NUMBER_RANGES: Final = {
+    field: (6, 18) if field in (codec.LullabyField.START_FREQUENCY, codec.LullabyField.END_FREQUENCY)
+    else (0, 100)
+    for field in _LULLABY_NUMBERS
+}
+_LULLABY_REPORT_GUARD_SECONDS: Final = 5
 _MASSAGE_ZONES: Final = {"head": "back", "foot": "leg"}
 _MASSAGE_FREQUENCY: Final = {
     zone: StateKey[int | None](f"stareep_{name}_massage_frequency")
@@ -114,6 +135,9 @@ class _Link:
     massage_revision: int = 0
     snore: tuple[str, str | None] | None = None
     snore_received: asyncio.Event = field(default_factory=asyncio.Event)
+    firmware_received: asyncio.Event = field(default_factory=asyncio.Event)
+    fi_rate_read_until: float = 0
+    lullaby_report_after: float = 0
     night_on: bool | None = None
     night_revision: int = 0
     acquired_write_capacity: int = 0
@@ -313,6 +337,24 @@ class StareepController(BedController):
         self._mi_night_level = 0
         self._massage_programs = dict.fromkeys(_MASSAGE_ZONES, (1, 10))
         self._massage_levels = dict.fromkeys(_MASSAGE_ZONES, 2)
+        self._lullaby_values: dict[codec.LullabyField, int] = {}
+        self._fi_firmware: tuple[int, int, int] | None = None
+        self._last_blind_box: tuple[int, int] | None = None
+
+    @property
+    def _fi_110(self) -> bool:
+        return not self._mi and not self._version_106
+
+    @property
+    def _mi30_lullaby(self) -> bool:
+        return self._variant == app.MI_NIGHT_MODEL and not self._version_106
+
+    @property
+    def _fi_rate_supported(self) -> bool:
+        return (
+            self._fi_110 and self._fi_firmware is not None
+            and self._fi_firmware >= app.FI_RATE_MINIMUM_VERSION[self._variant]
+        )
 
     @property
     def persisted_app_state_key(self) -> str | None:
@@ -325,6 +367,8 @@ class StareepController(BedController):
         state: dict[str, object] = {"light_timer": self._light_timer}
         if self._mi:
             state["night_level"] = self._mi_night_level
+        if self._mi30_lullaby:
+            state.update((str(_LULLABY_NUMBERS[key]), value) for key, value in self._lullaby_values.items())
         if self.supports_massage:
             for zone, (frequency, minutes) in self._massage_programs.items():
                 state[f"{zone}_massage_frequency"] = frequency
@@ -337,6 +381,11 @@ class StareepController(BedController):
             self._light_timer = timer
         if type(level := state.get("night_level")) is int and 1 <= level <= 100:
             self._mi_night_level = level
+        if self._mi30_lullaby:
+            for field, (low, high) in _LULLABY_NUMBER_RANGES.items():
+                value = state.get(str(_LULLABY_NUMBERS[field]))
+                if type(value) is int and low <= value <= high:
+                    self._lullaby_values[field] = value
         if self.supports_massage:
             for zone in _MASSAGE_ZONES:
                 frequency = state.get(f"{zone}_massage_frequency")
@@ -448,6 +497,10 @@ class StareepController(BedController):
             self._arm_mi_watchdog(link)
             if self.supports_light_timer:
                 self.forward_controller_state_updates(LIGHT_TIMER_OPTION(self._light_timer))
+            if self._mi30_lullaby and self._lullaby_values:
+                self.forward_controller_state_updates(*(
+                    _LULLABY_NUMBERS[key](value) for key, value in self._lullaby_values.items()
+                ))
             if self.supports_massage:
                 self._publish_massage_programs()
             if self._version_106 and not self._mi:
@@ -463,6 +516,7 @@ class StareepController(BedController):
                 for frame in queries:
                     await self._write(link, frame, asyncio.Event(), probe=True)
                     await asyncio.sleep(0.02)
+                await self._read_fi_rate(link)
         except BaseException:
             link.cancel_watchdog()
             if self._link is link:
@@ -491,6 +545,20 @@ class StareepController(BedController):
         return link
 
     def _receive_fi(self, link: _Link, data: bytes) -> None:
+        if self._fi_110:
+            if (firmware := app.fi_firmware_version(data)) is not None:
+                self._fi_firmware = firmware
+                link.firmware_received.set()
+                if not self._fi_rate_supported:
+                    self.forward_controller_state_updates(_FI_RATE(None))
+            if (
+                self._fi_rate_supported
+                and (rate := app.fi_rate_state(data)) is not None
+                and (not rate[1] or asyncio.get_running_loop().time() < link.fi_rate_read_until)
+            ):
+                self.forward_controller_state_updates(_FI_RATE(rate[0]))
+            if (alarm := app.fi_alarm_state(data)) is not None:
+                self.forward_controller_state_updates(_ALARM_ENABLED(alarm[0]), _ALARM_BUZZER(alarm[1]))
         if (level := app.fi_light_level(data)) is not None:
             link.night_on = level > 0
             link.night_revision += 1
@@ -552,6 +620,8 @@ class StareepController(BedController):
                     ))
         elif self.supports_lights:
             for opcode, payload in elements:
+                if opcode == codec.LULLABY_OPCODE and self._mi30_lullaby:
+                    self._receive_lullaby(link, payload)
                 if opcode == 0xAC and (state := codec.night_state(payload)) is not None:
                     on, level, minutes = state
                     link.night_on = on
@@ -565,6 +635,37 @@ class StareepController(BedController):
                         LIGHT_LEVEL(level if on else 0),
                         _NIGHT_REMAINING(minutes),
                     )
+
+    def _receive_lullaby(self, link: _Link, payload: bytes) -> None:
+        if len(payload) < 8 or asyncio.get_running_loop().time() < link.lullaby_report_after:
+            return
+        values = {
+            field: payload[field]
+            for field, (low, high) in _LULLABY_NUMBER_RANGES.items()
+            if low <= payload[field] <= high
+        }
+        self._lullaby_values.update(values)
+        updates = [_LULLABY_NUMBERS[field](value) for field, value in values.items()]
+        status = payload[codec.LullabyField.SYNC]
+        if status in (0, 1):
+            updates.append(_LULLABY_SYNC(bool(status)))
+        if updates:
+            self.forward_controller_state_updates(*updates)
+
+    async def _read_fi_rate(self, link: _Link) -> None:
+        cancel = asyncio.Event()
+        await self._write(link, app.FI_VERSION_QUERY, cancel, probe=True)
+        if self._fi_firmware is None:
+            try:
+                async with asyncio.timeout(_BASE_TIMEOUT):
+                    await link.firmware_received.wait()
+            except TimeoutError:
+                return
+        if self._fi_rate_supported:
+            def open_rate_window() -> None:
+                link.fi_rate_read_until = asyncio.get_running_loop().time() + app.FI_RATE_READ_SECONDS
+
+            await self._write(link, app.FI_RATE_QUERY, cancel, probe=True, on_submit=open_rate_window)
 
     def _arm_mi_watchdog(self, link: _Link) -> None:
         if not self._mi or self._version_106 or not link.ready:
@@ -593,6 +694,7 @@ class StareepController(BedController):
         *,
         deadline: float | None = None,
         on_submit: Callable[[], None] | None = None,
+        validate: Callable[[], None] | None = None,
         release: bool = False,
         probe: bool = False,
     ) -> None:
@@ -633,6 +735,8 @@ class StareepController(BedController):
             ):
                 note_frame_skipped()
                 raise _MovementEnded
+            if validate is not None:
+                validate()
 
         backend = native_bluez_backend(link.client)
 
@@ -832,6 +936,9 @@ class StareepController(BedController):
         """Run the app's finite stretch program in the normal command lane."""
         if self._thermal or (self._mi and self._version_106):
             raise self.not_supported("stretch")
+        if self._fi_110:
+            await self._run_fi_scene(app.fi_stretch_scene(self._variant))
+            return
         if self._mi:
             groups = ((codec.STRETCH_RAISE,), (codec.STRETCH_FLAT,)) * app.STRETCH_CYCLES
             interval = app.MI_STRETCH_INTERVAL_MS
@@ -839,6 +946,16 @@ class StareepController(BedController):
             groups = app.fi_stretch_steps(self._variant)
             interval = app.FI_STRETCH_INTERVAL_MS
         await self._run_motion_program(groups, interval, app.STRETCH_SETTLE_MS)
+
+    async def _run_fi_scene(self, steps: app.FISceneSteps) -> None:
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        for index, (frame, delay) in enumerate(steps):
+            await self._write(link, frame, cancel)
+            if await _cancelled_after(cancel, delay):
+                if index + 1 < len(steps):
+                    note_frame_skipped()
+                return
 
     async def _run_motion_program(
         self, groups: tuple[tuple[bytes, ...], ...], interval_ms: int, settle_ms: int = 0
@@ -1199,6 +1316,10 @@ class StareepController(BedController):
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if self._mi30_lullaby:
+            return (ControllerSwitchSpec(
+                str(_LULLABY_SYNC), str(_LULLABY_SYNC), self._set_lullaby_sync, _LULLABY_SYNC,
+            ),)
         if self._mi or self._version_106:
             return ()
         child_lock = (
@@ -1233,8 +1354,14 @@ class StareepController(BedController):
                 )
                 for side, key in zip(codec.ThermalSide, _THERMAL_ADJUSTMENT, strict=True)
             )
-        if self._version_106 or self._variant not in app.FI_SNORE_MODELS:
+        if not self._fi_110:
             return ()
+        rate = ControllerSelectSpec(
+            str(_FI_RATE), str(_FI_RATE), _FI_RATE, tuple(app.FI_RATE_WRITES), self._set_fi_rate,
+            available_fn=lambda ctrl: require_controller(ctrl, StareepController)._fi_rate_supported,
+        )
+        if self._variant not in app.FI_SNORE_MODELS:
+            return (rate,)
         mode = ControllerSelectSpec(
             "stareep_snore_mode",
             "stareep_snore_mode",
@@ -1245,8 +1372,9 @@ class StareepController(BedController):
 
         timers = tuple(_massage_timer_spec(zone) for zone in _MASSAGE_ZONES)
         if self._variant not in app.FI_SNORE_SENSITIVITY_MODELS:
-            return (mode, *timers)
+            return (rate, mode, *timers)
         return (
+            rate,
             mode,
             *timers,
             ControllerSelectSpec(
@@ -1258,6 +1386,67 @@ class StareepController(BedController):
                 available_fn=_snore_sensitivity_available,
             ),
         )
+
+    @staticmethod
+    async def _set_fi_rate(controller: BedController, option: str) -> None:
+        target = require_controller(controller, StareepController)
+        if not target._fi_rate_supported or option not in app.FI_RATE_WRITES:
+            raise invalid("option_unavailable")
+        link = target._live()
+        # A pending query predates the edit and must not overwrite it.
+        link.fi_rate_read_until = 0
+        with target.sent_state(_FI_RATE(option), is_current=lambda: target._is_current(link)):
+            await target._write(link, app.FI_RATE_WRITES[option], target._coordinator.cancel_command)
+
+    async def _write_lullaby(
+        self, frame: bytes, *updates: StateUpdate, settings: dict[codec.LullabyField, int] | None = None,
+    ) -> None:
+        if not self._mi30_lullaby:
+            raise self.not_supported("lullaby sync")
+        link = self._live()
+
+        def suppress_echo() -> None:
+            link.lullaby_report_after = asyncio.get_running_loop().time() + _LULLABY_REPORT_GUARD_SECONDS
+
+        def record(delivery: Delivery) -> None:
+            if settings is not None and delivery is Delivery.SENT and self._is_current(link):
+                self._lullaby_values.update(settings)
+
+        values = tuple(_LULLABY_NUMBERS[key](value) for key, value in (settings or {}).items())
+        with self.sent_state(*updates, *values, is_current=lambda: self._is_current(link)), delivered(record):
+            await self._write(link, frame, self._coordinator.cancel_command, on_submit=suppress_echo)
+
+    @staticmethod
+    async def _set_lullaby_sync(controller: BedController, on: bool) -> None:
+        target = require_controller(controller, StareepController)
+        await target._write_lullaby(
+            codec.lullaby_settings({codec.LullabyField.SYNC: int(on)}), _LULLABY_SYNC(on),
+        )
+
+    @staticmethod
+    async def _set_lullaby_standard(controller: BedController) -> None:
+        target = require_controller(controller, StareepController)
+        await target._write_lullaby(codec.LULLABY_STANDARD, settings=codec.LULLABY_STANDARD_SETTINGS)
+
+    @staticmethod
+    async def _set_lullaby_number(
+        controller: BedController, value: float, *, field: codec.LullabyField,
+    ) -> None:
+        target = require_controller(controller, StareepController)
+        low, high = _LULLABY_NUMBER_RANGES[field]
+        if not low <= value <= high:
+            raise invalid("option_unavailable")
+        values = {field: int(value)}
+        maximum = codec.LullabyField.MAXIMUM_BRIGHTNESS
+        minimum = codec.LullabyField.MINIMUM_BRIGHTNESS
+        if field is maximum:
+            previous_minimum = target._lullaby_values.get(minimum, codec.LULLABY_STANDARD_SETTINGS[minimum])
+            values[minimum] = min(previous_minimum, values[maximum])
+        elif field is minimum:
+            current_maximum = target._lullaby_values.get(maximum, codec.LULLABY_STANDARD_SETTINGS[maximum])
+            if value > current_maximum:
+                raise invalid("stareep_lullaby_minimum_above_maximum", maximum=current_maximum)
+        await target._write_lullaby(codec.lullaby_settings(values), settings=values)
 
     @staticmethod
     async def _set_thermal_adjustment(
@@ -1386,6 +1575,11 @@ class StareepController(BedController):
             invalidates_position=True,
         )
         assert stretch is not None
+        if self._mi30_lullaby:
+            return (*presets, stretch, ControllerButtonSpec(
+                "stareep_lullaby_standard", "Use standard lullaby settings", self._set_lullaby_standard,
+                translation_key="stareep_lullaby_standard", cancel_movement=False,
+            ))
         return (*presets, stretch, *extras)
 
     def _fi_quick_buttons(self) -> tuple[ControllerButtonSpec, ...]:
@@ -1401,7 +1595,30 @@ class StareepController(BedController):
             )
             if button is not None:
                 buttons.append(button)
+        scene_labels = {key: scene.label for key, scene in app.FI_SCENES.items()}
+        scene_labels["blind_box"] = "Random position"
+        for name, label in scene_labels.items():
+            button = catalog_button(
+                f"stareep_fi_{name}", label, partial(self._select_fi_scene, name=name),
+                kind=Kind.PRESET, invalidates_position=True,
+            )
+            assert button is not None
+            buttons.append(button)
         return tuple(buttons)
+
+    @staticmethod
+    async def _select_fi_scene(controller: BedController, *, name: str) -> None:
+        target = require_controller(controller, StareepController)
+        if name != "blind_box":
+            await target._run_fi_scene(app.FI_SCENES[name].steps(target._variant))
+            return
+        back, legs = target._last_blind_box = choice(tuple(
+            pair for pair in app.FI_BLIND_BOX_ANGLES if pair != target._last_blind_box
+        ))
+        await target._run_fi_scene((
+            (app.fi_angle(2, back), app.FI_BLIND_BOX_STEP_MS),
+            (app.fi_angle(3, legs), app.FI_BLIND_BOX_STEP_MS),
+        ))
 
     @staticmethod
     async def _recall_fi_scene(controller: BedController, *, frame: bytes) -> None:
@@ -1445,6 +1662,17 @@ class StareepController(BedController):
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        if self._mi30_lullaby:
+            return tuple(
+                ControllerNumberSpec(
+                    str(key), str(key), key, minimum, maximum, 1,
+                    partial(self._set_lullaby_number, field=field),
+                    PERCENTAGE if maximum == 100 else None,
+                    cancel_running=False,
+                )
+                for field, key in _LULLABY_NUMBERS.items()
+                for minimum, maximum in (_LULLABY_NUMBER_RANGES[field],)
+            )
         if self.supports_massage and self._version_106:
             return (
                 *(
@@ -1460,6 +1688,46 @@ class StareepController(BedController):
                 *(_massage_frequency_spec(zone) for zone in _MASSAGE_ZONES),
             )
         return ()
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        return _FI_ALARM if self._fi_110 else None
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return self._fi_110
+
+    async def sync_clock(self) -> None:
+        if not self.supports_clock_sync:
+            await super().sync_clock()
+            return
+        await self._write(self._live(), app.fi_clock(dt_util.now()), self._coordinator.cancel_command)
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        if self.alarm_capability is None:
+            await super().configure_alarm(alarm)
+            return
+        buzzer = alarm.sound == "alarm"
+        frame = app.fi_alarm(
+            enabled=alarm.enabled, hour=alarm.hour, minute=alarm.minute, weekdays=alarm.weekdays,
+            wake_action=alarm.wake_action, massage=alarm.massage, buzzer=buzzer,
+        )
+        link, cancel = self._live(), self._coordinator.cancel_command
+        with self.sent_state(
+            _ALARM_ENABLED(alarm.enabled), _ALARM_BUZZER(buzzer), is_current=lambda: self._is_current(link),
+        ):
+            await self._write(link, frame, cancel, validate=ALARM_WRITE_ADMISSION.get())
+        if alarm.enabled:
+            await _cancelled_after(cancel, app.FI_ALARM_SAVE_MS)
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        if not self._fi_110:
+            return ()
+        return (ControllerStateBinarySensorSpec(
+            str(_ALARM_ENABLED), str(_ALARM_ENABLED), _ALARM_ENABLED, "mdi:alarm",
+            attribute_keys=(_ALARM_BUZZER,), entity_registry_enabled_default=True, entity_category=None,
+        ),)
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:

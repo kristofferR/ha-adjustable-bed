@@ -86,6 +86,36 @@ WRITE_SIZE: Final = len(BASE_QUERY)
 STRETCH_RAISE: Final = _frame(bytes.fromhex("181014ffff0101"))
 STRETCH_FLAT: Final = _frame(bytes.fromhex("18000000000101"))
 STRETCH_STOP: Final = _frame(bytes.fromhex("9200000000"))
+LULLABY_OPCODE: Final = 0xA9
+
+
+class LullabyField(IntEnum):
+    """Public fields of the MI30 cradle sync record, in wire order."""
+
+    SYNC = 0
+    START_FREQUENCY = 1
+    END_FREQUENCY = 2
+    MAXIMUM_BRIGHTNESS = 3
+    MINIMUM_BRIGHTNESS = 4
+
+
+def lullaby_settings(values: dict[LullabyField, int]) -> bytes:
+    """Change only the fields supplied by the caller."""
+    payload = bytearray(b"\xff" * 8)
+    for field, value in values.items():
+        payload[field] = value
+    return _frame(bytes((LULLABY_OPCODE,)) + payload)
+
+
+LULLABY_STANDARD_SETTINGS: Final = {
+    LullabyField.START_FREQUENCY: 12,
+    LullabyField.END_FREQUENCY: 10,
+    LullabyField.MAXIMUM_BRIGHTNESS: 0,
+    LullabyField.MINIMUM_BRIGHTNESS: 100,
+}
+LULLABY_STANDARD: Final = _frame(
+    bytes((LULLABY_OPCODE, 0xFF, *LULLABY_STANDARD_SETTINGS.values(), 1, 12, 4))
+)
 
 
 def motor(slot: int, motion: Motion) -> bytes:
