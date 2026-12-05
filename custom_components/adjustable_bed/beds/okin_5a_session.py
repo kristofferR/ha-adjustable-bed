@@ -13,6 +13,7 @@ from ..address_lock import async_get_connect_lock
 from ..bluetooth_transport import client_source, esphome_backend
 from ..codec.okin_5a import TRANSPORTS
 from ..command_scheduler import (
+    PairedFramesEnded,
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
@@ -307,17 +308,29 @@ class Okin5ASessionController(Okin7ByteController):
         elif proxy is not None:
             write_operation = guarded_proxy_response
 
-        await self._write_gatt_with_retry(
-            link.write.uuid,
-            frame,
-            cancel_event=cancel,
-            expected_client=link.client,
-            characteristic=link.write,
-            response=response,
-            on_submit=submit if write_operation is None else None,
-            write_operation=write_operation,
-            settle_write=True,
-            write_timeout=_WRITE_TIMEOUT,
-            track_command_write=not (session_frame or cleanup_frame),
-            on_write=on_write,
-        )
+        async def send() -> None:
+            await self._write_gatt_with_retry(
+                link.write.uuid,
+                frame,
+                cancel_event=cancel,
+                expected_client=link.client,
+                characteristic=link.write,
+                response=response,
+                on_submit=submit if write_operation is None else None,
+                write_operation=write_operation,
+                settle_write=True,
+                write_timeout=_WRITE_TIMEOUT,
+                track_command_write=not (session_frame or cleanup_frame),
+                on_write=on_write,
+            )
+
+        if (
+            context is not None and context.paired_frame is not None
+            and not session_frame and not cleanup_frame
+        ):
+            try:
+                await context.paired_frame(send, deadline=deadline)
+            except PairedFramesEnded:
+                raise WriteEnded from None
+        else:
+            await send()

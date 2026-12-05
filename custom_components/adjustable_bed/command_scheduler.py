@@ -93,6 +93,18 @@ class PreparedCommandInvalidated(RuntimeError):
     """Raised when a linked command loses its reservation before completion."""
 
 
+class PairedFramesEnded(Exception):
+    """One side of a linked hold finished or reached its frame deadline."""
+
+
+class PairedFrameWriter(Protocol):
+    """Run one write in the linked frame order with an optional wait deadline."""
+
+    def __call__(
+        self, write: Callable[[], Awaitable[None]], *, deadline: float | None = None,
+    ) -> Awaitable[None]: ...
+
+
 class StaleHoldLease(RuntimeError):
     """Raised when a hold names a generation that has ended or been superseded."""
 
@@ -731,7 +743,8 @@ class CommandContext:
     )
     # A submitted linked frame can bind abort cleanup to its actual wire session.
     paired_abort_stop: CommandOperation | None = field(default=None, repr=False)
-    paired_frame: Callable[[Callable[[], Awaitable[None]]], Awaitable[None]] | None = field(default=None, repr=False)
+    paired_frame: PairedFrameWriter | None = field(default=None, repr=False)
+    finish_paired_frames: Callable[[], Awaitable[None]] | None = field(default=None, repr=False)
     active: bool = True
     defer_disconnect: bool = False
     lease: HoldLease | None = None
