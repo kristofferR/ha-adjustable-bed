@@ -247,6 +247,8 @@ class MotorControlSpec:
     # What this motor's STOP halts when it has no hold spec: "side" when its
     # stop is the controller's side-wide STOP. A hold spec states its own scope.
     stop_scope: Literal["motor", "side"] | None = field(default=None, kw_only=True)
+    # A controller can gate an already registered direction control.
+    available_fn: Callable[[BedController], bool] | None = field(default=None, kw_only=True)
     # A negotiated control must have a live held-command route.
     requires_live_connection: bool = field(default=False, kw_only=True)
     # Allow an idle cover to connect on demand unless its last writer was incompatible.

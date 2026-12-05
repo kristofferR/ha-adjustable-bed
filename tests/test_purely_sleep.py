@@ -24,8 +24,13 @@ from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.command_scheduler import Delivery, delivered
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
-from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
+from custom_components.adjustable_bed.cover import (
+    AdjustableBedCover,
+    _build_cover_description,
+    _cover_entities_for,
+)
 from custom_components.adjustable_bed.detection import bed_type_label
+from custom_components.adjustable_bed.entity_discovery import async_setup_dynamic_entities
 from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles.purely_sleep import PRODUCT_CHOICES
@@ -418,12 +423,104 @@ async def test_extended_reply_requires_complete_checksum_valid_record_and_expire
     assert ctrl.protocol_diagnostics["motor_angles"] == {}
     receive(sender, bytearray.fromhex("2ac86e200a01030201002ac9"))
     assert ctrl.protocol_diagnostics["motor_angles"] == {1: 42}
-    receive(sender, bytearray.fromhex("6e200a0103020200"))
-    await asyncio.sleep(0.501)
+    with patch.object(asyncio.get_running_loop(), "call_later") as call_later:
+        receive(sender, bytearray.fromhex("6e200a0103020200"))
+    delay, expire = call_later.call_args.args
+    assert delay == 0.5
+    expire()
     receive(sender, bytearray.fromhex("30d0"))
     assert ctrl.protocol_diagnostics["motor_angles"] == {1: 42}
     receive(sender, bytearray.fromhex("6e200a010302020030d0"))
     assert ctrl.protocol_diagnostics["motor_angles"] == {1: 42, 2: 48}
+
+
+def _setup_axis_entities(hass, coordinator):
+    entities = {}
+    sink = MagicMock()
+    sink.has_row.return_value = True
+
+    def add(new_entities):
+        for entity in new_entities:
+            assert entity.entity_description.key not in entities
+            entity.hass = hass
+            entity.async_write_ha_state = MagicMock()
+            entities[entity.entity_description.key] = entity
+
+    sink.add_published.side_effect = add
+    async_setup_dynamic_entities(
+        coordinator.entry, coordinator, sink, lambda: _cover_entities_for(hass, coordinator)
+    )
+    return entities
+
+
+async def test_cover_platform_adds_axes_when_version_one_returns_to_normal(hass, runtime):
+    coordinator, client, _, route = runtime
+    assert await coordinator.async_connect()
+    ctrl = coordinator.controller
+    sender, receive = client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("6e90000100"))
+    await ctrl._version_queries
+    entities = _setup_axis_entities(hass, coordinator)
+    assert list(entities) == ["back"]
+
+    receive(sender, bytearray.fromhex("6e90000000"))
+    assert list(entities) == ["back", "legs", "both"]
+    assert all(entity.available for entity in entities.values())
+    client.write_gatt_char.reset_mock()
+    await entities["legs"].async_open_cover()
+    assert frames(client) == [packet(n, route) for n in (0x26, 0x26, 0x6E)]
+
+
+async def test_existing_axis_covers_follow_a_fresh_version_one_session(hass, runtime):
+    coordinator, client, _, route = runtime
+    assert await coordinator.async_connect()
+    first = coordinator.controller
+    entities = _setup_axis_entities(hass, coordinator)
+    legs = entities["legs"]
+    await legs.async_added_to_hass()
+    sender, receive = client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("6e90000100"))
+    await first._version_queries
+    assert legs.available
+    assert await coordinator.async_disconnect()
+
+    async def write(_char, value, **_kwargs):
+        if value == bytes.fromhex("6e08010178"):
+            sender, receive = client.start_notify.await_args.args
+            receive(sender, bytearray.fromhex("6e090100786e90000100"))
+
+    client.write_gatt_char.side_effect = write
+    assert await coordinator.async_connect()
+    assert coordinator.controller is not first
+    await coordinator.controller._version_queries
+    assert legs is entities["legs"]
+    assert not legs.available
+    assert legs.async_write_ha_state.called
+    assert entities["back"].available
+    client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = None
+    await legs.async_open_cover()
+    assert not frames(client)
+    sender, receive = client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("6e90000000"))
+    assert legs.available
+    await legs.async_close_cover()
+    assert frames(client) == [packet(n, route) for n in (0x27, 0x27, 0x6E)]
+
+
+@pytest.mark.parametrize("runtime", (("F0RM", "w1"),), indirect=True)
+async def test_version_change_before_clock_sync_uses_the_clock_error(runtime):
+    coordinator, client, _, _ = runtime
+    assert await coordinator.async_connect()
+    ctrl = coordinator.controller
+    assert ctrl.supports_clock_sync
+    sender, receive = client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("6e90000100"))
+    await ctrl._version_queries
+    client.write_gatt_char.reset_mock()
+    with raises_key("clock_sync_not_supported"):
+        await ctrl.sync_clock()
+    assert not frames(client)
 
 
 async def test_late_version_one_keeps_built_axes_but_rejects_preset_writes(runtime):

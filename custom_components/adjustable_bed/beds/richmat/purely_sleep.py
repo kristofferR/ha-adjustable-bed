@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
@@ -70,6 +71,13 @@ async def _move(
     await selected._move_with_stop(selected._code(codes[0 if up else 1]), duration_ms=duration_ms)
 
 
+def _normal_axes_available(controller: BedController) -> bool:
+    return (
+        isinstance(controller, PurelySleepController)
+        and controller._normal_axes_available
+    )
+
+
 async def _select_side(controller: BedController, side: str) -> None:
     require_controller(controller, PurelySleepController)._select_side(side)
 
@@ -90,6 +98,7 @@ class PurelySleepController(RichmatSessionController):
         self._version = 0
         self._reported_version: int | None = None
         self._normal_motor_menu = False
+        self._menu_ready = False
         self._version_queries: asyncio.Task[None] | None = None
         self._receiver = codec.NextHeaderBuffer(resync_short_bed_records=True)
         self._expiry: asyncio.TimerHandle | None = None
@@ -204,8 +213,15 @@ class PurelySleepController(RichmatSessionController):
         super().validate_memory_recall(memory_num)
         self._require_normal()
 
+    @property
+    def _normal_axes_available(self) -> bool:
+        return self._normal_motor_menu or (
+            self._version != 1
+            and (self._link is None or self._menu_ready or self._reported_version is not None)
+        )
+
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
-        if motor != "back" and not self._normal_motor_menu:
+        if motor != "back" and not self._normal_axes_available:
             self._require_normal()
 
     @property
@@ -331,6 +347,8 @@ class PurelySleepController(RichmatSessionController):
                 self.forward_controller_state_update(SIDE, self._side)
         if self.supports_clock_sync:
             await self._sync_clock(self._current_link(), track_command_write=False)
+        self._menu_ready = True
+        self.forward_controller_state_update(VERSION, self._reported_version)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         if self._current_link().notify is None:
@@ -405,6 +423,7 @@ class PurelySleepController(RichmatSessionController):
         self._next_write = 0.0
         self._reported_version = None
         self._normal_motor_menu = False
+        self._menu_ready = False
         self._released_side = None
         self._angles.clear()
         self._reported_capabilities.clear()
@@ -428,11 +447,11 @@ class PurelySleepController(RichmatSessionController):
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         back, legs = super().motor_control_specs
-        if self._version != 1 and self._link is not None:
+        if self._link is not None and self._normal_axes_available:
             self._normal_motor_menu = True
-        if self._version == 1 and not self._normal_motor_menu:
+        if not self._normal_axes_available:
             return (back,)
-        specs = [back, legs]
+        specs = [back, replace(legs, available_fn=_normal_axes_available)]
         for key, up, down in _AXES[2:]:
             if up not in (self.product.codes or {}):
                 continue
@@ -441,8 +460,18 @@ class PurelySleepController(RichmatSessionController):
                 key, key, partial(move, up=True, duration_ms=None),
                 partial(move, up=False, duration_ms=None), lambda controller: controller.stop_all(),
                 scheduler_resource=f"motor:{key}", stop_scope="side", timed_move_fn=move,
+                available_fn=_normal_axes_available,
             ))
         return tuple(specs)
+
+    @property
+    def has_dynamic_controller_entities(self) -> bool:
+        return True
+
+    @property
+    def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
+        codes = self.product.codes or {}
+        return frozenset(("cover", key) for key, up, _ in _AXES[1:] if up in codes)
 
     def _capability_seen(self, capability: StateKey[bool | None]) -> bool:
         return capability in self._reported_capabilities
@@ -529,7 +558,7 @@ class PurelySleepController(RichmatSessionController):
 
     async def sync_clock(self) -> None:
         if not self.supports_clock_sync:
-            raise invalid("alarm_not_supported")
+            raise invalid("clock_sync_not_supported", device_name=self._coordinator.name)
         await self._sync_clock(self._current_link(), track_command_write=True)
 
     @property
