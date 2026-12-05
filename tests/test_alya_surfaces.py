@@ -106,6 +106,12 @@ async def test_native_entities_and_settings_menu(
     assert not any(
         row.unique_id.endswith(("_alya_hpsup", "_alya_hpsdown", "_alya_report")) for row in rows
     )
+    hip = next(
+        (row for row in rows if row.domain == "cover" and row.unique_id.endswith("_hip")), None,
+    )
+    assert (hip is not None) == (profile in ("cb24_5", "dacheng_5"))
+    if hip is not None:
+        assert hip.translation_key == "alya_hips"
     timer = next(row for row in rows if row.unique_id.endswith("_massage_timer"))
     state = hass.states.get(timer.entity_id)
     assert state is not None and state.state == "unknown"

@@ -54,6 +54,7 @@ class AlyaProfile:
             "legs",
             *(("head",) if self.motors >= 3 else ()),
             *(("lumbar",) if self.motors >= 4 else ()),
+            *(("hip",) if self.motors == 5 else ()),
         )
 
     @property

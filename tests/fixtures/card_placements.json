@@ -582,6 +582,16 @@
   "card_role": "up",
   "card_motor": "all_motors"
  },
+ "button:alya_hips_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "alya_hips"
+ },
+ "button:alya_hips_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "alya_hips"
+ },
  "button:alya_release": {
   "card_section": "hidden"
  },
@@ -4368,6 +4378,10 @@
  "cover:all_motors": {
   "card_section": "motors",
   "card_motor": "all_motors"
+ },
+ "cover:alya_hips": {
+  "card_section": "motors",
+  "card_motor": "alya_hips"
  },
  "cover:auxiliary_1": {
   "card_section": "motors",
