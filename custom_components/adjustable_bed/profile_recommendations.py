@@ -57,6 +57,7 @@ from .const import (
     BED_TYPE_NORDIC_ERGO,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
+    BED_TYPE_POSH_LAVISH,
     BED_TYPE_RESIDENT,
     BED_TYPE_RICHMAT,
     BED_TYPE_RICHMAT_APP,
@@ -131,6 +132,7 @@ _GMMOTOR_APP_HINTS: Final = frozenset({"gmmotor", "gmmotor_sleep_mm", "gmmotor_s
 _APP_HINTS: Final = _GMMOTOR_APP_HINTS | {
     "ar_connect",
     BED_TYPE_NORDIC_ERGO,
+    BED_TYPE_POSH_LAVISH,
     "softide",
     "ergosportive",
     "dynasty_base_a",
@@ -380,9 +382,9 @@ def recommend_profile(
             _keeson_observed_variant(info.name, detected.signals) or KEESON_VARIANT_BASE
         )
     apps = related_app_choices(detected.bed_type, observed_variant)
-    # Thomas Cole Sleep requires an explicit layout. A generic Richmat match
-    # does not establish which layout or receiver the user has.
-    receiver_apps = set(apps) - {BED_TYPE_RICHMAT_THOMAS}
+    # Thomas Cole Sleep and Posh+ Lavish layouts come from the app's picker,
+    # independently of the receiver's Bluetooth identity.
+    receiver_apps = set(apps) - {BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH}
     if current in apps or (current != bed_type and bed_type in matches):
         # An explicitly selected app already resolves this generic identity.
         return None

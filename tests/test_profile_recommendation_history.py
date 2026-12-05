@@ -5,6 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_POSH_LAVISH,
+    BED_TYPE_RICHMAT,
     CONF_BED_TYPE,
     CONF_PROTOCOL_VARIANT,
     NORDIC_UART_SERVICE_UUID,
@@ -181,6 +183,16 @@ def test_nordic_ergo_packet_hint_preserves_the_existing_lp_qrrm_repair_rule():
     assert result.current == "richmat" and result.suggested is None
     assert result.rule == "profile_ambiguous_5f57e69d036457ec7d0f"
     assert "nordic_ergo" not in result.choices
+
+
+def test_posh_lavish_name_hint_remains_a_setup_choice():
+    from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+
+    info = observed("A7RM0001", [NORDIC_UART_SERVICE_UUID])
+    assert BED_TYPE_POSH_LAVISH in (detect_bed_type_detailed(info).ambiguous_types or ())
+    result = recommend_profile({CONF_BED_TYPE: BED_TYPE_RICHMAT}, info, {})
+    assert result is not None
+    assert BED_TYPE_POSH_LAVISH not in result.choices
 
 
 def test_qrrm_bedtech_signature_does_not_question_the_richmat_remote_layout():
