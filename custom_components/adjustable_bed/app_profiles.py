@@ -446,10 +446,10 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_MOTOMOTION: SideProfile("MotoMotion"),
     BED_TYPE_SMART_BASE: SideProfile("Smart Base (200IV2 / A8RM)"),
     BED_TYPE_BEDTECH_BED_CONTROL: SideProfile(
-        "Bedtech Bed Control", frozenset({CONF_PRODUCT_TYPE, CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
+        "Bedtech Bed Control", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
     ),
     BED_TYPE_RICHMAT_EASY_REST: SideProfile(
-        "Richmat Easy Rest", frozenset({CONF_PRODUCT_TYPE, CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
+        "Richmat Easy Rest", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
     ),
     BED_TYPE_PURELY_SLEEP: SideProfile("Purely Sleep", variant_owned=True),
     BED_TYPE_COMFORT_BED: SideProfile("Comfort Bed (ComfortCareBed)", frozenset({CONF_PRODUCT_TYPE})),
