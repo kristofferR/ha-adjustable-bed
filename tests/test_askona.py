@@ -716,6 +716,34 @@ async def test_180x200_saved_position_recalls_through_the_feedback_loop(hass, na
     assert frames(client) == ["e5fe160100000005", "e5fe1608000000fe"]
 
 
+async def test_180x200_position_slider_sends_small_changes_through_the_coordinator(native_askona):
+    from custom_components.adjustable_bed.number import (
+        AdjustableBedPositionNumber,
+        _build_position_description,
+    )
+
+    co, controller, client, notify = await native_askona("180x200")
+    callback = client.start_notify.await_args.args[1]
+
+    def send_position(head):
+        payload = bytearray(16)
+        payload[4] = head
+        callback(notify, payload)
+
+    send_position(20)
+    positions = iter((21, 22))
+
+    async def write(*_args, **_kwargs):
+        send_position(next(positions))
+
+    client.write_gatt_char.side_effect = write
+    entity = AdjustableBedPositionNumber(co, _build_position_description(controller.position_number_specs[0]))
+    await entity.async_set_native_value(22)
+    await entity.async_set_native_value(22)
+    assert frames(client) == ["e5fe160100000005", "e5fe160100000005"]
+    assert co.position_data["back"] == 22
+
+
 async def test_180x200_shared_stop_cancels_the_target_without_a_bluetooth_stop(hass, native_askona):
     co, _, client, notify = await native_askona("180x200")
     client.start_notify.await_args.args[1](notify, bytearray(16))

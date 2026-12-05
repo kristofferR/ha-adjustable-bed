@@ -19,6 +19,7 @@ from ...command_scheduler import note_frame_skipped
 from ...const import POSITION_FEEDBACK_TIMEOUT, POSITION_SEEK_TIMEOUT
 from ...controller_state import StateKey
 from ...errors import BedCommandTimedOutError, failed, invalid
+from ...position_seek import PositionSeekPolicy
 from ...profiles import askona as app
 from ...profiles.keeson import KeesonCommands, encode
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
@@ -49,6 +50,12 @@ class _Link:
     notify: BleakGATTCharacteristic
     address: str
     response: bool
+
+
+class _AskonaFeedbackSeekPolicy(PositionSeekPolicy):
+    """The 180x200 target loop admits every change in reported degrees."""
+
+    tolerance = 0.0
 
 
 class AskonaController(KeesonController):
@@ -92,6 +99,12 @@ class AskonaController(KeesonController):
     @property
     def supports_combined_position_control(self) -> bool:
         return self.supports_direct_position_control
+
+    @property
+    def position_seek_policy(self) -> PositionSeekPolicy:
+        if self.profile.seek_with_feedback:
+            return _AskonaFeedbackSeekPolicy(self)
+        return super().position_seek_policy
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
