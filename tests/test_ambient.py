@@ -588,13 +588,19 @@ def _heat_reply(zones):
     return body + bytes((sum(body) & 255,))
 
 
-@pytest.mark.parametrize("zones", [(6, 12, 18), (0, 0, 0)])
-async def test_heat_action_preserves_peer_and_only_exact_confirmation_allows_timer(hass, zones):
+@pytest.mark.parametrize(("zones", "hours", "timer_frame"), [
+    ((6, 12, 18), "2", "51 9f 55 03 aa 01 02 f5"),
+    ((0, 0, 0), "2", "51 9f 55 03 aa 01 02 f5"),
+    ((6, 12, 18), "12", "51 9f 55 03 aa 01 0c ff"),
+])
+async def test_heat_action_preserves_peer_and_only_exact_confirmation_allows_timer(
+    hass, zones, hours, timer_frame
+):
     runtime = await _runtime(hass)
     await runtime.controller.start_notify()
-    prior = (7, 8, 9, 1, 2, 3)
+    prior = (7, 8, 23, 1, 2, 3)
     shoulder, torso, legs = zones
-    expected = (7, 8, 9, shoulder, torso, legs)
+    expected = (7, 8, 23, shoulder, torso, legs)
     query_count = 0
 
     async def respond(_char, frame, **_kwargs):
@@ -606,23 +612,42 @@ async def test_heat_action_preserves_peer_and_only_exact_confirmation_allows_tim
             runtime.receive(_heat_reply(prior))
         elif query_count == 2:
             runtime.receive(_heat_reply(expected)[:-1] + b"\x00")
-            runtime.receive(_heat_reply((7, 8, 9, 6, 12, 17)))
+            runtime.receive(_heat_reply((7, 8, 23, 6, 12, 17)))
         else:
             runtime.receive(_heat_reply(expected))
 
     runtime.client.write_gatt_char.side_effect = respond
     await runtime.action(
-        "set_heat", heat_side="left", shoulder=shoulder, torso=torso, legs=legs, timer_hours="2"
+        "set_heat", heat_side="left", shoulder=shoulder, torso=torso, legs=legs, timer_hours=hours
     )
     assert runtime.frames() == [
         p2.query(p2.Query.HEAT_ZONES),
         p2.heat(expected),
         p2.query(p2.Query.HEAT_ZONES),
         p2.query(p2.Query.HEAT_ZONES),
-        p2.heat_timer(2),
+        bytes.fromhex(timer_frame),
     ]
-    assert runtime.coordinator.controller_state["ambient_right_legs_heat"] == 9
+    assert runtime.coordinator.controller_state["ambient_right_legs_heat"] == 23
     assert runtime.coordinator.controller_state["ambient_left_legs_heat"] == legs
+
+
+@pytest.mark.parametrize(("peer", "requested"), [
+    ((0, 0, 24), (6, 12, 18)),
+    ((0, 0, 0), (6, 12, 24)),
+    ((0, 0, 0), (0, 0, 0)),
+])
+async def test_long_heat_timer_rejects_high_power_and_off_before_writing(hass, peer, requested):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    runtime.client.write_gatt_char.side_effect = lambda *_a, **_kw: runtime.receive(
+        _heat_reply((*peer, 1, 2, 3))
+    )
+    shoulder, torso, legs = requested
+    with raises_key("ambient_low_power_heat_timer"):
+        await runtime.action(
+            "set_heat", heat_side="left", shoulder=shoulder, torso=torso, legs=legs, timer_hours=12
+        )
+    assert runtime.frames() == [p2.query(p2.Query.HEAT_ZONES)]
 
 
 async def test_heat_action_never_writes_from_old_or_incomplete_state(hass):
