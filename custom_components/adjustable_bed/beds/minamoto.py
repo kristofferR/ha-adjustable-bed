@@ -1,10 +1,10 @@
-"""Explicit Minamoto Bed P1/P2 control and P2 recurring alarm actions."""
+"""Explicit Minamoto Bed P1/P2 control and alarm actions."""
 
 from __future__ import annotations
 
 import asyncio
 from collections import deque
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
@@ -27,7 +27,7 @@ from ..const import MINAMOTO_VARIANTS
 from ..errors import BedNotConnectedError, failed, invalid
 from ..execution import HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import minamoto as app
-from .base import BedController
+from .base import BedController, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .entity_specs import (
     ControllerButtonSpec,
@@ -49,7 +49,7 @@ from .okin_dual_route import (
 WRITE_TIMEOUT = 5.0
 ALARM_REPLY_TIMEOUT = 2.0
 EXECUTION = ExecutionCapabilities(hold="stream", hold_controls=frozenset(app.HOLD_CONTROLS))
-P2_ALARM = AlarmCapability(
+ALARM = AlarmCapability(
     weekdays=True,
     slots=2,
     requires_slot=True,
@@ -115,6 +115,7 @@ class MinamotoController(BedController):
         self._subscription: object | None = None
         self._notifications: deque[tuple[str, str]] = deque(maxlen=16)
         self._alarm_reports: dict[int, app.AlarmReport] = {}
+        self._saved_alarms: dict[int, app.AlarmReport] = {}
         self._alarm_lock = asyncio.Lock()
         self._alarm_query: _AlarmQuery | None = None
         self._alarm_pending: set[int] = set()
@@ -140,6 +141,22 @@ class MinamotoController(BedController):
     @property
     def supports_preset_anti_snore(self) -> bool:
         return True
+
+    @property
+    def supports_memory_presets(self) -> bool:
+        return True
+
+    @property
+    def supports_memory_programming(self) -> bool:
+        return True
+
+    @property
+    def memory_slot_count(self) -> int:
+        return 2
+
+    @property
+    def memory_slots_recalled_by_presets(self) -> frozenset[int]:
+        return frozenset({1, 2})
 
     @property
     def supports_clock_sync(self) -> bool:
@@ -209,7 +226,61 @@ class MinamotoController(BedController):
                 diagnostic=True,
                 cancel_movement=False,
             ),
+            *(
+                ControllerButtonSpec(
+                    f"minamoto_enable_alarm_{slot}",
+                    f"Enable saved alarm {slot}",
+                    lambda ctrl, selected=slot: require_controller(ctrl, MinamotoController)._enable_saved_alarm(selected),
+                    "mdi:alarm-check",
+                    translation_key="minamoto_enable_alarm",
+                    translation_placeholders={"slot": str(slot)},
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    combine_sides=False,
+                )
+                for slot in (1, 2)
+            ),
         )
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, Any]:
+        return {"alarms": {
+            str(slot): [report.hour, report.minute, report.weekdays, report.mode]
+            for slot, report in self._saved_alarms.items()
+        }}
+
+    def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
+        saved = state.get("alarms")
+        self._saved_alarms.clear()
+        if not isinstance(saved, dict):
+            return
+        modes = app.P1_ALARM_MODES if self._route == "p1" else app.P2_ALARM_MODES
+        for slot in (1, 2):
+            fields = saved.get(str(slot))
+            if not isinstance(fields, list) or len(fields) != 4:
+                continue
+            hour, minute, weekdays, mode = fields
+            if (
+                all(type(value) is int for value in fields)
+                and 0 <= hour < 24 and 0 <= minute < 60 and 0 < weekdays <= 0xFF
+                and mode in modes.values()
+            ):
+                self._saved_alarms[slot] = app.AlarmReport(slot, hour, minute, weekdays, mode, True)
+
+    async def _enable_saved_alarm(self, slot: int) -> None:
+        saved = self._saved_alarms.get(slot)
+        if saved is None:
+            raise invalid("minamoto_alarm_not_saved", slot=slot)
+        modes = app.P1_ALARM_MODES if self._route == "p1" else app.P2_ALARM_MODES
+        weekdays = (
+            tuple(day for day in range(7) if saved.weekdays & (1 << ((day + 1) % 7)))
+            if saved.weekdays > 0x80 else ()
+        )
+        await self.configure_alarm(AlarmRequest(
+            enabled=True, slot=slot, hour=saved.hour, minute=saved.minute, weekdays=weekdays,
+            wake_action=next(action for action, mode in modes.items() if mode == saved.mode),
+            confirm_custom_position=True, reference_time=dt_util.now(),
+        ))
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -418,6 +489,9 @@ class MinamotoController(BedController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
+        await self._hold(control, duration_ms)
+
+    async def _hold(self, control: str, duration_ms: int) -> None:
         link = self._require_link()
         cancel = self._coordinator.cancel_command
         frame = app.control_frame(self._route, control)
@@ -532,29 +606,25 @@ class MinamotoController(BedController):
         await self._press("memory_2")
 
     async def preset_memory(self, memory_num: int) -> None:
-        raise NotImplementedError
+        self.validate_memory_recall(memory_num)
+        await self._press(f"memory_{memory_num}")
 
     async def program_memory(self, memory_num: int) -> None:
-        raise NotImplementedError
+        self.validate_memory_recall(memory_num)
+        await self._hold(f"memory_{memory_num}", app.MEMORY_SAVE_MS)
 
     async def sync_clock(self) -> None:
         await self._send(self._require_link(), app.clock_frame(self._route, dt_util.now()))
 
     async def refresh_alarms(self) -> None:
         async with self._alarm_lock:
-            link = self._require_link()
-            if self._route == "p1":
-                await self._send(link, app.query_frames("p1")[0])
-            else:
-                await self._send_alarm_queries(link, (1, 2))
+            await self._send_alarm_queries(self._require_link(), (1, 2))
 
     @property
-    def alarm_capability(self) -> AlarmCapability | None:
-        return P2_ALARM if self._route == "p2" else None
+    def alarm_capability(self) -> AlarmCapability:
+        return ALARM
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
-        if self.alarm_capability is None:
-            raise self.not_supported("set_alarm")
         if alarm.slot not in (1, 2):
             raise invalid(
                 "alarm_value_out_of_range", device_name=self._coordinator.name, option="slot", min=1, max=2
@@ -563,14 +633,13 @@ class MinamotoController(BedController):
             return
         if not alarm.time_provided:
             raise invalid("alarm_time_required")
-        if not alarm.weekdays:
-            raise invalid("alarm_weekdays_required")
         if alarm.wake_action not in app.P2_ALARM_MODES:
             raise invalid("alarm_wake_action_required", device_name=self._coordinator.name)
         if not alarm.confirm_custom_position:
             raise invalid("alarm_confirmation_required", device_name=self._coordinator.name)
 
-    async def _receiver_reports_smartbed(self, link: Link) -> bool:
+    async def _receiver_matches_alarm_route(self, link: Link) -> bool:
+        prefix = "okin" if self._route == "p1" else "smartbed"
         if backend := native_bluez_backend(link.client):
             from bleak.backends.bluezdbus import manager as bluez
 
@@ -585,7 +654,7 @@ class MinamotoController(BedController):
                 native_bluez_backend(link.client) is backend
                 and backend._device_path == path
                 and isinstance(name, str)
-                and name.lower().startswith("smartbed")
+                and name.lower().startswith(prefix)
             )
 
         # The selected scanner's packet is evidence on proxy and native HCI paths.
@@ -597,11 +666,10 @@ class MinamotoController(BedController):
             self._coordinator.hass, address.upper(), client_source(link.client),
         )
         return raw is not None and raw_has_complete_local_name_matching(
-            raw, lambda name: name.lower().startswith(b"smartbed"),
+            raw, lambda name: name.lower().startswith(prefix.encode()),
         )
 
-    @staticmethod
-    def _require_alarm_gatt(link: Link) -> None:
+    def _require_alarm_gatt(self, link: Link) -> None:
         writes, notifications = uart_candidates(link.client.services)
         route = link.write.uuid.lower(), link.notify.uuid.lower()
         uart_pair = route == (NUS_WRITE, NUS_NOTIFY) and (
@@ -611,7 +679,7 @@ class MinamotoController(BedController):
             writes != [link.write]
             or notifications != [link.notify]
             or not (uart_pair or route == (FFE9_WRITE, FFE4_NOTIFY))
-            or "write-without-response" not in link.write.properties
+            or ("write" if self._route == "p1" else "write-without-response") not in link.write.properties
             or not {"notify", "indicate"}.intersection(link.notify.properties)
         ):
             raise invalid("minamoto_alarm_gatt")
@@ -624,20 +692,22 @@ class MinamotoController(BedController):
         verify: Callable[[], None] | None = None,
         track_command_write: bool = True,
     ) -> None:
-        frames = app.query_frames("p2")
-        for index, slot in enumerate(slots):
+        frames = app.query_frames(self._route)
+        queries = ((slots, frames[0]),) if self._route == "p1" else tuple(
+            ((slot,), frames[slot - 1]) for slot in slots
+        )
+        for index, (query_slots, frame) in enumerate(queries):
             if index:
                 await asyncio.sleep(app.QUERY_GAP)
 
-            def submitted(slot: int = slot) -> None:
+            def submitted(query_slots: tuple[int, ...] = query_slots) -> None:
                 # Repeated diagnostic reads still show reports. Once requests
                 # overlap, their untagged replies cannot qualify this slot.
-                if slot in self._alarm_pending:
-                    self._alarm_fenced.add(slot)
-                self._alarm_pending.add(slot)
+                self._alarm_fenced.update(self._alarm_pending.intersection(query_slots))
+                self._alarm_pending.update(query_slots)
 
             await self._send(
-                link, frames[slot - 1], before_write=verify, on_submit=submitted,
+                link, frame, before_write=verify, on_submit=submitted,
                 track_command_write=track_command_write,
             )
 
@@ -676,7 +746,7 @@ class MinamotoController(BedController):
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)
-        target = app.p2_alarm_target(alarm)
+        target = app.alarm_target(self._route, alarm)
         async with self._alarm_lock:
             link = self._require_link()
             generation = self._coordinator.connection_generation
@@ -700,32 +770,38 @@ class MinamotoController(BedController):
                 ):
                     raise BedNotConnectedError()
 
-            smartbed = await self._receiver_reports_smartbed(link)
+            matches = await self._receiver_matches_alarm_route(link)
             verify()
-            if not smartbed:
+            if not matches:
                 raise invalid("minamoto_alarm_receiver")
             self._require_alarm_gatt(link)
             if subscription is None:
                 raise failed("minamoto_alarm_no_reply")
 
             selected = (alarm.slot,)
-            required = (1, 2) if alarm.enabled else selected
+            regular = self._route == "p1"
+            required = (1, 2) if regular or alarm.enabled else selected
             try:
                 before = await self._query_alarm_slots(link, generation, required, verify)
             except TimeoutError as err:
                 raise failed("minamoto_alarm_no_reply") from err
-            if alarm.enabled:
-                sibling = before[3 - alarm.slot]
-                if sibling.enabled:
-                    if sibling.mode not in app.P2_ALARM_MODES.values():
-                        raise failed("minamoto_alarm_sibling_mode", slot=sibling.slot)
-                    if (sibling.hour, sibling.minute) == (target.hour, target.minute) or (
-                        sibling.mode == target.mode
-                    ):
-                        raise invalid("minamoto_alarm_duplicate", slot=sibling.slot)
-            elif not before[alarm.slot].enabled:
+            sibling = before.get(3 - alarm.slot)
+            if alarm.enabled and sibling is not None and sibling.enabled:
+                if not regular and sibling.mode not in app.P2_ALARM_MODES.values():
+                    raise failed("minamoto_alarm_sibling_mode", slot=sibling.slot)
+                if (sibling.hour, sibling.minute) == (target.hour, target.minute) or sibling.mode == target.mode:
+                    raise invalid("minamoto_alarm_duplicate", slot=sibling.slot)
+            if not alarm.enabled and not before[alarm.slot].enabled:
                 note_frame_skipped()
                 return
+
+            frame = app.p2_alarm_frame(target)
+            if regular:
+                assert sibling is not None
+                if not alarm.enabled:
+                    prior = before[alarm.slot]
+                    target = replace(target, hour=prior.hour, minute=prior.minute)
+                frame = app.p1_alarm_frame(target, sibling)
 
             submitted = False
 
@@ -735,12 +811,12 @@ class MinamotoController(BedController):
 
             try:
                 await self._send(
-                    link, app.p2_alarm_frame(target), cancel,
+                    link, frame, cancel,
                     before_write=verify, on_submit=mark_submitted, retry_in_progress=False,
                 )
                 verify()
                 await asyncio.sleep(app.ALARM_REQUERY_DELAY)
-                after = await self._query_alarm_slots(link, generation, selected, verify)
+                after = await self._query_alarm_slots(link, generation, required if regular else selected, verify)
             except asyncio.CancelledError as err:
                 if submitted and cancel.is_set():
                     raise failed("minamoto_alarm_unconfirmed") from err
@@ -752,6 +828,19 @@ class MinamotoController(BedController):
             observed = after[alarm.slot]
             if (target.enabled and observed != target) or (not target.enabled and observed.enabled):
                 raise failed("minamoto_alarm_unconfirmed")
+            if regular and sibling is not None:
+                expected = sibling if sibling.enabled else replace(sibling, weekdays=0)
+                peer = after[sibling.slot]
+                if not peer.enabled:
+                    peer = replace(peer, weekdays=0)
+                if peer != expected:
+                    raise failed("minamoto_alarm_unconfirmed")
+
+            remembered = observed if alarm.enabled else before[alarm.slot]
+            modes = app.P1_ALARM_MODES if regular else app.P2_ALARM_MODES
+            if remembered.mode in modes.values():
+                self._saved_alarms[alarm.slot] = remembered
+                self._coordinator.save_app_state(self)
 
 
 async def build_controller(ctx: BuildContext) -> MinamotoController:

@@ -3756,6 +3756,9 @@
       "minamoto_refresh_alarms": {
         "name": "Refresh alarms"
       },
+      "minamoto_enable_alarm": {
+        "name": "Enable saved alarm {slot}"
+      },
       "simmons_inclined_left": {
         "name": "Inclined left"
       },
@@ -16444,10 +16447,13 @@
       "message": "Minamoto Bed does not support moving for a specified duration."
     },
     "minamoto_alarm_receiver": {
-      "message": "Changing an alarm requires a P2 receiver with a Bluetooth name beginning with SmartBed."
+      "message": "Changing an alarm requires a Bluetooth name beginning with OKIN for P1 or SmartBed for P2."
     },
     "minamoto_alarm_gatt": {
-      "message": "Changing an alarm requires one matching SmartBed Bluetooth write and notification channel."
+      "message": "Changing an alarm requires one matching Bluetooth write and notification channel."
+    },
+    "minamoto_alarm_not_saved": {
+      "message": "Home Assistant has no saved schedule for alarm slot {slot}. Set its time and wake position first."
     },
     "minamoto_alarm_no_reply": {
       "message": "The bed did not report the alarm slots needed for this change."
