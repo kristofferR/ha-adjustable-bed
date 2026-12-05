@@ -274,6 +274,7 @@ from .const import (
     RICHMAT_MH_APPS,
     RICHMAT_WILINKE_SERVICE_UUIDS,
     SLEEPYS_BOX24_WRITE_CHAR_UUID,
+    SOFTIDE_EEBB_BED_TYPES,
 )
 
 if TYPE_CHECKING:
@@ -597,6 +598,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "ergosportive": _BuilderSpec("keeson.ergosportive"),
     "softide": _BuilderSpec("sleep_assistant.softide"),
     BED_TYPE_SOFTIDE_335: _BuilderSpec("sleep_assistant.softide_335"),
+    **dict.fromkeys(SOFTIDE_EEBB_BED_TYPES, _BuilderSpec("softide_eebb")),
     "kingkoil": _BuilderSpec("keeson.kingkoil"),
     BED_TYPE_DUNLOPILLO: _BuilderSpec("keeson.dunlopillo"),
     BED_TYPE_JUNASLEEP: _BuilderSpec("keeson.junasleep"),

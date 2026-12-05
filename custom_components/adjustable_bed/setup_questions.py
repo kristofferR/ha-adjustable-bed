@@ -416,6 +416,7 @@ from .profiles import (
     sealy_smart_life,
     secret_motionbed,
     softide_335,
+    softide_eebb,
     svenson,
     vispring,
 )
@@ -5830,6 +5831,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             profile := cheers_smart_butler.profile(data.get(CONF_PRODUCT_TYPE))
         ) is not None else {},
     ),
+    **{
+        bed_type: SetupProfile(
+            owns={
+                CONF_MOTOR_COUNT: 2,
+                CONF_HAS_MASSAGE: True,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: profile.refresh_ms,
+            },
+            questions=(
+                Question(softide_eebb.CONF_SOFTIDE_BED_SIDE, softide_eebb.SIDE_LABELS, "left"),
+            ) if profile.side_selectable else (),
+        )
+        for bed_type, profile in softide_eebb.PROFILES.items()
+    },
     BED_TYPE_SOFTIDE_335: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,

@@ -2262,6 +2262,8 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "softide":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="3", layout_id="softide",
                         entry_data={"protocol_variant": "3", "product_type": "primary", "ble_device_name": "KSWF16S182"})
+    if bed_type in const.SOFTIDE_EEBB_BED_TYPES:
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="softide_eebb")
     if bed_type == const.BED_TYPE_SOFTIDE_335:
         name = "Softide test receiver"
         return Scenario(
@@ -3241,6 +3243,13 @@ def route_scenarios() -> list[Scenario]:
                 protocol_variant=layout, layout_id="konfurt", properties=properties))
     from custom_components.adjustable_bed.profiles.softide import MODELS as SOFTIDE_MODELS
     from custom_components.adjustable_bed.profiles.softide import ROUTES as SOFTIDE_ROUTES
+
+    for bed_type in (const.BED_TYPE_SOFTIDE_BLE_H, const.BED_TYPE_SOFTIDE_BLE_M):
+        for side in ("right", "both"):
+            scenarios.append(dataclasses.replace(
+                default_scenario(bed_type), id=f"{bed_type}:{side}",
+                entry_data={const.CONF_SOFTIDE_BED_SIDE: side},
+            ))
 
     for model in SOFTIDE_MODELS:
         for route in SOFTIDE_ROUTES:
@@ -5078,6 +5087,12 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             client._backend = Mock(spec=ESPHomeClient)
             controller._coordinator.connection_generation += 1
             await controller.async_on_connect(SimpleNamespace(client=client, is_current=lambda: True))
+            return
+        if bed_type in {"luxury_20_remote", "softide_ble_h", "softide_ble_m"}:
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, is_current=lambda: controller.client.is_connected,
+                async_start_notify=controller.start_notify,
+            ))
             return
         if bed_type == "qms_trimix":
             await controller.async_on_connect(SimpleNamespace(

@@ -159,6 +159,7 @@ bed has been tested on real hardware.
 | [Smart Zone Bed](docs/beds/smart-zone-bed.md) | Smart Zone Bed pressure controls and readings | 2ZONE, iZONE, 6ZONE |
 | [SmartBed](docs/beds/smartbed.md) | SmartBed app: CB, Standard, Dacheng, CB24, CB27, CB24AB, CB1221 and CB27New receivers, and the 126 and 265 headboards | OKIN, Amada, Lucid L600 |
 | [Snore Monitor](docs/beds/onlysnore.md) | Snore Monitor | OKIN |
+| [Softide BLE remotes](docs/beds/softide-eebb.md) | [Luxury 2.0 Remote, Softide BLE H and Softide BLE M](docs/beds/softide-eebb.md#choosing-a-profile) | Select the matching app manually |
 | [Solace](docs/beds/ff_frame.md) | [Solace remotes and the HomeKobo, Sealy MotionFlex and Sweet Night apps](docs/beds/ff_frame.md#solace-name-routes), [Woosa Sleep app](docs/beds/ff_frame.md#woosa-sleep), [Sophie app](docs/beds/ff_frame.md#sophie), [Sealy FlexiRest app](docs/beds/ff_frame.md#sealy-flexirest), [BedSense app](docs/beds/ff_frame.md#bedsense), [Adjustable bed 8.0 app (QMS / Tri-mix)](docs/beds/ff_frame.md#adjustable-bed-80), [Motion Bed app](docs/beds/ff_frame.md#motion-bed), [ELECTROBED app (S3-4)](docs/beds/ff_frame.md#electrobed-s3-4) | Solace, Sealy, Woosa |
 | [StarCode](docs/beds/okin-nframe.md#adjustablem5x4) | [AdjustableM5X4](docs/beds/okin-nframe.md#adjustablem5x4), [AdjustableM5X5](docs/beds/starcode-m5x5.md), [Adjustable Comfort M1X12](docs/beds/starcode-m1x12.md) | StarCode |
 | [Stareep](docs/beds/stareep.md) | Stareep app, standalone R3 and S3 motor bases and MI 70 temperature control (manual setup) | Stareep |
