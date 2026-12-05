@@ -189,6 +189,22 @@ async def test_frozen_receive_boundaries(chunks, accepted):
 
 
 @pytest.mark.parametrize(
+    ("header", "preserves_reply"),
+    [("6e2000", False), ("6e2001", True), ("6e2002", True), ("6e2003", True)],
+)
+async def test_short_extended_length_resynchronizes_after_progress(header, preserves_reply):
+    receiver = Receiver()
+    clock_reply = bytes.fromhex("6e09010078")
+    try:
+        assert receiver.feed(bytes.fromhex(header) + clock_reply) == (
+            [clock_reply] if preserves_reply else []
+        )
+        assert not receiver.pending
+    finally:
+        receiver.close()
+
+
+@pytest.mark.parametrize(
     "chunks",
     [
         ("6e210b006e09010078008a",),

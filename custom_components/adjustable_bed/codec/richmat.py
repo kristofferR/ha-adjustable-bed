@@ -90,15 +90,18 @@ class NextHeaderBuffer:
     and firmware (``40``) records are consumed without exposing their payloads.
     Garvee disables this extra framing and passes those prefixes as common records.
 
-    Unlike the app's unclosed malformed-length branches, impossible lengths
-    discard pending input. A truncated ``40`` header waits safely for byte 3.
-    The caller owns the profile's residual-data expiry timer and calls expire.
-    No existing Richmat route uses this parser implicitly.
+    Impossible lengths discard pending input by default. Thrive Sleep opts in
+    to scanning for the next header after a short positive ``20`` length.
+    A truncated ``40`` header waits safely for byte 3. The caller owns the
+    profile's residual-data expiry timer and calls expire.
     """
 
-    def __init__(self, *, length_prefixed_non_bed: bool = True) -> None:
+    def __init__(
+        self, *, length_prefixed_non_bed: bool = True, resync_short_bed_records: bool = False
+    ) -> None:
         self.pending = bytearray()
         self._length_prefixed_non_bed = length_prefixed_non_bed
+        self._resync_short_bed_records = resync_short_bed_records
 
     def feed(self, data: bytes) -> list[bytes]:
         """Return only common and checksum-valid bed records, without state decoding."""
@@ -130,6 +133,9 @@ class NextHeaderBuffer:
                     size = len(self.pending)
                 minimum = 1
             if size < minimum:
+                if self._resync_short_bed_records and kind == 0x20 and size > 0:
+                    del self.pending[:size]
+                    continue
                 self.pending.clear()
                 break
             if len(self.pending) < size:
