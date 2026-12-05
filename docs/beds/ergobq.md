@@ -163,7 +163,9 @@ segments. DP41 schedule reports update the **Reported schedules** diagnostic
 sensor. Its attributes list the reported tasks, times, weekdays and enabled
 states. A deletion removes its task and a clear-all empties the list. A reply
 for a pending schedule write updates that task. Other reports replace the list.
-Schedule writes use complete caller-provided records.
+Schedule writes use complete caller-provided records. A save or toggle that
+still awaits a report after one second requests full state on the same link.
+Each task has one refresh timer. Deletion does not start a refresh timer.
 
 ### STOP and release behavior
 
@@ -199,9 +201,10 @@ from diagnostics, including fragmented authentication writes.
 
 Notifications use Home Assistant's Bluetooth stack and negotiated MTU. The
 controller waits for the proven channel authentication response before sending
-controls, RTC calibration and the initial feature/full-state queries. A rejected
-or timed-out authentication fails closed. No Bluetooth bond or Android-specific
-MTU-request API is added.
+controls, RTC calibration and the initial feature and full-state queries. A
+rejected or timed-out authentication fails closed. When the Bluetooth connection
+mode allows recovery, it starts after one second and authenticates the new link
+from scratch. Metadata remains available through the refresh action.
 
 #### Controls
 
@@ -225,22 +228,26 @@ maintenance controls are opt-in.
 | Notify settle | 0.5 s |
 | GATT write | 5 s, at most 3 attempts, 1 s retry delay |
 | Link authentication | 30 s; nonempty CMD03 first byte 1 succeeds |
-| Metadata | 10 s sync wait; 1 s last-fragment response wait |
-| Unlink | 6 s sync wait; 1 s last-fragment response wait |
+| Metadata | 10 s protocol wait; 1 s last-fragment notification wait |
+| Unlink | 6 s protocol wait; 1 s last-fragment notification wait |
 | Gesture | One target on start, one DP5 on release; no refresh |
-| RTC / feature query | No proven response/ACK contract |
+| Startup queries after authentication | RTC first, feature at +0.5 s, full state at +2 s |
+| Pending schedule refresh | Full state at +1 s after save or toggle |
 <!-- /generated -->
 
 RTC and feature-query transmission does not establish device acceptance.
-Metadata/unlink responses use their own command and nonempty-payload contract.
-An unlink response alone is not interpreted as a success code; the integration
-releases that connection and requires fresh authentication.
+During a metadata or unlink write, the last fragment can be followed by any
+notification. The operation still waits for a separate validated response with
+the matching command and a nonempty payload. A bed-initiated removal revokes
+that connection immediately and schedules its disconnect. An explicit unlink
+also releases its original connection and requires fresh authentication.
 
 #### Notifications
 
 All caches, callbacks and pending waits belong to one connection and are
-invalidated when it ends. Unrecognized DPs and opaque command payloads do not
-create raw controls or sensors.
+invalidated when it ends. Side and bed identity feedback accept the product's
+enum names and indices. Fault flags use the low 32 bits of the native fault
+report. Diagnostics can capture opaque feature and system-exception packets.
 
 #### Services
 

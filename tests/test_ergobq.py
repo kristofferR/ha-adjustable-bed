@@ -6,7 +6,9 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.ergobq.controller import (
     MASSAGE_MODE,
     POSITIONS,
@@ -14,9 +16,12 @@ from custom_components.adjustable_bed.beds.ergobq.controller import (
 )
 from custom_components.adjustable_bed.codec import ergobq as codec
 from custom_components.adjustable_bed.controller_state import ControllerState
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import ergobq as app
 from custom_components.adjustable_bed.redaction import REDACTED, redact_bundle
 from tests.error_helpers import raises_key
+from tests.hold_lease_wire import virtual_clock
 
 
 async def bed(*, serial="", authorized=True):
@@ -38,12 +43,35 @@ async def bed(*, serial="", authorized=True):
         disconnect=AsyncMock(),
     )
     state = ControllerState()
+    background = []
+
+    def spawn(_hass, operation, *, name, **_kwargs):
+        task = asyncio.create_task(operation, name=name)
+        background.append(task)
+        return task
+
+    async def disconnect(*, expected_session):
+        if expected_session():
+            await client.disconnect()
+            return True
+        return False
+
+    async def run_query(operation, *, run_if, **_kwargs):
+        if run_if():
+            await operation(c)
+
     co = SimpleNamespace(
         client=client,
+        hass=None,
+        connection_generation=1,
+        background=background,
+        async_disconnect=AsyncMock(side_effect=disconnect),
+        async_execute_controller_query=AsyncMock(side_effect=run_query),
         address="AA:BB:CC:DD:EE:FF",
         name="ErgoBQ",
         entry=SimpleNamespace(
-            data={"product_type": "txbazdssmqcnndfc", app.SERIAL: serial, app.STAMP: "12"}
+            data={"product_type": "txbazdssmqcnndfc", app.SERIAL: serial, app.STAMP: "12"},
+            async_create_background_task=spawn,
         ),
         cancel_command=asyncio.Event(),
         record_command_trace=MagicMock(),
@@ -52,8 +80,8 @@ async def bed(*, serial="", authorized=True):
             (u.key, u.value) for u in updates
         ),
     )
-    c = ErgoBQController(co)
-    c.profile = replace(c.profile, notify_settle=0, retry_delay=0)
+    c = co.controller = ErgoBQController(co)
+    c.profile = replace(c.profile, notify_settle=0, retry_delay=0, feature_delay=0, state_delay=0)
     await c.start_notify()
     c._authorized = authorized
     receive = client.start_notify.call_args.args[1]
@@ -69,8 +97,11 @@ async def test_authentication_gate_and_no_invented_query_ack():
     with pytest.raises(ConnectionError):
         await c.preset_flat()
 
+    written = []
+
     async def send(_char, data, **_kwargs):
         packet = codec.parse_frame(data)
+        written.append((packet.command, asyncio.get_running_loop().time()))
         if packet.command == 3:
             receive(None, bytearray(codec.frame(3, b"")))  # Empty payload cannot authorize.
             assert not c._authorized
@@ -78,9 +109,14 @@ async def test_authentication_gate_and_no_invented_query_ack():
 
     client.write_gatt_char.side_effect = send
     session = SimpleNamespace(is_current=lambda: True)
-    await c.async_after_connect(session)
+    c.profile = replace(c.profile, feature_delay=app.PROFILE.feature_delay, state_delay=app.PROFILE.state_delay)
+    with virtual_clock():
+        await c.async_after_connect(session)
     assert c._authorized
-    assert [codec.parse_frame(bytes.fromhex(f)).command for f in frames(client)] == [3, 12, 0, 2]
+    start = written[0][1]
+    assert [(command, time - start) for command, time in written] == [
+        (3, 0), (12, 0), (0, 0.5), (2, 2),
+    ]
     auth_trace = co.record_command_trace.call_args_list[0].kwargs["payload"]
     assert auth_trace["hex"] == REDACTED
 
@@ -108,6 +144,59 @@ async def test_command_owned_startup_checks_its_caller_before_gatt():
     ), pytest.raises(asyncio.CancelledError):
         await c.async_after_connect(SimpleNamespace(is_current=lambda: True))
     client.write_gatt_char.assert_not_awaited()
+
+
+async def test_drop_recovers_after_one_second_and_reauthenticates_without_replaying_stop(
+    hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection,
+):
+    entry = MockConfigEntry(domain=const.DOMAIN, data={
+        "address": "AA:BB:CC:DD:EE:FF", "bed_type": const.BED_TYPE_ERGOBQ,
+        "product_type": "txbazdssmqcnndfc", app.STAMP: "12",
+        const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_IDLE,
+    })
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    client = mock_bleak_client
+    tx = SimpleNamespace(uuid=codec.WRITE, properties=["write"], descriptors=[], handle=1)
+    rx = SimpleNamespace(uuid=codec.NOTIFY, properties=["notify"], descriptors=[], handle=2)
+    service = SimpleNamespace(uuid=codec.SERVICE, characteristics=[tx, rx])
+    client.services = MagicMock()
+    client.services.__iter__.return_value = [service]
+    client.services.get_service.side_effect = {codec.SERVICE: service}.get
+    client.start_notify = AsyncMock()
+    client.stop_notify = AsyncMock()
+    client.mtu_size = 247
+
+    async def write(_char, packet, **_kwargs):
+        if packet == codec.auth("12"):
+            _, receive = client.start_notify.await_args.args
+            receive(rx, bytearray.fromhex("55aa00030001011bc6"))
+
+    client.write_gatt_char = AsyncMock(side_effect=write)
+    try:
+        with virtual_clock():
+            assert await coordinator.async_connect()
+            lost_at = hass.loop.time()
+            client.is_connected = False
+            coordinator._on_disconnect(client)
+            timer = coordinator._reconnect_timer
+            assert timer is not None
+            assert timer.when() - lost_at == pytest.approx(1, abs=0.03)
+            with pytest.raises(BedNotConnectedError):
+                await coordinator.async_stop_command()
+            assert mock_establish_connection.await_count == 1
+            timer.cancel()
+            coordinator._schedule_auto_reconnect()
+            recovery = coordinator._reconnect_task
+            assert recovery is not None
+            await recovery
+            assert coordinator.is_connected
+            assert mock_establish_connection.await_count == 2
+            assert [codec.parse_frame(bytes.fromhex(frame)).command for frame in frames(client)] == [
+                3, 12, 0, 2, 3, 12, 0, 2,
+            ]
+    finally:
+        await coordinator.async_shutdown()
 
 
 async def test_cancel_inflight_start_settles_before_original_session_release():
@@ -240,14 +329,28 @@ async def test_metadata_and_unlink_use_their_own_nonempty_response():
 
     async def sent(_char, data, **_kwargs):
         request = codec.parse_frame(data)
-        receive(None, bytearray(codec.frame(5, codec.number(1, 7).encode())))
-        assert all(not waiter.done() for command, waiter in c._waiters if command is not None)
+        receive(None, bytearray(b"\x55\xaa"))  # Only the raw notification completes the write wait.
+        assert c._write_notification is not None and c._write_notification.done()
+        assert all(not waiter.done() for _, waiter in c._waiters)
         receive(None, bytearray(codec.frame(request.command, b"\x01")))
 
     client.write_gatt_char.side_effect = sent
     await c.metadata()
     await c.unlink()
     assert not c._authorized
+
+
+@pytest.mark.parametrize("new_generation", [False, True])
+async def test_device_unlink_invalidates_control_and_disconnects_only_its_generation(new_generation):
+    c, co, client, receive, _ = await bed()
+    receive(None, bytearray.fromhex("55aa0003000103da47"))
+    with pytest.raises(ConnectionError):
+        await c.stop_all()
+    if new_generation:
+        co.connection_generation += 1
+    await asyncio.gather(*co.background)
+    assert client.disconnect.await_count == int(not new_generation)
+    client.write_gatt_char.assert_not_awaited()
 
 
 async def test_unlink_timeout_also_invalidates_and_releases_original_link():
@@ -271,7 +374,7 @@ async def test_named_fault_and_partner_reports_remain_typed():
     body = b"".join(
         dp.encode()
         for dp in (
-            codec.raw(31, bytes.fromhex("00000081")),
+            codec.raw(31, bytes.fromhex("2200000081")),
             codec.enumeration(32, 9),
             codec.raw(33, bytes([255] * 6)),
         )
@@ -284,11 +387,23 @@ async def test_named_fault_and_partner_reports_remain_typed():
     assert state[PARTNER_CONNECTED] is True and state[PARTNER_BROADCAST] is True
     receive(
         None,
-        bytearray(codec.frame(5, codec.raw(31, b"\xff").encode() + codec.raw(33, b"").encode())),
+        bytearray(codec.frame(5, codec.raw(31, b"\x02").encode() + codec.raw(33, b"").encode())),
     )
     assert state[FAULT_FLAGS["head_motor"]] is False
+    assert state[FAULT_FLAGS["foot_motor"]] is True
     assert state[PARTNER_CONNECTED] is False
     assert c.position_number_specs == ()
+
+
+async def test_native_enum_and_fault_text_feedback():
+    from custom_components.adjustable_bed.beds.ergobq.controller import FAULTS, IDENTITY, SIDE
+
+    _, _, _, receive, state = await bed()
+    entries = (codec.DP(9, codec.Kind.STRING, b"controlAb"),
+               codec.DP(32, codec.Kind.STRING, b"1"),
+               codec.DP(31, codec.Kind.STRING, b" 0X11 00-00 00 80 "))
+    receive(None, bytearray(codec.frame(5, b"".join(dp.encode() for dp in entries))))
+    assert (state[SIDE], state[IDENTITY], state[FAULTS]) == ("ab", "a", 0x80)
 
 
 async def test_partial_massage_edits_preserve_sent_fields_and_newer_reports():

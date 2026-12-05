@@ -29236,7 +29236,7 @@
 "ergobq": {
 "info": {"bed_type": "ergobq", "controller": "ErgoBQController", "module": "ergobq.controller", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[500,"6e400002",false,"55aa000300040101313248e3",1,0],[507,"6e400002",false,"55aa000c0006695735a501009eda",1,0],[514,"6e400002",false,"55aa000000000614",1,0],[521,"6e400002",false,"55aa00020000c6b5",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[500,"6e400002",false,"55aa000300040101313248e3",1,0],[507,"6e400002",false,"55aa000c0006695735a501009eda",1,0],[1007,"6e400002",false,"55aa000000000614",1,0],[2507,"6e400002",false,"55aa00020000c6b5",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"6e400002",false,"55aa000400080102000400000041f3c7",1,0],[1007,"6e400002",false,"55aa000400050501000101813c",1,0]]},
 "head_down": {"status":"ok","writes":[[0,"6e400002",false,"55aa000400080102000400000000c307",1,0],[1007,"6e400002",false,"55aa000400050501000101813c",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"55aa000400050501000101813c",1,0]]},
@@ -29263,7 +29263,7 @@
 "cover:legs_open": {"as":"legs_up","ok":"ok","status":"same"},
 "cover:legs_close": {"as":"legs_down","ok":"ok","status":"same"},
 "cover:legs_stop": {"as":"legs_stop","ok":"ok","status":"same"},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"55aa000c0006695735b101009a9a",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"55aa000c0006695735b301005a3b",1,0]]},
 "light_level_0": {"status":"ok","writes":[[0,"6e400002",false,"55aa0004000833020004000000000e85",1,0]]},
 "light_level_1": {"status":"ok","writes":[[0,"6e400002",false,"55aa000400083302000400000001ce44",1,0]]},
 "light_level_49": {"status":"ok","writes":[[0,"6e400002",false,"55aa000400083302000400000031da44",1,0]]},

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections import Counter
 from collections.abc import Callable
 from contextvars import ContextVar
@@ -10,6 +11,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
 from ...codec import ergobq as codec
@@ -30,6 +32,7 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
     from ..lifecycle import ControllerSession
 
+_LOGGER = logging.getLogger(__name__)
 POSITIONS: Final = {dp: StateKey[int | None](f"ergobq_position_{dp}") for dp in app.AXES}
 CHILD_LOCK: Final = StateKey[bool | None]("ergobq_child_lock")
 MASSAGE_SYNC: Final = StateKey[bool | None]("ergobq_massage_sync")
@@ -78,6 +81,7 @@ class Link:
     client: BleakClient
     write: BleakGATTCharacteristic
     notify: BleakGATTCharacteristic
+    generation: int
 
 
 class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
@@ -88,13 +92,15 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._link: Link | None = None
         self._authorized = False
         self._receiver = codec.Receiver()
-        self._waiters: list[tuple[int | None, asyncio.Future[codec.Frame]]] = []
+        self._waiters: list[tuple[int, asyncio.Future[codec.Frame]]] = []
+        self._write_notification: asyncio.Future[None] | None = None
         self._massages: dict[str, codec.Massage] = {}
         self._massage_sync: bool | None = None
         self._sync_revision = 0
         self._private_write = ContextVar("ergobq_private_write", default=False)
         self._schedules: tuple[schedule_codec.Schedule, ...] | None = None
         self._pending_schedules: Counter[int] = Counter()
+        self._schedule_timers: dict[int, asyncio.TimerHandle] = {}
         self._partner: bytes | None = None
         self._diy: tuple[int, tuple[codec.Segment, ...]] | None = None
 
@@ -263,7 +269,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         *,
         setup: bool = False,
         on_submit: Callable[[], None] | None = None,
-        reply_command: int | None = None,
+        wait_for_notification: bool = False,
     ) -> None:
         chunk_size = max(1, link.client.mtu_size - 3)
         if "write-without-response" in link.write.properties:
@@ -276,9 +282,9 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                 if not self._current(link):
                     raise ConnectionError("ErgoBQ session changed before write")
                 reply = None
-                if reply_command is not None and pos + chunk_size >= len(packet):
+                if wait_for_notification and pos + chunk_size >= len(packet):
                     reply = asyncio.get_running_loop().create_future()
-                    self._waiters.append((reply_command, reply))
+                    self._write_notification = reply
                 private = self._private_write.set(packet[:4] == b"\x55\xaa\x00\x03")
                 try:
                     await self._write_gatt_with_retry(
@@ -306,7 +312,8 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                 finally:
                     self._private_write.reset(private)
                     if reply is not None:
-                        self._waiters = [(cmd, f) for cmd, f in self._waiters if f is not reply]
+                        if self._write_notification is reply:
+                            self._write_notification = None
                         reply.cancel()
 
     def _check_link(self, link: Link) -> None:
@@ -330,12 +337,13 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
 
     async def publish(self, entries: tuple[codec.DP, ...]) -> None:
         packet = codec.publish(entries)
-        task = next((dp.value[0] for dp in entries if dp.id == 41 and dp.kind is codec.Kind.RAW
+        record = next((dp.value for dp in entries if dp.id == 41 and dp.kind is codec.Kind.RAW
                      and len(dp.value) >= 2), None)
-        if task is None:
+        if record is None:
             await self.write_command(packet)
             return
 
+        task, status = record[:2]
         link = self._live()
         registered = False
 
@@ -351,20 +359,69 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             if registered and self._link is link:
                 self._finish_schedule_write(task)
             raise
+        if status != 0 and self._current(link) and task in self._pending_schedules:
+            self._schedule_refresh(link, task)
 
     def _finish_schedule_write(self, task: int) -> None:
         if self._pending_schedules[task] > 1:
             self._pending_schedules[task] -= 1
         else:
             self._pending_schedules.pop(task, None)
+            self._cancel_schedule_timer(task)
 
-    async def _wait(
-        self, future: asyncio.Future[codec.Frame], seconds: float, cancel: asyncio.Event
-    ) -> codec.Frame:
+    def _cancel_schedule_timer(self, task: int) -> None:
+        if (timer := self._schedule_timers.pop(task, None)) is not None:
+            timer.cancel()
+
+    def _clear_pending_schedules(self) -> None:
+        self._pending_schedules.clear()
+        for timer in self._schedule_timers.values():
+            timer.cancel()
+        self._schedule_timers.clear()
+
+    def _schedule_refresh(self, link: Link, task: int) -> None:
+        self._cancel_schedule_timer(task)
+
+        def due() -> None:
+            self._coordinator.entry.async_create_background_task(
+                self._coordinator.hass, self._refresh_pending_schedule(link, task, timer),
+                name="ErgoBQ schedule refresh", eager_start=False,
+            )
+
+        timer = asyncio.get_running_loop().call_later(self.profile.schedule_refresh_delay, due)
+        self._schedule_timers[task] = timer
+
+    async def _refresh_pending_schedule(self, link: Link, task: int, timer: asyncio.TimerHandle) -> None:
+        def pending() -> bool:
+            return (
+                self._current(link) and self._authorized
+                and self._schedule_timers.get(task) is timer and task in self._pending_schedules
+            )
+
+        async def query(_controller: BedController) -> None:
+            if pending():
+                await self._send(
+                    link, codec.frame(2), self._coordinator.cancel_command, setup=True,
+                )
+
+        try:
+            if pending():
+                await self._coordinator.async_execute_controller_query(
+                    query, run_if=pending, skip_disconnect=True, preserve_idle_deadline=True,
+                )
+        except (OSError, BleakError, HomeAssistantError) as err:
+            _LOGGER.debug("ErgoBQ schedule refresh ended: %s", err)
+        finally:
+            if self._schedule_timers.get(task) is timer:
+                self._schedule_timers.pop(task)
+
+    async def _wait[T](
+        self, future: asyncio.Future[T], seconds: float, cancel: asyncio.Event
+    ) -> T:
         async with asyncio.timeout(seconds):
             return await cancellable(self._await_future(future), cancel)
 
-    async def _await_future(self, future: asyncio.Future[codec.Frame]) -> codec.Frame:
+    async def _await_future[T](self, future: asyncio.Future[T]) -> T:
         return await future
 
     async def request(
@@ -383,15 +440,15 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._waiters.append((command, future))
         try:
             # The sync/controller deadline starts before enqueue. Metadata and
-            # unlink additionally wait up to 1 s for their nonempty response at
-            # the last fragment; no undocumented ACK payload is invented.
+            # unlink also wait for a notification at the last fragment. The
+            # protocol response must independently match the command and payload.
             async with asyncio.timeout(timeout):
                 await self._send(
                     link,
                     codec.frame(command, payload),
                     event,
                     setup=setup,
-                    reply_command=command if response_wait else None,
+                    wait_for_notification=response_wait,
                 )
                 result = await cancellable(self._await_future(future), event)
             self._check_link(link)
@@ -432,9 +489,16 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                 raise ConnectionError("ErgoBQ setup session changed")
             self._check_link(link)
             self._authorized = True
+            loop = asyncio.get_running_loop()
+            authorized_at = loop.time()
             await self._clock(link, cancel, setup=True)
-            # Sending these queries proves no device ACK or feature-bit meaning.
+            await cancellable(
+                asyncio.sleep(max(0, authorized_at + self.profile.feature_delay - loop.time())), cancel,
+            )
             await self._send(link, codec.frame(0), cancel, setup=True)
+            await cancellable(
+                asyncio.sleep(max(0, authorized_at + self.profile.state_delay - loop.time())), cancel,
+            )
             await self._send(link, codec.frame(2), cancel, setup=True)
         except BaseException:
             self._authorized = False
@@ -459,18 +523,18 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             or not {"write", "write-without-response"}.intersection(write.properties)
         ):
             raise ConnectionError("ErgoBQ BED GATT roles are missing")
-        link = self._link = Link(client, write, notify)
+        link = self._link = Link(client, write, notify, self._coordinator.connection_generation)
         self._receiver = codec.Receiver()
 
         def receive(_sender: BleakGATTCharacteristic, data: bytearray) -> None:
             if not self._current(link):
                 return
+            if (notice := self._write_notification) is not None and not notice.done():
+                notice.set_result(None)
             # Channel-auth payloads can contain private association data.
             for packet in self._receiver.feed(bytes(data)):
                 for command, waiter in tuple(self._waiters):
-                    if not waiter.done() and (
-                        command is None or command == packet.command and packet.payload
-                    ):
+                    if not waiter.done() and command == packet.command and packet.payload:
                         waiter.set_result(packet)
                 if packet.command == 5:
                     self.forward_raw_notification(codec.NOTIFY, packet.wire)
@@ -482,6 +546,17 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                     self.forward_controller_state_updates(*(
                         key(value) for key, value in zip(DEVICE_INFO, codec.device_info(packet.payload), strict=True)
                     ))
+                elif packet.command in {0, 14} and self._authorized:
+                    self.forward_raw_notification(codec.NOTIFY, packet.wire)
+                elif packet.command == 3 and self._authorized and len(packet.payload) == 1 and packet.payload != b"\x01":
+                    # Invalidate this link before any queued control or release
+                    # can reach it after the bed removes the association.
+                    self.on_disconnect()
+                    self._coordinator.entry.async_create_background_task(
+                        self._coordinator.hass, self._disconnect_association(link),
+                        name="ErgoBQ association removed", eager_start=False,
+                    )
+                    return
 
         try:
             await client.start_notify(notify, receive)
@@ -497,12 +572,15 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._massages.clear()
         self._massage_sync = None
         self._schedules = None
-        self._pending_schedules.clear()
+        self._clear_pending_schedules()
         self._partner = None
         self._diy = None
         for _, waiter in self._waiters:
             waiter.cancel()
         self._waiters.clear()
+        if self._write_notification is not None:
+            self._write_notification.cancel()
+            self._write_notification = None
         keys = (
             *POSITIONS.values(),
             CHILD_LOCK,
@@ -565,12 +643,15 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                     self.forward_controller_state_update(
                         LIGHT_TIMER_OPTION, option if option in app.LIGHT_TIMER_OPTIONS else None
                     )
-        for dp, key, options in ((9, SIDE, ("a", "b", "ab")), (32, IDENTITY, ("unset", "a", "b"))):
+        for dp, key, names, options in (
+            (9, SIDE, ("controlA", "controlB", "controlAb"), ("a", "b", "ab")),
+            (32, IDENTITY, ("unset", "a", "b"), ("unset", "a", "b")),
+        ):
             value = values.get(dp)
-            if type(value) is int:
-                self.forward_controller_state_update(
-                    key, options[value] if 0 <= value < len(options) else options[0]
-                )
+            if (index := codec.enum_index(value, names)) is not None:
+                self.forward_controller_state_update(key, options[index])
+            elif type(value) is int:
+                self.forward_controller_state_update(key, options[0])
         for dp, zone in ((12, "head"), (14, "legs")):
             value = values.get(dp)
             if isinstance(value, bytes) and len(value) >= 4:
@@ -603,9 +684,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                     f"{packed[5]} min" if f"{packed[5]} min" in app.LIGHT_TIMER_OPTIONS else None
                 ),
             )
-        faults = values.get(31)
-        if isinstance(faults, bytes):
-            bitmap = int.from_bytes(faults[:4], "big") if len(faults) >= 4 else 0
+        if (bitmap := codec.fault_bitmap(values.get(31))) is not None:
             self.forward_controller_state_update(FAULTS, bitmap)
             self.forward_controller_state_updates(
                 *(
@@ -640,7 +719,7 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         else:
             current = report.schedules[:5]
         if deleted == 255:
-            self._pending_schedules.clear()
+            self._clear_pending_schedules()
         elif deleted is not None:
             self._finish_schedule_write(deleted)
         else:
@@ -825,16 +904,28 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         packet = codec.auth(self._coordinator.entry.data.get(app.STAMP, ""), phase=phase)
         link = self._live()
         try:
-            await self.request(
+            response = await self.request(
                 3, packet[6:-2], timeout=self.profile.unlink_timeout, response_wait=True
             )
+            if response.payload[0] != 1:
+                raise ConnectionError("ErgoBQ unlink rejected")
         finally:
-            # A waiter match is not a decoded unlink success code. Even a timed
-            # out/cancelled write may have changed the association. HA releases
-            # its original link and requires fresh authentication afterward.
-            self.on_disconnect()
-            if self.client is link.client and link.client.is_connected:
-                await settled(link.client.disconnect())
+            # A timed-out or cancelled request may already have reached the bed.
+            if self._link is link:
+                self.on_disconnect()
+                await settled(self._disconnect_association(link))
+
+    async def _disconnect_association(self, link: Link) -> None:
+        def same_generation() -> bool:
+            coordinator = self._coordinator
+            return coordinator.connection_generation == link.generation and (
+                coordinator.client is link.client and coordinator.controller is self
+                or coordinator.client is None and coordinator.controller is None
+            )
+
+        await self._coordinator.async_disconnect(
+            expected_session=same_generation,
+        )
 
     def _format_command_trace_payload(self, command: bytes):
         if self._private_write.get() or command[:4] == b"\x55\xaa\x00\x03":

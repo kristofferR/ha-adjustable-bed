@@ -67,7 +67,7 @@ async def target():
 
 @pytest.mark.parametrize("status", [0, 1, 2])
 async def test_registered_complete_schedule_never_uses_a_partial_collection_cache(hass, status):
-    child, _, client = await target()
+    child, controller, client = await target()
     register_services(hass)
     with patch(
         "custom_components.adjustable_bed.services._resolve_sided_targets",
@@ -88,6 +88,7 @@ async def test_registered_complete_schedule_never_uses_a_partial_collection_cach
             },
             blocking=True,
         )
+    controller.on_disconnect()
     packet = codec.parse_frame(bytes.fromhex(frames(client)[0]))
     record = codec.parse_dps(packet.payload)[41]
     assert isinstance(record, bytes) and len(record) == 24

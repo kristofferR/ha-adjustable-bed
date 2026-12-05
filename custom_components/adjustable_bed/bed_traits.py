@@ -308,6 +308,8 @@ class BedTraits:
     passive_position_reconciliation: bool = False
     # Overrides the connection profile's connect timeout, in seconds.
     connection_timeout: float | None = None
+    # Overrides the delay before recovering an unexpected disconnect.
+    reconnect_delay: float | None = None
     # Travel limits in degrees, per axis, for frames whose hardware travels a
     # fixed range. They replace the configurable back and legs maximums.
     max_angles: Mapping[str, float] = field(default_factory=dict)
@@ -736,7 +738,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "saatva": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "thrivesleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "super_colchones": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
-    "ergobq": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    "ergobq": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True, reconnect_delay=1.0,
+    ),
     "sonicsleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "hush_remote": _NO_ANGLES,
     BED_TYPE_HUSH_SLEEP_MM: _NO_ANGLES,
