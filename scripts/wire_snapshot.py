@@ -1113,6 +1113,8 @@ def _argument_commands(controller: Any) -> list[Command]:
     # Only the FSM Relax family implements confirmed calibration.
     add(True, "calibrate", "calibrate", confirmed=True)
     add("supports_device_rename", "rename_device", "rename_device", "Bed")
+    if c._coordinator.bed_type in {"smart_comfort_synargy", "smart_comfort_synergy"}:
+        add("supports_device_rename", "rename_device", "rename_device_utf8", "Sofa ø")
     add(None, "set_furnimove_massage_program", "furnimove_massage_program_1", 1)
     return out
 
