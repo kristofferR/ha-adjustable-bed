@@ -5436,6 +5436,12 @@
       "alya_action": {
         "name": "{action}"
       },
+      "alya_hips_up": {
+        "name": "Hips up"
+      },
+      "alya_hips_down": {
+        "name": "Hips down"
+      },
       "alya_release": {
         "name": "Release"
       },
@@ -5938,6 +5944,9 @@
       },
       "hip": {
         "name": "Hip"
+      },
+      "alya_hips": {
+        "name": "Hips"
       },
       "bed_height": {
         "name": "Bed height"
