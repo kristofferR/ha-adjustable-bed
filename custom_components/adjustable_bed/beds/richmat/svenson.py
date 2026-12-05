@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from homeassistant.util import dt as dt_util
 
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
-from ...card import CARD_MASSAGE, CardRole, memory_card, motor_card
+from ...card import CARD_MASSAGE, CARD_PRESETS, CardRole, memory_card, motor_card
 from ...codec import richmat as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
@@ -46,6 +46,7 @@ if TYPE_CHECKING:
 
 _MASSAGE_ON = StateKey[bool | None]("svenson_massage_on")
 _REMOTE_MODE = StateKey[str | None]("svenson_mode")
+_NORDIC_ROUTE = StateKey[bool]("svenson_nordic_route")
 _COMBINED_RAISE = "svenson_combined_raise"
 _ACCESSORY_QUERIES = {
     "alarm": settings.ALARM_QUERY,
@@ -86,7 +87,10 @@ class SvenSonController(FixedRichmatAppController):
             raise invalid("richmat_classic_layout")
         self.layout: str = layout
         self.panel = p.LAYOUTS[layout]
-        super().__init__(coordinator, self.panel.profile(), (), gatt_error_key="svenson_gatt")
+        super().__init__(
+            coordinator, self.panel.profile(), (), gatt_error_key="svenson_gatt",
+            immediate_timed_pulse=self.layout != "GVRM",
+        )
         self._device_name = device_name
         self._raw_overrides = dict(self.panel.raw_overrides)
         self._mode = 0
@@ -130,6 +134,9 @@ class SvenSonController(FixedRichmatAppController):
                 await self._write_on(link, p.INITIALIZE, asyncio.Event(), track_command_write=False)
                 if self.panel.modes > 1:
                     self.forward_controller_state_update(_REMOTE_MODE, str(self._mode))
+            if self.has_dynamic_buttons:
+                # Keep the last successful route through idle disconnects and controller replacement.
+                self.forward_controller_state_updates(_NORDIC_ROUTE(link.single))
         except BaseException:
             if self._link is link:
                 try:
@@ -141,6 +148,8 @@ class SvenSonController(FixedRichmatAppController):
     def _encode(self, link: _Link, command_byte: int) -> bytes:
         if link.single:
             return codec.encode("nordic", self._raw_overrides.get(command_byte, command_byte))
+        if any(button.nordic_only and button.code == command_byte for button in self.panel.held_buttons):
+            raise self.not_supported("this handset control on a framed connection")
         return codec.command(command_byte, self._mode)
 
     def on_disconnect(self) -> None:
@@ -464,13 +473,37 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return (_COMBINED_RAISE,) if self.panel.combined_raise is not None else ()
+        combined = (_COMBINED_RAISE,) if self.panel.combined_raise is not None else ()
+        return (*combined, *(button.key for button in self.panel.held_buttons if self._button_on_route(button)))
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
-        code = self.panel.combined_raise
-        if control != _COMBINED_RAISE or code is None:
-            raise self.not_supported("combined raise")
+        if control == _COMBINED_RAISE:
+            code = self.panel.combined_raise
+        else:
+            button = next((item for item in self.panel.held_buttons if item.key == control), None)
+            code = button.code if button is not None else None
+        if code is None:
+            raise self.not_supported(control)
         await self._move_with_stop(code, duration_ms=duration_ms)
+
+    def _button_on_route(self, button: p.HeldButton) -> bool:
+        return not button.nordic_only or self._coordinator.controller_state.get(_NORDIC_ROUTE) is True
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        return bool(self.panel.held_buttons)
+
+    @property
+    def has_dynamic_controller_entities(self) -> bool:
+        return self.has_dynamic_buttons
+
+    @property
+    def controller_entity_discovery_complete(self) -> bool:
+        return not self.has_dynamic_buttons or self._coordinator.controller_state.get(_NORDIC_ROUTE) is not None
+
+    def controller_button_available(self, key: str) -> bool:
+        button = next((item for item in self.panel.held_buttons if item.key == key), None)
+        return super().controller_button_available(key) if button is None else self._button_on_route(button)
 
     @property
     def supports_light_toggle_control(self) -> bool:
@@ -485,7 +518,7 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def supports_massage(self) -> bool:
-        return bool(self.panel.massage or self.panel.massage_power)
+        return bool(self.panel.massage or self.panel.massage_power or self.layout == "GVRM")
 
     @property
     def auto_enable_massage(self) -> bool:
@@ -663,6 +696,15 @@ class SvenSonController(FixedRichmatAppController):
                 kind=Kind.MASSAGE,
             ):
                 buttons.append(spec)
+        for button in self.panel.held_buttons:
+            if not self._button_on_route(button):
+                continue
+            spec = catalog_button(
+                button.key, button.label, partial(self._move_axis, code=button.code),
+                hold=ControllerHoldSpec(button.key),
+            )
+            if spec is not None:
+                buttons.append(replace(spec, invalidates_position=spec.card == CARD_PRESETS))
         if self.layout in ("DYRM", "OURM"):
             for key, label, code in (
                 ("opposed_raise_head", "Raise head and lower legs", 0x21),

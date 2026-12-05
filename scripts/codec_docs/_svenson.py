@@ -88,6 +88,23 @@ def render() -> str:
         ("Control", "Raw", "Framed", "Layouts"),
         ((*key, ", ".join(layouts)) for key, layouts in grouped.items()),
     )
+    ((_, gvrm_up, gvrm_down),) = p.GVRM_LAYOUT.motors
+    gvrm = _table(
+        ("GVRM control", "Nordic", "WI_LINKE"),
+        (
+            (
+                label,
+                f"`{_hex(encode('nordic', code))}`",
+                "Unavailable" if nordic_only else f"`{_hex(command(code))}`",
+            )
+            for label, code, nordic_only in (
+                ("Raise head", gvrm_up, False),
+                ("Lower head", gvrm_down, False),
+                *((button.label, button.code, button.nordic_only) for button in p.GVRM_LAYOUT.held_buttons),
+                ("Release", p.END, False),
+            )
+        ),
+    )
     queries = _table(
         ("Setting", "Query", "Accepted capability reply"),
         (
@@ -96,7 +113,7 @@ def render() -> str:
             ("Aroma", f"`{_hex(settings.AROMA_QUERY)}`", "`6E 1A 00 01 89`"),
         ),
     )
-    return _block(selectors, transports, timing, commands, queries)
+    return _block(selectors, transports, timing, commands, gvrm, queries)
 
 
 BLOCKS = [("docs/beds/richmat.md", "svenson-controls", render)]

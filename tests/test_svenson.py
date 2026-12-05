@@ -15,6 +15,7 @@ from custom_components.adjustable_bed.beds.richmat_classic.discovery import matc
 from custom_components.adjustable_bed.beds.richmat_classic.requests import Request
 from custom_components.adjustable_bed.beds.richmat_classic.transport import ROUTES
 from custom_components.adjustable_bed.const import BED_TYPE_RICHMAT_CLASSIC_APPS
+from custom_components.adjustable_bed.controller_state import ControllerState, StateUpdate
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import svenson
 from tests.hold_lease_wire import virtual_clock
@@ -35,6 +36,22 @@ A8RM = {
     "end": ("6e", "6e01006edd"),
 }
 
+GVRM_HEAD = (
+    ("back_up", "31", "6e010031a0"),
+    ("back_down", "32", "6e010032a1"),
+    ("svenson_head_massage_up", "37", "6e010037a6"),
+    ("svenson_head_massage_down", "38", "6e010038a7"),
+    ("svenson_head_massage_toggle", "35", "6e010035a4"),
+)
+GVRM_NORDIC = {
+    "svenson_gvrm_tv": "42",
+    "svenson_gvrm_lounge": "43",
+    "svenson_gvrm_zero_gravity": "44",
+    "svenson_gvrm_flat": "45",
+    "svenson_gvrm_bed_light": "46",
+    "svenson_gvrm_massage_off": "47",
+}
+
 
 def client_for(*services):
     return SimpleNamespace(
@@ -48,6 +65,11 @@ def client_for(*services):
 
 
 def controller_for(client, *, layout="A8RM", name="200IV2"):
+    state = ControllerState()
+
+    def receive(*updates: StateUpdate) -> None:
+        state.update((update.key, update.value) for update in updates)
+
     coordinator = SimpleNamespace(
         entry=SimpleNamespace(data={"product_type": layout}),
         client=client,
@@ -59,15 +81,92 @@ def controller_for(client, *, layout="A8RM", name="200IV2"):
         record_command_trace=Mock(),
         mark_position_estimate_untrusted=Mock(),
         handle_controller_state_update=Mock(),
-        handle_controller_state_updates=Mock(),
+        handle_controller_state_updates=receive,
+        controller_state=state,
     )
     controller = SvenSonController(coordinator, device_name=name)
     return controller, SimpleNamespace(
         client=client,
+        coordinator=coordinator,
         address=ADDRESS,
         is_current=lambda: coordinator.client is client,
         async_start_notify=controller.start_notify,
     )
+
+
+@pytest.mark.parametrize("index", (0, 2))
+async def test_gvrm_head_keys_use_their_held_frames_on_both_routes(index):
+    client = client_for(route(index))
+    controller, session = controller_for(client, layout="GVRM", name="GVRM-01")
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        (axis,) = controller.motor_control_specs
+        assert axis.key == "back"
+        assert not controller.controller_select_specs
+        buttons = {spec.key: spec for spec in controller.controller_button_specs}
+        assert not any("foot" in key for key in (*buttons, *controller.held_control_options))
+        assert set(buttons).intersection(GVRM_NORDIC) == (set(GVRM_NORDIC) if index == 2 else set())
+        actions = {"back_up": axis.open_fn, "back_down": axis.close_fn}
+        actions.update((key, spec.press_fn) for key, spec in buttons.items())
+        for key, raw, framed in GVRM_HEAD:
+            client.write_gatt_char.reset_mock()
+            await actions[key](controller)
+            command, release = (raw, "6e") if index == 2 else (framed, "6e01006edd")
+            assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+                command, command, release,
+            ]
+
+
+async def test_gvrm_nordic_keys_reject_a_stale_press_after_changing_to_framed():
+    client = client_for(route(2))
+    controller, session = controller_for(client, layout="GVRM", name="GVRM")
+    framed = client_for(route(0))
+    coordinator = session.coordinator
+    framed_controller = SvenSonController(coordinator, device_name="GVRM")
+    framed_session = SimpleNamespace(
+        client=framed,
+        address=ADDRESS,
+        is_current=lambda: coordinator.client is framed,
+        async_start_notify=framed_controller.start_notify,
+    )
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        buttons = {spec.key: spec for spec in controller.controller_button_specs}
+        for key, command in GVRM_NORDIC.items():
+            client.write_gatt_char.reset_mock()
+            await buttons[key].press_fn(controller)
+            assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+                command, command, "6e",
+            ]
+        controller.on_disconnect()
+        assert all(controller.controller_button_available(key) for key in GVRM_NORDIC)
+        coordinator.client = framed
+        await framed_controller.async_on_connect(framed_session)
+        framed.write_gatt_char.reset_mock()
+        for key in GVRM_NORDIC:
+            assert not controller.controller_button_available(key)
+            assert not framed_controller.controller_button_available(key)
+            with pytest.raises(ServiceValidationError):
+                await buttons[key].press_fn(framed_controller)
+            with pytest.raises(ServiceValidationError):
+                await framed_controller.hold_control(key, 450)
+        framed.write_gatt_char.assert_not_awaited()
+
+
+async def test_gvrm_held_head_command_starts_on_tick_and_releases_on_its_link():
+    client = client_for(route(0))
+    controller, session = controller_for(client, layout="GVRM", name="GVRM")
+    sent = []
+    with virtual_clock() as clock:
+        await controller.async_on_connect(session)
+        start = clock.now
+
+        async def record(_char, data, **_kwargs):
+            sent.append((round((clock.now - start) * 1000), data.hex()))
+
+        client.write_gatt_char.side_effect = record
+        await controller.hold_control("svenson_head_massage_up", 460)
+    assert sent == [(150, "6e010037a6"), (300, "6e010037a6"), (450, "6e010037a6"), (510, "6e01006edd")]
 
 
 async def test_btrm_numbers_modes_in_both_command_and_release_packets():

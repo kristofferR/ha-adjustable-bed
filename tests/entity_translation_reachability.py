@@ -110,6 +110,15 @@ async def factory_controllers() -> list[BedController]:
         _make_connected_client,
     )
     controllers: list[BedController] = []
+    from custom_components.adjustable_bed.beds.richmat.svenson import (
+        _NORDIC_ROUTE,
+        SvenSonController,
+    )
+
+    coordinator = _FactoryCoordinator()
+    coordinator.entry.data[CONF_PRODUCT_TYPE] = "GVRM"
+    coordinator.controller_state[_NORDIC_ROUTE] = True
+    controllers.append(SvenSonController(coordinator, device_name="GVRM"))
     controllers.extend(ComfortEnhancement3Controller(_FactoryCoordinator(), i) for i in range(len(REMOTES)))
     from custom_components.adjustable_bed.beds.stareep import StareepController
 

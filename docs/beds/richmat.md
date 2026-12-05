@@ -23430,6 +23430,11 @@ AQRM include the app's three separate movement mode buttons. Layouts with
 numbered mode tabs send the selected mode with each command on framed
 connections. Home Assistant remembers the selection across reconnects.
 
+GVRM uses the app's Head mode for position and massage controls. On the Nordic
+route it also offers TV, Lounge, Zero gravity, Flat, the bed-light toggle and
+Massage off. The app leaves the Foot operands unset, so GVRM has no Foot
+selector or Foot controls.
+
 Use [Set alarm](../SERVICES.md#set_alarm) for the layout's one-time alarm.
 `BCRM`, `O0RM`, `OTRM` and `P1RM` offer direct alarm access. Other layouts
 with alarm choices require an alarm capability reply from the connected bed.
@@ -23546,6 +23551,21 @@ mode used by Home Assistant.
 | Toggle massage | ``5D`` | ``6E 01 00 5D CC`` | BVRM |
 | Massage vibration | ``D6`` | ``6E 01 00 D6 45`` | FNRM |
 | END | ``6E`` | ``6E 01 00 6E DD`` | All |
+
+| GVRM control | Nordic | WI_LINKE |
+|---|---|---|
+| Raise head | ``31`` | ``6E 01 00 31 A0`` |
+| Lower head | ``32`` | ``6E 01 00 32 A1`` |
+| Increase head massage | ``37`` | ``6E 01 00 37 A6`` |
+| Decrease head massage | ``38`` | ``6E 01 00 38 A7`` |
+| Toggle head massage | ``35`` | ``6E 01 00 35 A4`` |
+| TV | ``42`` | Unavailable |
+| Lounge | ``43`` | Unavailable |
+| Zero gravity | ``44`` | Unavailable |
+| Flat | ``45`` | Unavailable |
+| Toggle bed light | ``46`` | Unavailable |
+| Massage off | ``47`` | Unavailable |
+| Release | ``6E`` | ``6E 01 00 6E DD`` |
 
 | Setting | Query | Accepted capability reply |
 |---|---|---|
