@@ -60,8 +60,8 @@ _LOGGER = logging.getLogger(__name__)
 @dataclass(slots=True)
 class Settings:
     side: str = SIDE_LEFT
-    strength: int = 1
-    pwm: int = 30
+    strength: int | None = None
+    pwm: int | None = None
     slow_supported: bool | None = None
 
 
@@ -90,10 +90,9 @@ class HarlequinController(OkinUartController):
         if self._settings.slow_supported is None:
             self._settings.slow_supported = cached_slow
         self._alarm: xiaobao.AlarmStatus | None = None
-        self._alarm_flag = False
         self._sleep_state: xiaobao.SleepSettings | None = None
+        self._reported_anti_snore: xiaobao.SleepSettings | None = None
         self._settings_event = asyncio.Event()
-        self._slow_supported = False
         self._mfp_light: bool | None = None
         self._mfp_features: tuple[int, ...] = ()
         self._capability_session: ControllerSession | None = None
@@ -351,20 +350,15 @@ class HarlequinController(OkinUartController):
                 self._mfp_features = mfp.feature_ids
             if mfp.slow is not None:
                 changed = self._settings.slow_supported is not mfp.slow
-                self._slow_supported = mfp.slow
                 self._settings.slow_supported = mfp.slow
-                if mfp.slow and self._sleep_state is not None and self._sleep_state.mode:
-                    self._settings.pwm = self._sleep_state.pwm
                 self._publish_strength()
                 if changed and (session := self._capability_session) is not None and session.is_current():
                     session.persist_capability_snapshot()
         if (settings := xiaobao.sleep_settings(data)) is not None:
             self._sleep_state = settings
             self._settings_event.set()
-            if settings.mode:
-                self._settings.strength = settings.strength
-                if self._slow_supported:
-                    self._settings.pwm = settings.pwm
+            if settings.mode in (1, 2):
+                self._reported_anti_snore = settings
                 self._publish_strength()
             known_mode = settings.mode in (0, 1, 2)
             self.forward_controller_state_updates(
@@ -375,8 +369,6 @@ class HarlequinController(OkinUartController):
 
     def _publish_alarm(self, alarm: xiaobao.AlarmStatus) -> None:
         if alarm.enabled:
-            if not self.profile.split:
-                self._alarm_flag = alarm.flag
             self.forward_controller_state_updates(
                 ALARM_TIME(f"{alarm.hour:02}:{alarm.minute:02}"
                            if alarm.hour < 24 and alarm.minute < 60 else None),
@@ -389,7 +381,7 @@ class HarlequinController(OkinUartController):
     def on_disconnect(self) -> None:
         super().on_disconnect()
         self._alarm = self._sleep_state = None
-        self._alarm_flag = self._slow_supported = False
+        self._reported_anti_snore = None
         self._mfp_light = None
         self._mfp_features = ()
         self._capability_session = None
@@ -398,13 +390,15 @@ class HarlequinController(OkinUartController):
             ALARM_TIME(None), ALARM_ENABLED(None), ALARM_WEEKDAYS(None), ALARM_WAKE(None),
             ANTI_SNORE(None), DEMO(None), SENSITIVITY_LEFT(None), SENSITIVITY_RIGHT(None),
         )
+        if self.profile.sleep:
+            self._publish_strength()
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
         return {
             "alarm": asdict(self._alarm) if self._alarm is not None else None,
             "sleep_settings": asdict(self._sleep_state) if self._sleep_state is not None else None,
-            "slow_anti_snore": self._slow_supported,
+            "slow_anti_snore": self._settings.slow_supported,
             "mfp_normal_light": self._mfp_light,
             "mfp_feature_ids": self._mfp_features,
         }
@@ -450,12 +444,27 @@ class HarlequinController(OkinUartController):
     async def _async_select_strength(ctrl: BedController, value: str) -> None:
         require_controller(ctrl, HarlequinController)._select_strength(value)
 
+    def _anti_snore_setpoint(self) -> tuple[int, int]:
+        reported = self._reported_anti_snore
+        strength = self._settings.strength
+        if strength is None:
+            strength = reported.strength if reported is not None else harlequin.LEVELS["low"]
+        pwm = self._settings.pwm
+        if pwm is None:
+            pwm = (
+                reported.pwm
+                if reported is not None and self._settings.slow_supported
+                else harlequin.SLOW_PWM["low"]
+            )
+        return strength, pwm
+
     def _publish_strength(self) -> None:
-        strength = _level(self._settings.strength)
-        if self._settings.slow_supported and self._settings.strength == 4:
+        selected, pwm = self._anti_snore_setpoint()
+        strength = _level(selected)
+        if self._settings.slow_supported and selected == 4:
             strength = "custom"
         self.forward_controller_state_updates(
-            STRENGTH(strength), PWM(self._settings.pwm - harlequin.SLOW_PWM_OFFSET),
+            STRENGTH(strength), PWM(pwm - harlequin.SLOW_PWM_OFFSET),
         )
 
     def _select_strength(self, value: str) -> None:
@@ -463,7 +472,8 @@ class HarlequinController(OkinUartController):
             self._settings.strength = harlequin.LEVELS[value]
             self._settings.pwm = harlequin.SLOW_PWM[value]
         elif value == "custom" and self._settings.slow_supported:
-            self._settings.strength = 4
+            _, pwm = self._anti_snore_setpoint()
+            self._settings.strength, self._settings.pwm = 4, pwm
         else:
             raise invalid("option_unavailable")
         self._publish_strength()
@@ -478,7 +488,7 @@ class HarlequinController(OkinUartController):
         ),) if self.profile.sleep and self._settings.slow_supported else ()
 
     async def _set_pwm(self, value: float) -> None:
-        if not self._slow_supported or not float(value).is_integer() or not 0 <= value <= harlequin.SLOW_PWM_SLIDER_MAX:
+        if not self._settings.slow_supported or not float(value).is_integer() or not 0 <= value <= harlequin.SLOW_PWM_SLIDER_MAX:
             raise invalid("option_unavailable")
         self._settings.pwm = harlequin.SLOW_PWM_OFFSET + int(value)
         self._select_strength("custom")
@@ -502,6 +512,9 @@ class HarlequinController(OkinUartController):
         if not await _wait(cancel, delay):
             await self._write(link, xiaobao.STATE_QUERY, cancel, track=False)
 
+    def _invalidate_settings(self) -> None:
+        self._sleep_state = None
+
     async def _set_sensitivity(self, value: str, *, right: bool = False) -> None:
         if not self.profile.sleep or (right and not self.profile.double) or value not in harlequin.LEVELS:
             raise invalid("option_unavailable")
@@ -510,18 +523,20 @@ class HarlequinController(OkinUartController):
         level = harlequin.LEVELS[value]
         frame = xiaobao.sensitivity(settings.part, settings.left if right else level,
                                     level if right else settings.right)
-        if await self._write(link, frame, cancel):
+        if await self._write(link, frame, cancel, before_send=self._invalidate_settings):
             await self._refresh_settings(link, cancel, harlequin.SENSITIVITY_REFRESH_SECONDS)
 
     async def _set_anti_snore(self, mode: int) -> None:
         if not self.profile.sleep:
             raise invalid("option_unavailable")
         link, cancel = self._live(), self._coordinator.cancel_command
-        slow = bool(mode) and self._slow_supported
-        pwm = self._settings.pwm if slow else 0
-        strength = self._settings.strength if mode else 1
+        slow = bool(mode) and self._settings.slow_supported
+        strength, pwm = self._anti_snore_setpoint() if mode else (1, 0)
         if await self._write(
-            link, xiaobao.anti_snore(mode, strength, pwm, harlequin.SLOW_TIMER if slow else 0), cancel,
+            link,
+            xiaobao.anti_snore(mode, strength, pwm if slow else 0, harlequin.SLOW_TIMER if slow else 0),
+            cancel,
+            before_send=self._invalidate_settings,
         ):
             await self._refresh_settings(link, cancel, harlequin.ANTI_SNORE_REFRESH_SECONDS)
 
@@ -533,7 +548,9 @@ class HarlequinController(OkinUartController):
         if enabled and state.mode != 2:
             await self._set_anti_snore(2)
         elif not enabled and state.mode == 2:
-            if await self._write(link, self.profile.stop(self._wire_side()), cancel):
+            if await self._write(
+                link, self.profile.stop(self._wire_side()), cancel, before_send=self._invalidate_settings,
+            ):
                 await self._refresh_settings(link, cancel, harlequin.ANTI_SNORE_REFRESH_SECONDS)
 
     @property
@@ -578,7 +595,9 @@ class HarlequinController(OkinUartController):
                 return
             frame = self.profile.alarm_setup(
                 alarm.hour, alarm.minute, harlequin.alarm_repeat(alarm.weekdays, now, alarm.hour, alarm.minute),
-                harlequin.WAKE_ACTIONS[alarm.wake_action], self._alarm_flag, side,
+                harlequin.WAKE_ACTIONS[alarm.wake_action],
+                self._alarm.flag if self._alarm is not None and not self.profile.split else False,
+                side,
             )
         if await self._write(link, frame, cancel, before_send=admit) and not await _wait(
             cancel, harlequin.ALARM_REFRESH_SECONDS,

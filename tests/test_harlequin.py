@@ -440,7 +440,10 @@ def test_split_sleep_preset_and_save_vectors():
     ("xiaobao", "2a0000038108017f0501062d01", "aa00000301081a0c0102062d0900",
      "aa000003020801010501062d007f", "2a000003810101"),
 ])
-async def test_alarm_setup_preserves_reported_flag_when_its_route_is_known(variant, reply, clock, setup, query):
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_alarm_setup_preserves_reported_flag_when_its_route_is_known(
+    variant, reply, clock, setup, query, enabled,
+):
     coordinator = _FactoryCoordinator()
     coordinator.record_command_trace = MagicMock()
     client = coordinator.client = _client()
@@ -461,9 +464,11 @@ async def test_alarm_setup_preserves_reported_flag_when_its_route_is_known(varia
         await controller.async_discover_capabilities()
         await controller.start_notify()
         char, notify = client.start_notify.await_args.args
-        notify(char, bytearray.fromhex(reply))
+        report = bytearray.fromhex(reply)
+        report[9] = int(enabled)
+        notify(char, report)
         assert controller.protocol_diagnostics["alarm"] == {
-            "repeat": 127, "wake": 5, "hour": 6, "minute": 45, "enabled": True, "flag": True,
+            "repeat": 127, "wake": 5, "hour": 6, "minute": 45, "enabled": enabled, "flag": True,
         }
         capability = controller.alarm_capability
         assert capability is not None and capability.confirm_actions == {"memory_1", "memory_2"}
@@ -533,6 +538,7 @@ async def test_sleep_settings_use_reported_fields_and_query_after_writes():
         await controller._set_demo(True)
         notify(char, bytearray.fromhex("2a000007810902000450000000a70b"))
         await controller._set_demo(False)
+        notify(char, bytearray.fromhex("2a000007810900000100000000a70b"))
         await controller._set_sensitivity("high", right=True)
         notify(char, bytearray.fromhex("2a00000781090100011e000000a70b"))
         await controller._set_demo(False)
@@ -541,11 +547,76 @@ async def test_sleep_settings_use_reported_fields_and_query_after_writes():
             (0, "aa000007010802020401500a0000"), (300, "2a0000078100"),
             (300, "aa0100010200"), (600, "2a0000078100"),
             (600, "aa00000704030b0703"), (800, "2a0000078100"),
-            (800, "aa0000070108020201011e0a0000"), (1100, "2a0000078100"),
+            (800, "aa000007010802020401500a0000"), (1100, "2a0000078100"),
         ]
     controller.on_disconnect()
     assert controller.protocol_diagnostics["sleep_settings"] is None
     assert xiaobao.sleep_settings(bytes.fromhex("2a000007810902000450000000")) is None
+
+
+async def test_cached_slow_capability_can_stage_and_use_pwm_before_reconnect_reply():
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    session = SimpleNamespace(is_current=lambda: True, persist_capability_snapshot=MagicMock())
+    controller = HarlequinController(coordinator, XIAOBAO, cached_slow=True)
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        await controller.async_after_connect(session)
+        number, = controller.controller_number_specs
+        await number.set_fn(controller, 55)
+        await controller._set_anti_snore(1)
+
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "2a000005810900ffff00002225124b",
+        "aa000007010801020401500a0000",
+        "2a0000078100",
+    ]
+    char, notify = client.start_notify.await_args.args
+    notify(char, bytearray.fromhex("2a000005810e00010000000001"))
+    assert controller.controller_number_specs == ()
+    session.persist_capability_snapshot.assert_called_once()
+
+
+@pytest.mark.parametrize("change", ["sensitivity", "demo"])
+async def test_consecutive_sleep_settings_changes_wait_for_current_report(change):
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, harlequin.PROFILES["xiaobao_split"])
+    queries = 0
+
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        char, notify = client.start_notify.await_args.args
+        notify(char, bytearray.fromhex("2a0000078109000001000000001103"))
+
+        async def write(_char, data, **_kwargs):
+            nonlocal queries
+            if data == xiaobao.STATE_QUERY:
+                queries += 1
+                if queries == 2:
+                    report = (
+                        "2a0000078109000001000000001303"
+                        if change == "sensitivity" else "2a0000078109020001000000001103"
+                    )
+                    notify(char, bytearray.fromhex(report))
+
+        client.write_gatt_char.side_effect = write
+        if change == "sensitivity":
+            await controller._set_sensitivity("high")
+            await controller._set_sensitivity("high", right=True)
+            expected = ("aa0000070403030301", "aa0000070403030303")
+        else:
+            await controller._set_demo(True)
+            await controller._set_demo(False)
+            expected = ("aa00000701080202010100000000", "aa0100010200")
+
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        expected[0], "2a0000078100", "2a0000078100", expected[1], "2a0000078100",
+    ]
 
 
 @pytest.mark.parametrize("profile", [OKIN, XIAOBAO])
