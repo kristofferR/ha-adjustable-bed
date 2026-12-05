@@ -721,7 +721,8 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         if deleted == 255:
             self._clear_pending_schedules()
         elif deleted is not None:
-            self._finish_schedule_write(deleted)
+            self._pending_schedules.pop(deleted, None)
+            self._cancel_schedule_timer(deleted)
         else:
             for item in report.schedules:
                 self._finish_schedule_write(item.task)

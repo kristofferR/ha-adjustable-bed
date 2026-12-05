@@ -165,7 +165,8 @@ states. A deletion removes its task and a clear-all empties the list. A reply
 for a pending schedule write updates that task. Other reports replace the list.
 Schedule writes use complete caller-provided records. A save or toggle that
 still awaits a report after one second requests full state on the same link.
-Each task has one refresh timer. Deletion does not start a refresh timer.
+Each task has one refresh timer. A delete request skips scheduling a timer,
+and the deletion report cancels any refresh still pending for that task.
 
 ### STOP and release behavior
 

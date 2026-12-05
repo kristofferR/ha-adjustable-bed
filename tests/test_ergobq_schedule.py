@@ -137,6 +137,23 @@ async def test_schedule_refresh_only_runs_for_pending_non_delete_on_the_same_lin
     coordinator.async_execute_controller_query.assert_not_awaited()
 
 
+@pytest.mark.parametrize("confirmed", [False, True])
+async def test_delete_report_cancels_the_tasks_refresh_with_older_writes_pending(confirmed):
+    controller, coordinator, client, receive, _ = await bed()
+    records = tuple(codec.raw(41, codec.custom_schedule(2, status, 0, 10, 0)) for status in (2, 1, 0))
+    with virtual_clock():
+        for record in records:
+            await controller.publish((record,))
+        if confirmed:
+            receive(None, bytearray(codec.frame(5, bytes.fromhex("29000006020000000000"))))
+        await asyncio.sleep(1.5)
+        await asyncio.gather(*coordinator.background)
+
+    assert frames(client) == [codec.publish((record,)).hex() for record in records] + (
+        [] if confirmed else ["55aa00020000c6b5"]
+    )
+
+
 async def test_metadata_labels_only_publish_after_channel_authentication():
     controller, _, _, receive, state = await bed(authorized=False)
     data = b"\x01\x01\x03bed\x02\x02H2\x03\x05V1.20"
