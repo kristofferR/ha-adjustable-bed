@@ -20,10 +20,17 @@ from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError
 from ...execution import ExecutionCapabilities
-from ...profiles.ai_bed import PROFILES, Profile, esp_name
+from ...profiles.ai_bed import (
+    PROFILES,
+    V2_DEDICATED_MODELS,
+    V2_SELECTORS,
+    V2_SHARED_MODELS,
+    Profile,
+    esp_name,
+)
 from ...profiles.mpe_v2 import COMFORT_COMMANDS, COMFORT_MODELS
 from ...profiles.mpe_v2 import MODEL_PROFILES as MPE_MODEL_PROFILES
-from ...state_keys import MASSAGE_TIMER_MINUTES
+from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
@@ -178,7 +185,7 @@ class AiBedController(BedController):
             for key, label in FIXED_LABELS.items():
                 if key.startswith(("lamp_", "massage_")):
                     continue
-                if key.startswith("qc_") and not (esp_name(self.name) and "M3" not in self.name):
+                if key.startswith("qc_") and not (esp_name(self.name) and "M3" in self.name):
                     continue
                 specs.append(
                     ControllerButtonSpec(
@@ -473,6 +480,8 @@ class AiBedController(BedController):
         if self.profile.key == "305":
             link = self._live()
             self._spawn(self._initial_clock(link))
+        elif self.profile.key in V2_DEDICATED_MODELS:
+            self._spawn(self._sync_clock(self._live()))
 
     async def _initial_clock(self, link: Link) -> None:
         try:
@@ -505,16 +514,16 @@ class AiBedController(BedController):
 
     @property
     def supports_clock_sync(self) -> bool:
-        return self.profile.key == "305"
+        return self.profile.key == "305" or self.profile.key in V2_DEDICATED_MODELS
 
     async def sync_clock(self) -> None:
         if not self.supports_clock_sync:
-            raise ValueError("Clock sync requires the AI Bed primary route")
+            raise ValueError("Clock sync is unavailable for this AI Bed route")
         await self._sync_clock(self._live(), self._coordinator.cancel_command)
 
     def _receive(self, link: Link, data: bytes) -> None:
         self.forward_raw_notification(self.profile.notify, data)
-        if self.profile.key not in ("305", "hj001"):
+        if self.profile.key not in ("305", "hj001") and self.profile.key not in V2_SELECTORS:
             return
         import json
 
@@ -524,6 +533,8 @@ class AiBedController(BedController):
             self.forward_controller_state_updates(RAW(json.dumps(state, sort_keys=True)))
             if "heatLevel" in state:
                 self.forward_controller_state_updates(HEAT(state["heatLevel"]))
+            if self.profile.key in V2_SHARED_MODELS and data[3] == 1:
+                self._receive_v2_comfort(state)
             # Raw pressure reports are diagnostics, not commanded pump levels.
         if qc is not None:
             self.forward_controller_state_updates(RAW(json.dumps(qc, sort_keys=True)))
@@ -566,9 +577,23 @@ class AiBedController(BedController):
             self.forward_controller_state_updates(CLOCK_ACK(dt_util.now().isoformat()))
         elif codec.valid(data, 0x9C):
             self.forward_controller_state_updates(AUTH(data[3]))
-            if data[3] == 1 and not link.pairing_sent:
+            if self.profile.key not in V2_SELECTORS and data[3] == 1 and not link.pairing_sent:
                 link.pairing_sent = True
                 self._spawn(self._after_auth(link))
+
+    def _receive_v2_comfort(self, state: dict[str, int]) -> None:
+        if self.supports_lights and (lamp := state["lampSwitch"]) in (0, 1):
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(bool(lamp)))
+        if not self.supports_massage:
+            return
+        if (switch := state["shockSwitch"]) in range(4):
+            self.forward_controller_state_updates(
+                MASSAGE_HEAD(bool(switch & 1)), MASSAGE_FOOT(bool(switch & 2)),
+            )
+        if (mode := state["shockMode"]) in (1, 2, 3):
+            self.forward_controller_state_updates(MASSAGE_MODE(str(mode)))
+        if (timer := state["shockTime"]) in (1, 2, 3):
+            self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(timer * 10))
 
     def _format_command_trace_payload(self, command: bytes) -> dict[str, Any] | None:
         if len(command) >= 3 and command[0] == 0xAA and command[2] == 0x9D:
@@ -608,6 +633,8 @@ class AiBedController(BedController):
             MASSAGE_BOTH(None),
             MASSAGE_TIMER_MINUTES(None),
         )
+        if self.profile.key in V2_SHARED_MODELS and self.supports_lights:
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
 
     async def stop_keepalive(self) -> None:
         self.on_disconnect()
@@ -691,8 +718,8 @@ class AiBedController(BedController):
             allowed = self.profile.key == "305" and key in FIXED
         if not allowed:
             raise ValueError("This control is not supported by the selected AI Bed route")
-        if key.startswith("qc_") and not (esp_name(self.name) and "M3" not in self.name):
-            raise ValueError("QC readings require an ESP bed other than M3")
+        if key.startswith("qc_") and not (esp_name(self.name) and "M3" in self.name):
+            raise ValueError("QC readings require an ESP M3 bed")
         opcode, parameters = FIXED[key]
         if key == "qc_stm32":
             if not await self._send(
@@ -733,12 +760,12 @@ class AiBedController(BedController):
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
-        return (
-            AlarmCapability(weekdays=True, live_check=True) if self.profile.key == "305" else None
-        )
+        if self.profile.key == "305" or self.profile.key in V2_SELECTORS:
+            return AlarmCapability(weekdays=True, live_check=True)
+        return None
 
     async def check_alarm(self, alarm: AlarmRequest) -> None:
-        if self.profile.key != "305" or alarm.enabled and not alarm.weekdays:
+        if self.alarm_capability is None or alarm.enabled and not alarm.weekdays:
             raise ValueError("AI Bed wake schedules need at least one weekday")
         self._alarm_check = (self._live(), self._live().revision, alarm)
 
@@ -758,7 +785,20 @@ class AiBedController(BedController):
             expected_revision=stamp[1],
         )
 
+    @property
+    def _has_v2_settings(self) -> bool:
+        return self.profile.key in V2_SHARED_MODELS and any(
+            value in self.name for value in ("M1", "M2", "M3")
+        )
+
     def validate_request(self, request: Request) -> None:
+        if request.action == "sleep_aid":
+            if self.profile.key != "305" and not self._has_v2_settings:
+                raise ValueError("Sleep Aid settings are unavailable for this AI Bed route")
+            codec.sleep_aid(request.head, request.foot, request.duration)
+            return
+        if request.action == "settings_query" and self._has_v2_settings:
+            return
         if self.profile.key != "305":
             raise ValueError("This action requires the primary AI Bed route")
         if request.action == "inflation":
@@ -838,6 +878,14 @@ class AiBedController(BedController):
             ):
                 if not await pause(0.3, link.dead, cancel) and self._current(link):
                     await self._coordinator.async_disconnect()
+        elif request.action == "sleep_aid":
+            await self._send(
+                link, codec.sleep_aid(request.head, request.foot, request.duration), cancel,
+                expected_revision=revision,
+            )
+        elif request.action == "settings_query" and self._has_v2_settings:
+            if await self._send(link, codec.query((2, 4, 7)), cancel, reliable=True):
+                await self._send(link, codec.frame(0x22), cancel, reliable=True)
         elif request.action == "settings_query":
             packages = (
                 (2, 4, 5, 7)
@@ -957,11 +1005,9 @@ DIAGNOSTICS = {"status", "capabilities", "firmware", "build_target"}
 class MpeV2Controller(AiBedController):
     def __init__(self, ctx: BuildContext) -> None:
         model = ctx.variant or ""
-        super().__init__(
-            ctx.coordinator,
-            MPE_MODEL_PROFILES.get(model, PROFILES["unselected"]),
-            ctx.live_device_name or "",
-        )
+        profiles = MPE_MODEL_PROFILES if ctx.bed_type == BED_TYPE_MPE_V2 else PROFILES
+        name = ctx.live_device_name or str(ctx.data.get(CONF_BLE_DEVICE_NAME, ""))
+        super().__init__(ctx.coordinator, profiles.get(model, PROFILES["unselected"]), name)
         self._model = model
         self._receiver_client = ctx.client
         self._has_massage = model in COMFORT_MODELS and ctx.data.get(CONF_HAS_MASSAGE) is True
@@ -985,7 +1031,7 @@ class MpeV2Controller(AiBedController):
 
 
 async def build_controller(ctx: BuildContext) -> AiBedController:
-    if ctx.bed_type == BED_TYPE_MPE_V2:
+    if ctx.bed_type == BED_TYPE_MPE_V2 or ctx.variant in V2_SELECTORS:
         return MpeV2Controller(ctx)
     route = ctx.variant if ctx.variant in PROFILES else "unselected"
     name = ctx.live_device_name or str(ctx.data.get(CONF_BLE_DEVICE_NAME, ""))

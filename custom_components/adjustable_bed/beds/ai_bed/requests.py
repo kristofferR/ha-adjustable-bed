@@ -14,4 +14,5 @@ class Request:
     head: int = 1
     foot: int = 1
     seconds: int = 5
+    duration: int = 0
     pin: str = ""

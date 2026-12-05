@@ -642,6 +642,22 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
             )
     if _value(_value(controller, "_coordinator", None), "bed_type", None) == "betterliving2":
         plan = _betterliving2_historical_actions(plan, _value(controller, "wire", ""))
+    if controller._coordinator.bed_type == "ai_bed":
+        from custom_components.adjustable_bed.beds.ai_bed.requests import Request
+
+        async def ai_bed_request(ctrl, request):
+            await ctrl.execute_request(request, await ctrl.prepare_request(request))
+
+        if controller.profile.key in ("305", "209"):
+            plan.append(Command(
+                "sleep_aid:save", lambda ctrl: ai_bed_request(
+                    ctrl, Request("sleep_aid", head=2, foot=3, duration=15),
+                ), True,
+            ))
+        if controller.profile.key == "209":
+            plan.append(Command(
+                "settings_query", lambda ctrl: ai_bed_request(ctrl, Request("settings_query")), True,
+            ))
     if controller._coordinator.bed_type == "nordic_ergo" and controller.alarm_capability:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
@@ -4392,6 +4408,14 @@ def build_scenarios() -> list[Scenario]:
         for layout in ("b1", "b2", "c1", "d1")
     )
     scenarios.extend(Scenario(id=f"ai_bed:{route}", bed_type="ai_bed", protocol_variant=route, layout_id=f"ai_bed:{route}") for route in ("limos", "hj001", "qrrm"))
+    for model, name in (("201", "MpeV2B-3"), ("209", "MpeV2B-9-M1")):
+        scenarios.append(Scenario(
+            id=f"ai_bed:{model}", bed_type="ai_bed", protocol_variant=model, layout_id="mpe_v2",
+            entry_data={
+                "ble_device_name": name, const.CONF_HAS_MASSAGE: model == "209",
+                const.CONF_HAS_LIGHT: model == "209",
+            },
+        ))
     qms_trimix = default_scenario(const.BED_TYPE_QMS_TRIMIX)
     scenarios.extend(
         replace(
@@ -4903,7 +4927,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
     if scenario.bed_type == "solace" and scenario.protocol_variant == "sleep_sophie":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
-    if scenario.bed_type == "mpe_v2":
+    if scenario.bed_type == "mpe_v2" or scenario.bed_type == "ai_bed" and scenario.layout_id == "mpe_v2":
         from bleak.backends.device import BLEDevice
 
         client._connected_device = BLEDevice(
@@ -5516,6 +5540,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_after_connect(SimpleNamespace(is_current=lambda: True))
         if controller._coordinator.bed_type in {"komfyd", "comfyds", "suta", "ai_bed", "movita"}:
             await controller.async_after_connect(None)
+            if controller._coordinator.bed_type == "ai_bed" and controller.profile.key == "201":
+                await asyncio.sleep(0.5 + WRITE_DURATION_S * 2)
         if controller._coordinator.bed_type == "solace" and controller.profile.key in ("sophie", "flexirest", "sleep_sophie"):
             session = SimpleNamespace(is_current=lambda: True)
             await controller.async_after_connect(session)

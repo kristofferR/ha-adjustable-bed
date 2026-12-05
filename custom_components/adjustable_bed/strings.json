@@ -11972,10 +11972,16 @@
           "name": "Vibration mode"
         },
         "head": {
-          "name": "Head strength"
+          "name": "Head strength",
+          "description": "Vibration strength 1 to 15, or Sleep Aid gear 0 to 10."
         },
         "foot": {
-          "name": "Foot strength"
+          "name": "Foot strength",
+          "description": "Vibration strength 1 to 15, or Sleep Aid gear 0 to 10."
+        },
+        "duration": {
+          "name": "Sleep Aid duration",
+          "description": "Use 0 to leave timed ending off."
         },
         "seconds": {
           "name": "Preview seconds"

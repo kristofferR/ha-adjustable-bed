@@ -168,7 +168,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`svane_release_axis`](#svane_release_axis) | Svane: release motor | Stop one motor while the other keeps moving. |
 | [`symphony_anti_snore`](#symphony_anti_snore) | Symphony: anti-snore | Turns anti-snore on or off for the head or the elevation, or runs a demonstration. Some beds take strengths 1, 3 and 6; others take 1, 2 and 3. |
 | [`symphony_set_light`](#symphony_set_light) | Symphony: set light | Sets the light color and brightness together. ES700 and SS800 only. |
-| [`ai_bed`](#ai_bed) | AI Bed controls | Configure AI Bed inflation schedules, vibration settings or preview, privacy PIN, or query settings. |
+| [`ai_bed`](#ai_bed) | AI Bed controls | Configure AI Bed inflation, vibration, privacy PIN and Sleep Aid, or query settings. |
 | [`ergobq_diy`](#ergobq_diy) | ErgoBQ: DIY mode | Run a saved ErgoBQ DIY mode (11 to 30). |
 | [`ergobq_massage`](#ergobq_massage) | ErgoBQ: massage | Set complete head or legs massage parameters on an ErgoBQ bed. |
 | [`ergobq_scene`](#ergobq_scene) | ErgoBQ: scene | Recall, save or restore an ErgoBQ scene. Saving and restoring require confirmation. |
@@ -723,7 +723,7 @@ selected bed before changing any.
 
 See [Aging in Place / Dawn House](beds/keeson.md#aging-in-place--dawn-house) for the bed's controls.
 
-## AI Bed primary-route controls
+## AI Bed controls
 
 <a id="ai_bed"></a>
 
@@ -738,6 +738,13 @@ Vibration strengths are 1–15 with mode 0–2, on M2/M3 names. Preview duration
 are 3, 5, 10, 15 or 30 seconds. Preview requires current original strengths,
 ends with both channels off and restores strengths on the original connection.
 Privacy accepts a three-digit `pin` with `confirmed: true` and disconnects after delivery.
+
+Use `sleep_aid` with `head` and `foot` gears from 0 to 10 and a `duration` of
+0 to 60 minutes. Zero minutes leaves timed ending off. The action is available
+on the primary route and on 202, 207 and 209 with an M1, M2 or M3 Bluetooth name.
+Those V2 routes also accept `settings_query`. All five AI Bed V2 models accept
+`set_alarm` for wake schedules. Models 201 and 203 also accept `sync_clock`.
+
 See [AI Bed](beds/ai_bed.md) for controls, limits and untested hardware status.
 
 ## AR Connect

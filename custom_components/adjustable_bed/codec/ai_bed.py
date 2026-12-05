@@ -84,9 +84,11 @@ def heat(level: int) -> bytes:
     return frame(0x12, (level & 255,))
 
 
-def sleep_aid(a_hex: str, b_hex: str, c_hex: str) -> bytes:
-    """Reusable formula; the save UI's field mapping remains unresolved."""
-    return frame(0x39, (15, 1, 1, int(a_hex, 16), int(b_hex, 16), int(c_hex, 16)))
+def sleep_aid(head_gear: int, foot_gear: int, minutes: int) -> bytes:
+    """Save the two Sleep Aid gears and optional timed ending."""
+    if not 0 <= head_gear <= 10 or not 0 <= foot_gear <= 10 or not 0 <= minutes <= 60:
+        raise ValueError("Sleep Aid gears must be 0 to 10 and duration 0 to 60 minutes")
+    return frame(0x39, (15, 1, 1, head_gear, foot_gear, minutes))
 
 
 def waist_state(

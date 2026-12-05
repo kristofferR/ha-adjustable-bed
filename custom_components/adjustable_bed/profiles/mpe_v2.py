@@ -3,7 +3,17 @@
 from dataclasses import replace
 from typing import Final
 
-from .ai_bed import AA_MOTION, FFE0, FFE1, PRIMARY_ACTIONS, PROFILES, Action, Profile
+from .ai_bed import (
+    AA_MOTION,
+    BED_PRESETS,
+    FFE0,
+    FFE1,
+    PRIMARY_ACTIONS,
+    PROFILES,
+    V2_ACTIONS,
+    V2_SELECTORS,
+    Profile,
+)
 
 # The app checks these case-sensitive substrings in factory order.
 # The 201 branch consumes MpeV2B-3 before the 203 branch can see it.
@@ -11,11 +21,7 @@ MODEL_SELECTORS: Final = {
     "305": ("MpeV3B-5", "MpeV3L-5"),
     "309": ("MpeV3B-9", "MpeV3L-9"),
     "307": ("MpeV3B-7", "MpeV3L-7"),
-    "201": ("MpeV2B-1", "MpeV2L-1", "MpeV2B-3"),
-    "203": ("MpeV2L-3",),
-    "202": ("MpeV2L-2", "MpeV2B-2"),
-    "209": ("MpeV2L-9", "MpeV2B-9"),
-    "207": ("MpeV2L-7", "MpeV2B-7"),
+    **V2_SELECTORS,
     "limos": ("limos",),
     "hj001": ("MPE_HJ001", "MPE_HJ010", "MPE_HJ011"),
     "qrrm": ("QRRM",),
@@ -32,27 +38,17 @@ MODEL_CHOICES: Final = {
 # These unsupported routes win over later matches in the stock factory.
 _ADAPTIVE_SELECTORS: Final = ("H122", "M62BS", "M61S")
 _NON_BED_SELECTORS: Final = ("MPE_HJ008", "MpeV2C-5", "MpeV3C-5", "M800", "WT")
-_SHARED_BED_PRESETS: Final = {
-    key: PRIMARY_ACTIONS[key]
-    for key in (
-        "sleep_recall", "leisure_recall", "leisure_program", "deep_recall", "deep_program",
-        "relax_recall", "relax_program", "sleep_aid_recall", "sleep_aid_program",
-    )
-}
 _V2_L201: Final = Profile(
     "mpe_v2_201", "ai_bed", 300, AA_MOTION, FFE0, FFE1, FFE1, release_count=2, heartbeat=True
 )
 _V2_202: Final = Profile(
     "mpe_v2_202", "ai_bed", 500,
-    AA_MOTION | _SHARED_BED_PRESETS | {
-        "decomp_recall": Action("Decompression recall", 0x14, (17, 0)),
-        "decomp_program": Action("Decompression program", 0x14, (16, 0), save=True),
-    },
+    V2_ACTIONS,
     FFE0, FFE1, FFE1, release_count=2, heartbeat=True,
 )
 _V3: Final = Profile(
     "mpe_v3", "ai_bed", 500,
-    AA_MOTION | _SHARED_BED_PRESETS | {"wake_up_recall": PRIMARY_ACTIONS["wake_up_recall"]},
+    AA_MOTION | BED_PRESETS | {"wake_up_recall": PRIMARY_ACTIONS["wake_up_recall"]},
     FFE0, FFE1, FFE1, release_count=2, heartbeat=True,
 )
 MODEL_PROFILES: Final = {

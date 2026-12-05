@@ -478,7 +478,7 @@ async def test_cancel_before_preview_write_does_not_emit_cleanup():
 @pytest.mark.parametrize(("route", "action"), [("limos", "deep_program"), ("305", "qc_stm32")])
 async def test_multistep_action_keeps_original_session(route, action):
     c, ctrl, _ = make(route)
-    ctrl.name = "MpeV3B-5E"
+    ctrl.name = "MpeV3B-5E-M3"
     await ctrl.start_notify()
     first_link = ctrl._live()
     replacement = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
@@ -493,6 +493,24 @@ async def test_multistep_action_keeps_original_session(route, action):
     assert first_link.client.write_gatt_char.await_count == 1
     assert not replacement.write_gatt_char.called
     await ctrl.stop_keepalive()
+
+
+@pytest.mark.parametrize(
+    ("name", "available"),
+    [("MpeV3B-5E-M3", True), ("MpeV3B-5e-M3", False), ("MpeV3B-5E-M2", False)],
+)
+async def test_manual_qc_readings_follow_esp_m3_settings_gate(name, available):
+    c, ctrl, _ = make()
+    ctrl.name = name
+    assert any(spec.key == "ai_bed_qc_sample" for spec in ctrl.controller_button_specs) is available
+    await ctrl.start_notify()
+    if available:
+        await ctrl.action("qc_sample")
+        assert written(c) == ["aa0446e8"]
+    else:
+        with pytest.raises(ValueError, match="ESP M3"):
+            await ctrl.action("qc_sample")
+        assert not written(c)
 
 
 async def test_periodic_hold_absorbs_gatt_write_latency(clock):

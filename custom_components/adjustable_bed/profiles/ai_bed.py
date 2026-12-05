@@ -116,6 +116,30 @@ PRIMARY_ACTIONS: Final = {
     "sleep_recall": Action("Sleep recall", 0x14, (2, 0), motion=False, save=False),
 }
 
+# Both app versions check these substrings in this order.
+V2_SELECTORS: Final = {
+    "201": ("MpeV2B-1", "MpeV2L-1", "MpeV2B-3"),
+    "203": ("MpeV2L-3",),
+    "202": ("MpeV2L-2", "MpeV2B-2"),
+    "209": ("MpeV2L-9", "MpeV2B-9"),
+    "207": ("MpeV2L-7", "MpeV2B-7"),
+}
+V2_DEDICATED_MODELS: Final = ("201", "203")
+V2_SHARED_MODELS: Final = ("202", "207", "209")
+BED_PRESETS: Final = {
+    key: PRIMARY_ACTIONS[key]
+    for key in (
+        "sleep_recall", "leisure_recall", "leisure_program", "deep_recall", "deep_program",
+        "relax_recall", "relax_program", "sleep_aid_recall", "sleep_aid_program",
+    )
+}
+V2_ACTIONS: Final = {
+    **AA_MOTION,
+    **BED_PRESETS,
+    "decomp_recall": Action("Decompression recall", 0x14, (17, 0)),
+    "decomp_program": Action("Decompression program", 0x14, (16, 0), save=True),
+}
+
 PROFILES: Final = {
     "unselected": Profile("unselected", "ai_bed", 500, {}, FFE0, FFE1, FFE1),
     "limos": Profile("limos", "limoss", 100, LIMOS_ACTIONS, FFE0, FFE1, FFE1, hold_recalls=True),
@@ -130,12 +154,21 @@ PROFILES: Final = {
         HJ_NOTIFY,
     ),
     "305": Profile("305", "ai_bed", 500, PRIMARY_ACTIONS, FFE0, FFE1, FFE1, 2),
+    **{
+        model: Profile(
+            model, "ai_bed", 300 if model in V2_DEDICATED_MODELS else 500,
+            V2_ACTIONS, FFE0, FFE1, FFE1, release_count=2, heartbeat=True,
+        )
+        for model in V2_SELECTORS
+    },
 }
 ROUTE_CHOICES: Final = {
     "limos": "AI Bed: Limos",
     "qrrm": "AI Bed: QRRM (Sleep only)",
     "hj001": "AI Bed: HJ001/HJ010/HJ011",
     "305": "AI Bed: 305, 307 and 309 (shared controls)",
+    **{model: f"AI Bed: {model} ({', '.join(V2_SELECTORS[model])})"
+       for model in sorted(V2_SELECTORS)},
 }
 
 
@@ -154,6 +187,7 @@ def candidate(name: str) -> bool:
             "MpeV3L-7",
             "MpeV3B-9",
             "MpeV3L-9",
+            *(selector for selectors in V2_SELECTORS.values() for selector in selectors),
         )
     )
 
@@ -161,4 +195,4 @@ def candidate(name: str) -> bool:
 def esp_name(name: str) -> bool:
     import re
 
-    return re.sub(r"-M\d+$", "", name.strip().upper()).endswith("E")
+    return re.sub(r"-M\d+$", "", name.strip()).endswith("E")

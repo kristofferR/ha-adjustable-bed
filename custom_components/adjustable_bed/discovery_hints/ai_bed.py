@@ -1,5 +1,6 @@
 """AI Bed app candidates; explicit selection is required on shared names."""
 
+from ..profiles.ai_bed import V2_SELECTORS
 from ._hints import Hint, names
 
 HINTS: tuple[Hint, ...] = (
@@ -15,6 +16,7 @@ HINTS: tuple[Hint, ...] = (
         "MpeV3L-7",
         "MpeV3B-9",
         "MpeV3L-9",
+        *(selector for selectors in V2_SELECTORS.values() for selector in selectors),
         bed_types={"ai_bed"},
         anywhere=True,
     ),

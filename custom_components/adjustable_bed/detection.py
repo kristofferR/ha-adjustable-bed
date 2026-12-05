@@ -1117,7 +1117,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SLEEPYS_ELITE_APP: "MFRM Sleepy's Elite app",
     BED_TYPE_STAR_ELEVATE: "DewertOkin Elevate lift (two motors)",
     BED_TYPE_SOLACE: "Solace (HomeKobo, Sealy MotionFlex and Sweet Night apps)",
-    "ai_bed": "AI Bed app (Limos, QRRM, HJ001, 305, 307 and 309)",
+    "ai_bed": "AI Bed app (Limos, QRRM, HJ001, MpeV2 and MpeV3)",
     BED_TYPE_JD_JINGZAO: "JD Jingzao app (Bluetooth)",
     BED_TYPE_MPE_V2: "MPE Smart Bedding app",
     BED_TYPE_SUTA: "SUTA Smart Home app",
