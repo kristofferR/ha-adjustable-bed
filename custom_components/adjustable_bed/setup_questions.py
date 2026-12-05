@@ -462,6 +462,7 @@ from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.motionflex import PRODUCTS as MOTIONFLEX_PRODUCTS
 from .profiles.motionflex import SERIES_CHOICES as MOTIONFLEX_SERIES_CHOICES
+from .profiles.mpe_v2 import COMFORT_MODELS as MPE_COMFORT_MODELS
 from .profiles.muuegm import CHOICES as MUUEGM_CHOICES
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.myside import PROFILES as MYSIDE_PROFILES
@@ -3671,6 +3672,13 @@ def _jd_jingzao_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
+_MPE_COMFORT: Final[FieldCondition] = {
+    "field": CONF_PROTOCOL_VARIANT,
+    "operator": ConditionOperator.IN,
+    "value": list(MPE_COMFORT_MODELS),
+}
+
+
 SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     "active_sleep": SetupProfile(
         questions=(Question("active_sleep_auth_id", default="",
@@ -4009,12 +4017,19 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_MPE_V2: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
-            CONF_HAS_MASSAGE: False,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
             CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
         },
-        questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_MPE_V2), lambda _data: REQUIRED),),
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_MPE_V2), lambda _data: REQUIRED),
+            Question(CONF_HAS_MASSAGE, default=False, when=_MPE_COMFORT),
+            Question(CONF_HAS_LIGHT, default=False, when=_MPE_COMFORT),
+        ),
+        derive=lambda data: (
+            {} if data.get(CONF_PROTOCOL_VARIANT) in MPE_COMFORT_MODELS
+            else {CONF_HAS_MASSAGE: False, CONF_HAS_LIGHT: False}
+        ),
     ),
     "suta": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,

@@ -69,6 +69,19 @@ MODEL_PROFILES: Final = {
     "qrrm": replace(PROFILES["qrrm"], key="mpe_qrrm"),
 }
 
+# These models use the capability-aware shared bed controls.
+COMFORT_MODELS: Final = ("202", "207", "209", "305", "307", "309")
+COMFORT_COMMANDS: Final = {
+    "lamp_on": (0x1C, (1,)),
+    "lamp_off": (0x1C, (0,)),
+    "massage_head_on": (0x16, (1, 0)),
+    "massage_head_off": (0x16, (2, 0)),
+    "massage_foot_on": (0x16, (0, 1)),
+    "massage_foot_off": (0x16, (0, 2)),
+    **{f"massage_mode_{i + 1}": (0x18, (i,)) for i in range(3)},
+    **{f"massage_timer_{i * 10}": (0x1A, (i,)) for i in range(1, 4)},
+}
+
 
 def receiver_model(name: str | None) -> str | None:
     """Resolve a live platform name using the stock factory's route precedence."""
