@@ -81,7 +81,6 @@ from .const import (
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_EASY_REST,
     BED_TYPE_ERGOMOTION,
-    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HUGEL,
@@ -108,6 +107,7 @@ from .const import (
     DEFAULT_MOTOR_COUNT,
     DOMAIN,
     LINAK_VARIANT_TEMPUR_RELAX,
+    OKIN_KEY_REMOTE_BED_TYPES,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
     SIDE_BOTH,
@@ -2435,7 +2435,7 @@ async def handle_hold_control(call: ServiceCall) -> None:
     lease = _hold_lease(call, control, duration_ms)
     if (
         len(targets) == 1 and isinstance(targets[0][0], AdjustableBedCoordinator)
-        and targets[0][0].bed_type in (BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_FLEX_REMOTE)
+        and targets[0][0].bed_type in (BED_TYPE_DEWERT_SMART_REMOTE, *OKIN_KEY_REMOTE_BED_TYPES)
     ):
         from .profiles.dewert_smart_remote import PROFILE as DEWERT_PROFILE
         from .profiles.flex_remote import CONCURRENT_CONTROLS

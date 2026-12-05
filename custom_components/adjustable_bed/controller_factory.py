@@ -30,6 +30,7 @@ from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AIRELOOM_REMOTE,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -225,6 +226,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
@@ -275,6 +277,7 @@ from .const import (
     RICHMAT_MH_APPS,
     RICHMAT_WILINKE_SERVICE_UUIDS,
     SLEEPYS_BOX24_WRITE_CHAR_UUID,
+    SOFTIDE_EEBB_BED_TYPES,
 )
 
 if TYPE_CHECKING:
@@ -392,6 +395,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_DREAMOTION_SMART: _ControllerSpec("jiecang.dreamotion_smart", "DreamotionSmartController"),
     BED_TYPE_VINDO: _ControllerSpec("vindo", "VindoController"),
     BED_TYPE_FLEX_REMOTE: _ControllerSpec("flex_remote.controller", "FlexRemoteController"),
+    BED_TYPE_AIRELOOM_REMOTE: _ControllerSpec("flex_remote.controller", "AireloomRemoteController"),
     BED_TYPE_OKIN_MOTIONBED: _ControllerSpec("okin_motionbed", "OkinMotionBedController"),
     BED_TYPE_OKIMATTMOTION: _ControllerSpec("okimattmotion", "OkimattMotionController"),
     "luniosmart": _ControllerSpec("luniosmart.controller", "LunioSmartController"),
@@ -548,6 +552,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_SHUS: _BuilderSpec("shus.controller"),
     BED_TYPE_TRUEMOTION: _BuilderSpec("truemotion.controller"),
     "sleep_assistant": _BuilderSpec("sleep_assistant.controller"),
+    BED_TYPE_SMART_LIFE_BASE: _BuilderSpec("sleep_assistant.smart_life_base"),
     BED_TYPE_AXIS: _BuilderSpec("keeson.axis"),
     BED_TYPE_SLEEP_ASSIST_PRO: _BuilderSpec("keeson.sleep_assist_pro"),
     "onlysnore": _BuilderSpec("onlysnore.controller"),
@@ -598,6 +603,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "ergosportive": _BuilderSpec("keeson.ergosportive"),
     "softide": _BuilderSpec("sleep_assistant.softide"),
     BED_TYPE_SOFTIDE_335: _BuilderSpec("sleep_assistant.softide_335"),
+    **dict.fromkeys(SOFTIDE_EEBB_BED_TYPES, _BuilderSpec("softide_eebb")),
     "kingkoil": _BuilderSpec("keeson.kingkoil"),
     BED_TYPE_DUNLOPILLO: _BuilderSpec("keeson.dunlopillo"),
     BED_TYPE_JUNASLEEP: _BuilderSpec("keeson.junasleep"),

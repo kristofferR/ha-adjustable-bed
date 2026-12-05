@@ -667,6 +667,7 @@
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
+          "shus_lift_layout": "Lift layout",
           "sleepys_elite_selector": "Control box the app lists",
           "logicdata_app_profile": "Bed app",
           "logicdata_app_family": "Command family",
@@ -720,6 +721,7 @@
           "starcode_lift_entries": "Independently addressed lifts",
           "comfort_enhancement3_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
+          "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
@@ -740,6 +742,7 @@
           "read_positions": "Read bed position",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_presets": "Presets",
+          "smart_life_sleep_layout": "Sleep readings",
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
@@ -785,6 +788,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
+          "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "has_massage": "Show the massage controls.",
           "sleepys_elite_selector": "The control box the MFRM Sleepy's Elite app shows for this bed. Choose none if it names none.",
           "logicdata_app_profile": "The app you use with this bed.",
@@ -824,6 +828,7 @@
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "comfort_enhancement3_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
+          "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
           "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
           "titan_enso_confirmed_address": "Enter the selected Bluetooth address after verifying that the Titan by Enso app moves this bed.",
@@ -843,6 +848,7 @@
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
+          "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
@@ -1431,6 +1437,7 @@
       "dorsal_roomi_receiver": "Choose a receiver whose Bluetooth name contains QRRM for Roomi controls.",
       "relax_motion_model": "Enter the model number the Relax Motion app shows for your bed.",
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
+      "smart_life_base_id": "Enter the Bluetooth ID ending in eight digits, or leave it empty if your receiver uses the movement controls without one.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
@@ -1578,6 +1585,7 @@
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
+          "shus_lift_layout": "Lift layout",
           "fsm_relax_memory_names": "Memory names",
           "moteck_head_motor_3": "Motor for the head section",
           "moteck_head_motor_5": "Motor for the head section",
@@ -1618,6 +1626,7 @@
           "serta_mp_memory_4_foot": "Memory 4 foot angle",
           "comfort_enhancement3_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
+          "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
           "read_positions": "Read bed position",
           "connection_mode": "Bluetooth connection",
@@ -1629,6 +1638,7 @@
           "agingplace_selected_side": "Chosen sensor side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_presets": "Presets",
+          "smart_life_sleep_layout": "Sleep readings",
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "sleep_assistant_identity": "Device identity",
@@ -1736,6 +1746,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
+          "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
@@ -1752,8 +1763,10 @@
           "serta_mp_memory_4_head": "Only if you changed memory 4 in the app: its head angle, in degrees.",
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
+          "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
+          "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
@@ -1880,6 +1893,7 @@
           "lp_legacy_write_uuid": "Command characteristic ID",
           "motor_count": "Number of motors",
           "product_type": "App product, model or layout",
+          "shus_lift_layout": "Lift layout",
           "protocol_variant": "Bed model or remote",
           "sleepys_elite_selector": "Control box the app lists",
           "vibradorm_control_type": "App control layout",
@@ -1957,6 +1971,7 @@
           "serta_mp_memory_4_foot": "Memory 4 foot angle",
           "comfort_enhancement3_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
+          "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
           "connection_mode": "Bluetooth connection",
           "agingplace_bed_mode": "Sensor display mode",
@@ -1968,6 +1983,7 @@
           "read_positions": "Read bed position",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_presets": "Presets",
+          "smart_life_sleep_layout": "Sleep readings",
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "sleep_assistant_identity": "Device identity",
@@ -2042,6 +2058,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "product_type": "The product, model or layout the app shows for this bed.",
+          "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
@@ -2062,8 +2079,10 @@
           "serta_mp_memory_4_head": "Only if you changed memory 4 in the app: its head angle, in degrees.",
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
+          "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
+          "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
@@ -2165,6 +2184,7 @@
           "lp_legacy_write_uuid": "Command characteristic ID",
           "motor_count": "Number of motors",
           "product_type": "App product, model or layout",
+          "shus_lift_layout": "Lift layout",
           "protocol_variant": "Bed model or remote",
           "sleepys_elite_selector": "Control box the app lists",
           "vibradorm_control_type": "App control layout",
@@ -2242,6 +2262,7 @@
           "serta_mp_memory_4_foot": "Memory 4 foot angle",
           "comfort_enhancement3_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
+          "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
           "connection_mode": "Bluetooth connection",
           "agingplace_bed_mode": "Sensor display mode",
@@ -2253,6 +2274,7 @@
           "read_positions": "Read bed position",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_presets": "Presets",
+          "smart_life_sleep_layout": "Sleep readings",
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "sleep_assistant_identity": "Device identity",
@@ -2327,6 +2349,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "product_type": "The product, model or layout the app shows for this bed.",
+          "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
@@ -2347,8 +2370,10 @@
           "serta_mp_memory_4_head": "Only if you changed memory 4 in the app: its head angle, in degrees.",
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
+          "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
+          "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
@@ -2581,6 +2606,7 @@
       "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
+      "smart_life_base_id": "Enter the Bluetooth ID ending in eight digits, or leave it empty if your receiver uses the movement controls without one.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
@@ -2618,6 +2644,27 @@
   },
   "entity": {
     "button": {
+      "shus_relax": {
+        "name": "Relax"
+      },
+      "shus_left_relax": {
+        "name": "Relax left"
+      },
+      "shus_left_back_up": {
+        "name": "Raise left back"
+      },
+      "shus_left_back_down": {
+        "name": "Lower left back"
+      },
+      "shus_right_flat": {
+        "name": "Flat right"
+      },
+      "shus_right_relax": {
+        "name": "Relax right"
+      },
+      "shus_right_tv": {
+        "name": "TV right"
+      },
       "meise_motion_anti_snore_demo_head": {
         "name": "Test anti-snore head lift"
       },
@@ -2995,6 +3042,9 @@
       },
       "sleep_assist_pro_side_b_down": {
         "name": "Side B head down"
+      },
+      "smart_life_massage_timer_cycle": {
+        "name": "Cycle massage timer"
       },
       "axis_massage_timer": {
         "name": "Cycle massage timer"
@@ -5926,6 +5976,9 @@
       }
     },
     "cover": {
+      "shus_left_back": {
+        "name": "Left back"
+      },
       "moteck_single_motor": {
         "name": "Motor"
       },
@@ -8333,6 +8386,9 @@
       }
     },
     "switch": {
+      "aireloom_outlet": {
+        "name": "Power outlet"
+      },
       "lattoflex_heating": {
         "name": "Heating"
       },
@@ -9147,6 +9203,12 @@
       }
     },
     "number": {
+      "shus_left_back_position": {
+        "name": "Left back position"
+      },
+      "right_back_position": {
+        "name": "Right back position"
+      },
       "mattress1st_head_lift_target": {
         "name": "Head lift target"
       },
@@ -15939,6 +16001,9 @@
     }
   },
   "exceptions": {
+    "smart_life_base_settings": {
+      "message": "Check the Smart Life Base settings and Bluetooth ID."
+    },
     "stareep_model": {
       "message": "Choose the Stareep model and confirm the address of the standalone receiver."
     },
@@ -15994,7 +16059,7 @@
       "message": "The SHUS receiver reported an unsupported bed mode. Change the mode in the SHUS app first."
     },
     "shus_motion_unavailable": {
-      "message": "SHUS supports mattress comfort controls only."
+      "message": "This movement is unavailable for the selected SHUS lift layout."
     },
     "shus_schedule_weekdays": {
       "message": "Choose at least one weekday for a repeating SHUS schedule."
@@ -16373,6 +16438,15 @@
     },
     "okin_gateway_hold_duration": {
       "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
+    "aireloom_key_channel": {
+      "message": "Aireloom Remote needs a writable key channel and a notification channel on this receiver."
+    },
+    "aireloom_control": {
+      "message": "Choose one of the Aireloom Remote movement controls."
+    },
+    "aireloom_outlet_state_unknown": {
+      "message": "The bed has not reported the power outlet state. Use Toggle power outlet to operate it directly."
     },
     "flex_remote_key_channel": {
       "message": "Flex Remote needs a writable key channel and a notification channel on this receiver."
@@ -17645,6 +17719,9 @@
     },
     "dunlopillo_child_lock_active": {
       "message": "The bed reports that child lock is on. Turn it off with the bed remote before moving the bed."
+    },
+    "softide_eebb_rename": {
+      "message": "Enter a Bluetooth name with 1 to 14 printable ASCII characters."
     },
     "dunlopillo_invalid_name": {
       "message": "Use up to 25 letters or digits, including at least one letter. The bed also accepts Æ, Ø and Å."

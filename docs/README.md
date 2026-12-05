@@ -87,7 +87,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Sealy Smart Life China](beds/sealy-smart-life.md) | The Sealy Smart Life China direct Bluetooth remote | |
 | [SHUS](beds/shus.md) | The SHUS Android app and its mattress comfort layouts | |
 | [SILVERmotion Android](beds/silvermotion.md) | SILVERmotion Android SimplicityFrame beds | |
-| [Sleep Assist](beds/sleep-assistant.md) | The original Sleep Assist app, ErgoSportive and Softide | |
+| [Sleep Assist](beds/sleep-assistant.md) | The original Sleep Assist app, ErgoSportive, Smart Life Base and Softide | |
 | [Sleep Assist Pro](beds/sleep-assist-pro.md) | The Sleep Assist Pro app and its five Bluetooth routes | |
 | [Sleep Number](beds/sleep_number.md) | Sleep Number Fuzion and BAM/MCR bases ([commands](beds/sleep-number-services.md)) | |
 | [SleepSpa S9000AI](beds/sleepstar.md) | The SleepSpa S9000AI | |
@@ -97,6 +97,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Smart Zone Bed](beds/smart-zone-bed.md) | 2ZONE, iZONE and 6ZONE mattress pressure controls | Shared |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards | |
 | [Snore Monitor](beds/onlysnore.md) | The Snore Monitor app | |
+| [Softide BLE remotes](beds/softide-eebb.md) | Luxury 2.0 Remote, Softide BLE H and Softide BLE M | |
 | [Solace and related apps](beds/ff_frame.md) | Solace remotes and apps, Sophie, Sealy FlexiRest, Woosa Sleep, BedSense, Adjustable bed 8.0, Motion Bed and ELECTROBED S3-4 | Shared |
 | [StarCode Adjustable Comfort M1X12](beds/starcode-m1x12.md) | The Adjustable Comfort M1X12 app | |
 | [StarCode AdjustableM5X5](beds/starcode-m5x5.md) | The AdjustableM5X5 app | |

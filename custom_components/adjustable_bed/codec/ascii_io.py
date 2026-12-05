@@ -13,5 +13,5 @@ def output(direction: str, *, active: bool) -> bytes:
 
 
 def initialize() -> bytes:
-    """Build the fixed local BLE initializer sent by CHEERS Smart Butler."""
+    """Build the fixed local BLE initializer sent by CHEERS apps."""
     return b"AT+AUTH=123456"

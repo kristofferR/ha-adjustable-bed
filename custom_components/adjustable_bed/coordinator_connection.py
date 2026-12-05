@@ -80,7 +80,6 @@ from .const import (
     BED_TYPE_EASY_REST,
     BED_TYPE_EMONS,
     BED_TYPE_ERGO_WELLNESS,
-    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
@@ -141,6 +140,7 @@ from .const import (
     MOTECK_ADAPTER_BED_TYPES,
     OKIMAT_SERVICE_UUID,
     OKIN_GATEWAY_APP_TYPES,
+    OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
     PAIRLINK_ROLE_PERIPHERAL,
     STRICT_IFLEX_RECEIVER_TYPES,
@@ -919,14 +919,14 @@ class CoordinatorConnectionMixin:
                 source=self._preferred_adapter if self._preferred_adapter != ADAPTER_AUTO else None,
             )
         source = client_source(client)
-        is_flex_remote = self._bed_type == BED_TYPE_FLEX_REMOTE
+        is_okin_key_remote = self._bed_type in OKIN_KEY_REMOTE_BED_TYPES
         is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
         if is_svenson and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("svenson_receiver")
         check_cache_features = (
             is_svenson
             or axisdrive
-            or is_flex_remote
+            or is_okin_key_remote
             or self._is_dr_oz_profile()
             or self._protocol_variant == KEESON_VARIANT_SIALIY
             or self._bed_type in (
@@ -948,7 +948,7 @@ class CoordinatorConnectionMixin:
         if check_cache_features:
             source = await async_prepare_fresh_proxy_gatt(
                 client, path,
-                **({"expected_peer": self.address, "expected_source": planned_source} if is_flex_remote else {}),
+                **({"expected_peer": self.address, "expected_source": planned_source} if is_okin_key_remote else {}),
             )
             if source is None:
                 return
@@ -1027,7 +1027,7 @@ class CoordinatorConnectionMixin:
         if check_cache_features or strict_iflex or strict or self._bed_type == BED_TYPE_RIZE_AVIADA:
             require_fresh_proxy_reconnect(
                 refreshed, client, source,
-                **({"expected_peer": self.address} if is_flex_remote else {}),
+                **({"expected_peer": self.address} if is_okin_key_remote else {}),
             )
             if cheers and refreshed.address.casefold() != self.address.casefold():
                 raise BedNotConnectedError("cheers_smart_butler_gatt")
@@ -1711,7 +1711,7 @@ class CoordinatorConnectionMixin:
                         *OKIN_LEGACY_REMOTE_BED_TYPES,
                         BED_TYPE_EASY_REST,
                         BED_TYPE_EMONS,
-                        BED_TYPE_FLEX_REMOTE,
+                        *OKIN_KEY_REMOTE_BED_TYPES,
                         BED_TYPE_FURNIMOVE,
                         BED_TYPE_HARLEQUIN,
                         BED_TYPE_STAREEP,
@@ -1882,7 +1882,7 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_BEYOSA, BED_TYPE_CHEERS_SMART_BUTLER,
                             BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
-                            BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE, BED_TYPE_NEOMOTION,
+                            BED_TYPE_EMONS, *OKIN_KEY_REMOTE_BED_TYPES, BED_TYPE_NEOMOTION,
                             BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
                             *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
                             BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,

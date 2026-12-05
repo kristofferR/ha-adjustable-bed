@@ -1,0 +1,22 @@
+[
+  {
+    "id": "P1-AUTH",
+    "expected_bytes": "41542b415554483d313233343536"
+  },
+  {
+    "id": "P1-UP",
+    "expected_bytes": "41542b494f323d30"
+  },
+  {
+    "id": "P1-UP-RELEASE",
+    "expected_bytes": "41542b494f323d31"
+  },
+  {
+    "id": "P1-DOWN",
+    "expected_bytes": "41542b494f333d30"
+  },
+  {
+    "id": "P1-DOWN-RELEASE",
+    "expected_bytes": "41542b494f333d31"
+  }
+]
