@@ -1,4 +1,4 @@
-"""Beyosa A55 admission and local controls on both isolated receiver routes."""
+"""Beyosa A55 admission and local controls across its receiver routes."""
 
 from __future__ import annotations
 
@@ -104,7 +104,6 @@ def test_admits_exact_roles_and_uses_fixed_response_policy(key):
         "auto",
         "wrong receiver",
         "Peilin only",
-        "mixed R1/R2",
         "mixed R1/R3",
         "duplicate service",
         "duplicate role",
@@ -119,7 +118,6 @@ def test_admits_exact_roles_and_uses_fixed_response_policy(key):
 def test_fails_closed_on_address_or_role_mismatch(defect):
     client = receiver(
         *{
-            "mixed R1/R2": ("g1", "g3"),
             "mixed R1/R3": ("g1", "g2"),
             "Peilin only": ("g2",),
             "wrong receiver": ("g3",),
@@ -154,6 +152,26 @@ def test_fails_closed_on_address_or_role_mismatch(defect):
     client.write_gatt_char.assert_not_awaited()
 
 
+@pytest.mark.parametrize("keys", [("g1", "g3"), ("g3", "g1")])
+async def test_mixed_receiver_listens_on_both_routes_and_writes_to_the_last(keys):
+    client = receiver(*keys)
+    controller, _ = controller_for(client)
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    calls = client.start_notify.await_args_list
+    assert [call.args[0].uuid for call in calls] == [TRANSPORTS[key].notify_uuid for key in keys]
+    first_data, callback = calls[0].args
+    callback(first_data, bytearray.fromhex("f2f20e02ff24007e"))
+    assert controller.supports_preset_zero_g
+    with virtual_clock():
+        await controller.preset_flat()
+    assert [(call.args[0].uuid, call.args[1]) for call in client.write_gatt_char.await_args_list] == [
+        (TRANSPORTS[keys[-1]].write_uuid, FLAT), (TRANSPORTS[keys[-1]].write_uuid, RELEASE),
+    ]
+    await controller.stop_notify()
+    assert [call.args[0] for call in client.stop_notify.await_args_list] == [call.args[0] for call in calls]
+
+
 def test_profile_id_and_standalone_boundary_without_discovery_inference():
     assert resolve_profile_id(DATA) == "beyosa"
     assert profile_route("beyosa").bed_type == const.BED_TYPE_BEYOSA
@@ -170,13 +188,17 @@ def test_profile_id_and_standalone_boundary_without_discovery_inference():
         build_pair_entry_data(DATA, {**DATA, CONF_ADDRESS: "22:33:44:55:66:77"}, name="Dual bed")
 
 
-@pytest.mark.parametrize("complete", [True, False])
+@pytest.mark.parametrize(
+    ("keys", "complete"),
+    [(("g1",), True), (("g1", "g3"), True), (("g3",), False)],
+)
 async def test_first_setup_requires_affirmative_address_and_fresh_endpoint(
     hass,
     enable_custom_integrations,
+    keys,
     complete,
 ):
-    client = receiver("g1") if complete else receiver("g1", "g3")
+    client = receiver(*keys)
     connect = AsyncMock(return_value=client)
     manager = hass.config_entries.flow
     with (
@@ -459,7 +481,7 @@ async def test_beyosa_retains_rgb_fields_and_uses_its_alarm_encoding():
     ("layout", "software"),
     [("standard_4_bilateral", "f2f20e02ff24007e"), ("standard_2", "f2f20e0100007e")],
 )
-async def test_ambiguous_reports_do_not_authorize_a_relay_toggle(layout, software):
+async def test_relay_light_toggle_and_release_do_not_publish_state(layout, software):
     client = receiver("g1")
     controller, co = controller_for(client, {
         **DATA, const.CONF_HAS_LIGHT: True, const.CONF_JIECANG_APP_LAYOUT: layout,
@@ -468,26 +490,47 @@ async def test_ambiguous_reports_do_not_authorize_a_relay_toggle(layout, softwar
     await controller.start_notify()
     notify, callback = client.start_notify.await_args.args
     callback(notify, bytearray.fromhex(software))
-    with virtual_clock():
+    with virtual_clock() as clock:
         for report in ("f2f2520733221137025801007e", "f2f205050102030440007e", "f2f206050200040000007e"):
             # The frozen parser has no way to tie these delayed reports to a
             # fresh observation of the physical relay.
             await asyncio.sleep(0.230)
             callback(notify, bytearray.fromhex(report))
             assert not controller.supports_lights
-            assert not controller.supports_light_toggle_control
+            assert controller.supports_light_toggle_control
             assert not controller.supports_light_state_feedback
+            assert not controller.exposes_assumed_toggle_light
             for write in (controller.lights_on, controller.lights_off):
                 with raises_key("feature_not_supported"):
                     await write()
-            with pytest.raises(NotImplementedError):
-                await controller.lights_toggle()
-    client.write_gatt_char.assert_not_awaited()
+        client.write_gatt_char.assert_not_awaited()
+        sent = []
+        started = clock.time()
+        client.write_gatt_char.side_effect = lambda _char, data, **_: sent.append(
+            (round((clock.time() - started) * 1000), data.hex())
+        )
+        await controller.lights_toggle()
+    assert sent == [(0, "f1f10f020000117e"), (80, "f1f14e004e7e"), (80, RELEASE.hex())]
     assert not any(
         update.key == UNDER_BED_LIGHTS_ON
         for request in co.handle_controller_state_updates.call_args_list
         for update in request.args
     )
+
+
+async def test_legacy_no_massage_gate_hides_relay_light_toggle():
+    client = receiver("g1")
+    controller, _ = controller_for(client, {
+        **DATA, const.CONF_HAS_LIGHT: True, const.CONF_HAS_MASSAGE: False,
+    })
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    notify, callback = client.start_notify.await_args.args
+    callback(notify, bytearray.fromhex("f2f20e0100007e"))
+    assert not controller.supports_light_toggle_control
+    with raises_key("feature_not_supported"):
+        await controller.lights_toggle()
+    client.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.parametrize("in_flight", ["f2f2520733221137025801007e", "f2f205050102030440007e"])
