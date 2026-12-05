@@ -910,3 +910,39 @@ async def test_invalid_lamp_reply_cannot_admit_rgb():
     with virtual_clock(), pytest.raises(ServiceValidationError):
         await controller.async_execute_richmat_classic_request(Request("rgb", color=(1, 2, 3)))
     assert [c.args[1].hex() for c in client.write_gatt_char.await_args_list] == ["6e0a000179"]
+
+
+async def test_alarm_keeps_the_occurrence_selected_at_admission(monkeypatch):
+    from homeassistant.util import dt as dt_util
+
+    client = client_for(route(2))
+    controller, session = controller_for(client, layout="BCRM", name="BCRM")
+    reference = datetime(2026, 12, 5, 9, 59, 59, tzinfo=UTC)
+    monkeypatch.setattr(dt_util, "now", lambda: datetime(2026, 12, 5, 10, 0, 1, tzinfo=UTC))
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=10, minute=0, wake_action="zero_g", reference_time=reference,
+        ))
+    assert [c.args[1].hex() for c in client.write_gatt_char.await_args_list] == [
+        "6e05010074", "6e060045b9",
+    ]
+
+
+async def test_catalog_massage_pair_is_one_switch():
+    client = client_for(route(2))
+    controller, session = controller_for(client, layout="C2RM", name="C2RM")
+    switch, = controller.controller_switch_specs
+    assert switch.key == "svenson_massage"
+    assert not {"svenson_massage_on", "svenson_massage_off"}.intersection(
+        button.key for button in controller.controller_button_specs
+    )
+    with virtual_clock() as clock:
+        await controller.async_on_connect(session)
+        await switch.set_fn(controller, True)
+        start = clock.now
+        await switch.set_fn(controller, False)
+        assert clock.now - start == pytest.approx(3.15)
+    assert [c.args[1].hex() for c in client.write_gatt_char.await_args_list] == [
+        "5d", "6e", "47", "6e",
+    ]

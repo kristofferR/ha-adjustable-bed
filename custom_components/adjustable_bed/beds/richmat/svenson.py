@@ -280,9 +280,9 @@ class SvenSonController(FixedRichmatAppController):
         link = self._current_link()
         operand = self._alarm_operand(alarm)
         await self.check_alarm(alarm)
-        now = dt_util.now()
-        time = alarm.hour * 60 + alarm.minute if alarm.time_provided else None
-        minutes = settings.alarm_delay(now.hour * 60 + now.minute, time) if alarm.enabled else 0
+        minutes = 0
+        if alarm.enabled:
+            minutes = min(1440, alarm.minutes_until(dt_util.now())) if alarm.time_provided else 1440
         await self._write_settings(link, settings.alarm(minutes, operand), settings.ALARM_SPACING_MS)
 
     @property
@@ -582,8 +582,9 @@ class SvenSonController(FixedRichmatAppController):
         if pair is None:
             raise target.not_supported("massage power")
         link = target._current_link()
+        code = pair[0] if enabled else pair[1]
         with target.sent_state(_MASSAGE_ON(enabled), is_current=lambda: target._link is link):
-            await target._tap(pair[0] if enabled else pair[1], long_press=not enabled)
+            await target._tap(code, long_press=not enabled and code == 0x47)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

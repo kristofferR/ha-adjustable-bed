@@ -460,6 +460,14 @@ def _catalog_layout(code: str) -> Layout:
         catalog.PANELS[catalog.LAYOUT_PANEL[code]]
     )
     zero_g, anti_snore, lounge, tv, *memory = presets
+    massage_power = None
+    off_key = next((key for key in ("massage_off", "massage_all_off") if key in massage_codes), None)
+    if "massage_on" in massage_codes and off_key is not None:
+        massage_power = (
+            catalog.MASSAGE_CONTROLS["massage_on"][2],
+            catalog.MASSAGE_CONTROLS[off_key][2],
+        )
+        massage_codes = tuple(key for key in massage_codes if key not in ("massage_on", off_key))
     return Layout(
         back=next(((up, down) for axis, up, down in motors if axis == "back"), None),
         axes=tuple(axis for axis in motors if axis[0] != "back"),
@@ -471,6 +479,7 @@ def _catalog_layout(code: str) -> Layout:
         memory=tuple(memory),
         light=light,
         massage=tuple(catalog.MASSAGE_CONTROLS[key] for key in massage_codes),
+        massage_power=massage_power,
         timer_codes=timers,
         held_recall=repeat,
         immediate_saves=saves_now,
