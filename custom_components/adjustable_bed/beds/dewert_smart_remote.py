@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable
-from contextlib import suppress
-from dataclasses import dataclass, field
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager, suppress
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
@@ -22,19 +22,30 @@ from ..command_scheduler import (
     current_command_context,
     note_frame_skipped,
 )
-from ..const import CONF_DEWERT_SMART_REMOTE_RECEIVER, DEVICE_INFO_READ_TIMEOUT
+from ..const import (
+    CONF_DEWERT_SMART_REMOTE_RECEIVER,
+    CONF_HAS_LAMP,
+    CONF_HAS_LIGHT,
+    DEVICE_INFO_READ_TIMEOUT,
+)
 from ..errors import BedNotConnectedError, invalid
-from ..execution import HOLD_CEILING_MS
+from ..execution import HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import dewert_smart_remote as app
 from ..profiles.okin_gateway_apps import INFO_ROLES
 from ..profiles.okin_nframe import OkinNFrameProfile
 from .base import BedController, ProfileExecution
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .builder import BuildContext
-from .entity_specs import ControllerMotorHoldSpec, MotorControlSpec
+from .catalog_buttons import Kind, catalog_button
+from .entity_specs import (
+    ControllerButtonSpec,
+    ControllerMotorHoldSpec,
+    MotorControlSpec,
+)
 from .gatt_write import GattWriteDeadlineExpired
 
 if TYPE_CHECKING:
+    from ..command_scheduler import StreamMember
     from ..coordinator import AdjustableBedCoordinator
     from .lifecycle import ControllerSession
 
@@ -131,14 +142,31 @@ def qualify_receiver(
 
 
 class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedController):
-    """Serialize directional controls and bind feedback and release to their link."""
+    """Compose directional controls and bind feedback and release to their link."""
 
     profile = app.PROFILE
 
-    def __init__(self, coordinator: AdjustableBedCoordinator, layout: str) -> None:
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, layout: str, *,
+        lamp: bool = True, under_bed_light: bool = True,
+    ) -> None:
         super().__init__(coordinator)
         self._motors = app.LAYOUTS[layout]
+        self._light_keys = {
+            key: app.LIGHT_KEYS[key]
+            for key, shown in (("lamp", lamp), ("under_bed_light", under_bed_light))
+            if shown
+        }
+        self._keys = {
+            **{
+                f"{motor}_{direction}": self.profile.keys[f"{motor}_{direction}"]
+                for motor in self._motors
+                for direction in ("up", "down")
+            },
+            **self._light_keys,
+        }
         self._link: _Link | None = None
+        self._stream_link: _Link | None = None
         self._poll_task: asyncio.Task[None] | None = None
 
     @property
@@ -151,8 +179,9 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         return True
 
     @property
-    def commands_share_timer(self) -> bool:
-        return True
+    def execution(self) -> ExecutionCapabilities:
+        resources = frozenset(f"motor:{axis}" for axis in self._motors)
+        return replace(self.profile.execution, concurrent=resources if len(resources) > 1 else frozenset())
 
     @property
     def supports_preset_flat(self) -> bool:
@@ -394,7 +423,7 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(f"{motor}_{direction}" for motor in self._motors for direction in ("up", "down"))
+        return tuple(self._keys)
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:
@@ -422,7 +451,7 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         self, link: _Link, control: str, duration_ms: int, cancel: asyncio.Event,
         context: CommandContext | None, caller_cancelling: Callable[[], bool],
     ) -> None:
-        frame = link.frame(self.profile.keys[control])
+        frame = link.frame(self._keys[control])
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self.leased_hold_ms(duration_ms) / 1000
         next_refresh = 0.0
@@ -536,13 +565,77 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
             await self.stop_all()
             return
         for control in self.held_control_options:
-            if command == link.frame(self.profile.keys[control]):
+            if command == link.frame(self._keys[control]):
                 await self._hold(
                     control, repeat_count * repeat_delay_ms,
                     cancel_event if cancel_event is not None else self._coordinator.cancel_command,
                 )
                 return
         raise self.not_supported("Movement")
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return tuple(
+            spec
+            for key, label in (("lamp", "Toggle lamp"), ("under_bed_light", "Toggle under-bed light"))
+            if key in self._light_keys
+            if (spec := catalog_button(
+                f"toggle_{key}", label,
+                lambda ctrl, selected=key: ctrl.hold_control(selected, _TAP_MS),
+                kind=Kind.LIGHT, icon="mdi:lightbulb-outline", scheduler_resource="*",
+            )) is not None
+        )
+
+    @property
+    def stream_tick_s(self) -> float:
+        return app.REFRESH_MS / 1000
+
+    @asynccontextmanager
+    async def stream_session(self) -> AsyncGenerator[None]:
+        link = self._live()
+        async with link.poll_lane:
+            self._check_link(link)
+            if link.unconfirmed_response:
+                raise BedNotConnectedError("bed_stop_unconfirmed")
+            if link.release_count:
+                await self._release(link)
+            self._stream_link = link
+            try:
+                yield
+            finally:
+                self._stream_link = None
+
+    async def write_stream_tick(self, members: tuple[StreamMember, ...]) -> None:
+        link = self._stream_link
+        assert link is not None
+        cancel = self._coordinator.cancel_command
+        frame_mask = 0
+        for member in members:
+            frame_mask |= self._keys[f"{member.motor}_{member.action}"]
+        frame = link.frame(frame_mask)
+        deadline = min(member.deadline for member in members)
+        def mark_press() -> None:
+            link.release_count = self.profile.hold.releases + 1
+
+        def mark_refresh() -> None:
+            link.release_count = self.profile.hold.releases
+
+        try:
+            if not link.release_count:
+                await self._write(link, frame, cancel, deadline=deadline, on_submit=mark_press)
+            await self._write(link, frame, cancel, deadline=deadline, on_submit=mark_refresh)
+        except GattWriteDeadlineExpired:
+            note_frame_skipped()
+
+    async def end_stream_member(
+        self, member: StreamMember, remaining: tuple[StreamMember, ...],
+    ) -> None:
+        # The scheduler sends the surviving mask, or releases the final key.
+        return None
+
+    async def release_stream(self) -> None:
+        if self._stream_link is not None:
+            await self._release(self._stream_link)
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -552,7 +645,10 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
                 lambda ctrl, up=f"{motor}_up": ctrl.hold_control(up, _TAP_MS),
                 lambda ctrl, down=f"{motor}_down": ctrl.hold_control(down, _TAP_MS),
                 lambda ctrl: ctrl.stop_all(),
-                hold=ControllerMotorHoldSpec(f"{motor}_up", f"{motor}_down", stop_scope="side"),
+                hold=ControllerMotorHoldSpec(
+                    f"{motor}_up", f"{motor}_down",
+                    stop_scope="motor" if self.execution.concurrent else "side",
+                ),
                 timed_move_fn=lambda ctrl, up, ms, motor=motor: ctrl.hold_control(
                     f"{motor}_{'up' if up else 'down'}", ms,
                 ),
@@ -597,4 +693,8 @@ async def build_controller(ctx: BuildContext) -> DewertSmartRemoteController:
         )
     ):
         raise BedNotConnectedError(RECEIVER_ERROR)
-    return DewertSmartRemoteController(ctx.coordinator, ctx.variant)
+    return DewertSmartRemoteController(
+        ctx.coordinator, ctx.variant,
+        lamp=ctx.data.get(CONF_HAS_LAMP, True),
+        under_bed_light=ctx.data.get(CONF_HAS_LIGHT, True) if CONF_HAS_LAMP in ctx.data else True,
+    )

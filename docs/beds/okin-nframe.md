@@ -8545,7 +8545,8 @@ remain unverified.
 Choose **DEWERT smart remote** under **Set up by app or remote**. Select the
 same layout you use in the Android app and enter the Bluetooth address of the
 receiver it already controls. Close the Android app before the connection check.
-Use **Reconfigure** to change the layout of an existing entry.
+Use **Reconfigure** to change an existing layout or independently show and hide
+the lamp and under-bed light keys.
 
 Home Assistant checks the confirmed address and the write and notification roles
 on a fresh GATT table at setup and on every connection. The marker selects
@@ -8557,8 +8558,8 @@ write mode.
 
 The selected layout exposes its directional rows. The app's Reset row appears as
 **Combined movement**, and the Chair row appears as **Chair position**. Both
-offer up, down and Stop. The light keys need receiver validation before they can
-be exposed. The `timed_move` motor names are `back`, `legs`, `combined`,
+offer up, down and Stop. **Toggle lamp** and **Toggle under-bed light** send
+the two app keys. The `timed_move` motor names are `back`, `legs`, `combined`,
 `bed_height` and `chair`, subject to the selected layout.
 
 <!-- generated:dewert-smart-remote-controls -->
@@ -8584,6 +8585,8 @@ be exposed. The `timed_move` motor names are `back`, `legs`, `combined`,
 | Lift down | `E5 FE 16 00 00 00 20 E6` | `04 02 00 00 00 20` |
 | Chair position up | `E5 FE 16 00 00 00 40 C6` | `04 02 00 00 00 40` |
 | Chair position down | `E5 FE 16 00 00 00 80 86` | `04 02 00 00 00 80` |
+| Toggle lamp | `E5 FE 16 00 00 00 0C FA` | `04 02 00 00 00 0C` |
+| Toggle under-bed light | `E5 FE 16 00 00 00 03 03` | `04 02 00 00 00 03` |
 | Release / STOP | `E5 FE 16 00 00 00 00 06` | `04 02 00 00 00 00` |
 
 | Role | Service | Characteristic |
@@ -8602,7 +8605,9 @@ be exposed. The `timed_move` motor names are `back`, `legs`, `combined`,
 
 #### Timing
 
-The controller serializes movement. A tap holds the requested direction for up
+On a standalone bed, overlapping holds on different movement controls send
+one aggregate key mask. Releasing one control removes its bits while the
+remaining control keeps moving. A tap holds the requested direction for up
 to 270 ms. A hold refreshes every 90 ms and ends on release, Stop or the
 30-second limit. The first refresh can follow the initial frame immediately.
 Release sends an immediate neutral frame and ten more at 90 ms intervals. An

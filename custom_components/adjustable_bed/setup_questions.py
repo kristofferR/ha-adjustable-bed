@@ -267,6 +267,7 @@ from .const import (
     CONF_FURNIMOVE_REMOTE,
     CONF_GARDAFLEX_CONFIRMED_ADDRESS,
     CONF_GMMOTOR_SIDE,
+    CONF_HAS_LAMP,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
@@ -5804,6 +5805,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(
             Question(CONF_PROTOCOL_VARIANT, dewert_smart_remote.LAYOUT_CHOICES),
             Question(CONF_DEWERT_SMART_REMOTE_RECEIVER, text=True),
+            Question(CONF_HAS_LAMP, default=True),
+            Question(CONF_HAS_LIGHT, default=True),
         ),
         validate=lambda data: (
             {CONF_PROTOCOL_VARIANT: "invalid_variant_for_bed_type"}

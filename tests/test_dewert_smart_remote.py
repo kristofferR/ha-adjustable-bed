@@ -145,7 +145,11 @@ async def test_manual_app_selection_requires_owner_and_fresh_roles(
         await manager.async_configure(flow_id, {const.CONF_BED_TYPE: "DEWERT smart remote"})
         result = await manager.async_configure(flow_id, {CONF_ADDRESS: ADDRESS})
         assert result["step_id"] == "profile_questions"
-        choices = {const.CONF_PROTOCOL_VARIANT: "bed 1mot 2 buttons"}
+        choices = {
+            const.CONF_PROTOCOL_VARIANT: "bed 1mot 2 buttons",
+            const.CONF_HAS_LAMP: False,
+            const.CONF_HAS_LIGHT: True,
+        }
         result = await manager.async_configure(flow_id, {
             **choices, const.CONF_DEWERT_SMART_REMOTE_RECEIVER: "AA:00:00:00:00:01",
         })
@@ -168,6 +172,8 @@ async def test_manual_app_selection_requires_owner_and_fresh_roles(
             assert result["type"] is FlowResultType.CREATE_ENTRY
             assert result["data"][const.CONF_DEWERT_SMART_REMOTE_RECEIVER] == ADDRESS
             assert result["data"][const.CONF_MOTOR_COUNT] == 1
+            assert result["data"][const.CONF_HAS_LAMP] is False
+            assert result["data"][const.CONF_HAS_LIGHT] is True
         else:
             assert result["data_schema"].schema["action"].config["options"] == ["retry", "change_app"]
             assert not hass.config_entries.async_entries(const.DOMAIN)
@@ -575,3 +581,55 @@ async def test_proxy_freshness_and_receiver_qualification(
     if final is not cached:
         cached.start_notify.assert_not_awaited()
         cached.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("lamp", "under", "expected"), [
+    (True, True, {"toggle_lamp": "04020000000c", "toggle_under_bed_light": "040200000003"}),
+    (True, False, {"toggle_lamp": "04020000000c"}),
+    (False, True, {"toggle_under_bed_light": "040200000003"}),
+    (False, False, {}),
+])
+async def test_light_key_visibility_is_independent(public_motion, lamp, under, expected):
+    coordinator, _, client, _, _ = public_motion
+    controller = DewertSmartRemoteController(
+        coordinator, FULL_LAYOUT, lamp=lamp, under_bed_light=under,
+    )
+    await coordinator.controller.stop_keepalive()
+    await controller.async_on_connect(session(coordinator))
+    try:
+        buttons = {button.key: button for button in controller.controller_button_specs}
+        assert buttons.keys() == expected.keys()
+        for key, literal in expected.items():
+            client.write_gatt_char.reset_mock()
+            await buttons[key].press_fn(controller)
+            frames = [frame for _, frame, _ in written(client)]
+            assert frames[0] == literal
+            assert frames[-11:] == ["040200000000"] * 11
+    finally:
+        await controller.stop_keepalive()
+
+
+async def test_merged_movements_remove_only_the_released_keys(public_motion):
+    coordinator, _, client, _, _ = public_motion
+    started = asyncio.Event()
+
+    async def write(_char, frame, *, response):
+        assert response
+        if frame == bytes.fromhex("040200000001"):
+            started.set()
+
+    client.write_gatt_char.side_effect = write
+    head = asyncio.create_task(coordinator.async_execute_stream_member(
+        motor="back", resource="motor:back", action="up", duration_s=0.35,
+    ))
+    await started.wait()
+    lift = asyncio.create_task(coordinator.async_execute_stream_member(
+        motor="bed_height", resource="motor:bed_height", action="up", duration_s=0.14,
+    ))
+    await asyncio.gather(head, lift)
+
+    frames = [frame for _, frame, _ in written(client)]
+    overlap = frames.index("040200000011")
+    neutral = frames.index("040200000000")
+    assert "040200000001" in frames[overlap + 1:neutral]
+    assert frames[neutral:] == ["040200000000"] * 11
