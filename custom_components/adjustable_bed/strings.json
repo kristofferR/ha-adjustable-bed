@@ -15779,7 +15779,7 @@
       "message": "This Bluetooth receiver accepts names of 1 to 9 or 16 to 20 characters."
     },
     "duroflex_gatt": {
-      "message": "The selected Duroflex Wave receiver must expose one complete Lierda service with separate command, data and name characteristics."
+      "message": "The selected Duroflex Wave receiver needs a complete Lierda service with command, data and name characteristics and usable roles on any additional supported services."
     },
     "duroflex_layout": {
       "message": "Choose the motor layout shown in the Duroflex Wave app for this receiver."
@@ -17357,7 +17357,7 @@
       "message": "This ELECTROBED receiver does not expose a writable command channel."
     },
     "beyosa_receiver": {
-      "message": "This connection does not expose the single Beyosa receiver service and roles selected for the confirmed address."
+      "message": "This connection needs the selected Beyosa service on the confirmed address, with complete command, data and name roles on each Beyosa service."
     },
     "beyosa_name_invalid": {
       "message": "Use 1 to 20 letters or digits without spaces or accents."
