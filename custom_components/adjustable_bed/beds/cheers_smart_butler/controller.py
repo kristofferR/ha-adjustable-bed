@@ -23,7 +23,7 @@ from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON
 from ..base import BedController
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
-from ..catalog_buttons import Kind, catalog_button, unique_buttons
+from ..catalog_buttons import Kind, catalog_button, save_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
@@ -435,8 +435,7 @@ class CheersSmartButlerController(BedController):
     def memory_slot_count(self) -> int:
         if self._profile is None or self._profile.model is None:
             return 0
-        initial = self._profile.model.initial_memory
-        return initial if self._profile.route == "p2" else 5 if initial else 0
+        return 5 if self._profile.model.initial_memory else 0
 
     @property
     def supports_memory_presets(self) -> bool:
@@ -444,11 +443,17 @@ class CheersSmartButlerController(BedController):
 
     @property
     def supports_memory_programming(self) -> bool:
-        return (
-            self.supports_memory_presets
-            and self._profile is not None
-            and self._profile.route == "p1"
-        )
+        return self.supports_memory_presets
+
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return self._profile is not None and self._profile.route == "p2"
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        if self.memory_programming_requires_confirmation:
+            return frozenset(range(1, self.memory_slot_count + 1))
+        return frozenset()
 
     async def _prepare_tap(self, link: Link) -> None:
         cancel = self._coordinator.cancel_command
@@ -515,11 +520,17 @@ class CheersSmartButlerController(BedController):
         await self._recall(recalls[memory_num - 1])
 
     async def program_memory(self, memory_num: int) -> None:
-        if not self.supports_memory_programming or not 1 <= memory_num <= self.memory_slot_count:
+        if self.memory_programming_requires_confirmation:
+            raise invalid("button_confirmation_required")
+        await self.program_memory_confirmed(memory_num)
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
+        if self._profile is None or not 1 <= memory_num <= self.memory_slot_count:
             raise self.not_supported("save memory position")
+        commands = app.P2_SAVE if self._profile.route == "p2" else app.P1_SAVE
         await self._send(
             self._connection(),
-            self._motor_frame(app.P1_SAVE[memory_num - 1]),
+            self._motor_frame(commands[memory_num - 1]),
             self._coordinator.cancel_command,
         )
 
@@ -643,6 +654,21 @@ class CheersSmartButlerController(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        if self.memory_programming_requires_confirmation:
+            def save(slot: int) -> ControllerButtonSpec:
+                return save_button(
+                    f"program_memory_{slot}",
+                    f"Save memory {slot}",
+                    lambda ctrl: ctrl.program_memory(slot),
+                    confirmed_press_fn=lambda ctrl: ctrl.program_memory_confirmed(slot),
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    combine_sides=False,
+                    icon="mdi:content-save",
+                )
+
+            return tuple(save(slot) for slot in sorted(self.memory_slots_programmed_by_presets))
+
         model = self._profile.model if self._profile and self._profile.route == "p1" else None
         if model is None:
             return ()
@@ -657,11 +683,13 @@ class CheersSmartButlerController(BedController):
             else None
         )
         massage = (
-            catalog_button(key, label, partial(_rhythm, command), kind=Kind.MASSAGE)
-            for key, label, command in (
-                ("cheers_smart_butler_rhythm_1", "Rhythm massage 1", app.RHYTHM[0]),
-                ("cheers_smart_butler_rhythm_2", "Rhythm massage 2", app.RHYTHM[1]),
+            catalog_button(
+                f"cheers_smart_butler_rhythm_{mode}",
+                f"Rhythm massage {mode}",
+                partial(_rhythm, command),
+                kind=Kind.MASSAGE,
             )
+            for mode, command in enumerate(app.RHYTHM, 1)
             if model.rhythm
         )
         # On these models selecting Off stops only that zone. The grouped app
