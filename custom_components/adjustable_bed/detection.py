@@ -169,6 +169,7 @@ from .const import (
     BED_TYPE_MLINE,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
+    BED_TYPE_MOTECK_TBA3,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
@@ -279,6 +280,7 @@ from .const import (
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TRANQUIL,
     BED_TYPE_TRUEMOTION,
+    BED_TYPE_UMEC_TBA3,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
@@ -366,6 +368,7 @@ from .const import (
     MANUFACTURER_ID_LOGICDATA,
     MANUFACTURER_ID_OKIN,
     MANUFACTURER_ID_VIBRADORM,
+    MOTECK_ADAPTER_BED_TYPES,
     NORDIC_DFU_SERVICE_UUID,
     NORDIC_UART_SERVICE_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
@@ -736,7 +739,7 @@ def _rests_on_shared_service(
         and not any(
             isinstance(hint, ManufacturerHint)
             or isinstance(hint, NameHint) and not hint.bed_types.issubset(
-                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_MOTECK_TBA5, "softide"}
+                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES, "softide"}
             )
             for hint in first.hints
         )
@@ -757,6 +760,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AMINACH_CONTROL: "Aminach Control (SJRN)",
     BED_TYPE_AEROFLEX_BED: "Aeroflex Bed app",
     BED_TYPE_MOTECK_TBA5: "MOTECK TBA5",
+    BED_TYPE_MOTECK_TBA3: "BLE Adapter (MOTECK)",
+    BED_TYPE_UMEC_TBA3: "UMEC BLE Adapter",
     "ifit": "iFit app",
     "topcare": "TOP CARE app",
     "dorsal": "Dorsal app / Roomi",
@@ -2379,7 +2384,7 @@ def _detect_shared_app_candidates(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "nerum"]))
     if not any(signal.startswith("excluded:") for signal in result.signals):
         for bed_type in (
-            BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_AMINACH_CONTROL, BED_TYPE_MOTECK_TBA5,
+            BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_AMINACH_CONTROL, *MOTECK_ADAPTER_BED_TYPES,
         ):
             if not first.name(bed_type):
                 continue

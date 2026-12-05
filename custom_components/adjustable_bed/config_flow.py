@@ -436,6 +436,8 @@ from .const import (
     LEGGETT_APP_MOTOR_COUNTS,
     LEGGETT_APP_PROFILES,
     MAX_IDLE_DISCONNECT_SECONDS,
+    MOTECK_ADAPTER_BED_TYPES,
+    MOTECK_TBA3_BED_TYPES,
     NAME_RULE_VARIANTS_BY_BED_TYPE,
     OCTO_VARIANT_STAR2,
     OKIN_BEDDING_APP_BED_TYPES,
@@ -608,7 +610,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_AMINACH_CONTROL,
         BED_TYPE_AEROFLEX_BED,
         BED_TYPE_DUNLOPILLO_OFFLINE,
-        BED_TYPE_MOTECK_TBA5,
+        *MOTECK_ADAPTER_BED_TYPES,
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
         BED_TYPE_EMONS,
@@ -1604,7 +1606,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_ADJUSTABLE_LIFT_BED,
         BED_TYPE_AEROFLEX_BED,
         *BEYOND_SLEEP_BED_TYPES,
-        BED_TYPE_MOTECK_TBA5,
+        *MOTECK_ADAPTER_BED_TYPES,
         BED_TYPE_OKIN_REMOTE_BTS,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         # The app is its variant, chosen from the bed-type list.
@@ -1727,6 +1729,8 @@ def _motor_count_options(
         from .profiles.dewert_smart_remote import MOTOR_COUNTS
 
         return [MOTOR_COUNTS.get(protocol_variant, DEFAULT_MOTOR_COUNT)]
+    if bed_type in MOTECK_TBA3_BED_TYPES:
+        return [2, 3]
     if bed_type == BED_TYPE_MOTECK_TBA5:
         return [1, 2]
     if bed_type == BED_TYPE_ZINUS:
@@ -3156,7 +3160,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED, BED_TYPE_NEOMOTION,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_MORPHEUS, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP,
             BED_TYPE_TSI_RFP, BED_TYPE_ZINUS, *OKIN_LEGACY_REMOTE_BED_TYPES, BED_TYPE_DEWERT_SMART_REMOTE,
-            BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_SEALY_SMART_LIFE, BED_TYPE_VISPRING,
+            BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_SEALY_SMART_LIFE, BED_TYPE_VISPRING,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
@@ -7421,11 +7425,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or not result.succeeded
         ):
             return self.async_abort(reason="aeroflex_verification_required")
-        if data.get(CONF_BED_TYPE) in (BED_TYPE_MOTECK_TBA5, BED_TYPE_ADJUSTABLE_LIFT_BED):
+        if data.get(CONF_BED_TYPE) in (*MOTECK_ADAPTER_BED_TYPES, BED_TYPE_ADJUSTABLE_LIFT_BED):
             operation = self._operation
             result = operation.result if operation is not None else None
             if self._pending_entry != data or result is None or not result.succeeded:
-                return self.async_abort(reason=f"{data[CONF_BED_TYPE]}_verification_required")
+                return self.async_abort(reason=(
+                    "moteck_adapter_verification_required"
+                    if data[CONF_BED_TYPE] in MOTECK_TBA3_BED_TYPES
+                    else f"{data[CONF_BED_TYPE]}_verification_required"
+                ))
         if _is_dr_oz(data) and (
             self._pending_entry != data or (result := self.operation.result) is None
             or not result.succeeded
@@ -7770,7 +7778,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_AEROFLEX, BED_TYPE_FLEX_REMOTE, BED_TYPE_FLEXX_LINK,
                 BED_TYPE_MORPHEUS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
                 BED_TYPE_ZINUS,
-                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
+                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_LP_COMFORT, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_SECRET_MOTIONBED,
                 BED_TYPE_SOFTIDE_335, BED_TYPE_VISPRING,
                 BED_TYPE_OKIN_REMOTE_BTS,
                 BED_TYPE_SEALY_SMART_LIFE,
@@ -8128,7 +8136,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report.writable_count != 1)
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MORPHEUS and not report.morpheus_receiver_valid)
-            or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOTECK_TBA5 and report.writable_count != 1)
+            or (self._pending_entry.get(CONF_BED_TYPE) in MOTECK_ADAPTER_BED_TYPES and report.writable_count != 1)
             or (
                 self._pending_entry.get(CONF_BED_TYPE) in OKIN_GATEWAY_APP_TYPES
                 and not report.okin_gateway_receiver_valid
@@ -8576,7 +8584,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_zinus = bed_type == BED_TYPE_ZINUS
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
         require_fresh_gatt = require_fresh_gatt or is_sialiy
-        is_moteck_tba5 = bed_type == BED_TYPE_MOTECK_TBA5
+        is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
         is_cheers_smart_butler = bed_type == BED_TYPE_CHEERS_SMART_BUTLER
         is_neomotion = bed_type == BED_TYPE_NEOMOTION
         is_garvee = bed_type == BED_TYPE_RICHMAT_APP and protocol_variant == GARVEE_VARIANT
@@ -8604,7 +8612,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_neomotion
             or bed_type == BED_TYPE_DEWERT_SMART_REMOTE
             or receiver is not None
-            or is_moteck_tba5
+            or is_moteck_adapter
             or is_cheers_smart_butler
             or is_garvee
             or is_lp_comfort
@@ -8744,7 +8752,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             from .beds.power_bob_ultra_connection import PowerBobBleakClient, select_power_bob_route
 
             probe_client_class = PowerBobBleakClient
-        elif is_moteck_tba5:
+        elif is_moteck_adapter:
             await async_import_modules(self.hass, "beds.moteck_tba5.connection")
             from .beds.moteck_tba5.connection import MoteckTba5BleakClient, MoteckTba5Routing
 
@@ -8897,7 +8905,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 probe_options["softide_335_route"] = softide_335_route
                 report.predicted_path = evidence.path
             connect_lock = async_get_connect_lock(self.hass, address)
-            if is_moteck_tba5 and connect_lock.proxy_disconnect_pending:
+            if is_moteck_adapter and connect_lock.proxy_disconnect_pending:
                 await connect_lock.async_confirm_proxy_disconnect()
             if is_svenson and connect_lock.retained_setup_client is not None:
                 try:
@@ -9015,7 +9023,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 else _PROBE_TIMEOUT_SECONDS
                             ),
                             use_services_cache=not (
-                                require_fresh_gatt or is_svenson or is_moteck_tba5
+                                require_fresh_gatt or is_svenson or is_moteck_adapter
                                 or is_cheers_smart_butler or is_garvee or is_lp_comfort
                             ) and bed_type not in (
                                 BED_TYPE_AEROFLEX, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_SOFTIDE_335,
@@ -9217,7 +9225,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     if bed_type in (
                         *VERIFIED_A8RM_APPS, BED_TYPE_QMS_TRIMIX, BED_TYPE_COMFORTBASE_ORE,
                         BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_NEOMOTION,
-                        BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX, BED_TYPE_MOTECK_TBA5,
+                        BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX, *MOTECK_ADAPTER_BED_TYPES,
                         BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
                         *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
                         *OKIN_GATEWAY_APP_TYPES,
@@ -9370,11 +9378,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         select_roles(client, address)
                         report.writable_count = 1
                         return report
-                    if is_moteck_tba5:
+                    if is_moteck_adapter:
                         await async_import_modules(self.hass, "beds.moteck_tba5.controller")
                         from .beds.moteck_tba5.controller import probe_receiver
 
-                        await probe_receiver(self.hass, client, address)
+                        await probe_receiver(
+                            self.hass, client, address, once=bed_type in MOTECK_TBA3_BED_TYPES,
+                        )
                         report.writable_count = 1
                         return report
                     if is_flex_remote:
@@ -10176,7 +10186,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.connected = False
                 if isinstance(err, BedNotConnectedError):
                     report.smart_zone_bed_error = err.translation_key
-            if is_moteck_tba5:
+            if is_moteck_adapter:
                 report.connected = False
                 if isinstance(err, BedNotConnectedError):
                     report.moteck_tba5_error = err.translation_key
@@ -10905,7 +10915,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or zinus_unverified
             or (bed_type == BED_TYPE_FLEX_REMOTE and report.flex_remote_receiver_valid is not True)
             or (bed_type == BED_TYPE_LP_COMFORT and not report.lp_comfort_verified)
-            or (bed_type == BED_TYPE_MOTECK_TBA5 and (result is None or not result.succeeded))
+            or (bed_type in MOTECK_ADAPTER_BED_TYPES and (result is None or not result.succeeded))
             or (_is_garvee(self._pending_entry) and not report.garvee_receiver_valid)
             or (bed_type == BED_TYPE_DAUPHIN and not report.dauphin_receiver_valid)
             or (

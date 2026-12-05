@@ -20,6 +20,8 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, coordinator_connection
+from custom_components.adjustable_bed.beds.builder import BuildContext
+from custom_components.adjustable_bed.beds.moteck_tba3 import MoteckTba3Controller
 from custom_components.adjustable_bed.beds.moteck_tba5 import controller as runtime
 from custom_components.adjustable_bed.beds.moteck_tba5.connection import (
     MoteckTba5BleakClient,
@@ -41,10 +43,13 @@ from custom_components.adjustable_bed.command_scheduler import (
     HoldLease,
 )
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_MOTECK_TBA3,
     BED_TYPE_MOTECK_TBA5,
+    BED_TYPE_UMEC_TBA3,
     CONF_BED_TYPE,
     CONF_MOTOR_COUNT,
     CONF_PREFERRED_ADAPTER,
+    CONF_PRODUCT_TYPE,
     DOMAIN,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -538,3 +543,39 @@ async def test_reconfigure_applies_new_layout_only_after_live_probe(
         assert result["step_id"] == "migration_check_failed"
     assert entry.data[CONF_MOTOR_COUNT] == (1 if working else 2)
     assert frames(client) == ([REPLY] if working else [])
+
+
+@pytest.mark.parametrize(
+    ("bed_type", "layout", "motor_count", "properties", "mode", "repeats", "word"),
+    [
+        (BED_TYPE_MOTECK_TBA3, "4", 2, ("write",), "request", 3, "b0051000c0100095"),
+        (
+            BED_TYPE_UMEC_TBA3, "3", 3, ("write", "write-without-response"),
+            "command", 2, "b0051000c015009a",
+        ),
+    ],
+)
+async def test_tba3_session_responds_once_and_stops_refresh_without_a_frame(
+    hass, local_route, bed_type, layout, motor_count, properties, mode, repeats, word,
+):
+    client = receiver(properties=properties, packets=(*map(bytes.fromhex, REJECTED), REQUEST, REQUEST))
+    _, coordinator = controller(hass, client, motor_count)
+    coordinator.entry = SimpleNamespace(data={CONF_PRODUCT_TYPE: layout})
+    context = BuildContext(bed_type=bed_type, variant=None, coordinator=coordinator, client=client)
+    ctrl = coordinator.controller = MoteckTba3Controller(context)
+    await ctrl.start_notify()
+
+    with virtual_clock():
+        await ctrl.hold_control("all_up", 205)
+        await ctrl.stop_all()
+    assert frames(client) == [REPLY, *[bytes.fromhex(word)] * repeats]
+    assert {submission[2] for submission in submissions(client)} == {mode}
+    if layout == "4":
+        store = next(spec for spec in ctrl.controller_button_specs if spec.key == "moteck_store")
+        assert store.requires_confirmation and store.enforce_confirmation and store.hold is None
+        with virtual_clock():
+            await store.press_fn(ctrl)
+            await ctrl.preset_memory(2)
+        assert frames(client)[-3:] == [bytes.fromhex(x) for x in (
+            "B0 05 10 00 C0 04 00 89", "B0 05 10 00 C0 01 00 86", "B0 05 10 00 C0 01 00 86",
+        )]
