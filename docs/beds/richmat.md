@@ -22213,17 +22213,18 @@ Physical stopping on disconnect or backgrounding is unverified.
 
 Raw notifications remain available in support captures. The ordinary dispatcher
 splits at the next `6E` marker, or dispatches a current buffer of at least three
-bytes. Incomplete data expires after 500 ms. Only the exact clock and light
-announcements appear in connection-scoped protocol diagnostics, without an
-entity. They cannot unlock alarm, RGB, light-timer, light-therapy, fan or sleep controls for this
-product. No measured position, light or massage state is claimed.
+bytes. Extended replies use a declared length and checksum. Incomplete data
+expires after 500 ms. Connection diagnostics record the exact clock and light
+announcements, the reported automatic anti-snore setting, and whether the
+receiver reports a linked sleep sensor name. ComfortCareBed's product selection
+keeps the same controls regardless of those replies.
 
 #### Evidence
 
-This profile follows the current ComfortCareBed selection in Comfort Bed 1.0.2.
-Other saved products, numeric and extended replies and optional pages are not
-covered. Actual service assignments, side isolation, command meanings and
-receiver completion still need user hardware validation.
+Comfort Bed 1.0.2 creates records for ComfortCareBed. Its Android loader can
+read other product ordinals from a pre-existing database. The current picker
+only offers ComfortCareBed. Actual service assignments, side isolation,
+command meanings and receiver completion still need user hardware validation.
 
 
 ### MUUEGM
