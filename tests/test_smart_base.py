@@ -509,6 +509,31 @@ async def test_y6rm_popup_timer_including_off_uses_direct_frames():
     ]
 
 
+@pytest.mark.parametrize(("panel", "timers"), [
+    ("AURM", {15: "6e010076e5", 30: "6e010090ff"}),
+    ("E5RM", {15: "6e010076e5"}),
+    ("ILRM", {30: "6e010090ff"}),
+])
+async def test_motor_timer_buttons_use_fixed_durations(panel, timers):
+    c, client = controller(product=panel)
+    buttons = {
+        spec.key: spec for spec in c.controller_button_specs
+        if spec.key.startswith("smart_base_movement_timer_")
+    }
+    assert set(buttons) == {f"smart_base_movement_timer_{minutes}" for minutes in timers}
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        for minutes in timers:
+            button = buttons[f"smart_base_movement_timer_{minutes}"]
+            assert button.name == f"Set motor timer to {minutes} minutes"
+            assert button.hold is None
+            await button.press_fn(c)
+    expected = ["6e02010071"] + [
+        value for command in timers.values() for value in (command, "6e01006edd")
+    ]
+    assert [packet.hex() for packet in frames(client)] == expected
+
+
 async def test_capability_gated_alarm_and_aroma_frames():
     c, client = controller(product="P1RM")
     now = datetime(2026, 12, 5, 7, 0, tzinfo=ZoneInfo("UTC"))

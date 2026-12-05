@@ -83,8 +83,8 @@ _BUTTON_LABELS: Final = {
     "massage_on": "Turn on massage",
     "massage_mode": "Cycle massage mode",
     "massage_head_off": "Turn off head massage",
-    "motor_timer_15": "Set motor timer to 15 minutes",
-    "motor_timer_30": "Set motor timer to 30 minutes",
+    "movement_timer_15": "Set motor timer to 15 minutes",
+    "movement_timer_30": "Set motor timer to 30 minutes",
     "aroma_mode": "Change aroma mode",
     **{
         f"motor_{axes}_{direction}": f"{label} {direction}"
@@ -685,14 +685,16 @@ class SmartBaseController(AtlasLiftController):
                     "smart_base_light_toggle", "Toggle bed light", lambda c: c.lights_toggle(),
                     translation_key="lights_toggle", card=CARD_LIGHT_TOGGLE,
                 ))
+            motor_directions = {
+                f"motor_{index}_{direction}"
+                for index in self._layout.motors
+                for direction in ("up", "down")
+            }
             for action, binding in self._layout.bindings.items():
                 if (
                     action in (*_PRESETS, "light_toggle", "light_off", "child_lock", "sync_on", "sync_off")
                     or action.startswith(("memory_", "save_memory_", "massage_timer_", "style_", "hold:"))
-                    or (
-                        action.startswith("motor_") and len(action.split("_")) == 3
-                        and int(action.split("_")[1]) in self._layout.motors
-                    )
+                    or action in motor_directions
                 ):
                     continue
                 label = _BUTTON_LABELS.get(action, action.replace("_", " ").capitalize())
