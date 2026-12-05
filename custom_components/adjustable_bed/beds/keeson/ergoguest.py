@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast
 
 from bleak.exc import BleakDBusError, BleakError
+from homeassistant.util import dt as dt_util
 
 from ...ble_auth import is_ble_authentication_error
 from ...card import CARD_MASSAGE_TIMER
@@ -29,6 +30,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from .clock_reply import queue_clock_reply
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -88,6 +90,7 @@ class ErgoGuestController(BedController):
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
         self._notify_lock = asyncio.Lock()
+        self._clock_reply: asyncio.Task[None] | None = None
 
     def _current(self, link: _Link) -> bool:
         return (
@@ -157,6 +160,23 @@ class ErgoGuestController(BedController):
                 self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(light))
             if (sensitivity := codec.ergoguest_anti_snore_sensitivity(packet)) is not None:
                 self.forward_controller_state_updates(ANTI_SNORE_SENSITIVITY(sensitivity))
+            if (
+                packet[:1] in (b"\x88", b"\x8e")
+                and (self._clock_reply is None or self._clock_reply.done())
+            ):
+                def subscribed() -> bool:
+                    return current() and self._subscription is token
+
+                async def reply(controller: BedController) -> None:
+                    if controller is self and subscribed():
+                        await self._send(
+                            link, generation, codec.local_clock(dt_util.now()),
+                            self._coordinator.cancel_command, token=token, cleanup=True,
+                        )
+
+                self._clock_reply = queue_clock_reply(
+                    self._coordinator, subscribed, reply, delay=0.1 if packet[0] == 0x8E else 0,
+                )
 
         def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
             if not current() or sender.handle != notify.handle:
@@ -187,6 +207,7 @@ class ErgoGuestController(BedController):
 
     def _clear_feedback(self) -> None:
         self._subscription = self._pending_subscription = None
+        self._clock_reply = None
         self.forward_controller_state_updates(
             MASSAGE_TIMER_MINUTES(None),
             UNDER_BED_LIGHTS_ON(None),
@@ -465,6 +486,13 @@ class ErgoGuestController(BedController):
     @property
     def control_characteristic_uuid(self) -> str:
         return codec.WRITE
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    async def sync_clock(self) -> None:
+        await self.write_command(codec.local_clock(dt_util.now()))
 
     @property
     def supports_lights(self) -> bool:

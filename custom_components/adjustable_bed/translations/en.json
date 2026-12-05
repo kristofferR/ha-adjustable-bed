@@ -830,7 +830,7 @@
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
         },
         "sections": {
@@ -1704,7 +1704,7 @@
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
         }
       },
@@ -2010,7 +2010,7 @@
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -2279,7 +2279,7 @@
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -2885,6 +2885,9 @@
       },
       "sleep_assist_pro_light_toggle": {
         "name": "Toggle under-bed light"
+      },
+      "ergoguest_anti_snore_query": {
+        "name": "Refresh anti-snore sensitivity"
       },
       "sleep_assist_pro_refresh_info": {
         "name": "Refresh bed information"
@@ -8597,6 +8600,9 @@
       "hastens_preset_4_selected": {
         "name": "Memory 4 selected"
       },
+      "sleep_assist_pro_sleep_routine": {
+        "name": "Sleep routine active"
+      },
       "aminach_control_light_available": {
         "name": "Bed light available"
       },
@@ -10918,6 +10924,114 @@
     }
   },
   "services": {
+    "sleep_assist_pro_timed_flat": {
+      "name": "Schedule flat position",
+      "description": "Lower the bed after the selected delay. Use 0 to cancel.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Choose 20, 40, 60, 80, 100 or 120 minutes, or 0 to cancel."
+        }
+      }
+    },
+    "sleep_assist_pro_anti_snore_hours": {
+      "name": "Set anti-snore active hours",
+      "description": "Set when automatic anti-snore intervention can run.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "start_hour": {
+          "name": "Start hour",
+          "description": "Use local time from 0 to 23, or -1 for the app's unset option."
+        },
+        "end_hour": {
+          "name": "End hour",
+          "description": "Use local time from 0 to 23, or -1 for the app's unset option."
+        }
+      }
+    },
+    "sleep_assist_pro_anti_snore_parameters": {
+      "name": "Set anti-snore parameters",
+      "description": "Enter the intervention values for this bed.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "level": {
+          "name": "Sensitivity",
+          "description": "0 is off, 1 is high, 2 is medium and 3 is low."
+        },
+        "intensity": {
+          "name": "Trigger intensity",
+          "description": "Use the value for this bed."
+        },
+        "samples": {
+          "name": "Sample count",
+          "description": "Use the value for this bed."
+        },
+        "period": {
+          "name": "Sampling period",
+          "description": "Use the value for this bed."
+        },
+        "movement": {
+          "name": "Movement setting",
+          "description": "Use the value for this bed."
+        }
+      }
+    },
+    "sleep_assist_pro_motion_parameters": {
+      "name": "Set bed movement parameters",
+      "description": "Apply the lift and lowering settings for this bed model.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "lift_time": {
+          "name": "Lift time",
+          "description": "Use the value specified for this bed model."
+        },
+        "lift_speed": {
+          "name": "Lift speed",
+          "description": "Use the value specified for this bed model."
+        },
+        "down_time": {
+          "name": "Lowering time",
+          "description": "Use the value specified for this bed model."
+        },
+        "down_speed": {
+          "name": "Lowering speed",
+          "description": "Use the value specified for this bed model."
+        },
+        "confirmed": {
+          "name": "Confirm movement settings",
+          "description": "Confirm that these values are for your bed model."
+        }
+      }
+    },
     "taly_airbag": {
       "name": "Control Taly air chambers",
       "description": "Configure massage, autofit, or a Sealy Trial sequence.",
@@ -16168,7 +16282,7 @@
       "message": "Reconnect the bed to confirm authentication and its last request before trying again."
     },
     "active_sleep_auth_id_required": {
-      "message": "Enter your existing 16-character Active Sleep authentication ID in Configure. This integration cannot obtain an ID or register an account."
+      "message": "Enter your existing Active Sleep authentication ID in Configure. This integration cannot obtain an ID or register an account."
     },
     "active_sleep_auth_rejected": {
       "message": "The bed rejected the existing authentication ID. Check it in Configure."

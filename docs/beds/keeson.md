@@ -1025,10 +1025,11 @@ profile does not subscribe.
 
 #### Setup
 
-Choose **JD Jingzao app (Bluetooth)** under the selected bed. Confirm that the stock
-app controls that receiver over Bluetooth, then choose the layout shown by the app.
-The shared KSBT names and service identify a receiver family. Select the app and
-layout manually. Each entry controls one receiver. The setup check and Reconfigure
+Choose **JD Jingzao app (Bluetooth)** under the selected bed and confirm that the
+stock app controls that receiver. Home Assistant selects Normal for a Bluetooth name
+starting with `KSBT01C0` and Plus for one starting with `KSBT03CA`. If the name is
+unavailable or does not match, choose the layout shown by the app. Each entry
+controls one receiver. The setup check and Reconfigure
 verify the chosen address and the fixed [KSBT roles](#transports) on a fresh GATT
 table. TX must offer exactly one write mode and RX must support notifications.
 An ESPHome proxy must support clearing the receiver's cached service table.

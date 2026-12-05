@@ -3606,6 +3606,9 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.keeson.betterliving2_services import (
         register_services as register_betterliving2_services,
     )
+    from .beds.keeson.sleep_assist_pro_services import (
+        register_services as register_sleep_assist_pro_services,
+    )
     from .beds.keeson.somos_services import register_services as register_somos_services
     from .beds.leggett.okin_services import async_register_leggett_okin_services
     from .beds.limoss.remote_services import async_register_limoss_remote_services
@@ -3732,6 +3735,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_apex_services,
         register_betterliving2_services,
         register_agingplace_services,
+        register_sleep_assist_pro_services,
         register_askona_services,
         register_onlysnore_services,
         register_taly_services,
