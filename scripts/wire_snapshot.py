@@ -1121,6 +1121,8 @@ def _argument_commands(controller: Any) -> list[Command]:
         ("supports_automatic_light", "set_automatic_light"),
         ("supports_rmcontrol_anti_snore", "rmcontrol_anti_snore_switch"),
     ):
+        if method == "set_synchro" and c._coordinator.bed_type == "electrobed":
+            flag = "supports_synchro"
         add(flag, method, f"{method}_on", True)
         add(flag, method, f"{method}_off", False)
     add(
@@ -4956,7 +4958,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
 
         coordinator.handle_controller_state_updates = receive
     if scenario.bed_type in {
-        "aireloom_remote", "askona", "ar_connect", "axis", "lp_comfort", "sealy_smart_life", "yuanfang_luna",
+        "aireloom_remote", "askona", "ar_connect", "axis", "electrobed", "lp_comfort", "sealy_smart_life", "yuanfang_luna",
     } or (
         scenario.bed_type == "richmat_sleep_receiver" and scenario.protocol_variant == "thomas"
     ):
@@ -5641,6 +5643,12 @@ async def _capture(
                 "hour": 8, "minute": 4, "wake_action": "memory_2", "daily": True,
             })
         commands = {"connect": await _connect(controller, recorder, clock)}
+        startup_state = None
+        if scenario.bed_type == "electrobed":
+            from custom_components.adjustable_bed.state_keys import LIGHT_LEVEL, SYNCHRO_MODE
+
+            state = controller._coordinator.controller_state
+            startup_state = {"light_level": state.get(LIGHT_LEVEL), "synchro_mode": state.get(SYNCHRO_MODE)}
         plan = plan_commands(controller, stop_during_timed_move=scenario.stop_during_timed_move)
         shus_feedback = None
         if scenario.bed_type == "shus":
@@ -5769,6 +5777,8 @@ async def _capture(
     }
     if commands["connect"]["status"] in {"error", "timeout"}:
         info["connect_error"] = commands["connect"].get("error", "timeout")
+    if startup_state is not None:
+        info["startup_state"] = startup_state
     if gaps:
         info["gaps"] = gaps
     return {**info, "commands": commands}

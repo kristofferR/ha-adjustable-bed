@@ -189,6 +189,19 @@ class ElectrobedController(ProfileExecution[ElectrobedProfile], BedController):
                     confirmed_press_fn=partial(_program_preset, key=key),
                 )
             )
+        for slot in sorted(self.memory_slots_programmed_by_presets):
+            specs.append(
+                save_button(
+                    f"program_memory_{slot}",
+                    f"Save to memory {slot}",
+                    lambda ctrl, slot=slot: ctrl.program_memory(slot),
+                    confirmed_press_fn=lambda ctrl, slot=slot: ctrl.program_memory_confirmed(slot),
+                    icon="mdi:content-save",
+                    cancel_movement=False,
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                )
+            )
         return tuple(specs)
 
     @staticmethod
@@ -482,6 +495,10 @@ class ElectrobedController(ProfileExecution[ElectrobedProfile], BedController):
     def memory_programming_requires_confirmation(self) -> bool:
         return True
 
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset(range(1, self.memory_slot_count + 1))
+
     async def _recall(self, key: str) -> None:
         preset = app.ELECTROBED_PRESETS[key]
         frame = preset.recall if key in self._selected else preset.factory
@@ -509,6 +526,9 @@ class ElectrobedController(ProfileExecution[ElectrobedProfile], BedController):
         await self._recall(f"memory_{memory_num}")
 
     async def program_memory(self, memory_num: int) -> None:
+        raise invalid("button_confirmation_required")
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
         if not 1 <= memory_num <= self.memory_slot_count:
             raise invalid("electrobed_invalid_setting")
         await self._program(f"memory_{memory_num}")

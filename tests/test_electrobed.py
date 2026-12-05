@@ -16,7 +16,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.electrobed import ElectrobedController
 from custom_components.adjustable_bed.beds.motion_bed.protocol import SOURCE_COMMANDS
-from custom_components.adjustable_bed.button import _button_entities_for
+from custom_components.adjustable_bed.button import ControllerActionButton, _button_entities_for
 from custom_components.adjustable_bed.codec.ff_frame import CHARACTERISTIC_UUID
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
@@ -318,15 +318,51 @@ async def test_k9_short_presets_and_programming_follow_device_replies(receiver):
     await controller.preset_anti_snore()
     callback(char, bytearray.fromhex("ffffffff0306000f"))
     await controller.preset_anti_snore()
-    await controller.program_memory(1)
+    await controller.program_memory_confirmed(1)
     callback(char, bytearray.fromhex("ffffffff050000a00a2f07"))
     await controller.preset_memory(1)
-    await controller.program_memory(1)
+    await controller.program_memory_confirmed(1)
     callback(char, bytearray.fromhex("ffffffff050000af0a2af7"))
     await controller.preset_memory(1)
     assert [entry.args[1].hex() for entry in client.write_gatt_char.await_args_list] == [
         "ffffffff050000000f9704", "ffffffff050000f10fd294", "ffffffff050000a00a2f07",
         "ffffffff050000a10a2e97", "ffffffff050000af0a2af7",
+    ]
+
+
+@pytest.mark.parametrize(("slot", "save", "clear"), [
+    (1, "ffffffff050000a00a2f07", "ffffffff050000af0a2af7"),
+    (2, "ffffffff050000b00be307", "ffffffff050000bf0be6f7"),
+])
+async def test_memory_button_requires_confirmation_to_save_or_clear(hass, receiver, slot, save, clear):
+    coordinator, controller, client, char = receiver
+    await controller.start_notify()
+    callback = client.start_notify.await_args.args[1]
+    buttons = [
+        button for button in _button_entities_for(hass, coordinator)
+        if button.unique_id == coordinator.entity_unique_id(f"program_memory_{slot}")
+    ]
+    assert len(buttons) == 1
+    button = buttons[0]
+    assert isinstance(button, ControllerActionButton)
+    button.hass = hass
+
+    with raises_key("button_confirmation_required"):
+        await controller.program_memory(slot)
+    with raises_key("button_confirmation_required"):
+        await button.async_press()
+    with raises_key("button_confirmation_required"):
+        await button.async_press_confirmed(False)
+    client.write_gatt_char.assert_not_awaited()
+
+    await button.async_press_confirmed(True)
+    callback(char, bytearray.fromhex(save))
+    with raises_key("button_confirmation_required"):
+        await button.async_press()
+    client.write_gatt_char.assert_awaited_once_with(char, bytes.fromhex(save), response=True)
+    await button.async_press_confirmed(True)
+    assert client.write_gatt_char.await_args_list == [
+        call(char, bytes.fromhex(save), response=True), call(char, bytes.fromhex(clear), response=True),
     ]
 
 
