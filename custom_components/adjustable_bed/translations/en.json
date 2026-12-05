@@ -18109,6 +18109,9 @@
     "sven_massage_concurrent": {
       "message": "Sven & Son massage needs concurrent Bluetooth connections for a paired bed. Use concurrent connections or control movement only."
     },
+    "intellibed_timer_concurrent": {
+      "message": "The Intellibed massage timer needs concurrent Bluetooth connections for a paired bed."
+    },
     "richmat_classic_layout": {
       "message": "Choose a layout the selected app offers."
     },
