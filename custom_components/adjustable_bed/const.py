@@ -243,6 +243,7 @@ MALOUF_APP_TRANSPORTS: Final = {
 CONF_HAS_MASSAGE: Final = "has_massage"
 # Light controls, for app profiles where the user chooses whether they exist.
 CONF_HAS_LIGHT: Final = "has_light"
+CONF_HAS_LAMP: Final = "has_lamp"
 # The product chosen in apps that drive both chairs and beds.
 CONF_PRODUCT_TYPE: Final = "product_type"
 PRODUCT_TYPES: Final = {"bed": "Bed", "chair": "Chair"}

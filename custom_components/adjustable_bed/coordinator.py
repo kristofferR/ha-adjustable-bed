@@ -3030,7 +3030,8 @@ class AdjustableBedCoordinator(
 
         async def runner(body: Callable[[StreamDriver], Awaitable[None]]) -> None:
             async def stream(controller: BedController) -> None:
-                await body(controller)
+                async with controller.stream_session():
+                    await body(controller)
 
             await self._async_execute_controller_operation(
                 stream,

@@ -676,6 +676,7 @@
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
+          "has_lamp": "Lamp controls",
           "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
@@ -785,6 +786,7 @@
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
+          "has_lamp": "Show the separate lamp key from the DEWERT smart remote layout.",
           "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
@@ -1490,6 +1492,7 @@
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
+          "has_lamp": "Lamp controls",
           "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_transport": "Bluetooth connection",
@@ -1624,6 +1627,7 @@
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
+          "has_lamp": "Show the separate lamp key from the DEWERT smart remote layout.",
           "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
@@ -1847,6 +1851,7 @@
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
+          "has_lamp": "Lamp controls",
           "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
@@ -1942,6 +1947,7 @@
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
+          "has_lamp": "Show the separate lamp key from the DEWERT smart remote layout.",
           "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
@@ -2122,6 +2128,7 @@
           "dr_oz_receiver": "Dr Oz Base Bluetooth receiver",
           "cheers_smart_butler_receiver": "Bluetooth receiver address",
           "dewert_smart_remote_receiver": "Bluetooth receiver address",
+          "has_lamp": "Lamp controls",
           "okin_remote_bts_receiver": "Confirm Bluetooth receiver",
           "secret_motionbed_receiver": "Bluetooth receiver address",
           "malouf_app_primary": "Primary bed in the app",
@@ -2217,6 +2224,7 @@
           "dr_oz_receiver": "Confirm that the Dr Oz Base app controls the bed at this exact Bluetooth address.",
           "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
+          "has_lamp": "Show the separate lamp key from the DEWERT smart remote layout.",
           "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
@@ -2564,6 +2572,18 @@
       },
       "shus_right_tv": {
         "name": "TV right"
+      },
+      "lattoflex_reset_position": {
+        "name": "Reset bed position"
+      },
+      "lattoflex_undo_position": {
+        "name": "Undo bed movement"
+      },
+      "lattoflex_lamp_memory": {
+        "name": "Light memory"
+      },
+      "lattoflex_heating_memory": {
+        "name": "Heating memory"
       },
       "tsi_rfp_interrupt_routine": {
         "name": "Interrupt bed routine"
@@ -5493,6 +5513,12 @@
       "alya_action": {
         "name": "{action}"
       },
+      "alya_hips_up": {
+        "name": "Hips up"
+      },
+      "alya_hips_down": {
+        "name": "Hips down"
+      },
       "alya_release": {
         "name": "Release"
       },
@@ -5998,6 +6024,9 @@
       },
       "hip": {
         "name": "Hip"
+      },
+      "alya_hips": {
+        "name": "Hips"
       },
       "bed_height": {
         "name": "Bed height"
@@ -8256,6 +8285,9 @@
       }
     },
     "switch": {
+      "lattoflex_heating": {
+        "name": "Heating"
+      },
       "harlequin_massage": {
         "name": "Massage"
       },
@@ -8657,6 +8689,18 @@
       }
     },
     "binary_sensor": {
+      "hastens_preset_1_selected": {
+        "name": "Memory 1 selected"
+      },
+      "hastens_preset_2_selected": {
+        "name": "Memory 2 selected"
+      },
+      "hastens_preset_3_selected": {
+        "name": "Memory 3 selected"
+      },
+      "hastens_preset_4_selected": {
+        "name": "Memory 4 selected"
+      },
       "sleep_assist_pro_sleep_routine": {
         "name": "Sleep routine active"
       },
@@ -9060,6 +9104,9 @@
       },
       "right_back_position": {
         "name": "Right back position"
+      },
+      "lattoflex_heating_level": {
+        "name": "Heating level"
       },
       "tsi_rfp_massage_frequency": {
         "name": "Massage frequency"
@@ -9711,6 +9758,9 @@
       }
     },
     "select": {
+      "lattoflex_heating_timer": {
+        "name": "Heating timer"
+      },
       "cheers_smart_butler_head_massage": {
         "name": "Head massage mode",
         "state": {
@@ -11333,6 +11383,18 @@
         }
       }
     },
+    "lattoflex_apply_position": {
+      "name": "Apply Lattoflex drawing position",
+      "description": "Move a Lattoflex bed to a position on the app’s drawing scale.",
+      "fields": {
+        "device_id": { "name": "Bed" },
+        "head": { "name": "Head position" },
+        "back": { "name": "Back position" },
+        "legs": { "name": "Leg position" },
+        "feet": { "name": "Foot position" },
+        "bed_height": { "name": "Bed height" }
+      }
+    },
     "vibradorm_set_mood_color": {
       "name": "Set mood light color",
       "description": "Set the mood light color on a Froli Control remote with mood lighting.",
@@ -11998,6 +12060,32 @@
         "hold_generation": {
           "name": "Hold number",
           "description": "Number of this hold. Use a new, higher number for every new press. A call with the number of a hold that has ended is refused."
+        }
+      }
+    },
+    "aeroflex_aroma_timers": {
+      "name": "Set Aeroflex aroma timers",
+      "description": "Sets aromatherapy durations after the Aeroflex receiver reports that it has the accessory.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more Aeroflex beds."
+        },
+        "mode_2_minutes": {
+          "name": "Mode 2 duration",
+          "description": "Aroma run time in mode 2, in minutes."
+        },
+        "mode_3_minutes": {
+          "name": "Mode 3 duration",
+          "description": "Aroma run time in mode 3, in minutes."
+        },
+        "pause_hours": {
+          "name": "Pause",
+          "description": "Pause between aroma runs in mode 3, in hours."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a paired bed to control."
         }
       }
     },
@@ -14608,6 +14696,50 @@
         }
       }
     },
+    "mlily_classic_set_led_color": {
+      "name": "MLILY 1.0.3: set LED color",
+      "description": "Sets the color of the LED accessory reported by the bed.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds to control."
+        },
+        "rgb_color": {
+          "name": "Color",
+          "description": "The new color of the LED accessory."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a paired bed to control."
+        }
+      }
+    },
+    "mlily_classic_set_aroma_timers": {
+      "name": "MLILY 1.0.3: set aroma timers",
+      "description": "Sets run and pause times for the bed's aromatherapy accessory.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds to control."
+        },
+        "mode_2_minutes": {
+          "name": "Mode 2 run time",
+          "description": "How many minutes mode 2 runs."
+        },
+        "mode_3_minutes": {
+          "name": "Mode 3 run time",
+          "description": "How many minutes mode 3 runs before pausing."
+        },
+        "pause_hours": {
+          "name": "Mode 3 pause time",
+          "description": "How many hours mode 3 pauses between runs."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a paired bed to control."
+        }
+      }
+    },
     "mlily_remote": {
       "name": "MLILY Remote: settings",
       "description": "Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock.",
@@ -15817,7 +15949,7 @@
       "message": "This Bluetooth receiver accepts names of 1 to 9 or 16 to 20 characters."
     },
     "duroflex_gatt": {
-      "message": "The selected Duroflex Wave receiver must expose one complete Lierda service with separate command, data and name characteristics."
+      "message": "The selected Duroflex Wave receiver needs a complete Lierda service with command, data and name characteristics and usable roles on any additional supported services."
     },
     "duroflex_layout": {
       "message": "Choose the motor layout shown in the Duroflex Wave app for this receiver."
@@ -16524,6 +16656,12 @@
     "silksnow_action": {
       "message": "This S&S Base product does not offer that control."
     },
+    "casper_base_light_unavailable": {
+      "message": "The bed has not reported its light controls on this connection. Reconnect and try again."
+    },
+    "casper_base_light_timer": {
+      "message": "Choose Always On or a duration from 1 to 15 minutes."
+    },
     "silksnow_light": {
       "message": "The bed has not reported its light controls on this connection. Reconnect and try again."
     },
@@ -17157,6 +17295,18 @@
     "lattoflex_axis": {
       "message": "The Lattoflex receiver did not report this actuator."
     },
+    "lattoflex_undo": {
+      "message": "Move the bed after it reports its current position to capture a position to undo to."
+    },
+    "lattoflex_accessory": {
+      "message": "The Lattoflex receiver did not report this accessory."
+    },
+    "lattoflex_accessory_report": {
+      "message": "The Lattoflex receiver has not returned this accessory’s settings."
+    },
+    "lattoflex_accessory_setting": {
+      "message": "Choose one of the accessory’s available levels or timers."
+    },
     "comfortbase_ore_selection": {
       "message": "Reconfigure the bed and confirm its Bluetooth address and model in ComfortBase."
     },
@@ -17180,6 +17330,12 @@
     },
     "aeroflex_gatt": {
       "message": "The selected Aeroflex Bed receiver is missing its expected Bluetooth service or characteristics."
+    },
+    "aeroflex_settings": {
+      "message": "The Aeroflex receiver has not reported this setting on the current connection, or the selected value is unavailable."
+    },
+    "aeroflex_settings_reply": {
+      "message": "The Aeroflex receiver did not confirm the settings change."
     },
     "aeroflex_control": {
       "message": "The selected Aeroflex Bed remote does not offer this control."
@@ -17395,7 +17551,7 @@
       "message": "This ELECTROBED receiver does not expose a writable command channel."
     },
     "beyosa_receiver": {
-      "message": "This connection does not expose the single Beyosa receiver service and roles selected for the confirmed address."
+      "message": "This connection needs the selected Beyosa service on the confirmed address, with complete command, data and name roles on each Beyosa service."
     },
     "beyosa_name_invalid": {
       "message": "Use 1 to 20 letters or digits without spaces or accents."
@@ -17813,6 +17969,9 @@
     },
     "mlily_classic_led_missing": {
       "message": "The bed did not report a supported LED light."
+    },
+    "mlily_classic_aroma_missing": {
+      "message": "The bed did not report an aromatherapy accessory."
     },
     "mlily_classic_led_timeout": {
       "message": "Enter a light timeout in whole seconds from 0 to 300."

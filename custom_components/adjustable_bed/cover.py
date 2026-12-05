@@ -567,15 +567,21 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
                     resource=self._motor_resource,
                 )
             else:
+                movement = track_motor_command(
+                    self.hass,
+                    self.entity_description.key,
+                    "up" if direction == "open" else "down",
+                    self.entity_description.open_fn
+                    if direction == "open"
+                    else self.entity_description.close_fn,
+                )
+
+                async def prepared_movement(controller: BedController) -> None:
+                    await controller.prepare_for_movement()
+                    await movement(controller)
+
                 await self._coordinator.async_execute_controller_command(
-                    track_motor_command(
-                        self.hass,
-                        self.entity_description.key,
-                        "up" if direction == "open" else "down",
-                        self.entity_description.open_fn
-                        if direction == "open"
-                        else self.entity_description.close_fn,
-                    ),
+                    prepared_movement,
                     resource=self._motor_resource,
                 )
             _LOGGER.debug(

@@ -1621,8 +1621,9 @@ change these choices. A split layout uses one receiver in a standalone entry.
 An existing entry keeps its two-motor layout until changed.
 
 Setup, Reconfigure and each control session verify the selected address and
-one complete receiver tuple. Two matching services, mixed or duplicate roles,
-and the Peilin receiver fail this check. When an ESPHome proxy can reuse a
+the selected service's command, data and name roles. If both FF12 and FE60
+have complete roles, Home Assistant listens on both data channels and writes
+to the last service in discovery order. When an ESPHome proxy can reuse a
 cached GATT table, Home Assistant clears the proxy's cache and reconnects
 through the same proxy before using its services.
 
@@ -1681,6 +1682,8 @@ brightness, a timer and the automatic light setting when reported by the bed.
 | TV | `F1 F1 18 02 00 00 1A 7E` | `F1 F1 18 02 00 00 1A 7E` |
 | Yoga | `F1 F1 28 02 00 00 2A 7E` | `F1 F1 28 02 00 00 2A 7E` |
 | Release | `F1 F1 4E 02 00 00 50 7E` | `F1 F1 4E 02 00 00 50 7E` |
+| Toggle under-bed light relay | `F1 F1 0F 02 00 00 11 7E` | `F1 F1 0F 02 00 00 11 7E` |
+| First relay release | `F1 F1 4E 00 4E 7E` | `F1 F1 4E 00 4E 7E` |
 
 | Memory position | Recall | Save |
 |---|---|---|
@@ -1708,9 +1711,9 @@ acknowledged mode when the characteristic offers it. The app's effective ATT
 write mode and the format of any measured motor position remain unknown.
 
 RGB-capable standard receivers support direct power, color, brightness and
-timer settings. Four-motor split lighting and legacy relay toggles need a
-receiver trace that identifies a fresh physical relay state independently of
-delayed RGB settings replies.
+timer settings. Four-motor split and legacy relay lighting offers a **Toggle
+under-bed light** button. It sends the relay command and both releases 80 ms
+later. The button does not estimate whether the light is on.
 
 #### Evidence
 
@@ -1735,18 +1738,22 @@ Wave choice to you. A split layout uses one receiver with shared legs.
 | --- | --- | --- | --- | --- |
 | Lierda G1 | FF12 | FF01 | FF02 | FF06 |
 | Lierda G3 | FE60 | FE61 | FE62 | FE63 |
+| Peilin (with Lierda) | 88121427-11e2-52a2-4615-ff00dec16800 | 88121427-11e2-52a2-4615-ff00dec16801 | 88121427-11e2-52a2-4615-ff00dec16801 | |
 
-Each of the three roles must appear once under the same service. The selected
-receiver must expose a single route. ESPHome proxy connections require a
-successful device GATT cache clear and fresh discovery through the same proxy.
+The selected receiver needs a complete Lierda service. With more than one
+supported service, Home Assistant listens on their data channels and writes to
+the last one in discovery order, which can be Peilin. ESPHome proxy
+connections require a successful device GATT cache clear and fresh discovery
+through the same proxy.
 The actual write characteristic determines the ATT write mode.
 
 #### Controls
 
 The selected layout determines which sections can move. On a split layout,
-left and right backs move independently and share a leg section. The physical
-effect of the app's common HEAD selector still requires verification. Flat, Zero
-gravity, Anti-snore and memory positions 1 and 2 (A and B in the app) are
+left and right backs move independently and share a leg section. Both split
+layouts also offer the app's common head control. Its physical movement
+remains unverified. Flat, Zero gravity, Anti-snore and memory positions 1 and
+2 (A and B in the app) are
 fixed recall controls. Saving either position requires confirmation. For
 automations, pass `confirmed: true` to `adjustable_bed.save_preset`.
 
@@ -1772,9 +1779,9 @@ Each save sends three matching frames, 30 ms apart.
 | Back, legs and neck | back, legs, head |
 | Back, legs and lumbar | back, legs, lumbar |
 | Back, legs and height | back, legs, bed_height |
-| Split upper (3 motors) | back, legs, right_back |
+| Split upper (3 motors) | back, legs, right_back, both_backs |
 | Back, legs, neck and lumbar (4 motors) | head, back, lumbar, legs |
-| Split series (shared legs) | back, legs, right_back |
+| Split series (shared legs) | back, legs, right_back, both_backs |
 
 | Control | Bytes (hex) |
 |---|---|
@@ -1790,6 +1797,8 @@ Each save sends three matching frames, 30 ms apart.
 | Bed height down | `F1 F1 1A 01 01 1C 7E` |
 | Right back up | `F1 F1 20 01 01 22 7E` |
 | Right back down | `F1 F1 21 01 01 23 7E` |
+| Both backs up | `F1 F1 23 01 01 25 7E` |
+| Both backs down | `F1 F1 24 01 01 26 7E` |
 | Flat | `F1 F1 08 01 01 0A 7E` |
 | Zero gravity | `F1 F1 07 01 01 09 7E` |
 | Anti-snore | `F1 F1 09 01 01 0B 7E` |
@@ -1825,10 +1834,10 @@ settings are available in diagnostics when it sends a complete reply.
 
 #### Evidence
 
-Based on Duroflex Wave 1.0.2 (3), with synthetic
-callback and gesture tests. Peilin-only and mixed receiver tables still need a
-live route verification. Physical STOP behavior, accessory reporting and
-memory persistence still need receiver testing.
+Based on Duroflex Wave 1.0.2 (3), with synthetic callback and gesture tests.
+Peilin requires a Lierda service to start the session. Hardware verification of
+receiver routing, STOP behavior, accessory reporting and memory persistence
+remains open.
 
 
 ### NeomotionF
@@ -1854,10 +1863,11 @@ four-motor configuration.
 | Shared 8812 endpoint | `88121427-11e2-52a2-4615-ff00dec16800` | `88121427-11e2-52a2-4615-ff00dec16801` | Same endpoint | |
 
 Setup and Reconfigure require a complete set of roles within one service.
-If more than one complete service is available, open **Advanced** and select
-the **Bluetooth transport** the app uses. Command, notification and name
-operations stay on that service. The integration ignores unrelated services
-and incomplete copies. For an 8812-only receiver, enter the Bluetooth address
+If complete services with different UUIDs are available, open **Advanced**
+and select the **Bluetooth transport** the app uses. When the selected UUID
+appears in multiple complete services, Home Assistant uses the last complete
+copy in discovery order. Command, notification and name operations stay on
+that copy. The integration ignores unrelated services and incomplete copies. For an 8812-only receiver, enter the Bluetooth address
 manually. Its endpoint sends the layout notification before motion becomes
 available. Writes follow the characteristic's Android default mode.
 

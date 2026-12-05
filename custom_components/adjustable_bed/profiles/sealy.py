@@ -3,16 +3,27 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from ..codec import okin_5a as codec
 from ..execution import ExecutionCapabilities
 from .okin_5a import Action, Okin5AProfile, Tap
 
+if TYPE_CHECKING:
+    from datetime import datetime
+
 REFRESH_MS: Final = 300
 QUERY_DELAY_MS: Final = 100
 PROGRAM_MS: Final = 6000
 LAYOUTS: Final = {"0": "Element", "1": "Ascent", "2": "Apex"}
+
+
+def clock_frame(local: datetime) -> bytes:
+    """Encode local time using the Dart VM DateTime field order used by the app."""
+    return codec.raw_clock((
+        local.year - 2000, local.month, local.day, local.isoweekday(), local.hour, local.minute, local.second,
+    ))
+
 
 # Every live accessor is retained, including one-shot voice routes. Layouts
 # change screen visibility and reset gestures, never these command bytes.

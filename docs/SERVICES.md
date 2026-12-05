@@ -32,6 +32,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`sleepfunction_settings`](#sleepfunction_settings) | SleepFunction: set fan and aroma | Sets the head fan, foot fan or aroma of a SleepFunction bed. |
 | [`name_memory`](#name_memory) | Name a favorite | Saves the favorite label locally for apps that support editable favorites. |
 | [`forget_memory`](#forget_memory) | Forget a favorite | Removes the local favorite and clears an alarm using it; does not erase the bed position. |
+| [`aeroflex_aroma_timers`](#aeroflex_aroma_timers) | Set Aeroflex aroma timers | Sets aromatherapy durations after the receiver reports the accessory. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
 | [`taly_bed_comfort`](#taly_bed_comfort) | Taly Bed comfort | Set light and massage controls or save comfort settings. |
@@ -105,6 +106,8 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`meise_motion_sleep`](#meise_motion_sleep) | meise.motion sleep settings | Configure automatic anti-snore or read local history on Sleep receivers. |
 | [`mline_command`](#mline_command) | M Line: settings | Sets sleep privacy or anti-snore, reads the current settings or alarm, or downloads sleep history. |
 | [`mlily`](#mlily) | MLILY: settings | Sets the alarm, light, massage and anti-snore options of an MLILY bed, or reads and sets its separate sleep sensor. |
+| [`mlily_classic_set_led_color`](#mlily_classic_set_led_color) | MLILY 1.0.3: set LED color | Sets the color of the LED accessory reported by the bed. |
+| [`mlily_classic_set_aroma_timers`](#mlily_classic_set_aroma_timers) | MLILY 1.0.3: set aroma timers | Sets run and pause times for the bed's aromatherapy accessory. |
 | [`motion_bed_action`](#motion_bed_action) | Motion Bed: run control | Run a control by its name, such as kuaijie_k2mfragment_flat. The Motion Bed guide lists the common names; the bed's diagnostics list every name it accepts. Saving, clearing, resetting and changing modules need confirmation. |
 | [`motion_bed_air_setting`](#motion_bed_air_setting) | Motion Bed: air settings | Reads or saves the air strength and optional timer of one air mode. |
 | [`motion_bed_audio`](#motion_bed_audio) | Motion Bed: audio | Select a track, preview a track, or set volume on a target that reports audio support. |
@@ -176,6 +179,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`linak_move_sections`](#linak_move_sections) | Linak: move selected sections | Move selected sections of a Carpe Diem or Tempur Relax Control bed for a bounded duration. |
 | [`myside`](#myside) | My Side: alarms and sleep name | Manage Coaxing repeat alarms or query the Sleep linkage name. |
 | [`thrivesleep`](#thrivesleep) | Thrive Sleep: settings | Set RGB light color, query or delete alarms, or query snore settings on a Thrive Sleep bed. |
+| [`lattoflex_apply_position`](#lattoflex_apply_position) | Apply Lattoflex drawing position | Move a Lattoflex bed to a drawing position. |
 | [`vibradorm_set_mood_color`](#vibradorm_set_mood_color) | Vibradorm: set mood light color | Set the RGB mood light color on Froli Control remotes 02 and 03. |
 
 # General actions
@@ -531,6 +535,19 @@ module; on a hub, select the module first.
 this action to resynchronize it.
 HJBed's own `hjbed` action also keeps its Set bed clock operation, which does
 the same. A bed whose two sides share one receiver has its clock set once.
+
+### `aeroflex_aroma_timers`
+
+Sets the aromatherapy schedule on a connected Aeroflex Bed that reports
+the accessory. The receiver confirms the result of the save.
+
+| Field | Values |
+|-------|--------|
+| `device_id` | One or more Aeroflex bed devices |
+| `mode_2_minutes` | 1 to 60 minutes |
+| `mode_3_minutes` | 1 to 60 minutes |
+| `pause_hours` | 1 to 12 hours between mode 3 runs |
+| `side` | Optional side of a combined bed |
 
 ### `set_alarm`
 
@@ -961,7 +978,9 @@ an empty `weekdays` list means the next occurrence) and the clock with
 
 ### Casper Base
 
-
+On products with the ordinary under-bed light, `light_rgb`, `light_seconds`
+and `light_off` wait for a moving preset to finish. The most recent light and
+timer requests are kept during that wait.
 The [Casper Base guide](beds/casper-base.md#configuration-actions) explains
 each operation and how to add the separate sleep sensor and remote.
 
@@ -2005,6 +2024,25 @@ refresh the list. See the [MLILY Control guide](beds/richmat.md#mlily-control).
 MLILY 3.1.1 (`com.richmat.mlily0`) uses **Set alarm** for its product-specific
 wake actions and once/daily repeat, and **Set bed clock** for local time. See
 [MLILY 3.1.1](beds/richmat.md#mlily-311).
+
+### MLILY 1.0.3 accessories
+
+These actions use a capability reply from the current Bluetooth connection.
+
+<a id="mlily_classic_set_led_color"></a>
+
+**Set LED color** (`mlily_classic_set_led_color`) requires `device_id` and
+`rgb_color`, an RGB triplet from 0 to 255 per channel. It addresses the
+reported LED accessory's color setting.
+
+<a id="mlily_classic_set_aroma_timers"></a>
+
+**Set aroma timers** (`mlily_classic_set_aroma_timers`) requires `device_id`,
+`mode_2_minutes` and `mode_3_minutes` (1 to 60 each), and `pause_hours` (1 to 12
+for mode 3). The timers are write-only.
+
+Both actions accept `side` for a paired bed. The [MLILY 1.0.3 guide](beds/richmat.md#mlily-103)
+describes the separate FNRM control-side selector.
 
 ## MLILY Remote
 
@@ -3115,6 +3153,12 @@ Use [`set_alarm`](#set_alarm) to create or edit alarms and
 [`sync_clock`](#sync_clock) to sync the bed calendar.
 
 ## Vibradorm
+
+<a id="lattoflex_apply_position"></a>
+`adjustable_bed.lattoflex_apply_position` takes `device_id` and five whole
+percentages from 0 to 100: `head`, `back`, `legs`, `feet`, and
+`bed_height`. These are the Lattoflex app's drawing values. All selected beds
+must use the Lattoflex Bluetooth profile.
 
 <a id="vibradorm_set_mood_color"></a>
 `adjustable_bed.vibradorm_set_mood_color` sets an RGB color on Froli Control

@@ -93,13 +93,10 @@ def command(
 
 
 def rename(name: str) -> bytes:
-    """Portable subset of Java's unspecified default charset: ASCII, 1..16 bytes."""
-    try:
-        data = name.encode("ascii")
-    except UnicodeEncodeError as err:
-        raise ValueError("Use only unaccented letters, digits and common symbols in the name") from err
+    """Encode a name using the Android apps' UTF-8 byte limit."""
+    data = name.encode("utf-8")
     if not 1 <= len(data) <= 16:
-        raise ValueError("Use a name of 1 to 16 characters")
+        raise ValueError("Use a name with 1 to 16 UTF-8 bytes")
     return data
 
 

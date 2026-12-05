@@ -396,6 +396,8 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
     The first block keeps the order of the original plan so earlier captures stay
     comparable; everything after it only adds coverage.
     """
+    from custom_components.adjustable_bed.beds.casper_base.controller import CasperBaseController
+
     slots = max(int(_value(controller, "memory_slot_count", 0) or 0), 1)
     mlily_classic = controller._coordinator.bed_type == "mlily_classic"
     svenson = type(controller).__name__ == "SvenSonController"
@@ -515,6 +517,9 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         f"move_{m}_{a}" for m in MOTORS for a in ("up", "down", "stop")
     }
     done |= {"preset_memory", "program_memory", "program_memory_confirmed"}
+    if type(controller).prepare_for_movement is CasperBaseController.prepare_for_movement:
+        # Casper's preparation only spaces movement from light traffic.
+        done.add("prepare_for_movement")
     late_clock = type(controller).__name__ in LATE_CLOCK_SYNC
     if late_clock:
         done.add("sync_clock")
@@ -1113,6 +1118,8 @@ def _argument_commands(controller: Any) -> list[Command]:
     # Only the FSM Relax family implements confirmed calibration.
     add(True, "calibrate", "calibrate", confirmed=True)
     add("supports_device_rename", "rename_device", "rename_device", "Bed")
+    if c._coordinator.bed_type in {"smart_comfort_synargy", "smart_comfort_synergy"}:
+        add("supports_device_rename", "rename_device", "rename_device_utf8", "Sofa ø")
     add(None, "set_furnimove_massage_program", "furnimove_massage_program_1", 1)
     return out
 
@@ -2911,6 +2918,7 @@ def route_scenarios() -> list[Scenario]:
             ("6brm-raw", "dorsal:n1", "6BRM", "6BRM"),
             ("e3rm", "smart_base", "209A05", "E3RM"),
             ("bnrm", "smart_base", "MPE_HJ006-1", "BNRM"),
+            ("btrm", "smart_base", "BTRM", "BTRM"),
             ("d7rm", "smart_base", "ZRS1", "D7RM"),
         )
     )
@@ -4145,7 +4153,10 @@ def build_scenarios() -> list[Scenario]:
     ))
     scenarios.extend(
         aeroflex_scenario(f"aeroflex_bed:{layout}:{route}", layout, route)
-        for layout, route in (("6BRM", "w2"), ("6BRM", "n1"), ("A3RM", "n1"), ("U3RM", "w1"))
+        for layout, route in (
+            ("6BRM", "w2"), ("6BRM", "n1"), ("A3RM", "n1"), ("U3RM", "w1"),
+            ("OTRM", "w1"), ("OTRM", "n1"), ("W3RM", "w1"),
+        )
     )
     tba5 = default_scenario("moteck_tba5")
     scenarios.append(replace(
@@ -4515,6 +4526,11 @@ def build_scenarios() -> list[Scenario]:
         for route in ("n1", "w1", "w2", "w3", "w4", "w5"):
             scenarios.append(Scenario(id=f"myside:{product}:{route}", bed_type="myside",
                 protocol_variant=product, layout_id=f"myside:{route}"))
+    # The MAX's ordinary light is enabled by its reply to the framed light query.
+    scenarios.append(Scenario(
+        id="casper_base:caspermax", bed_type="casper_base", protocol_variant="caspermax",
+        layout_id="mlily_remote", replies={"write:6e0a000179": "6e0e00037f"},
+    ))
     by_id = {scenario.id: scenario for scenario in scenarios}
     scenarios.extend(feature_scenarios(by_id))
     for sid in PROPERTY_ROUTES:
@@ -5314,6 +5330,9 @@ async def _capture(
             # virtual clock reaches their movement deadlines at the same times.
             plan.sort(key=lambda command: command.name in {"lights_on", "lights_off"})
         for command in plan:
+            if scenario.id == "casper_base:caspermax":
+                # The frames below are independent actions, after any recall settled.
+                controller._end_preset_hold()
             if replies := scenario.replies.get(f"before:{command.name}"):
                 for frame in replies.split(","):
                     for target, callback in controller.client._subscribers:

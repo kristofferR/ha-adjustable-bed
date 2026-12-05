@@ -126,14 +126,29 @@ def mixed_receiver():
     return client, write, data, name
 
 
-async def test_selected_tuple_keeps_startup_rename_and_motion_on_same_service():
-    client, write, data, name = mixed_receiver()
-    with raises_key("neomotion_transport_ambiguous", BedNotConnectedError):
-        select_receiver(client, ADDRESS)
-    _, controller = await make_controller(client, transport="g3")
+@pytest.mark.parametrize("duplicate", [False, True])
+async def test_selected_tuple_keeps_startup_rename_and_motion_on_same_service(duplicate):
+    if duplicate:
+        client, *_ = receiver("g3", replies=())
+        last, write, data, name = receiver("g3", replies=())
+        # Traversal order, rather than numeric handle order, chooses the copy.
+        for characteristic in client.services[0].characteristics:
+            characteristic.handle += 10
+        client.services.append(last.services[0])
+        name.properties.append("write")
+        selected = select_receiver(client, ADDRESS)
+        assert (selected.write, selected.data, selected.name) == (write, data, name)
+        transport = "auto"
+    else:
+        client, write, data, name = mixed_receiver()
+        with raises_key("neomotion_transport_ambiguous", BedNotConnectedError):
+            select_receiver(client, ADDRESS)
+        transport = "g3"
 
-    async def emit(_, frame):
-        if frame == vector("query-40-long"):
+    _, controller = await make_controller(client, transport=transport)
+
+    async def emit(char, frame):
+        if char is write and frame == vector("query-40-long"):
             report(client, data, "rx-layout")
 
     client.emit = emit
@@ -141,6 +156,7 @@ async def test_selected_tuple_keeps_startup_rename_and_motion_on_same_service():
         await admit(controller)
         assert all(char is write for _, char, _, _ in client.writes)
         assert [uuid for _, uuid in client.notifications] == [data.uuid, name.uuid]
+        assert client.callbacks.keys() == {data.handle, name.handle}
         client.writes.clear()
         await controller.rename_device("Bed1")
         await controller.move_back_up()

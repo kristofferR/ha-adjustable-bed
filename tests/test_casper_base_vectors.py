@@ -89,13 +89,13 @@ def test_the_librarys_fixed_commands_are_frozen_in_both_apps(vectors, opcode):
         assert codec.function(opcode, single=single).hex() in frozen
 
 
-def test_the_snapshot_route_sends_only_its_products_frames():
+def test_the_pro_snapshot_routes_send_only_their_products_frames():
     """Every write the wire snapshot records for the default PRO route is frozen."""
     scenarios = json.loads((ROOT / "tests/fixtures/wire_snapshot.json").read_text())["scenarios"]
     writes = {
         write[3]
         for sid, scenario in scenarios.items()
-        if sid.split(":")[0] == const.BED_TYPE_CASPER_BASE
+        if sid == const.BED_TYPE_CASPER_BASE or sid.startswith(f"{const.BED_TYPE_CASPER_BASE}:props_")
         for command in scenario["commands"].values()
         for write in command.get("writes", ())
         if write[3]
