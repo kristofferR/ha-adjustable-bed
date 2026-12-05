@@ -30,7 +30,7 @@
 - **Position control** - Position sliders in degrees or percentages, according to the controller
 - **Estimated positions** - Calibrated travel-time estimates and saved positions for beds without position feedback ([details](docs/ESTIMATED_POSITIONS.md))
 - **Memory presets** - Jump to saved positions with one tap
-- **Guided changes** - Switch an existing bed to another app or layout through **Reconfigure** ([details](docs/CONFIGURATION.md#changing-the-bed-type-app-or-layout-of-an-existing-bed))
+- **Guided changes** - Switch an existing or combined bed to another app or layout through **Reconfigure**, starting from the apps made for beds like it, and switch back with its saved answers ([details](docs/CONFIGURATION.md#changing-the-bed-type-app-or-layout-of-an-existing-bed))
 - **Under-bed lights** - RGB color control on supported beds, on and off on others
 - **Climate controls** - Cooling, heating and foot warming on supported beds
 - **Massage control** - Adjust massage intensity and patterns
@@ -132,6 +132,7 @@ bed has been tested on real hardware.
 | [M Line / Sinca Comfort Bed / meise.motion](docs/beds/mline.md) | [M Line](docs/beds/mline.md), [The Comfort Bed App (Sinca)](docs/beds/mline.md#sinca-comfort-bed), [meise.motion](docs/beds/mline.md#meisemotion) (manual setup) | OKIN, M Line, Sinca, meise.motion |
 | [M3 Ambient](docs/beds/ambient.md) | M3 Ambient app, one-piece and split | M3 Ambient |
 | [Malouf / Lucid](docs/beds/malouf.md) | [Malouf Base](docs/beds/malouf.md#malouf-base), [Lucid Base](docs/beds/malouf.md#lucid-base), [Dr Oz Base](docs/beds/malouf.md#dr-oz-base), [Nordic UART receiver](docs/beds/malouf.md#new_okin), [FFE5 receiver](docs/beds/malouf.md#legacy-ffe5-route) | Malouf, Lucid, Structures, Dr Oz Good Life |
+| [MOTECK BLE Adapter / UMEC BLE Adapter](docs/beds/avek.md#ble-adapter-and-umec-ble-adapter) | Two- and three-motor layouts, combined movement and a two-motor memory layout | MOTECK, UMEC |
 | [MOTECK TBA5](docs/beds/avek.md#moteck-tba5) | One motor or separate back and foot controls over BlueZ or ESPHome | MOTECK TBA5 |
 | [MotoMotion](docs/beds/motomotion.md) | [MotoMotion](docs/beds/motomotion.md), [Adjustable Lift Bed 1.0.4](docs/beds/motomotion.md#adjustable-lift-bed), [Bedgear](docs/beds/motomotion.md#bedgear), [ErgoBed Control](docs/beds/motomotion.md#ergobed-control), [Leon's L2Motion](docs/beds/motomotion.md#l2-motion), [MoodBase](docs/beds/motomotion.md#moodbase), [VivaSleep](docs/beds/motomotion.md#vivasleep) | MotoMotion, Bedgear, Bob Mills Furniture, Leon's, HHC receivers |
 | [MotoSleep / Power Bob](docs/beds/motomotion.md#motosleep-and-power-bob-family) | [MotoSleep / Power Bob app, HHC models](docs/beds/motomotion.md#hhc-profiles-names-longer-than-14-characters), [Power Bob and binary MOTO models](docs/beds/motomotion.md#power-bob-profiles-14-character-names) | HHC, Power Bob |
@@ -158,6 +159,7 @@ bed has been tested on real hardware.
 | [Smart Zone Bed](docs/beds/smart-zone-bed.md) | Smart Zone Bed pressure controls and readings | 2ZONE, iZONE, 6ZONE |
 | [SmartBed](docs/beds/smartbed.md) | SmartBed app: CB, Standard, Dacheng, CB24, CB27, CB24AB, CB1221 and CB27New receivers, and the 126 and 265 headboards | OKIN, Amada, Lucid L600 |
 | [Snore Monitor](docs/beds/onlysnore.md) | Snore Monitor | OKIN |
+| [Softide BLE remotes](docs/beds/softide-eebb.md) | [Luxury 2.0 Remote, Softide BLE H and Softide BLE M](docs/beds/softide-eebb.md#choosing-a-profile) | Select the matching app manually |
 | [Solace](docs/beds/ff_frame.md) | [Solace remotes and the HomeKobo, Sealy MotionFlex and Sweet Night apps](docs/beds/ff_frame.md#solace-name-routes), [Woosa Sleep app](docs/beds/ff_frame.md#woosa-sleep), [Sophie app](docs/beds/ff_frame.md#sophie), [Sealy FlexiRest app](docs/beds/ff_frame.md#sealy-flexirest), [BedSense app](docs/beds/ff_frame.md#bedsense), [Adjustable bed 8.0 app (QMS / Tri-mix)](docs/beds/ff_frame.md#adjustable-bed-80), [Motion Bed app](docs/beds/ff_frame.md#motion-bed), [ELECTROBED app (S3-4)](docs/beds/ff_frame.md#electrobed-s3-4) | Solace, Sealy, Woosa |
 | [StarCode](docs/beds/okin-nframe.md#adjustablem5x4) | [AdjustableM5X4](docs/beds/okin-nframe.md#adjustablem5x4), [AdjustableM5X5](docs/beds/starcode-m5x5.md), [Adjustable Comfort M1X12](docs/beds/starcode-m1x12.md) | StarCode |
 | [Stareep](docs/beds/stareep.md) | Stareep apps 1.0.6 and 1.1.0, standalone R3 and S3 motor bases and MI 70 temperature control (manual setup) | Stareep |

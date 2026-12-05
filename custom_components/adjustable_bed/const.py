@@ -677,6 +677,11 @@ BED_TYPE_ERGOGUEST: Final = "ergoguest"
 BED_TYPE_ERGOSPORTIVE: Final = "ergosportive"
 BED_TYPE_SOFTIDE: Final = "softide"
 BED_TYPE_SOFTIDE_335: Final = "softide_335"
+BED_TYPE_LUXURY_REMOTE: Final = "luxury_20_remote"
+BED_TYPE_SOFTIDE_BLE_H: Final = "softide_ble_h"
+BED_TYPE_SOFTIDE_BLE_M: Final = "softide_ble_m"
+SOFTIDE_EEBB_BED_TYPES: Final = (BED_TYPE_LUXURY_REMOTE, BED_TYPE_SOFTIDE_BLE_H, BED_TYPE_SOFTIDE_BLE_M)
+CONF_SOFTIDE_BED_SIDE: Final = "softide_bed_side"
 BED_TYPE_KINGKOIL: Final = "kingkoil"
 BED_TYPE_DUNLOPILLO: Final = "dunlopillo"
 BED_TYPE_DUNLOPILLO_OFFLINE: Final = "dunlopillo_offline"
@@ -920,6 +925,10 @@ BED_TYPE_AEROFLEX_BED: Final = "aeroflex_bed"
 CONF_AEROFLEX_RECEIVER: Final = "aeroflex_receiver"
 CONF_AEROFLEX_TRANSPORT: Final = "aeroflex_transport"
 BED_TYPE_MOTECK_TBA5: Final = "moteck_tba5"
+BED_TYPE_MOTECK_TBA3: Final = "moteck_tba3"
+BED_TYPE_UMEC_TBA3: Final = "umec_tba3"
+MOTECK_TBA3_BED_TYPES: Final = (BED_TYPE_MOTECK_TBA3, BED_TYPE_UMEC_TBA3)
+MOTECK_ADAPTER_BED_TYPES: Final = (BED_TYPE_MOTECK_TBA5, *MOTECK_TBA3_BED_TYPES)
 BED_TYPE_IFIT: Final = "ifit"
 BED_TYPE_OKIN_CB35: Final = "okin_cb35"  # DewertOkin CB35 Star (Sealy Posturematic, NUS 7-byte)
 BED_TYPE_OKIN_64BIT: Final = "okin_64bit"  # OKIN 64-bit protocol (10-byte commands)
@@ -1050,7 +1059,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_AEROFLEX_BED,
-    BED_TYPE_MOTECK_TBA5,
+    *MOTECK_ADAPTER_BED_TYPES,
     BED_TYPE_IFIT,
     BED_TYPE_POWERSBEDDING,
     BED_TYPE_HESTIA_MOTION,
@@ -1248,6 +1257,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_SOFTIDE,
     BED_TYPE_SOFTIDE_335,
+    *SOFTIDE_EEBB_BED_TYPES,
     BED_TYPE_KINGKOIL,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -3456,6 +3466,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_RESTONIC: (10, 200),
     BED_TYPE_SOFTIDE: (3, 300),  # Finite HA tap policy, independent source cadence.
     BED_TYPE_SOFTIDE_335: (3, 300),
+    **dict.fromkeys(SOFTIDE_EEBB_BED_TYPES, (3, 190)),
     BED_TYPE_KONFURT: (4, 300),  # Finite HA press, source cadence.
     BED_TYPE_KINGKOIL: (10, 300),
     BED_TYPE_DUNLOPILLO: (10, 100),
@@ -3535,6 +3546,8 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_AMINACH_BASIC: (10, 170),
     BED_TYPE_AEROFLEX_BED: (10, 100),
     BED_TYPE_MOTECK_TBA5: (10, 80),
+    BED_TYPE_MOTECK_TBA3: (1, 80),
+    BED_TYPE_UMEC_TBA3: (1, 120),
     BED_TYPE_IFIT: (10, 220),
     BED_TYPE_SVEN: (1, 50),
     BED_TYPE_ROEWA: (10, 80),

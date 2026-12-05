@@ -737,6 +737,13 @@ command lane, hold leases and native entity shapes. No sibling capability or
 schedule selects Softide. See [Softide](../beds/sleep-assistant.md#softide).
 
 
+Luxury 2.0 Remote, Softide BLE H and Softide BLE M share the timestamps and
+sum/OR/XOR trailer in `codec/softide_eebb.py`. Their frozen 28-byte controls
+cannot be reproduced by Sleep Assistant's 14-byte AA carrier. Independent
+profiles declare the fixed or selectable side byte and the available movement
+keys. The shared controller owns the captured FFF6 link and FFF2 subscription.
+See [Softide BLE remotes](../beds/softide-eebb.md).
+
 ## RÖWA
 
 RÖWA Fernbedienung 1.1.0 reproduces all 17 frozen write vectors through
@@ -772,3 +779,13 @@ captured link before a separately verified ordinary connection. Position, sync,
 initialization and chair diagnostic builders have no selectable bed caller;
 they do not create controls or inferred feedback. No app, remote or measured
 hardware capability is inferred from shared UUIDs.
+
+
+## BLE Adapter and UMEC BLE Adapter
+
+The MOTECK BLE Adapter and UMEC BLE Adapter use AVEK's existing B0 controls
+and the matching B1 adapter-address encoder used by AMINACH. The frozen
+vectors cover all four layout classes, changed motor mappings, direction
+reversal and the identity exchange. Both profiles share the MOTECK session
+and its bounded cancellation. Each profile keeps its own refresh timing.
+See [BLE Adapter and UMEC BLE Adapter](../beds/avek.md#ble-adapter-and-umec-ble-adapter).

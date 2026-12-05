@@ -21,6 +21,7 @@ from custom_components.adjustable_bed.card import CardRole, motor_card
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from tests.error_helpers import raises_key
+from tests.form_helpers import past_fitting_apps
 from tests.hold_lease_wire import _tool, intervals, leased_hold, virtual_clock
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
@@ -483,6 +484,7 @@ async def test_reconfigure_checks_physical_gatt_before_saving(
             context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
         )
         flow_id = result["flow_id"]
+        result = await past_fitting_apps(hass, result)
         assert result["step_id"] == "reconfigure_bed_type"
         result = await flow.async_configure(
             flow_id, {const.CONF_BED_TYPE: const.BED_TYPE_AEROFLEX_BED}

@@ -15,6 +15,9 @@ one. The wizard works only on staged data:
 Keep, cancel, failure or a concurrent edit leave the saved entry as it was.
 A label change that resolves to the saved route never migrates anything.
 
+A combined bed runs the same transaction for each of its receivers before one
+review and one save (docs/design/paired-runtime-and-registry.md).
+
 Families reuse this transaction, never another family's protocol checks.
 """
 
@@ -23,9 +26,9 @@ from __future__ import annotations
 import copy
 import hashlib
 import logging
-from collections.abc import Generator, Mapping
-from contextlib import contextmanager
-from dataclasses import dataclass
+from collections.abc import AsyncGenerator, Callable, Generator, Mapping
+from contextlib import asynccontextmanager, contextmanager
+from dataclasses import dataclass, replace
 from importlib import import_module
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any, Final
@@ -56,6 +59,7 @@ from .pairing import effective_child_data, get_child, is_paired
 from .runtime_data import loaded_runtime
 
 if TYPE_CHECKING:
+    from .coordinator import AdjustableBedCoordinator
     from .entity_runtime import EntityRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -102,10 +106,18 @@ def reconfigure_family(entry_data: Mapping[str, Any]) -> AppFamily | None:
 
 @dataclass(frozen=True, slots=True)
 class MigrationSnapshot:
-    """The saved setup a guided change starts from and must still match."""
+    """The saved setup a guided change starts from and must still match.
+
+    ``data`` and ``options`` are the setup of the receiver being changed: the
+    entry's own or, for a combined bed, one side's. ``entry`` then holds the
+    whole entry's data and options, which the change must still match.
+    """
 
     data: Mapping[str, Any]
     options: Mapping[str, Any]
+    entry: tuple[Mapping[str, Any], Mapping[str, Any]] | None = None
+    # The side of a separate-address pair this receiver is.
+    side: str | None = None
 
     @classmethod
     def of(cls, entry: ConfigEntry) -> MigrationSnapshot:
@@ -114,9 +126,35 @@ class MigrationSnapshot:
             MappingProxyType(copy.deepcopy(dict(entry.options))),
         )
 
+    @classmethod
+    def of_receiver(
+        cls,
+        entry: ConfigEntry,
+        data: Mapping[str, Any],
+        options: Mapping[str, Any] | None = None,
+        side: str | None = None,
+    ) -> MigrationSnapshot:
+        """Snapshot one receiver of a combined bed, with the entry it belongs to."""
+        return cls(
+            MappingProxyType(copy.deepcopy(dict(data))),
+            MappingProxyType(copy.deepcopy(dict(options or {}))),
+            (copy.deepcopy(dict(entry.data)), copy.deepcopy(dict(entry.options))),
+            side,
+        )
+
+    def for_receiver(self, data: Mapping[str, Any], side: str) -> MigrationSnapshot:
+        """Return the same entry's snapshot for another of its receivers."""
+        return replace(
+            self,
+            data=MappingProxyType(copy.deepcopy(dict(data))),
+            options=MappingProxyType({}),
+            side=side,
+        )
+
     def matches(self, entry: ConfigEntry) -> bool:
         """Return True while nobody else has saved the entry."""
-        return dict(self.data) == dict(entry.data) and dict(self.options) == dict(entry.options)
+        data, options = self.entry if self.entry is not None else (self.data, self.options)
+        return dict(data) == dict(entry.data) and dict(options) == dict(entry.options)
 
     def is_unchanged_by(self, staged: Mapping[str, Any]) -> bool:
         """Return True when a staged answer resolves to the saved setup.
@@ -142,19 +180,21 @@ class MigrationSnapshot:
         return staged
 
 
-# Context key a repair sets to preselect the app it suggests in Reconfigure.
+# Context key a repair sets when it opens Reconfigure: the app it suggests, which
+# the bed-type question preselects, or None when it suggests none.
 SUGGESTED_CHOICE: Final = "suggested_choice"
 
 
 def reconfigure_context(entry: ConfigEntry, suggested: str | None = None) -> ConfigFlowContext:
-    """Return the flow context that opens Reconfigure for an entry.
+    """Return the flow context a repair opens Reconfigure with for an entry.
 
     ``suggested`` is a bed-type list value the bed-type question preselects.
+    The repair has already named the apps to consider, so its Reconfigure goes
+    straight to that question.
     """
     context = ConfigFlowContext(source=SOURCE_RECONFIGURE, entry_id=entry.entry_id)
-    if suggested is not None:
-        # HA passes extra context keys through to the flow.
-        context[SUGGESTED_CHOICE] = suggested  # ty: ignore[invalid-typed-dict-key]
+    # HA passes extra context keys through to the flow.
+    context[SUGGESTED_CHOICE] = suggested  # ty: ignore[invalid-typed-dict-key]
     return context
 
 
@@ -245,27 +285,31 @@ async def _async_entity_labels(
     return entities
 
 
-async def _async_preview_labels(
+def _preview_address(entry: ConfigEntry) -> str:
+    """Return the locally administered address an entry's staged setups are minted under."""
+    digest = hashlib.sha256(f"preview:{entry.entry_id}".encode()).digest()
+    return ":".join(f"{byte:02X}" for byte in (0x02, *digest[:5]))
+
+
+@asynccontextmanager
+async def async_staged_runtime(
     hass: HomeAssistant, entry: ConfigEntry, data: Mapping[str, Any]
-) -> dict[str, tuple[str, str]] | None:
-    """Mint the staged configuration offline and list its controls, if possible.
+) -> AsyncGenerator[AdjustableBedCoordinator | None]:
+    """Mint a staged setup offline, or yield None when it needs a connection first.
 
     The preview runs under its own address. App sessions, selection intent and
     stored app state are kept per address, and minting a controller for another
-    profile would otherwise replace the live bed's session. Unique IDs are
-    mapped back to the real address afterwards.
+    profile would otherwise replace the live bed's session. Controllers
+    validate a Bluetooth address shape, so the address is derived from the
+    entry and locally administered.
     """
     from .app_session import drop_app_sessions
     from .app_state_store import discard_app_state_store
     from .coordinator import AdjustableBedCoordinator
-
-    address = str(data.get(CONF_ADDRESS, "")).upper()
-    # Controllers validate a Bluetooth address shape. A locally administered
-    # address derived from the entry keeps the preview's sessions separate.
-    digest = hashlib.sha256(f"preview:{entry.entry_id}".encode()).digest()
-    preview_address = ":".join(f"{byte:02X}" for byte in (0x02, *digest[:5]))
     from .profile_id import with_profile_ids
 
+    address = str(data.get(CONF_ADDRESS, "")).upper()
+    preview_address = _preview_address(entry)
     preview_data = {**data, CONF_ADDRESS: preview_address}
     if data.get(CONF_BED_TYPE) == BED_TYPE_QMS_TRIMIX:
         from .profiles.qms_trimix import selection_errors
@@ -294,18 +338,37 @@ async def _async_preview_labels(
         unique_id=entry.unique_id,
         version=entry.version,
     )
+    runtime: AdjustableBedCoordinator | None = None
     try:
-        runtime = await AdjustableBedCoordinator.async_create(hass, preview)
-        await runtime.async_prime_offline_controller(preview=True)
-        if runtime.capability_controller is None:
-            return None
-        labels = await _async_entity_labels(hass, runtime)
-    except Exception:
-        _LOGGER.debug("Could not list the staged controls for %s", entry.title, exc_info=True)
-        return None
+        try:
+            runtime = await AdjustableBedCoordinator.async_create(hass, preview)
+            await runtime.async_prime_offline_controller(preview=True)
+        except Exception:
+            _LOGGER.debug("Could not mint the staged setup of %s", entry.title, exc_info=True)
+            runtime = None
+        yield runtime if runtime is not None and runtime.capability_controller is not None else None
     finally:
         drop_app_sessions(hass, preview_address)
         discard_app_state_store(hass, preview_address)
+
+
+async def _async_preview_labels(
+    hass: HomeAssistant, entry: ConfigEntry, data: Mapping[str, Any]
+) -> dict[str, tuple[str, str]] | None:
+    """Mint the staged configuration offline and list its controls, if possible.
+
+    Unique IDs are mapped back from the preview's address to the real one.
+    """
+    address = str(data.get(CONF_ADDRESS, "")).upper()
+    preview_address = _preview_address(entry)
+    async with async_staged_runtime(hass, entry, data) as runtime:
+        if runtime is None:
+            return None
+        try:
+            labels = await _async_entity_labels(hass, runtime)
+        except Exception:
+            _LOGGER.debug("Could not list the staged controls for %s", entry.title, exc_info=True)
+            return None
     return {
         address + unique_id[len(preview_address) :]
         if unique_id.startswith(preview_address)
@@ -353,8 +416,29 @@ def _references(hass: HomeAssistant, entity_ids: list[str]) -> tuple[str, ...]:
     return tuple(sorted(found.values(), key=str.lower))
 
 
+async def _async_receiver_labels(
+    hass: HomeAssistant, entry: ConfigEntry, setup: Mapping[str, Any]
+) -> dict[str, tuple[str, str]]:
+    """List one receiver's controls from its saved setup, else from the registry."""
+    labels = await _async_preview_labels(hass, entry, setup)
+    if labels is not None:
+        return labels
+    address = str(setup.get(CONF_ADDRESS, "")).upper()
+    registry = er.async_get(hass)
+    return {
+        row.unique_id: (row.domain, row.name or row.original_name or row.entity_id)
+        for row in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if row.unique_id.upper().startswith(address)
+    }
+
+
 async def async_control_changes(
-    hass: HomeAssistant, entry: ConfigEntry, staged: Mapping[str, Any]
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    staged: Mapping[str, Any],
+    *,
+    current: Mapping[str, Any] | None = None,
+    copies: Callable[[str], tuple[str, ...]] | None = None,
 ) -> ControlChanges:
     """Compare the entry's controls with those of the staged configuration.
 
@@ -363,35 +447,61 @@ async def async_control_changes(
     reinterpreted: the same entity now stands for another control. Only the
     staged route's declared controls are known before it connects; controls a
     bed reports later can differ.
+
+    ``current`` is the saved setup of one receiver of a combined bed, compared
+    in place of the entry's running controls. ``copies`` gives the unique IDs
+    of a control's other entities on a combined bed, such as its Left and Right
+    copies, whose automations are affected with it.
     """
     staged_data = {key: value for key, value in staged.items() if key != CONF_NAME}
     staged_data[CONF_ADDRESS] = entry.data.get(CONF_ADDRESS, staged.get(CONF_ADDRESS))
     target = await _async_preview_labels(hass, entry, staged_data)
     if target is None:
         return ControlChanges(known=False)
-    current = await _async_current_labels(hass, entry)
-    removed_ids = sorted(current.keys() - target.keys())
+    labels = (
+        await _async_current_labels(hass, entry)
+        if current is None
+        else await _async_receiver_labels(hass, entry, current)
+    )
+    removed_ids = sorted(labels.keys() - target.keys())
     registry = er.async_get(hass)
     removed_entities = [
         entity_id
         for unique_id in removed_ids
-        if (entity_id := registry.async_get_entity_id(current[unique_id][0], DOMAIN, unique_id))
+        for copy_id in (unique_id, *(copies(unique_id) if copies is not None else ()))
+        if (entity_id := registry.async_get_entity_id(labels[unique_id][0], DOMAIN, copy_id))
     ]
-    kept = current.keys() & target.keys()
+    kept = labels.keys() & target.keys()
     reinterpreted = sorted(
         (
-            (current[uid][1], target[uid][1])
+            (labels[uid][1], target[uid][1])
             for uid in kept
-            if current[uid][0] == target[uid][0] and current[uid][1] != target[uid][1]
+            if labels[uid][0] == target[uid][0] and labels[uid][1] != target[uid][1]
         ),
         key=lambda names: names[0].lower(),
     )
     return ControlChanges(
         added=tuple(
-            sorted((target[uid][1] for uid in target.keys() - current.keys()), key=str.lower)
+            sorted((target[uid][1] for uid in target.keys() - labels.keys()), key=str.lower)
         ),
-        removed=tuple(sorted((current[uid][1] for uid in removed_ids), key=str.lower)),
+        removed=tuple(sorted((labels[uid][1] for uid in removed_ids), key=str.lower)),
         reinterpreted=tuple(reinterpreted),
         unchanged=len(kept) - len(reinterpreted),
         references=_references(hass, removed_entities),
+    )
+
+
+def merged_control_changes(first: ControlChanges, second: ControlChanges) -> ControlChanges:
+    """Return the changes of both sides of a combined bed as one list."""
+
+    def both[T](left: tuple[T, ...], right: tuple[T, ...]) -> tuple[T, ...]:
+        return tuple(dict.fromkeys((*left, *right)))
+
+    return ControlChanges(
+        added=both(first.added, second.added),
+        removed=both(first.removed, second.removed),
+        reinterpreted=both(first.reinterpreted, second.reinterpreted),
+        unchanged=first.unchanged + second.unchanged,
+        references=both(first.references, second.references),
+        known=first.known and second.known,
     )

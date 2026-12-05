@@ -266,6 +266,7 @@ from .const import (
     LEGGETT_VARIANT_GEN2,
     LEGGETT_VARIANT_MLRM,
     LOGICDATA_CHAR_UUID,
+    MOTECK_TBA3_BED_TYPES,
     NORDIC_UART_WRITE_CHAR_UUID,
     OKIMAT_WRITE_CHAR_UUID,
     OKIN_GATEWAY_APP_TYPES,
@@ -273,6 +274,7 @@ from .const import (
     RICHMAT_MH_APPS,
     RICHMAT_WILINKE_SERVICE_UUIDS,
     SLEEPYS_BOX24_WRITE_CHAR_UUID,
+    SOFTIDE_EEBB_BED_TYPES,
 )
 
 if TYPE_CHECKING:
@@ -513,6 +515,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
 # Bed types whose controller needs the variant, entry data, the advertisement
 # or the live GATT table. Each builder lives in its bed module.
 _BUILDERS: Final[dict[str, _BuilderSpec]] = {
+    **dict.fromkeys(MOTECK_TBA3_BED_TYPES, _BuilderSpec("moteck_tba3")),
     BED_TYPE_LANGJUE: _BuilderSpec("langjue"),
     BED_TYPE_CHEERS_SMART_BUTLER: _BuilderSpec("cheers_smart_butler.controller"),
     BED_TYPE_SECRET_MOTIONBED: _BuilderSpec("secret_motionbed"),
@@ -595,6 +598,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "ergosportive": _BuilderSpec("keeson.ergosportive"),
     "softide": _BuilderSpec("sleep_assistant.softide"),
     BED_TYPE_SOFTIDE_335: _BuilderSpec("sleep_assistant.softide_335"),
+    **dict.fromkeys(SOFTIDE_EEBB_BED_TYPES, _BuilderSpec("softide_eebb")),
     "kingkoil": _BuilderSpec("keeson.kingkoil"),
     BED_TYPE_DUNLOPILLO: _BuilderSpec("keeson.dunlopillo"),
     BED_TYPE_JUNASLEEP: _BuilderSpec("keeson.junasleep"),

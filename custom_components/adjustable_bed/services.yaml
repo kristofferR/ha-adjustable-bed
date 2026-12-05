@@ -2011,6 +2011,10 @@ meise_motion_sleep:
       default: false
       selector:
         boolean:
+    acknowledge:
+      default: false
+      selector:
+        boolean:
 
 sinca_comfort_command:
   fields:

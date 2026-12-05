@@ -130,7 +130,6 @@ from .const import (
     BED_TYPE_MLILY_CLASSIC,
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
-    BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
     BED_TYPE_MOVITA,
@@ -229,6 +228,7 @@ from .const import (
     KEESON_VARIANT_ERGOMOTION,
     KEESON_VARIANT_SIALIY,
     KEESON_VARIANT_SINO,
+    MOTECK_ADAPTER_BED_TYPES,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
     ORE_COMFORT_BED_VARIANTS,
@@ -240,6 +240,7 @@ from .const import (
     RICHMAT_MH_BED_TYPES,
     SERTA_MP_REMOTE_BACK_MAX_ANGLE,
     SERTA_MP_REMOTE_LEGS_MAX_ANGLE,
+    SOFTIDE_EEBB_BED_TYPES,
     STARCODE_APP_CONNECTION_TIMEOUT_SECONDS,
     VARIANT_AUTO,
     resolve_explicit_bed_type,
@@ -531,6 +532,13 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     "ergosportive": _NO_ANGLES_SCOPED,
     "softide": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, connection_timeout=10, cancellation_only_stop=True),
+    **dict.fromkeys(
+        SOFTIDE_EEBB_BED_TYPES,
+        replace(
+            _NO_ANGLES, allow_position_estimates=False, cancellation_only_stop=True,
+            scoped_hold_release=True, owns_device_info_reads=True, single_address_native_both=False,
+        ),
+    ),
     BED_TYPE_SOFTIDE_335: replace(
         _NO_ANGLES, allow_position_estimates=False, cancellation_only_stop=True,
         scoped_hold_release=True, owns_device_info_reads=True, single_address_native_both=False,
@@ -673,10 +681,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, session_bound_stop=True, single_address_native_both=False,
         owns_device_info_reads=True,
     ),
-    BED_TYPE_MOTECK_TBA5: replace(
+    **dict.fromkeys(MOTECK_ADAPTER_BED_TYPES, replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, allow_position_estimates=False,
-    ),
+    )),
     **dict.fromkeys((BED_TYPE_RIZE_AVIADA, *IFLEX_RECEIVER_KEYS), replace(
         _NO_ANGLES_SCOPED,
         owns_device_info_reads=True,
@@ -743,7 +751,9 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     ),
     "progressive_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     BED_TYPE_DREAMOTION_SMART: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, cancellation_only_stop=True),
-    BED_TYPE_VINDO: replace(_NO_ANGLES, owns_device_info_reads=True),
+    BED_TYPE_VINDO: BedTraits(
+        position_feedback=True, percentage_positions=True, owns_device_info_reads=True
+    ),
     **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,
@@ -1047,6 +1057,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
      "wsilver_products", "yamada", "ormatek", "konfurt", "softide", "powersbedding", "intellibed",
+     *SOFTIDE_EEBB_BED_TYPES,
     }
 )
 

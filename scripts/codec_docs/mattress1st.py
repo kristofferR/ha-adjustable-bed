@@ -12,6 +12,8 @@ def _render() -> str:
         ("Legs up", (xor(app.DIRECTIONS["legs_up"]),)),
         ("Legs down", (xor(app.DIRECTIONS["legs_down"]),)),
         ("Lift release / Stop", (xor(app.LIFT_RELEASE),)),
+        ("Head lift target, 25", (app.value_frame(app.LIFT_TARGETS["head"], 25),)),
+        ("Foot lift target, 10", (app.value_frame(app.LIFT_TARGETS["foot"], 10),)),
         *((name, (xor(app.PRESETS[key]),)) for key, name in (
             ("flat", "Flat"), ("zero_g", "Zero gravity"), ("anti_snore", "Anti-snore"),
         )),
