@@ -17,11 +17,18 @@ stalled for days without one.
   hours for a cluster or a sharded catalog. A unit is stalled when it passes its
   budget or its report would need a third audit round. Apply the stall rule at
   once instead of starting another round.
-- **Stall rule.** Implement everything the audit verified. Give each claim it
-  could not verify a `DEFERRED` disposition with the open finding and its next
-  step, list them in the PR body, and open the PR. If nothing is verified, set
-  the unit to `PARTIAL` with a one-line next step and move on. Tell the
-  maintainer in one sentence either way.
+- **Stall rule.** Implement everything the app's code proves. Give `DEFERRED`
+  only to a claim whose code path the artifact leaves unresolved, name that path
+  (class and method, or Dart function and offset) and its next static step, list
+  them in the PR body, and open the PR. If nothing is proven, set the unit to
+  `PARTIAL` with a one-line next step and move on. Tell the maintainer in one
+  sentence either way.
+- **Proven means the app proves it.** Missing hardware, a receiver trace, a BLE
+  capture or "receiver evidence" is never a reason to hold back a control whose
+  bytes, route and gate the app determines: ship it with hardware unverified.
+  When the app picks a layout or route from a receiver reply, model id or name,
+  offer the candidates as a setup choice or detect them from the same signal.
+  Dead, unreachable, out-of-scope and app-bug code is `EXCLUDED`, not `DEFERRED`.
 - **No blocking queue.** A stuck, blocked or stopped unit never holds back the
   units after it. Run independent units in parallel up to the available slots.
   When both are ready, finish an accepted unit's PR before starting new analysis.
@@ -31,14 +38,18 @@ stalled for days without one.
   final report (`REPORT.SHA256`); nothing else needs a seal. When a unit's state
   outside decompiler output grows past a few hundred megabytes, it has become a
   project: stop and apply the stall rule.
-- **Effort.** Run workers at their default or high reasoning effort. Use xhigh
-  only for a named hard slice, such as one obfuscated packet builder.
+- **Effort.** Run implementation workers at xhigh. Run analysts at their
+  default or high reasoning effort, and xhigh only for a named hard slice, such
+  as one obfuscated packet builder.
 - **Short messages.** Status to the maintainer or a parent thread is one or two
   plain sentences about a stage change. Leave out hashes, seal IDs, receipt
   paths and "no credit" disclaimers.
 
 ## Select work
 
+- `FOLLOW-UP` and `PARTIAL` rows with open implementation or static analysis
+  come before new analysis. A deferral never ends a unit's work: it stays in
+  the queue until it ships or is excluded.
 - Take units from the single ordered queue in #436. #443 holds the method and
   accepted evidence for scheduled rows; #447 is the early-work registry, not
   another queue.
