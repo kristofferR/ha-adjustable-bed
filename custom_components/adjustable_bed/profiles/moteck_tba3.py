@@ -75,9 +75,13 @@ DEFAULT_LAYOUT: Final = "3"
 LAYOUT_CHOICES: Final = {key: layout.label for key, layout in LAYOUTS.items()}
 
 
-def layout_for(settings: Mapping[str, object]) -> Layout:
+def layout_id(settings: Mapping[str, object]) -> str:
     key = settings.get(CONF_PRODUCT_TYPE)
-    return LAYOUTS.get(key, LAYOUTS[DEFAULT_LAYOUT]) if isinstance(key, str) else LAYOUTS[DEFAULT_LAYOUT]
+    return key if isinstance(key, str) and key in LAYOUTS else DEFAULT_LAYOUT
+
+
+def layout_for(settings: Mapping[str, object]) -> Layout:
+    return LAYOUTS[layout_id(settings)]
 
 
 @dataclass(frozen=True, slots=True)

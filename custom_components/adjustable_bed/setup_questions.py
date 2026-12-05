@@ -2856,19 +2856,46 @@ def _moteck_layouts(*layouts: str) -> FieldCondition:
     return {"field": CONF_PRODUCT_TYPE, "operator": ConditionOperator.IN, "value": list(layouts)}
 
 
-def _moteck_motor_choices(data: Mapping[str, Any]) -> Mapping[int, str]:
-    count = len(moteck_tba3.layout_for(data).axes)
-    return {motor: label for motor, label in moteck_tba3.MOTOR_CHOICES.items() if motor <= count}
+def _moteck_motor_question_key(layout: str, axis: str) -> str:
+    return f"{moteck_tba3.MOTOR_FIELDS[axis]}_{layout}"
+
+
+def _moteck_motor_questions() -> tuple[Question, ...]:
+    # Each layout gets an independent selector with the right choices and defaults,
+    # even when the layout is changed in an already-open Home Assistant form.
+    def default_motor(data: Mapping[str, Any], layout_id: str, axis: str) -> int:
+        layout = moteck_tba3.LAYOUTS[layout_id]
+        default = layout.default_motor(axis)
+        if moteck_tba3.layout_id(data) != layout_id:
+            return default
+        current = data.get(moteck_tba3.MOTOR_FIELDS[axis])
+        return current if type(current) is int and 1 <= current <= len(layout.axes) else default
+
+    return tuple(
+        Question(
+            _moteck_motor_question_key(layout_id, axis),
+            {motor: moteck_tba3.MOTOR_CHOICES[motor] for motor in range(1, len(layout.axes) + 1)},
+            lambda data, layout_id=layout_id, axis=axis: default_motor(data, layout_id, axis),
+            when=_moteck_layouts(layout_id),
+        )
+        for layout_id, layout in moteck_tba3.LAYOUTS.items()
+        for axis in layout.axes
+    )
 
 
 def _moteck_layout_settings(
     previous: Mapping[str, Any], answers: Mapping[str, Any],
 ) -> dict[str, Any]:
     data = {**previous, **answers}
-    old_layout = moteck_tba3.layout_for(previous)
-    if moteck_tba3.layout_for(data) is not old_layout:
-        for key in moteck_tba3.MOTOR_FIELDS.values():
-            data.pop(key, None)
+    layout_id = moteck_tba3.layout_id(data)
+    layout = moteck_tba3.LAYOUTS[layout_id]
+    reset = layout_id != moteck_tba3.layout_id(previous)
+    for axis, stored_key in moteck_tba3.MOTOR_FIELDS.items():
+        if reset:
+            data.pop(stored_key, None)
+        motor = data.pop(_moteck_motor_question_key(layout_id, axis), None)
+        if axis in layout.axes and type(motor) is int and 1 <= motor <= len(layout.axes):
+            data[stored_key] = motor
     return data
 
 
@@ -4822,14 +4849,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             bed_type,
             questions=(
                 Question(CONF_PRODUCT_TYPE, moteck_tba3.LAYOUT_CHOICES, moteck_tba3.DEFAULT_LAYOUT),
-                *(
-                    Question(
-                        key, _moteck_motor_choices,
-                        lambda data, axis=axis: moteck_tba3.layout_for(data).default_motor(axis),
-                        when=_moteck_layouts("3", "5") if axis == "head" else None,
-                    )
-                    for axis, key in moteck_tba3.MOTOR_FIELDS.items()
-                ),
+                *_moteck_motor_questions(),
                 *(
                     Question(key, default=False, when=_moteck_layouts(*layouts))
                     for key, layouts in zip(

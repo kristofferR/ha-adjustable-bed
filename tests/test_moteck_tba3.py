@@ -9,9 +9,10 @@ import pytest
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.codec import avek
 from custom_components.adjustable_bed.codec.aminach import adapter_response
+from custom_components.adjustable_bed.config_flow import _profile_answers, _profile_question_schema
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.profiles import moteck_tba3 as app
-from custom_components.adjustable_bed.setup_questions import setup_profile_for
+from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
 
 VECTORS = json.loads(
     (Path(__file__).parent / "fixtures/avek/moteck-tba3-vectors.json").read_text()
@@ -81,3 +82,29 @@ def test_discovery_offers_apps_without_selecting_a_layout(name):
     result = detect_bed_type_detailed(info)
     assert result.confidence < 0.85
     assert set(const.MOTECK_TBA3_BED_TYPES) <= {result.bed_type, *(result.ambiguous_types or ())}
+
+
+def test_layout_change_saves_motor_choices_from_the_same_form(hass):
+    before = {
+        const.CONF_BED_TYPE: const.BED_TYPE_MOTECK_TBA3,
+        const.CONF_PRODUCT_TYPE: "2",
+        app.MOTOR_FIELDS["back"]: 2,
+    }
+    profile = setup_profile_for(before)
+    assert profile is not None
+    context = FlowContext(hass)
+    schema = {marker.schema: validator for marker, validator in
+              _profile_question_schema(profile, before, context).items()}
+    head, back, foot = (f"{app.MOTOR_FIELDS[axis]}_5" for axis in ("head", "back", "legs"))
+    assert schema[back]("3") == 3  # The three-motor selection is already available.
+    answers = _profile_answers(
+        profile,
+        {const.CONF_PRODUCT_TYPE: "5", head: "2", back: "3", foot: "1"},
+        before,
+        context,
+    )
+    stored = profile.staged(before, answers)
+    assert stored[const.CONF_PRODUCT_TYPE] == "5"
+    assert [stored[key] for key in app.MOTOR_FIELDS.values()] == [2, 3, 1]
+    assert all(key not in stored for key in (head, back, foot))
+    assert app.layout_for(stored).frame("back_up", stored) == bytes.fromhex("B0 05 10 00 C0 00 80 05")
