@@ -195,8 +195,7 @@ async def test_storage_uses_split_state_table(hass, mock_bleak_client):
     _received(client, bytes.fromhex("90000000000100"))
     await controller.set_storage(False, "right")
     _received(client, bytes.fromhex("90000000000200"))
-    with pytest.raises(ServiceValidationError):
-        await controller.set_storage(True, "left")
+    await controller.set_storage(True, "left")
     assert _written(client) == [b"600473653D0284", b"600473653D0284"]
 
 

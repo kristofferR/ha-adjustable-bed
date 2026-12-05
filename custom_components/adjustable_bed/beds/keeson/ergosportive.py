@@ -832,9 +832,11 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 raise invalid("ergosportive_storage_setting") from err
             self._live(link)
         storage_type = self._storage_type
+        if side != "both" and storage_type is None:
+            raise invalid("ergosportive_storage_setting")
         argument = settings.storage_argument(enabled, side, storage_type)
         if argument is None:
-            raise invalid("ergosportive_storage_setting")
+            return
 
         def started() -> None:
             if side != "both" and self._storage_type not in (None, storage_type):
