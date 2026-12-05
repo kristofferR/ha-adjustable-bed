@@ -9085,7 +9085,8 @@ the exact Bluetooth address selected in Home Assistant. Enter that address
 when prompted, then close the Hugel app and keep the bed awake for the
 connection check. Set up one receiver per entry.
 
-Use a local Bluetooth adapter running BlueZ. The connection check needs a
+Use a local Bluetooth adapter running BlueZ or an active ESPHome proxy.
+The connection check needs a
 recent advertisement from the selected address, a writer with response and a
 notification or indication channel. Home Assistant checks the GATT roles on
 each new connection. Shared Bluetooth UUIDs do not identify a Motion Plus.
@@ -9094,7 +9095,8 @@ each new connection. Shared Bluetooth UUIDs do not identify a Motion Plus.
 
 Raise or lower the back, legs and neck. Use Flat, Anti-snore, Zero gravity or
 the four memory recalls. Home Assistant memory slots 1 to 4 correspond to
-A to D in the app. Massage controls include head strength up and down, wave
+A to D in the app. Confirm a save to repeat the slot key for 5.2 seconds.
+Massage controls include head strength up and down, wave
 up and down, on/off, off and cycle timer. The **Under-bed light** button sends
 the app's lighting action.
 
@@ -9139,6 +9141,7 @@ the app's lighting action.
 | Release after hold ends | 100 ms |
 | Home Assistant button press | 450 ms |
 | Maximum movement hold | 5,000 ms |
+| Memory save hold | 5,200 ms |
 <!-- /generated -->
 
 #### Timing
@@ -9201,10 +9204,10 @@ Detection is manual. The stock app lists nearby devices by name and signal
 strength and remembers the selected address. Other receivers share these UUIDs
 and use different movement and STOP frames. The write mode follows Android's default for this
 characteristic. Home Assistant uses Write Command when the live characteristic
-offers it and Write Request otherwise. An ESPHome proxy needs the Write
-Command property. The Home Assistant HCI management backend can queue
-writes beyond the movement window, so use an adapter or proxy with a
-supported backend.
+offers it and Write Request otherwise. Active ESPHome proxies support both
+write modes. When a write response is uncertain, further commands wait for
+the original proxy to confirm disconnection. The Home Assistant HCI
+management backend can queue writes beyond the movement window.
 
 #### Controls
 

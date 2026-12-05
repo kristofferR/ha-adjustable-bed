@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
 from bleak.backends.device import BLEDevice
+from bleak_esphome.backend.client import ESPHomeClient
 from dbus_fast import MessageType
 from habluetooth.wrappers import HaBleakClientWrapper
 from homeassistant.components import bluetooth
@@ -406,6 +407,40 @@ async def test_setup_probe_prefers_bluez_for_the_exchange(
     client.stop_notify.assert_awaited_once()
     client.disconnect.assert_awaited_once()
     assert frames(client) == ([REPLY] if working else [])
+
+
+@pytest.mark.parametrize("bluetooth_address", [PROXY_SOURCE, ""])
+async def test_esphome_identity_requires_the_proxy_bluetooth_address(hass, bluetooth_address):
+    client = receiver()
+    client._connected_scanner.source = PROXY_SOURCE
+    client._backend = Mock(
+        spec=ESPHomeClient, address=ADDRESS, _address_as_int=int(ADDRESS.replace(":", ""), 16),
+        _source=PROXY_SOURCE, _client=object(),
+        _device_info=SimpleNamespace(bluetooth_mac_address=bluetooth_address),
+    )
+    client.write_gatt_char = AsyncMock()
+    if not bluetooth_address:
+        with pytest.raises(BedNotConnectedError) as error:
+            await runtime.probe_receiver(hass, client, ADDRESS)
+        assert error.value.translation_key == "moteck_tba5_adapter"
+        client.write_gatt_char.assert_not_awaited()
+        return
+    await runtime.probe_receiver(hass, client, ADDRESS)
+    writer = client.services[0].characteristics[0]
+    assert writer is not None
+    expected_payload = bytes.fromhex("B1 07 00") + bytes.fromhex(PROXY_SOURCE.replace(":", ""))
+    client.write_gatt_char.assert_awaited_once_with(
+        writer, expected_payload + bytes([sum(expected_payload) % 256]), response=False,
+    )
+
+
+async def test_routing_accepts_registered_esphome_proxy(hass, scanner_routes):
+    _, sightings = scanner_routes
+    MockConfigEntry(
+        domain="bluetooth", data={"source": PROXY_SOURCE, "source_domain": "esphome"},
+    ).add_to_hass(hass)
+    routing = MoteckTba5Routing(hass, ADDRESS, PROXY_SOURCE)
+    assert routing.gate()[1] is sightings[0].ble_device
 
 
 @pytest.mark.parametrize("preferred", [SOURCE, PROXY_SOURCE, None])

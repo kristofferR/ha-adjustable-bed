@@ -193,6 +193,7 @@ def render_hugel() -> str:
                 ("Release after hold ends", f"{hugel.RELEASE_MS} ms"),
                 ("Home Assistant button press", f"{hugel.PRESS_MS} ms"),
                 ("Maximum movement hold", f"{hugel.MAX_HOLD_MS:,} ms"),
+                ("Memory save hold", f"{hugel.MEMORY_SAVE_MS:,} ms"),
             ],
         ),
     )
