@@ -182,7 +182,7 @@ Detection is manual.
   require fresh feedback showing one of those modes.
 - **Lift** offers back and foot sliders on the app's 0–100 and 0–90 scales.
   Split adds a right back slider. Each partial change preserves the other
-  reported targets.
+  axes' latest targets while the receiver reports progress toward them.
 - **Flat**, **Relax** and **TV** are available on both lift layouts. With
   split heads, the standard Flat and TV controls move the left head and the
   shared foot. Right-side buttons preserve the left head.

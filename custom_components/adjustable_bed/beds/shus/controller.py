@@ -99,6 +99,7 @@ class _Link:
     body: _Sample[codec.Body] | None = None
     waist: _Sample[codec.Waist] | None = None
     settings: _Sample[codec.Settings] | None = None
+    lift_targets: dict[str, _Sample[int]] = field(default_factory=dict)
     status: dict[int, int] = field(default_factory=dict)
     traction_end: list[int] = field(default_factory=lambda: [0, 0])
     gauge_cancel: asyncio.Event | None = None
@@ -463,9 +464,13 @@ class ShusController(BedController):
                     )
             elif isinstance(event, codec.Settings):
                 link.settings = _Sample(event)
-                if self._notify_callback is not None and self.supports_motor_control:
+                if self.supports_motor_control:
                     for axis, position in self._reported_lift(link).items():
-                        if axis in self._lift_axes:
+                        if (target := link.lift_targets.get(axis)) is not None and (
+                            target.value == position or not target.fresh()
+                        ):
+                            del link.lift_targets[axis]
+                        if self._notify_callback is not None and axis in self._lift_axes:
                             self._notify_callback(axis, position)
                 pending = link.pending_mode
                 if pending is not None and (
@@ -644,6 +649,25 @@ class ShusController(BedController):
             if raw * 5 <= app.LIFT_LIMITS[axis]
         }
 
+    def _lift_targets(self, link: _Link) -> dict[str, int]:
+        return {
+            **self._reported_lift(link),
+            **{axis: sample.value for axis, sample in link.lift_targets.items() if sample.fresh()},
+        }
+
+    def _remember_lift_targets(self, link: _Link, positions: Mapping[str, int]) -> None:
+        if not self._current(link):
+            return
+        reported = self._reported_lift(link)
+        for axis, position in positions.items():
+            # A periodic report can describe motion toward the target. Keep the
+            # accepted target until the receiver reports it or the cache ages out.
+            wire_position = position // 5 * 5
+            if reported.get(axis) == wire_position:
+                link.lift_targets.pop(axis, None)
+            else:
+                link.lift_targets[axis] = _Sample(wire_position)
+
     def validate_position_request(self, motor: str, position: float) -> None:
         if motor not in self._lift_axes:
             raise invalid("shus_motion_unavailable")
@@ -663,15 +687,17 @@ class ShusController(BedController):
         link = self._live()
         missing = set(self._lift_axes).difference(positions)
         if missing:
-            await self._wait(link, lambda: missing <= self._reported_lift(link).keys())
+            await self._wait(link, lambda: missing <= self._lift_targets(link).keys())
 
         def build() -> bytes:
-            targets = {**self._reported_lift(link), **positions}
+            targets = {**self._lift_targets(link), **positions}
             if not set(self._lift_axes).issubset(targets):
                 raise invalid("shus_feedback_required")
             return self._lift_frame(targets)
 
-        await self._send(link, b"", build=build)
+        await self._send(
+            link, b"", build=build, on_write=partial(self._remember_lift_targets, link, positions),
+        )
 
     async def set_motor_position(self, motor: str, position: int) -> None:
         await self.set_motor_positions({motor: position})
@@ -707,8 +733,8 @@ class ShusController(BedController):
         for axis in axes:
             self.validate_position_request(axis, 0)
         link = self._live()
-        await self._wait(link, lambda: set(self._lift_axes).issubset(self._reported_lift(link)))
-        targets = self._reported_lift(link)
+        await self._wait(link, lambda: set(self._lift_axes).issubset(self._lift_targets(link)))
+        targets = self._lift_targets(link)
         cancel = self._coordinator.cancel_command
         pulses, interval_ms = self.motor_pulse_settings()
         count = self.leased_hold_refreshes(interval_ms) or (
@@ -737,11 +763,12 @@ class ShusController(BedController):
                 changed = any(targets[axis] != value for axis, value in new.items())
                 targets.update(new)
                 frame = self._lift_frame(targets)
+                remember = partial(self._remember_lift_targets, link, new)
                 # Combined UP sends once even at its limit, and twice on a step.
                 if len(axes) == 2 and step > 0:
-                    await self._send(link, frame, on_submit=partial(submitted, frame))
+                    await self._send(link, frame, on_submit=partial(submitted, frame), on_write=remember)
                 if changed:
-                    await self._send(link, frame, on_submit=partial(submitted, frame))
+                    await self._send(link, frame, on_submit=partial(submitted, frame), on_write=remember)
                 elif replay is None:
                     replay = frame
                 if index + 1 < count:

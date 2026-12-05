@@ -251,6 +251,24 @@ async def test_lift_cancel_replays_only_the_last_submitted_target(rig):
     assert [frame.hex() for frame, _ in client.writes] == ["aa08c7030a060a1412"] * 2
 
 
+async def test_split_presets_preserve_previous_target_until_feedback_matches(rig):
+    bed, _, client = rig(lift=app.LiftLayout.SPLIT)
+    await bed.start_notify()
+    client.report(_settings())
+
+    await bed.preset_tv()
+    await bed._preset("relax", "right_back")
+    client.report(_settings(positions=(20, 10, 9, 9)))
+    client.report(_settings(positions=(14, 10, 9, 9)))
+    await bed._preset("flat", "right_back")
+
+    assert [frame.hex() for frame, _ in client.writes] == [
+        "aa08c7140907091412",
+        "aa08c714090a091412",
+        "aa08c70e0000001412",
+    ]
+
+
 @pytest.mark.parametrize(
     "problem", ["address", "duplicate", "read_only", "no_notify", "same_handle"]
 )
