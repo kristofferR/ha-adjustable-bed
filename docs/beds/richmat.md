@@ -10482,7 +10482,9 @@ Layout-bound movement, combined movement, recall/save, massage, USB, fan, lock
 and light-labelled controls retain the selected app's gesture and visibility
 gates. Lock and vibration targets remain unknown. No motor position, battery,
 model identity or general command acknowledgment is reported by these apps.
-Settings provide RGB, lamp timers and the D1RM/D9RM/Y6RM timer utilities.
+Settings provide RGB, lamp timers, aromatherapy times and the D1RM/D9RM/Y6RM
+timer utilities. The aroma action sets the mode 2 and mode 3 run times
+(1 to 60 minutes each) and the mode 3 pause (1 to 12 hours).
 `set_alarm` sets the alarm countdown: one of the layout's positions as
 `wake_action` (the wake modes are `wake_mode_1` and `wake_mode_2`, flat sleep
 `flat_sleep`), optional `massage` with a zone, or `none` with `massage` for
@@ -10514,9 +10516,11 @@ handshake, MTU negotiation or firmware query is added.
 Successful local subscription on a wrapped route precedes initialization by
 300 ms. Notification failure suppresses initialization and capability proof,
 while ordinary bed controls remain usable. Settings query alarm capability
-only when the layout has alarm choices, then lamp capability, 500 ms apart.
-Replies are checked on the current connection; cached Android flags and handles
-cannot authorize a new session.
+only when the layout has alarm choices, then lamp and aroma capability,
+500 ms apart. A current-link aroma capability reply (`6E 1A 00 01 89`)
+enables the three aroma writes, spaced 150 ms apart. The save-result replies
+`6E 1A 00 02 8A` and `6E 1A 00 03 8B` are available in diagnostics. Cached
+flags and replies from previous connections cannot authorize settings writes.
 
 #### Commands
 
@@ -10539,6 +10543,8 @@ gestures remain available.
 |---|---|---|
 | Alarm query | `6E 08 01 01 78` | Selected layout has alarm actions |
 | Lamp query | `6E 0A 00 01 79` | Every selected bed layout |
+| Aroma query | `6E 1A 00 00 88` | Every selected bed layout |
+| Aroma 5 min, 60 min, 1 h | `6E 1B 00 05 8E` / `6E 1C 00 3C C6` / `6E 1D 00 01 8C` | Live aroma capability |
 | Cancel alarm | `6E 05 00 00 73` / `6E 06 00 00 74` | Live alarm capability |
 | Lamp zero, slider | `6E 0B FF FF 77` | Live lamp capability |
 | Lamp zero, Save | `6E 0B 00 00 79` | Live lamp capability |

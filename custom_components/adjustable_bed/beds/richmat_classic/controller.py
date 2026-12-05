@@ -69,7 +69,7 @@ from .protocol import (
     alarm_capability,
     alarm_choices,
     alarm_delay,
-    aroma,
+    aroma_settings,
     control,
     desk_button,
     desk_target,
@@ -816,8 +816,7 @@ class RichmatClassicController(BedController):
             if request.minutes is None or not 0 <= request.minutes <= 15:
                 raise ValueError("Choose 0 to 15 minutes")
         elif op == "aroma":
-            if request.aroma_values is None or not all(1 <= v <= limit for v, limit in zip(request.aroma_values, (60, 60, 12), strict=True)):
-                raise ValueError("Aroma times are 1 to 60 minutes, 1 to 60 minutes, and 1 to 12 hours")
+            aroma_settings(request.aroma_values)
         elif op == "massage_popup":
             if request.popup not in ("15", "30", "45", "toggle") or not any(c.tag == "65" for c in self._controls):
                 raise ValueError("Choose a massage timer this bed model offers")
@@ -867,8 +866,7 @@ class RichmatClassicController(BedController):
             assert request.minutes is not None
             frames, delay = [lamp_timer(request.minutes, save=op == "lamp_save")], 0
         elif op == "aroma":
-            assert request.aroma_values is not None
-            frames, delay = [aroma(code, value) for code, value in zip((0x1B, 0x1C, 0x1D), request.aroma_values, strict=True)], SETTINGS_SPACING_MS
+            frames, delay = aroma_settings(request.aroma_values), SETTINGS_SPACING_MS
         elif op == "massage_popup":
             assert request.popup is not None
             frames, delay = [massage_popup(request.popup)], 0
@@ -942,7 +940,12 @@ class RichmatClassicController(BedController):
         if self.app not in RISE_APPS:
             raise ValueError("Choose a Luuna Rise or Power Cool profile")
         op = request.operation
-        feature = "alarm" if op in ("alarm", "cancel_alarm") else "light" if op in ("rgb", "lamp_timer") else None
+        feature = (
+            "alarm" if op in ("alarm", "cancel_alarm")
+            else "light" if op in ("rgb", "lamp_timer")
+            else "aroma" if op == "aroma"
+            else None
+        )
         if live and feature and (self._session is None or feature not in self._receive.menu):
             raise ValueError("The bed has not reported that it offers this. Reconnect it and try again")
         if op == "alarm":
@@ -956,6 +959,8 @@ class RichmatClassicController(BedController):
             if request.seconds is None:
                 raise ValueError("Choose the lamp timer in seconds")
             rise.lamp_timer(request.seconds, save=request.timer_save)
+        elif op == "aroma":
+            aroma_settings(request.aroma_values)
         elif op == "massage_timer":
             if request.progress is None:
                 raise ValueError("Choose a timer value")
@@ -971,8 +976,9 @@ class RichmatClassicController(BedController):
         op = request.operation
         cancel = self._coordinator.cancel_command
         delay = 0
+        session = self._session
         if op == "query":
-            frames = ([ALARM_QUERY] if any(c.alarm_clock is not None for c in self._controls) else []) + [LAMP_QUERY]
+            frames = ([ALARM_QUERY] if any(c.alarm_clock is not None for c in self._controls) else []) + [LAMP_QUERY, AROMA_QUERY]
             delay = QUERY_SPACING_MS
         elif op in ("alarm", "cancel_alarm"):
             now = dt_util.now()
@@ -988,6 +994,8 @@ class RichmatClassicController(BedController):
         elif op == "lamp_timer":
             assert request.seconds is not None
             frames = [rise.lamp_timer(request.seconds, save=request.timer_save)]
+        elif op == "aroma":
+            frames, delay = aroma_settings(request.aroma_values), SETTINGS_SPACING_MS
         elif op == "massage_timer":
             assert request.progress is not None
             frames = [massage_timer(self.layout, request.progress)]
@@ -996,12 +1004,25 @@ class RichmatClassicController(BedController):
             frames = [massage_popup(request.popup)]
         else:
             raise ValueError("Unknown bed utility")
-        for frame in frames:
-            if cancel.is_set():
-                return
-            await self.write_command(frame)
-            if delay and not await self._wait(delay, cancel):
-                return
+        before_write = BEFORE_SETTINGS_WRITE.get()
+
+        def check_aroma_session() -> bool:
+            if self._session is not session:
+                note_frame_skipped()
+                raise ConnectionError("The captured aroma session has ended")
+            return before_write is None or before_write()
+
+        token = BEFORE_SETTINGS_WRITE.set(check_aroma_session) if op == "aroma" else None
+        try:
+            for frame in frames:
+                if cancel.is_set():
+                    return
+                await self.write_command(frame)
+                if delay and not await self._wait(delay, cancel):
+                    return
+        finally:
+            if token is not None:
+                BEFORE_SETTINGS_WRITE.reset(token)
         if op == "lamp_timer":
             self._lamp_seconds = request.seconds
             self._preferences["lamp_seconds"] = request.seconds

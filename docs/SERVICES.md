@@ -100,7 +100,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`linx_snore_intervention`](#linx_snore_intervention) | Linx: snore intervention | Run the bed's anti-snore movement once, then ask the bed for its status. It does not listen for snoring. |
 | [`logicdata_hold_preset`](#logicdata_hold_preset) | LOGICDATA: hold preset | Holds a flat, preset or memory button for a set time, then releases it. |
 | [`luuna`](#luuna) | Luuna: settings | Sets the light of a Luuna bed, or reads the name of its sleep sensor. Set its alarm with Set alarm and its clock with Set bed clock. Only the options your bed reports can run. |
-| [`richmat_rise`](#richmat_rise) | Luuna Rise and Power Cool: settings | Sets the light and massage timer of a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light settings need the bed to report them first. |
+| [`richmat_rise`](#richmat_rise) | Luuna Rise and Power Cool: settings | Sets light, aromatherapy and massage timers for a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light and aromatherapy settings require a capability reply from the bed. |
 | [`sinca_comfort_command`](#sinca_comfort_command) | Sinca Comfort Bed controls | Refresh settings, read or disable the alarm, adjust automatic anti-snore, or consume local history. |
 | [`meise_motion_sleep`](#meise_motion_sleep) | meise.motion sleep settings | Configure automatic anti-snore or read local history on Sleep receivers. |
 | [`mline_command`](#mline_command) | M Line: settings | Sets sleep privacy or anti-snore, reads the current settings or alarm, or downloads sleep history. |
@@ -1811,14 +1811,15 @@ with [`sync_clock`](#sync_clock). Not yet confirmed on a real bed.
 ## Luuna Rise and Power Cool
 
 <a id="richmat_rise"></a>
-**`richmat_rise`**: Sets the light and massage timer of a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light settings need the bed to report them first.
+**`richmat_rise`**: Sets light, aromatherapy and massage timers for a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light and aromatherapy settings require a capability reply from the bed.
 
 | Field | Name | Meaning |
 |-------|------|---------|
-| `operation` | Operation | What to set or read. One of `query` (Read current settings), `rgb` (Light color), `lamp_timer`, `massage_timer` or `massage_popup` (Massage menu). |
+| `operation` | Operation | What to set or read. One of `query` (Read current settings), `rgb` (Light color), `lamp_timer`, `aroma` (Aromatherapy times), `massage_timer` or `massage_popup` (Massage menu). |
 | `rgb_color` | Light color | For Light color: the color. |
 | `seconds` | Lamp timer | For Lamp timer: seconds, 0 to 300. |
 | `timer_save` | Save the lamp timer | For Lamp timer: save the timer as the app's Save button does, instead of as releasing its slider does. |
+| `aroma_times` | Aromatherapy times | For Aromatherapy times: mode 2 and mode 3 run times, each 1 to 60 minutes, and mode 3 pause, 1 to 12 hours. |
 | `progress` | Massage timer index | For Massage timer: slider position, 0 to 5. Only models with the massage timer slider accept it. |
 | `popup` | Timer popup choice | For Massage menu: a 15, 30 or 45 minute timer, or turn massage on or off. One of `15` (15 minutes), `30` (30 minutes), `45` (45 minutes) or `toggle` (Turn on or off). |
 
@@ -1826,8 +1827,9 @@ with [`sync_clock`](#sync_clock). Not yet confirmed on a real bed.
 
 
 `adjustable_bed.richmat_rise` uses the app and layout chosen in setup. Use
-`query` to read the alarm and lamp settings, `rgb` for the light color, and
-`lamp_timer` with `seconds` (0 to 300) and optional `timer_save`. Set the
+`query` to ask which settings the bed supports, `rgb` for light color, and
+`lamp_timer` with `seconds` (0 to 300) and optional `timer_save`. Use `aroma`
+with `aroma_times` such as `[5, 10, 2]` for the run times and pause. Set the
 one-time alarm with [`set_alarm`](#set_alarm): one of the layout's positions,
 optional `massage` with a zone, or `none` with `massage` for massage alone. A
 position and massage combination the layout does not have is refused before
@@ -1835,8 +1837,8 @@ anything is sent. The bed does not report the alarm back.
 
 `massage_timer` takes `progress` 0 to 5 on models with the massage timer slider.
 `massage_popup` takes `popup` (`15`, `30`, `45` or `toggle`) on models with the
-massage timer menu. Alarm and lamp settings need the bed to report them on the
-current connection, also after it reconnects.
+massage timer menu. Alarm, lamp and aroma settings need the bed to report
+support on the current connection, including after reconnecting.
 
 See the [Luuna Rise and Power Cool guide](beds/richmat.md#luuna-rise--power-cool).
 

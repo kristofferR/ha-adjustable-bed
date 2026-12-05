@@ -13,7 +13,7 @@ from typing import Final, Literal
 from ...codec import richmat as codec
 
 Operation = Literal[
-    "query", "alarm", "cancel_alarm", "rgb", "lamp_timer", "massage_timer", "massage_popup",
+    "query", "alarm", "cancel_alarm", "rgb", "lamp_timer", "aroma", "massage_timer", "massage_popup",
 ]
 ALARM_COMBINATIONS: Final = {
     0x58: (0x77, 0x7A, 0x7D), 0x46: (0x78, 0x7B, 0x7E),
@@ -34,6 +34,7 @@ class Request:
     timer_save: bool = False
     progress: int | None = None
     popup: str | None = None
+    aroma_values: tuple[int, int, int] | None = None
 
 
 def alarm_action(available: dict[str, int], choices: tuple[str, ...]) -> int:

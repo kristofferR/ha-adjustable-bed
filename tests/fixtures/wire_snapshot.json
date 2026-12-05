@@ -98556,7 +98556,7 @@
 "richmat_classic_apps:luunarise2:AHRM:nordic": {
 "info": {"bed_type": "richmat_classic_apps", "controller": "RichmatClassicController", "module": "richmat_classic.controller", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"6e08010178",1,0],[507,"6e400002",true,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"6e08010178",1,0],[507,"6e400002",true,"6e0a000179",1,0],[1014,"6e400002",true,"6e1a000088",1,0]]},
 "head_stop": {"status":"ok","writes":[[50,"6e400002",true,"6e",1,0]]},
 "back_stop": {"status":"ok","writes":[[50,"6e400002",true,"6e",1,0]]},
 "legs_stop": {"status":"ok","writes":[[50,"6e400002",true,"6e",1,0]]},
@@ -98595,7 +98595,7 @@
 "richmat_classic_apps:luunarise2:HKRM": {
 "info": {"bed_type": "richmat_classic_apps", "controller": "RichmatClassicController", "module": "richmat_classic.controller", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"0000fff1","notify","",1,0],[300,"0000fff2",true,"6e02010071",1,0],[307,"0000fff2",true,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"0000fff1","notify","",1,0],[300,"0000fff2",true,"6e02010071",1,0],[307,"0000fff2",true,"6e0a000179",1,0],[814,"0000fff2",true,"6e1a000088",1,0]]},
 "head_stop": {"status":"ok","writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
 "back_stop": {"status":"ok","writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
 "legs_stop": {"status":"ok","writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
@@ -98995,7 +98995,7 @@
 "richmat_classic_apps:powercool:AHRM": {
 "info": {"bed_type": "richmat_classic_apps", "controller": "RichmatClassicController", "module": "richmat_classic.controller", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"0000fff1","notify","",1,0],[300,"0000fff2",true,"6e02010071",1,0],[307,"0000fff2",true,"6e08010178",1,0],[814,"0000fff2",true,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"0000fff1","notify","",1,0],[300,"0000fff2",true,"6e02010071",1,0],[307,"0000fff2",true,"6e08010178",1,0],[814,"0000fff2",true,"6e0a000179",1,0],[1321,"0000fff2",true,"6e1a000088",1,0]]},
 "head_stop": {"status":"ok","writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
 "back_stop": {"status":"ok","writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
 "legs_stop": {"status":"ok","writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
@@ -99034,7 +99034,7 @@
 "richmat_classic_apps:powercool:E3RM:nordic": {
 "info": {"bed_type": "richmat_classic_apps", "controller": "RichmatClassicController", "module": "richmat_classic.controller", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"6e0a000179",1,0],[507,"6e400002",true,"6e1a000088",1,0]]},
 "head_stop": {"status":"ok","writes":[[50,"6e400002",true,"6e",1,0]]},
 "back_stop": {"status":"ok","writes":[[50,"6e400002",true,"6e",1,0]]},
 "legs_stop": {"status":"ok","writes":[[50,"6e400002",true,"6e",1,0]]},

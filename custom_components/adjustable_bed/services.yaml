@@ -2884,7 +2884,7 @@ richmat_rise:
       required: true
       selector:
         select:
-          options: [query, rgb, lamp_timer, massage_timer, massage_popup]
+          options: [query, rgb, lamp_timer, aroma, massage_timer, massage_popup]
           translation_key: richmat_rise_operation
     rgb_color:
       selector:
@@ -2898,6 +2898,9 @@ richmat_rise:
     timer_save:
       selector:
         boolean:
+    aroma_times:
+      selector:
+        object:
     progress:
       selector:
         number:
