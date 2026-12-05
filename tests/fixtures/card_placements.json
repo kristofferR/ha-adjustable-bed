@@ -5925,6 +5925,9 @@
   "card_section": "lighting",
   "card_role": "mood"
  },
+ "number:wellness_retreat_light_colour": {
+  "card_section": "lighting"
+ },
  "select:active_sleep_speed": {
   "card_section": "utility"
  },
@@ -6400,6 +6403,9 @@
  "select:vmatbasic_mood_palette": {
   "card_section": "lighting",
   "card_role": "mood"
+ },
+ "select:wellness_retreat_side": {
+  "card_section": "motors"
  },
  "sensor:active_sleep_height": {
   "card_section": "utility"
