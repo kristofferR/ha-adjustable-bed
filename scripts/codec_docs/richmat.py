@@ -626,6 +626,11 @@ def render_thomas_controls() -> str:
             bed_rows.append(row(layout.label, name, mh_frames.control_frame(control.code)))
         if layout.child_lock is not None:
             bed_rows.append(row(layout.label, "Toggle child lock", mh_frames.control_frame(layout.child_lock)))
+        if layout.factory_reset is not None:
+            bed_rows.append(row(layout.label, "Factory reset (confirmed)", mh_frames.control_frame(layout.factory_reset)))
+        if layout.synchronize is not None:
+            bed_rows.append(row(layout.label, "Synchronize (mode 0, 1 or 2)",
+                                *(mh_frames.control_frame(layout.synchronize, mode) for mode in range(3))))
         if layout.combined_up is not None:
             bed_rows.append(row(layout.label, "Raise head and foot", mh_frames.control_frame(layout.combined_up)))
         if layout.color_page:

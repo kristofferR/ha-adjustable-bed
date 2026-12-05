@@ -20,10 +20,12 @@ from custom_components.adjustable_bed.beds.richmat_mh.controller import (
 )
 from custom_components.adjustable_bed.beds.richmat_mh.thomas import ThomasController
 from custom_components.adjustable_bed.beds.richmat_mh.thomas_sleep import ThomasSleepController
-from custom_components.adjustable_bed.const import BED_TYPE_RICHMAT_THOMAS
+from custom_components.adjustable_bed.button import ControllerActionButton
+from custom_components.adjustable_bed.const import BED_TYPE_RICHMAT_THOMAS, DOMAIN
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.light import AdjustableBedLight, _light_entities_for
+from custom_components.adjustable_bed.services import async_register_services
 from tests.hold_lease_wire import _tool, virtual_clock
 from tests.state_helpers import state_writer
 
@@ -436,7 +438,7 @@ async def test_idea_capability_gates_clock_and_countdown(monkeypatch):
     assert frames(client) == ["6e1307159d", "6e141eff9f", "6e055e00d1", "6e06012ea3"]
 
 
-async def test_uzrm_saves_independently_and_keeps_factory_reset_out():
+async def test_uzrm_reset_requires_confirmation_and_releases_on_the_selected_mode(hass):
     client = receiver()
     _, controller = await build(client, model="uzrm")
     await connect(controller)
@@ -448,6 +450,62 @@ async def test_uzrm_saves_independently_and_keeps_factory_reset_out():
         with pytest.raises(ServiceValidationError):
             await controller.tap(0x62)
     assert frames(client) == ["6e010058c7", RELEASE, "6e010059c8", RELEASE, "6e01002d9c", RELEASE]
+    client.write_gatt_char.reset_mock()
+    spec = next(spec for spec in controller.controller_button_specs if spec.key == "richmat_thomas_factory_reset")
+    assert spec.enforce_confirmation and spec.requires_confirmation and spec.hold is None
+
+    async def execute(press, **_kwargs):
+        await press(controller)
+
+    runtime = MagicMock(
+        capability_controller=controller, controller_side=None,
+        async_execute_controller_command=AsyncMock(side_effect=execute),
+    )
+    entity = ControllerActionButton(runtime, spec)
+    entity.hass = hass
+    with pytest.raises(ServiceValidationError):
+        await entity.async_press()
+    with pytest.raises(ServiceValidationError):
+        await entity.async_press_confirmed(False)
+    runtime.async_execute_controller_command.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
+    controller.set_transmit_mode("2")
+    with virtual_clock():
+        await entity.async_press_confirmed(True)
+    assert frames(client) == ["6e010262d3", "6e01026edf"]
+
+
+@pytest.mark.parametrize("model", ["acrn", "l7rm"])
+async def test_synchronize_uses_the_selected_mode_and_the_legacy_release(model):
+    client = receiver()
+    _, controller = await build(client, model=model)
+    await connect(controller)
+    client.write_gatt_char.reset_mock()
+    sync = next(spec for spec in controller.controller_button_specs if spec.key == "richmat_thomas_synchronize")
+    with virtual_clock():
+        for mode in ("0", "1", "2"):
+            controller.set_transmit_mode(mode)
+            await sync.press_fn(controller)
+    assert frames(client) == ["6e0100bc2b", RELEASE, "6e0101bc2c", "6e01016ede", "6e0102bc2d", "6e01026edf"]
+
+
+async def test_thomas_transmit_mode_service_does_not_send_a_write(hass, monkeypatch):
+    client = receiver()
+    coordinator, controller = await build(client, model="uzrm")
+    coordinator.capability_controller = controller
+    coordinator.async_execute_controller_command = AsyncMock()
+    coordinator.stop_epoch = 0
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        lambda *_args: ([(coordinator, "both")], []),
+    )
+    await async_register_services(hass)
+    await hass.services.async_call(DOMAIN, "richmat_mh_control", {
+        "device_id": ["bed"], "action": "app_mode", "transmit_mode": "mode_2",
+    }, blocking=True)
+    assert controller.capability_snapshot()["transmit_mode"] == 2
+    coordinator.async_execute_controller_command.assert_not_awaited()
+    client.write_gatt_char.assert_not_awaited()
 
 
 async def build_sleep():

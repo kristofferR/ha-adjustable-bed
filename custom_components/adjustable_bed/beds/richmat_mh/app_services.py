@@ -87,6 +87,9 @@ async def handle_control(call: ServiceCall) -> None:
     from .app_controller import RichmatMHAppController
 
     if action == "app_mode":
+        await async_import_modules(call.hass, "beds.richmat_mh.thomas")
+        from .thomas import ThomasController
+
         assert selection is not None
         selection.require_unchanged(call)
         if any(
@@ -99,19 +102,23 @@ async def handle_control(call: ServiceCall) -> None:
             return
         # Local pickers: set them on each side's live or offline controller without
         # entering the BLE scheduler, so a write already waiting reads the new mode.
-        controllers: list[RichmatMHAppController] = []
+        controllers: list[RichmatMHAppController | ThomasController] = []
         for parent, side in targets:
             for target in _command_targets(parent, side):
-                controller = controller_as(target.capability_controller, RichmatMHAppController)
-                if controller is None:
-                    raise invalid("action_for_other_beds", beds="Nisco and MLILY Supreme beds")
-                if motor_group is not None and motor_group not in controller.motor_groups:
+                controller = controller_as(target.capability_controller, RichmatMHAppController) or controller_as(
+                    target.capability_controller, ThomasController,
+                )
+                if controller is None or (isinstance(controller, ThomasController) and not controller.supports_motor_control):
+                    raise invalid("action_for_other_beds", beds="supported Richmat app beds")
+                if motor_group is not None and (
+                    not isinstance(controller, RichmatMHAppController) or motor_group not in controller.motor_groups
+                ):
                     raise invalid("feature_not_supported", device_name=target.name, feature=f"the {group} motor group")
                 controllers.append(controller)
         for controller in controllers:
             if transmit_mode is not None:
                 controller.set_transmit_mode(transmit_mode)
-            if motor_group is not None:
+            if motor_group is not None and isinstance(controller, RichmatMHAppController):
                 controller.set_group_type(motor_group)
         return
 
