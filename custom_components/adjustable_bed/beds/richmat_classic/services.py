@@ -19,10 +19,10 @@ from ...const import (
     PAIR_CONNECTION_MODE_SEQUENTIAL,
 )
 from ...errors import invalid
-from ...import_executor import async_import_modules
 from ...paired_coordinator import BedChild, SingleAddressSideCoordinator
 from ...profile_id import ProfileRoute
 from ...profiles.maxprime import APP as MAXPRIME
+from ...profiles.svenson import APP as SVENSON
 from ...profiles.tss_remote import APP as TSS_REMOTE
 from ...services import (
     DEVICE_IDS,
@@ -40,11 +40,11 @@ from ...services import (
     _release_preflighted,
     _Selection,
 )
-from .requests import Operation, Request
-from .transport import Transport
+from .requests import BEFORE_SETTINGS_WRITE, Operation, Request, SettingsController
 
 _MAXPRIME_PROFILE_ID = ProfileRoute(BED_TYPE_RICHMAT_CLASSIC_APPS, MAXPRIME).profile_id
 _TSS_PROFILE_ID = ProfileRoute(BED_TYPE_RICHMAT_CLASSIC_APPS, TSS_REMOTE).profile_id
+_SVENSON_PROFILE_ID = ProfileRoute(BED_TYPE_RICHMAT_CLASSIC_APPS, SVENSON).profile_id
 
 OPERATIONS = (
     "query", "alarm", "cancel_alarm", "rgb", "lamp_slider", "lamp_save", "aroma",
@@ -78,21 +78,19 @@ async def handle_richmat_classic(call: ServiceCall) -> None:
         unit=call.data.get("unit"), slot=call.data.get("slot"), duration_ms=call.data["duration_ms"], popup=call.data.get("popup"),
     )
     targets = _call_targets(call)
-    if request.operation in ("rgb", "aroma"):
+    if request.operation in ("rgb", "aroma", "lamp_timeout"):
         selection = _Selection.capture(targets)
         if sum(map(len, selection.children)) > 1 and any(
-            _requires_live_settings(child) for group in selection.children for child in group
+            _requires_live_settings(child, request.operation)
+            for group in selection.children for child in group
         ):
             await _write_live_settings(call, selection, request)
             return
 
-    await async_import_modules(call.hass, "beds.richmat_classic.controller")
-    from .controller import RichmatClassicController
-
     resource = "movement" if request.operation in ("desk_recall", "desk_target", "desk_reset") else "configuration"
     await _preflight_and_execute(
         targets,
-        RichmatClassicController,
+        SettingsController,
         lambda controller: controller.async_execute_richmat_classic_request(request),
         validate=lambda controller: controller.validate_richmat_classic_request(request),
         cancel_running=resource == "movement",
@@ -101,9 +99,11 @@ async def handle_richmat_classic(call: ServiceCall) -> None:
     )
 
 
-def _requires_live_settings(target: BedChild) -> bool:
+def _requires_live_settings(target: BedChild, operation: Operation) -> bool:
     coordinator = target.inner if isinstance(target, SingleAddressSideCoordinator) else target
-    return coordinator.profile_id in (_MAXPRIME_PROFILE_ID, _TSS_PROFILE_ID)
+    return coordinator.profile_id == _SVENSON_PROFILE_ID or (
+        operation != "lamp_timeout" and coordinator.profile_id in (_MAXPRIME_PROFILE_ID, _TSS_PROFILE_ID)
+    )
 
 
 class _SettingsStopped(Exception):
@@ -130,20 +130,10 @@ async def _write_live_settings(
         _capture_command_admission(parent, side, ("configuration",)) for parent, side, _ in checks
     ]
 
-    await async_import_modules(
-        call.hass, "beds.richmat_classic.maxprime", "beds.richmat_classic.tss_remote"
-    )
-    from .controller import BEFORE_SETTINGS_WRITE, RichmatClassicController
-    from .tss_remote import TssRemoteController
+    sessions: dict[int, tuple[SettingsController, object]] = {}
 
-    sessions: dict[int, tuple[RichmatClassicController, Transport]] = {}
-
-    async def check(controller: RichmatClassicController, *, target: BedChild) -> None:
-        if isinstance(controller, TssRemoteController):
-            link = await controller.async_prepare_settings(request)
-        else:
-            link = controller.settings_session(request)
-        sessions[id(target)] = (controller, link)
+    async def check(controller: SettingsController, *, target: BedChild) -> None:
+        sessions[id(target)] = (controller, await controller.async_prepare_settings(request))
 
     def verify() -> bool:
         selection.require_unchanged(call)
@@ -167,7 +157,7 @@ async def _write_live_settings(
         note_frame_skipped()
         raise _SettingsStopped
 
-    async def write(controller: RichmatClassicController) -> None:
+    async def write(controller: SettingsController) -> None:
         if not verify():
             return
         if all(checked is not controller for checked, _ in sessions.values()):
@@ -185,7 +175,7 @@ async def _write_live_settings(
             held.enter_context(child.hold_command_connection())
         preflighted = await _preflight_capability(
             targets,
-            RichmatClassicController,
+            SettingsController,
             validate=lambda ctrl: ctrl.validate_richmat_classic_request(request),
         )
         try:
@@ -193,7 +183,7 @@ async def _write_live_settings(
                 if selection.stopped():
                     break
                 await _execute_sided_translated(
-                    parent, side, _family_command(RichmatClassicController, partial(check, target=child)),
+                    parent, side, _family_command(SettingsController, partial(check, target=child)),
                     cancel_running=False, resource="configuration", admission=admission,
                 )
                 if id(child) not in sessions:
@@ -207,7 +197,7 @@ async def _write_live_settings(
         await _execute_preflighted(
             targets,
             preflighted,
-            _family_command(RichmatClassicController, write),
+            _family_command(SettingsController, write),
             resource="configuration",
             admissions=admissions,
         )

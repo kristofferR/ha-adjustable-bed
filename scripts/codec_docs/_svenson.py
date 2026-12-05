@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+from custom_components.adjustable_bed.beds.richmat_classic import protocol as settings
 from custom_components.adjustable_bed.beds.richmat_classic.transport import ROUTES
 from custom_components.adjustable_bed.codec.richmat import command, encode
 from custom_components.adjustable_bed.profiles import svenson as p
@@ -24,7 +25,7 @@ def _controls(layout: p.Layout) -> Iterator[tuple[str, tuple[int, ...]]]:
         *((f"Memory {i}", preset) for i, preset in enumerate(layout.memory, 1)),
     ):
         if preset is not None:
-            yield label, preset
+            yield label, tuple(code for code in preset if code is not None)
     if layout.light:
         yield "Toggle bed light", (p.LIGHT_TOGGLE,)
     for _, label, code in layout.massage:
@@ -72,7 +73,7 @@ def render() -> str:
         ),
     )
     grouped: dict[tuple[str, str, str], list[str]] = {}
-    for name, layout in p.LAYOUTS.items():
+    for name, layout in p.HAND_TUNED_LAYOUTS.items():
         legacy = dict(layout.raw_overrides)
         for label, codes in _controls(layout):
             if codes[0] in layout.held_recall:
@@ -87,7 +88,15 @@ def render() -> str:
         ("Control", "Raw", "Framed", "Layouts"),
         ((*key, ", ".join(layouts)) for key, layouts in grouped.items()),
     )
-    return _block(selectors, transports, timing, commands)
+    queries = _table(
+        ("Setting", "Query", "Accepted capability reply"),
+        (
+            ("Alarm", f"`{_hex(settings.ALARM_QUERY)}`", "`6E 09 01 00 78`"),
+            ("LED lamp", f"`{_hex(settings.LAMP_QUERY)}`", "`6E 0E 00 01 7D` or `6E 0E 00 03 7F`"),
+            ("Aroma", f"`{_hex(settings.AROMA_QUERY)}`", "`6E 1A 00 01 89`"),
+        ),
+    )
+    return _block(selectors, transports, timing, commands, queries)
 
 
 BLOCKS = [("docs/beds/richmat.md", "svenson-controls", render)]

@@ -2885,7 +2885,7 @@ def _detect_bed_type_with_app_candidates(
             result.bed_type is None
             and not any(signal.startswith("excluded:") for signal in result.signals)
             and (
-                (first.name(BED_TYPE_RICHMAT_CLASSIC_APPS) and svenson.APP in classic_apps)
+                svenson.APP in classic_apps
                 or (
                     maxprime.scan_matches(name)
                     and any(uuid.lower() in maxprime.RECEIVER_SERVICES for uuid in service_info.service_uuids)

@@ -23398,7 +23398,10 @@ Choose **SVEN & SON 2.0.1 app**, then select the handset layout used by the
 phone app. The Bluetooth name can match the layout directly or use one of the
 aliases below. For a bed that opens a layout picker, choose the final handset
 layout. For `209A05`, `Cool Touch` and `QRRM`, use the layout code entered or
-restored in the phone app.
+restored in the phone app. Enter `B6RM` for the phone app's local alias `B6RU`
+and `S9RM` for `ZR90`. If the name starts with `OTRM`, choose `O0RM` when the
+phone app uses the Russian layout. The selected handset is saved with the bed
+and remains selected across reconnects.
 
 The selected bed must expose the command and notification characteristics of
 one of the fixed Richmat services below. Setup checks a fresh GATT table
@@ -23408,7 +23411,8 @@ checks the roles again.
 #### Controls
 
 The handset determines which movement, preset, memory, light and massage
-controls appear. A8RM has back and leg movement, Flat, Zero gravity with a
+controls appear. The searchable picker contains 563 final handset codes and
+resolves the four picker codes to their child handsets. A8RM has back and leg movement, Flat, Zero gravity with a
 separate Save action, and a bed-light toggle. The toggle is a button because
 the handset does not report the light's state. Saving a memory or named preset
 requires confirmation. BNRM exposes its handset's Flat action and memory
@@ -23422,6 +23426,17 @@ AQRM include the app's three separate movement mode buttons. Layouts with
 numbered mode tabs send the selected mode with each command on framed
 connections. Home Assistant remembers the selection across reconnects.
 
+Use [Set alarm](../SERVICES.md#set_alarm) for the layout's one-time alarm.
+`BCRM`, `O0RM`, `OTRM` and `P1RM` offer direct alarm access. Other layouts
+with alarm choices require an alarm capability reply from the connected bed.
+Available wake actions and massage zones follow the selected handset. The
+chosen minute is interpreted as the next occurrence, including tomorrow when
+it matches the current minute.
+
+Use [Classic Richmat settings](../SERVICES.md#richmat_classic) for LED lamp
+color and timeout or aroma timers. The lamp and aroma each require their own
+capability reply. The handset's bed-light toggle operates independently.
+
 #### Timing
 
 Home Assistant bounds taps and timed movement. Held controls use the same END
@@ -23433,6 +23448,8 @@ burst for a Home Assistant preset press.
 
 The selected observation characteristic is subscribed before framed startup.
 The motion, presets and bed-light toggle have no position or state feedback.
+The bed can report LED lamp state and acknowledgement of setting or cancelling
+its alarm.
 
 #### Evidence
 
@@ -23525,6 +23542,12 @@ mode used by Home Assistant.
 | Toggle massage | ``5D`` | ``6E 01 00 5D CC`` | BVRM |
 | Massage vibration | ``D6`` | ``6E 01 00 D6 45`` | FNRM |
 | END | ``6E`` | ``6E 01 00 6E DD`` | All |
+
+| Setting | Query | Accepted capability reply |
+|---|---|---|
+| Alarm | ``6E 08 01 01 78`` | `6E 09 01 00 78` |
+| LED lamp | ``6E 0A 00 01 79`` | `6E 0E 00 01 7D` or `6E 0E 00 03 7F` |
+| Aroma | ``6E 1A 00 00 88`` | `6E 1A 00 01 89` |
 <!-- /generated -->
 
 ### Sven & Son

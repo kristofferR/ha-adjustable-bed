@@ -8,7 +8,6 @@ from __future__ import annotations
 import asyncio
 import math
 from collections.abc import Callable, Mapping
-from contextvars import ContextVar
 from dataclasses import asdict, replace
 from datetime import time
 from functools import partial
@@ -83,7 +82,7 @@ from .protocol import (
 )
 from .receive import MalformedFrame, ReceiveState
 from .removed_layouts import REMOVED_LAYOUTS
-from .requests import Request
+from .requests import BEFORE_SETTINGS_WRITE, Request
 from .transport import Transport, select
 
 if TYPE_CHECKING:
@@ -96,12 +95,6 @@ def control_node(key: str) -> int:
     for suffix in ("_hold", "_long", "_raw"):
         node = node.removesuffix(suffix)
     return int(node)
-
-
-# Set only by an admitted multi-receiver settings write, including mixed classic apps.
-BEFORE_SETTINGS_WRITE: Final[ContextVar[Callable[[], bool] | None]] = ContextVar(
-    "richmat_before_settings_write", default=None
-)
 
 
 # Settings rows a capability reply reveals (``ReceiveState.menu``).
@@ -797,6 +790,10 @@ class RichmatClassicController(BedController):
         if link is None:
             raise invalid("bed_changed")
         return link
+
+    async def async_prepare_settings(self, request: Request) -> Transport:
+        """Admit settings on the current transport."""
+        return self.settings_session(request)
 
     def validate_richmat_classic_request(self, request: Request) -> None:
         if self.app in RISE_APPS:

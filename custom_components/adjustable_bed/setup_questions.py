@@ -1695,6 +1695,20 @@ def _classic_title(data: Mapping[str, Any]) -> str:
     return APP_NAMES.get(str(data.get(CONF_PROTOCOL_VARIANT, "")), "Classic Richmat app")
 
 
+def _svenson_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+
+    name = advertised_local_name(discovered)
+    return {**data, CONF_BLE_DEVICE_NAME: name} if name else dict(data)
+
+
+def _svenson_layout_choices(data: Mapping[str, Any]) -> Mapping[str, str]:
+    choices = svenson.layouts_for_name(data.get(CONF_BLE_DEVICE_NAME)) or tuple(svenson.LAYOUTS)
+    return {code: code for code in choices}
+
+
 # The app's control box selectors, named as the app names them.
 _SLEEPYS_SELECTORS: Final[Mapping[Any, str]] = {
     selector: selector for selector in SLEEPYS_ELITE_SELECTORS
@@ -4626,12 +4640,13 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_DELAY_MS: svenson.DEFAULT_TICK_MS,
         },
-        questions=(Question(CONF_PRODUCT_TYPE, {key: key for key in svenson.LAYOUTS}, searchable=True),),
+        questions=(Question(CONF_PRODUCT_TYPE, _svenson_layout_choices, searchable=True),),
         validate=lambda data: (
             {} if data.get(CONF_PRODUCT_TYPE) in svenson.LAYOUTS
             else {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
         ),
         title=_classic_title,
+        seed=_svenson_seed,
     ),
     # The Jensen / Svane family step picks the app and bed, and the form before
     # it was drawn for Svane, which sets these itself. The JMC400 box asks for
