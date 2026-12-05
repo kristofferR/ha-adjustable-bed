@@ -37,8 +37,12 @@ def _weekday_monday_zero(value: object) -> int:
 
 
 async def handle_request(call: ServiceCall) -> None:
-    if call.data["action"] == "privacy_pin" and call.data.get("confirmed") is not True:
-        raise invalid("confirmation_required", action="change the AI Bed privacy PIN")
+    action = call.data["action"]
+    if call.data.get("confirmed") is not True:
+        if action == "privacy_pin":
+            raise invalid("confirmation_required", action="change the AI Bed privacy PIN")
+        if action == "sleep_aid" and all(call.data[key] == 0 for key in ("head", "foot", "duration")):
+            raise invalid("confirmation_required", action="reset AI Bed Sleep Aid settings")
     targets = _call_targets(call)
     admissions = [_capture_command_admission(parent, side) for parent, side in targets]
     await async_import_modules(call.hass, "beds.ai_bed.controller")
@@ -90,6 +94,7 @@ def register_services(hass: HomeAssistant) -> None:
                         "vibration_preview",
                         "privacy_pin",
                         "settings_query",
+                        "sleep_aid",
                     )
                 ),
                 vol.Optional("enabled", default=True): cv.boolean,
@@ -99,8 +104,9 @@ def register_services(hass: HomeAssistant) -> None:
                 ),
                 vol.Optional("weekdays", default=[]): [_weekday_monday_zero],
                 vol.Optional("mode", default=0): vol.All(_whole_number, vol.Range(min=0, max=2)),
-                vol.Optional("head", default=1): vol.All(_whole_number, vol.Range(min=1, max=15)),
-                vol.Optional("foot", default=1): vol.All(_whole_number, vol.Range(min=1, max=15)),
+                vol.Optional("head", default=1): vol.All(_whole_number, vol.Range(min=0, max=15)),
+                vol.Optional("foot", default=1): vol.All(_whole_number, vol.Range(min=0, max=15)),
+                vol.Optional("duration", default=0): vol.All(_whole_number, vol.Range(min=0, max=60)),
                 vol.Optional("seconds", default=5): vol.All(
                     _whole_number, vol.In((3, 5, 10, 15, 30))
                 ),

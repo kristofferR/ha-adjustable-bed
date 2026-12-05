@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import replace
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock, call
 
@@ -14,7 +15,9 @@ from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.ai_bed import controller as bed
+from custom_components.adjustable_bed.beds.ai_bed.requests import Request
 from custom_components.adjustable_bed.bluetooth_freshness import FreshnessStatus
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -23,6 +26,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles.ai_bed import FFE0, PROFILES
 from custom_components.adjustable_bed.profiles.mpe_v2 import MODEL_PROFILES, receiver_model
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.form_helpers import suggested
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, _settings
@@ -76,6 +80,11 @@ def test_stock_models_and_vectors(model, selectors, interval):
     expected = MOTION | RECALLS | SAVES if interval == 500 else MOTION
     assert {k: profile.encode(a).hex() for k, a in profile.actions.items()} == expected
     assert profile.execution.hold_controls == MOTION.keys()
+
+    ai_bed = PROFILES[model]
+    assert ai_bed.refresh_ms == interval
+    assert {k: ai_bed.encode(a).hex() for k, a in ai_bed.actions.items()} == MOTION | RECALLS | SAVES
+    assert ai_bed.execution.hold_controls == MOTION.keys()
 
 
 def test_factory_priority_and_other_routes():
@@ -274,7 +283,9 @@ async def test_limos_stock_app_has_its_own_trailer_and_save_gesture(monkeypatch)
         await controller.stop_keepalive()
 
 
-async def live_controller(client, model, name, *, massage=False, light=False):
+async def live_controller(
+    client, model, name, *, massage=False, light=False, bed_type=const.BED_TYPE_MPE_V2,
+):
     coordinator = _FactoryCoordinator()
     coordinator.client = client
     coordinator.address = ADDRESS
@@ -284,10 +295,79 @@ async def live_controller(client, model, name, *, massage=False, light=False):
     coordinator.record_command_trace = MagicMock()
     coordinator.hass.async_create_background_task = lambda coro, name: asyncio.create_task(coro)
     controller = await create_controller(
-        coordinator, const.BED_TYPE_MPE_V2, model, client, device_name=name,
+        coordinator, bed_type, model, client, device_name=name,
     )
     assert isinstance(controller, bed.MpeV2Controller)
     return coordinator, controller
+
+
+@pytest.mark.parametrize(("model", "name"), [("201", "MpeV2B-3"), ("209", "MpeV2B-9-M1")])
+async def test_ai_bed_v2_uses_live_app_route_and_wake_schedule(model, name):
+    client, control = receiver(name=name, model=model)
+    _, controller = await live_controller(
+        client, model, name, massage=True, light=True, bed_type=const.BED_TYPE_AI_BED,
+    )
+    try:
+        await controller.start_notify()
+        assert controller.supports_massage is (model == "209")
+        assert controller.supports_lights is (model == "209")
+        assert controller.supports_clock_sync is (model == "201")
+        assert controller.alarm_capability is not None
+        await controller.action("decomp_program")
+        now = datetime(2026, 11, 27, 11, 22, 33, tzinfo=UTC)
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, hour=7, minute=30, weekdays=(0, 6), reference_time=now,
+            )
+            await controller.check_alarm(alarm)
+            await controller.configure_alarm(alarm)
+        assert client.write_gatt_char.await_args_list == [
+            call(control, bytes.fromhex(frame), response=False)
+            for frame in ("aa06141000a8", "aa0820071e4114ce", "aa08200000001496")
+        ]
+    finally:
+        await controller.stop_keepalive()
+
+
+async def test_ai_bed_v2_rejects_a_different_live_model():
+    client, _ = receiver(name="MpeV2B-3")
+    _, controller = await live_controller(client, "203", "MpeV2L-3", bed_type=const.BED_TYPE_AI_BED)
+    with pytest.raises(BedNotConnectedError, match="selected"):
+        await controller.start_notify()
+    client.write_gatt_char.assert_not_called()
+
+
+async def test_ai_bed_shared_v2_reads_comfort_feedback_and_saves_settings():
+    name = "MpeV2B-9-M1"
+    client, control = receiver(name=name, model="209")
+    coordinator, controller = await live_controller(
+        client, "209", name, massage=True, light=True, bed_type=const.BED_TYPE_AI_BED,
+    )
+    coordinator.handle_controller_state_updates.side_effect = (
+        lambda *updates: coordinator.controller_state.update((u.key, u.value) for u in updates)
+    )
+    try:
+        await controller.start_notify()
+        notify = client.start_notify.await_args.args[1]
+        # On: head massage and lamp. Mode 3, timer 20 minutes. Positions stay raw.
+        notify(control, bytearray.fromhex("bb122301000000000000010302000001008a"))
+        assert coordinator.controller_state[bed.MASSAGE_HEAD] is True
+        assert coordinator.controller_state[bed.MASSAGE_FOOT] is False
+        assert coordinator.controller_state[bed.MASSAGE_MODE] == "3"
+        assert coordinator.controller_state[bed.MASSAGE_TIMER_MINUTES] == 20
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        before = coordinator.controller_state.copy()
+        notify(control, bytearray.fromhex("bb122301000000000000020302000000008a"))
+        assert coordinator.controller_state == before
+
+        with virtual_clock():
+            for request in (Request("settings_query"), Request("sleep_aid", head=2, foot=3, duration=15)):
+                await controller.execute_request(request, await controller.prepare_request(request))
+        assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+            "aa0741020407ed", "aa04228c", "aa0a390f010102030f98",
+        ]
+    finally:
+        await controller.stop_keepalive()
 
 
 @pytest.mark.parametrize(

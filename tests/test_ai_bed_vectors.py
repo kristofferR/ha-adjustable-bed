@@ -96,6 +96,13 @@ def test_adaptive_crypto_and_all_crc_entries():
         adaptive.crc_bytes(255)
 
 
+def test_sleep_aid_save_keeps_only_ble_vibration_fields():
+    assert aa.sleep_aid(2, 3, 15).hex() == "aa0a390f010102030f98"
+    assert aa.sleep_aid(2, 3, 0).hex() == "aa0a390f010102030097"
+    with pytest.raises(ValueError, match="Sleep Aid gears"):
+        aa.sleep_aid(11, 3, 15)
+
+
 def test_malformed_state_is_safe_and_2305_quirk_preserved():
     assert aa.parse_state(bytes.fromhex("bb002305")) is None
     data = bytes([0xBB, 20, 0x23, 5, *range(15), 255])

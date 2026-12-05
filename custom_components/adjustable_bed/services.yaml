@@ -5385,6 +5385,7 @@ ai_bed:
             - vibration_preview
             - privacy_pin
             - settings_query
+            - sleep_aid
     side:
       name: Side
       selector:
@@ -5426,16 +5427,28 @@ ai_bed:
           mode: box
     head:
       name: Head strength
+      description: Vibration strength 1 to 15, or Sleep Aid gear 0 to 10.
       selector:
         number:
-          min: 1
+          min: 0
           max: 15
     foot:
       name: Foot strength
+      description: Vibration strength 1 to 15, or Sleep Aid gear 0 to 10.
       selector:
         number:
-          min: 1
+          min: 0
           max: 15
+    duration:
+      name: Sleep Aid duration
+      description: Use 0 to leave timed ending off.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 60
+          unit_of_measurement: min
+          mode: box
     seconds:
       name: Preview seconds
       selector:

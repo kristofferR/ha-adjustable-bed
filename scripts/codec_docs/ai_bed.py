@@ -86,6 +86,7 @@ def mpe_comfort() -> str:
 BLOCKS: list[Block] = [
     ("docs/beds/ai_bed.md", "ai-bed-routes", routes),
     ("docs/beds/ai_bed.md", "ai-bed-primary", primary),
+    ("docs/beds/ai_bed.md", "ai-bed-v2-controls", lambda: _block(route_commands(PROFILES["201"]))),
     ("docs/beds/ai_bed.md", "mpe-models", mpe_models),
     ("docs/beds/ai_bed.md", "mpe-v2-controls", lambda: _block(route_commands(MODEL_PROFILES["202"]))),
     ("docs/beds/ai_bed.md", "mpe-comfort", mpe_comfort),

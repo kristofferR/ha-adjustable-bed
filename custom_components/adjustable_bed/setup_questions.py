@@ -460,6 +460,8 @@ from .profiles import softide as softide_app
 from .profiles import stareep as stareep_app
 from .profiles import taly as taly_app
 from .profiles import tsi_rfp as tsi_rfp_app
+from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
+from .profiles.ai_bed import V2_SHARED_MODELS
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.awmotion import CHOICES as AWMOTION_CHOICES
 from .profiles.baseremote import SIDE_LAYOUTS as BASEREMOTE_SIDE_LAYOUTS
@@ -3959,6 +3961,11 @@ def _jd_jingzao_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
+_AI_BED_V2_COMFORT: Final[FieldCondition] = {
+    "field": CONF_PROTOCOL_VARIANT,
+    "operator": ConditionOperator.IN,
+    "value": list(V2_SHARED_MODELS),
+}
 _MPE_COMFORT: Final[FieldCondition] = {
     "field": CONF_PROTOCOL_VARIANT,
     "operator": ConditionOperator.IN,
@@ -4344,10 +4351,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         imports=("profiles.truemotion",),
     ),
     "ai_bed": SetupProfile(
-        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+        owns={CONF_MOTOR_COUNT: 2, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_COUNT: 1, CONF_MOTOR_PULSE_DELAY_MS: 500},
-        questions=(Question(CONF_PROTOCOL_VARIANT, {"limos": "Limos", "qrrm": "QRRM (Sleep only)", "hj001": "HJ001/HJ010/HJ011", "305": "305, 307 and 309 (shared controls)"}, "305"),
-                   Question(CONF_BLE_DEVICE_NAME, default=lambda data: data.get(CONF_NAME, ""), text=True)),
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, AI_BED_ROUTES, "305"),
+            Question(CONF_BLE_DEVICE_NAME, default=lambda data: data.get(CONF_NAME, ""), text=True),
+            Question(CONF_HAS_MASSAGE, default=False, when=_AI_BED_V2_COMFORT),
+            Question(CONF_HAS_LIGHT, default=False, when=_AI_BED_V2_COMFORT),
+        ),
+        derive=lambda data: (
+            {} if data.get(CONF_PROTOCOL_VARIANT) in V2_SHARED_MODELS
+            else {CONF_HAS_MASSAGE: False, CONF_HAS_LIGHT: False}
+        ),
     ),
     BED_TYPE_JD_JINGZAO: SetupProfile(
         owns={

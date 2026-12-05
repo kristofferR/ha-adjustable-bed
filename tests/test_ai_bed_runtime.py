@@ -478,7 +478,7 @@ async def test_cancel_before_preview_write_does_not_emit_cleanup():
 @pytest.mark.parametrize(("route", "action"), [("limos", "deep_program"), ("305", "qc_stm32")])
 async def test_multistep_action_keeps_original_session(route, action):
     c, ctrl, _ = make(route)
-    ctrl.name = "MpeV3B-5E"
+    ctrl.name = "MpeV3B-5E-M3"
     await ctrl.start_notify()
     first_link = ctrl._live()
     replacement = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
@@ -493,6 +493,24 @@ async def test_multistep_action_keeps_original_session(route, action):
     assert first_link.client.write_gatt_char.await_count == 1
     assert not replacement.write_gatt_char.called
     await ctrl.stop_keepalive()
+
+
+@pytest.mark.parametrize(
+    ("name", "available"),
+    [("MpeV3B-5E-M3", True), ("MpeV3B-5e-M3", False), ("MpeV3B-5E-M2", False)],
+)
+async def test_manual_qc_readings_follow_esp_m3_settings_gate(name, available):
+    c, ctrl, _ = make()
+    ctrl.name = name
+    assert any(spec.key == "ai_bed_qc_sample" for spec in ctrl.controller_button_specs) is available
+    await ctrl.start_notify()
+    if available:
+        await ctrl.action("qc_sample")
+        assert written(c) == ["aa0446e8"]
+    else:
+        with pytest.raises(ValueError, match="ESP M3"):
+            await ctrl.action("qc_sample")
+        assert not written(c)
 
 
 async def test_periodic_hold_absorbs_gatt_write_latency(clock):
@@ -639,6 +657,7 @@ async def test_held_back_command_frames_have_honest_delivery(case):
         "vibration_preview",
         "settings_query",
         "privacy_pin",
+        "sleep_aid",
     ),
 )
 async def test_registered_service_keeps_prepare_and_write_in_each_sequential_session(
@@ -647,6 +666,7 @@ async def test_registered_service_keeps_prepare_and_write_in_each_sequential_ses
     from functools import reduce
     from operator import xor
 
+    from homeassistant.exceptions import ServiceValidationError
     from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.adjustable_bed import const, services
@@ -724,6 +744,15 @@ async def test_registered_service_keeps_prepare_and_write_in_each_sequential_ses
         **({"confirmed": True} if action == "privacy_pin" else {}),
     }
     try:
+        if action == "sleep_aid":
+            request.update(head=0, foot=0)
+            with pytest.raises(ServiceValidationError) as error:
+                await hass.services.async_call(const.DOMAIN, "ai_bed", request, blocking=True)
+            assert error.value.translation_key == "confirmation_required"
+            assert packets == {"left": [], "right": []}
+            assert all(ctrl._link is None for ctrl in controllers)
+            request["confirmed"] = True
+
         await hass.services.async_call(const.DOMAIN, "ai_bed", request, blocking=True)
         expected = {
             "inflation": 0x1E,
@@ -732,8 +761,12 @@ async def test_registered_service_keeps_prepare_and_write_in_each_sequential_ses
             "vibration_preview": 0xA1,
             "settings_query": 0x41,
             "privacy_pin": 0x9D,
+            "sleep_aid": 0x39,
         }[action]
         assert all(any(frame[2] == expected for frame in frames) for frames in packets.values())
+        if action == "sleep_aid":
+            reset = bytes.fromhex("aa0a390f010100000096")
+            assert all(frames == [reset] for frames in packets.values())
         assert all(ctrl._link is None for ctrl in controllers)
     finally:
         for child in children.values():
