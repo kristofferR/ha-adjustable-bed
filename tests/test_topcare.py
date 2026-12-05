@@ -328,6 +328,25 @@ async def test_motor_travel_reassembles_and_keeps_latest_reading_per_reported_ty
     client.write_gatt_char.assert_not_awaited()
 
 
+async def test_complete_notification_can_replace_a_truncated_travel_report():
+    gatt = service()
+    client = client_on(gatt)
+    ctrl = TopcareController(MagicMock(client=client))
+    await ctrl.async_on_connect(session_for(ctrl, client))
+    notify = client.start_notify.await_args.args[1]
+    rx = gatt.characteristics[1]
+
+    notify(rx, bytearray(TRAVEL_30_1[:7]))
+    notify(rx, bytearray(TRAVEL_51_3))
+    assert ctrl.protocol_diagnostics == {"motor_travel_inches": {"3": 51.3}}
+
+    # The second callback begins with a checksum-valid header inside the payload.
+    travel = bytes.fromhex("6e 20 0b 01 02 03 6e 20 04 92 c3")
+    notify(rx, bytearray(travel[:6]))
+    notify(rx, bytearray(travel[6:]))
+    assert ctrl.protocol_diagnostics == {"motor_travel_inches": {"3": 51.3, "146": 819.6}}
+
+
 async def test_motor_travel_is_scoped_to_the_active_subscription():
     gatt = service()
     client = client_on(gatt)

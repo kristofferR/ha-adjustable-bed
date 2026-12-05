@@ -52,6 +52,7 @@ class TopcareController(FixedRichmatAppController):
             length_prefixed_non_bed=False,
             resync_short_bed_records=True,
             split_common_at_header=False,
+            recover_at_notification_boundary=True,
         )
         self._motor_travel_inches: dict[str, float] = {}
 

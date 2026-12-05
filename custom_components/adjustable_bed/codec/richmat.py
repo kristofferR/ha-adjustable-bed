@@ -81,6 +81,15 @@ def is_valid_crc(data: bytes) -> bool:
     return len(data) > 2 and binascii.crc_hqx(data[:-2], 0) == int.from_bytes(data[-2:], "big")
 
 
+def _starts_with_valid_bed_record(data: bytes) -> bool:
+    return (
+        len(data) >= 4
+        and data[:2] == b"\x6e\x20"
+        and 4 <= (size := data[2]) <= len(data)
+        and is_valid(data[:size])
+    )
+
+
 class NextHeaderBuffer:
     """Passive receive envelope used by Flexx Motion's ordinary dispatcher.
 
@@ -93,6 +102,7 @@ class NextHeaderBuffer:
 
     Impossible lengths discard pending input by default. Thrive Sleep and
     TOP CARE scan for the next header after a short positive ``20`` length.
+    TOP CARE also checks a new notification boundary when a fragment fails.
     A truncated ``40`` header waits safely for byte 3. The caller owns the
     profile's residual-data expiry timer and calls expire.
     """
@@ -103,14 +113,24 @@ class NextHeaderBuffer:
         length_prefixed_non_bed: bool = True,
         resync_short_bed_records: bool = False,
         split_common_at_header: bool = True,
+        recover_at_notification_boundary: bool = False,
     ) -> None:
         self.pending = bytearray()
         self._length_prefixed_non_bed = length_prefixed_non_bed
         self._resync_short_bed_records = resync_short_bed_records
         self._split_common_at_header = split_common_at_header
+        self._recover_at_notification_boundary = recover_at_notification_boundary
 
     def feed(self, data: bytes) -> list[bytes]:
         """Return only common and checksum-valid bed records, without state decoding."""
+        if (
+            self._recover_at_notification_boundary
+            and self.pending
+            and _starts_with_valid_bed_record(data)
+            and not _starts_with_valid_bed_record(bytes(self.pending) + data)
+        ):
+            # A complete frame at a callback boundary can replace a damaged fragment.
+            self.pending.clear()
         self.pending.extend(data)
         records: list[bytes] = []
         while len(self.pending) >= 3:

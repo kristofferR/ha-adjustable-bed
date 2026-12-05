@@ -22764,10 +22764,12 @@ claimed.
 
 Diagnostics show the latest reported linear travel in inches by receiver motor
 type. Travel reports use the checksum-validated `6E 20` format and may span
-several notifications. The app's parser gives the travel unit and leaves the
-motor type as a numeric code. Home Assistant keeps these readings in
-diagnostics because the mapping to physical axes is unresolved. Raw
-notifications remain available in a BLE capture.
+several notifications. If a retained fragment cannot form a valid frame with
+the next notification and that notification starts with a valid frame,
+Home Assistant resumes at the new frame. The app's parser gives the travel
+unit and leaves the motor type as a numeric code. Home Assistant keeps these
+readings in diagnostics because the mapping to physical axes is unresolved.
+Raw notifications remain available in a BLE capture.
 
 #### Services
 
