@@ -1349,7 +1349,11 @@ def render_dewert_smart_remote() -> str:
         for motor, label in labels.items()
         for direction in ("up", "down")
     ]
-    frames.append(("Release / STOP", 0))
+    frames.extend((
+        ("Toggle lamp", app.LIGHT_KEYS["lamp"]),
+        ("Toggle under-bed light", app.LIGHT_KEYS["under_bed_light"]),
+        ("Release / STOP", 0),
+    ))
     return _block(
         _table(
             ("App layout", "Directional controls"),
