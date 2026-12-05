@@ -30,9 +30,16 @@ ALIASES: Final = (
 )
 LIGHT_TIMER_OPTIONS: Final = ("Always on", *(f"{v} min" for v in range(1, 61)))
 TOGGLES: Final = {"light": 0x000102, "synchro": 0x000101, "remote_lock": 0x000011}
-# Every app movement case, retained for vectors/docs. Unknown 4M physical labels
-# do not become entities or public held controls.
 MOTOR_MASKS: Final = {"M1": 2, "M2": 4, "M3": 8, "M4": 16, "M12": 6, "M34": 24}
+# The highlighted sections in the app's four-motor pictogram, steps 0–5.
+QUAD_MOTOR_MASKS: Final = {
+    "head": MOTOR_MASKS["M1"],
+    "back": MOTOR_MASKS["M2"],
+    "thighs": MOTOR_MASKS["M3"],
+    "lower_legs": MOTOR_MASKS["M4"],
+    "head_back": MOTOR_MASKS["M12"],
+    "legs": MOTOR_MASKS["M34"],
+}
 
 
 @dataclass(frozen=True, slots=True)

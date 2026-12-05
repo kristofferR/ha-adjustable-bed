@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from typing import cast
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -24,7 +25,7 @@ from ...state_keys import (
     UNDER_BED_LIGHTS_ON,
 )
 from ..builder import BuildContext
-from ..entity_specs import ControllerButtonSpec, MotorControlSpec
+from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
 from .controller import (
     OCTO_FEATURE_END,
     OCTO_FEATURE_LIGHT,
@@ -512,7 +513,31 @@ class CosyworldController(OctoController):
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        # Four-motor pictograms do not establish individual physical axis labels.
+        if self.effective_motor_count == 4:
+            if not self._motor_control_surface_ready:
+                return ()
+            return tuple(
+                MotorControlSpec(
+                    key=axis,
+                    translation_key=axis,
+                    open_fn=lambda ctrl, mask=mask: cast(CosyworldController, ctrl)._octo_move_with_stop(
+                        mask, "up"
+                    ),
+                    close_fn=lambda ctrl, mask=mask: cast(CosyworldController, ctrl)._octo_move_with_stop(
+                        mask, "down"
+                    ),
+                    stop_fn=lambda ctrl: ctrl.stop_all(),
+                    hold=ControllerMotorHoldSpec(
+                        up_control=f"{axis}_up",
+                        down_control=f"{axis}_down",
+                        start_delay_ms=self.profile.start_delay_ms,
+                        release_delay_ms=self.profile.motor_release_ms,
+                        stop_scope="side",
+                        press_hold_ms=None,
+                    ),
+                )
+                for axis, mask in app.QUAD_MOTOR_MASKS.items()
+            )
         if self.effective_motor_count not in (1, 2):
             return ()
         return tuple(
@@ -530,11 +555,27 @@ class CosyworldController(OctoController):
         )
 
     @property
+    def estimated_position_motor_groups(self) -> Mapping[str, tuple[str, ...]]:
+        if self.effective_motor_count != 4:
+            return super().estimated_position_motor_groups
+        if not self._motor_control_surface_ready:
+            return {}
+        individual = {axis: mask for axis, mask in app.QUAD_MOTOR_MASKS.items() if mask.bit_count() == 1}
+        return {
+            axis: tuple(section for section, bit in individual.items() if mask & bit)
+            for axis, mask in app.QUAD_MOTOR_MASKS.items()
+        }
+
+    @property
     def held_control_options(self) -> tuple[str, ...]:
-        controls = list(super().held_control_options)
+        controls = super().held_control_options
         if self.effective_motor_count == 4:
-            controls = [c for c in controls if c == "all_down" or c.startswith("memory_")]
-        return tuple(controls)
+            return (
+                *(f"{axis}_{direction}" for axis in app.QUAD_MOTOR_MASKS for direction in ("up", "down")),
+                "all_down",
+                *(control for control in controls if control.startswith("memory_")),
+            )
+        return controls
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -585,7 +626,11 @@ class CosyworldController(OctoController):
         elif control == "all_down":
             command, data = [2, 0x71], [0x1E]
         else:
-            mask, direction = self._held_motor_command(control)
+            if self.effective_motor_count == 4:
+                axis, direction = control.rsplit("_", 1)
+                mask = app.QUAD_MOTOR_MASKS[axis]
+            else:
+                mask, direction = self._held_motor_command(control)
             command, data = [2, 0x70 if direction == "up" else 0x71], [mask]
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()

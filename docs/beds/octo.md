@@ -864,9 +864,11 @@ synchro setting do not provide a single-address side selector.
 #### Controls
 
 One-motor receivers expose a lift control. Two-motor receivers expose back,
-legs and a combined back/legs control. Four-motor receivers expose **All motors
-down**; their individual pictograms do not identify physical sections reliably
-enough to name controls. A count of three has no movement layout in this app.
+legs and a combined back/legs control. For four-motor receivers, the app's
+pictograms identify **Head**, **Back**, **Thighs**, **Lower legs**, **Head and
+back**, and **Legs** (thighs and lower legs together). These controls move up
+or down. **All motors down** lowers all four together. A count of three has
+no movement layout in this app.
 Memory recall and save use the receiver's slot count and protection metadata.
 The optional memory labels describe saved positions, never separate preset
 commands.
