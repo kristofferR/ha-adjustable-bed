@@ -710,6 +710,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "luniosmart": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleep_evolution": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "wsilver_legacy": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    "zero_g": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_LIKIMIO: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_FLEXX_LINK: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "flexx_motion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
@@ -938,6 +939,11 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
             return _NO_ANGLES_SCOPED
     if resolved == "ar_connect" and protocol_variant == "headboard":
         return replace(traits, single_command_target=False)
+    if resolved == BED_TYPE_LINAK and protocol_variant == "iloom":
+        return replace(
+            _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+            session_bound_stop=True,
+        )
     if resolved == BED_TYPE_LINAK and protocol_variant in {"carpe_diem", "tempur_relax"}:
         return replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "lp2":
@@ -957,6 +963,11 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         return replace(traits, session_bound_stop=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "dreamlab2":
         return replace(traits, single_address_native_both=False, owns_device_info_reads=True)
+    if resolved == "solace" and protocol_variant == "sleep_sophie":
+        return replace(
+            traits, no_angle_feedback=True, connection_scoped_state=True,
+            owns_device_info_reads=True, session_bound_stop=True,
+        )
     if resolved == "solace" and protocol_variant in ("sophie", "flexirest"):
         return replace(traits, no_angle_feedback=True, connection_scoped_state=True, owns_device_info_reads=True)
     if resolved in ("richmat_nisco", "richmat_mlily_supreme", "bedtech_classic") and protocol_variant == "sleep":

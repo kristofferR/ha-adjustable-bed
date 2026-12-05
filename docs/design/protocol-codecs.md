@@ -169,6 +169,14 @@ handlers of one connection, the capability pages and the release and query
 timing. It is a bed type of its own beside the Okin receiver route, whose
 frames are unchanged. See [SmartBed](../beds/smartbed.md).
 
+## Sleep Sophie 4.0
+
+Sleep Sophie uses the shared FFFF codec. Its motor, preset, comfort and query
+frames round-trip through the CRC encoder. Its diagnostic background tap uses
+a frozen trailer also present in BedSense. The Sleep Sophie profile selects
+its ordered startup queries from the raw Bluetooth name. A controller-local
+reply dispatcher keeps the saved-position query context separate per link.
+
 ## Linak two-byte control words
 
 Vindö 1.0.18 shares the Linak opcode-plus-zero framing and the four
@@ -800,3 +808,11 @@ vectors cover all four layout classes, changed motor mappings, direction
 reversal and the identity exchange. Both profiles share the MOTECK session
 and its bounded cancellation. Each profile keeps its own refresh timing.
 See [BLE Adapter and UMEC BLE Adapter](../beds/avek.md#ble-adapter-and-umec-ble-adapter).
+
+## iloom bed control
+
+The iloom app uses the existing Linak addressed controls at selector zero. Its
+unaddressed single-byte STOP and validated Generic Access name are separate
+encoder forms. The iloom profile owns its four memory slots and timing. The
+Linak runtime extension binds movement and save writes to one BLE connection.
+See [iloom bed control](../beds/linak.md#iloom-bed-control).
