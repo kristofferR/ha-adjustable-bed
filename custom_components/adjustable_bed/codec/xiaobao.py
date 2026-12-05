@@ -5,6 +5,7 @@ from typing import Final
 
 _PREFIX: Final = b"\xaa\x00\x00\x01"
 STOP: Final = _PREFIX + b"\x02\x00"
+STRETCH: Final = b"\xaa\x00\x00\x09\x01\x08\x00\x00\x00\x80\x00\x00\x00\x00"
 
 
 def position(word: int) -> bytes:
@@ -15,6 +16,23 @@ def position(word: int) -> bytes:
 def recall(slot: int) -> bytes:
     """Encode a recall selector supplied by the app profile."""
     return _PREFIX + bytes((3, 1, slot))
+
+
+def save(selector: int) -> bytes:
+    """Encode a preset save selector supplied by the app profile."""
+    return _PREFIX + bytes((5, 1, selector))
+
+
+def massage(selector: int) -> bytes:
+    """Encode an ordinary massage action."""
+    return b"\xaa\x00\x00\x02\x01\x01" + bytes((selector,))
+
+
+def alarm(fields: Sequence[int]) -> bytes:
+    """Encode the one-slot alarm update."""
+    if len(fields) != 7:
+        raise ValueError("The XiaoBao alarm carries seven field bytes")
+    return b"\xaa\x00\x00\x03\x02\x08\x01" + bytes(fields)
 
 
 def clock(fields: Sequence[int]) -> bytes:

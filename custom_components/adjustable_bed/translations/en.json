@@ -8109,6 +8109,14 @@
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
+      "easy_rest_alarm_time": {
+        "name": "Bed alarm time",
+        "state_attributes": {
+          "easy_rest_alarm_enabled": {
+            "name": "Alarm enabled"
+          }
+        }
+      },
       "mattresspoint_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -8153,6 +8161,9 @@
       }
     },
     "switch": {
+      "harlequin_massage": {
+        "name": "Massage"
+      },
       "taly_temperature_power": {
         "name": "Heating and cooling"
       },

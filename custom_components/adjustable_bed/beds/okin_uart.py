@@ -348,7 +348,9 @@ class OkinUartController(OkinNFrameController):
     async def stop_all(self) -> None:
         await self._send_stop()
 
-    async def _held(self, frame: bytes, duration_ms: int, *, single: bool = False) -> None:
+    async def _held(
+        self, frame: bytes, duration_ms: int, *, single: bool = False, max_writes: int | None = None,
+    ) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
@@ -379,6 +381,7 @@ class OkinUartController(OkinNFrameController):
                     return False
 
         attempted = written = released = False
+        writes = 0
         submitted = self.release_unwritten_hold and not cancel.is_set()
         submitted_at = started_at
 
@@ -434,8 +437,10 @@ class OkinUartController(OkinNFrameController):
                     if not self.skip_busy_ticks:
                         note_frame_skipped()
                     break
-                if single and dispatched:
-                    break
+                if dispatched:
+                    writes += 1
+                    if single or writes == max_writes:
+                        break
                 now = loop.time()
                 if await wait_for_refresh(
                     now + self._refresh_delay(now, submitted_at + self.refresh_ms / 1000)

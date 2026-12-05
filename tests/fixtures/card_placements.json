@@ -6646,6 +6646,9 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "sensor:easy_rest_alarm_time": {
+  "card_section": "hidden"
+ },
  "sensor:enso2_alarm_status": {
   "card_section": "hidden"
  },
@@ -7864,6 +7867,9 @@
  },
  "switch:ghostbed_snore_left": {
   "card_section": "utility"
+ },
+ "switch:harlequin_massage": {
+  "card_section": "massage"
  },
  "switch:hestia_alarm": {
   "card_section": "utility"
