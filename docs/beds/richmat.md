@@ -21953,12 +21953,19 @@ Choose **My Side app**, then the Deep Relax Smart product shown in your app.
 The four products are explicit choices. Shared receiver services and scan-name
 substrings (`QRRM`, `COOL`, `MPE_`, `209A`, `BED-`, case-sensitive) cannot identify
 the app or product. These words can occur anywhere in the advertisement name.
+The app can also restore other products from its Android database. This
+integration uses the four products available in the app's picker.
 
 The normal products use Nordic UART or WiLinke W1 to W5. The first eligible
 write and notify handles are retained independently. The last accepted service
 selects one-byte or checksummed ordinary encoding. Write mode follows the
-retained handle's write-without-response property. Other product selections and
-the separate sleep-sensor connection are currently unavailable.
+retained handle's write-without-response property. Home Assistant's Bluetooth
+backend negotiates MTU and manages notification subscriptions. The Android app
+requests an MTU of 512 and may reselect the first instance of a duplicated UUID;
+Home Assistant uses the discovered characteristic handles.
+
+A receiver with a write characteristic alone can still be controlled. Alarm
+operations and the linked sensor name require notifications.
 
 Single-address side addressing is unavailable. Two separately configured
 receivers can use the integration's paired-bed controls, with each receiver's
@@ -22010,9 +22017,10 @@ audio, anti-snore settings switch or motor position feedback is exposed.
 |---|---|---|
 | STOP | `6E` | `6E 01 00 6E DD` |
 | Flat / timer long hold | `00` | `6E 01 00 00 6F` |
-| Startup Clock | `01` | `6E 08 01 01 78` |
-| Startup Light | `01` | `6E 0A 00 01 79` |
-| Startup Music | `01` | `6E 15 01 01 85` |
+| Startup ExitLimit | `00` | `6E 02 01 00 71` |
+| Startup CheckClock | `01` | `6E 08 01 01 78` |
+| Startup CheckLight | `01` | `6E 0A 00 01 79` |
+| Startup CheckMusic | `01` | `6E 15 01 01 85` |
 <!-- /generated -->
 
 #### Timing
@@ -22028,17 +22036,18 @@ Zero has no established hardware meaning. These text gestures add no STOP.
 A Home Assistant STOP suppresses a pending text action. Only directional
 controls accept renewable holds.
 
-Notification subscription precedes startup. After one second, the controller
-queries alarm, light and music capability. Coaxing synchronizes the local
-calendar; Sleep products query the sensor advertisement name. Capability
-replies cannot enable controls absent from the selected product.
+After subscribing, the controller sends the app's ExitLimit command. The
+alarm, light and music capability queries begin one second after startup.
+Coaxing synchronizes the local calendar, and Sleep products query the linked
+sensor's advertisement name. Replies respect the selected product's controls.
 
 #### Notifications
 
-Protocol diagnostics include this connection's capability replies, alarm list and
-linked sleep-sensor name. Valid alarm list replies append distinct
-records by alarm number, replacing older fields for that number. Updates also
-reconcile pending writes. Alarm records retain their unknown U byte. Editing
+Extended replies use their declared length and checksum. Fragments expire after
+500 ms without a new notification. The connection diagnostics include the alarm
+capability, alarm list and linked sleep-sensor name. Each valid alarm list reply
+replaces the previous record for that alarm number. Updates also reconcile
+pending writes. Alarm records retain their unknown U byte. Editing
 resets U to zero; enable/disable copies only the latest reported U and schedule,
 changing the enabled bit. Mutations invalidate that record until fresh readback,
 and new alarm numbers stay reserved even if a write fails or is cancelled after

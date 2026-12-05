@@ -116,17 +116,14 @@ async def test_hold_validation_and_lost_session_use_translated_errors(hass):
     [
         ("connection", "myside_disconnected"),
         ("writer", "myside_write_route_missing"),
-        ("notify", "myside_notify_required"),
     ],
 )
 async def test_connect_rejections_use_specific_translated_errors(hass, missing, key):
     _, ctrl, client, _ = await target(hass)
     if missing == "connection":
         client.is_connected = False
-    elif missing == "writer":
-        client.services = []
     else:
-        client.services[0].characteristics = client.services[0].characteristics[:1]
+        client.services = []
     with raises_key(key):
         await ctrl.start_notify()
     assert frames(client) == []
@@ -152,8 +149,8 @@ async def test_shared_clock_action_owns_calendar_sync(hass):
 @pytest.mark.parametrize(
     ("reply", "name", "family"),
     (
-        ("6e200e06010300524d2d30303103", "RM-001", "RM"),
-        ("6e200c06010300484a2d41a4", "HJ-A", "HJ"),
+        ("6e200e06030300524d2d30303105", "RM-001", "RM"),
+        ("6e200c06030200484a2d41a5", "HJ-A", "HJ"),
     ),
 )
 async def test_protocol_state_stays_available_without_raw_sensor(hass, reply, name, family):

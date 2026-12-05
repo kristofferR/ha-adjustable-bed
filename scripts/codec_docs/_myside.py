@@ -46,11 +46,11 @@ def render() -> str:
                 ),
                 *(
                     (
-                        "Startup " + name,
-                        _hex(codec.function(1, single=True)),
-                        _hex(codec.function(1, action="deviceFunctionItemCheck" + name)),
+                        "Startup " + action.removeprefix("deviceFunctionItem"),
+                        _hex(codec.function(code, single=True)),
+                        _hex(codec.function(code, action=action)),
                     )
-                    for name in ("Clock", "Light", "Music")
+                    for action, code in (app.EXIT_LIMIT, *app.CAPABILITY_QUERIES)
                 ),
             ),
         ),

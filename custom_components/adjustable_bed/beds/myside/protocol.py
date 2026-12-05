@@ -49,13 +49,13 @@ def parse(data: bytes) -> Reply | None:
         or data[:2] != b"\x6e\x20"
         or data[2] != len(data)
         or not codec.is_valid(data)
-        or data[4] != 1
+        or data[5] not in (2, 3)
     ):
         return None
-    if data[3] == 5 and data[5] in (2, 3) and len(data) == 13:
+    if data[3:5] == b"\x05\x01" and len(data) == 13:
         return Reply("alarm_list" if data[5] == 2 else "alarm_update", Alarm(*data[6:12]))
-    if data[3] == 6 and data[5] == 3:
-        return Reply("sleep_name", name="".join(chr(x) for x in data[7:-1]))
+    if data[3:5] == b"\x06\x03":
+        return Reply("sleep_name", name=data[7:-1].decode("latin-1"))
     return None
 
 

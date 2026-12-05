@@ -29,7 +29,6 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat.transport import AppLink, select_app_link
-from ..richmat_app.receive import FrameBuffer
 from .protocol import ALARM_QUERY, NAME_QUERY, Alarm, parse, repeat_mask
 
 if TYPE_CHECKING:
@@ -68,7 +67,8 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
         self._owner = app_session(coordinator.hass, coordinator.address, "myside", Owner)
         self._token: object | None = None
         self._link: AppLink | None = None
-        self._buffer = FrameBuffer()
+        self._buffer = codec.NextHeaderBuffer()
+        self._buffer_expiry: asyncio.TimerHandle | None = None
         self._last_write: float | None = None
         self.features: set[str] = set()
         self.alarms: list[Alarm] = []
@@ -88,6 +88,7 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
 
     @property
     def requires_notification_channel(self) -> bool:
+        # Start the session even when position sensing is disabled.
         return True
 
     @property
@@ -241,20 +242,22 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
             link = select_app_link(client, app.TRANSPORTS)
         except ValueError as err:
             raise invalid("myside_write_route_missing") from err
-        if link.rx is None:
-            raise invalid("myside_notify_required")
         self._link = link
         self._token = self._owner.token = object()
         try:
-            await client.start_notify(link.rx, partial(self._notification, link))
+            if link.rx is not None:
+                await client.start_notify(link.rx, partial(self._notification, link))
             self._live(link)
-            await asyncio.sleep(self.profile.startup_ms / 1000)
             event = self._coordinator.cancel_command
-            for action in ("CheckClock", "CheckLight", "CheckMusic"):
+            query_at = monotonic() + self.profile.startup_ms / 1000
+            action, code = app.EXIT_LIMIT
+            await self._send(
+                codec.function(code, action=action, single=link.query_single), link, event
+            )
+            await asyncio.sleep(max(0, query_at - monotonic()))
+            for action, code in app.CAPABILITY_QUERIES:
                 await self._send(
-                    codec.function(
-                        1, action="deviceFunctionItem" + action, single=link.query_single
-                    ),
+                    codec.function(code, action=action, single=link.query_single),
                     link,
                     event,
                 )
@@ -277,7 +280,8 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
         owns = self._token is not None and self._owner.token is self._token
         self._link = None
         self._token = None
-        self._buffer.pending.clear()
+        self._cancel_buffer_expiry()
+        self._buffer.expire()
         self._last_write = None
         self.features.clear()
         self.alarms.clear()
@@ -299,6 +303,11 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
             SLEEP_NAME(self.sleep_name),
         )
 
+    def _cancel_buffer_expiry(self) -> None:
+        if self._buffer_expiry is not None:
+            self._buffer_expiry.cancel()
+            self._buffer_expiry = None
+
     def _notification(
         self, link: AppLink, _sender: BleakGATTCharacteristic, data: bytearray
     ) -> None:
@@ -307,38 +316,37 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
         except ConnectionError, ServiceValidationError:
             return
         assert link.rx is not None
-        self.forward_raw_notification(link.rx.uuid, bytes(data))
-        try:
-            for frame in self._buffer.frames(bytes(data)):
-                # Capability replies cannot override the product's gates.
-                if frame == bytes.fromhex("6e09010078") and self.profile.coaxing:
-                    self.features.add("alarm")
-                reply = parse(frame)
-                if reply is None:
-                    continue
-                if reply.event == "sleep_name" and self.profile.sleep:
-                    self.sleep_name = reply.name
-                if reply.alarm is not None and self.profile.coaxing:
-                    alarm = reply.alarm
-                    # Any fresh same-slot report revokes a deletion's free-slot
-                    # proof, even an update that has no displayed record yet.
-                    self._free_alarm_ids.discard(alarm.number)
-                    self._occupied_alarm_ids.add(alarm.number)
-                    self._alarm_slot_tokens[alarm.number] = object()
-                    self._alarm_generation += 1
-                    known = any(old.number == alarm.number for old in self.alarms)
-                    if (
-                        reply.event == "alarm_list"
-                        or known
-                        or alarm.number in self._pending_alarm_ids
-                    ):
-                        self.alarms = [old for old in self.alarms if old.number != alarm.number]
-                        self.alarms.append(alarm)
-                        self._pending_alarm_ids.discard(alarm.number)
-                        if reply.event == "alarm_list" and self._alarm_query_started:
-                            self._alarm_queried = True
-        except ValueError:
-            self._buffer.pending.clear()
+        chunk = bytes(data)
+        self.forward_raw_notification(link.rx.uuid, chunk)
+        self._cancel_buffer_expiry()
+        for frame in self._buffer.feed(chunk):
+            # Capability replies cannot override the product's gates.
+            if frame == bytes.fromhex("6e09010078") and self.profile.coaxing:
+                self.features.add("alarm")
+            reply = parse(frame)
+            if reply is None:
+                continue
+            if reply.event == "sleep_name" and self.profile.sleep:
+                self.sleep_name = reply.name
+            if reply.alarm is not None and self.profile.coaxing:
+                alarm = reply.alarm
+                # A fresh same-slot report revokes deletion proof, even if the
+                # update has no displayed record yet.
+                self._free_alarm_ids.discard(alarm.number)
+                self._occupied_alarm_ids.add(alarm.number)
+                self._alarm_slot_tokens[alarm.number] = object()
+                self._alarm_generation += 1
+                known = any(old.number == alarm.number for old in self.alarms)
+                if reply.event == "alarm_list" or known or alarm.number in self._pending_alarm_ids:
+                    self.alarms = [old for old in self.alarms if old.number != alarm.number]
+                    self.alarms.append(alarm)
+                    self._pending_alarm_ids.discard(alarm.number)
+                    if reply.event == "alarm_list" and self._alarm_query_started:
+                        self._alarm_queried = True
+        if self._buffer.pending:
+            self._buffer_expiry = asyncio.get_running_loop().call_later(
+                app.RECEIVE_EXPIRY_S, self._buffer.expire
+            )
         self._publish()
 
     def _motors(self) -> tuple[str, ...]:
@@ -585,6 +593,8 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
     ) -> None:
         if operation not in ("query", "add", "edit", "delete", "enable", "name"):
             raise invalid("myside_operation_unknown")
+        if self._link is not None and self._link.rx is None:
+            raise invalid("myside_notify_required")
         if operation == "name":
             if not self.profile.sleep:
                 raise invalid("myside_sleep_unsupported")

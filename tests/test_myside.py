@@ -62,13 +62,30 @@ def writes(c):
 
 
 @pytest.mark.parametrize("product", app.PROFILES)
-async def test_products_startup_native_controls_and_gates(hass, clock, product):
-    c = make(hass, product)
+@pytest.mark.parametrize(
+    ("route", "startup"),
+    (
+        ("n1", ["00", "01", "01", "01"]),
+        ("w1", ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]),
+    ),
+)
+async def test_products_startup_native_controls_and_gates(hass, clock, product, route, startup):
+    c = make(hass, product, routes=(route,))
     ctrl = c.controller
+    write_times = []
+
+    async def write(*args, **kwargs):
+        c.client.start_notify.assert_awaited_once()
+        write_times.append(clock.now)
+        if len(write_times) == 1:
+            await asyncio.sleep(0.007)
+
+    c.client.write_gatt_char.side_effect = write
+    start = clock.now
     await ctrl.start_notify()
-    expected = ["6e08010178", "6e0a000179", "6e15010185"]
-    assert writes(c)[:3] == expected
-    assert len(writes(c)) == 3 + int(ctrl.profile.coaxing) + int(ctrl.profile.sleep)
+    assert writes(c)[:4] == startup
+    assert write_times[:4] == pytest.approx([start, start + 1, start + 1.1, start + 1.2])
+    assert len(writes(c)) == 4 + int(ctrl.profile.coaxing) + int(ctrl.profile.sleep)
     assert ctrl.memory_slot_count == ctrl.profile.memories
     assert ctrl.supports_massage is ctrl.profile.coaxing
     assert not ctrl.supports_lights
@@ -104,6 +121,21 @@ async def test_independent_handles_and_encoding(hass, clock, routes, single):
     assert call.args[1] == codec.function(0x2E, single=single)
     assert call.kwargs["response"] is (routes[0] != "n1")
     assert c.client.start_notify.await_args.args[0] is c.client.services[0].characteristics[1]
+
+
+async def test_write_only_session_can_move_and_stop_without_readback(hass, clock):
+    c = make(hass)
+    ctrl = c.controller
+    c.client.services[0].characteristics.pop()
+    await ctrl.start_notify()
+    c.client.start_notify.assert_not_awaited()
+    assert writes(c)[0] == "6e02010071"
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.hold_control("head_up", 100)
+    assert writes(c) == ["6e01002493", "6e01006edd"]
+    with pytest.raises(ServiceValidationError) as error:
+        await ctrl.operation("name")
+    assert error.value.translation_key == "myside_notify_required"
 
 
 async def test_direction_first_tick_refresh_and_cancel_cleanup(hass, clock):
@@ -209,8 +241,7 @@ async def test_alarm_projection_parser_state_and_product_gates(hass, clock):
             ctrl.validate_operation(operation, alarm_id=1)
     for value in (reply[:-1], reply[:-1] + b"\x00", bytes([reply[0], reply[1], 12]) + reply[3:]):
         assert parse(value) is None
-    # Split safe HA framing is infrastructure, not a claim of complete app parser parity.
-    name = codec.record_20_len(6, 1, 3, (0, *b"RM-001"))
+    name = bytes.fromhex("6e200e06030300524d2d30303105")
     ctrl._notification(link, link.rx, bytearray(name[:5]))
     ctrl._notification(link, link.rx, bytearray(name[5:]))
     assert ctrl.sleep_name == "RM-001"
@@ -221,6 +252,30 @@ async def test_alarm_projection_parser_state_and_product_gates(hass, clock):
             basic.controller._link, basic.controller._link.rx, bytearray(data)
         )
     assert not basic.controller.features and basic.controller.sleep_name is None
+
+
+async def test_receive_boundaries_checksum_and_residual_expiry(hass, clock):
+    c = make(hass)
+    ctrl = c.controller
+    await ctrl.start_notify()
+    sender, notify = c.client.start_notify.await_args.args
+    # Length-coded names can contain the byte 6e and still span notifications.
+    name = bytes.fromhex("6e200b06030200524d6eb1")
+    old_operation = bytes.fromhex("6e200e06010300524d2d30303103")
+    alarm_capability = bytes.fromhex("6e09010078")
+    notify(sender, bytearray(name[:4]))
+    await asyncio.sleep(0.501)
+    notify(sender, bytearray(name[4:]))
+    assert ctrl.sleep_name is None
+
+    notify(sender, bytearray(b"\x3f" + name[:2]))
+    notify(sender, bytearray(name[2:] + old_operation + alarm_capability))
+    assert ctrl.sleep_name == "RMn"
+    assert ctrl.features == {"alarm"}
+
+    ctrl.sleep_name = None
+    notify(sender, bytearray(name[:-1] + b"\x00" + old_operation))
+    assert ctrl.sleep_name is None
 
 
 async def test_alarm_add_requires_delivered_delete_within_app_slots(hass, clock):
@@ -256,7 +311,7 @@ async def test_replacement_rejects_old_callbacks_and_pending_commands(hass, cloc
     c.controller = bed.MySideController(c, product="76")
     await c.controller.start_notify()
     c.client.write_gatt_char.reset_mock()
-    old._notification(old_link, old_link.rx, bytearray(codec.record_20_len(6, 1, 3, (0, *b"OLD"))))
+    old._notification(old_link, old_link.rx, bytearray(codec.record_20_len(6, 3, 3, (0, *b"OLD"))))
     with pytest.raises(ConnectionError):
         await old.preset_flat()
     await old.stop_notify()

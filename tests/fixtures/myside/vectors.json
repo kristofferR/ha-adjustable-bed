@@ -1453,7 +1453,7 @@
     "inputs": {
       "builder": "parse_extended"
     },
-    "expected_bytes": "6e200e06010300524d2d30303103",
+    "expected_bytes": "6e200e06030300524d2d30303105",
     "evidence": [
       "E-PARSER",
       "E-SLEEP"
@@ -1471,7 +1471,7 @@
     "inputs": {
       "builder": "parse_extended"
     },
-    "expected_bytes": "6e200c06010300484a2d41a4",
+    "expected_bytes": "6e200c06030200484a2d41a5",
     "evidence": [
       "E-PARSER",
       "E-SLEEP"
