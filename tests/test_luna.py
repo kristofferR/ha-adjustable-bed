@@ -12,10 +12,10 @@ import pytest
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.luna.aidi import LunaAidiController
 from custom_components.adjustable_bed.beds.luna.frames import LunaFrameController
-from custom_components.adjustable_bed.beds.luna.mattress import MODE
+from custom_components.adjustable_bed.beds.luna.mattress import FIRMNESS, MODE, SNORE
 from custom_components.adjustable_bed.beds.luna.okin import LunaOkinController
 from custom_components.adjustable_bed.beds.luna.transport import resolve_link
-from custom_components.adjustable_bed.codec import langjue, sino, stareep_mi
+from custom_components.adjustable_bed.codec import jinyatu, langjue, sino, stareep_mi
 from custom_components.adjustable_bed.command_scheduler import (
     _CURRENT_COMMAND_CONTEXT,
     CommandContext,
@@ -233,6 +233,39 @@ async def test_jinyatu_stop_discards_pending_countdown(hass, lower):
         await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize("stop_early", [False, True])
+async def test_jinyatu_expired_countdown_hands_reset_to_scheduler(hass, stop_early):
+    coordinator, _, client, _, _ = await _attach(hass, app.Route.JINYATU)
+    coordinator._link_ready = True
+    try:
+        with virtual_clock() as clock:
+            await coordinator.async_execute_controller_command(lambda ctrl: ctrl.preset_anti_snore())
+            client.write_gatt_char.reset_mock()
+            started = asyncio.Event()
+            written_at = []
+
+            async def write(*args, **kwargs) -> None:
+                written_at.append(clock.now)
+                started.set()
+
+            client.write_gatt_char.side_effect = write
+            async with asyncio.timeout(app.JINYATU_DEFAULT_MINUTES * 60 + 1):
+                await started.wait()
+            if stop_early:
+                await coordinator.async_stop_command(current_link_only=True)
+            reset_seconds = app.JINYATU_RESET_MS / 1000
+            await asyncio.sleep(reset_seconds + 1)
+        back_down = jinyatu.command(app.JINYATU_KEYS["back_down"])
+        legs_down = jinyatu.command(app.JINYATU_KEYS["legs_down"])
+        if stop_early:
+            assert _writes(client) == [back_down]
+        else:
+            assert _writes(client)[:2] == [back_down, legs_down]
+            assert written_at[-1] - written_at[0] >= reset_seconds - 0.5
+    finally:
+        await coordinator.async_shutdown()
+
+
 async def test_sino_target_wait_releases_immediately_on_stop(hass):
     coordinator, controller, client, _, _ = await _attach(hass, app.Route.SINO_FRAME)
     try:
@@ -310,5 +343,20 @@ async def test_sino_mode_reports_update_only_the_addressed_side(hass):
         ))
         assert coordinator.controller_state.get(MODE["left"]) == "wave"
         assert coordinator.controller_state.get(MODE["right"]) == "smart"
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_sino_mattress_success_ack_does_not_replace_reported_settings(hass):
+    coordinator, _, client, _, notifier = await _attach(hass, app.Route.SINO_MATTRESS)
+    try:
+        receive = client.start_notify.await_args.args[1]
+        receive(notifier, bytearray(sino.frame("get_status_reply", ((5, 13, 50), (6, 7, 1)))))
+        receive(notifier, bytearray(
+            b'{"method":"control_reply","params":[{"siid":5,"piid":13,"code":0},'
+            b'{"siid":6,"piid":7,"code":0}]}\r\n'
+        ))
+        assert coordinator.controller_state.get(FIRMNESS["left", 0]) == 50
+        assert coordinator.controller_state.get(SNORE["left"]) is True
     finally:
         await coordinator.async_shutdown()

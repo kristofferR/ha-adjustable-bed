@@ -17,6 +17,7 @@ from .transport import Link
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
+    from ..base import BedController
 
 _DURATION_KEYS: Final = {
     name: StateKey[int | None](f"luna_{name}_minutes")
@@ -105,11 +106,19 @@ class LunaJinyatuController(LunaFrameController):
 
     async def _reset_after_countdown(self, link: Link, duration: int) -> None:
         task = asyncio.current_task()
+
+        def pending() -> bool:
+            return self._countdown is task and self._owns(link)
+
+        async def lower(controller: BedController) -> None:
+            if controller is self and pending():
+                self._countdown = None
+                await self._run_reset()
+
         try:
             await asyncio.sleep(duration * 60)
             await self._coordinator.async_execute_controller_command(
-                lambda ctrl: require_controller(ctrl, LunaJinyatuController)._run_reset(),
-                cancel_running=False, admit_if=lambda: self._owns(link) and self._countdown is task,
+                lower, cancel_running=False, admit_if=pending,
             )
         except BedNotConnectedError:
             return

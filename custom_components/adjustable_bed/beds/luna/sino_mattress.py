@@ -176,6 +176,8 @@ class LunaSinoMattressController(LunaMattressController):
         # Mattress replies contain raw vital signs and can include historical reports.
         now = asyncio.get_running_loop().time()
         for service, number, value, _, has_value in self._parser.feed(payload, now):
+            if not has_value:
+                continue
             if service == 8 and isinstance(value, str):
                 try:
                     raw = bytes.fromhex(value)
@@ -196,7 +198,7 @@ class LunaSinoMattressController(LunaMattressController):
                 elif (side, number) in _VITAL_READINGS and isinstance(value, (int, float)):
                     self.forward_controller_state_updates(_VITAL_READINGS[side, number](int(value)))
             elif service == 6 and 1 <= number <= 6:
-                if has_value and isinstance(value, int):
+                if isinstance(value, int):
                     self._report_mode(number, value)
             elif isinstance(value, (int, float)):
                 self._setting(service, number, int(value))
