@@ -37,6 +37,7 @@ from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNo
 from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedOnOffLight
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import stareep as app
+from custom_components.adjustable_bed.profiles import stareep_106 as app106
 from custom_components.adjustable_bed.services import SERVICE_STOP_ALL, async_register_services
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
@@ -48,6 +49,7 @@ from custom_components.adjustable_bed.state_keys import (
     massage_intensity,
 )
 from tests import stareep_vectors as vectors
+from tests.app_state_helpers import stored_app_state, write_app_state
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, answer_app
 
@@ -55,6 +57,53 @@ ADDRESS = "AA:BB:CC:DD:EE:FF"
 SERVICE = "00000000-0000-0000-0000-000000000125"
 WRITE = "00000000-0000-0000-0000-000000000126"
 NOTIFY = "00000000-0000-0000-0000-000000000127"
+
+
+@pytest.mark.parametrize(("variant", "parts"), (
+    ("fi10", (2, 3)), ("fi12", (2, 3, 4, 1)), ("fi22", (2, 3, 4, 1)),
+))
+async def test_fi_106_profile_scene_routes(hass, monkeypatch, variant, parts):
+    monkeypatch.setattr(runtime.app, "NOTIFY_SETTLE_MS", 0)
+    monkeypatch.setattr(app106, "FI_QUERY_GAP_MS", 0)
+    monkeypatch.setattr(app106, "FI_SCENE_INTERVAL_MS", 0)
+    client = _client()
+    _, controller = await _controller(hass, variant, client, version_106=True)
+    await controller.start_notify()
+    assert _writes(client) == [app.FI_MASSAGE_QUERY.hex(), app.FI_LIGHT_QUERY.hex()]
+    assert not controller.controller_switch_specs
+    assert controller.supports_preset_tv and controller.supports_preset_anti_snore
+    client.write_gatt_char.reset_mock()
+    scene = next(
+        spec for spec in controller.controller_button_specs if spec.key == "stareep_106_fi_leg_elevation"
+    )
+    await scene.press_fn(controller)
+    frames = [bytes.fromhex(frame) for frame in _writes(client)]
+    assert [frame[9] for frame in frames] == list(parts)
+    assert [frame[10] for frame in frames] == [8, 40, 0, 0][:len(parts)]
+    keys = {spec.key for spec in controller.controller_button_specs}
+    assert ("stareep_106_fi_waist_care" in keys) is (variant == "fi22")
+    await controller.stop_notify()
+
+
+async def test_mi_106_profile_uses_frozen_mode_frames(hass, monkeypatch):
+    monkeypatch.setattr(runtime.app, "NOTIFY_SETTLE_MS", 0)
+    monkeypatch.setattr(app106, "MI_QUERY_DELAY_MS", 0)
+    client = _client()
+    _, controller = await _controller(hass, "mi30", client, version_106=True)
+    await controller.start_notify()
+    assert _writes(client) == [vectors.MI_QUERY]
+    assert not controller.supports_lights and not controller.supports_preset_anti_snore
+    await controller.preset_tv()
+    scene = next(
+        spec for spec in controller.controller_button_specs
+        if spec.key == "stareep_106_mi_flexible_wake_up"
+    )
+    await scene.press_fn(controller)
+    assert _writes(client)[1:] == [
+        "aa1015a61bca0d1b705cf6f5f63628d33269189729",
+        "aa1015eba9c8e80de661fe1c3fce9f1688963256ad",
+    ]
+    await controller.stop_notify()
 
 
 def test_fi_frozen_frames():
@@ -182,13 +231,36 @@ def _entry(variant):
     }
 
 
-async def _controller(hass, variant, client):
-    entry = MockConfigEntry(domain=const.DOMAIN, data=_entry(variant))
+async def _controller(hass, variant, client, *, version_106=False):
+    data = _entry(variant)
+    if version_106:
+        data[const.CONF_STAREEP_APP_PROFILE] = app106.VERSION_106
+    entry = MockConfigEntry(domain=const.DOMAIN, data=data)
     coordinator = AdjustableBedCoordinator(hass, entry)
     coordinator._client = client
     controller = await create_controller(coordinator, const.BED_TYPE_STAREEP, variant, client)
     coordinator._controller = controller
     return coordinator, controller
+
+
+async def test_stareep_106_keeps_existing_app_state(hass):
+    current_coordinator, current = await _controller(hass, "fi21", _client())
+    old_coordinator, old = await _controller(hass, "fi21", _client(), version_106=True)
+
+    await write_app_state(current_coordinator, {"light_timer": "8 hours"})
+    await old_coordinator._async_restore_app_state(old)
+    assert (await stored_app_state(old_coordinator))["light_timer"] == "10 min"
+    await current_coordinator._async_restore_app_state(current)
+    assert (await stored_app_state(current_coordinator))["light_timer"] == "8 hours"
+
+
+async def test_mi_106_hides_unverified_stretch(hass):
+    client = _client()
+    _, old = await _controller(hass, "mi20", client, version_106=True)
+    assert "stareep_stretch" not in {spec.key for spec in old.controller_button_specs}
+    with pytest.raises(ServiceValidationError):
+        await old.start_stretch()
+    client.write_gatt_char.assert_not_awaited()
 
 
 @pytest.fixture
@@ -1034,15 +1106,30 @@ async def test_explicit_selection_and_mandatory_probe(hass, monkeypatch):
     assert (await flow.async_step_verify_connection({}))["type"] is FlowResultType.CREATE_ENTRY
 
 
+def test_stareep_configure_omits_app_version():
+    pending = _entry("mi20")
+    key = const.CONF_STAREEP_APP_PROFILE
+    setup = setup_profile_for(pending)
+    configure = config_flow._configure_questions(pending)
+    assert setup is not None and key in {question.key for question in setup.questions}
+    assert configure is not None and key not in {question.key for question in configure.questions}
+    # A hidden old selection cannot follow a model change to the thermal receiver.
+    thermal = setup.staged({**pending, key: app106.VERSION_106}, {
+        const.CONF_PROTOCOL_VARIANT: app.THERMAL_MODEL,
+    })
+    assert key not in thermal
+
+
 @pytest.mark.parametrize(
-    ("variant", "query", "reply"),
+    ("variant", "query", "reply", "version_106"),
     [
-        ("mi20", vectors.MI_QUERY, vectors.MI_BASE_PRESENT),
-        ("mi70", vectors.MI70_QUERY, vectors.MI70_REPORT),
+        ("mi20", vectors.MI_QUERY, vectors.MI_BASE_PRESENT, False),
+        ("mi20", vectors.MI_QUERY, vectors.MI_BASE_PRESENT, True),
+        ("mi70", vectors.MI70_QUERY, vectors.MI70_REPORT, False),
     ],
 )
 async def test_flow_probe_releases_client_after_real_qualification(
-    hass, monkeypatch, variant, query, reply
+    hass, monkeypatch, variant, query, reply, version_106
 ):
     client = _client(query=bytes.fromhex(query), response=reply)
     evidence = AdvertisementEvidence(FreshnessStatus.FRESH, source="hci0", rssi=-60)
@@ -1058,14 +1145,21 @@ async def test_flow_probe_releases_client_after_real_qualification(
     monkeypatch.setattr(runtime.app, "NOTIFY_SETTLE_MS", 0)
     flow = config_flow.AdjustableBedConfigFlow()
     flow.hass = hass
-    report = await flow._probe_capabilities(
-        ADDRESS,
-        "auto",
-        const.BED_TYPE_STAREEP,
-        variant,
-        stareep_confirmed_address=ADDRESS,
-    )
+    with virtual_clock():
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        report = await flow._probe_capabilities(
+            ADDRESS,
+            "auto",
+            const.BED_TYPE_STAREEP,
+            variant,
+            stareep_confirmed_address=ADDRESS,
+            stareep_app_profile=app106.VERSION_106 if version_106 else None,
+        )
+        query_delay = app106.MI_QUERY_DELAY_MS / 1000 if version_106 else 0
+        assert loop.time() - start == pytest.approx(query_delay)
     assert report.stareep_receiver == (ADDRESS, variant), report.error
+    assert report.stareep_version_106 is version_106
     assert establish.await_args.kwargs["use_services_cache"] is False
     client.disconnect.assert_awaited_once()
     assert _writes(client) == [query]
@@ -1091,17 +1185,16 @@ async def test_stareep_model_selection_runs_the_probe_before_saving(
     monkeypatch.setattr(config_flow, "discover_services", AsyncMock(return_value=True))
     monkeypatch.setattr(config_flow, "async_prepare_fresh_proxy_gatt", AsyncMock(return_value=None))
     monkeypatch.setattr(runtime.app, "NOTIFY_SETTLE_MS", 0)
+    monkeypatch.setattr(app106, "MI_QUERY_DELAY_MS", 0)
+    probe = AsyncMock(wraps=runtime.probe_receiver)
+    monkeypatch.setattr(runtime, "probe_receiver", probe)
 
     manager = hass.config_entries.flow
     entry = MockConfigEntry(
         domain=const.DOMAIN,
         title="Existing bed",
         unique_id=ADDRESS,
-        data={
-            CONF_ADDRESS: ADDRESS,
-            CONF_NAME: "Existing bed",
-            const.CONF_BED_TYPE: "linak",
-        },
+        data={**_entry(variant), CONF_NAME: "Existing bed"},
     )
     if reconfigure:
         entry.add_to_hass(hass)
@@ -1119,6 +1212,7 @@ async def test_stareep_model_selection_runs_the_probe_before_saving(
         result["flow_id"],
         {
             const.CONF_PROTOCOL_VARIANT: variant,
+            const.CONF_STAREEP_APP_PROFILE: app106.VERSION_106,
             const.CONF_STAREEP_RECEIVER: ADDRESS,
         },
     )
@@ -1133,15 +1227,26 @@ async def test_stareep_model_selection_runs_the_probe_before_saving(
     result = await _advance_progress(hass, result)
     assert _writes(client) == ([vectors.MI_QUERY] if variant.startswith("mi") else [])
     client.start_notify.assert_awaited_once()
+    probe.assert_awaited_once_with(client, ADDRESS, variant, version_106=True)
     if reconfigure:
-        assert entry.data[const.CONF_BED_TYPE] == "linak"
+        assert const.CONF_STAREEP_APP_PROFILE not in entry.data
         assert result["step_id"] == "migration_confirm"
+        review = result["description_placeholders"]
+        assert review["current"] == f"Stareep 1.1.0, {app.CHOICES[variant]}"
+        assert review["selection"] == f"Stareep 1.0.6, {app.CHOICES[variant]}"
+        assert "Reading" in review["summary"]
+        assert "Stretch" in review["summary"]
         result = await manager.async_configure(result["flow_id"], {"action": "apply"})
         assert result["reason"] == "migration_applied"
+        assert result["description_placeholders"]["current"] == review["current"]
+        assert result["description_placeholders"]["selection"] == review["selection"]
         assert entry.data[const.CONF_PROTOCOL_VARIANT] == variant
+        assert entry.data[const.CONF_STAREEP_APP_PROFILE] == app106.VERSION_106
+        assert entry.data[const.CONF_PROFILE_ID] == f"stareep:{variant}@v106"
     else:
         assert result["step_id"] == "verify_connection"
         result = await manager.async_configure(result["flow_id"], {})
         assert result["type"] is FlowResultType.CREATE_ENTRY
         assert result["data"][const.CONF_PROTOCOL_VARIANT] == variant
         assert result["data"][const.CONF_MOTOR_COUNT] == 4
+        assert result["data"][const.CONF_STAREEP_APP_PROFILE] == app106.VERSION_106

@@ -144,16 +144,17 @@ def fi_massage_state(data: bytes) -> tuple[int, int, int, int] | None:
     return None
 
 
+def fi_angle(part: int, target: int) -> bytes:
+    """Encode a scene target at the app's standard speed."""
+    return ff_frame.summed(1, 0x16, bytes((0x55, part, target)) + bytes(7))
+
+
 def fi_stretch_steps(variant: str) -> tuple[tuple[bytes, ...], ...]:
     """Build the quick action's five raise/flat pairs and supported axes."""
-
-    def angle(part: int, target: int) -> bytes:
-        return ff_frame.summed(1, 0x16, bytes((0x55, part, target)) + bytes(7))
-
-    raise_pair = (angle(2, 40), angle(3, 35))
-    flat_pair = (angle(2, 0), angle(3, 0))
-    extra_flat = (angle(4, 0), angle(1, 0)) if variant in FI_EXTRA_MOTORS else ()
-    first = ((angle(4, 4), angle(1, 0)) if extra_flat else ()) + raise_pair
+    raise_pair = (fi_angle(2, 40), fi_angle(3, 35))
+    flat_pair = (fi_angle(2, 0), fi_angle(3, 0))
+    extra_flat = (fi_angle(4, 0), fi_angle(1, 0)) if variant in FI_EXTRA_MOTORS else ()
+    first = ((fi_angle(4, 4), fi_angle(1, 0)) if extra_flat else ()) + raise_pair
     return (
         (first, flat_pair)
         + (raise_pair, flat_pair) * (STRETCH_CYCLES - 2)

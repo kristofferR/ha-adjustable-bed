@@ -403,6 +403,7 @@ from .const import (
     CONF_STARCODE_M1X12_PROFILE,
     CONF_STARCODE_M5X5_PROFILE,
     CONF_STARCODE_TRANSPORT_SELECTOR,
+    CONF_STAREEP_APP_PROFILE,
     CONF_STAREEP_RECEIVER,
     CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     CONF_TSI_RFP_RECEIVER,
@@ -460,6 +461,7 @@ from .const import (
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     STARCODE_APP_CONNECTION_TIMEOUT_SECONDS,
+    STAREEP_APP_PROFILE_106,
     STRICT_IFLEX_RECEIVER_TYPES,
     SVANE_VARIANT_JENSEN_LINON,
     SVANE_VARIANTS,
@@ -2228,6 +2230,8 @@ def _configure_questions(
         None,
     )
     route_keys = set(family.route_keys) if family is not None else set()
+    if data.get(CONF_BED_TYPE) == BED_TYPE_STAREEP:
+        route_keys.add(CONF_STAREEP_APP_PROFILE)
     return dataclasses.replace(
         profile,
         questions=tuple(q for q in profile.questions if q.key not in route_keys),
@@ -2785,6 +2789,7 @@ class CapabilityReport:
     banville_receiver_valid: bool | None = None
     harlequin_receiver_valid: bool | None = None
     stareep_receiver: tuple[str, str] | None = None
+    stareep_version_106: bool = False
     beyond_sleep_receiver_valid: bool = False
     ambient_transport_valid: bool | None = None
     garvee_receiver_valid: bool | None = None
@@ -8085,7 +8090,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MORPHEUS else {}
             ),
             **(
-                {"stareep_confirmed_address": self._pending_entry.get(CONF_STAREEP_RECEIVER)}
+                {
+                    "stareep_confirmed_address": self._pending_entry.get(CONF_STAREEP_RECEIVER),
+                    "stareep_app_profile": self._pending_entry.get(CONF_STAREEP_APP_PROFILE),
+                }
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_STAREEP else {}
             ),
             **(
@@ -8506,6 +8514,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         neomotion_transport: str = "auto",
         aeroflex_selection: Mapping[str, object] | None = None,
         stareep_confirmed_address: object = None,
+        stareep_app_profile: object = None,
         mattress1st_selection: Mapping[str, Any] | None = None,
         sealy_smart_life_name: object = None,
         svenson_layout: str | None = None,
@@ -9435,9 +9444,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         from .beds.stareep import probe_receiver
 
                         _report(SetupAction.READING_CAPABILITIES)
-                        await probe_receiver(client, address, protocol_variant)
+                        version_106 = stareep_app_profile == STAREEP_APP_PROFILE_106
+                        await probe_receiver(
+                            client, address, protocol_variant, version_106=version_106
+                        )
                         assert protocol_variant is not None  # The probe rejects an unspecified model.
                         report.stareep_receiver = (address.upper(), protocol_variant)
+                        report.stareep_version_106 = version_106
                         report.writable_count = 1
                         return report
                     if bed_type == BED_TYPE_DUNLOPILLO_OFFLINE:
@@ -10580,6 +10593,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             isinstance(report, CapabilityReport) and report.connected
             and isinstance(address, str)
             and report.stareep_receiver == (address.upper(), data.get(CONF_PROTOCOL_VARIANT))
+            and report.stareep_version_106 == (
+                data.get(CONF_STAREEP_APP_PROFILE) == STAREEP_APP_PROFILE_106
+            )
         )
 
     async def async_step_verify_connection(

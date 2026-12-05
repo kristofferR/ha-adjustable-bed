@@ -44,9 +44,11 @@ from homeassistant.helpers.translation import async_get_translations
 from .app_families import GUIDED_FAMILIES, AppFamily
 from .const import (
     BED_TYPE_QMS_TRIMIX,
+    BED_TYPE_STAREEP,
     CONF_BED_TYPE,
     CONF_PROTOCOL_VARIANT,
     CONF_QMS_TRIMIX_RECEIVER,
+    CONF_STAREEP_RECEIVER,
     DOMAIN,
     PAIR_SIDES,
 )
@@ -270,6 +272,11 @@ async def _async_preview_labels(
 
         if not selection_errors(data, address):
             preview_data[CONF_QMS_TRIMIX_RECEIVER] = preview_address
+    elif data.get(CONF_BED_TYPE) == BED_TYPE_STAREEP:
+        from .profiles.stareep import receiver_confirmed
+
+        if receiver_confirmed(address, data.get(CONF_STAREEP_RECEIVER)):
+            preview_data[CONF_STAREEP_RECEIVER] = preview_address
 
     preview = ConfigEntry(
         # The runtime builds from the stored profile id, which staged data
