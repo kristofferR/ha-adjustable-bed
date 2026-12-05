@@ -730,6 +730,7 @@
           "read_positions": "Read bed position",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_presets": "Presets",
+          "smart_life_sleep_layout": "Sleep readings",
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "ergobq_serial": "ErgoBQ six-byte serial (hex, optional)",
@@ -833,6 +834,7 @@
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
+          "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
@@ -1387,6 +1389,7 @@
       "dorsal_roomi_receiver": "Choose a receiver whose Bluetooth name contains QRRM for Roomi controls.",
       "relax_motion_model": "Enter the model number the Relax Motion app shows for your bed.",
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
+      "smart_life_base_id": "Enter the Bluetooth ID ending in eight digits, or leave it empty if your receiver uses the movement controls without one.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
@@ -1575,6 +1578,7 @@
           "agingplace_selected_side": "Chosen sensor side",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_presets": "Presets",
+          "smart_life_sleep_layout": "Sleep readings",
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "sleep_assistant_identity": "Device identity",
@@ -1700,6 +1704,7 @@
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
+          "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
@@ -1904,6 +1909,7 @@
           "read_positions": "Read bed position",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_presets": "Presets",
+          "smart_life_sleep_layout": "Sleep readings",
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "sleep_assistant_identity": "Device identity",
@@ -2000,6 +2006,7 @@
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
+          "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
@@ -2179,6 +2186,7 @@
           "read_positions": "Read bed position",
           "sleep_assist_pro_controls": "Controls shown in Sleep Assist Pro",
           "sleep_assistant_presets": "Presets",
+          "smart_life_sleep_layout": "Sleep readings",
           "sleep_assistant_controls": "Additional controls",
           "sleep_assistant_lighting": "Lighting model",
           "sleep_assistant_identity": "Device identity",
@@ -2275,6 +2283,7 @@
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
+          "smart_life_sleep_layout": "Choose the readings available on your bed. Select Off if it has no built-in sleep sensors.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "sleep_assistant_identity": "Eight decimal digits from the selected bed identity. Leave empty if unknown.",
@@ -2507,6 +2516,7 @@
       "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
+      "smart_life_base_id": "Enter the Bluetooth ID ending in eight digits, or leave it empty if your receiver uses the movement controls without one.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
       "sealy_smart_life_name": "Enter the case-sensitive KSPSBED or KSSLBED Bluetooth name from Sealy Smart Life China.",
@@ -2915,6 +2925,9 @@
       },
       "sleep_assist_pro_side_b_down": {
         "name": "Side B head down"
+      },
+      "smart_life_massage_timer_cycle": {
+        "name": "Cycle massage timer"
       },
       "axis_massage_timer": {
         "name": "Cycle massage timer"
@@ -15805,6 +15818,9 @@
     }
   },
   "exceptions": {
+    "smart_life_base_settings": {
+      "message": "Check the Smart Life Base settings and Bluetooth ID."
+    },
     "stareep_model": {
       "message": "Choose the Stareep model and confirm the address of the standalone receiver."
     },

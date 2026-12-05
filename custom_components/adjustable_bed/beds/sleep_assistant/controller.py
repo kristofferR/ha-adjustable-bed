@@ -345,8 +345,11 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
                 self._live(link)
             except ServiceValidationError:
                 return
-            self.forward_raw_notification(codec.NOTIFY, bytes(data))
-            for frame in codec.split_notifications(bytes(data)):
+            packet = bytes(data)
+            self.forward_raw_notification(
+                codec.NOTIFY, packet, log_payload=not codec.private_notification(packet)
+            )
+            for frame in self._notification_frames(packet):
                 self._receive(frame)
 
         try:
@@ -357,6 +360,9 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
                 self._subscription_token = None
             raise
         self._notifying = True
+
+    def _notification_frames(self, packet: bytes) -> list[bytes]:
+        return codec.split_notifications(packet)
 
     async def stop_notify(self) -> None:
         link = self._link

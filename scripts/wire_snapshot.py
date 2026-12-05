@@ -2645,6 +2645,16 @@ def default_scenario(bed_type: str) -> Scenario:
                         "sleep_assist_pro_controls": ["head", "feet", "flat", "zero_g"]},
             replies={"write:37313032303630363830": ",".join(["83000000000000000000"] * 6)},
         )
+    if bed_type == const.BED_TYPE_SMART_LIFE_BASE:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
+            entry_data={
+                const.CONF_BLE_DEVICE_NAME: "KSBT001020304",
+                "sleep_assistant_presets": ["o1", "o2", "o3", "o4"],
+                "sleep_assistant_controls": ["m1", "m2", "m3", "m4"],
+                "has_light": True,
+            },
+        )
     if bed_type == "sleep_assistant":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="sleep_assistant")
     if bed_type == const.BED_TYPE_LINX:
@@ -5184,7 +5194,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             return
         if controller._coordinator.bed_type in {
             "sven", "symphony", "linx", "lp_comfort", "agingplace", "ergo_wellness", "sleep_assistant",
-            "ergoguest", "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
+            "ergoguest", "smart_life_base", "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
             "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient",
             "ergobq", "ronco_motion", "aminach_control",
         }:
