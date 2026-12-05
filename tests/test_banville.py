@@ -57,15 +57,17 @@ async def test_layout_is_independent_of_the_driver(variant):
         4: ("head", "feet", "tilt", "lumbar"),
         5: ("left_head", "right_head", "both_heads", "right_tilt", "left_tilt", "both_tilts", "feet"),
     }
+    default_layout = variant.endswith("_unknown")
+    has_massage = profile.motors in (3, 4) and not default_layout
     assert tuple(spec.key for spec in controller.motor_control_specs) == axes[profile.motors]
-    assert controller.supports_massage == (profile.motors in (3, 4))
-    assert controller.reports_massage_state == controller.supports_massage
-    assert bool(controller.controller_state_binary_sensor_specs) == controller.supports_massage
+    assert controller.supports_massage == has_massage
+    assert controller.reports_massage_state == has_massage
+    assert bool(controller.controller_state_binary_sensor_specs) == has_massage
     assert controller.alarm_capability is not None
     assert not controller.alarm_capability.weekdays
-    assert ("massage" in controller.alarm_capability.wake_actions) == controller.supports_massage
+    assert ("massage" in controller.alarm_capability.wake_actions) == (has_massage or default_layout)
     assert controller.controller_state_sensor_specs[0].state_key == ALARM_TIME
-    assert controller.supports_lights == controller.supports_massage
+    assert controller.supports_lights == (has_massage or default_layout)
     assert controller.supports_memory_programming == (profile.driver == "p2")
     assert not controller.supports_single_address_pairing
     assert not controller.position_number_specs
@@ -74,9 +76,7 @@ async def test_layout_is_independent_of_the_driver(variant):
         await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
     writes = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
     assert ("00c0" if profile.driver == "p1" else "2a000003810101") in writes
-    assert (("00b0" if profile.driver == "p1" else "2a000002810103") in writes) == (
-        profile.motors in (3, 4)
-    )
+    assert (("00b0" if profile.driver == "p1" else "2a000002810103") in writes) == has_massage
 
 
 @pytest.mark.parametrize("name", ["SmartBedD001", "aSMARTBED123", "Other", ""])
@@ -95,6 +95,39 @@ def test_generic_nordic_name_does_not_discover_banville():
             name, ADDRESS, service_uuids=[const.NORDIC_UART_SERVICE_UUID],
         ))
         assert result.bed_type != const.BED_TYPE_BANVILLE
+        assert const.BED_TYPE_BANVILLE not in (result.ambiguous_types or ())
+
+
+@pytest.mark.parametrize(("platform_name", "expected"), [
+    ("sMARTbEDD1", True), ("SmartBed1", True), ("XSmartBed1", False), (None, False),
+])
+def test_banville_scan_requires_platform_prefix_and_manufacturer_record(platform_name, expected):
+    info = _make_service_info("SmartBed1", ADDRESS, manufacturer_data={0x1234: b""})
+    info.device.name = platform_name
+    result = detect_bed_type_detailed(info)
+    assert result.bed_type != const.BED_TYPE_BANVILLE
+    assert (const.BED_TYPE_BANVILLE in (result.ambiguous_types or ())) is expected
+
+
+def test_banville_scan_does_not_displace_a_known_receiver():
+    info = _make_service_info(
+        "Linak Bed", ADDRESS, service_uuids=[const.LINAK_CONTROL_SERVICE_UUID],
+        manufacturer_data={0x1234: b""},
+    )
+    info.device.name = "SmartBed1"
+    result = detect_bed_type_detailed(info)
+    assert const.BED_TYPE_BANVILLE not in (result.ambiguous_types or ())
+    assert result.bed_type == const.BED_TYPE_LINAK
+    assert result.confidence == 1.0
+
+
+async def test_live_builder_selects_driver_from_platform_name():
+    controller = await build_controller(SimpleNamespace(
+        variant="p2_unknown", client=_client(), coordinator=_FactoryCoordinator(),
+        advertisement_local_name="SmartBed1", advertisement_name="SmartBed1",
+        live_device_name="sMARTbEDD1",
+    ))
+    assert controller.driver == "p2"
 
 
 @pytest.mark.parametrize(
@@ -313,26 +346,50 @@ async def test_alarm_hydration_and_exact_observer_enabled(driver, alarm_query, a
     )
 
 
-@pytest.mark.parametrize(("negotiate_rgb", "wire_mode"), [(False, "00"), (True, "02")])
-async def test_p2_light_report_with_other_mode_preserves_current_mode(negotiate_rgb, wire_mode):
+@pytest.mark.parametrize(("mfp_timing", "report_mode", "wire_mode"), [
+    (None, "04", "00"), ("before", "04", "02"), ("after", "00", "02"),
+])
+async def test_p2_light_uses_latest_mode_and_preserves_all_four_bytes(mfp_timing, report_mode, wire_mode):
     coordinator = _FactoryCoordinator()
     coordinator.record_command_trace = MagicMock()
     client = coordinator.client = _client()
-    controller = BanvilleController(coordinator, PROFILES["p2_4"])
+    controller = BanvilleController(coordinator, PROFILES["p2_unknown"])
+    mfp = bytearray.fromhex("2a000005810e01010000000002")
 
     async def write(_char, data, *, response):
         if data.hex() == "2a0000048100":
-            client.start_notify.await_args.args[1](None, bytearray.fromhex("2a0000048106040104030201"))
+            callback = client.start_notify.await_args.args[1]
+            callback(None, bytearray.fromhex(f"2a0000048106{report_mode}0104030201"))
+            if mfp_timing == "after":
+                callback(None, mfp)
 
     client.write_gatt_char.side_effect = write
     await controller.async_discover_capabilities()
     await controller.start_notify()
-    if negotiate_rgb:
-        client.start_notify.await_args.args[1](None, bytearray.fromhex("2a000005810e01010000000002"))
+    if mfp_timing == "before":
+        client.start_notify.await_args.args[1](None, mfp)
     await controller.lights_toggle()
     assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
         "2a0000048100", f"aa0000040106{wire_mode}0004030201", "2a0000048100",
     ]
+
+
+@pytest.mark.parametrize(("driver", "frame", "query"), [
+    ("p1", "0705ff08062a00010101", "00c0"),
+    ("p2", "aa000003020801ff0801062a0001", "2a000003810101"),
+])
+async def test_default_layout_allows_massage_as_an_alarm_mode(hass, driver, frame, query):
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = BanvilleController(coordinator, PROFILES[f"{driver}_unknown"])
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        await call_set_alarm(hass, controller, {
+            "enabled": True, "time": "06:42:00", "wake_action": "massage", "gentle_wake": True,
+        }, bed_type=const.BED_TYPE_BANVILLE)
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [frame, query]
 
 
 @pytest.mark.parametrize(("driver", "query", "feedback", "motion", "values"), (
@@ -426,6 +483,7 @@ async def test_late_feature_retries_are_serialized_deduplicated_and_link_bound(r
     ("p2_4", "SmartBedD1", "write", False),
     ("p1_5", "SmartBed1", "write-without-response", True),
     ("p2_5", "SmartBedD1", "write-without-response", True),
+    ("p2_unknown", "SmartBedD1", "write-without-response", True),
 ])
 async def test_manual_setup_checks_driver_and_gatt_without_writes(
     hass, enable_custom_integrations, variant, name, write_property, valid,
@@ -464,6 +522,6 @@ async def test_manual_setup_checks_driver_and_gatt_without_writes(
     assert (result["type"] is FlowResultType.CREATE_ENTRY) is valid
     if valid:
         assert result["data"][const.CONF_MOTOR_COUNT] == PROFILES[variant].motors
-        assert result["data"][const.CONF_HAS_MASSAGE] is PROFILES[variant].has_accessories
+        assert result["data"][const.CONF_HAS_MASSAGE] is PROFILES[variant].has_massage
     assert client.start_notify.await_count == int(valid)
     client.write_gatt_char.assert_not_awaited()

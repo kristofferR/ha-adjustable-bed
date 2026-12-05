@@ -396,7 +396,7 @@ class BanvilleController(OkinUartController):
 
     @property
     def alarm_capability(self) -> AlarmCapability:
-        return _ALARM if self.profile.has_accessories else _POSITION_ALARM
+        return _ALARM if self.profile.supports_massage_alarm else _POSITION_ALARM
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         link, cancel = self._live(), self._coordinator.cancel_command
@@ -454,7 +454,7 @@ class BanvilleController(OkinUartController):
 
     @property
     def supports_lights(self) -> bool:
-        return self.profile.has_accessories
+        return self.profile.has_light
 
     @property
     def supports_light_toggle_control(self) -> bool:
@@ -495,6 +495,8 @@ class BanvilleController(OkinUartController):
         if report is None:
             await self._write(link, wire.light(self.driver), cancel)
         else:
+            # A feature reply can arrive after the light report and change its mode.
+            report = report._replace(mode=self._light_mode)
             with self.sent_state(UNDER_BED_LIGHTS_ON(not report.on)):
                 await self._write(link, wire.light(self.driver, report), cancel)
             await self._write(link, wire.CHECK_LIGHT, cancel, track=False)
@@ -514,7 +516,7 @@ class BanvilleController(OkinUartController):
 
     @property
     def supports_massage(self) -> bool:
-        return self.profile.has_accessories
+        return self.profile.has_massage
 
     @property
     def reports_massage_state(self) -> bool:
@@ -541,8 +543,9 @@ class BanvilleController(OkinUartController):
     async def _refresh_status(self) -> None:
         for frame in (wire.check_state(self.driver), wire.check_alarm(self.driver)):
             await self.write_command(frame)
-        if self.profile.has_accessories and self.driver == "p2":
+        if self.driver == "p2" and self.supports_massage:
             await self.write_command(wire.check_massage(self.driver))
+        if self.supports_light_state_feedback:
             await self.write_command(wire.CHECK_LIGHT)
 
     @property
@@ -600,6 +603,6 @@ async def build_controller(ctx: BuildContext) -> BanvilleController:
         if profile is None:
             raise BedNotConnectedError(_GATT_ERROR)
     else:
-        name = ctx.advertisement_local_name or ctx.live_device_name or ctx.advertisement_name
+        name = ctx.live_device_name or ctx.advertisement_local_name or ctx.advertisement_name
         profile = validate_receiver(ctx.variant, name)
     return BanvilleController(ctx.coordinator, profile)
