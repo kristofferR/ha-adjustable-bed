@@ -1,8 +1,4 @@
-"""Intellibed Sleep Genius 2.1.67: explicit OLD and HHC non-motion routes.
-
-No STOP, physical refresh timeout or position parser is established. The app's
-four-byte HHC voice timer is deliberately outside the exposed binary actions.
-"""
+"""Intellibed Sleep Genius 2.1.67 OLD and HHC routes."""
 
 from __future__ import annotations
 
@@ -11,10 +7,13 @@ from dataclasses import dataclass, field
 from typing import Final, Literal
 
 from ..codec import keeson, motomotion
-from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
+from ..execution import STREAM_HOLD, ExecutionCapabilities
 
 CHOICES: Final = {"old": "Old / white remote", "hhc": "HHC / silver remote"}
 COLOR_OFFSETS_MS: Final = (300, 400, 500, 600)
+MOVE_INTERVAL_MS: Final = 100
+HHC_TIMER_INCREMENT: Final = bytes.fromhex("00 02 00 00")
+HHC_TIMER_FINISH_MS: Final = 100
 
 
 def uuid(short: str) -> str:
@@ -50,10 +49,13 @@ class Profile:
     notify_service: str
     notify_uuid: str
     actions: Mapping[str, Action]
-    execution: ExecutionCapabilities = NO_EXECUTION_CAPABILITIES
+    movements: Mapping[str, Action]
+    presets: Mapping[str, Action]
+    execution: ExecutionCapabilities = STREAM_HOLD
     # The screen dispatches only FFE4, even when HHC subscribes to FFE1.
     ui_notify_uuid: str = uuid("ffe4")
     colors: Mapping[str, Color] = field(default_factory=dict)
+    timers: Mapping[int, Action] = field(default_factory=dict)
 
     def encode(self, action: Action) -> bytes:
         if self.key == "old":
@@ -76,6 +78,18 @@ PROFILES: Final[dict[str, Profile]] = {
             "massage_off": Action("Stop all massage", 0x2000000, 0, 0, False),
             "timer_cycle": Action("Increase massage timer", 0x200, 0, 0, False),
             "light_toggle": Action("Light toggle", 0x20000, 0, 100, True),
+        },
+        movements={
+            "back_up": Action("Raise back", 0x01),
+            "back_down": Action("Lower back", 0x02),
+            "legs_up": Action("Raise legs", 0x04),
+            "legs_down": Action("Lower legs", 0x08),
+        },
+        presets={
+            "flat": Action("Flat", 0x08000000),
+            "tv": Action("TV", 0x1000),
+            "zero_g": Action("Zero gravity", 0x4000),
+            "lounge": Action("Lounge", 0x2000),
         },
     ),
     "hhc": Profile(
@@ -101,11 +115,28 @@ PROFILES: Final[dict[str, Profile]] = {
             "light_on": Action("White light on", 0x80F1, 0, 100, True),
             "light_off": Action("White light off", 0x80F2, 0, 100, True),
         },
+        movements={
+            "back_up": Action("Raise back", 0x02),
+            "back_down": Action("Lower back", 0x01),
+            "legs_up": Action("Raise legs", 0x08),
+            "legs_down": Action("Lower legs", 0x04),
+        },
+        presets={
+            "flat": Action("Flat", 0x5555),
+            "tv": Action("TV", 0x800A),
+            "zero_g": Action("Zero gravity", 0x800B),
+            "lounge": Action("Lounge", 0x800C),
+        },
         colors={
             "blue": Color("Blue", (0x02, 0x52, 0x77)),
             "green": Color("Green", (0x00, 0x40, 0x00)),
             "light_blue": Color("Light blue", (0x02, 0x78, 0x32)),
             "purple": Color("Purple", (0x50, 0x02, 0x77)),
+        },
+        timers={
+            10: Action("Massage timer 10 minutes", 0x827B, delay_ms=100),
+            20: Action("Massage timer 20 minutes", 0x827C, delay_ms=100),
+            30: Action("Massage timer 30 minutes", 0x827D, delay_ms=100),
         },
     ),
 }
