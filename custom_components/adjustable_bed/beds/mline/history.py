@@ -47,15 +47,15 @@ def records(payload: bytes, now: datetime) -> list[Record]:
 
 def grouped(items: list[Record]) -> list[list[Record]]:
     # Stable sort keeps the first occurrence at an equal timestamp.
-    unique: dict[datetime, Record] = {}
+    unique: dict[float, Record] = {}
     for row in items:
-        unique.setdefault(row.time, row)
+        unique.setdefault(row.time.timestamp(), row)
     groups: list[list[Record]] = [[]]
-    for stamp in sorted(unique):
-        record = unique[stamp]
-        previous = groups[-1][-1] if groups[-1] else None
+    previous: float | None = None
+    for stamp, record in sorted(unique.items()):
         limit = 30 if record.time.hour < 6 or record.time.hour >= 22 else 5
-        if previous and (record.time - previous.time).total_seconds() > limit * 60:
+        if previous is not None and stamp - previous > limit * 60:
             groups.append([])
         groups[-1].append(record)
+        previous = stamp
     return groups

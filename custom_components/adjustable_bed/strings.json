@@ -16230,7 +16230,7 @@
         },
         "acknowledge": {
           "name": "Acknowledge history",
-          "description": "Send the app’s acknowledgement after a completed history read that contains decoded records."
+          "description": "Acknowledge a completed history reply, including replies with no qualifying report."
         }
       }
     },

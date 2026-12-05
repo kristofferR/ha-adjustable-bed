@@ -43,6 +43,8 @@ from ..mline.transport import Link, MLineTransportController
 from .history import HistoryRead
 
 if TYPE_CHECKING:
+    from homeassistant.util.json import JsonValueType
+
     from ...coordinator import AdjustableBedCoordinator
 
 PRIVACY: Final = StateKey[bool | None]("meise_motion_privacy")
@@ -275,7 +277,7 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
             self._receive_privacy(data)
             enabled = data[15] == 1
             self.forward_controller_state_updates(
-                ANTI_SNORE(enabled), ANTI_SNORE_LEVEL(app.LEVEL_NAMES.get(data[16]) if enabled else None),
+                ANTI_SNORE(enabled), ANTI_SNORE_LEVEL(app.LEVEL_NAMES.get(data[16], "Low") if enabled else "Low"),
             )
         elif self.sleep_settings and (live := wire.live(data)) is not None:
             self._publish_live(live)
@@ -643,7 +645,9 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
         if cancel.is_set():
             raise invalid("meise_motion_history_cancelled")
 
-    async def read_history(self, *, all_records: bool, acknowledge: bool = False) -> HistoryRead:
+    async def read_history(
+        self, *, all_records: bool, acknowledge: bool = False
+    ) -> dict[str, JsonValueType]:
         self.validate_sleep_settings()
         if self._history is not None:
             raise invalid("meise_motion_history_busy")
@@ -654,9 +658,12 @@ class MeiseMotionController(ProfileExecution[app.Profile], MLineTransportControl
         try:
             await self._write_history_pair(link, wire.AUXILIARY[key], cancel)
             await transfer.collect(lambda: self._validate_write_link(link), cancel)
-            if acknowledge and transfer.rows:
-                await self._write_history_pair(link, wire.AUXILIARY["confirmGainHistoryData"], cancel)
-            return transfer
+            response = transfer.response()
+            if acknowledge:
+                if transfer.has_reply:
+                    await self._write_history_pair(link, wire.AUXILIARY["confirmGainHistoryData"], cancel)
+                response["acknowledged"] = transfer.has_reply
+            return response
         finally:
             self._history = None
 

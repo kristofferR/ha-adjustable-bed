@@ -1,21 +1,60 @@
-"""One bounded read of meise.motion's raw local history records."""
+"""Bounded reads and report grouping for meise.motion's local history."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
+from itertools import pairwise
 from typing import Final
 
 from homeassistant.util import dt as dt_util
+from homeassistant.util.json import JsonValueType
 
 from ...errors import invalid
-from ..mline.history import Record, decoded_records
+from ..mline.history import Record, decoded_records, grouped
 
 IDLE_SECONDS: Final = 1.0
 TRANSFER_SECONDS: Final = 30.0
 RECORD_LIMIT: Final = 8192
 AGE_SECONDS: Final = timedelta(days=365).total_seconds()
+MIN_REPORT_SECONDS: Final = 600
+
+
+def _sample(row: Record) -> dict[str, JsonValueType]:
+    sleep_state = row.raw[6] & 15
+    return {
+        "time": row.time.isoformat(),
+        "heart": row.raw[3],
+        "breath": row.raw[4],
+        "state": row.raw[5],
+        "sleep_state": sleep_state if sleep_state in (1, 2, 3, 4) else 0,
+    }
+
+
+def _reports(rows: list[Record]) -> list[JsonValueType]:
+    reports: list[JsonValueType] = []
+    for group in grouped(rows):
+        if not group or group[-1].time.timestamp() - group[0].time.timestamp() < MIN_REPORT_SECONDS:
+            continue
+        samples: list[JsonValueType] = [_sample(group[0])]
+        for previous, current in pairwise(group):
+            stamp = previous.time.timestamp()
+            if current.time.timestamp() - stamp == 120:
+                interpolated = _sample(previous)
+                interpolated.update(
+                    time=datetime.fromtimestamp(stamp + 60, previous.time.tzinfo).isoformat(),
+                    heart=(previous.raw[3] + current.raw[3]) // 2,
+                    breath=(previous.raw[4] + current.raw[4]) // 2,
+                )
+                samples.append(interpolated)
+            samples.append(_sample(current))
+        reports.append({
+            "start": group[0].time.isoformat(),
+            "end": group[-1].time.isoformat(),
+            "records": samples,
+        })
+    return reports
 
 
 class HistoryRead:
@@ -42,6 +81,13 @@ class HistoryRead:
                     break
                 self.rows.append(row)
         self.activity.set()
+
+    def response(self) -> dict[str, JsonValueType]:
+        return {
+            "received": self.has_reply,
+            "records": [_sample(row) for row in self.rows],
+            "reports": _reports(self.rows),
+        }
 
     async def collect(self, require_link: Callable[[], None], cancel: asyncio.Event) -> None:
         loop = asyncio.get_running_loop()

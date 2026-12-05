@@ -46,23 +46,9 @@ async def handle_sleep_settings(call: ServiceCall) -> ServiceResponse:
                 call.data["enabled"], POSITIONS[call.data["position"]], LEVELS[call.data["level"]]
             )
             return
-        acknowledge = call.data["acknowledge"]
-        transfer = await controller.read_history(
-            all_records=call.data["all_records"], acknowledge=acknowledge
-        )
-        result["received"] = transfer.has_reply
-        if acknowledge:
-            result["acknowledged"] = bool(transfer.rows)
-        result["records"] = [
-            {
-                "time": row.time.isoformat(),
-                "heart": row.raw[3],
-                "breath": row.raw[4],
-                "state": row.raw[5],
-                "sleep_state": row.raw[6] & 15 if row.raw[6] & 15 in (1, 2, 3, 4) else 0,
-            }
-            for row in transfer.rows
-        ]
+        result.update(await controller.read_history(
+            all_records=call.data["all_records"], acknowledge=call.data["acknowledge"],
+        ))
 
     await _preflight_and_execute(
         targets,

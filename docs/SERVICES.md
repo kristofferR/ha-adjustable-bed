@@ -2019,11 +2019,18 @@ privacy and the shared alarm action for wake schedules.
 | `position` | `head` or `elevation` for automatic anti-snore. |
 | `level` | `low`, `medium` or `high` for automatic anti-snore. |
 | `all_records` | For history, request all stored records. The default requests only new records. |
-| `acknowledge` | Send the app’s acknowledgement after receiving valid history records. Defaults to off. |
+| `acknowledge` | Send acknowledgement after a completed history reply. Defaults to off. |
 
-History returns whether the bed replied and the decoded records with their
-timestamps. When acknowledgement is enabled, the response reports whether
-both acknowledgement writes were sent.
+History returns whether the bed replied, the decoded `records` in received
+order, and `reports`. Each report contains its start and end timestamps
+and chronologically grouped records, with the app's interpolation at
+two-minute gaps. Reports span at least ten minutes.
+
+If requested, Home Assistant sends both acknowledgement writes after
+preparing the response, including when the bed replied with no qualifying
+report. A request with no history reply or a failed read sends no acknowledgement.
+The service response is the history output. Home Assistant keeps no separate
+copy of these reports.
 
 The **Test anti-snore head lift** and **Test anti-snore elevation** buttons
 run the corresponding demo after confirmation.
