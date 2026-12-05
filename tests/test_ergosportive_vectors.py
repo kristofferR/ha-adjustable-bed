@@ -33,7 +33,7 @@ def test_corrected_secondary_release_and_recovered_ascii_builder():
 
 
 def test_signed_normal_sensor_retention_absence_and_truncation():
-    sensor = codec.ErgoSportiveNormalSensor()
+    sensor = codec.ErgoSportiveSensor()
     frame = bytearray(15)
     frame[0], frame[9], frame[10], frame[12] = 0x8A, 0xFE, 0x80, 1
     assert sensor.feed(frame)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from unittest.mock import AsyncMock
 
 import pytest
@@ -13,6 +14,7 @@ from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.keeson import ergosportive as bed
 from custom_components.adjustable_bed.codec import sleep_assistant as codec
 from custom_components.adjustable_bed.profiles import ergosportive as app
+from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from tests.hold_lease_wire import _tool, virtual_clock
 
 ADDRESS = "AA:BB:CC:DD:01:A0"
@@ -82,7 +84,7 @@ async def test_native_setup_requires_explicit_release_and_optional_sensor(hass, 
     await finish_new_bed(flow, result)
     saved = flow._finish_with_verify.await_args.args[0]
     assert app.selected(saved).controls == {"head", "tilt", "lamp"}
-    assert app.selected(saved).old_dsp_normal
+    assert app.selected(saved).sensor == "old_dsp_normal"
     assert resolve_profile_id(saved) == f"ergosportive:{variant}"
 
 
@@ -105,7 +107,7 @@ async def test_all_selected_actions_and_sensor_entities(
     with virtual_clock():
         for name, word in app.WORDS.items():
             mock_bleak_client.write_gatt_char.reset_mock()
-            if name in controller.held_control_options:
+            if name in controller.held_control_options and name not in app.MEMORY_CONTROLS:
                 await hass.services.async_call(
                     const.DOMAIN,
                     "hold_control",
@@ -163,11 +165,15 @@ async def test_all_selected_actions_and_sensor_entities(
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
-async def connected(hass, client, variant="remote", controls=None, response=True):
+async def connected(
+    hass, client, variant="remote", controls=None, response=True, sensor="old_dsp_normal",
+):
     from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 
     client.services = gatt(response)
-    entry = MockConfigEntry(domain=const.DOMAIN, data=data(variant, controls), title="ErgoSportive")
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, data=data(variant, controls, sensor), title="ErgoSportive",
+    )
     coordinator = AdjustableBedCoordinator(hass, entry)
     coordinator._client = client
     controller = bed.ErgoSportiveController(coordinator, app.selected(entry.data))
@@ -175,6 +181,160 @@ async def connected(hass, client, variant="remote", controls=None, response=True
     await controller.async_discover_capabilities()
     await controller.start_notify()
     return coordinator, controller
+
+
+@pytest.mark.parametrize(("mode", "tag", "side", "old"), [
+    ("old_dsp_left", 0, "left", True),
+    ("old_dsp_right", 1, "right", True),
+    ("old_dsp_double", 0, "right", True),
+    ("old_dsp_double", 1, "left", True),
+    ("new_dsp_single", 2, None, False),
+    ("new_dsp_double", 0, "left", False),
+    ("new_dsp_double", 1, "right", False),
+])
+async def test_live_sensor_layout_decodes_only_its_sleeper(
+    hass, mock_bleak_client, mode, tag, side, old,
+):
+    coordinator, controller = await connected(hass, mock_bleak_client, sensor=mode)
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    frame = bytearray.fromhex("8a000000000000000048101304000000")
+    frame[15] = tag
+    if mode == "new_dsp_single":
+        frame[1], frame[14] = 0x0E, 1
+    receive(sender, frame)
+    keys = bed.SENSOR_KEYS[side]
+    state = coordinator.controller_state
+    assert state[keys.heart] == 72
+    assert state[keys.breathing] == (16 if old else 19)
+    assert state[keys.movement] == int(old)
+    assert state[keys.presence] is True
+    frame[1], frame[14] = 0, 1
+    receive(sender, frame)
+    assert state[keys.presence] is False
+    assert state[keys.breathing] is None
+    if side is not None:
+        other = bed.SENSOR_KEYS["right" if side == "left" else "left"]
+        assert state.get(other.presence) is None
+    controller.on_disconnect()
+    assert state[keys.presence] is None
+
+
+@pytest.mark.parametrize("variant", app.VARIANTS)
+async def test_held_memory_service_repeats_slot_and_releases_once(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, variant,
+):
+    entry, _ = await native(hass, mock_bleak_client, variant, ["position_2"])
+    rows = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    memory = next(row for row in rows if row.unique_id.endswith("_ergosportive_position_2"))
+    mock_bleak_client.write_gatt_char.reset_mock()
+    with virtual_clock() as clock:
+        sent = []
+
+        async def write(_char, value, **_kwargs):
+            sent.append((round(clock.now * 1000), value.hex()))
+
+        mock_bleak_client.write_gatt_char.side_effect = write
+        await hass.services.async_call(const.DOMAIN, "goto_preset", {
+            "device_id": memory.device_id, "preset": 2, "duration": 0.65,
+        }, blocking=True)
+    assert sent == [
+        (300, "aa03000a00040100400000baf355"),
+        (600, "aa03000a00040100400000baf355"),
+        (1150, "aa03000a00040100000000faf355"),
+    ]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_remote_reply_updates_and_handled_brightness(
+    hass, mock_bleak_client,
+):
+    coordinator, controller = await connected(hass, mock_bleak_client)
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    status = bytearray(22)
+    status[:4], status[-2:] = b"\xdd\xee\x00\x01", b"\xee\xdd"
+    status[15:17] = b"\x40\x02"
+    receive(sender, status)
+    state = coordinator.controller_state
+    assert state[UNDER_BED_LIGHTS_ON] is True
+    assert state[MASSAGE_TIMER_MINUTES] == 20
+    reply = bytearray(22)
+    reply[:4], reply[-2:] = b"\xdd\xee\x14\x94", b"\xee\xdd"
+    reply[19] = 7
+    receive(sender, reply)
+    assert state.get(bed.BRIGHTNESS) is None
+
+    async def write(_char, value, **_kwargs):
+        if value == codec.light(5, False):
+            receive(sender, reply)
+
+    mock_bleak_client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await controller.set_brightness(5)
+    assert state[bed.BRIGHTNESS] == 7
+    receive(sender, bytearray.fromhex("8b00000218000001050205"))
+    receive(sender, bytearray(
+        b'\xdd\xee\x00\xb0{"data":{"BTname":"smart_box","fws":113}}\x00\xee\xdd'
+    ))
+    status[8:10] = b"\x02\x03"
+    status[11:15] = (12000).to_bytes(4, "little")
+    receive(sender, status)
+    report = controller.protocol_diagnostics["remote_report"]
+    assert isinstance(report, dict)
+    assert report["massage"] == {
+        "head_level": 2, "foot_level": 3, "reported_minutes": 2,
+    }
+    for hour in range(6):
+        receive(sender, bytearray((0x83, 0, 0, hour, 30, 0, 0x10, 2, 1, 0)))
+    report = controller.protocol_diagnostics["remote_report"]
+    assert isinstance(report, dict)
+    assert report["flat_alarm"]["hour"] == 5
+    controller.on_disconnect()
+    assert state[UNDER_BED_LIGHTS_ON] is None
+    assert state[bed.BRIGHTNESS] is None
+
+
+async def test_report_probes_and_explicit_clock_frames(hass, mock_bleak_client, monkeypatch):
+    _, controller = await connected(hass, mock_bleak_client)
+    monkeypatch.setattr(
+        bed.dt_util, "now", lambda: datetime.fromisoformat("2026-12-05T12:34:56+01:00"),
+    )
+    with virtual_clock():
+        await controller.refresh_report()
+        await controller.sync_clock()
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        b"AA0100090022E0F7FF1F01DD55", b"AA0100090022E0F7FF1F01DD55",
+        b"7102060680", b"7308141A0C05060C2238D9",
+        bytes.fromhex("aa03000a00040100000000faf355"),
+    ]
+
+
+@pytest.mark.parametrize("late_reply", [False, True])
+async def test_receiver_clock_reply_stays_on_original_subscription(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    monkeypatch, late_reply,
+):
+    entry, coordinator = await native(hass, mock_bleak_client)
+    controller = coordinator.controller
+    assert isinstance(controller, bed.ErgoSportiveController)
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    monkeypatch.setattr(
+        bed.dt_util, "now", lambda: datetime.fromisoformat("2026-12-05T12:34:56+01:00"),
+    )
+    frame = bytearray.fromhex("8800000000000000000000")
+    mock_bleak_client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        receive(sender, frame)
+        reply = controller._clock_reply
+        assert reply is not None
+        receive(sender, frame)
+        assert controller._clock_reply is reply
+        if late_reply:
+            controller.on_disconnect()
+        await reply
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == (
+        [] if late_reply else [b"7308141A0C05060C2238D9", codec.instruction(0)]
+    )
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("variant", app.VARIANTS)

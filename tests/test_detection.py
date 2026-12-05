@@ -136,6 +136,27 @@ def _make_service_info(
     return service_info
 
 
+@pytest.mark.parametrize(("name", "candidate"), [
+    ("KSBT123456789", True),
+    ("KSBT12345678", False),
+    ("ksbt123456789", False),
+    ("KSBT_DfuTarg", False),
+])
+def test_ergosportive_fresh_device_name(name, candidate):
+    result = detect_bed_type_detailed(_make_service_info(name=name))
+    assert ("name:ergosportive_app_candidate" in result.signals) is candidate
+    if candidate:
+        assert (
+            result.bed_type == "ergosportive"
+            or "ergosportive" in (result.ambiguous_types or [])
+        )
+    result = detect_bed_type_detailed(_make_service_info(
+        name=name, service_uuids=[LINAK_CONTROL_SERVICE_UUID],
+    ))
+    assert result.bed_type == BED_TYPE_LINAK
+    assert ("ergosportive" in (result.ambiguous_types or [])) is candidate
+
+
 class TestDetectBedTypeByServiceUUID:
     """Test detection by unique service UUIDs."""
 

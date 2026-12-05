@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, Literal
 
 from ..const import CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT
 from ..execution import STREAM_HOLD, ExecutionCapabilities
@@ -12,15 +12,38 @@ REFRESH_MS: Final = 100
 RELEASE_MS: Final = 500
 SECONDARY_MS: Final = 800
 BRIGHTNESS_RELEASE_MS: Final = 200
+CLOCK_RELEASE_MS: Final = 200
 BRIGHTNESS_MAX: Final = 13
+MEMORY_DECISION_MS: Final = 200
+MEMORY_FIRST_MS: Final = 300
+MEMORY_REFRESH_MS: Final = 300
+MEMORY_CONTROLS: Final = ("position_1", "position_2")
 VARIANTS: Final = {
     "remote": "Remote subset: standard release (not Hardware221)",
     "hardware221": "Remote subset: confirmed Hardware221 release",
 }
-SENSORS: Final = {
-    "remote_only": "Remote only",
-    "old_dsp_normal": "Confirmed OldDSP normal sensor stream (one sleeper)",
+type SensorSide = Literal["left", "right"] | None
+
+
+@dataclass(frozen=True, slots=True)
+class SensorLayout:
+    label: str
+    channels: tuple[tuple[SensorSide, int | None], ...]
+    new_dsp: bool = False
+
+
+SENSOR_LAYOUTS: Final = {
+    "remote_only": SensorLayout("Remote only", ()),
+    "old_dsp_normal": SensorLayout("OldDSP, one sleeper", ((None, None),)),
+    "old_dsp_left": SensorLayout("OldDSP, left sleeper", (("left", 0),)),
+    "old_dsp_right": SensorLayout("OldDSP, right sleeper", (("right", 1),)),
+    "old_dsp_double": SensorLayout("OldDSP, two sleepers", (("left", 1), ("right", 0))),
+    "new_dsp_single": SensorLayout("NewDSP, one sleeper", ((None, None),), new_dsp=True),
+    "new_dsp_double": SensorLayout(
+        "NewDSP, two sleepers", (("left", 0), ("right", 1)), new_dsp=True,
+    ),
 }
+SENSORS: Final = {key: layout.label for key, layout in SENSOR_LAYOUTS.items()}
 WORDS: Final = {
     "head_up": 1,
     "head_down": 2,
@@ -67,8 +90,12 @@ DEFAULT_CONTROLS: Final = ("head", "feet", "flat", "zero_g")
 class Profile:
     key: str
     controls: frozenset[str]
-    old_dsp_normal: bool
+    sensor: str
     execution: ExecutionCapabilities = STREAM_HOLD
+
+    @property
+    def sensor_layout(self) -> SensorLayout:
+        return SENSOR_LAYOUTS[self.sensor]
 
     @property
     def secondary_release(self) -> bool:
@@ -87,4 +114,4 @@ def selected(data: Mapping[str, object]) -> Profile:
         not isinstance(c, str) or c not in CONTROLS for c in controls
     ):
         raise ValueError(CONF_CONTROLS)
-    return Profile(variant, frozenset(controls), sensor == "old_dsp_normal")
+    return Profile(variant, frozenset(controls), sensor)

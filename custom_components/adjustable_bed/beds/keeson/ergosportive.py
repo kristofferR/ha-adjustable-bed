@@ -4,34 +4,40 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.components.sensor import SensorStateClass
+from homeassistant.util import dt as dt_util
 
-from ...card import CARD_LIGHTING
+from ...card import CARD_LIGHTING, CARD_MASSAGE_TIMER
 from ...codec import sleep_assistant as codec
+from ...codec.sleep_assist_pro import MCU_CAPACITY_QUERY, alarm_record, mcu_capacity_marker
 from ...command_scheduler import current_command_context
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import ergosportive as app
+from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
 from ..cancellation import cancellable, settled
 from ..catalog_buttons import Kind, catalog_button, massage_button
 from ..entity_specs import (
     ControllerButtonSpec,
+    ControllerHoldSpec,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorCommandCallable,
     MotorControlSpec,
+    massage_timer_sensor_spec,
     sleep_flag_binary_sensor_spec,
     sleep_rate_sensor_spec,
 )
+from .clock_reply import queue_clock_reply
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -41,6 +47,28 @@ BREATHING: Final = StateKey[int | None]("ergosportive_breathing_rate")
 PRESENCE: Final = StateKey[bool | None]("ergosportive_presence")
 TWITCH: Final = StateKey[int | None]("ergosportive_twitch")
 BRIGHTNESS: Final = StateKey[int | None]("ergosportive_brightness")
+
+
+@dataclass(frozen=True, slots=True)
+class SensorKeys:
+    heart: StateKey[int | None]
+    breathing: StateKey[int | None]
+    presence: StateKey[bool | None]
+    movement: StateKey[int | None]
+
+
+SENSOR_KEYS: Final[dict[app.SensorSide, SensorKeys]] = {
+    None: SensorKeys(HEART, BREATHING, PRESENCE, TWITCH),
+    **{
+        side: SensorKeys(
+            StateKey[int | None](f"{HEART}_{side}"),
+            StateKey[int | None](f"{BREATHING}_{side}"),
+            StateKey[bool | None](f"{PRESENCE}_{side}"),
+            StateKey[int | None](f"{TWITCH}_{side}"),
+        )
+        for side in ("left", "right")
+    },
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,7 +114,15 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._address = coordinator.address.upper()
         self._link: Link | None = None
         self._subscription: object | None = None
-        self._sensor = codec.ErgoSportiveNormalSensor()
+        self._clock_reply: asyncio.Task[None] | None = None
+        self._sensors = {
+            side: codec.ErgoSportiveSensor() for side, _ in profile.sensor_layout.channels
+        }
+        self._versions: dict[str, str | None] = {}
+        self._control_box: tuple[str, int] | None = None
+        self._remote_status: dict[str, object] = {}
+        self._alarm_reports = 0
+        self._brightness_pending = False
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -144,7 +180,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         link = self._live()
         if self._subscription is not None:
             return
-        token = object()
+        token = self._subscription = object()
 
         def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
             if self._subscription is not token or sender.handle != link.notify.handle:
@@ -155,21 +191,24 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 return
             packet = bytes(data)
             self.forward_raw_notification(link.notify.uuid, packet)
-            if self.profile.old_dsp_normal:
-                for frame in codec.split_notifications(packet):
-                    if self._sensor.feed(frame):
-                        s = self._sensor
-                        self.forward_controller_state_updates(
-                            HEART(s.heart),
-                            BREATHING(s.respiration),
-                            PRESENCE(s.presence),
-                            TWITCH(s.twitch),
-                        )
+            for frame in codec.split_notifications(packet):
+                self._receive_sleep_sample(frame)
+                self._receive_remote(frame)
+                if len(frame) == 11 and frame[0] == 0x88 and (
+                    self._clock_reply is None or self._clock_reply.done()
+                ):
+                    def current() -> bool:
+                        return self._owns_link(link, token)
+
+                    async def reply(controller: BedController) -> None:
+                        if controller is self and current():
+                            await self._send_clock(link, token, track=False)
+
+                    self._clock_reply = queue_clock_reply(self._coordinator, current, reply)
 
         try:
             await link.client.start_notify(link.notify, receive)
             self._live(link)
-            self._subscription = token
         except BaseException:
             if self._subscription is token:
                 self._subscription = None
@@ -187,11 +226,88 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         ):
             await link.client.stop_notify(link.notify)
 
+    def _receive_sleep_sample(self, frame: bytes) -> None:
+        layout = self.profile.sensor_layout
+        for side, tag in layout.channels:
+            if tag is not None and (len(frame) < 16 or frame[15] != tag):
+                continue
+            sample = self._sensors[side]
+            if sample.feed(frame, new_dsp=layout.new_dsp, single=len(layout.channels) == 1):
+                keys = SENSOR_KEYS[side]
+                self.forward_controller_state_updates(
+                    keys.heart(sample.heart),
+                    keys.breathing(sample.respiration),
+                    keys.presence(sample.presence),
+                    keys.movement(sample.twitch),
+                )
+
     def invalidate_diagnostics(self) -> None:
-        self._sensor = codec.ErgoSportiveNormalSensor()
+        self._sensors = {side: codec.ErgoSportiveSensor() for side in self._sensors}
+        self._versions.clear()
+        self._clock_reply = None
+        self._control_box = None
+        self._remote_status.clear()
+        self._alarm_reports = 0
+        self._brightness_pending = False
         self.forward_controller_state_updates(
-            HEART(None), BREATHING(None), PRESENCE(None), TWITCH(None), BRIGHTNESS(None)
+            BRIGHTNESS(None), UNDER_BED_LIGHTS_ON(None), MASSAGE_TIMER_MINUTES(None),
+            *(key(None) for side in self._sensors for key in (
+                SENSOR_KEYS[side].heart, SENSOR_KEYS[side].breathing,
+                SENSOR_KEYS[side].presence, SENSOR_KEYS[side].movement,
+            )),
         )
+
+    @property
+    def _hardware_218(self) -> bool:
+        bt, mcu = self._versions.get("bt"), self._versions.get("mcu")
+        return bt is not None and mcu is not None and float(bt) >= 2.18 and float(mcu) >= 2.05
+
+    def _receive_remote(self, frame: bytes) -> None:
+        if 11 <= len(frame) < 25 and frame[0] == 0x8B:
+            raw = frame.hex()
+            self._versions = {
+                name: codec.version_fields(raw, kind)
+                for name, kind in (("bt", 1), ("mcu", 2), ("dsp", 3))
+            }
+        if (current := codec.ergosportive_control_box(frame)) is not None:
+            previous = self._control_box
+            # The app stores the latest name and the lowest nonzero version.
+            if previous is not None and previous[1] and (not current[1] or current[1] > previous[1]):
+                current = (current[0], previous[1])
+            self._control_box = current
+        if (capacity := mcu_capacity_marker(frame)) is not None:
+            self._remote_status["capacity_marker"] = capacity
+        if len(frame) == 11 and frame[0] == 0x88:
+            self._remote_status["clock_requested"] = True
+        if len(frame) == 23 and frame[2:4] == b"\x10\x9c":
+            self._remote_status["one_key_reply"] = (frame[17] >> 4, frame[17] & 15)
+        if len(frame) == 10 and frame[0] == 0x83:
+            self._alarm_reports = (self._alarm_reports + 1) % 6
+            if not self._alarm_reports:
+                record = alarm_record(frame)
+                self._remote_status["flat_alarm"] = (
+                    asdict(record) if record is not None and record.action_code else None
+                )
+        box, version = self._control_box or ("", 0)
+        newer_box = (box.lower().startswith("smart_") and version >= 113) or (
+            box.lower().startswith("gm_dfu") and version >= 130
+        )
+        hardware_218 = self._hardware_218
+        if len(frame) == 22 and frame[:2] == b"\xdd\xee" and frame[3] == 1 and hardware_218 and newer_box:
+            ticks = int.from_bytes(frame[11:15], "little")
+            self._remote_status["massage"] = {
+                "head_level": frame[8], "foot_level": frame[9],
+                "reported_minutes": (ticks if ticks <= 0x7FFFFFFF else 0) // 6000,
+            }
+        feedback = codec.ergosportive_feedback(frame, hardware_218=hardware_218)
+        if feedback.lamp is not None and self.profile.controls & {"lamp", "brightness"}:
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(feedback.lamp))
+        if feedback.timer_minutes is not None and "massage_timer" in self.profile.controls:
+            self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(feedback.timer_minutes))
+        if feedback.brightness is not None and self._brightness_pending:
+            self._brightness_pending = False
+            if 1 <= feedback.brightness <= app.BRIGHTNESS_MAX:
+                self.forward_controller_state_updates(BRIGHTNESS(feedback.brightness))
 
     def on_disconnect(self) -> None:
         self._link, self._subscription = None, None
@@ -207,6 +323,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         cleanup: bool = False,
         on_start: Callable[[], None] | None = None,
         deadline: float | None = None,
+        track: bool = True,
     ) -> None:
         token = subscription
         context = current_command_context()
@@ -250,7 +367,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 response=link.response,
                 before_write=admit,
                 on_write=delivered,
-                track_command_write=not cleanup,
+                track_command_write=track and not cleanup,
             )
 
         await settled(send())
@@ -274,7 +391,8 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 await cancellable(asyncio.sleep(repeat_delay_ms / 1000), cancel)
 
     async def _release(
-        self, link: Link, subscription: object | None, *, brightness: bool = False
+        self, link: Link, subscription: object | None, *,
+        delay_ms: int = app.RELEASE_MS, secondary: bool = True,
     ) -> None:
         token = subscription
 
@@ -286,9 +404,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             except ConnectionError:
                 return
             origin = asyncio.get_running_loop().time()
-            await asyncio.sleep(
-                (app.BRIGHTNESS_RELEASE_MS if brightness else app.RELEASE_MS) / 1000
-            )
+            await asyncio.sleep(delay_ms / 1000)
             if self._subscription is not token:
                 return
             try:
@@ -296,10 +412,10 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     link, codec.instruction(0), asyncio.Event(), subscription=token, cleanup=True
                 )
             finally:
-                # The app schedules this independently at800ms. A slow/failed
+                # The app schedules this independently at 800 ms. A slow/failed
                 # neutral write must neither overlap it nor shift its deadline.
                 if (
-                    not brightness
+                    secondary
                     and self.profile.secondary_release
                     and self._subscription is token
                 ):
@@ -330,7 +446,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             for axis in ("head", "feet", "tilt")
             if axis in self.profile.controls
             for d in ("up", "down")
-        )
+        ) + tuple(name for name in app.MEMORY_CONTROLS if name in self.profile.controls)
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if (
@@ -354,9 +470,13 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         await self.run_action(control, duration_ms=duration_ms)
 
     async def run_action(self, action: str, *, duration_ms: int | None = None) -> None:
-        motion = action in self.held_control_options
-        if action not in app.WORDS or not (motion or action in self.profile.controls):
+        memory = action in app.MEMORY_CONTROLS
+        declared_hold = action in self.held_control_options
+        if action not in app.WORDS or not (declared_hold or action in self.profile.controls):
             raise invalid("ergosportive_control")
+        memory_hold = memory and duration_ms is not None and duration_ms > app.MEMORY_DECISION_MS
+        held = memory_hold or (declared_hold and not memory)
+        refresh_ms = app.MEMORY_REFRESH_MS if memory_hold else app.REFRESH_MS
         link = self._live()
         cancel = self._coordinator.cancel_command
         token = self._subscription
@@ -367,20 +487,27 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             attempted = True
 
         count = 1
-        refreshes = self.leased_hold_refreshes(app.REFRESH_MS) if motion else None
-        if motion:
+        refreshes = self.leased_hold_refreshes(refresh_ms) if held else None
+        if held:
             count = refreshes or (
-                -(-duration_ms // app.REFRESH_MS)
+                -(-duration_ms // refresh_ms)
                 if duration_ms is not None
                 else self._coordinator.motor_pulse_count
             )
         next_tick = asyncio.get_running_loop().time()
         end = (
             next_tick + duration_ms / 1000
-            if motion and duration_ms is not None and not refreshes
+            if held and duration_ms is not None and not refreshes
             else None
         )
         try:
+            if memory_hold:
+                next_tick += app.MEMORY_FIRST_MS / 1000
+                first_tick = min(next_tick, end) if end is not None else next_tick
+                await cancellable(
+                    asyncio.sleep(max(0, first_tick - asyncio.get_running_loop().time())),
+                    cancel,
+                )
             for _ in range(count):
                 if end is not None and asyncio.get_running_loop().time() >= end:
                     break
@@ -392,8 +519,8 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     on_start=dispatched,
                     deadline=end,
                 )
-                if motion:
-                    next_tick += app.REFRESH_MS / 1000
+                if held:
+                    next_tick += refresh_ms / 1000
                     await cancellable(
                         asyncio.sleep(
                             max(0, min(next_tick, end) - asyncio.get_running_loop().time())
@@ -404,7 +531,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     )
         finally:
             if attempted:
-                await self._release(link, token)
+                await self._release(link, token, secondary=not memory_hold)
 
     async def stop_all(self) -> None:
         if (context := current_command_context()) is not None:
@@ -448,10 +575,72 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         await self.run_action("zero_g")
 
     async def preset_memory(self, memory_num: int) -> None:
-        raise invalid("ergosportive_memory_gesture_unresolved")
+        self.validate_memory_recall(memory_num)
+        await self.run_action(app.MEMORY_CONTROLS[memory_num - 1])
+
+    async def recall_memory(self, slot: int, *, hold_ms: int) -> None:
+        self.validate_memory_recall(slot)
+        await self.hold_control(app.MEMORY_CONTROLS[slot - 1], hold_ms)
 
     async def program_memory(self, memory_num: int) -> None:
         raise invalid("ergosportive_memory_gesture_unresolved")
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    async def sync_clock(self) -> None:
+        await self._send_clock(self._live(), self._subscription, track=True)
+
+    async def _send_clock(self, link: Link, token: object | None, *, track: bool) -> None:
+        attempted = False
+        release = not self._hardware_218
+
+        def dispatched() -> None:
+            nonlocal attempted
+            attempted = True
+
+        try:
+            await self._send(
+                link, codec.local_clock(dt_util.now()), self._coordinator.cancel_command,
+                subscription=token, on_start=dispatched, track=track,
+            )
+        finally:
+            if attempted and release:
+                await self._release(link, token, delay_ms=app.CLOCK_RELEASE_MS, secondary=False)
+
+    async def refresh_report(self) -> None:
+        """Run the app's read-only connection report schedule on demand."""
+        link, token = self._live(), self._subscription
+        cancel = self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        self._alarm_reports = 0
+        for offset, frame in (
+            (0.6, MCU_CAPACITY_QUERY), (1.0, MCU_CAPACITY_QUERY), (1.6, codec.ALARM_QUERY),
+        ):
+            await cancellable(asyncio.sleep(max(0, start + offset - loop.time())), cancel)
+            await self._send(link, frame, cancel, subscription=token)
+
+    @property
+    def supports_memory_presets(self) -> bool:
+        return bool(self.memory_slots_recalled_by_presets)
+
+    @property
+    def memory_slot_count(self) -> int:
+        return max(self.memory_slots_recalled_by_presets, default=0)
+
+    @property
+    def memory_slots_recalled_by_presets(self) -> frozenset[int]:
+        return frozenset(
+            slot for slot, key in enumerate(app.MEMORY_CONTROLS, 1) if key in self.profile.controls
+        )
+
+    def is_memory_slot_recallable(self, memory_num: int) -> bool:
+        return memory_num in self.memory_slots_recalled_by_presets
+
+    def supports_memory_recall_duration(self, slot: int) -> bool:
+        return self.is_memory_slot_recallable(slot)
 
     @property
     def supports_preset_flat(self) -> bool:
@@ -463,7 +652,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
 
     @property
     def supports_motor_control(self) -> bool:
-        return bool(self.held_control_options)
+        return bool(self.profile.controls & {"head", "feet", "tilt"})
 
     @property
     def supports_stop_all(self) -> bool:
@@ -513,9 +702,17 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     _action(name),
                     scheduler_resource="*",
                     kind=Kind.LIGHT if name == "lamp" else Kind.PRESET,
+                    hold=ControllerHoldSpec(name, release_delay_ms=app.RELEASE_MS)
+                    if name in app.MEMORY_CONTROLS else None,
                 )
                 assert spec is not None
             buttons.append(spec)
+        buttons.append(ControllerButtonSpec(
+            "ergosportive_refresh_report", "Refresh bed report",
+            lambda c: require_controller(c, ErgoSportiveController).refresh_report(),
+            "mdi:refresh", diagnostic=True, inspection=True,
+            translation_key="ergosportive_refresh_report",
+        ))
         return tuple(buttons)
 
     async def set_brightness(self, value: float) -> None:
@@ -532,10 +729,12 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         def dispatched() -> None:
             nonlocal attempted
             attempted = True
+            self._brightness_pending = True
 
         try:
             with self.sent_state(
-                BRIGHTNESS(int(value)), is_current=lambda: self._owns_link(link, token)
+                BRIGHTNESS(int(value)),
+                is_current=lambda: self._owns_link(link, token) and self._brightness_pending,
             ):
                 await self._send(
                     link,
@@ -546,7 +745,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 )
         finally:
             if attempted:
-                await self._release(link, token, brightness=True)
+                await self._release(link, token, delay_ms=app.BRIGHTNESS_RELEASE_MS, secondary=False)
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
@@ -570,33 +769,44 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        return (
-            (
-                sleep_rate_sensor_spec("heart_rate", "ergosportive_heart_rate", HEART),
-                sleep_rate_sensor_spec("breathing_rate", "ergosportive_breathing_rate", BREATHING),
+        sleep_sensors = tuple(
+            spec
+            for side in self._sensors
+            for keys in (SENSOR_KEYS[side],)
+            for spec in (
+                sleep_rate_sensor_spec("heart_rate", keys.heart, keys.heart, side),
+                sleep_rate_sensor_spec("breathing_rate", keys.breathing, keys.breathing, side),
                 ControllerStateSensorSpec(
-                    "ergosportive_twitch",
-                    "ergosportive_twitch",
-                    TWITCH,
+                    keys.movement,
+                    keys.movement,
+                    keys.movement,
                     "mdi:motion-sensor",
                     state_class=SensorStateClass.MEASUREMENT,
                     entity_registry_enabled_default=True,
                     entity_category=None,
                 ),
             )
-            if self.profile.old_dsp_normal
-            else ()
         )
+        if "massage_timer" not in self.profile.controls:
+            return sleep_sensors
+        return (*sleep_sensors, massage_timer_sensor_spec(
+            "ergosportive_massage_timer", "massage_timer", MASSAGE_TIMER_MINUTES,
+            card=CARD_MASSAGE_TIMER,
+        ))
 
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
-        return (
-            (
-                sleep_flag_binary_sensor_spec("bed_presence", "ergosportive_presence", PRESENCE),
-            )
-            if self.profile.old_dsp_normal
-            else ()
+        sleep_sensors = tuple(
+            sleep_flag_binary_sensor_spec("bed_presence", key, key, side)
+            for side in self._sensors
+            for key in (SENSOR_KEYS[side].presence,)
         )
+        if not self.profile.controls & {"lamp", "brightness"}:
+            return sleep_sensors
+        return (*sleep_sensors, ControllerStateBinarySensorSpec(
+            "ergosportive_lamp_state", "ergosportive_lamp", UNDER_BED_LIGHTS_ON,
+            "mdi:lightbulb-outline", entity_registry_enabled_default=True, entity_category=None,
+        ))
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -605,8 +815,11 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             "source": "PARTIAL",
             "hardware": "UNVERIFIED",
             "selected_release": self.profile.key,
-            "old_dsp_normal": self.profile.old_dsp_normal,
+            "sensor_layout": self.profile.sensor,
             "controls": sorted(self.profile.controls),
+            "versions": dict(self._versions),
+            "control_box_version": self._control_box[1] if self._control_box is not None else None,
+            "remote_report": dict(self._remote_status),
             "automatic_firmware_model_selection": False,
         }
 

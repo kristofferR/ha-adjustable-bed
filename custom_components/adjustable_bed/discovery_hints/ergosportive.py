@@ -1,9 +1,11 @@
-"""A100 has only a saved substring and a DFU name, neither identifies a new bed.
+"""ErgoSportive's new-bed list uses a shared KSBT prefix."""
 
-Manual app setup is supported. No universal prefix or exclusive UART identity
-can be inferred from the accepted PARTIAL evidence.
-"""
+from ..const import BED_TYPE_ERGOSPORTIVE
+from ._hints import names
 
-from ._hints import Hint
+HINTS = (names("KSBT", bed_types={BED_TYPE_ERGOSPORTIVE}, connectable=True),)
 
-HINTS: tuple[Hint, ...] = ()
+
+def accepts_name(name: str) -> bool:
+    """Apply the app's case-sensitive prefix and Java's UTF-16 length check."""
+    return name.startswith("KSBT") and len(name.encode("utf-16-le", "surrogatepass")) == 26
