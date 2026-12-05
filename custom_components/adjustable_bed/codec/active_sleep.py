@@ -95,7 +95,7 @@ def mattress(
 
 def authentication(token: str) -> bytes:
     """Only an existing ID; the synthetic vector is never a credential default."""
-    return frame(0x84, token.encode("ascii"), 16)
+    return frame(0x84, token.encode("utf-8", errors="replace"), 16)
 
 
 def fragments(raw: bytes, split: bool = False) -> tuple[bytes, ...]:
