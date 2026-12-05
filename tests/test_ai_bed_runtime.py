@@ -17,7 +17,10 @@ from custom_components.adjustable_bed.beds.ai_bed import controller as bed
 from custom_components.adjustable_bed.beds.ai_bed.requests import Request
 from custom_components.adjustable_bed.codec import ai_bed as codec
 from custom_components.adjustable_bed.profiles.ai_bed import PROFILES
+from tests.hold_lease_wire import virtual_clock
 from tests.test_controller_contract import _FactoryCoordinator
+
+_REAL_PAUSE = bed.pause
 
 
 @pytest.fixture(autouse=True)
@@ -618,6 +621,89 @@ async def test_production_qc_samples_and_same_link_cleanup(abort):
             await ctrl.run_production_qc(("constant_heat",))
         expected += ["aa080800000000aa", "aa054600e9", "aa06160202ba", "aa051c00b3", "aa051200bd"]
     assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == expected
+
+
+async def test_production_qc_waist_writes_invalidate_their_cached_levels():
+    c, ctrl, _ = make(properties=("write", "notify"))
+    ctrl._live_name = "MpeV3B-5E-M3"
+    await ctrl.start_notify()
+    await ctrl.set_level("waist_left", 80)
+    await ctrl.set_level("waist_right", 70)
+
+    async def write(_char, packet, *, response):
+        if packet[2] == 0x47:
+            _qc_notify(c.client, 0x48, [0] * 13 + [1])
+        elif packet[2] == 0x46:
+            _qc_notify(c.client, 0x46, [0, 0, 0, 0])
+        elif packet == codec.waist(80, 0):
+            assert ctrl._pump_cache == {"waist_right": 70}
+            c.cancel_command.set()
+
+    c.client.write_gatt_char.side_effect = write
+    with pytest.raises(asyncio.CancelledError):
+        await ctrl.run_production_qc(("left_waist",))
+    assert written(c)[-1] == codec.waist(5, 5).hex()
+
+    c.cancel_command.clear()
+    c.client.write_gatt_char.side_effect = None
+    await ctrl.set_level("waist_left", 80)
+    await ctrl.set_level("waist_right", 70)
+    assert written(c)[-2:] == [codec.waist(80, 0).hex(), codec.waist(0, 70).hex()]
+
+
+@pytest.mark.parametrize("ending", ["complete", "cancel", "write_failed", "replace"])
+async def test_production_qc_publishes_massage_state_on_the_original_link(ending, monkeypatch):
+    from homeassistant.exceptions import ServiceValidationError
+
+    monkeypatch.setattr(bed, "pause", _REAL_PAUSE)
+    c, ctrl, _ = make(properties=("write", "notify"))
+    ctrl._live_name = "MpeV3B-5E-M3"
+    c.handle_controller_state_updates = lambda *updates: c.controller_state.update(
+        (update.key, update.value) for update in updates
+    )
+    await ctrl.start_notify()
+    await ctrl.set_massage("both", True)
+    client = c.client
+    keys = bed.MASSAGE_HEAD, bed.MASSAGE_FOOT, bed.MASSAGE_BOTH
+    running = False
+
+    async def write(_char, packet, *, response):
+        nonlocal running
+        if packet[2] == 0x47:
+            _qc_notify(client, 0x48, [0] * 13 + [4])
+        elif packet[2] == 0x46:
+            _qc_notify(client, 0x46, [0, 0, 0, 0, 0, 50 if running else 0])
+        elif packet[2] == 0x16:
+            running = packet[3] == 1
+            if running and ending in ("cancel", "write_failed"):
+                c.cancel_command.set()
+            if running and ending == "replace":
+                c.client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+                ctrl.on_disconnect()
+                ctrl.forward_controller_state_updates(
+                    bed.MASSAGE_HEAD(False), bed.MASSAGE_FOOT(True), bed.MASSAGE_BOTH(False)
+                )
+            if packet[3:5] == b"\x02\x02" and ending == "write_failed":
+                raise OSError("could not turn off vibration")
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        if ending == "complete":
+            verdicts = await ctrl.run_production_qc(("head_vibration",))
+            assert verdicts["head_vibration"]["result"] == "pass"
+            assert tuple(c.controller_state[key] for key in keys) == (False, True, False)
+        elif ending == "cancel":
+            with pytest.raises(asyncio.CancelledError):
+                await ctrl.run_production_qc(("head_vibration",))
+            assert tuple(c.controller_state[key] for key in keys) == (False, False, False)
+        else:
+            with pytest.raises(ServiceValidationError) as error:
+                await ctrl.run_production_qc(("head_vibration",))
+            assert error.value.translation_key == "ai_bed_qc_cleanup"
+            expected = (None, None, None) if ending == "write_failed" else (False, True, False)
+            assert tuple(c.controller_state[key] for key in keys) == expected
+            if ending == "replace":
+                c.client.write_gatt_char.assert_not_awaited()
 
 
 async def test_periodic_hold_absorbs_gatt_write_latency(clock):

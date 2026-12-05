@@ -17,7 +17,7 @@ from ...card import CARD_CLIMATE, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_PRESETS, 
 from ...codec import ai_bed as codec
 from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
 from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_HAS_MASSAGE
-from ...controller_state import StateKey
+from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles.ai_bed import (
@@ -65,6 +65,13 @@ MASSAGE_MODE = StateKey[str | None]("ai_bed_massage_mode")
 MASSAGE_HEAD = StateKey[bool | None]("ai_bed_massage_head")
 MASSAGE_FOOT = StateKey[bool | None]("ai_bed_massage_foot")
 MASSAGE_BOTH = StateKey[bool | None]("ai_bed_massage_both")
+
+
+def _massage_switch_states(
+    head: bool | None, foot: bool | None,
+) -> tuple[StateUpdate, StateUpdate, StateUpdate]:
+    both = False if head is False or foot is False else True if head and foot else None
+    return MASSAGE_HEAD(head), MASSAGE_FOOT(foot), MASSAGE_BOTH(both)
 
 
 @dataclass(eq=False, slots=True)
@@ -279,11 +286,8 @@ class AiBedController(BedController):
         state = self._coordinator.controller_state
         head = on if zone in ("head", "both") else state.get(MASSAGE_HEAD)
         foot = on if zone in ("foot", "both") else state.get(MASSAGE_FOOT)
-        both = False if head is False or foot is False else True if head and foot else None
         with self.sent_state(
-            MASSAGE_HEAD(head),
-            MASSAGE_FOOT(foot),
-            MASSAGE_BOTH(both),
+            *_massage_switch_states(head, foot),
             is_current=lambda: self._current(link),
         ):
             await self.action(f"massage_{zone}_{'on' if on else 'off'}")
@@ -370,6 +374,7 @@ class AiBedController(BedController):
         mutation: bool = False,
         expected_revision: int | None = None,
         on_attempt: Callable[[], None] | None = None,
+        on_written: Callable[[], None] | None = None,
         deadline: float | None = None,
     ) -> bool:
         def skipped() -> bool:
@@ -419,6 +424,8 @@ class AiBedController(BedController):
                         async with asyncio.timeout(2 if reliable else 10):
                             await link.client.write_gatt_char(link.write, packet, response=response)
                         note_frame_written(cancel)
+                        if on_written is not None and self._current(link):
+                            on_written()
                         return True
 
                     if not await settled(write()):
@@ -538,7 +545,39 @@ class AiBedController(BedController):
         async def send(
             packet: bytes, cancel: asyncio.Event, on_attempt: Callable[[], None] | None,
         ) -> bool:
-            return await self._send(link, packet, cancel, reliable=True, on_attempt=on_attempt)
+            opcode = packet[2]
+            if opcode not in (0x10, 0x16):
+                return await self._send(link, packet, cancel, reliable=True, on_attempt=on_attempt)
+
+            def publish_massage(*, written: bool) -> None:
+                state = self._coordinator.controller_state
+                levels = {1: True, 2: False} if written else {}
+                head, foot = (
+                    levels.get(level) if level else state.get(key)
+                    for level, key in zip(packet[3:5], (MASSAGE_HEAD, MASSAGE_FOOT), strict=True)
+                )
+                self.forward_controller_state_updates(*_massage_switch_states(head, foot))
+
+            def attempt() -> None:
+                if on_attempt is not None:
+                    on_attempt()
+                if not self._current(link):
+                    return
+                if opcode == 0x16:
+                    publish_massage(written=False)
+                else:
+                    # QC sends explicit levels outside set_level's cache, including on abort.
+                    if packet[3]:
+                        self._pump_cache.pop("waist_left", None)
+                    if packet[4]:
+                        self._pump_cache.pop("waist_right", None)
+
+            # Abort writes use a fresh event and do not count toward command delivery.
+            return await self._send(
+                link, packet, cancel, reliable=True,
+                on_attempt=attempt,
+                on_written=partial(publish_massage, written=True) if opcode == 0x16 else None,
+            )
 
         runner = link.qc = Runner(send, pause, self._coordinator.cancel_command, link.dead)
         try:
