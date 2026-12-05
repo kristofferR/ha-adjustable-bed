@@ -11,6 +11,7 @@ REFRESH_MS: Final = 100
 RELEASE_MS: Final = 50
 LONG_TICKS: Final = 30
 EXECUTION: Final = STREAM_HOLD
+LIGHT_TIMERS: Final = {"Always On": 0, **{f"{seconds} s": seconds for seconds in range(1, 301)}}
 ROUTES: Final[tuple[TransportKey, ...]] = ("w1", "w2", "n1")
 ROUTE_LABELS: Final = {
     "w1": "WiLinke (FEE9 …34FB)",

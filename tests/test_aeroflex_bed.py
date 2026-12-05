@@ -20,6 +20,7 @@ from custom_components.adjustable_bed.beds.richmat import aeroflex
 from custom_components.adjustable_bed.card import CardRole, motor_card
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from tests.error_helpers import raises_key
 from tests.hold_lease_wire import _tool, intervals, leased_hold, virtual_clock
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
@@ -157,14 +158,61 @@ async def test_settings_are_confirmed_on_the_same_raw_connection():
         await controller.configure_alarm(alarm)
         await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
         await controller.set_light_color((1, 221, 255))
-        (timeout,) = controller.controller_number_specs
-        await timeout.set_fn(controller, 300)
+        assert controller.supports_light_timer and controller.controller_number_specs == ()
+        await controller.set_light_timer("300 s")
         await controller.set_aroma((1, 60, 12))
     assert [frame for _, frame, _ in writes(target)] == [
         "6e08010178", "6e0a000179", "6e1a000088", "6e05010074", "6e060077eb",
         "6e05000073", "6e06000074", "6e0cff017a6e0dddff57", "6e0b012ca6",
         "6e1b00018a", "6e1c003cc6", "6e1d000c97",
     ]
+
+
+async def test_discovered_lamp_is_reprobed_on_a_replacement_connection():
+    original = client(W)
+    controller = model_controller(original, "U3RM")
+    target = client(W)
+    replacement = model_controller(target, "U3RM")
+
+    async def respond(_characteristic, frame, **_kwargs):
+        if frame.hex() == "6e0a000179":
+            sender, notify = target.start_notify.await_args.args
+            notify(sender, bytearray.fromhex("6e0e00037f"))
+
+    target.write_gatt_char.side_effect = respond
+    with patch.object(aeroflex, "async_last_advertised_local_name", return_value="U3RM"), virtual_clock():
+        await controller.start_notify()
+        assert not controller.supports_light_timer
+        sender, notify = original.start_notify.await_args.args
+        notify(sender, bytearray.fromhex("6e0e00017d"))
+        assert controller.supports_light_timer
+        controller.on_disconnect()
+        replacement.restore_persisted_app_state(controller.persisted_app_state)
+        assert not replacement.supports_light_state_feedback
+        assert replacement.supports_light_color_control and replacement.supports_explicit_light_off_control
+        assert replacement.light_timer_options[0] == "Always On"
+        assert replacement.light_timer_options[1:] == [f"{seconds} s" for seconds in range(1, 301)]
+
+        await replacement.start_notify()
+        assert replacement.supports_light_state_feedback and replacement.supports_light_color_control
+        await replacement.lights_off()
+        await replacement.set_light_color((1, 221, 255))
+        await replacement.set_light_timer("Always On")
+
+    assert [frame for _, frame, _ in writes(target)] == [
+        "6e02010071", "6e0a000179", "6e01003cab", "6e01006edd", "6e0cff017a6e0dddff57", "6e0b000079",
+    ]
+
+
+async def test_saved_lamp_capability_does_not_admit_power_without_a_fresh_reply():
+    target = client(W)
+    controller = model_controller(target, "U3RM")
+    controller.restore_persisted_app_state({"led_discovered": True})
+    with patch.object(aeroflex, "async_last_advertised_local_name", return_value="U3RM"), virtual_clock():
+        await controller.start_notify()
+        with raises_key("aeroflex_settings"):
+            await controller.lights_off()
+    assert [frame for _, frame, _ in writes(target)] == ["6e02010071", "6e0a000179", "6e0a000179"]
 
 
 @pytest.mark.parametrize(

@@ -17,7 +17,6 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...bluetooth_transport import async_last_advertised_local_name
-from ...card import CARD_LIGHTING
 from ...codec import richmat
 from ...command_scheduler import (
     Delivery,
@@ -33,7 +32,12 @@ from ...execution import ExecutionCapabilities
 from ...labels import display_label
 from ...profiles import aeroflex_bed as app
 from ...profiles.aeroflex_bed_catalog import ALARM_TAGS, layout_for
-from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
+from ...state_keys import (
+    LIGHT_TIMER_OPTION,
+    MASSAGE_TIMER_MINUTES,
+    UNDER_BED_LIGHTS_ON,
+    UNDER_BED_LIGHTS_RGB,
+)
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
 from ..cancellation import cancellable, settled
 from ..catalog_buttons import Kind, catalog_button, save_button
@@ -41,7 +45,6 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
-    ControllerNumberSpec,
     ControllerSelectSpec,
     MotorControlSpec,
 )
@@ -54,7 +57,6 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 _WRITE_SETTLEMENT_SECONDS: Final = 0.2
 _HEAD_FOOT: Final = StateKey[str | None]("aeroflex_head_foot")
-_LIGHT_SECONDS: Final = StateKey[int | None]("aeroflex_light_seconds")
 _FLAGS: Final = {
     bytes.fromhex("6e09010078"): "alarm",
     bytes.fromhex("6e0e00017d"): "led_off",
@@ -160,9 +162,21 @@ class AeroflexBedController(BedController):
         self._subscribed = False
         self._head = True
         self._flags: set[str] = set()
+        self._led_discovered = False
         self._led_on: bool | None = None
         self._led_reports = 0
         self._reply: tuple[frozenset[str], asyncio.Future[str]] | None = None
+
+    @property
+    def persisted_app_state_key(self) -> str:
+        return self._layout_name
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, object]:
+        return {"led_discovered": self._led_discovered}
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        self._led_discovered = state.get("led_discovered") is True
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -187,6 +201,7 @@ class AeroflexBedController(BedController):
             if flag := _FLAGS.get(packet):
                 self._flags.add(flag)
                 if flag.startswith("led_"):
+                    self._led_discovered = True
                     self._led_reports += 1
                     self._led_on = flag == "led_on"
                     self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, self._led_on)
@@ -223,6 +238,8 @@ class AeroflexBedController(BedController):
                 await settled(subscribe())
             if receiver.framing == "wilinke":
                 await self._send(receiver, INITIALIZE, cleanup=True)
+            if self._subscribed and self._led_discovered:
+                await self._probe_lamp(receiver)
             if self._layout_name == "GVRM":
                 self.forward_controller_state_update(_HEAD_FOOT, "head" if self._head else "foot")
         except BaseException:
@@ -259,7 +276,7 @@ class AeroflexBedController(BedController):
             self._reply[1].cancel()
         self._reply = None
         if had_led:
-            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None), UNDER_BED_LIGHTS_RGB(None), _LIGHT_SECONDS(None))
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None), UNDER_BED_LIGHTS_RGB(None), LIGHT_TIMER_OPTION(None))
 
     @property
     def requires_connection_reset(self) -> bool:
@@ -626,7 +643,7 @@ class AeroflexBedController(BedController):
     def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
         return frozenset({
             ("light", "under_bed_lights"), ("light", "under_bed_lights_assumed"),
-            ("number", "controller_number_aeroflex_light_seconds"),
+            ("select", "light_timer"),
         })
 
     @property
@@ -635,11 +652,15 @@ class AeroflexBedController(BedController):
 
     @property
     def supports_light_color_control(self) -> bool:
-        return self.supports_light_state_feedback
+        return self._led_discovered
 
     @property
     def supports_explicit_light_on_control(self) -> bool:
-        return self.supports_light_state_feedback and self.supports_light_toggle_control
+        return self._led_discovered and self.supports_light_toggle_control
+
+    @property
+    def supports_explicit_light_off_control(self) -> bool:
+        return self.supports_explicit_light_on_control
 
     @property
     def supported_color_mode(self) -> str | None:
@@ -656,9 +677,10 @@ class AeroflexBedController(BedController):
         await self._set_light_power(False)
 
     async def _set_light_power(self, on: bool) -> None:
-        if not self.supports_explicit_light_on_control:
+        if not self.supports_light_toggle_control:
             raise NotImplementedError
         receiver = self._current(self._receiver)
+        await self._require_lamp(receiver)
         if self._led_on is on:
             return
         reports = self._led_reports
@@ -677,31 +699,42 @@ class AeroflexBedController(BedController):
             await self.lights_toggle()
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
-        if not self.supports_light_color_control:
-            raise NotImplementedError
         receiver = self._current(self._receiver)
+        await self._require_lamp(receiver)
         with self.sent_state(UNDER_BED_LIGHTS_RGB(rgb_color), is_current=lambda: self._receiver is receiver):
             await self._send(receiver, richmat.rgb(*rgb_color))
             await self._setting_delay(150)
 
     @property
-    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
-        if not self.supports_light_state_feedback:
-            return ()
-        return (ControllerNumberSpec(
-            "aeroflex_light_seconds", "smart_base_lamp_seconds", _LIGHT_SECONDS,
-            0, 300, 1, self._set_light_timeout, "s", card=CARD_LIGHTING,
-        ),)
+    def supports_light_timer(self) -> bool:
+        return self._led_discovered
 
-    @staticmethod
-    async def _set_light_timeout(controller: BedController, seconds: float) -> None:
-        assert isinstance(controller, AeroflexBedController)
-        if not controller.supports_light_state_feedback or not 0 <= seconds <= 300 or int(seconds) != seconds:
+    @property
+    def light_timer_options(self) -> list[str]:
+        return list(app.LIGHT_TIMERS)
+
+    async def set_light_timer(self, timer_option: str) -> None:
+        if timer_option not in app.LIGHT_TIMERS:
+            raise invalid("option_unavailable")
+        receiver = self._current(self._receiver)
+        await self._require_lamp(receiver)
+        seconds = app.LIGHT_TIMERS[timer_option]
+        with self.sent_state(LIGHT_TIMER_OPTION(timer_option), is_current=lambda: self._receiver is receiver):
+            await self._send(receiver, richmat.light_timer(seconds >> 8, seconds & 255))
+
+    async def _probe_lamp(self, receiver: Receiver) -> None:
+        if self._led_on is None:
+            await self._send(receiver, LAMP_QUERY, cleanup=True)
+            if self._led_on is None:
+                await self._setting_delay(500)
+            self._current(receiver)
+
+    async def _require_lamp(self, receiver: Receiver) -> None:
+        if not self._led_discovered:
+            raise NotImplementedError
+        await self._probe_lamp(receiver)
+        if self._led_on is None:
             raise invalid("aeroflex_settings")
-        receiver = controller._current(controller._receiver)
-        value = int(seconds)
-        with controller.sent_state(_LIGHT_SECONDS(value), is_current=lambda: controller._receiver is receiver):
-            await controller._send(receiver, richmat.light_timer(value >> 8, value & 255))
 
     async def _setting_delay(self, milliseconds: int) -> None:
         await cancellable(asyncio.sleep(milliseconds / 1000), self._coordinator.cancel_command)
