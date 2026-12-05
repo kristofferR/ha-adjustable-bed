@@ -17192,7 +17192,11 @@ to ensure that old replies cannot be used for the next change.
 #### Evidence
 
 Based on Jerome's Adjustable Base 1.0.3. The Android app's command vectors
-cover the four models. Receiver and actuator behaviour await hardware testing.
+cover the four models. Integration diagnostics can show the latest decoded
+reports on the active BLE link, including motor and massage status, lights,
+lock and accessory settings. These reports are passive. Controls continue to
+follow the four app models and their capability replies. Receiver and actuator
+behaviour await hardware testing.
 
 ### Jerome's power base
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Mapping
+from copy import deepcopy
 from dataclasses import dataclass, replace
 from functools import partial
 from time import monotonic
@@ -38,8 +39,9 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat_app import protocol
-from ..richmat_app.receive import EXACT, FrameBuffer
+from ..richmat_app.receive import EXACT, FrameBuffer, Value
 from .jerome_alarm import RepeatAlarm
+from .jerome_diagnostics import decode_report
 from .transport import AppLink, select_app_link
 
 if TYPE_CHECKING:
@@ -109,6 +111,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
         self._edited_schedules: dict[int, RepeatAlarm] = {}
         self._deleted_slots: set[int] = set()
         self._buffer = FrameBuffer()
+        self._reports: dict[str, dict[str, Value]] = {}
         self._record_changed = asyncio.Event()
         self._expiry: asyncio.TimerHandle | None = None
 
@@ -158,6 +161,10 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
     @property
     def requires_notification_channel(self) -> bool:
         return True
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        return {"reports": deepcopy(self._reports)} if self._reports else {}
 
     def _is_current(self, link: AppLink) -> bool:
         return (
@@ -281,6 +288,9 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
             )
 
     def _accept(self, frame: bytes) -> None:
+        if report := decode_report(frame):
+            name, values = report
+            self._reports.setdefault(name, {}).update(values)
         event = EXACT.get(frame.hex())
         if event == "clock_available":
             self._clock_ready.set()
@@ -336,6 +346,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
         self._clock_status = None
         self._light_ready = False
         self._buffer.pending.clear()
+        self._reports.clear()
         if self._expiry is not None:
             self._expiry.cancel()
             self._expiry = None
