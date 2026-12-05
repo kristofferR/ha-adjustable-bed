@@ -2312,6 +2312,9 @@
   "card_role": "up",
   "card_motor": "mid_body"
  },
+ "button:minamoto_enable_alarm": {
+  "card_section": "utility"
+ },
  "button:minamoto_memory_1": {
   "card_section": "presets"
  },

@@ -659,16 +659,14 @@ async def test_refresh_cannot_interleave_with_the_alarm_transaction(connected_re
 @pytest.mark.parametrize(
     ("route", "missing", "error"),
     (
-        ("p1", None, "alarm_not_supported"),
         ("p2", "slot", "alarm_slot_required"),
         ("p2", "time", "alarm_time_required"),
-        ("p2", "weekdays", "alarm_weekdays_required"),
         ("p2", "wake_action", "alarm_wake_action_required"),
         ("p2", "confirm_custom_position", "alarm_confirmation_required"),
         ("p2", None, None),
     ),
 )
-async def test_set_alarm_shared_action_requires_explicit_recurring_fields(connected_receiver, hass, route, missing, error):
+async def test_set_alarm_shared_action_requires_explicit_slot_time_and_wake_action(connected_receiver, hass, route, missing, error):
     receiver = await connected_receiver(route=route)
     row = SLOTS[2]
     data = {
@@ -695,3 +693,50 @@ async def test_set_alarm_shared_action_disables_with_slot_alone(connected_receiv
     receiver.client.write_gatt_char.side_effect = receiver.apply_mutations
     await call_set_alarm(hass, receiver.controller, {"enabled": False, "slot": 2}, bed_type="minamoto")
     assert receiver.writes == [*QUERIES, row["disable"], *QUERIES]
+
+
+async def test_p1_alarm_queries_both_slots_and_preserves_the_enabled_sibling(connected_receiver):
+    receiver = await connected_receiver(route="p1", name="oKiN143")
+    query = "e180039b"
+    enabled = "ed8003062dbe111505c113000000009f"
+    disabled = "ed8003062d00001505c113000000006e"
+    reply = bytes.fromhex(disabled)[:11].hex()
+
+    def respond(_char, frame, *, response):
+        nonlocal reply
+        assert response is True
+        if frame.hex() == query:
+            receiver.notify(reply)
+        elif frame.hex() in (enabled, disabled):
+            reply = frame[:11].hex()
+
+    receiver.client.write_gatt_char.side_effect = respond
+    await receiver.controller.configure_alarm(AlarmRequest(
+        enabled=True, slot=1, hour=6, minute=45, weekdays=(0, 1, 2, 3, 4),
+        wake_action="memory_1", confirm_custom_position=True,
+        reference_time=datetime(2026, 12, 6),
+    ))
+    await receiver.controller.configure_alarm(_request(enabled=False))
+
+    stored = receiver.controller.persisted_app_state
+    receiver.controller.restore_persisted_app_state(stored)
+    save = next(spec for spec in receiver.controller.controller_button_specs if spec.key == "minamoto_enable_alarm_1")
+    assert save.enforce_confirmation
+    await save.press_fn(receiver.controller)
+    assert receiver.writes == [
+        query, enabled, query, query, disabled, query, query, enabled, query,
+    ]
+
+
+@pytest.mark.parametrize(("when", "weekdays"), [
+    ("2026-12-06T00:00:00", 1),
+    ("2026-12-06T00:00:00.000999", 1),
+    ("2026-12-06T00:00:00.001000", 2),
+])
+def test_one_shot_uses_the_app_local_day_boundary(when, weekdays):
+    alarm = AlarmRequest(
+        enabled=True, hour=0, minute=0, wake_action="memory_1",
+        reference_time=datetime.fromisoformat(when),
+    )
+    assert app.alarm_target("p1", alarm).weekdays == weekdays
+    assert app.p2_alarm_frame(app.alarm_target("p2", alarm)) == bytes((7, 5, weekdays, 5, 0, 0, 0, 1, 1))

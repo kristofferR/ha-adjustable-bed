@@ -1,7 +1,7 @@
 """Minamoto Bed 1.1.4 control and alarm-query profiles."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Final
 
 from ..codec import keeson, okin_nframe
@@ -29,6 +29,8 @@ REFRESH_INTERVAL: Final = 0.3
 RELEASE_OFFSETS: Final = (0.1, 0.4)
 QUERY_GAP: Final = 0.3
 ALARM_REQUERY_DELAY: Final = 0.3
+MEMORY_SAVE_MS: Final = 5000
+P1_ALARM_MODES: Final = {"memory_1": 0x11, "memory_2": 0x13}
 P2_ALARM_MODES: Final = {"memory_1": 0x05, "memory_2": 0x06}
 
 
@@ -69,15 +71,41 @@ def query_frames(route: str) -> tuple[bytes, ...]:
     return (okin_nframe.request(0xC0), okin_nframe.request(0xD0))
 
 
-def p2_alarm_target(alarm: AlarmRequest) -> AlarmReport:
-    """Map an explicit recurring request to the fields expected in P2 readback."""
+def alarm_weekdays(alarm: AlarmRequest) -> int:
+    """Encode recurring days or the next local day for the app's once mode."""
+    if alarm.weekdays:
+        return 0x80 | sum({1 << ((day + 1) % 7) for day in alarm.weekdays})
+    now = alarm.reference_time
+    target = now.replace(hour=alarm.hour, minute=alarm.minute, second=0, microsecond=0)
+    elapsed = (
+        now - target if now.tzinfo is None else now.astimezone(UTC) - target.astimezone(UTC)
+    )
+    if elapsed >= timedelta(milliseconds=1):
+        target = (
+            target + timedelta(days=1) if now.tzinfo is None
+            else datetime.fromtimestamp(target.timestamp() + 86400, now.tzinfo)
+        )
+    return 1 << (target.isoweekday() % 7)
+
+
+def alarm_target(route: str, alarm: AlarmRequest) -> AlarmReport:
+    """Map a request to the selected receiver's alarm fields."""
     if not alarm.enabled:
         return AlarmReport(alarm.slot, 0, 0, 0, 0, False)
-    # The wire mask starts on Sunday. Requests start on Monday.
-    weekdays = 0x80 | sum({1 << ((day + 1) % 7) for day in alarm.weekdays})
+    modes = P1_ALARM_MODES if route == "p1" else P2_ALARM_MODES
     return AlarmReport(
-        alarm.slot, alarm.hour, alarm.minute, weekdays, P2_ALARM_MODES[alarm.wake_action], True
+        alarm.slot, alarm.hour, alarm.minute, alarm_weekdays(alarm), modes[alarm.wake_action], True,
     )
+
+
+def p1_alarm_frame(target: AlarmReport, sibling: AlarmReport) -> bytes:
+    """Write the regular receiver's full table, preserving the untouched slot."""
+    records = sorted((target, sibling), key=lambda report: report.slot)
+    return keeson.alarm_table(3, bytes(
+        value for report in records for value in (
+            report.hour, report.minute, report.weekdays if report.enabled else 0, report.mode,
+        )
+    ))
 
 
 def p2_alarm_frame(target: AlarmReport) -> bytes:
