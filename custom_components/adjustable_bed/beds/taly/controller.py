@@ -95,9 +95,13 @@ class BedState:
     massage: bool = False
     massage_running: bool = False
     massage_power_reports: int = 0
+    massage_back: int | None = None
+    massage_legs: int | None = None
+    massage_frequency: int | None = None
     light_memory: tuple[int, int] | None = None
     massage_memory: tuple[int, ...] | None = None
     observer: bool = False
+    observer_type: int | None = None
     light_on: bool | None = None
     light_power_reports: int = 0
     light_level: int | None = None
@@ -146,8 +150,9 @@ class TalyController(TalyTransport):
         self._sequence: wire.Sequence = ()
         self._pump_counts: dict[bytes, int] = {}
         self._poll: asyncio.Task[None] | None = None
-        self._alarm: wire.Reply | None = None
+        self._alarm: wire.BedAlarm | None = None
         self._hub_features: int | None = None
+        self._remote_pairing: str | None = None
         self._air_reports: dict[bytes, JsonObjectType] = {}
         self._temp_reports: dict[bytes, JsonObjectType] = {}
 
@@ -234,6 +239,7 @@ class TalyController(TalyTransport):
         self._temp_reports.clear()
         self._alarm = None
         self._hub_features = None
+        self._remote_pairing = None
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         await session.async_start_notify()
@@ -429,18 +435,23 @@ class TalyController(TalyTransport):
         bed = self._broadcast_bed()
         if bed is not None and reply.scope in (self.scope, bed.scope, wire.BROADCAST):
             if reply.is_kind(Family.SHORT, 0, 0x0C) and len(data) >= 9:
-                self._bed.setdefault(bed.scope, BedState()).observer = data[8] != 0
-            if reply.is_kind(Family.SHORT, 0, 4) and len(data) >= 17:
-                self._alarm = reply
-                self.forward_controller_state_updates(ALARM_ENABLED(data[8] in (0x0F, 0x1F, 0x2F)))
-            elif reply.is_kind(Family.SHORT, 0, 3) and len(data) >= 9:
-                self.forward_controller_state_updates(ALARM_ENABLED(False))
+                state = self._bed.setdefault(bed.scope, BedState())
+                state.observer_type = data[8]
+                state.observer = data[8] != 0
+            if (alarm := wire.bed_alarm(reply)) is not None:
+                self._alarm = alarm
+                self._bed.setdefault(bed.scope, BedState())
+                self.forward_controller_state_updates(ALARM_ENABLED(alarm.enabled))
         if self.profile.family == Family.HUB and reply.scope in (self.scope, wire.BROADCAST):
+            if (pairing := wire.remote_pairing(reply)) is not None:
+                self._remote_pairing = pairing
             if (slot := wire.slot_report(reply)) is not None and slot.index in self._slots_by_index:
                 self._slots_by_index[slot.index] = slot
                 self._update_slots()
         for target in self.routes(Family.BED):
-            if reply.scope == target.scope and reply.family in (Family.BED, Family.SHORT):
+            if reply.scope == target.scope and reply.family in (
+                Family.BED, Family.SHORT, Family.SAVED_PRESET
+            ):
                 self._bed_reply(target, reply)
         for target in self.routes(Family.AIRBAG):
             if reply.scope != target.scope or reply.family != Family.AIRBAG:
@@ -464,11 +475,18 @@ class TalyController(TalyTransport):
             if reply.scope not in target.rx_scopes or reply.family != Family.TEMPERATURE:
                 continue
             reports = self._temp_reports.setdefault(target.scope, {})
+            flags = None
             if (schedule := wire.temperature_schedule(reply)) is not None:
                 reports["schedule"] = asdict(schedule)
-            if reply.is_kind(Family.TEMPERATURE, 0, 0x11, 0x12, 0x13) and len(data) >= 11:
-                reports["enabled"] = bool(data[10] & 1)
-                reports["subordinate_enabled"] = bool(data[10] & 0x10)
+                flags = schedule.flags
+            elif reply.is_kind(Family.TEMPERATURE, 0, 0x13) and len(data) >= 11:
+                flags = data[10]
+                previous = reports.get("schedule")
+                if isinstance(previous, dict):
+                    reports["schedule"] = {**previous, "flags": flags}
+            if flags is not None:
+                reports["enabled"] = bool(flags & 1)
+                reports["subordinate_enabled"] = bool(flags & 0x10)
             if reply.is_kind(Family.TEMPERATURE, 0, 3) and len(data) >= 11:
                 reports["alarm_enabled"] = bool(data[10])
             if reply.is_kind(Family.TEMPERATURE, 0, 0x0D) and len(data) >= 11:
@@ -499,6 +517,10 @@ class TalyController(TalyTransport):
                         bool(state) if state in (0, 1, 2, 3) else None
                     ),
                 )
+            elif (execution := wire.temperature_execution_reply(reply)) is not None:
+                state, gear = execution
+                reports.update(state=state, gear=gear)
+                self.forward_controller_state_updates(TEMPERATURE_POWER_KEYS[target.side](bool(state)))
 
     def _record_air_report(self, target: Target, reply: wire.Reply) -> None:
         data = reply.raw
@@ -513,14 +535,17 @@ class TalyController(TalyTransport):
             reports["autofit_pressures"] = [
                 int.from_bytes(data[i : i + 2], "little") / 10 for i in range(10, len(data) - 3, 3)
             ]
-        elif (
-            reply.is_kind(Family.AIRBAG, 2, 0x0C) or reply.is_kind(Family.AIRBAG, 3, 0x10)
-        ) and len(data) >= 10:
-            reports["autofit_enabled"] = data[9] == 1
+        elif (schedule := wire.airbag_autofit_schedule(reply)) is not None:
+            reports["autofit_enabled"] = schedule.enabled
+            reports["autofit_start"] = schedule.start
+            reports["autofit_end"] = schedule.end
+            reports["autofit_weekdays"] = list(schedule.weekdays)
         elif (
             reply.is_kind(Family.AIRBAG, 2, 0x0F) or reply.is_kind(Family.AIRBAG, 3, 0x14)
         ) and len(data) >= 13:
-            reports["autofit_interval_seconds"] = int.from_bytes(data[9:13], "little") / 1000
+            reports["autofit_interval_seconds"] = int.from_bytes(
+                data[9:13], "little", signed=True
+            ) / 1000
         elif (
             reply.is_kind(Family.AIRBAG, 2, 0x10) or reply.is_kind(Family.AIRBAG, 3, 0x15)
         ) and len(data) >= 13:
@@ -532,11 +557,24 @@ class TalyController(TalyTransport):
     def _bed_reply(self, target: Target, reply: wire.Reply) -> None:
         data = reply.raw
         state = self._bed.setdefault(target.scope, BedState())
+        if (preset := wire.saved_preset(reply)) is not None:
+            state.memory[preset] = True
+        if (massage := wire.bed_massage_settings(reply)) is not None:
+            if massage.back is not None:
+                state.massage_back = massage.back
+            if massage.legs is not None:
+                state.massage_legs = massage.legs
+            if massage.frequency is not None:
+                state.massage_frequency = massage.frequency
+            if massage.timer is not None and massage.timer in range(len(MASSAGE_TIMERS)):
+                state.massage_timer = massage.timer
+                state.massage_timer_reports += 1
         if reply.is_kind(Family.SHORT, 0, 0x2A) and len(data) >= 14:
             state.memory = {index: bool(data[8] & 1 << index) for index in range(5)}
             state.features_received = True
             state.massage = data[10] == 1
-            state.observer = data[9] == 1
+            if state.observer_type is None:
+                state.observer = data[9] == 1
             state.light_on = data[11] == 1
             state.light_power_reports += 1
             state.massage_running = data[12] == 1
@@ -555,7 +593,8 @@ class TalyController(TalyTransport):
                 for index, (preset, _, first, restore) in enumerate(PRESETS):
                     if opcode == preset and argument in (first, restore):
                         state.memory[index] = argument == first
-                if opcode == 0x23 and argument <= 10:
+                # The app handles 02:23 as leg strength before the duplicate light case.
+                if opcode == 0x23 and argument <= 10 and massage is None:
                     state.light_level = argument
                     state.light_on = bool(argument)
                     state.light_power_reports += 1
@@ -567,11 +606,14 @@ class TalyController(TalyTransport):
                         state.light_on, state.light_level = False, 0
                         state.light_power_reports += 1
                         state.light_level_reports += 1
-                if argument == 0 and opcode in (0x16, 0x17, 0x18, 0x1C):
-                    state.massage_timer = 0 if opcode == 0x1C else opcode - 0x15
-                    state.massage_running = state.massage_timer != 0
+                if argument == 1 and opcode == 0x1C:
+                    # This reply zeros the light settings without a fast-open report.
+                    state.light_level = state.light_timer = 0
+                    state.light_level_reports += 1
+                    state.light_timer_reports += 1
+                if argument == 0 and massage is not None and massage.timer is not None:
+                    state.massage_running = massage.timer != 0
                     state.massage_power_reports += 1
-                    state.massage_timer_reports += 1
                 if opcode == 0x0C and argument in (0x0A, 0x0C) and not target.side:
                     self.forward_controller_state_updates(BED_LOCK(argument == 0x0C))
 
@@ -1292,7 +1334,7 @@ class TalyController(TalyTransport):
                 link,
                 wire.bed_query(wire.BROADCAST, 2, data, length=19),
                 (self.scope, target.scope, wire.BROADCAST),
-                lambda reply: reply.is_kind(Family.SHORT, 0, 4) and len(reply.raw) >= 17,
+                lambda reply: reply.is_kind(Family.SHORT, 0, 4) and wire.bed_alarm(reply) is not None,
                 validate=validate,
                 on_admit=check_admission,
             )
@@ -1321,26 +1363,36 @@ class TalyController(TalyTransport):
                     if index in state.memory
                 },
                 "observer": state.observer,
+                "observer_type": {1: "gw", 2: "gw", 3: "th", 4: "th"}.get(state.observer_type or 0),
                 "light_on": state.light_on,
                 "light_level": state.light_level,
+                "light_timer": state.light_timer,
                 "light_memory": list(state.light_memory)
                 if state.light_memory is not None
                 else None,
+                "massage_running": state.massage_running,
+                "massage_settings": {
+                    "back": state.massage_back,
+                    "legs": state.massage_legs,
+                    "frequency": state.massage_frequency,
+                    "timer": state.massage_timer,
+                },
                 "massage_memory": list(state.massage_memory)
                 if state.massage_memory is not None
                 else None,
             }
             if target == self._broadcast_bed() and self._alarm is not None:
-                alarm = self._alarm.raw
+                alarm = self._alarm
                 result["alarm"] = {
-                    "enabled": alarm[8] in (0x0F, 0x1F, 0x2F),
-                    "time": f"{alarm[9]:02x}:{alarm[10]:02x}",
-                    "weekdays": [day for day in range(7) if alarm[12] & (2 << day)],
-                    "wake_action": WAKE_ACTIONS[alarm[14]]
-                    if alarm[14] < len(WAKE_ACTIONS)
+                    "kind": alarm.kind,
+                    "enabled": alarm.enabled,
+                    "time": alarm.time,
+                    "weekdays": list(alarm.weekdays),
+                    "wake_action": WAKE_ACTIONS[alarm.action]
+                    if alarm.action < len(WAKE_ACTIONS)
                     else None,
-                    "massage": alarm[15] == 1,
-                    "ring": bool(alarm[16]),
+                    "massage": alarm.massage,
+                    "ring": alarm.ring,
                 }
             return result
         if target.family == Family.AIRBAG:
@@ -1367,6 +1419,7 @@ class TalyController(TalyTransport):
                 (slot.kind, slot.position, slot.status) for slot in self._slots_by_index.values()
             ),
             "hub_features": self._hub_features,
+            "remote_pairing": self._remote_pairing,
             **{
                 family.name.lower(): {
                     target.side or "direct": self.feedback(target) for target in self.routes(family)

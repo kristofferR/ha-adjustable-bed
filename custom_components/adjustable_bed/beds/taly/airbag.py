@@ -124,11 +124,21 @@ class AirbagAction:
                     attempts=6,
                 )
 
+            async def autofit_schedule(frame: bytes) -> None:
+                await controller.request_target(
+                    link,
+                    target,
+                    frame,
+                    lambda reply: wire.airbag_autofit_schedule(reply) is not None,
+                    timeout=1,
+                    attempts=6,
+                )
+
             match self.operation:
                 case "refresh":
                     await query(wire.airbag(scope, 2, 9, bytes(10)), 9, -1, 12)
                     await query(wire.airbag(scope, 2, 4, b"\0"), 4, 5, 14)
-                    await query(wire.airbag(scope, 2, 0x0C, b"\0"), 0x0C, 0x10, 10)
+                    await autofit_schedule(wire.airbag(scope, 2, 0x0C, b"\0"))
                     if profile.trial:
                         await query(wire.airbag(scope, 2, 0x0F, bytes(2)), 0x0F, 0x14, 13)
                         await query(wire.airbag(scope, 2, 0x10, bytes(2)), 0x10, 0x15, 13)
@@ -183,7 +193,7 @@ class AirbagAction:
                     days = wire.weekday_mask(self.weekdays)
                     time = tuple(map(bcd, (self.hour, self.minute, self.end_hour, self.end_minute)))
                     data = bytes((0, 1 if self.enabled else 0xA1, *time, days, bool(days), 0, 0))
-                    await query(wire.airbag(scope, 3, 0x10, data), 0x0C, 0x10, 10)
+                    await autofit_schedule(wire.airbag(scope, 3, 0x10, data))
                 case "autofit_now":
                     await send(wire.airbag(scope, 1, 9, b"\0"))
                 case "read_sequence" | "save_sequence":

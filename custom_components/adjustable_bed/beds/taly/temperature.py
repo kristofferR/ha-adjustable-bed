@@ -119,11 +119,7 @@ class TemperatureAction:
                     target,
                     wire.temperature_execution(mode, gear, duration, boost=boost),
                     lambda reply: (
-                        (
-                            reply.is_kind(FAMILY, 0, {0: 6, 1: 4, 2: 5}[mode])
-                            and len(reply.raw) >= 11
-                            and reply.raw[10] == gear
-                        )
+                        wire.temperature_execution_reply(reply) == (mode, gear)
                         or wire.temperature_state(reply) == (3 if boost else mode)
                     ),
                     timeout=0.5,
@@ -323,7 +319,7 @@ class TemperatureAction:
             raise
         if on_admit is not None:
             on_admit()
-        mode = history.mode
+        mode = history.mode or 2
         gear, duration = (
             (history.hot_gear, history.hot_duration)
             if mode == 1
