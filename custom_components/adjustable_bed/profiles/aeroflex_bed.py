@@ -41,6 +41,7 @@ class CatalogAction:
     held: bool
     head_only: bool
     reset: bool
+    release_delay_ms: int = REFRESH_MS + RELEASE_MS
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,9 +52,11 @@ class Layout:
     massage: dict[str, Code] = field(default_factory=dict)
     raw_massage: dict[str, Code] | None = None
     light: Code | None = None
+    light_off: Code | None = None
     raw_light: bool = True
     timers: dict[int, Code] = field(default_factory=dict)
     actions: dict[str, CatalogAction] = field(default_factory=dict)
+    massage_off: Code | None = None
 
     def massage_for(self, *, raw: bool) -> dict[str, Code]:
         return self.raw_massage if raw and self.raw_massage is not None else self.massage

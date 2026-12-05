@@ -168,6 +168,95 @@ async def test_settings_are_confirmed_on_the_same_raw_connection():
     ]
 
 
+async def test_otrm_alarms_offer_the_app_presets_and_ignore_the_memory_tag():
+    target = client(N)
+    controller = model_controller(target, "OTRM", "n1")
+    capability = controller.alarm_capability
+    assert capability is not None
+    assert capability.wake_actions == ("anti_snore", "zero_g", "none")
+    assert capability.massage_zones == ("both", "head", "feet")
+    assert controller.is_memory_slot_recallable(1)
+    now = datetime(2026, 12, 5, 6, 59, tzinfo=UTC)
+    for zone in (None, "head", "feet", "both"):
+        with raises_key("aeroflex_settings"):
+            controller.validate_alarm(AlarmRequest(
+                enabled=True, hour=7, wake_action="memory_1", massage=zone is not None,
+                massage_zone=zone, reference_time=now,
+            ))
+    assert writes(target) == []
+
+    async def respond(_characteristic, frame, **_kwargs):
+        if frame.hex() == "6e06007cf0":
+            sender, receive = target.start_notify.await_args.args
+            receive(sender, bytearray.fromhex("6e07010177"))
+
+    target.write_gatt_char.side_effect = respond
+    alarm = AlarmRequest(
+        enabled=True, hour=7, wake_action="zero_g", massage=True,
+        massage_zone="head", reference_time=now,
+    )
+    with (
+        patch.object(aeroflex, "async_last_advertised_local_name", return_value="OTRM"),
+        patch("homeassistant.util.dt.now", return_value=now),
+        virtual_clock(),
+    ):
+        await controller.start_notify()
+        sender, receive = target.start_notify.await_args.args
+        receive(sender, bytearray.fromhex("6e09010078"))
+        controller.validate_alarm(alarm)
+        await controller.configure_alarm(alarm)
+    assert [frame for _, frame, _ in writes(target)] == ["6e05010074", "6e06007cf0"]
+
+
+@pytest.mark.parametrize(
+    ("route", "gatt", "expected"),
+    [
+        ("w1", W, ["6e02010071", "6e01002e9d", "6e01006edd", "6e01002b9a", "6e01006edd"]),
+        ("n1", N, ["2e", "6e", "2b", "6e"]),
+    ],
+)
+async def test_otrm_status_three_has_distinct_memory_recall_and_confirmed_save(route, gatt, expected):
+    target = client(gatt)
+    controller = model_controller(target, "OTRM", route)
+    with (
+        patch.object(aeroflex, "async_last_advertised_local_name", return_value="OTRM"),
+        virtual_clock(),
+    ):
+        await controller.start_notify()
+        assert controller.is_memory_slot_recallable(1)
+        assert controller.is_memory_slot_programmable(1)
+        specs = {spec.key: spec for spec in controller.controller_button_specs}
+        save = specs["program_memory_1"]
+        assert save.requires_confirmation and save.enforce_confirmation and save.hold is None
+        assert save.confirmed_press_fn is not None
+        with raises_key("button_confirmation_required"):
+            await save.press_fn(controller)
+        await controller.preset_memory(1)
+        await save.confirmed_press_fn(controller)
+    assert [frame for _, frame, _ in writes(target)] == expected
+
+
+async def test_status_three_off_gestures_use_their_own_controls():
+    light = client(W)
+    light_controller = model_controller(light, "W3RM")
+    with patch.object(aeroflex, "async_last_advertised_local_name", return_value="W3RM"), virtual_clock():
+        await light_controller.start_notify()
+        assert light_controller.supports_explicit_light_off_control
+        await light_controller.lights_toggle()
+        await light_controller.lights_off()
+    assert [frame for _, frame, _ in writes(light)] == [
+        "6e02010071", "6e01003cab", "6e01006edd", "6e010075e4", "6e01006edd",
+    ]
+
+    massage = client(N)
+    massage_controller = model_controller(massage, "OTRM", "n1")
+    with patch.object(aeroflex, "async_last_advertised_local_name", return_value="OTRM"), virtual_clock():
+        await massage_controller.start_notify()
+        assert massage_controller.supports_massage_off_control
+        await massage_controller.massage_off()
+    assert [frame for _, frame, _ in writes(massage)] == ["47", "6e"]
+
+
 async def test_discovered_lamp_is_reprobed_on_a_replacement_connection():
     original = client(W)
     controller = model_controller(original, "U3RM")

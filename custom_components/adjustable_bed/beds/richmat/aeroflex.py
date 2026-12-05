@@ -69,11 +69,11 @@ _SETTING_REPLIES: Final = {
     bytes.fromhex("6e1a00028a"): "aroma_saved",
     bytes.fromhex("6e1a00038b"): "aroma_failed",
 }
+# AlarmClockActivity recognizes these presets. It ignores OTRM's Memory 1 tag.
 _ALARMS: Final = {
     "tv": {None: 0x58, "both": 0x77},
     "anti_snore": {None: 0x46, "both": 0x78, "head": 0x7B, "feet": 0x7E},
     "zero_g": {None: 0x45, "both": 0x79, "head": 0x7C, "feet": 0x7F},
-    "memory_1": {None: 0x2E},
     "none": {"both": 0x5D, "head": 0x4C, "feet": 0x4E},
 }
 
@@ -633,7 +633,10 @@ class AeroflexBedController(BedController):
     async def lights_toggle(self) -> None:
         if not self.supports_light_toggle_control or self.layout.light is None:
             raise invalid("aeroflex_control")
-        await self._gesture(self.layout.light)
+        await self._gesture(
+            self.layout.light,
+            release_delay=0 if self.layout.light_off else app.REFRESH_MS + app.RELEASE_MS,
+        )
 
     @property
     def has_dynamic_controller_entities(self) -> bool:
@@ -660,7 +663,7 @@ class AeroflexBedController(BedController):
 
     @property
     def supports_explicit_light_off_control(self) -> bool:
-        return self.supports_explicit_light_on_control
+        return self.layout.light_off is not None or self.supports_explicit_light_on_control
 
     @property
     def supported_color_mode(self) -> str | None:
@@ -677,16 +680,21 @@ class AeroflexBedController(BedController):
         await self._set_light_power(False)
 
     async def _set_light_power(self, on: bool) -> None:
-        if not self.supports_light_toggle_control:
-            raise NotImplementedError
         receiver = self._current(self._receiver)
-        await self._require_lamp(receiver)
-        if self._led_on is on:
-            return
+        off = None if on else self.layout.light_off
+        if off is None:
+            if not self.supports_light_toggle_control:
+                raise NotImplementedError
+            await self._require_lamp(receiver)
+            if self._led_on is on:
+                return
         reports = self._led_reports
 
         def remember(delivery: Delivery) -> None:
-            if delivery is Delivery.SENT and self._receiver is receiver and self._led_reports == reports:
+            if (
+                delivery is Delivery.SENT and self._receiver is receiver
+                and self._led_reports == reports and self._led_on is not None
+            ):
                 self._led_on = on
 
         with (
@@ -696,7 +704,10 @@ class AeroflexBedController(BedController):
             ),
             delivered(remember),
         ):
-            await self.lights_toggle()
+            if off is None:
+                await self.lights_toggle()
+            else:
+                await self._gesture(off, press_ticks=app.LONG_TICKS, release_delay=app.REFRESH_MS)
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         receiver = self._current(self._receiver)
@@ -758,10 +769,13 @@ class AeroflexBedController(BedController):
     @property
     def alarm_capability(self) -> AlarmCapability | None:
         tags = ALARM_TAGS.get(self._layout_name, frozenset())
-        if not tags:
-            return None
-        zones = tuple(zone for zone in ("both", "head", "feet") if zone in tags or zone == "both" and {"head", "feet"}.issubset(tags))
+        zones = tuple(
+            zone for zone in ("both", "head", "feet")
+            if zone in tags or zone == "both" and {"head", "feet"}.issubset(tags)
+        )
         actions = tuple(name for name in _ALARMS if name in tags or name == "none" and zones)
+        if not actions:
+            return None
         return AlarmCapability(wake_actions=actions, massage=bool(zones), massage_zones=zones, live_check=True)
 
     def _alarm_operand(self, alarm: AlarmRequest) -> int:
@@ -827,7 +841,18 @@ class AeroflexBedController(BedController):
 
     @property
     def supports_massage(self) -> bool:
-        return bool(self.layout.massage or self.layout.timers)
+        return bool(self.layout.massage or self.layout.timers or self.layout.massage_off)
+
+    @property
+    def supports_massage_off_control(self) -> bool:
+        return self.layout.massage_off is not None
+
+    async def massage_off(self) -> None:
+        if self.layout.massage_off is None:
+            raise NotImplementedError
+        await self._gesture(
+            self.layout.massage_off, press_ticks=app.LONG_TICKS, release_delay=app.REFRESH_MS,
+        )
 
     @property
     def auto_enable_massage(self) -> bool:
@@ -882,7 +907,10 @@ class AeroflexBedController(BedController):
         if action.held and not save:
             await self._tap_move(key)
         else:
-            await self._gesture(code, press_ticks=app.LONG_TICKS if save else 0)
+            await self._gesture(
+                code, press_ticks=app.LONG_TICKS if save else 0,
+                release_delay=app.REFRESH_MS if save else action.release_delay_ms,
+            )
 
     @staticmethod
     async def _layout_button(controller: BedController, *, key: str, save: bool = False) -> None:
@@ -999,6 +1027,7 @@ class AeroflexBedController(BedController):
                 confirm = action.reset or action.label.lower().startswith("save ")
                 specs.append(catalog_button(
                     f"aeroflex_{key}", action.label, partial(self._layout_button, key=key),
+                    kind=Kind.PRESET if action.save is not None else None,
                     hold=ControllerHoldSpec(key) if action.held else None,
                     requires_confirmation=confirm, enforce_confirmation=confirm,
                 ))

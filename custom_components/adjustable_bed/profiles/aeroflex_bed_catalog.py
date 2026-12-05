@@ -5,7 +5,7 @@ from typing import Final
 
 from ..beds.richmat.labels import resource_label
 from ..catalog_json import Node, load
-from .aeroflex_bed import LAYOUTS, CatalogAction, Code, Layout, Preset
+from .aeroflex_bed import LAYOUTS, REFRESH_MS, RELEASE_MS, CatalogAction, Code, Layout, Preset
 
 _DATA: Final = load(Path(__file__).with_name("data"), "aeroflex_bed").entries()
 ALARM_TAGS: Final = {
@@ -28,6 +28,8 @@ def layout_for(layout: str, *, raw: bool) -> Layout:
     timers: dict[int, Code] = {}
     actions: dict[str, CatalogAction] = {}
     light: Code | None = None
+    light_off: Code | None = None
+    massage_off: Code | None = None
     for node in _DATA[layout].items():
         if node.items()[0].text() == "alarm":
             continue
@@ -43,17 +45,27 @@ def layout_for(layout: str, *, raw: bool) -> Layout:
         elif field == "memory" and code is not None:
             memories.setdefault(int(name), Preset(code, save))
         elif field == "light":
-            light = code
+            light, light_off = code, save
         elif field == "timer" and code is not None:
             timers.setdefault(int(name), code)
         else:
             key = f"catalog_{index.integer()}"
-            label = "Reset bed settings" if name == "com_reset" else resource_label(name)
-            held = gesture.integer() == 1 and not label.lower().startswith(("save", "reset"))
-            actions[key] = CatalogAction(label, code, save, held, variant.flag(), name == "com_reset")
+            status = gesture.integer()
+            if name in ("com_msg_on", "com_msg_wave") and status == 3:
+                # A long press of the wave or on button stops massage.
+                massage_off, save = save, None
+            label = {
+                "com_reset": "Reset bed settings",
+                "com_zg2_return": "Second zero gravity",
+            }.get(name) or resource_label(name)
+            held = status == 1 and not label.lower().startswith(("save", "reset"))
+            actions[key] = CatalogAction(
+                label, code, save, held, variant.flag(), name == "com_reset",
+                release_delay_ms=0 if status == 3 else REFRESH_MS + RELEASE_MS,
+            )
             if held and code is not None:
                 movement[key] = code
     return Layout(
         movement, presets, tuple(memories.get(slot) for slot in range(1, max(memories, default=0) + 1)),
-        light=light, timers=timers, actions=actions,
+        light=light, light_off=light_off, timers=timers, actions=actions, massage_off=massage_off,
     )

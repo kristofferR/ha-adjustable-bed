@@ -2628,6 +2628,8 @@ def render_aeroflex_bed() -> str:
             add(f"massage_{minutes}", f"Massage for {minutes} minutes", code)
         if not raw or layout.raw_light:
             add("light", "Under-bed light toggle", layout.light)
+        add("light_off", "Turn off under-bed light", layout.light_off)
+        add("massage_off", "Turn off massage", layout.massage_off)
         for key, action in layout.actions.items():
             label = action.label + (" (Head selected)" if action.head_only else "")
             add(key, label, action.code)
