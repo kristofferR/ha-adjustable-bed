@@ -101,6 +101,37 @@ def test_frozen_parser(v):
         assert decode(bytes.fromhex(v["frame"])) == v["expected"]
 
 
+@pytest.mark.parametrize(("frame", "event", "value"), [
+    ("6e90c24000", "deviceDetectionStatusEvent", "repeat"),
+    ("6e90c31100", "deviceDetectionMessageEvent", {}),
+    ("6e20090b02020002a8", "deviceStrandardAndSplitControlEvent", True),
+    ("6e20090b02030000a7", "deviceStrandardAndSplitControlEvent", False),
+    ("6e200b040102001234563c", "deviceRGBStripColorStatusEvent", (18, 52, 86)),
+    ("6e200a04020300010fb1", "deviceRGBStripTimerStatusEvent", 75),
+    ("6e200d020102010302050307b5", "massage_strength", {"head": 3, "foot": 5}),
+    ("6e20090602030001a3", "deviceGetOffBedStatusEvent", True),
+    ("6e20070a0500a4", "deviceCheckEvent", {"operation": 5, "frame": "6e20070a0500a4"}),
+    ("6e20090d01020001a8", "deviceBlacketPowerStatusEvent", {}),
+])
+def test_followup_status_fields(frame, event, value):
+    assert decode(bytes.fromhex(frame)) == {"event": event, "value": value}
+
+
+@pytest.mark.parametrize("frame", [
+    "6e90c240",  # Common reply too short.
+    "6e20080b020200a5",  # Mode byte would be the checksum.
+    "6e20090b02010002a7",  # Mode setter echo, not a response.
+    "6e20090b02020002a9",  # Bad checksum.
+    "6e200a040102001234e5",  # RGB is missing blue.
+    "6e200a020102010302a3",  # Incomplete massage pair.
+    "6e20090603030001a4",  # Separate sleep-band name.
+    "6e20070a0600a5",  # Audio check.
+    "6e20080d010200a6",  # Blanket power is missing its value.
+])
+def test_followup_guards_ignore_short_wrong_direction_and_excluded_replies(frame):
+    assert decode(bytes.fromhex(frame)) is None
+
+
 async def runtime(hass, product="ABF03", layout=0):
     entry = MockConfigEntry(
         domain=const.DOMAIN,
@@ -205,6 +236,59 @@ async def test_native_lighting_gates_and_unknown_disconnect(hass):
     old_callback(None, bytearray.fromhex("6e0e00037f"))
     with raises_key("dreamsense_capability"):
         await color.async_select_option("blue")
+
+
+@pytest.mark.parametrize(("layout", "off", "toggle", "stop"), [
+    (0, "6e010075e4", "6e01003cab", "6e01006edd"),
+    (1, "75", "3c", "6e"),
+])
+async def test_abf03_off_and_motor_light_are_distinct(hass, layout, off, toggle, stop):
+    coord, ctrl = await runtime(hass, layout=layout)
+    await ctrl.start_notify()
+    key = "dreamsense_light_close"
+    assert not ctrl.controller_button_available(key)
+    coord.client.write_gatt_char.reset_mock()
+    with raises_key("dreamsense_capability"):
+        await ctrl.close_light()
+    assert written(coord) == []
+
+    await ctrl.lights_toggle()
+    assert written(coord) == [toggle, stop]
+    notify(coord, "6e0e00037f")
+    assert ctrl.controller_button_available(key)
+    spec = next(spec for spec in ctrl.controller_button_specs if spec.key == key)
+    coord.client.write_gatt_char.reset_mock()
+    await spec.press_fn(ctrl)
+    assert written(coord) == [off]
+
+
+@pytest.mark.parametrize("product", ["ABF07", "NUPG400"])
+async def test_other_products_cannot_send_abf03_light_off(hass, product):
+    coord, ctrl = await runtime(hass, product)
+    await ctrl.start_notify()
+    notify(coord, "6e0e00037f")
+    assert not ctrl.controller_button_available("dreamsense_light_close")
+    assert "dreamsense_light_close" not in {spec.key for spec in ctrl.controller_button_specs}
+    coord.client.write_gatt_char.reset_mock()
+    with raises_key("dreamsense_capability"):
+        await ctrl.close_light()
+    assert written(coord) == []
+
+
+@pytest.mark.parametrize("product", PROFILES)
+async def test_mode_and_rgb_replies_only_publish_diagnostics(hass, product):
+    coord, ctrl = await runtime(hass, product)
+    await ctrl.start_notify()
+    coord.client.write_gatt_char.reset_mock()
+    notify(coord, "6e20090b02020002a8")
+    notify(coord, "6e200b040102001234563c")
+    assert coord.controller_state.get(DIAGNOSTICS) == {
+        "deviceStrandardAndSplitControlEvent": True,
+        "deviceRGBStripColorStatusEvent": (18, 52, 86),
+    }
+    assert coord.controller_state.get(COLOR) is None
+    assert not ctrl.controller_select_specs
+    assert written(coord) == []
 
 
 async def test_simple_alarm_uses_execution_time_and_no_release(hass):

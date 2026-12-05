@@ -3,6 +3,7 @@
 from custom_components.adjustable_bed.beds.dreamsense.muuegm import ROUTES
 from custom_components.adjustable_bed.beds.dreamsense.muuegm_receive import LITERALS, Alarm
 from custom_components.adjustable_bed.codec import richmat as codec
+from custom_components.adjustable_bed.profiles.dreamsense import LIGHT_CLOSE_CODE
 from custom_components.adjustable_bed.profiles.muuegm import PALETTE, PROFILES
 from scripts.codec_docs._common import _block, _hex, _table
 
@@ -87,6 +88,15 @@ def render() -> str:
         "Light duration waits 200 ms. Repeat save, enable and delete refresh the list after 200 ms. "
         "ABF03 and ABF07 send the two clock synchronization records before menu queries.",
         "##### Light palette and duration",
+        _table(
+            ("Control", "Single byte", "Checksummed, side 0", "Release"),
+            ((
+                "ABF03 under-bed light off",
+                _hex(codec.function(LIGHT_CLOSE_CODE, single=True)),
+                _hex(codec.function(LIGHT_CLOSE_CODE)),
+                "None",
+            ),),
+        ),
         _table(
             ("Color", "RGB", "One write"),
             ((name, str(rgb), _hex(codec.rgb(*rgb))) for name, rgb in PALETTE.items()),

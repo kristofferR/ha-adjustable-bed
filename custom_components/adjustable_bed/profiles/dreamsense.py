@@ -14,6 +14,7 @@ SCAN_WORDS: Final = ("QRRM", "COOL", "MPE_", "209A", "BED-")
 TICK_MS: Final = 100
 PROBE_MS: Final = 300
 EXPIRY_MS: Final = 500
+LIGHT_CLOSE_CODE: Final = 0x75
 
 
 @dataclass(frozen=True, slots=True)

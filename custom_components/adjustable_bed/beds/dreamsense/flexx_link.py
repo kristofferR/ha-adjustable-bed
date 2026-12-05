@@ -146,8 +146,11 @@ class FlexxLinkController(DreamSenseController):
     _routes = ROUTES
     _cleanup_after_attempt = True
     _pace_all_writes = False
-    _has_light_close = False
     _held_release_button_key = "richmat_classic_release"
+
+    @property
+    def _has_light_close(self) -> bool:
+        return False
 
     @property
     def _io_timeout_s(self) -> float:
