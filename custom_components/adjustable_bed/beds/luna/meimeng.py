@@ -3,11 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final
 
-from ...alarm import AlarmRequest
 from ...codec import stareep_mi as codec
 from ...controller_state import StateKey
 from ...profiles import luna as app
@@ -37,12 +35,10 @@ _MODE_KEYS: Final = {"manual": 0, "smart": 1, "sleep_aid": 1, "float": 2, "tract
 
 class LunaMeimengController(LunaMattressController):
     modes = _MODE_KEYS
-    alarm_slots = 3
 
     def __init__(self, coordinator: AdjustableBedCoordinator, route: app.Route) -> None:
         super().__init__(coordinator, route)
         self._parser = codec.Notifications(mattress=True)
-        self._alarm_banks = {side: bytes(12) for side in SIDES}
 
     def on_disconnect(self) -> None:
         super().on_disconnect()
@@ -129,34 +125,6 @@ class LunaMeimengController(LunaMattressController):
             )
             for side, key in _ALL_FIRMNESS.items()
         ))
-
-    @property
-    def persisted_app_state(self) -> Mapping[str, str]:
-        return {side: bank.hex() for side, bank in self._alarm_banks.items()}
-
-    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
-        for side in SIDES:
-            value = state.get(side)
-            if isinstance(value, str) and len(value) == 24:
-                try:
-                    self._alarm_banks[side] = bytes.fromhex(value)
-                except ValueError:
-                    continue
-
-    async def configure_alarm(self, alarm: AlarmRequest) -> None:
-        side: Side = "right" if alarm.mattress_side == "right" else "left"
-        bank = bytearray(self._alarm_banks[side])
-        offset = (alarm.slot - 1) * 4
-        record = bytes(4)
-        if alarm.enabled:
-            days = alarm.weekdays or (alarm.occurrence().weekday(),)
-            record = bytes((1, alarm.hour, alarm.minute, sum(1 << day for day in days)))
-        bank[offset:offset + 4] = record
-        active = alarm.slot if alarm.enabled else next((i + 1 for i in range(3) if bank[i * 4]), 0)
-        await self.write_command(codec.mattress_frame(bytes((106 + SIDES.index(side),)) + bank + bytes((active,))))
-        if not self._coordinator.cancel_command.is_set():
-            self._alarm_banks[side] = bytes(bank)
-            self._coordinator.save_app_state(self)
 
     def _rates(self, side: Side, heart: int, breath: int) -> None:
         self.forward_controller_state_updates(HEART_RATE[side](heart or None), BREATH_RATE[side](breath or None))

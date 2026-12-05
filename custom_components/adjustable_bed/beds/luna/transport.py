@@ -249,15 +249,27 @@ class LunaController(ProfileExecution[Profile], BedController):
             size = min(limit, link.chunk_size) if self.profile.chunked else len(frame)
             if size <= 0:
                 raise BedNotConnectedError("luna_payload_too_long")
+            completed = False
+
+            def chunk_written() -> None:
+                nonlocal completed
+                completed = True
+
             offset = 0
             while offset < len(frame):
-                if offset:
-                    await self._wait(cancel, 0.03)
+                end = min(offset + size, len(frame))
+                completed = False
                 try:
+                    if offset:
+                        await self._wait(cancel, 0.03)
+                    if cancel.is_set():
+                        if track:
+                            note_frame_skipped()
+                        return
                     await self._write_gatt_with_retry(
-                        link.tx.uuid, frame[offset:offset + size], response=link.response,
+                        link.tx.uuid, frame[offset:end], response=link.response,
                         expected_client=link.client, characteristic=link.tx, cancel_event=cancel,
-                        before_write=lambda: self._check(link), on_submit=on_submit,
+                        before_write=lambda: self._check(link), on_submit=on_submit, on_write=chunk_written,
                         track_command_write=track, settle_write=True, write_timeout=2,
                         skip_if_busy=idle_only,
                     )
@@ -269,9 +281,11 @@ class LunaController(ProfileExecution[Profile], BedController):
                         raise
                     link.chunk_size = size = 20
                     continue
-                if cancel.is_set():
-                    break
-                offset += size
+                except asyncio.CancelledError:
+                    if track and (not completed or end < len(frame)):
+                        note_frame_skipped()
+                    raise
+                offset = end
 
     async def write_command(
         self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = 100,

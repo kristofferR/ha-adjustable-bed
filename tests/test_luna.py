@@ -2,16 +2,27 @@
 
 from __future__ import annotations
 
+import asyncio
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.luna.aidi import LunaAidiController
 from custom_components.adjustable_bed.beds.luna.frames import LunaFrameController
+from custom_components.adjustable_bed.beds.luna.mattress import MODE
 from custom_components.adjustable_bed.beds.luna.okin import LunaOkinController
 from custom_components.adjustable_bed.beds.luna.transport import resolve_link
 from custom_components.adjustable_bed.codec import langjue, sino, stareep_mi
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandKind,
+    Delivery,
+    delivered,
+)
 from custom_components.adjustable_bed.const import BED_TYPE_LUNA, CONF_BED_TYPE
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -184,5 +195,106 @@ async def test_luna_mattress_right_waist_does_not_touch_left(hass, route, expect
         with virtual_clock():
             await setting.set_fn(controller, 55)
         assert _writes(client) == [expected]
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("lower", [False, True])
+async def test_jinyatu_stop_discards_pending_countdown(hass, lower):
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.JINYATU)
+    try:
+        with virtual_clock():
+            await controller.preset_anti_snore()
+            client.write_gatt_char.reset_mock()
+            if lower:
+                button = next(spec for spec in controller.controller_button_specs if spec.key == "luna_stop_and_reset")
+                await button.press_fn(controller)
+            else:
+                await controller.stop_all()
+            assert bool(_writes(client)) is lower
+            client.write_gatt_char.reset_mock()
+            await asyncio.sleep(app.JINYATU_DEFAULT_MINUTES * 60 + 31)
+            client.write_gatt_char.assert_not_awaited()
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_sino_target_wait_releases_immediately_on_stop(hass):
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.SINO_FRAME)
+    try:
+        with virtual_clock() as clock:
+            client.write_gatt_char.reset_mock()
+
+            async def stop() -> None:
+                await asyncio.sleep(1)
+                coordinator.cancel_command.set()
+
+            await asyncio.gather(controller.set_motor_positions({"back": 42, "legs": 50}), stop())
+            assert clock.now == pytest.approx(1)
+        assert _writes(client) == [sino.control(10, 1, 42)]
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_meimeng_cannot_replace_unknown_alarm_bank(hass):
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.MEIMENG)
+    try:
+        client.write_gatt_char.reset_mock()
+        assert controller.alarm_capability is None
+        with pytest.raises(NotImplementedError, match="Clock alarm not supported"):
+            await controller.configure_alarm(AlarmRequest(
+                enabled=True, hour=7, slot=2, reference_time=datetime(2026, 1, 1, tzinfo=UTC),
+            ))
+        client.write_gatt_char.assert_not_awaited()
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_luna_cancel_between_chunks_marks_command_partial(hass):
+    coordinator, controller, client, writer, _ = await _attach(hass, app.Route.SINO_MATTRESS, response=False)
+    context = CommandContext(
+        coordinator.command_scheduler.token, asyncio.Event(), 0, "write", CommandKind.COMMAND, None, frozenset(),
+    )
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        frame = sino.control(5, 13, 50)
+        writer.max_write_without_response_size = 20
+        client.write_gatt_char.reset_mock()
+
+        async def write(*args, **kwargs) -> None:
+            context.cancel_event.set()
+
+        client.write_gatt_char.side_effect = write
+        outcomes: list[Delivery] = []
+        with virtual_clock(), delivered(outcomes.append):
+            await controller.write_command(frame)
+        assert _writes(client) == [frame[:20]]
+        assert outcomes == [Delivery.PARTIAL]
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+        await coordinator.async_shutdown()
+
+
+async def test_sino_mode_reports_update_only_the_addressed_side(hass):
+    coordinator, _, client, _, notifier = await _attach(hass, app.Route.SINO_MATTRESS)
+    try:
+        receive = client.start_notify.await_args.args[1]
+        receive(notifier, bytearray(
+            b'{"method":"get_status_reply","params":[{"siid":6,"piid":1,"value":0},'
+            b'{"siid":6,"piid":4,"value":1}]}\r\n'
+        ))
+        assert coordinator.controller_state.get(MODE["left"]) == "manual"
+        assert coordinator.controller_state.get(MODE["right"]) == "smart"
+        receive(notifier, bytearray(
+            b'{"method":"get_status_reply","params":[{"siid":6,"piid":1,"value":2}]}\r\n'
+        ))
+        assert coordinator.controller_state.get(MODE["left"]) is None
+        assert coordinator.controller_state.get(MODE["right"]) == "smart"
+        receive(notifier, bytearray(
+            b'{"method":"control_reply","params":[{"siid":6,"piid":1,"code":0},'
+            b'{"siid":6,"piid":2,"value":2}]}\r\n'
+        ))
+        assert coordinator.controller_state.get(MODE["left"]) == "wave"
+        assert coordinator.controller_state.get(MODE["right"]) == "smart"
     finally:
         await coordinator.async_shutdown()

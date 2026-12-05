@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
-from contextlib import suppress
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Final
 
@@ -105,18 +104,26 @@ class LunaSinoFrameController(LunaFrameController):
             with self.sent_state(_TARGETS[motor](position)):
                 await self._send(link, sino.control(10, route, position), cancel)
             if not cancel.is_set():
-                with suppress(TimeoutError):
-                    async with asyncio.timeout(15):
-                        await reply
+                stopped = asyncio.create_task(cancel.wait())
+                try:
+                    done, _ = await asyncio.wait(
+                        (reply, stopped), timeout=15, return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    if reply in done:
+                        reply.result()
+                finally:
+                    stopped.cancel()
+                    await asyncio.gather(stopped, return_exceptions=True)
         finally:
+            reply.cancel()
             self._target_reply = None
 
     def _receive(self, link: Link, payload: bytes) -> None:
         self.forward_raw_notification(link.rx.uuid if link.rx else link.tx.uuid, payload)
-        for service, number, value, _ in self._parser.feed(payload, asyncio.get_running_loop().time()):
+        for service, number, value, _, has_value in self._parser.feed(payload, asyncio.get_running_loop().time()):
             if service == 2 and number in (1, 2):
                 self._details["fault" if number == 1 else "mode"] = value
-            if service == 10 and self._target_reply is not None:
+            if service == 10 and has_value and self._target_reply is not None:
                 axis, position, waiter = self._target_reply
                 if number == axis and value == position and not waiter.done():
                     waiter.set_result(None)

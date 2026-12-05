@@ -38,6 +38,7 @@ _MODES: Final = {
 }
 _SLEEP_PATTERNS: Final = ("sea", "undulate", "wave")
 _TRACTION: Final = ("neck_traction", "back_traction", "waist_traction", "hip_traction", "leg_traction", "foot_traction")
+_MODE_OPTIONS: Final = {2: _SLEEP_PATTERNS, 3: _TRACTION}
 _TEMPERATURE: Final = {side: StateKey[int | None](f"luna_{side}_mattress_temperature") for side in SIDES}
 _HEAT_TARGET: Final = {side: StateKey[int | None](f"luna_{side}_mattress_heat_target") for side in SIDES}
 _CURRENT_FIRMNESS: Final = {
@@ -64,12 +65,14 @@ class LunaSinoMattressController(LunaMattressController):
         self._parser = sino.Replies()
         self._heating = False
         self._alarms: dict[int, bytes] = {}
+        self._mode_properties: dict[int, int] = {}
 
     def on_disconnect(self) -> None:
         super().on_disconnect()
         self._parser = sino.Replies()
         self._heating = False
         self._alarms.clear()
+        self._mode_properties.clear()
 
     async def _send_clock(self, link: Link, cancel: asyncio.Event, *, track: bool) -> None:
         await self._send(link, sino.control(9, 4, 80), cancel, track=track)
@@ -172,7 +175,7 @@ class LunaSinoMattressController(LunaMattressController):
     def _receive(self, link: Link, payload: bytes) -> None:
         # Mattress replies contain raw vital signs and can include historical reports.
         now = asyncio.get_running_loop().time()
-        for service, number, value, _ in self._parser.feed(payload, now):
+        for service, number, value, _, has_value in self._parser.feed(payload, now):
             if service == 8 and isinstance(value, str):
                 try:
                     raw = bytes.fromhex(value)
@@ -192,8 +195,31 @@ class LunaSinoMattressController(LunaMattressController):
                     self.forward_controller_state_updates(key(sleep_rate_value(value)))
                 elif (side, number) in _VITAL_READINGS and isinstance(value, (int, float)):
                     self.forward_controller_state_updates(_VITAL_READINGS[side, number](int(value)))
+            elif service == 6 and 1 <= number <= 6:
+                if has_value and isinstance(value, int):
+                    self._report_mode(number, value)
             elif isinstance(value, (int, float)):
                 self._setting(service, number, int(value))
+
+    def _report_mode(self, number: int, value: int) -> None:
+        side_index = (number - 1) // 3
+        base = 1 + 3 * side_index
+        previous = self._mode_properties.get(base)
+        if number == base and previous is not None and value != previous:
+            self._mode_properties.pop(base + 1, None)
+            self._mode_properties.pop(base + 2, None)
+        self._mode_properties[number] = value
+        kind = self._mode_properties.get(base)
+        match kind:
+            case 0 | 1:
+                mode = "manual" if kind == 0 else "smart"
+            case 2 | 3:
+                choices = _MODE_OPTIONS[kind]
+                index = self._mode_properties.get(base + kind - 1)
+                mode = choices[index] if index is not None and 0 <= index < len(choices) else None
+            case _:
+                return
+        self.forward_controller_state_updates(MODE[SIDES[side_index]](mode))
 
     def _setting(self, service: int, number: int, value: int) -> None:
         if service == 5 and 1 <= number <= 24:

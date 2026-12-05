@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Final, Literal
 
-from ...alarm import AlarmCapability
 from ...controller_state import StateKey
 from ..base import require_controller
 from ..entity_specs import (
@@ -37,7 +36,6 @@ class LunaMattressController(LunaController):
     """Use one physical receiver with separate left and right properties."""
 
     modes: Mapping[str, int]
-    alarm_slots: int
 
     @property
     def supports_motor_control(self) -> bool:
@@ -54,13 +52,6 @@ class LunaMattressController(LunaController):
     @property
     def supports_clock_sync(self) -> bool:
         return True
-
-    @property
-    def alarm_capability(self) -> AlarmCapability:
-        return AlarmCapability(
-            weekdays=True, slots=self.alarm_slots, requires_slot=True,
-            mattress_sides=SIDES,
-        )
 
     async def _set_firmness(self, side: Side, zone: int, value: float) -> None:
         raise NotImplementedError

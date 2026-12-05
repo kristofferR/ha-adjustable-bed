@@ -75,6 +75,11 @@ class LunaJinyatuController(LunaFrameController):
         if task is not None and task is not asyncio.current_task():
             task.cancel()
 
+    async def stop_all(self) -> None:
+        self._end_countdown()
+
+    move_back_stop = move_head_stop = move_legs_stop = move_feet_stop = stop_all
+
     def on_disconnect(self) -> None:
         self._end_countdown()
         self._parser = jinyatu.Replies()
@@ -113,6 +118,7 @@ class LunaJinyatuController(LunaFrameController):
                 self._countdown = None
 
     async def _run_reset(self) -> None:
+        self._end_countdown()
         link = self._live()
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()

@@ -26,7 +26,7 @@ Assistant entry.
 | Memory | Two positions | | Two positions | Two positions | | | |
 | Presets | Flat, movie, zero pressure, anti-snore, sleep aid, yoga | Flat, movie and seven timed programs | Flat, zero gravity, reading, movie, anti-snore | Flat, zero gravity, reading, movie, anti-snore, lullaby, sleep, leisure | Flat, movie, reading, yoga, zero pressure, gaming, assist rise, cradle | | |
 | Mattress | | | | | | Side and zone firmness, mattress modes, snore intervention, adaptive firmness | Side and zone firmness, sleep aid, traction, snore intervention, heating where reported |
-| Clock and alarms | | | | Clock sync | | Clock sync, three alarms per side | Clock sync, five alarms per side |
+| Clock and alarms | | | | Clock sync | | Clock sync | Clock sync, five alarms per side |
 | Feedback | Angles | Receiver diagnostics | Under-bed light and massage status | Mode and receiver diagnostics | Receiver diagnostics | Firmness and live sleep readings | Firmness, heating and live sleep readings |
 
 ## Protocol Details
@@ -164,9 +164,9 @@ Meimeng writes up to twelve firmness values in one record. A single-zone
 change sets only that zone's value. Sino writes directly to the requested
 side and zone. Both support independent left and right mattress settings.
 
-Meimeng stores the three alarms of the chosen side as a group. Home Assistant
-persists the alarms it sets. Sino writes one alarm slot at a time. Use the
-shared `set_alarm` action with a side and slot.
+Use the shared `set_alarm` action with a side and slot on the Sino mattress.
+Meimeng requires all three alarms for a side in each write. Use the Luna app to
+manage those alarms until Home Assistant can read the existing ones.
 
 ## Position Feedback / Notifications
 

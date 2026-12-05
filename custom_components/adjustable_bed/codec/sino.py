@@ -30,6 +30,7 @@ class Reply(NamedTuple):
     property_id: int
     value: PropertyValue
     method: str
+    has_value: bool = True
 
 
 class Replies:
@@ -79,5 +80,5 @@ class Replies:
             if isinstance(value, float) and not math.isfinite(value):
                 continue
             if isinstance(service, int) and isinstance(number, int) and isinstance(value, (int, float, str)):
-                results.append(Reply(service, number, value, method if isinstance(method, str) else ""))
+                results.append(Reply(service, number, value, method if isinstance(method, str) else "", "value" in item))
         return tuple(results)
