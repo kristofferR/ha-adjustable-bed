@@ -5,14 +5,17 @@ from __future__ import annotations
 import asyncio
 from contextlib import suppress
 from dataclasses import asdict, dataclass, replace
+from datetime import datetime, timedelta
 from functools import partial
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Any, Final
 from weakref import WeakSet
 
 from bleak.exc import BleakError
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.util import dt as dt_util
 
+from ..alarm import AlarmCapability, AlarmRequest
 from ..bluetooth_freshness import async_freshest_raw_advertisements
-from ..codec.keeson import ALARM_QUERY
 from ..codec.okin_nframe import frame40
 from ..command_scheduler import current_command_context, note_frame_skipped
 from ..const import (
@@ -21,17 +24,17 @@ from ..const import (
     NORDIC_UART_SERVICE_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
 )
-from ..errors import BedNotConnectedError, setup_stopped
+from ..errors import BedNotConnectedError, failed, invalid, setup_stopped
 from ..profiles import dandy_home as profile
 from .base import BedController, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .cancellation import cancellable, settled
-from .catalog_buttons import Kind, catalog_button
-from .entity_specs import ControllerButtonSpec
+from .catalog_buttons import Kind, catalog_button, save_button
+from .entity_specs import ControllerButtonSpec, MotorControlSpec
 from .gatt_write import GattWriteDeadlineExpired, gatt_write_deadline
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -41,11 +44,18 @@ if TYPE_CHECKING:
     from ..execution import ExecutionCapabilities
     from .base import ControllerSession
     from .builder import BuildContext
-    from .entity_specs import MotorControlSpec
 
 _ALARM_STATUS_BUTTON: Final = "dandy_home_alarm_status_refresh"
+_ALARM: Final = AlarmCapability(
+    weekdays=True, wake_actions=tuple(profile.ALARM_POSITIONS),
+    confirm_actions=frozenset(profile.ALARM_POSITIONS) - {"flat"},
+)
 # Keep unresolved STOP state when the coordinator rebuilds its controller.
 _UNRESOLVED_STOP: WeakSet[AdjustableBedCoordinator] = WeakSet()
+
+
+class _AlarmReplyTimeout(TimeoutError):
+    """The acknowledged query got no matching notification."""
 
 
 def select_writer(client: BleakClient | None, address: str) -> BleakGATTCharacteristic:
@@ -108,6 +118,9 @@ class DandyHomeController(BedController):
         self._stream: tuple[_Link, float] | None = None
         self._released: tuple[_Link, CommandContext] | None = None
         self._alarm_status: profile.Version6AlarmStatus | None = None
+        self._alarm_dialect: profile.AlarmDialect | None = None
+        self._owned_alarm: profile.Version6AlarmStatus | None = None
+        self._once_at: datetime | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -126,6 +139,10 @@ class DandyHomeController(BedController):
         return True
 
     @property
+    def supports_memory_programming(self) -> bool:
+        return True
+
+    @property
     def memory_slot_count(self) -> int:
         return 3
 
@@ -135,11 +152,24 @@ class DandyHomeController(BedController):
             "snooze", "Snooze", _snooze, kind=Kind.PRESET, invalidates_position=True,
         )
         assert button is not None
-        return (button, ControllerButtonSpec(
-            _ALARM_STATUS_BUTTON, "Refresh alarm status", _refresh_alarm_status, "mdi:refresh",
-            cancel_movement=False, combine_sides=False, diagnostic=True,
-            requires_live_connection=True,
-        ))
+        return (
+            button,
+            ControllerButtonSpec(
+                _ALARM_STATUS_BUTTON, "Refresh alarm status", _refresh_alarm_status, "mdi:refresh",
+                cancel_movement=False, combine_sides=False, diagnostic=True,
+                requires_live_connection=True,
+            ),
+            *(
+                save_button(
+                    f"dandy_home_save_{preset}", label,
+                    lambda ctrl, selected=preset: require_controller(ctrl, DandyHomeController).recall(selected, save=True),
+                    scheduler_resource="*",
+                )
+                for preset, label in (
+                    ("flat", "Save flat position"), ("zero_g", "Save zero gravity"), ("snooze", "Save snooze position"),
+                )
+            ),
+        )
 
     def controller_button_available(self, key: str) -> bool:
         if key != _ALARM_STATUS_BUTTON:
@@ -151,7 +181,12 @@ class DandyHomeController(BedController):
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
         return tuple(
             replace(spec, timed_move_fn=partial(_timed_move, axis=spec.key))
-            for spec in super().motor_control_specs if spec.key in profile.MOVEMENT
+            for spec in super().motor_control_specs if spec.key in ("back", "legs")
+        ) + (
+            MotorControlSpec(
+                "head", "head", lambda ctrl: ctrl.move_head_up(), lambda ctrl: ctrl.move_head_down(),
+                lambda ctrl: ctrl.move_head_stop(), timed_move_fn=partial(_timed_move, axis="head"),
+            ),
         )
 
     async def async_on_connect(self, session: ControllerSession) -> None:
@@ -167,6 +202,22 @@ class DandyHomeController(BedController):
         self._link = None
         self._released = None
         self._alarm_status = None
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, Any]:
+        return {
+            "alarm_dialect": self._alarm_dialect,
+            "owned_alarm": asdict(self._owned_alarm) if self._owned_alarm is not None else None,
+            "once_at": self._once_at.isoformat() if self._once_at is not None else None,
+        }
+
+    def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
+        dialect = state.get("alarm_dialect")
+        self._alarm_dialect = profile.AlarmDialect(dialect) if dialect is not None else None
+        owned = state.get("owned_alarm")
+        self._owned_alarm = profile.Version6AlarmStatus(**owned) if isinstance(owned, dict) else None
+        once_at = state.get("once_at")
+        self._once_at = dt_util.parse_datetime(once_at) if isinstance(once_at, str) else None
 
     def _current(self, link: _Link) -> bool:
         return (
@@ -210,22 +261,76 @@ class DandyHomeController(BedController):
             profile.advertises_version_6(name, raw) for name, raw in packets
         )
 
-    def _validate_alarm_route(self, link: _Link, reader: BleakGATTCharacteristic) -> None:
+    def _alarm_selection(self) -> profile.AlarmSelection:
+        selections = {
+            profile.alarm_candidates(name, raw)
+            for name, raw in async_freshest_raw_advertisements(
+                self._coordinator.hass, self._coordinator.address,
+            )
+        }
+        return selections.pop() if len(selections) == 1 else ((), None, False)
+
+    def _validate_alarm_route(
+        self, link: _Link, reader: BleakGATTCharacteristic, selection: profile.AlarmSelection | None,
+    ) -> None:
         if not self._current(link):
             raise BedNotConnectedError()
         if self._coordinator in _UNRESOLVED_STOP:
             raise BedNotConnectedError("bed_stop_unconfirmed")
-        if self._alarm_reader(link) is not reader or not self._advertises_version_6():
+        agreed = self._advertises_version_6() if selection is None else selection == self._alarm_selection()
+        if self._alarm_reader(link) is not reader or not agreed:
             raise self.not_supported("alarm status for this receiver")
 
     async def refresh_alarm_status(self) -> None:
-        link = self._require_link()
+        link, reader = self._alarm_link()
         self._alarm_status = None
+        cancel = self._coordinator.cancel_command
+        if cancel.is_set():
+            note_frame_skipped()
+            return
+        try:
+            if self._advertises_version_6():
+                admit = partial(self._validate_alarm_route, link, reader, None)
+                self._alarm_status = await self._query_alarm(link, reader, profile.V6, admit, cancel, track=True)
+            else:
+                _, self._alarm_status, _ = await self._find_alarm(link, reader, cancel, track=True)
+        except asyncio.CancelledError:
+            if not cancel.is_set():
+                raise
+
+    def _alarm_link(self) -> tuple[_Link, BleakGATTCharacteristic]:
+        link = self._require_link()
         reader = self._alarm_reader(link)
         if reader is None:
             raise self.not_supported("alarm status for this receiver")
-        self._validate_alarm_route(link, reader)
-        cancel = self._coordinator.cancel_command
+        return link, reader
+
+    async def _write_alarm(
+        self, link: _Link, frame: bytes, admit: Callable[[], None], cancel: asyncio.Event, *,
+        track: bool, on_submit: Callable[[], None] | None = None,
+    ) -> None:
+        backend = native_bluez_backend(link.client)
+        write_operation = (
+            partial(
+                write_bluez_with_admission, link.client, backend, link.writer,
+                response=True, admit=admit, on_submit=on_submit,
+                track_command_write=False, retry_in_progress=False,
+            )
+            if backend is not None else None
+        )
+        await self._write_gatt_with_retry(
+            link.writer.uuid, frame, cancel_event=cancel, response=True,
+            characteristic=link.writer, expected_client=link.client,
+            before_write=admit, track_command_write=track, settle_write=True,
+            write_timeout=profile.ALARM_QUERY_TIMEOUT_S, write_operation=write_operation,
+            on_submit=on_submit if write_operation is None else None,
+        )
+
+    async def _query_alarm(
+        self, link: _Link, reader: BleakGATTCharacteristic, dialect: profile.AlarmDialect,
+        admit: Callable[[], None], cancel: asyncio.Event, *, track: bool = False,
+    ) -> profile.Version6AlarmStatus:
+        admit()
         timeout = profile.ALARM_QUERY_TIMEOUT_S
         reply = asyncio.get_running_loop().create_future()
         submitted = False
@@ -241,7 +346,7 @@ class DandyHomeController(BedController):
         def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
             if not submitted or sender is not reader or not self._current(link) or reply.done():
                 return
-            if (status := profile.parse_version_6_alarm(bytes(data))) is not None:
+            if (status := profile.parse_alarm(dialect, bytes(data))) is not None:
                 reply.set_result(status)
 
         async def unsubscribe() -> None:
@@ -252,44 +357,158 @@ class DandyHomeController(BedController):
                         await link.client.stop_notify(reader)
 
         async def wait_for_reply() -> profile.Version6AlarmStatus:
-            async with asyncio.timeout(timeout):
-                return await reply
+            try:
+                async with asyncio.timeout(timeout):
+                    return await reply
+            except TimeoutError as error:
+                raise _AlarmReplyTimeout from error
 
-        if cancel.is_set():
-            note_frame_skipped()
-            return
         try:
             async with asyncio.timeout(timeout), self._ble_lock:
                 require_current()
                 await link.client.start_notify(reader, receive)
             require_current()
-            admit = partial(self._validate_alarm_route, link, reader)
-            backend = native_bluez_backend(link.client)
-            # Fail a busy diagnostic write. A retry could mix replies from
-            # different attempts or outlast the advertisement qualification.
-            write_operation = (
-                partial(
-                    write_bluez_with_admission, link.client, backend, link.writer,
-                    response=True, admit=admit, on_submit=mark_submitted,
-                    track_command_write=False, retry_in_progress=False,
-                )
-                if backend is not None else None
+            await self._write_alarm(
+                link, profile.ALARM_QUERIES[dialect], admit, cancel,
+                track=track, on_submit=mark_submitted,
             )
-            await self._write_gatt_with_retry(
-                link.writer.uuid, ALARM_QUERY, cancel_event=cancel, response=True,
-                characteristic=link.writer, expected_client=link.client,
-                before_write=admit, track_command_write=True, settle_write=True,
-                write_timeout=timeout, write_operation=write_operation,
-                on_submit=mark_submitted if write_operation is None else None,
-            )
-            if cancel.is_set():
-                return
             require_current()
             status = await cancellable(wait_for_reply(), cancel)
-            require_current()
-            self._alarm_status = status
+            admit()
+            return status
         finally:
             await settled(unsubscribe())
+
+    async def _find_alarm(
+        self, link: _Link, reader: BleakGATTCharacteristic, cancel: asyncio.Event, *, track: bool = False,
+    ) -> tuple[profile.AlarmDialect, profile.Version6AlarmStatus, Callable[[], None]]:
+        selection = self._alarm_selection()
+        candidates = selection[0]
+        admit = partial(self._validate_alarm_route, link, reader, selection)
+        if not candidates:
+            raise self.not_supported("alarm status for this receiver")
+        saved = self._alarm_dialect
+        if saved in candidates:
+            assert saved is not None
+            candidates = (saved, *(dialect for dialect in candidates if dialect is not saved))
+        for dialect in candidates:
+            if dialect is profile.LEGACY:
+                await self._write_alarm(
+                    link, profile.alarm_clock(dialect, dt_util.now()), admit, cancel, track=False,
+                )
+                await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_RETRY_GAP_S, cancel)
+            for _ in range(2):
+                try:
+                    current = await self._query_alarm(link, reader, dialect, admit, cancel, track=track)
+                except _AlarmReplyTimeout:
+                    continue
+                return dialect, current, admit
+        raise failed("dandy_home_alarm_unconfirmed")
+
+    @property
+    def alarm_capability(self) -> AlarmCapability:
+        return _ALARM
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        link, reader = self._alarm_link()
+        cancel = self._coordinator.cancel_command
+        observed = self._alarm_status
+        dialect, current, admit = await self._find_alarm(link, reader, cancel)
+        self._alarm_status = current
+        target = profile.alarm_target(dialect, alarm)
+        if current.secondary_data_present:
+            raise invalid("dandy_home_alarm_conflict")
+        if current != target:
+            owns_current = dialect is self._alarm_dialect and current == self._owned_alarm
+            if current.time is not None and not owns_current and (
+                alarm.enabled or not alarm.confirm_custom_position or observed != current
+            ):
+                raise invalid("dandy_home_alarm_conflict")
+            if (
+                dialect is profile.LEGACY and dialect is not self._alarm_dialect
+                and self._alarm_selection()[0][0] is not dialect and self._owned_alarm is None
+            ):
+                raise self.not_supported("changing an unqualified legacy alarm")
+            if alarm.enabled:
+                when = alarm.occurrence()
+                if (when.timestamp() - dt_util.now().timestamp()) < 5:
+                    raise invalid("dandy_home_alarm_too_near")
+                await self._write_alarm(
+                    link, profile.alarm_clock(dialect, dt_util.now()), admit, cancel, track=False,
+                )
+                await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_RETRY_GAP_S, cancel)
+            frame = profile.alarm_frame(dialect, target)
+            await self._write_alarm(link, frame, admit, cancel, track=True)
+            if dialect is profile.V6:
+                await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_RETRY_GAP_S, cancel)
+                await self._write_alarm(link, frame, admit, cancel, track=True)
+            await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_SETTLE_S[dialect], cancel)
+            confirmed = await self._query_alarm(link, reader, dialect, admit, cancel)
+            self._alarm_status = confirmed
+            if confirmed != target:
+                raise failed("dandy_home_alarm_unconfirmed")
+        else:
+            note_frame_skipped()
+        self._alarm_dialect = dialect
+        self._owned_alarm = target if alarm.enabled else None
+        self._once_at = alarm.occurrence() if alarm.enabled and not alarm.weekdays else None
+        self._coordinator.save_app_state(self)
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    def _clock_is_safe(self, current: profile.Version6AlarmStatus, now: datetime) -> bool:
+        if current.secondary_data_present:
+            return False
+        if current.time is None:
+            return True
+        if not current.day_mask & 0x80:
+            return (
+                current == self._owned_alarm and self._once_at is not None
+                and self._once_at.timestamp() - now.timestamp() >= 60
+            )
+        hour, minute = map(int, current.time.split(":"))
+        first = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        return not any(
+            current.day_mask & (1 << (when.isoweekday() % 7))
+            and 0 <= when.timestamp() - now.timestamp() < 60
+            for when in (first, first + timedelta(days=1))
+        )
+
+    async def sync_clock(self) -> None:
+        link, reader = self._alarm_link()
+        cancel = self._coordinator.cancel_command
+        dialect, current, admit = await self._find_alarm(link, reader, cancel)
+        now = dt_util.now()
+        if not self._clock_is_safe(current, now):
+            raise invalid("dandy_home_alarm_too_near")
+        await self._write_alarm(link, profile.alarm_clock(dialect, now), admit, cancel, track=True)
+        self._alarm_status = current
+        self._alarm_dialect = dialect
+        self._coordinator.save_app_state(self)
+
+    async def async_after_connect(self, session: ControllerSession) -> None:
+        link = self._require_link()
+        reader = self._alarm_reader(link)
+        selection = self._alarm_selection()
+        candidates, hint, has_manufacturer = selection
+        saved = self._alarm_dialect
+        dialect = hint if has_manufacturer else saved
+        if (
+            reader is None or dialect is None or dialect not in candidates
+            or (saved is not None and saved is not dialect)
+            or self._coordinator in _UNRESOLVED_STOP
+        ):
+            return
+        admit = partial(self._validate_alarm_route, link, reader, selection)
+        cancel = asyncio.Event()
+        with suppress(BleakError, ConnectionError, TimeoutError, HomeAssistantError):
+            current = await self._query_alarm(link, reader, dialect, admit, cancel)
+            now = dt_util.now()
+            self._alarm_status = current
+            if self._clock_is_safe(current, now):
+                await self._write_alarm(link, profile.alarm_clock(dialect, now), admit, cancel, track=False)
 
     async def _write(
         self, link: _Link, word: int, cancel: asyncio.Event, *, track: bool,
@@ -347,10 +566,14 @@ class DandyHomeController(BedController):
     def _can_confirm_stop(self, link: _Link) -> bool:
         # ESPHome matches replies by address and handle, which cannot
         # distinguish a stale acknowledgment from this STOP write.
+        candidates = self._alarm_selection()[0]
+        identified = bool(candidates) and (
+            candidates[0] is not profile.V6 or self._alarm_dialect in candidates
+        )
         return (
             native_bluez_backend(link.client) is not None
             and self._alarm_reader(link) is not None
-            and self._advertises_version_6()
+            and (self._advertises_version_6() or identified)
         )
 
     async def _release(self, link: _Link, *, track: bool = False) -> None:
@@ -456,11 +679,11 @@ class DandyHomeController(BedController):
         if stream is not None:
             await self._release(stream[0])
 
-    async def recall(self, preset: str) -> None:
+    async def recall(self, preset: str, *, save: bool = False) -> None:
         """Keep the initial STOP and its two delayed attempts in stock wire order."""
         context = current_command_context()
-        action_key = f"dandy_home:{preset}"
-        if context is not None and context.replaced_action_key == action_key:
+        action_key = f"dandy_home:{preset}:{'save' if save else 'recall'}"
+        if not save and context is not None and context.replaced_action_key == action_key:
             note_frame_skipped()
             return
         link = self._require_link()
@@ -470,6 +693,8 @@ class DandyHomeController(BedController):
         cancel = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         start = loop.time()
+        duration = profile.SAVE_MAX_S if save else profile.RECALL_MAX_S
+        writes = profile.SAVE_WRITES if save else profile.RECALL_WRITES
         first, second = profile.STOP_OFFSETS_S[1:]
         success = False
         preset_submitted = False
@@ -504,8 +729,12 @@ class DandyHomeController(BedController):
                 return
             if not await write_at(second, profile.REFRESH_S, profile.STOP):
                 return
-            for index in range(1, profile.RECALL_WRITES):
-                if not await write_at(index * profile.REFRESH_S, profile.RECALL_MAX_S, word):
+            for index in range(1, writes):
+                if not await write_at(index * profile.REFRESH_S, duration, word):
+                    return
+            if save:
+                await self._wait_until(start + writes * profile.REFRESH_S, cancel)
+                if cancel.is_set():
                     return
             success = True
 
@@ -528,13 +757,13 @@ class DandyHomeController(BedController):
         await self.stop_all()
 
     async def move_head_up(self) -> None:
-        raise self.not_supported("separate head movement")
+        await self.move("head", True, self.stream_tick_s)
 
     async def move_head_down(self) -> None:
-        raise self.not_supported("separate head movement")
+        await self.move("head", False, self.stream_tick_s)
 
     async def move_head_stop(self) -> None:
-        raise self.not_supported("separate head movement")
+        await self.stop_all()
 
     async def move_feet_up(self) -> None:
         raise self.not_supported("separate foot movement")
@@ -558,4 +787,5 @@ class DandyHomeController(BedController):
         await self.recall(key)
 
     async def program_memory(self, memory_num: int) -> None:
-        raise self.not_supported("memory programming")
+        self.validate_memory_recall(memory_num)
+        await self.recall(f"memory_{memory_num}", save=True)

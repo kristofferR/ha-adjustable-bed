@@ -1118,6 +1118,7 @@ def render_calma() -> str:
 
 
 def render_dandy_home() -> str:
+    from custom_components.adjustable_bed.alarm import AlarmRequest
     from custom_components.adjustable_bed.const import (
         NORDIC_UART_SERVICE_UUID,
         NORDIC_UART_WRITE_CHAR_UUID,
@@ -1126,7 +1127,7 @@ def render_dandy_home() -> str:
 
     controls = [
         (f"{label} {direction}", _hex(okin_codec.frame40(word)))
-        for axis, label in (("back", "Head"), ("legs", "Foot"))
+        for axis, label in (("back", "Back"), ("legs", "Legs"), ("head", "Head"))
         for direction, word in zip(("up", "down"), p.MOVEMENT[axis], strict=True)
     ]
     controls.append(("Stop", _hex(okin_codec.frame40(p.STOP))))
@@ -1138,6 +1139,11 @@ def render_dandy_home() -> str:
         )
     )
     stop_times = ", ".join(str(round(offset * 1000)) for offset in p.STOP_OFFSETS_S)
+    now = datetime(2026, 12, 3, 5, 7, 9)
+    alarm = AlarmRequest(
+        enabled=True, hour=6, minute=45, weekdays=(0, 6), wake_action="memory_1",
+        reference_time=now,
+    )
     return _block(
         _table(("Service", "Write characteristic", "Write mode"), [
             (NORDIC_UART_SERVICE_UUID, NORDIC_UART_WRITE_CHAR_UUID, "Without response"),
@@ -1148,6 +1154,12 @@ def render_dandy_home() -> str:
             ("Maximum hold", f"{(p.EXECUTION.hold_ceiling_ms or 0) / 1000:g} s"),
             ("STOP offsets", f"{stop_times} ms"),
             ("Recall", f"{p.RECALL_WRITES} writes within {p.RECALL_MAX_S:g} s"),
+            ("Save", f"{p.SAVE_WRITES} writes at {p.REFRESH_S * 1000:g} ms intervals"),
+        ]),
+        _table(("Alarm dialect", "Query", "Clock example", "Alarm example"), [
+            (dialect.name, _hex(query), _hex(p.alarm_clock(dialect, now)),
+             _hex(p.alarm_frame(dialect, p.alarm_target(dialect, alarm))))
+            for dialect, query in p.ALARM_QUERIES.items()
         ]),
     )
 

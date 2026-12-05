@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -21,6 +22,7 @@ from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import button
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.dandy_home import DandyHomeController
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.bluetooth_transport import TransportClass
@@ -62,6 +64,8 @@ MOVEMENT = (
     ("back", "down", "05 02 00 00 00 02 00"),
     ("legs", "up", "05 02 00 00 00 04 00"),
     ("legs", "down", "05 02 00 00 00 08 00"),
+    ("head", "up", "05 02 00 00 00 40 00"),
+    ("head", "down", "05 02 00 00 00 80 00"),
 )
 RECALLS = (
     ("flat", "05 02 08 00 00 00 00"),
@@ -272,7 +276,7 @@ async def test_alarm_diagnostic_requires_current_ack_and_reply(receiver, monkeyp
     client.start_notify.side_effect = subscribe
     client.write_gatt_char.side_effect = write
     client.write_gatt_char.assert_not_awaited()
-    (_, refresh) = controller.controller_button_specs
+    refresh = next(spec for spec in controller.controller_button_specs if spec.diagnostic)
     assert refresh.diagnostic and not refresh.cancel_movement
     assert refresh.requires_live_connection and controller.controller_button_available(refresh.key)
     match case:
@@ -322,6 +326,91 @@ async def test_alarm_diagnostic_does_not_write_without_full_admission(receiver, 
     client.write_gatt_char.assert_not_awaited()
 
 
+@pytest.mark.parametrize(
+    ("name", "advertisement", "query", "clock", "table", "empty", "armed", "legacy", "repeats"),
+    [
+        (
+            "receiver", OK6, "e28003009a", "e780017e0b03050709f6", "ed8003062d830e0000000000000000cb",
+            "ed80030000000000000000000000008f", ALARM_REPLY.replace(" ", ""), False, 2,
+        ),
+        (
+            "smartbed0123456789", b"", "2a000003810101", "aa00000301071a0c0304050709", "aa000003020701830201062d00",
+            "2a000003810001000000000000", "2a000003810001830201062d00", False, 1,
+        ),
+        (
+            "receiver", bytes.fromhex("08ff5900444f540002"), "00c0", "07041a0c0304050709", "07058302062d000100",
+            "a50c0000000000000000", "a50c00008302062d0001", True, 1,
+        ),
+    ],
+)
+async def test_alarm_writes_and_verifies_each_app_dialect(
+    receiver, monkeypatch, name, advertisement, query, clock, table, empty, armed, legacy, repeats,
+):
+    _, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
+    now = datetime(2026, 12, 3, 5, 7, 9, tzinfo=UTC)
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.dandy_home.dt_util.now", lambda: now)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: ((name, advertisement),),
+    )
+    reply = empty
+
+    async def write(char, frame, *, response):
+        nonlocal reply
+        assert char is writer and response
+        if frame.hex() == table:
+            reply = armed
+        if frame.hex() == query:
+            callback = client.start_notify.await_args.args[1]
+            callback(reader, bytearray.fromhex(reply))
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=6, minute=45, weekdays=(0, 6), wake_action="memory_1",
+            confirm_custom_position=True, reference_time=now,
+        ))
+    actual = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+    assert actual == [*([clock] if legacy else []), query, clock, *[table] * repeats, query]
+    assert controller.protocol_diagnostics["alarm_status"]["time"] == "06:45"
+
+
+async def test_save_holds_the_preset_for_the_app_stream_without_a_final_stop(receiver):
+    _, controller, client, _ = receiver
+    with virtual_clock():
+        await controller.program_memory(1)
+    frames = [call.args[1] for call in client.write_gatt_char.await_args_list]
+    memory = bytes.fromhex("05020000200000")
+    assert frames == [STOP, memory, STOP, STOP, *[memory] * 18]
+
+
+@pytest.mark.parametrize("recognized", [True, False])
+async def test_automatic_clock_sync_requires_a_recognized_receiver(receiver, monkeypatch, recognized):
+    _, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: (("receiver", OK6 if recognized else b""),),
+    )
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.dt_util.now",
+        lambda: datetime(2026, 12, 3, 5, 7, 9, tzinfo=UTC),
+    )
+
+    async def write(char, frame, *, response):
+        assert char is writer and response
+        if frame.hex() == "e28003009a":
+            callback = client.start_notify.await_args.args[1]
+            callback(reader, bytearray.fromhex("ed80030000000000000000000000008f"))
+
+    client.write_gatt_char.side_effect = write
+    await controller.async_after_connect(Mock())
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == (
+        ["e28003009a", "e780017e0b03050709f6"] if recognized else []
+    )
+
+
 @pytest.mark.parametrize("stop_fails", [False, True])
 async def test_alarm_button_waits_for_the_active_hold_and_its_stop_burst(
     hass, receiver, monkeypatch, stop_fails,
@@ -346,7 +435,7 @@ async def test_alarm_button_waits_for_the_active_hold_and_its_stop_burst(
         first.set()
 
     client.write_gatt_char.side_effect = write
-    (_, refresh) = controller.controller_button_specs
+    refresh = next(spec for spec in controller.controller_button_specs if spec.diagnostic)
     entity = button.ControllerActionButton(coordinator, refresh)
     entity.hass = hass
 
@@ -526,7 +615,7 @@ async def test_alarm_button_rechecks_the_latest_route_after_subscribing(hass, re
         lambda *_: tuple(packets),
     )
     client.start_notify.side_effect = subscribe
-    (_, refresh) = controller.controller_button_specs
+    refresh = next(spec for spec in controller.controller_button_specs if spec.diagnostic)
     entity = button.ControllerActionButton(coordinator, refresh)
     entity.hass = hass
 
@@ -562,7 +651,7 @@ async def test_unresolved_stop_blocks_alarm_after_coordinator_reconnect(
     original.disconnect = AsyncMock(side_effect=disconnect_original)
     successor.disconnect = AsyncMock(side_effect=disconnect_successor)
     mock_establish_connection.side_effect = [original, successor]
-    packets = [("receiver", OK6)]
+    packets = []
     monkeypatch.setattr(
         "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
         lambda *_: tuple(packets),
@@ -587,9 +676,10 @@ async def test_unresolved_stop_blocks_alarm_after_coordinator_reconnect(
     try:
         with virtual_clock():
             assert await coordinator.async_connect()
+            packets.append(("receiver", OK6))
             controller = coordinator.controller
             assert isinstance(controller, DandyHomeController)
-            _, refresh = controller.controller_button_specs
+            refresh = next(spec for spec in controller.controller_button_specs if spec.diagnostic)
             entity = button.ControllerActionButton(coordinator, refresh)
             entity.hass = hass
             move = _async_timed_move([(coordinator, "both")], "back", "up", 500)
@@ -725,7 +815,7 @@ async def test_tap_and_release_use_stock_words(receiver, axis, action, literal):
     client.write_gatt_char.side_effect = record
     client.read_gatt_char.assert_not_awaited()
     client.start_notify.assert_not_awaited()
-    assert [spec.key for spec in controller.motor_control_specs] == ["back", "legs"]
+    assert [spec.key for spec in controller.motor_control_specs] == ["back", "legs", "head"]
     with virtual_clock():
         await getattr(controller, f"move_{axis}_{action}")()
     start = writes[0][0]
@@ -834,8 +924,6 @@ async def test_short_recall_preserves_inline_and_delayed_stop_order(receiver, pr
     assert [round((at - start) * 1000) for at, _ in writes] == [0, 7, 60, 150, 300, 600]
     expected = bytes.fromhex(literal)
     assert [frame for _, frame in writes] == [STOP, expected, STOP, STOP, expected, expected]
-    assert not controller.supports_memory_programming
-    assert controller.alarm_capability is None
 
 
 @pytest.mark.parametrize("entry_point", ["button", "service"])
@@ -852,6 +940,7 @@ async def test_memory_recall_through_home_assistant(hass, receiver, entry_point)
             for entity in entities
             if isinstance(entity, button.AdjustableBedButton)
             and entity.entity_description.memory_slot is not None
+            and not entity.entity_description.is_program_button
         }
         assert set(recalls) == {"preset_memory_1", "preset_memory_2", "preset_memory_3"}
 

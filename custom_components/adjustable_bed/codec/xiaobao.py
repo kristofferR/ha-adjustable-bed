@@ -22,3 +22,13 @@ def clock(fields: Sequence[int]) -> bytes:
     if len(fields) != 8:
         raise ValueError("The XiaoBao clock frame carries eight date and time bytes")
     return b"\xaa\x00\x00\x03\x01\x08" + bytes(fields)
+
+
+def box_alarm_record(opcode: int, fields: Sequence[int]) -> bytes:
+    """Encode a Box Info clock or alarm record with seven fields."""
+    if len(fields) != 7:
+        raise ValueError("The Box Info record carries seven field bytes")
+    return bytes((0xAA, 0, 0, 3, opcode, 7, *fields))
+
+
+BOX_ALARM_QUERY: Final = b"\x2a\x00\x00\x03\x81\x01\x01"
