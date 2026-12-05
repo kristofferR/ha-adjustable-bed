@@ -1895,9 +1895,9 @@ on a one-piece bed. Each call sends one position target per selected device.
 
 Provide `heat_side` (`left` or `right`) and raw `shoulder`, `torso` and `legs`
 levels (0–30). The bed must report a fresh six-zone snapshot before the action
-writes the new levels. Set `timer_hours: 2` to send a timer request after the bed
-confirms all six levels. `heat_side` selects the three levels to update. The timer
-request carries no side selector.
+writes the new levels. Set `timer_hours` to 2 or 12 to start a timer for both sides
+after the bed confirms all six levels. The 12-hour timer requires heat on and every
+zone below level 24.
 
 ### ambient_set_rgb
 
