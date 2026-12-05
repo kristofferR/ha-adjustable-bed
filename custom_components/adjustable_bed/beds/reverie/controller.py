@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Final
 from bleak.exc import BleakError
 
 from ...card import CARD_MASSAGE
+from ...codec import reverie as codec
 from ...const import REVERIE_BACK_MAX_ANGLE, REVERIE_CHAR_UUID
 from ...controller_state import StateKey, StateUpdate
 from ...execution import ExecutionCapabilities
@@ -398,10 +399,7 @@ class ReverieController(BedController, ReverieComfortActions):
                 raise ValueError("Reverie command text does not fit a Java integer")
             encoded = f"55{command_bytes}{0x55 ^ command:02x}"
             return bytes.fromhex(encoded[: len(encoded) // 2 * 2])
-        checksum = 0x55
-        for b in command_bytes:
-            checksum ^= b
-        return bytes([0x55] + command_bytes + [checksum])
+        return codec.frame(command_bytes)
 
     async def start_notify(
         self, callback: Callable[[str, float], None] | None = None

@@ -1012,7 +1012,7 @@ def _argument_commands(controller: Any) -> list[Command]:
         # The picker admits every minute. Bound the wire fixture to off, on and
         # both edges; artifact vectors and HA tests cover its parameter domain.
         timer_options = [option for option in ("Off", "1 min", "10 min", "1439 min") if option in timer_options]
-    elif c._coordinator.bed_type == "mattress1st":
+    elif c._coordinator.bed_type in {"mattress1st", "reverie_remote"}:
         timer_options = [option for option in ("Off", "5 min", "1093 min") if option in timer_options]
     elif c._coordinator.bed_type == "cheers_smart_butler":
         # The picker covers every 10-second step. Capture the two ends and a midpoint.
@@ -1024,7 +1024,7 @@ def _argument_commands(controller: Any) -> list[Command]:
         for zone in _value(c, "massage_intensity_zones", []):
             bottom = (
                 c.massage_intensity_min(zone)
-                if c._coordinator.bed_type in {"mattress1st", "okimattmotion", "progressive_sleep"}
+                if c._coordinator.bed_type in {"mattress1st", "okimattmotion", "progressive_sleep", "reverie_remote"}
                 else 0
             )
             for level in range(bottom, top + 1):
@@ -5196,6 +5196,12 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             )
             with patch("homeassistant.components.bluetooth.async_scanner_by_source", return_value=scanner):
                 await controller.async_on_connect(session)
+            return
+        if bed_type == "reverie_remote":
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, is_current=lambda: controller.client.is_connected,
+                async_start_notify=controller.start_notify,
+            ))
             return
         if bed_type == "titan_enso":
             from unittest.mock import patch

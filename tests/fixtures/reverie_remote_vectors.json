@@ -1,0 +1,482 @@
+[
+  {
+    "id": "head-up-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 01 54"
+    },
+    "expected_bytes": "55 01 54"
+  },
+  {
+    "id": "head-down-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 03 56"
+    },
+    "expected_bytes": "55 03 56"
+  },
+  {
+    "id": "foot-up-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 02 57"
+    },
+    "expected_bytes": "55 02 57"
+  },
+  {
+    "id": "foot-down-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 04 51"
+    },
+    "expected_bytes": "55 04 51"
+  },
+  {
+    "id": "flat-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 05 50"
+    },
+    "expected_bytes": "55 05 50"
+  },
+  {
+    "id": "zero-g-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 15 40"
+    },
+    "expected_bytes": "55 15 40"
+  },
+  {
+    "id": "anti-snore-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 16 43"
+    },
+    "expected_bytes": "55 16 43"
+  },
+  {
+    "id": "lift-release-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 FF AA"
+    },
+    "expected_bytes": "55 FF AA"
+  },
+  {
+    "id": "memory-recall-1-1",
+    "inputs": {
+      "builder": "offset",
+      "literal": "55 10 00",
+      "offset": 1
+    },
+    "expected_bytes": "55 11 44"
+  },
+  {
+    "id": "memory-save-1-1",
+    "inputs": {
+      "builder": "offset",
+      "literal": "55 20 00",
+      "offset": 1
+    },
+    "expected_bytes": "55 21 74"
+  },
+  {
+    "id": "memory-recall-2-1",
+    "inputs": {
+      "builder": "offset",
+      "literal": "55 10 00",
+      "offset": 2
+    },
+    "expected_bytes": "55 12 47"
+  },
+  {
+    "id": "memory-save-2-1",
+    "inputs": {
+      "builder": "offset",
+      "literal": "55 20 00",
+      "offset": 2
+    },
+    "expected_bytes": "55 22 77"
+  },
+  {
+    "id": "memory-recall-3-1",
+    "inputs": {
+      "builder": "offset",
+      "literal": "55 10 00",
+      "offset": 3
+    },
+    "expected_bytes": "55 13 46"
+  },
+  {
+    "id": "memory-save-3-1",
+    "inputs": {
+      "builder": "offset",
+      "literal": "55 20 00",
+      "offset": 3
+    },
+    "expected_bytes": "55 23 76"
+  },
+  {
+    "id": "memory-recall-4-1",
+    "inputs": {
+      "builder": "offset",
+      "literal": "55 10 00",
+      "offset": 4
+    },
+    "expected_bytes": "55 14 41"
+  },
+  {
+    "id": "memory-save-4-1",
+    "inputs": {
+      "builder": "offset",
+      "literal": "55 20 00",
+      "offset": 4
+    },
+    "expected_bytes": "55 24 71"
+  },
+  {
+    "id": "massage-head-up-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 31 64"
+    },
+    "expected_bytes": "55 31 64"
+  },
+  {
+    "id": "massage-head-down-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 33 66"
+    },
+    "expected_bytes": "55 33 66"
+  },
+  {
+    "id": "massage-foot-up-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 32 67"
+    },
+    "expected_bytes": "55 32 67"
+  },
+  {
+    "id": "massage-foot-down-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 34 61"
+    },
+    "expected_bytes": "55 34 61"
+  },
+  {
+    "id": "massage-stop-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 35 00"
+    },
+    "expected_bytes": "55 35 60"
+  },
+  {
+    "id": "massage-release-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 00 01"
+    },
+    "expected_bytes": "55 00 55"
+  },
+  {
+    "id": "wave-1-1",
+    "inputs": {
+      "builder": "offset",
+      "literal": "55 40 00",
+      "offset": 1
+    },
+    "expected_bytes": "55 41 14"
+  },
+  {
+    "id": "wave-2-1",
+    "inputs": {
+      "builder": "offset",
+      "literal": "55 40 00",
+      "offset": 2
+    },
+    "expected_bytes": "55 42 17"
+  },
+  {
+    "id": "full-foot-1",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 54 00 00",
+      "value": 10
+    },
+    "expected_bytes": "55 54 0A 0B"
+  },
+  {
+    "id": "full-head-1",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 53 00 00",
+      "value": 10
+    },
+    "expected_bytes": "55 53 0A 0C"
+  },
+  {
+    "id": "nightlight-toggle-1",
+    "inputs": {
+      "builder": "literal",
+      "literal": "55 5B"
+    },
+    "expected_bytes": "55 55"
+  },
+  {
+    "id": "nightlight-brightness-1",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 0
+    },
+    "expected_bytes": "55 5A 00 F4"
+  },
+  {
+    "id": "nightlight-brightness-2",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 1
+    },
+    "expected_bytes": "55 5A 01 8D"
+  },
+  {
+    "id": "nightlight-brightness-3",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 2
+    },
+    "expected_bytes": "55 5A 02 87"
+  },
+  {
+    "id": "nightlight-brightness-4",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 3
+    },
+    "expected_bytes": "55 5A 04 1E"
+  },
+  {
+    "id": "nightlight-brightness-5",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 4
+    },
+    "expected_bytes": "55 5A 06 B4"
+  },
+  {
+    "id": "nightlight-brightness-6",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 5
+    },
+    "expected_bytes": "55 5A 0A EB"
+  },
+  {
+    "id": "nightlight-brightness-7",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 6
+    },
+    "expected_bytes": "55 5A 11 C7"
+  },
+  {
+    "id": "nightlight-brightness-8",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 7
+    },
+    "expected_bytes": "55 5A 1C F3"
+  },
+  {
+    "id": "nightlight-brightness-9",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 8
+    },
+    "expected_bytes": "55 5A 2F 24"
+  },
+  {
+    "id": "nightlight-brightness-10",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 9
+    },
+    "expected_bytes": "55 5A 4C C3"
+  },
+  {
+    "id": "nightlight-brightness-11",
+    "inputs": {
+      "builder": "brightness",
+      "literal": "55 5A 00 00",
+      "progress": 10
+    },
+    "expected_bytes": "55 5A 7C FE"
+  },
+  {
+    "id": "nightlight-timeout-1",
+    "inputs": {
+      "builder": "timeout",
+      "literal": "55 5F 00 00",
+      "seconds": 0
+    },
+    "expected_bytes": "55 5F 00 00"
+  },
+  {
+    "id": "nightlight-timeout-2",
+    "inputs": {
+      "builder": "timeout",
+      "literal": "55 5F 00 00",
+      "seconds": 300
+    },
+    "expected_bytes": "55 5F 01 2C"
+  },
+  {
+    "id": "nightlight-timeout-3",
+    "inputs": {
+      "builder": "timeout",
+      "literal": "55 5F 00 00",
+      "seconds": 65520
+    },
+    "expected_bytes": "55 5F FF F0"
+  },
+  {
+    "id": "nightlight-timeout-4",
+    "inputs": {
+      "builder": "timeout",
+      "literal": "55 5F 00 00",
+      "seconds": 65580
+    },
+    "expected_bytes": "55 5F FF FF"
+  },
+  {
+    "id": "nightlight-timeout-5",
+    "inputs": {
+      "builder": "timeout",
+      "literal": "55 5F 00 00",
+      "seconds": 86340
+    },
+    "expected_bytes": "55 5F FF FF"
+  },
+  {
+    "id": "alarm-head-massage-1",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 53 00 00",
+      "value": 5
+    },
+    "expected_bytes": "55 53 05 03"
+  },
+  {
+    "id": "alarm-head-massage-2",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 53 00 00",
+      "value": 1
+    },
+    "expected_bytes": "55 53 01 07"
+  },
+  {
+    "id": "alarm-head-massage-3",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 53 00 00",
+      "value": 10
+    },
+    "expected_bytes": "55 53 0A 0C"
+  },
+  {
+    "id": "alarm-foot-massage-1",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 54 00 00",
+      "value": 5
+    },
+    "expected_bytes": "55 54 05 04"
+  },
+  {
+    "id": "alarm-foot-massage-2",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 54 00 00",
+      "value": 1
+    },
+    "expected_bytes": "55 54 01 00"
+  },
+  {
+    "id": "alarm-foot-massage-3",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 54 00 00",
+      "value": 10
+    },
+    "expected_bytes": "55 54 0A 0B"
+  },
+  {
+    "id": "alarm-head-lift-1",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 51 00 00",
+      "value": 25
+    },
+    "expected_bytes": "55 51 19 1D"
+  },
+  {
+    "id": "alarm-head-lift-2",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 51 00 00",
+      "value": 0
+    },
+    "expected_bytes": "55 51 00 04"
+  },
+  {
+    "id": "alarm-head-lift-3",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 51 00 00",
+      "value": 100
+    },
+    "expected_bytes": "55 51 64 60"
+  },
+  {
+    "id": "alarm-foot-lift-1",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 52 00 00",
+      "value": 10
+    },
+    "expected_bytes": "55 52 0A 0D"
+  },
+  {
+    "id": "alarm-foot-lift-2",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 52 00 00",
+      "value": 0
+    },
+    "expected_bytes": "55 52 00 07"
+  },
+  {
+    "id": "alarm-foot-lift-3",
+    "inputs": {
+      "builder": "value",
+      "literal": "55 52 00 00",
+      "value": 100
+    },
+    "expected_bytes": "55 52 64 63"
+  }
+]
