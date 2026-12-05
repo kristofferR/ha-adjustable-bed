@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Final
@@ -15,7 +15,7 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHTING
 from ...codec import richmat
 from ...command_scheduler import current_command_context, note_frame_skipped
-from ...const import CONF_RICHMAT_CLASSIC_THIRD_SERVICE
+from ...const import BED_TYPE_MLILY_CLASSIC, CONF_RICHMAT_CLASSIC_THIRD_SERVICE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
@@ -25,7 +25,12 @@ from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
 from ..catalog_buttons import catalog_button, save_button
-from ..entity_specs import ControllerButtonSpec, ControllerNumberSpec, MotorControlSpec
+from ..entity_specs import (
+    ControllerButtonSpec,
+    ControllerNumberSpec,
+    ControllerSelectSpec,
+    MotorControlSpec,
+)
 from ..richmat_classic import protocol
 from ..richmat_classic.transport import Transport
 from .receive import SettingsReplies
@@ -36,6 +41,9 @@ if TYPE_CHECKING:
 
 _ALARM_ACTIONS = {"anti_snore": 0x46, "memory_1": 0x2E, "zero_g": 0x45, "memory_2": 0x2F}
 _LED_TIMEOUT: Final = StateKey[int | None]("mlily_classic_led_timeout")
+_SIDE: Final = StateKey[str | None]("mlily_classic_side")
+_SIDE_MODES: Final = {"left": 0, "right": 1}
+_LED_REPLIES: Final = ("led_on", "led_off")
 
 
 class MlilyClassicController(BedController):
@@ -60,6 +68,46 @@ class MlilyClassicController(BedController):
         self._subscribed = False
         self._replies = SettingsReplies()
         self._seen: set[str] = set()
+        self._side = "left"
+
+    @property
+    def persisted_app_state_key(self) -> str:
+        return f"{BED_TYPE_MLILY_CLASSIC}:{self.faceplate}"
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, object] | None:
+        return {"side": self._side} if self.faceplate == "FNRM" else None
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        side = state.get("side", "left")
+        if not isinstance(side, str) or side not in _SIDE_MODES:
+            raise ValueError("Invalid saved control side")
+        self._side = side
+
+    @property
+    def _side_available(self) -> bool:
+        link = self._link
+        return (
+            self.faceplate == "FNRM" and link is not None
+            and link.wire == "FRAMED" and self._is_current(link)
+        )
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        if self.faceplate != "FNRM":
+            return ()
+        return (ControllerSelectSpec(
+            "mlily_classic_side", "comfort_bed_side", _SIDE, tuple(_SIDE_MODES), self._select_side,
+            available_fn=lambda ctrl: require_controller(ctrl, MlilyClassicController)._side_available,
+        ),)
+
+    @staticmethod
+    async def _select_side(controller: BedController, side: str) -> None:
+        target = require_controller(controller, MlilyClassicController)
+        if not target._side_available or side not in _SIDE_MODES:
+            raise invalid("option_unavailable")
+        target._side = side
+        target.forward_controller_state_updates(_SIDE(side))
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -134,6 +182,8 @@ class MlilyClassicController(BedController):
             if first_subscription and self._subscribed and link.wire == "FRAMED":
                 await asyncio.sleep(protocol.STARTUP_MS / 1000)
                 await self._write(link, protocol.INITIALIZE, asyncio.Event(), tracked=False)
+            if first_subscription and self._side_available:
+                self.forward_controller_state_updates(_SIDE(self._side))
         except BaseException:
             if self._link is link:
                 self.on_disconnect()
@@ -151,6 +201,8 @@ class MlilyClassicController(BedController):
         self._subscribed = False
         self._replies = SettingsReplies()
         self._seen.clear()
+        if self.faceplate == "FNRM":
+            self.forward_controller_state_updates(_SIDE(None))
         if self.supports_massage_timer:
             self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(None))
         super().on_disconnect()
@@ -190,12 +242,12 @@ class MlilyClassicController(BedController):
             repeat_delay_ms=repeat_delay_ms,
         )
 
-    async def _release(self, link: Transport, delay_ms: int, *, cleanup: bool) -> None:
+    async def _release(self, link: Transport, delay_ms: int, *, cleanup: bool, mode: int) -> None:
         await asyncio.sleep(delay_ms / 1000)
         if not self._is_current(link):
             return
         try:
-            await self._write(link, protocol.release(link.wire), asyncio.Event(), tracked=not cleanup)
+            await self._write(link, protocol.release(link.wire, mode), asyncio.Event(), tracked=not cleanup)
         except ConnectionError:
             if self._is_current(link):
                 raise
@@ -216,7 +268,8 @@ class MlilyClassicController(BedController):
         if action is None:
             raise self.not_supported("this remote control")
         link = self._current()
-        packet = protocol.control(action.payload(raw=link.wire == "RAW"), link.wire)
+        mode = _SIDE_MODES[self._side]
+        packet = protocol.control(action.payload(raw=link.wire == "RAW"), link.wire, mode)
         cancel = self._coordinator.cancel_command
         count, tick_ms = self.motor_pulse_settings()
         repeats = (self.leased_hold_refreshes(tick_ms) or count) if held else 1
@@ -230,7 +283,7 @@ class MlilyClassicController(BedController):
         async def release() -> None:
             if submitted_at is not None:
                 delay = protocol.HELD_RELEASE_MS if held else protocol.TAP_RELEASE_MS
-                await self._release(link, delay, cleanup=True)
+                await self._release(link, delay, cleanup=True, mode=mode)
 
         async with self.releasing(release):
             for index in range(repeats):
@@ -263,7 +316,8 @@ class MlilyClassicController(BedController):
             and any(owner.cleanup_stop_sent for owner in context.preempted_contexts)
         ):
             return
-        await settled(self._release(self._current(), protocol.HELD_RELEASE_MS, cleanup=False))
+        mode = _SIDE_MODES[self._side]
+        await settled(self._release(self._current(), protocol.HELD_RELEASE_MS, cleanup=False, mode=mode))
 
     move_head_up = move_back_up
     move_head_down = move_back_down
@@ -458,6 +512,11 @@ class MlilyClassicController(BedController):
     async def massage_foot_down(self) -> None:
         await self._massage_step(1, False)
 
+    @staticmethod
+    async def _reset_settings(controller: BedController) -> None:
+        target = require_controller(controller, MlilyClassicController)
+        await target._press(target.profile.reset)
+
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs: list[ControllerButtonSpec] = []
@@ -473,6 +532,14 @@ class MlilyClassicController(BedController):
         ):
             if preset is not None:
                 specs.append(save_button(f"mlily_classic_save_{key}", label, partial(save, preset=preset)))
+        if self.profile.reset is not None:
+            reset = catalog_button(
+                "mlily_classic_reset", "Reset bed settings",
+                self._reset_settings,
+                requires_confirmation=True, enforce_confirmation=True,
+            )
+            assert reset is not None
+            specs.append(reset)
         if self.profile.both is not None and None in self.profile.both:
             up = self.profile.both[0] is not None
             direction = "up" if up else "down"
@@ -559,16 +626,40 @@ class MlilyClassicController(BedController):
         if not 0 <= value <= 300 or value != int(value):
             raise invalid("mlily_classic_led_timeout")
         link = self._current()
-        if self._seen.isdisjoint(("led_on", "led_off")):
-            await self._query_setting(link, protocol.LAMP_QUERY)
-        if self._seen.isdisjoint(("led_on", "led_off")):
-            raise invalid("mlily_classic_led_missing")
+        await self._require_led(link)
         seconds = int(value)
         with self.sent_state(_LED_TIMEOUT(seconds), is_current=partial(self._is_current, link)):
             await self._write(
                 link, richmat.light_timer(seconds >> 8, seconds),
                 self._coordinator.cancel_command,
             )
+
+    async def _require_led(self, link: Transport) -> None:
+        if self._seen.isdisjoint(_LED_REPLIES):
+            await self._query_setting(link, protocol.LAMP_QUERY)
+        if self._seen.isdisjoint(_LED_REPLIES):
+            raise invalid("mlily_classic_led_missing")
+
+    async def set_led_color(self, rgb: tuple[int, int, int]) -> None:
+        """Set the Settings accessory's color independently of the handset's light button."""
+        link = self._current()
+        await self._require_led(link)
+        cancel = self._coordinator.cancel_command
+        await self._write(link, richmat.rgb(*rgb), cancel)
+        await self._wait_for_cancel(cancel, protocol.SETTINGS_SPACING_MS)
+
+    async def set_aroma_timers(self, times: tuple[int, int, int]) -> None:
+        link = self._current()
+        if "aroma_capable" not in self._seen:
+            await self._query_setting(link, protocol.AROMA_QUERY)
+        if "aroma_capable" not in self._seen:
+            raise invalid("mlily_classic_aroma_missing")
+        cancel = self._coordinator.cancel_command
+        for index, value in enumerate(times):
+            if index and await self._wait_for_cancel(cancel, protocol.SETTINGS_SPACING_MS):
+                note_frame_skipped()
+                return
+            await self._write(link, protocol.aroma(0x1B + index, value), cancel)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         link = self._current()

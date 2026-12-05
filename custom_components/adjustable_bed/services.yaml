@@ -3978,6 +3978,59 @@ richmat_legacy:
           options: [both, left, right]
           translation_key: side
 
+mlily_classic_set_led_color:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    rgb_color:
+      required: true
+      selector:
+        color_rgb: {}
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
+mlily_classic_set_aroma_timers:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    mode_2_minutes:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+    mode_3_minutes:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+    pause_hours:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 12
+          unit_of_measurement: h
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
 mlily_remote:
   fields:
     device_id:
