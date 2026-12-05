@@ -278,7 +278,7 @@ class OkinGatewayAppController(BedController):
         sequence = (lock,) * profile.STARTUP_LOCK_TICKS + (0,) * profile.STARTUP_IDLE_TICKS
         async with self.releasing(lambda: self._release(link)):
             for mask in sequence:
-                submitted = await self._write(link, mask, cancel, owns_release=bool(mask), track=False)
+                submitted = await self._write(link, mask, cancel, owns_release=bool(mask), startup=True)
                 if submitted is None:
                     return
                 await self._wait(cancel, submitted + _INTERVAL)
@@ -420,10 +420,11 @@ class OkinGatewayAppController(BedController):
     async def _write(
         self, link: _Link, mask: int, cancel: asyncio.Event, *,
         deadline: float | None = None, cleanup: bool = False, owns_release: bool = False,
-        track: bool = True,
+        startup: bool = False,
     ) -> float | None:
         self._check_link(link)
-        context = current_command_context()
+        # A hold can expire while the connection it opened is still starting.
+        context = None if startup else current_command_context()
         caller_is_cancelling = capture_caller_cancellation()
         loop = asyncio.get_running_loop()
         submitted_at = None
@@ -461,7 +462,7 @@ class OkinGatewayAppController(BedController):
             await write_bluez_with_admission(
                 link.client, backend, link.roles.write, frame,
                 response=link.roles.response, admit=admit, on_submit=record_submission,
-                track_command_write=track and not cleanup,
+                track_command_write=not (startup or cleanup),
             )
 
         await self._write_gatt_with_retry(
@@ -469,7 +470,7 @@ class OkinGatewayAppController(BedController):
             characteristic=link.roles.write, expected_client=link.client, response=link.roles.response,
             on_submit=submit if backend is None else None,
             write_operation=guarded_write if backend is not None else None,
-            settle_write=True, write_timeout=_WRITE_TIMEOUT, track_command_write=track and not cleanup,
+            settle_write=True, write_timeout=_WRITE_TIMEOUT, track_command_write=not (startup or cleanup),
         )
         return submitted_at
 

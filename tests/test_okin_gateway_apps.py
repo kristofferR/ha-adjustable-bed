@@ -21,6 +21,11 @@ from custom_components.adjustable_bed.beds.okin_gateway_apps import (
     select_roles,
 )
 from custom_components.adjustable_bed.codec.okin_nframe import gateway_frame
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandKind,
+)
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.errors import BedNotConnectedError
@@ -348,6 +353,25 @@ async def test_sync_shortcut_holds_without_the_main_syncs_idle_burst(gateway_lin
         assert shortcut.hold is not None
         await controller.hold_control(shortcut.hold.control, 250)
     assert frames(client) == [ICONS[0]] * 3
+
+
+async def test_expiring_connecting_hold_does_not_interrupt_swissflex_startup(gateway_link):
+    controller, client, cancel = gateway_link(p.SWISSFLEX)
+    connection = session(client)
+    with virtual_time(FakeClock()):
+        loop = asyncio.get_running_loop()
+        context = CommandContext(
+            scheduler_token=object(), cancel_event=cancel, admitted_stop_epoch=0,
+            intent_id="hold-opening-connection", kind=CommandKind.HOLD, group_id=None,
+            resources=frozenset({"motor:back"}), hold_deadline=loop.time() + 0.1,
+        )
+        loop.call_later(0.1, cancel.set)
+        with _CURRENT_COMMAND_CONTEXT.set(context):
+            await controller.async_on_connect(connection)
+            await controller.async_after_connect(connection)
+    assert cancel.is_set()
+    assert frames(client) == [ICONS[-1]] * 10 + [IDLE] * 5
+    assert context.frames_written == 0
 
 
 @pytest.mark.parametrize("bad", ["peer", "duplicate_tx", "duplicate_rx", "missing", "mode", "indicate"])
