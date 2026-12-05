@@ -17,7 +17,7 @@ from ...codec import richmat as codec
 from ...const import CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.muuegm import PALETTE, PROFILES
+from ...profiles.muuegm import PALETTE, PROFILES, MuuegmProfile
 from ...state_keys import UNDER_BED_LIGHTS_RGB
 from ..base import BedController, require_controller
 from ..builder import BuildContext
@@ -104,7 +104,9 @@ class MuuegmController(DreamSenseController):
 
     @property
     def _has_light_close(self) -> bool:
-        return self.profile.product == "ABF03"
+        if isinstance(self.profile, MuuegmProfile):
+            return self.profile.product == "ABF03"
+        return super()._has_light_close
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
