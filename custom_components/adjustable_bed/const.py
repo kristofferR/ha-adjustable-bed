@@ -200,6 +200,7 @@ JIECANG_APP_TRANSPORTS: Final = {
 }
 
 CONF_MALOUF_LAYOUT: Final = "malouf_layout"
+CONF_SHUS_LIFT_LAYOUT: Final = "shus_lift_layout"
 CONF_MALOUF_MEMORY_SLOTS: Final = "malouf_memory_slots"
 CONF_MALOUF_APP_PROFILE: Final = "malouf_app_profile"
 CONF_MALOUF_APP_MODEL: Final = "malouf_app_model"
@@ -488,6 +489,7 @@ BED_TYPE_SECRET_MOTIONBED: Final = "secret_motionbed"
 BED_TYPE_SEALY_SMART_LIFE: Final = "sealy_smart_life"
 BED_TYPE_SLEEP_ASSIST_PRO: Final = "sleep_assist_pro"
 BED_TYPE_SLEEP_ASSISTANT: Final = "sleep_assistant"
+BED_TYPE_SMART_LIFE_BASE: Final = "smart_life_base"
 BED_TYPE_ONLYSNORE: Final = "onlysnore"
 BED_TYPE_AEROFLEX: Final = "aeroflex"
 CONF_AEROFLEX_CONFIRMED_ADDRESS: Final = "aeroflex_confirmed_address"
@@ -826,6 +828,8 @@ STRICT_IFLEX_RECEIVER_TYPES: Final = frozenset(
 )
 BED_TYPE_RIZE_HOME: Final = "rize_home"
 BED_TYPE_FLEX_REMOTE: Final = "flex_remote"
+BED_TYPE_AIRELOOM_REMOTE: Final = "aireloom_remote"
+OKIN_KEY_REMOTE_BED_TYPES: Final = (BED_TYPE_FLEX_REMOTE, BED_TYPE_AIRELOOM_REMOTE)
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
 BED_TYPE_OKIMATTMOTION: Final = "okimattmotion"
 BED_TYPE_COMFORT_ENHANCEMENT3: Final = "comfort_enhancement3"
@@ -1081,6 +1085,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_VISPRING,
     BED_TYPE_SLEEP_ASSISTANT,
+    BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_AXIS,
     BED_TYPE_SLEEP_ASSIST_PRO,
     BED_TYPE_ONLYSNORE,
@@ -1243,7 +1248,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_EASY_REST,
     BED_TYPE_EMONS,
     BED_TYPE_ULTRAMATIC_SMART_BED,
-    BED_TYPE_FLEX_REMOTE,
+    *OKIN_KEY_REMOTE_BED_TYPES,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -2293,11 +2298,13 @@ NAME_RULE_VARIANTS_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
 }
 SOLACE_VARIANT_FLEXIREST: Final = "flexirest"
 SOLACE_VARIANT_SOPHIE: Final = "sophie"
+SOLACE_VARIANT_SLEEP_SOPHIE: Final = "sleep_sophie"
 SOLACE_VARIANT_WOOSA: Final = "woosa"
 SOLACE_VARIANTS: Final = {
     VARIANT_AUTO: AUTOMATIC_LABEL,
     SOLACE_VARIANT_WOOSA: "Woosa Sleep app",
     SOLACE_VARIANT_SOPHIE: "Sophie app",
+    SOLACE_VARIANT_SLEEP_SOPHIE: "Sleep Sophie app",
     SOLACE_VARIANT_FLEXIREST: "Sealy FlexiRest app",
 }
 # The multi-service profile is stored as ``auto``, as v4.0.2 entries hold it.
@@ -3500,7 +3507,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     **dict.fromkeys(OKIN_GATEWAY_APP_TYPES, (4, 90)),
     BED_TYPE_OKIN_REMOTE_BTS: (1, 90),
     BED_TYPE_RIZE_HOME: (3, 200),  # Rize Home fixed 200 ms refresh; bounded HA tap.
-    BED_TYPE_FLEX_REMOTE: (2, 90),  # Flex Remote refresh period.
+    **dict.fromkeys(OKIN_KEY_REMOTE_BED_TYPES, (2, 90)),  # 90 ms app refresh.
     BED_TYPE_OKIN_MOTIONBED: (5, 200),  # Fixed 200 ms app refresh, ~1 s HA tap.
     BED_TYPE_COMFORT_ENHANCEMENT3: (10, 100),
     BED_TYPE_AMADA: (10, 100),

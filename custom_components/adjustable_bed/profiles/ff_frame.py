@@ -23,7 +23,7 @@ from ..const import SOLACE_NAME_PATTERNS
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
 Axis = Literal["back", "legs", "head", "hip", "lumbar", "bed_height", "tilt"]
-QueryFamily = Literal["q1", "q2", "home_k2", "woosa"]
+QueryFamily = Literal["q1", "q2", "home_k2", "woosa", "sleep_sophie"]
 
 
 class SolaceCommands:
@@ -221,6 +221,12 @@ SOLACE_PROFILES: Final[dict[str, SolaceProfile]] = {
             queries="home_k2", massage=True, light_levels=True, light_timer=True,
             query_delay_ms=300, query_spacing_ms=500,
         ),
+        SolaceProfile(
+            key="sleep_sophie",
+            execution=ExecutionCapabilities(hold="latched"),
+            axes=("back", "legs"), presets=True, memory_slots=2,
+            queries="sleep_sophie", massage=True, light_timer=True,
+        ),
         # Hardware-confirmed four-cover layout with the deployed legacy flat; no report.
         SolaceProfile(
             key="legacy_s4_y",
@@ -388,7 +394,7 @@ BEDSENSE_ACTIONS: Final = _actions(
         "background_tap",
         "C018",
         "Movement or massage background tap (physical meaning unverified)",
-        codec.STOP[:-2] + b"\xd8\x14",
+        codec.BACKGROUND_TAP,
         _ALL,
     ),
     ("circulation_whole_body", "C019", "whole body circulation", control(0xE4, group=5), "1245"),

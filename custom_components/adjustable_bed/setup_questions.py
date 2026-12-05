@@ -20,7 +20,11 @@ from uuid import UUID
 
 import voluptuous as vol
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
-from homeassistant.helpers.field_visibility import ConditionOperator, FieldCondition
+from homeassistant.helpers.field_visibility import (
+    ConditionOperator,
+    FieldCondition,
+    is_field_visible,
+)
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -30,7 +34,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .bed_traits import bed_type_has_position_feedback
+from .bed_traits import bed_type_has_position_feedback, store_read_positions
 from .beds.ergomotion4.profiles import PRODUCT_CHOICES as ERGOMOTION4_PRODUCTS
 from .beds.galaxy.catalog import PROFILE_CHOICES as GALAXY_PROFILES
 from .beds.gmmotor.discovery import resolve_selection, selector_from_name
@@ -94,7 +98,6 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
-    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FLEXISPOT,
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_FSM_RELAX,
@@ -204,6 +207,7 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
@@ -318,6 +322,7 @@ from .const import (
     CONF_RMCONTROL_SIDE,
     CONF_SECRET_MOTIONBED_RECEIVER,
     CONF_SHERWOOD_CONFIRMED_ADDRESS,
+    CONF_SHUS_LIFT_LAYOUT,
     CONF_SLEEPTRACKER_PROCESSOR_TYPE,
     CONF_SLEEPTRACKER_RESTRICTED,
     CONF_SLEEPTRACKER_SNAPSHOT_SIDE,
@@ -383,6 +388,7 @@ from .const import (
     MALOUF_MEMORY_SLOTS_AUTO,
     MOTECK_TBA3_BED_TYPES,
     OKIN_CST_VARIANT_NECTAR_MOVE,
+    OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
     ORE_GATT_ROUTED_VARIANTS,
     PAIR_MODE_SINGLE_ADDRESS,
@@ -416,6 +422,7 @@ from .profiles import (
     okin_remote_bts,
     sealy_smart_life,
     secret_motionbed,
+    smart_life_base,
     softide_335,
     softide_eebb,
     stareep_106,
@@ -3124,6 +3131,17 @@ def _sleep_assist_pro_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     }
 
 
+def _smart_life_base_validate(data: Mapping[str, Any]) -> dict[str, str]:
+    name = data.get(CONF_BLE_DEVICE_NAME, "")
+    if not smart_life_base.valid_identity(name):
+        return {CONF_BLE_DEVICE_NAME: "smart_life_base_id"}
+    try:
+        smart_life_base.selected(data)
+    except ValueError:
+        return {sleep_assistant_app.CONF_SLEEP_ASSISTANT_PARAMETERS: "sleep_assistant_invalid_settings"}
+    return {}
+
+
 def _sleep_assistant_validate(data: Mapping[str, Any]) -> dict[str, str]:
     try:
         sleep_assistant_app.selected(data)
@@ -3148,6 +3166,32 @@ def _shus_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.shus import LAYOUTS
 
     return dict(LAYOUTS)
+
+
+def _shus_lifts(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.shus import LIFT_LAYOUTS
+
+    return dict(LIFT_LAYOUTS)
+
+
+_SHUS_POSITION_LAYOUT: Final[FieldCondition] = {
+    "field": CONF_SHUS_LIFT_LAYOUT, "operator": ConditionOperator.IN, "value": ["whole", "split"],
+}
+
+
+def _shus_normalize(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
+    data = {**previous, **answers}
+    if not is_field_visible(_SHUS_POSITION_LAYOUT, data):
+        data.pop(CONF_DISABLE_ANGLE_SENSING, None)
+    store_read_positions(data)
+    return data
+
+
+def _shus_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    from .profiles.shus import LiftLayout
+
+    lift = data.get(CONF_SHUS_LIFT_LAYOUT, LiftLayout.NONE)
+    return {CONF_MOTOR_COUNT: 3 if lift == LiftLayout.SPLIT else 2}
 
 
 def _onlysnore_seed(
@@ -3848,6 +3892,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
         title=lambda _data: "Sophie",
     ),
+    "solace:sleep_sophie": SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_PROTOCOL_VARIANT: "sleep_sophie"},
+        questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
+        title=lambda _data: "Sleep Sophie",
+    ),
     "dorsal": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_DELAY_MS: 100},
@@ -3949,6 +3999,26 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_sleep_assist_pro_validate,
         derive=_sleep_assist_pro_derive,
     ),
+    BED_TYPE_SMART_LIFE_BASE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+            CONF_MOTOR_PULSE_DELAY_MS: smart_life_base.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_BLE_DEVICE_NAME, default="", text=True),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_PRESETS, smart_life_base.PRESETS, [], multiple=True),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_CONTROLS, smart_life_base.CONTROLS, [], multiple=True),
+            Question(CONF_HAS_LIGHT, default=False),
+            Question(smart_life_base.CONF_SLEEP_LAYOUT, smart_life_base.SLEEP_LAYOUTS, "off"),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_PARAMETERS, default="", text=True, advanced=True),
+        ),
+        seed=_discovered_name_seed,
+        validate=_smart_life_base_validate,
+        derive=lambda data: {CONF_HAS_MASSAGE: bool(smart_life_base.selected(data).controls)},
+    ),
     "sleep_assistant": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_PROTOCOL_VARIANT: "auto"},
@@ -3974,14 +4044,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_SHUS: SetupProfile(
         owns={
-            CONF_MOTOR_COUNT: 2,  # Compatibility field; SHUS exposes no lift motors.
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
             CONF_HAS_MASSAGE: False,
-            CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: SET_BY_PROFILE,
             CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
             CONF_PROTOCOL_VARIANT: "auto",
         },
-        questions=(Question(CONF_PRODUCT_TYPE, _shus_layouts),),
+        questions=(
+            Question(CONF_PRODUCT_TYPE, _shus_layouts),
+            Question(CONF_SHUS_LIFT_LAYOUT, _shus_lifts, "none"),
+            Question(
+                CONF_DISABLE_ANGLE_SENSING, default=False, when=_SHUS_POSITION_LAYOUT,
+                staged_when=_SHUS_POSITION_LAYOUT,
+            ),
+        ),
+        normalize=_shus_normalize,
+        derive=_shus_derive,
         imports=("profiles.shus",),
     ),
     "smart_sleep": SetupProfile(
@@ -5141,6 +5219,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_galaxy_errors,
         seed=_galaxy_seed,
     ),
+    f"{BED_TYPE_CHEERS_SMART_BED}:{cheers_smart_bed_app.STORAGE_101}": _asking(
+        BED_TYPE_CHEERS_SMART_BED,
+        owns={
+            **_BASE[BED_TYPE_CHEERS_SMART_BED].owns,
+            CONF_MOTOR_COUNT: 1,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+        },
+        derive=lambda _data: {CONF_PRODUCT_TYPE: cheers_smart_bed_app.STORAGE_PLATFORM},
+        title=lambda _data: cheers_smart_bed_app.APP_NAME_101,
+    ),
     BED_TYPE_CHEERS_SMART_BED: _asking(
         BED_TYPE_CHEERS_SMART_BED,
         owns={
@@ -5715,7 +5804,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 220,
         },
     ),
-    BED_TYPE_FLEX_REMOTE: SetupProfile(
+    **dict.fromkeys(OKIN_KEY_REMOTE_BED_TYPES, SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: False,
@@ -5723,7 +5812,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
             CONF_MOTOR_PULSE_DELAY_MS: 90,
         },
-    ),
+    )),
     BED_TYPE_OKIN_MOTIONBED: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,  # Compatibility field, not a physical actuator claim.

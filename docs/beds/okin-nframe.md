@@ -21,6 +21,7 @@ their setup choices, controls and alarms.
 
 | Profile | Models |
 |---|---|
+| [Aireloom Remote](#aireloom-remote) | Receivers already controlled by the Aireloom Remote app |
 | [Flex Remote](#flex-remote) | Receivers used with the Flex Remote app, model numbers unconfirmed |
 | [swissflex](#swissflex) | Owner-confirmed receivers paired with the swissflex app |
 | [rummel remote](#rummel-remote) | Owner-confirmed receivers paired with the rummel remote app |
@@ -77,6 +78,7 @@ Customatic app profiles.
 
 | Analyzed | App | Package ID | Profile |
 |---|---|---|---|
+| ✅ | [Aireloom Remote](https://play.google.com/store/apps/details?id=de.dewertokin.aireloom.remote) 2.1 (19) | `de.dewertokin.aireloom.remote` | [Aireloom Remote](#aireloom-remote) |
 | ✅ | Flex Remote 2.1 (19) | `de.dewertokin.flex.remote` | [Flex Remote](#flex-remote) |
 | ✅ | OKIN smart remote 2.1 (23) | `de.dewertokin.okinremote.bts` | [OKIN smart remote 2.1](#okin-smart-remote-21) |
 | ✅ | swissflex 1.0 (6) | `de.dewertokin.swissflex.rm4` | [swissflex](#swissflex) |
@@ -167,6 +169,8 @@ Beds controlled with FurniMove handset IDs normally use the
 | Control mode | ❌ | ❌ | ❌ | ❌ | ⚠️ Prodigy apps; Prodigy CE has no press-and-hold mode |
 | Device Information | ❌ | ❌ | ❌ | ✅ Five diagnostic sensors | ✅ Diagnostics |
 | BLE pairing | ✅ Required | ❌ | ✅ Asked for | ❌ | ✅ Required |
+
+[Aireloom Remote](#aireloom-remote) moves the back and legs and has controls for the under-bed light, outlet and lock.
 
 RÖWA’s three 32-bit remote layouts have their own [feature and control reference](#röwa-fernbedienung).
 [Hästens remote](#hästens-remote) supports held head and foot movement, separately or together.
@@ -8105,6 +8109,46 @@ does not report actuator positions through these channels.
 The app's signed movement layout, GATT discovery callbacks and timer define the
 controls and timing. Both wire formats and the notification parsers are checked
 with static fixtures.
+
+### Aireloom Remote
+
+**App:** [Aireloom Remote](https://play.google.com/store/apps/details?id=de.dewertokin.aireloom.remote) 2.1 (19), `de.dewertokin.aireloom.remote`
+
+**Status:** Not yet tested on hardware.
+
+#### Setup
+
+Choose **Aireloom Remote** and select the same Bluetooth receiver you use in
+the app. Detection: none. The receiver chooses the wire format by marker
+presence within the key service. Aireloom calls the two formats P1 and P2,
+corresponding to K0 and K1 in the [shared command table](#flex-remote).
+Home Assistant uses a response write if the characteristic supports it and
+uses a write without response on a command-only characteristic.
+
+#### Controls
+
+Raise and lower the back, legs or both together. The under-bed light and
+power outlet show the state reported by the bed. Their toggle buttons also
+work before the first report arrives. The lock button sends the app's lock
+key. The app's shared movement and lock indicator does not identify the
+current lock state. The app has no saved positions or massage controls.
+
+#### Timing
+
+The two movement sections can be held together. Releasing one sends the
+remaining key mask. The final release sends zero on the original link with
+the idle timer tail in the [shared command table](#flex-remote).
+
+#### Notifications
+
+The optional Range channel subscribes and sends its request before the key
+channel subscribes. Available Device Information reads follow, with the first
+characteristic read twice. Light and outlet indicators are live connection
+state. Range and the status byte are available in protocol diagnostics.
+
+#### Evidence
+
+Based on Aireloom Remote 2.1 (19).
 
 ### BicoFlex
 

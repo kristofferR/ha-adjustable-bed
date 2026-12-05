@@ -132,9 +132,13 @@ async def factory_controllers() -> list[BedController]:
         controller._features_complete.set()
         controllers.append(controller)
     from custom_components.adjustable_bed.beds.shus.controller import ShusController
-    from custom_components.adjustable_bed.profiles.shus import Layout
+    from custom_components.adjustable_bed.profiles.shus import Layout, LiftLayout
 
     controllers.extend(ShusController(_FactoryCoordinator(), layout) for layout in Layout)
+    controllers.extend(
+        ShusController(_FactoryCoordinator(), Layout.ONE, lift)
+        for lift in (LiftLayout.WHOLE, LiftLayout.SPLIT)
+    )
     from custom_components.adjustable_bed.beds.cheers_smart_bed import CheersSmartBedController
     from custom_components.adjustable_bed.profiles.cheers_smart_bed import MOVING_PARTS
 

@@ -169,6 +169,14 @@ handlers of one connection, the capability pages and the release and query
 timing. It is a bed type of its own beside the Okin receiver route, whose
 frames are unchanged. See [SmartBed](../beds/smartbed.md).
 
+## Sleep Sophie 4.0
+
+Sleep Sophie uses the shared FFFF codec. Its motor, preset, comfort and query
+frames round-trip through the CRC encoder. Its diagnostic background tap uses
+a frozen trailer also present in BedSense. The Sleep Sophie profile selects
+its ordered startup queries from the raw Bluetooth name. A controller-local
+reply dispatcher keeps the saved-position query context separate per link.
+
 ## Linak two-byte control words
 
 Vindö 1.0.18 shares the Linak opcode-plus-zero framing and the four
@@ -502,8 +510,12 @@ CHEERS Smart Bed 1.3.0 writes four bare ASCII commands to FFF3.
 `AT+IO2=0` and `AT+IO3=0` press the up and down outputs, respectively.
 The corresponding `=1` commands release them. The CheersSleep builders emit
 binary P1 or P2 frames, and the SUTA text builder appends CRLF. Neither
-reproduces these four unterminated writes. `codec/cheers_smart_bed.py` encodes
+reproduces these four unterminated writes. `codec/ascii_io.py` encodes
 the touch edges, and `tests/test_cheers_smart_bed.py` checks the frozen literals.
+CHEERS Smart Bed 1.0.1 reuses those four bytestrings and the fixed initializer
+already used by CHEERS Smart Butler. Its own profile sends the initializer
+once before allowing immediate movement presses. The same controller owns
+directional release on the starting link for both versions.
 
 ORE Ultramatic 1.0.5 selects the existing Keeson codec only after
 all 81 frozen transmit literals reproduce through its production encoders.
