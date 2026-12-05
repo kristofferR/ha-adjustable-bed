@@ -2,6 +2,7 @@
 
 from custom_components.adjustable_bed.codec import avek as codec
 from custom_components.adjustable_bed.codec.aminach import ADDRESS_REQUEST, adapter_response
+from custom_components.adjustable_bed.profiles import moteck_tba3
 from custom_components.adjustable_bed.profiles.avek import AVEK
 from custom_components.adjustable_bed.profiles.moteck_tba5 import (
     CCCD,
@@ -108,9 +109,38 @@ def tba5() -> str:
     )
 
 
+def tba3() -> str:
+    return _block(
+        _table(
+            ("Bed type", "Layout", "Axes", "Refresh", "Memory keys"),
+            (
+                (
+                    f"`{bed_type}`", layout.label,
+                    ", ".join("foot" if axis == "legs" else axis for axis in layout.axes),
+                    f"{profile.refresh_ms(layout)} ms", "1, 2 and Save" if layout.memory else "None",
+                )
+                for bed_type, profile in moteck_tba3.PROFILES.items()
+                for layout in moteck_tba3.LAYOUTS.values()
+            ),
+        ),
+        _table(
+            ("Layout", "Control", "Word", "Bytes"),
+            (
+                (
+                    layout.label, action.replace("legs_", "foot_").replace("_", " ").capitalize(),
+                    f"`{layout.word(action, {}):04X}`", _hex(layout.frame(action, {})),
+                )
+                for layout in moteck_tba3.LAYOUTS.values()
+                for action in layout.controls
+            ),
+        ),
+    )
+
+
 BLOCKS: list[Block] = [
     (GUIDE, "avek-transports", transports),
     (GUIDE, "avek-profiles", profiles),
     (GUIDE, "avek-commands", commands),
     (GUIDE, "moteck-tba5", tba5),
+    (GUIDE, "moteck-tba3", tba3),
 ]

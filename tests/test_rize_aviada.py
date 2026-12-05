@@ -32,6 +32,7 @@ from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.adapter import AdapterSelectionResult
 from custom_components.adjustable_bed.address_lock import async_get_connect_lock
 from custom_components.adjustable_bed.beds import rize_aviada
 from custom_components.adjustable_bed.bluetooth_freshness import (
@@ -55,6 +56,7 @@ from custom_components.adjustable_bed.errors import (
     BedCommandTimedOutError,
     BedNotConnectedError,
 )
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.pairing import (
     build_pair_entry_data,
     supports_single_address_pairing,
@@ -62,12 +64,13 @@ from custom_components.adjustable_bed.pairing import (
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles import rize_aviada as profile
 from custom_components.adjustable_bed.profiles.jerome_c3 import JEROME_C3
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.switch import _switch_entities_for
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import leased_hold, virtual_clock
 from tests.rize_aviada_vectors import SCAN_VECTORS, VECTORS
 from tests.test_okin_family_flow import ADDRESS, entry_for, finish_check, reconfigure
-from tests.test_rize_contempo_iii import receiver, written
+from tests.test_rize_contempo_iii import receiver, scanner_view, written
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
 BED = const.BED_TYPE_RIZE_AVIADA
@@ -106,22 +109,19 @@ def packet(address=ADDRESS, *, raw=RAW_NUS, source=SOURCE, age=1):
 
 @pytest.fixture
 def raw_scanner(monkeypatch):
-    def set_packet(info):
-        scanner = SimpleNamespace(
-            connectable=True,
-            source=info.source,
-            serialize_discovered_devices=lambda: SimpleNamespace(
-                discovered_device_advertisement_datas={info.address: (info, info)},
-                discovered_device_raw={info.address: info.raw},
-                discovered_device_timestamps={info.address: info.time},
-            ),
-        )
-        device = SimpleNamespace(
-            scanner=scanner, ble_device=BLEDevice(info.address, info.name, {}), advertisement=info,
-        )
+    def set_packet(info, *additional):
+        packets = (info, *additional)
+        scanner = scanner_view(*packets)
+        devices = {
+            entry.address: SimpleNamespace(
+                scanner=scanner, ble_device=BLEDevice(entry.address, entry.name, {}),
+                advertisement=entry,
+            )
+            for entry in packets
+        }
         monkeypatch.setattr(
             bluetooth, "async_scanner_devices_by_address",
-            lambda _hass, address, *, connectable: [device] if address == info.address else [],
+            lambda _hass, address, *, connectable: [devices[address]] if address in devices else [],
         )
         monkeypatch.setattr(
             bluetooth, "async_scanner_by_source",
@@ -177,8 +177,170 @@ def test_manual_route_keeps_existing_profile_ids_and_aliases():
         const.CONF_PROTOCOL_VARIANT: const.OKIN_CST_VARIANT_AVIADA,
     }) == "okin_cst:cst_aviada"
     assert not supports_single_address_pairing(BED)
-    with pytest.raises(ValueError, match="standalone"):
-        build_pair_entry_data(selection(), selection(OTHER), name="Two receivers")
+
+
+@pytest.fixture
+async def tandem(
+    hass, monkeypatch, enable_custom_integrations, raw_scanner,
+    mock_coordinator_connected, mock_establish_connection,
+):
+    raw_scanner(packet(), packet(OTHER))
+    monkeypatch.setattr(bluetooth, "async_last_service_info", lambda _ha, address, **kw: packet(address))
+    monkeypatch.setattr(rize_aviada, "client_uses_esphome_proxy", lambda _client: True)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.coordinator_connection.select_adapter",
+        AsyncMock(side_effect=lambda _ha, address, *_args, **_kwargs: AdapterSelectionResult(
+            BLEDevice(address, "Receiver", {}), SOURCE, -55, True, [SOURCE],
+        )),
+    )
+    left, right = aviada_client(), aviada_client(OTHER)
+    clients = {ADDRESS: left, OTHER: right}
+    mock_establish_connection.side_effect = lambda _cls, device, *_args, **_kwargs: clients[device.address]
+    data = build_pair_entry_data(selection(), selection(OTHER), name="Tandem Aviada")
+    entry = MockConfigEntry(domain=const.DOMAIN, data=data, version=5, minor_version=11)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    try:
+        yield pair, left, right
+    finally:
+        assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_tandem_submits_each_ordinary_frame_to_left_then_right(tandem):
+    pair, left, right = tandem
+    writes = []
+    right_started = asyncio.Event()
+
+    async def left_write(_char, frame, **_kwargs):
+        writes.append((const.SIDE_LEFT, frame))
+
+    async def right_write(_char, frame, **_kwargs):
+        writes.append((const.SIDE_RIGHT, frame))
+
+    async def adjust(controller):
+        if controller.client is right:
+            right_started.set()
+        else:
+            await right_started.wait()
+            # Give the right side a chance to reach the write lane first.
+            await asyncio.sleep(0)
+        await controller.lights_off()
+        await controller.preset_flat()
+
+    left.write_gatt_char.side_effect = left_write
+    right.write_gatt_char.side_effect = right_write
+    await asyncio.wait_for(pair.async_execute_controller_command(adjust), timeout=5)
+    assert writes == [
+        (side, FRAMES[command])
+        for command in ("light_off", "flat")
+        for side in (const.SIDE_LEFT, const.SIDE_RIGHT)
+    ]
+    writes.clear()
+    await pair.async_execute_controller_command(
+        lambda controller: controller.preset_flat(), side=const.SIDE_RIGHT,
+    )
+    assert writes == [(const.SIDE_RIGHT, FRAMES["flat"])]
+
+
+async def test_finite_tandem_massage_releases_both_sides_with_unequal_write_latency(tandem):
+    pair, left, right = tandem
+    hold = FRAMES["massage_up_held"]
+    release = FRAMES["intensity_release"]
+    writes = []
+
+    async def slow_left(_char, frame, **_kwargs):
+        writes.append((round(clock.now * 1000), const.SIDE_LEFT, frame))
+        if frame == hold and sum(side == const.SIDE_LEFT for _, side, _ in writes) == 1:
+            await asyncio.sleep(0.07)
+
+    async def fast_right(_char, frame, **_kwargs):
+        writes.append((round(clock.now * 1000), const.SIDE_RIGHT, frame))
+
+    left.write_gatt_char.side_effect = slow_left
+    right.write_gatt_char.side_effect = fast_right
+    with virtual_clock() as clock:
+        await asyncio.wait_for(
+            pair.async_execute_controller_command(
+                lambda controller: controller.hold_control("massage_up_held", 250),
+            ),
+            timeout=0.5,
+        )
+    assert writes[:2] == [(0, const.SIDE_LEFT, hold), (70, const.SIDE_RIGHT, hold)]
+    assert sorted(writes[-2:]) == [
+        (250, const.SIDE_LEFT, release), (250, const.SIDE_RIGHT, release),
+    ]
+    assert all(at < 250 and frame == hold for at, _, frame in writes[:-2])
+
+
+@pytest.mark.parametrize("stop_early", (False, True), ids=("deadline", "stop"))
+async def test_tandem_lift_releases_while_peer_has_not_reached_the_barrier(tandem, stop_early):
+    pair, left, right = tandem
+    started = asyncio.Event()
+    left_writes = []
+    move = FRAMES["head_up"]
+    stop = FRAMES["stop"]
+
+    async def left_write(_char, frame, **_kwargs):
+        left_writes.append((round(clock.now * 1000), frame))
+        if frame == move:
+            started.set()
+
+    async def hold(controller):
+        if controller.client is right:
+            await asyncio.sleep(0.12)
+        await controller.hold_control("head_up", 20)
+
+    left.write_gatt_char.side_effect = left_write
+    with virtual_clock() as clock:
+        if stop_early:
+            command = asyncio.create_task(pair.async_execute_controller_command(hold))
+            await asyncio.wait_for(started.wait(), timeout=0.5)
+            await asyncio.sleep(0.01)
+            await asyncio.wait_for(
+                asyncio.gather(command, pair.async_stop_command()), timeout=0.5,
+            )
+        else:
+            await asyncio.wait_for(pair.async_execute_controller_command(hold), timeout=0.5)
+
+    assert left_writes[:2] == [(0, move), (10 if stop_early else 20, stop)]
+    assert move not in written(right)
+
+
+async def test_tandem_lift_waits_for_the_other_session_to_reconnect(
+    tandem, raw_scanner, mock_establish_connection,
+):
+    pair, left, right = tandem
+    assert await pair.children[const.SIDE_RIGHT].async_disconnect(reason="idle_timeout")
+    left_writes = []
+    right_writes = []
+
+    async def connect(_cls, device, *_args, **_kwargs):
+        if device.address == OTHER:
+            await asyncio.sleep(0.12)
+            right.is_connected = True
+            return right
+        return left
+
+    async def left_write(_char, frame, **_kwargs):
+        left_writes.append((round(clock.now * 1000), frame))
+
+    async def right_write(_char, frame, **_kwargs):
+        right_writes.append((round(clock.now * 1000), frame))
+
+    mock_establish_connection.side_effect = connect
+    left.write_gatt_char.side_effect = left_write
+    right.write_gatt_char.side_effect = right_write
+    with virtual_clock() as clock:
+        raw_scanner(packet(), packet(OTHER))
+        await asyncio.wait_for(pair.async_execute_controller_command(
+            lambda controller: controller.hold_control("head_up", 20),
+        ), timeout=0.5)
+
+    assert left_writes == [(120, FRAMES["head_up"]), (140, FRAMES["stop"])]
+    assert right_writes == [(120, FRAMES["session_open"]), *left_writes]
 
 
 @pytest.mark.parametrize("mode", ("valid", "decoded_only", "stale", "source", "foreign", "writer", "backend"))

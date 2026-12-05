@@ -583,15 +583,39 @@ class LinxController(ProfileExecution[app.LinxProfile], BedController):
             link, codec.alarm_slot(link.device, alarm.slot), self._coordinator.cancel_command
         )
 
-    def validate_snore_intervention(self) -> None:
+    def _validate_stored_route(self) -> None:
         link = self._live()
         char = (
             self._role(codec.TRANSPORTS["uart"], codec.TRANSPORTS["uart"].write)
-            if app.ROUTES[self.route].snore_uart
+            if app.ROUTES[self.route].stored_uart
             else link.write
         )
         if not {"write", "write-without-response"}.intersection(char.properties):
-            raise ValueError("This bed model cannot change that snore setting")
+            raise ValueError("The selected Linx receiver cannot accept this command")
+
+    def _alarm_word(self, position: str) -> int:
+        word = app.ALARM_POSITIONS[self.profile.key].get(position)
+        if word is None:
+            raise self.not_supported("alarm position")
+        return word
+
+    def validate_alarm_recall(self, position: str) -> None:
+        self._alarm_word(position)
+        self._validate_stored_route()
+
+    async def recall_alarm_position(self, position: str) -> None:
+        word = self._alarm_word(position)
+        link = self._live()
+        uart = app.ROUTES[self.route].stored_uart
+        await self._send(
+            link,
+            codec.alarm_recall(link.device, word, uart=uart),
+            self._coordinator.cancel_command,
+            uart=uart,
+        )
+
+    def validate_snore_intervention(self) -> None:
+        self._validate_stored_route()
 
     async def snore_intervention(
         self,
@@ -604,7 +628,7 @@ class LinxController(ProfileExecution[app.LinxProfile], BedController):
         if self._snore_task is not None:
             self._snore_task.cancel()
         due = asyncio.get_running_loop().time() + max(0, codec.snore_delay_ms(keep)) / 1000
-        binary = app.ROUTES[self.route].snore_uart
+        binary = app.ROUTES[self.route].stored_uart
         await self._send(
             link,
             codec.snore(link.device, uart=binary, keep=keep, speed=speed, lift=lift),

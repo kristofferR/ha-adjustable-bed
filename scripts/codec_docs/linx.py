@@ -42,7 +42,7 @@ def profiles() -> str:
 def transports() -> str:
     return _block(
         _table(
-            ("Route", "Service", "Write", "Incoming", "Subscription", "Intervention"),
+            ("Route", "Service", "Write", "Incoming", "Subscription", "Intervention / alarm recall"),
             (
                 (
                     key,
@@ -50,7 +50,7 @@ def transports() -> str:
                     codec.TRANSPORTS[route.event_transport].write,
                     codec.TRANSPORTS[route.event_transport].notify,
                     codec.TRANSPORTS[route.event_transport].subscription,
-                    "Binary, direct UART" if route.snore_uart else "JSON, same generic route",
+                    "Binary, direct UART" if route.stored_uart else "JSON, same generic route",
                 )
                 for key, route in app.ROUTES.items()
             ),
@@ -88,6 +88,13 @@ def commands() -> str:
         rows.extend(
             (key, action, codec.control(DEVICE, word).decode()) for action, word in actions.items()
         )
+        for position, word in app.ALARM_POSITIONS[key].items():
+            rows.append(
+                (f"{key} / JSON", f"alarm {position}", codec.alarm_recall(DEVICE, word, uart=False).decode())
+            )
+            rows.append(
+                (f"{key} / direct UART", f"alarm {position}", _hex(codec.alarm_recall(DEVICE, word, uart=True)))
+            )
     rows.extend(
         ("either", f"clear alarm {slot}", codec.alarm_slot(DEVICE, slot).decode())
         for slot in range(1, 7)
@@ -104,7 +111,7 @@ def commands() -> str:
     for route, settings in app.ROUTES.items():
         frame = codec.snore(
             DEVICE,
-            uart=settings.snore_uart,
+            uart=settings.stored_uart,
             keep=app.SNORE_DEFAULT,
             speed=app.SNORE_DEFAULT,
             lift=app.SNORE_DEFAULT,

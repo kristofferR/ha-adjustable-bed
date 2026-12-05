@@ -2324,6 +2324,12 @@
  "button:maxprime_massage_timer_toggle": {
   "card_section": "massage"
  },
+ "button:meise_motion_anti_snore_demo_elevation": {
+  "card_section": "utility"
+ },
+ "button:meise_motion_anti_snore_demo_head": {
+  "card_section": "utility"
+ },
  "button:meisemobell_close_alarms": {
   "card_section": "hidden"
  },
@@ -5553,6 +5559,14 @@
  },
  "number:massage_wave_intensity": {
   "card_section": "massage"
+ },
+ "number:mattress1st_foot_lift_target": {
+  "card_section": "motors",
+  "card_motor": "legs"
+ },
+ "number:mattress1st_head_lift_target": {
+  "card_section": "motors",
+  "card_motor": "back"
  },
  "number:maxprime_lamp_seconds": {
   "card_section": "lighting"
