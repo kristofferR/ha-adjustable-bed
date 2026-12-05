@@ -1560,20 +1560,20 @@ Flat, Rise and Decline are separate shortcuts from the app's preset tab.
 | Legs | `FF FF FF FF 05 00 00 00 06 57 02` | `FF FF FF FF 05 00 00 00 07 96 C2` | `FF FF FF FF 05 00 00 00 00 D7 00` |
 | Lift | `FF FF FF FF 05 00 00 00 0D 16 C5` | `FF FF FF FF 05 00 00 00 0E 56 C4` | `FF FF FF FF 05 00 00 00 00 D7 00` |
 
-| Shortcut | Press (hex) |
-|---|---|
-| Flat | `FF FF FF FF 05 00 00 00 08 D6 C6` |
-| Rise | `FF FF FF FF 05 00 00 00 0D 16 C5` |
-| Decline | `FF FF FF FF 05 00 00 00 0E 56 C4` |
+| Shortcut | Press (hex) | Release (hex) |
+|---|---|---|
+| Flat | `FF FF FF FF 05 00 00 00 08 D6 C6` | n/a |
+| Rise | `FF FF FF FF 05 00 00 00 0D 16 C5` | `FF FF FF FF 05 00 00 00 00 D7 00` |
+| Decline | `FF FF FF FF 05 00 00 00 0E 56 C4` | `FF FF FF FF 05 00 00 00 00 D7 00` |
 <!-- /generated -->
 
 #### Timing
 
 The controller sends one direction frame when movement starts and sends the
 shared STOP on release, cancellation or timeout. A STOP acts on the bed side.
-See [Timing](#timing) for the Home Assistant tap duration. The three
-shortcuts send one frame on press. Use Stop to send the shared STOP command.
-Whether the receiver completes each shortcut on its own remains unverified.
+Rise and Decline use the same bounded movement as Lift. See
+[Timing](#timing) for the Home Assistant tap duration. Flat sends one frame
+on press. Use Stop to interrupt it.
 
 #### Notifications
 

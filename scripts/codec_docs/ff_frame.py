@@ -217,6 +217,7 @@ def render_ff_frame_transports() -> str:
 
 def render_ff_frame_electrobed() -> str:
     profile = ff_profiles.ELECTROBED_S3_4
+    lift_up, lift_down = profile.movement["lift"]
     return _block(
         _table(
             ("Control", "Raise (hex)", "Lower (hex)", "Release (hex)"),
@@ -226,11 +227,11 @@ def render_ff_frame_electrobed() -> str:
             ),
         ),
         _table(
-            ("Shortcut", "Press (hex)"),
+            ("Shortcut", "Press (hex)", "Release (hex)"),
             (
-                ("Flat", _hex(profile.flat)),
-                ("Rise", _hex(profile.rise)),
-                ("Decline", _hex(profile.decline)),
+                ("Flat", _hex(profile.flat), "n/a"),
+                ("Rise", _hex(lift_up), _hex(profile.stop)),
+                ("Decline", _hex(lift_down), _hex(profile.stop)),
             ),
         ),
     )

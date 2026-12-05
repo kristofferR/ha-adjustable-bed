@@ -27548,8 +27548,8 @@
 "stop:legs_close": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000796c2",1,0],[300,"0000ffe1",false,"ffffffff0500000000d700",2,7]]},
 "stop:lift_open": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000d16c5",1,0],[300,"0000ffe1",false,"ffffffff0500000000d700",2,7]]},
 "stop:lift_close": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000e56c4",1,0],[300,"0000ffe1",false,"ffffffff0500000000d700",2,7]]},
-"button:electrobed_rise": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000d16c5",1,0]]},
-"button:electrobed_decline": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000e56c4",1,0]]}
+"button:electrobed_rise": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000d16c5",1,0],[1000,"0000ffe1",false,"ffffffff0500000000d700",1,0]]},
+"button:electrobed_decline": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000000e56c4",1,0],[1000,"0000ffe1",false,"ffffffff0500000000d700",1,0]]}
 }},
 "emons": {
 "info": {"bed_type": "emons", "controller": "EmonsController", "module": "emons", "pulse": [10, 100]},

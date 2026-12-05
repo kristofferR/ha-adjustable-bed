@@ -591,8 +591,6 @@ class ElectrobedProfile:
 
     movement: Mapping[ElectrobedAxis, tuple[bytes, bytes]]
     flat: bytes
-    rise: bytes
-    decline: bytes
     stop: bytes
     execution: ExecutionCapabilities
     press_ms: int
@@ -606,8 +604,6 @@ ELECTROBED_S3_4: Final = ElectrobedProfile(
         "lift": (control(0x0D), control(0x0E)),
     },
     flat=control(0x08),
-    rise=control(0x0D),
-    decline=control(0x0E),
     stop=codec.STOP,
     execution=ExecutionCapabilities(hold="latched"),
     press_ms=1000,

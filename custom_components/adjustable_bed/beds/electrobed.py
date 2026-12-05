@@ -69,7 +69,7 @@ class ElectrobedController(ProfileExecution[ElectrobedProfile], BedController):
             ControllerButtonSpec(
                 "electrobed_rise",
                 "Rise",
-                lambda ctrl: ctrl.write_command(ELECTROBED_S3_4.rise),
+                lambda ctrl: cast(ElectrobedController, ctrl)._move("lift", True),
                 "mdi:arrow-up-bold",
                 "electrobed_rise",
                 invalidates_position=True,
@@ -78,7 +78,7 @@ class ElectrobedController(ProfileExecution[ElectrobedProfile], BedController):
             ControllerButtonSpec(
                 "electrobed_decline",
                 "Decline",
-                lambda ctrl: ctrl.write_command(ELECTROBED_S3_4.decline),
+                lambda ctrl: cast(ElectrobedController, ctrl)._move("lift", False),
                 "mdi:arrow-down-bold",
                 "electrobed_decline",
                 invalidates_position=True,

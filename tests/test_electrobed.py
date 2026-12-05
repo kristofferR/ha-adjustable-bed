@@ -141,29 +141,55 @@ async def test_cover_entry_point_sends_one_frozen_start_and_release(
     ]
 
 
-# KuaijieK9Fragment.java:192,255,261. All three shortcuts send on touch down.
-@pytest.mark.parametrize(
-    ("key", "frame"),
-    (
-        ("preset_flat", "ff ff ff ff 05 00 00 00 08 d6 c6"),
-        ("electrobed_rise", "ff ff ff ff 05 00 00 00 0d 16 c5"),
-        ("electrobed_decline", "ff ff ff ff 05 00 00 00 0e 56 c4"),
-    ),
-)
-async def test_shortcuts_send_only_the_press_frame(hass, receiver, key, frame):
+# KuaijieK9Fragment.java:192 sends Flat on touch down.
+async def test_flat_sends_one_frame_and_can_be_stopped(hass, receiver):
     coordinator, _, client, char = receiver
     buttons = {button.unique_id: button for button in _button_entities_for(hass, coordinator)}
-    shortcut = buttons[coordinator.entity_unique_id(key)]
-    shortcut.hass = hass
-    await shortcut.async_press()
-    client.write_gatt_char.assert_awaited_once_with(char, bytes.fromhex(frame), response=True)
+    flat = buttons[coordinator.entity_unique_id("preset_flat")]
+    flat.hass = hass
+    frame = bytes.fromhex("ff ff ff ff 05 00 00 00 08 d6 c6")
+    await flat.async_press()
+    client.write_gatt_char.assert_awaited_once_with(char, frame, response=True)
 
     stop = buttons[coordinator.entity_unique_id("stop")]
     stop.hass = hass
     await stop.async_press()
     assert client.write_gatt_char.await_args_list == [
+        call(char, frame, response=True), call(char, STOP, response=True)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("key", "frame"),
+    (
+        ("electrobed_rise", "ff ff ff ff 05 00 00 00 0d 16 c5"),
+        ("electrobed_decline", "ff ff ff ff 05 00 00 00 0e 56 c4"),
+    ),
+)
+@pytest.mark.parametrize("cancel_after", [None, 0.2], ids=["release", "cancel"])
+async def test_lift_shortcuts_release_at_timeout_or_on_cancel(hass, receiver, key, frame, cancel_after):
+    coordinator, _, client, char = receiver
+    shortcut = next(
+        button for button in _button_entities_for(hass, coordinator)
+        if button.unique_id == coordinator.entity_unique_id(key)
+    )
+    shortcut.hass = hass
+    write_times = []
+
+    async def write(_char, command, **_kwargs):
+        write_times.append(asyncio.get_running_loop().time())
+        if command != STOP and cancel_after is not None:
+            await asyncio.sleep(cancel_after)
+            coordinator.request_command_cancel()
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await shortcut.async_press()
+
+    assert client.write_gatt_char.await_args_list == [
         call(char, bytes.fromhex(frame), response=True), call(char, STOP, response=True)
     ]
+    assert write_times[1] - write_times[0] == pytest.approx(cancel_after or 1.0)
 
 
 async def test_timed_move_cancellation_waits_for_write_and_releases_once(receiver):
