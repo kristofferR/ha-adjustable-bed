@@ -172,6 +172,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`linak_move_sections`](#linak_move_sections) | Linak: move selected sections | Move selected sections of a Carpe Diem or Tempur Relax Control bed for a bounded duration. |
 | [`myside`](#myside) | My Side: alarms and sleep name | Manage Coaxing repeat alarms or query the Sleep linkage name. |
 | [`thrivesleep`](#thrivesleep) | Thrive Sleep: settings | Set RGB light color, query or delete alarms, or query snore settings on a Thrive Sleep bed. |
+| [`lattoflex_apply_position`](#lattoflex_apply_position) | Apply Lattoflex drawing position | Move a Lattoflex bed to a drawing position. |
 | [`vibradorm_set_mood_color`](#vibradorm_set_mood_color) | Vibradorm: set mood light color | Set the RGB mood light color on Froli Control remotes 02 and 03. |
 
 # General actions
@@ -3096,6 +3097,12 @@ Use [`set_alarm`](#set_alarm) to create or edit alarms and
 [`sync_clock`](#sync_clock) to sync the bed calendar.
 
 ## Vibradorm
+
+<a id="lattoflex_apply_position"></a>
+`adjustable_bed.lattoflex_apply_position` takes `device_id` and five whole
+percentages from 0 to 100: `head`, `back`, `legs`, `feet`, and
+`bed_height`. These are the Lattoflex app's drawing values. All selected beds
+must use the Lattoflex Bluetooth profile.
 
 <a id="vibradorm_set_mood_color"></a>
 `adjustable_bed.vibradorm_set_mood_color` sets an RGB color on Froli Control

@@ -5,26 +5,40 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import asdict, dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
 from bleak.exc import BleakError
 
+from ...card import CARD_CLIMATE, CARD_LIGHTING, CARD_PRESETS
 from ...codec import vibradorm as codec
 from ...command_scheduler import (
+    Delivery,
     capture_caller_cancellation,
     current_command_context,
+    delivered,
     note_frame_skipped,
     note_write_not_counted,
 )
 from ...const import BED_TYPE_LATTOFLEX
+from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid
 from ...execution import HOLD_CEILING_MS, ExecutionCapabilities
 from ...profiles import lattoflex as app
+from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
-from ..entity_specs import ControllerMotorHoldSpec, MotorControlSpec
+from ..catalog_buttons import Kind, catalog_button, unique_buttons
+from ..entity_specs import (
+    ControllerButtonSpec,
+    ControllerMotorHoldSpec,
+    ControllerNumberSpec,
+    ControllerSelectSpec,
+    ControllerSwitchSpec,
+    MotorControlSpec,
+)
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
 from ..proxy_write import esphome_peer
 
@@ -39,6 +53,10 @@ if TYPE_CHECKING:
 
 _IO_TIMEOUT: Final = 2.0
 _REFRESH: Final = app.REFRESH_MS / 1000
+_HEATING_ON: Final = StateKey[bool | None]("lattoflex_heating_on")
+_HEATING_LEVEL: Final = StateKey[int | None]("lattoflex_heating_level")
+_HEATING_TIMER: Final = StateKey[str | None]("lattoflex_heating_timer")
+_CAN_UNDO: Final = StateKey[bool]("lattoflex_can_undo")
 
 
 class _DispatchEnded(Exception):
@@ -58,6 +76,7 @@ class _Link:
     reports: dict[app.Family, app.Report] = field(default_factory=dict)
     requested: set[app.Family] = field(default_factory=set)
     subscription: object | None = None
+    settings: dict[app.Family, app.AccessoryInfo] = field(default_factory=dict)
 
     @property
     def bed_info(self) -> app.BedInfo | None:
@@ -75,7 +94,10 @@ class _Link:
         ):
             raise BedNotConnectedError()
 
-    async def subscribe(self, current: Callable[[], bool]) -> None:
+    async def subscribe(
+        self, current: Callable[[], bool],
+        on_accessory: Callable[[app.Family, app.AccessoryInfo], None] | None = None,
+    ) -> None:
         self.check()
         if not current():
             raise BedNotConnectedError()
@@ -94,6 +116,10 @@ class _Link:
                 family, report = decoded
                 if family in self.requested:
                     self.reports[family] = report
+                    if isinstance(report, app.AccessoryInfo):
+                        self.settings[family] = report
+                        if on_accessory is not None:
+                            on_accessory(family, report)
 
         async with asyncio.timeout(_IO_TIMEOUT):
             await self.client.start_notify(self.rx, receive)
@@ -180,18 +206,21 @@ async def _query(
     link: _Link,
     family: app.Family,
     send: Callable[[app.Family, float], Awaitable[None]],
+    *,
+    refresh: bool = False,
 ) -> None:
     """Allow up to five 100 ms attempts on this subscription and stop on a reply."""
     loop = asyncio.get_running_loop()
+    previous = link.reports.get(family) if refresh else None
     await asyncio.sleep(app.QUERY_INTERVAL)
     for _ in range(app.QUERY_ATTEMPTS):
-        if family in link.reports:
+        if link.reports.get(family) is not previous:
             return
         try:
             await send(family, loop.time() + app.QUERY_INTERVAL)
         except _DispatchEnded:
             pass
-        if family in link.reports:
+        if link.reports.get(family) is not previous:
             return
         await asyncio.sleep(app.QUERY_INTERVAL)
 
@@ -230,6 +259,7 @@ class LattoflexController(BedController):
         super().__init__(coordinator)
         self._link: _Link | None = None
         self._generation: int | None = None
+        self._undo: app.Targets | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -253,7 +283,7 @@ class LattoflexController(BedController):
 
     @property
     def supports_preset_flat(self) -> bool:
-        return False
+        return self._axis_mask != 0
 
     @property
     def restore_notifications_after_cancel(self) -> bool:
@@ -265,18 +295,67 @@ class LattoflexController(BedController):
 
     @property
     def memory_slot_count(self) -> int:
-        return 0
+        return len(app.MEMORY_POSITIONS) if self._axis_mask else 0
+
+    @property
+    def memory_slot_names(self) -> tuple[str, ...]:
+        return ("Seating and reading", "Leg elevation", "Relaxation") if self._axis_mask else ()
+
+    @property
+    def supports_memory_presets(self) -> bool:
+        return self.memory_slot_count > 0
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        return True
+
+    @property
+    def has_dynamic_controller_entities(self) -> bool:
+        return True
+
+    @property
+    def persisted_app_state(self) -> dict[str, object]:
+        return {"undo": list(self._undo) if self._undo is not None else None}
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        self._undo = None
+        match state.get("undo"):
+            case [int() as head, int() as back, int() as legs, int() as feet, int() as height]:
+                targets = (head, back, legs, feet, height)
+                if all(type(value) is int and 0 <= value <= 255 for value in targets):
+                    self._undo = targets
+
+    def _remember_position(self, report: app.Report | None) -> None:
+        self._undo = report.axes if isinstance(report, app.EngineInfo) else None
+        self.forward_controller_state_updates(_CAN_UNDO(self._undo is not None))
+
+    def _stored_capabilities(self) -> Mapping[str, object]:
+        capabilities = self._coordinator.entry.data.get("capabilities")
+        stored = capabilities.get(BED_TYPE_LATTOFLEX) if isinstance(capabilities, Mapping) else None
+        return stored if isinstance(stored, Mapping) else {}
+
+    @property
+    def _axis_mask(self) -> int:
+        if not app.confirmed_receiver(self._coordinator.entry.data, self._coordinator.address):
+            return 0
+        if self._link is not None and (info := self._link.bed_info) is not None:
+            return info.mask & app.AXIS_MASK
+        value = self._stored_capabilities().get("axis_mask")
+        return value if type(value) is int and 0 <= value <= app.AXIS_MASK else 0
 
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
         return CapabilitySnapshotPolicy(deferred_reload=True)
 
     def capability_snapshot(self) -> dict[str, int] | None:
-        return (
-            {"axis_mask": info.mask & app.AXIS_MASK}
-            if self._link is not None and (info := self._link.bed_info) is not None
-            else None
-        )
+        if self._link is None or (info := self._link.bed_info) is None:
+            return None
+        snapshot = {"axis_mask": info.mask & app.AXIS_MASK}
+        if info.lamp:
+            snapshot["lamp"] = 1
+        if info.heating:
+            snapshot["heating"] = 1
+        return snapshot
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -286,16 +365,7 @@ class LattoflexController(BedController):
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        if not app.confirmed_receiver(self._coordinator.entry.data, self._coordinator.address):
-            return ()
-        snapshot = self.capability_snapshot()
-        if snapshot is None:
-            capabilities = self._coordinator.entry.data.get("capabilities")
-            stored = capabilities.get(BED_TYPE_LATTOFLEX) if isinstance(capabilities, Mapping) else None
-            value = stored.get("axis_mask") if isinstance(stored, Mapping) else None
-            mask = value if type(value) is int and 0 <= value <= app.AXIS_MASK else 0
-        else:
-            mask = snapshot["axis_mask"]
+        mask = self._axis_mask
         return tuple(_motor_spec(axis) for axis, bit in app.AXIS_BITS.items() if mask & bit)
 
     @property
@@ -355,7 +425,10 @@ class LattoflexController(BedController):
         if (link := self._link) is None:
             raise BedNotConnectedError()
         async with self._ble_lock:
-            await link.subscribe(lambda: self._current(link))
+            await link.subscribe(
+                lambda: self._current(link),
+                lambda family, report: self.forward_controller_state_updates(*_accessory_state(family, report)),
+            )
 
     async def stop_notify(self) -> None:
         if (link := self._link) is None:
@@ -386,6 +459,7 @@ class LattoflexController(BedController):
         *,
         axis: str | None = None,
         family: app.Family | None = None,
+        validate: Callable[[], None] | None = None,
     ) -> None:
         caller_is_cancelling = capture_caller_cancellation()
         context = current_command_context()
@@ -412,6 +486,8 @@ class LattoflexController(BedController):
                 (info := link.bed_info) is None or not info.mask & app.AXIS_BITS[axis]
             ):
                 raise invalid("lattoflex_axis")
+            if validate is not None:
+                validate()
 
         async def dispatch(data: bytes) -> None:
             await link.write(data, admit, family=family)
@@ -434,11 +510,12 @@ class LattoflexController(BedController):
         self._live(link, require_bed=True)
         cancel = self._coordinator.cancel_command
         frame = codec.command(app.DIRECTIONS[axis][0 if up else 1])
+        before = link.reports.get(app.Family.ENGINE)
         loop = asyncio.get_running_loop()
         due = loop.time()
         bounded_ms = min(duration_ms, HOLD_CEILING_MS)
         end = due + bounded_ms / 1000
-        for _ in range(0, bounded_ms, app.REFRESH_MS):
+        for elapsed in range(0, bounded_ms, app.REFRESH_MS):
             if cancel.is_set():
                 note_frame_skipped()
                 return
@@ -451,6 +528,8 @@ class LattoflexController(BedController):
                 await self._write(link, frame, cancel, expires, axis=axis)
             except _DispatchEnded:
                 return
+            if elapsed == 0:
+                self._remember_position(before)
             now = loop.time()
             if now >= expires:
                 return
@@ -512,13 +591,272 @@ class LattoflexController(BedController):
     ) -> None:
         raise NotImplementedError
 
+    def _ready_link(self) -> _Link:
+        if (link := self._link) is None:
+            raise BedNotConnectedError()
+        self._live(link, require_bed=True)
+        return link
+
+    async def _send_control(
+        self, link: _Link, frame: bytes, validate: Callable[[], None] | None = None,
+    ) -> bool:
+        cancel = self._coordinator.cancel_command
+        try:
+            await self._write(link, frame, cancel, asyncio.get_running_loop().time() + _REFRESH, validate=validate)
+        except _DispatchEnded:
+            return False
+        return not cancel.is_set()
+
+    async def _refresh_report(self, link: _Link, family: app.Family) -> None:
+        cancel = self._coordinator.cancel_command
+
+        async def send(request: app.Family, deadline: float) -> None:
+            await self._write(link, app.query(request), cancel, deadline, family=request)
+
+        await cancellable(_query(link, family, send, refresh=True), cancel)
+
+    async def _send_position(
+        self, frame: bytes, *, axes: int = app.AXIS_MASK, remember: bool = True,
+        query_after: bool = False, release_repeat: bool = False,
+    ) -> None:
+        link = self._ready_link()
+        before = link.reports.get(app.Family.ENGINE)
+
+        def validate() -> None:
+            if (info := link.bed_info) is None or not info.mask & axes:
+                note_frame_skipped()
+                raise invalid("lattoflex_axis")
+
+        if not await self._send_control(link, frame, validate):
+            return
+        if remember:
+            self._remember_position(before)
+        if release_repeat:
+            await cancellable(asyncio.sleep(app.LANDSCAPE_REFRESH_S), self._coordinator.cancel_command)
+            await self._send_control(link, frame, validate)
+        if query_after:
+            await self._refresh_report(link, app.Family.ENGINE)
+
     async def preset_flat(self) -> None:
-        raise NotImplementedError
+        await self._send_position(app.target_frame((0, 0, 0, 0, 0)), release_repeat=True)
 
     async def preset_memory(self, memory_num: int) -> None:
+        self.validate_memory_recall(memory_num)
+        await self._send_position(app.target_frame(app.MEMORY_POSITIONS[memory_num - 1]))
+
+    async def program_memory(self, memory_num: int) -> None:
         raise NotImplementedError
 
-    program_memory = preset_memory
+    async def reset_motor_position(self) -> None:
+        await self._send_position(app.RESET, query_after=True)
+
+    async def undo_position(self) -> None:
+        if self._undo is None:
+            note_frame_skipped()
+            raise invalid("lattoflex_undo")
+        await self._send_position(app.target_frame(self._undo), remember=False, query_after=True)
+
+    async def apply_drawing(self, targets: app.Targets) -> None:
+        await self._send_position(app.target_frame(targets))
+
+    async def finder_position(self, position: app.FinderPosition) -> None:
+        await self._send_position(app.target_frame(position.targets), axes=position.mask)
+
+    def _supports_accessory(self, family: app.Family) -> bool:
+        if not app.confirmed_receiver(self._coordinator.entry.data, self._coordinator.address):
+            return False
+        info = self._link.bed_info if self._link is not None else None
+        if info is not None:
+            return info.lamp if family == app.Family.LAMP else info.heating
+        return self._stored_capabilities().get(family.name.lower()) == 1
+
+    @property
+    def supports_lights(self) -> bool:
+        return self._supports_accessory(app.Family.LAMP)
+
+    supports_discrete_light_control = supports_light_state_feedback = supports_lights
+    supports_light_toggle_control = supports_light_level_control = supports_light_timer = supports_lights
+
+    @property
+    def exposes_light_toggle_beside_light(self) -> bool:
+        return True
+
+    @property
+    def light_level_min(self) -> int:
+        return 1
+
+    @property
+    def light_level_max(self) -> int:
+        return 6
+
+    @property
+    def light_timer_options(self) -> list[str]:
+        return list(app.TIMERS[app.Family.LAMP])
+
+    async def lights_on(self) -> None:
+        await self._set_accessory(app.Family.LAMP, enabled=True)
+
+    async def lights_off(self) -> None:
+        await self._set_accessory(app.Family.LAMP, enabled=False)
+
+    async def lights_toggle(self) -> None:
+        await self._set_accessory(app.Family.LAMP, toggle=True)
+
+    async def set_light_level(self, level: int) -> None:
+        await self._set_accessory(app.Family.LAMP, level=level)
+
+    async def set_light_timer(self, timer_option: str) -> None:
+        await self._set_accessory(app.Family.LAMP, option=timer_option)
+
+    async def _set_accessory(
+        self, family: app.Family, *,
+        enabled: bool | None = None, level: int | None = None, option: str | None = None,
+        toggle: bool = False, memory: bool = False,
+    ) -> None:
+        link = self._ready_link()
+
+        def validate() -> None:
+            if not self._supports_accessory(family):
+                note_frame_skipped()
+                raise invalid("lattoflex_accessory")
+
+        validate()
+        before = link.settings.get(family)
+        if before is None:
+            await self._refresh_report(link, family)
+            before = link.settings.get(family)
+        if before is None:
+            note_frame_skipped()
+            raise invalid("lattoflex_accessory_report")
+
+        minutes = before.minutes
+        if option is not None:
+            if option not in app.TIMERS[family]:
+                note_frame_skipped()
+                raise invalid("lattoflex_accessory_setting")
+            minutes = app.TIMERS[family][option]
+        if level is not None and not 1 <= level <= 6:
+            note_frame_skipped()
+            raise invalid("lattoflex_accessory_setting")
+        if memory:
+            level, minutes = app.MEMORY_SETTINGS[family]
+            enabled = not (before.on and before.level == level)
+            if not enabled:
+                minutes = 0
+        elif toggle:
+            enabled = not before.on
+        on = (before.on or level is not None) if enabled is None else enabled
+        level = (level if level is not None else min(max(1, before.level), 6)) if on else 0
+        setting = app.AccessoryInfo(on, level, minutes)
+        sent = False
+
+        def publish(delivery: Delivery) -> None:
+            if sent and delivery is Delivery.SENT and self._current(link) and link.settings.get(family) is before:
+                link.settings[family] = setting
+                self.forward_controller_state_updates(*_accessory_state(family, setting))
+
+        with delivered(publish):
+            sent = await self._send_control(link, app.accessory_frame(family, level, minutes), validate)
+        if sent:
+            await self._refresh_report(link, family)
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self._supports_accessory(app.Family.HEATING):
+            return ()
+        return (ControllerSwitchSpec(
+            "lattoflex_heating", "lattoflex_heating", _heat_power, _HEATING_ON, card=CARD_CLIMATE,
+        ),)
+
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        if not self._supports_accessory(app.Family.HEATING):
+            return ()
+        return (ControllerNumberSpec(
+            "lattoflex_heating_level", "lattoflex_heating_level", _HEATING_LEVEL,
+            1, 6, 1, _heat_level, cancel_running=False, card=CARD_CLIMATE,
+        ),)
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        if not self._supports_accessory(app.Family.HEATING):
+            return ()
+        return (ControllerSelectSpec(
+            "lattoflex_heating_timer", "lattoflex_heating_timer", _HEATING_TIMER,
+            tuple(app.TIMERS[app.Family.HEATING]), _heat_timer, card=CARD_CLIMATE,
+        ),)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        mask = self._axis_mask
+        specs: list[ControllerButtonSpec | None] = []
+        if mask:
+            specs.extend((
+                ControllerButtonSpec(
+                    "lattoflex_reset_position", "Reset bed position", _unconfirmed_reset,
+                    translation_key="lattoflex_reset_position", card=CARD_PRESETS,
+                    requires_confirmation=True, enforce_confirmation=True,
+                    confirmed_press_fn=lambda ctrl: require_controller(ctrl, LattoflexController).reset_motor_position(),
+                    scheduler_resource="motor:*", invalidates_position=True,
+                ),
+                ControllerButtonSpec(
+                    "lattoflex_undo_position", "Undo bed movement",
+                    lambda ctrl: require_controller(ctrl, LattoflexController).undo_position(),
+                    translation_key="lattoflex_undo_position", card=CARD_PRESETS,
+                    scheduler_resource="motor:*", invalidates_position=True,
+                ),
+            ))
+            specs.extend(
+                catalog_button(
+                    f"lattoflex_finder_{index}", position.name, partial(_finder_position, position=position),
+                    kind=Kind.PRESET, scheduler_resource="motor:*", invalidates_position=True,
+                )
+                for index, position in enumerate(app.FINDER_POSITIONS, start=1) if mask & position.mask
+            )
+        for family, card in ((app.Family.LAMP, CARD_LIGHTING), (app.Family.HEATING, CARD_CLIMATE)):
+            if self._supports_accessory(family):
+                key = f"lattoflex_{family.name.lower()}_memory"
+                specs.append(ControllerButtonSpec(
+                    key, f"{family.name.capitalize()} memory", partial(_accessory_memory, family=family),
+                    translation_key=key, cancel_movement=False, card=card,
+                ))
+        return unique_buttons(specs)
+
+    def controller_button_available(self, key: str) -> bool:
+        return key != "lattoflex_undo_position" or self._undo is not None
+
+
+def _accessory_state(family: app.Family, report: app.AccessoryInfo) -> tuple[StateUpdate, ...]:
+    level = report.level if 1 <= report.level <= 6 else None
+    if family == app.Family.LAMP:
+        option = "Off" if report.minutes == 0 or report.minutes > 60 else f"{report.minutes} min"
+        return UNDER_BED_LIGHTS_ON(report.on), LIGHT_LEVEL(level), LIGHT_TIMER_OPTION(option)
+    option = f"{report.minutes or 1} min"
+    return _HEATING_ON(report.on), _HEATING_LEVEL(level), _HEATING_TIMER(option)
+
+
+async def _unconfirmed_reset(_controller: BedController) -> None:
+    raise invalid("button_confirmation_required")
+
+
+async def _finder_position(controller: BedController, position: app.FinderPosition) -> None:
+    await require_controller(controller, LattoflexController).finder_position(position)
+
+
+async def _accessory_memory(controller: BedController, family: app.Family) -> None:
+    await require_controller(controller, LattoflexController)._set_accessory(family, memory=True)
+
+
+async def _heat_power(controller: BedController, enabled: bool) -> None:
+    await require_controller(controller, LattoflexController)._set_accessory(app.Family.HEATING, enabled=enabled)
+
+
+async def _heat_level(controller: BedController, level: float) -> None:
+    await require_controller(controller, LattoflexController)._set_accessory(app.Family.HEATING, level=round(level))
+
+
+async def _heat_timer(controller: BedController, option: str) -> None:
+    await require_controller(controller, LattoflexController)._set_accessory(app.Family.HEATING, option=option)
 
 
 def _motor_spec(axis: str) -> MotorControlSpec:

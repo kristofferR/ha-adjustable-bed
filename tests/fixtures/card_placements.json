@@ -2045,6 +2045,12 @@
  "button:konfurt_query_alarm": {
   "card_section": "utility"
  },
+ "button:lattoflex_reset_position": {
+  "card_section": "presets"
+ },
+ "button:lattoflex_undo_position": {
+  "card_section": "presets"
+ },
  "button:left_head_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -5458,6 +5464,9 @@
  "number:l2motion_volume": {
   "card_section": "utility"
  },
+ "number:lattoflex_heating_level": {
+  "card_section": "climate"
+ },
  "number:legs_position": {
   "card_section": "motors",
   "card_motor": "legs"
@@ -5987,6 +5996,9 @@
  },
  "select:l2motion_sound_mode": {
   "card_section": "utility"
+ },
+ "select:lattoflex_heating_timer": {
+  "card_section": "climate"
  },
  "select:light_timer": {
   "card_section": "lighting"
@@ -7912,6 +7924,9 @@
  },
  "switch:langjue_alarm_enabled": {
   "card_section": "utility"
+ },
+ "switch:lattoflex_heating": {
+  "card_section": "climate"
  },
  "switch:linak_automatic_drive": {
   "card_section": "utility"
