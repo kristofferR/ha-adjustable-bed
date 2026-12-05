@@ -30,7 +30,10 @@ from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APPS
 from .beds.silvermotion.discovery import scan_matches as silvermotion_scan_matches
 from .beds.starcode.abm5_4_profiles import TRANSPORTS as STARCODE_ABM5_4_TRANSPORTS
 from .beds.svane.state import is_svane_discovery_name
-from .bluetooth_freshness import has_fresh_complete_local_name
+from .bluetooth_freshness import (
+    has_fresh_complete_local_name,
+    has_fresh_complete_local_name_matching,
+)
 from .bluetooth_transport import advertised_local_name
 from .codec.ergobq import IDENTITY_SERVICE as ERGOBQ_IDENTITY_SERVICE
 from .const import (
@@ -166,6 +169,7 @@ from .const import (
     BED_TYPE_MLINE,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
+    BED_TYPE_MOTECK_TBA3,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
@@ -276,6 +280,7 @@ from .const import (
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TRANQUIL,
     BED_TYPE_TRUEMOTION,
+    BED_TYPE_UMEC_TBA3,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
@@ -363,6 +368,7 @@ from .const import (
     MANUFACTURER_ID_LOGICDATA,
     MANUFACTURER_ID_OKIN,
     MANUFACTURER_ID_VIBRADORM,
+    MOTECK_ADAPTER_BED_TYPES,
     NORDIC_DFU_SERVICE_UUID,
     NORDIC_UART_SERVICE_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
@@ -470,6 +476,7 @@ from .profiles.sealy import matches_name as sealy_name
 from .profiles.simmons_blue import NAME_PREFIX as SIMMONS_BLUE_PREFIX
 from .profiles.sinca_comfort import scan_name as sinca_scan_name
 from .profiles.smart_base import EASY_REST as EASY_REST_A8RM
+from .profiles.smart_base import EASY_REST_LAYOUTS, receiver_layout
 from .profiles.smart_base import NAME as SMART_BASE_NAME
 from .profiles.smart_sleep import advertisement as smart_sleep_advertisement
 from .profiles.sophie import accepts_name as accepts_sophie_name
@@ -733,7 +740,7 @@ def _rests_on_shared_service(
         and not any(
             isinstance(hint, ManufacturerHint)
             or isinstance(hint, NameHint) and not hint.bed_types.issubset(
-                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_MOTECK_TBA5, "softide"}
+                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES, "softide"}
             )
             for hint in first.hints
         )
@@ -754,6 +761,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AMINACH_CONTROL: "Aminach Control (SJRN)",
     BED_TYPE_AEROFLEX_BED: "Aeroflex Bed app",
     BED_TYPE_MOTECK_TBA5: "MOTECK TBA5",
+    BED_TYPE_MOTECK_TBA3: "BLE Adapter (MOTECK)",
+    BED_TYPE_UMEC_TBA3: "UMEC BLE Adapter",
     "ifit": "iFit app",
     "topcare": "TOP CARE app",
     "dorsal": "Dorsal app / Roomi",
@@ -2377,7 +2386,7 @@ def _detect_shared_app_candidates(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "nerum"]))
     if not any(signal.startswith("excluded:") for signal in result.signals):
         for bed_type in (
-            BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_AMINACH_CONTROL, BED_TYPE_MOTECK_TBA5,
+            BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_AMINACH_CONTROL, *MOTECK_ADAPTER_BED_TYPES,
         ):
             if not first.name(bed_type):
                 continue
@@ -2527,6 +2536,21 @@ def _detect_shared_app_candidates(
             result.ambiguous_types = list(
                 dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_RICHMAT_EASY_REST])
             )
+    if not any(signal.startswith("excluded:") for signal in result.signals):
+        for app_type in (BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST):
+            if not first.name(app_type) or not has_fresh_complete_local_name_matching(
+                service_info,
+                lambda name, app_type=app_type: (
+                    (layout := receiver_layout(name.decode(errors="replace"))) is not None
+                    and layout != "A8RM"
+                    and (app_type == BED_TYPE_BEDTECH_BED_CONTROL or layout in EASY_REST_LAYOUTS)
+                ),
+            ):
+                continue
+            if result.bed_type is None:
+                result.bed_type, result.confidence = app_type, 0.3
+            elif result.bed_type != app_type:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), app_type]))
     if (
         isinstance(local_name, str)
         and ATLAS_LIFT_NAME_HINT.matches_name(local_name)

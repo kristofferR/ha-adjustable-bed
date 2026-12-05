@@ -30,7 +30,7 @@
 - **Position control** - Position sliders in degrees or percentages, according to the controller
 - **Estimated positions** - Calibrated travel-time estimates and saved positions for beds without position feedback ([details](docs/ESTIMATED_POSITIONS.md))
 - **Memory presets** - Jump to saved positions with one tap
-- **Guided changes** - Switch an existing bed to another app or layout through **Reconfigure** ([details](docs/CONFIGURATION.md#changing-the-bed-type-app-or-layout-of-an-existing-bed))
+- **Guided changes** - Switch an existing or combined bed to another app or layout through **Reconfigure**, starting from the apps made for beds like it, and switch back with its saved answers ([details](docs/CONFIGURATION.md#changing-the-bed-type-app-or-layout-of-an-existing-bed))
 - **Under-bed lights** - RGB color control on supported beds, on and off on others
 - **Climate controls** - Cooling, heating and foot warming on supported beds
 - **Massage control** - Adjust massage intensity and patterns
@@ -132,6 +132,7 @@ bed has been tested on real hardware.
 | [M Line / Sinca Comfort Bed / meise.motion](docs/beds/mline.md) | [M Line](docs/beds/mline.md), [The Comfort Bed App (Sinca)](docs/beds/mline.md#sinca-comfort-bed), [meise.motion](docs/beds/mline.md#meisemotion) (manual setup) | OKIN, M Line, Sinca, meise.motion |
 | [M3 Ambient](docs/beds/ambient.md) | M3 Ambient app, one-piece and split | M3 Ambient |
 | [Malouf / Lucid](docs/beds/malouf.md) | [Malouf Base](docs/beds/malouf.md#malouf-base), [Lucid Base](docs/beds/malouf.md#lucid-base), [Dr Oz Base](docs/beds/malouf.md#dr-oz-base), [Nordic UART receiver](docs/beds/malouf.md#new_okin), [FFE5 receiver](docs/beds/malouf.md#legacy-ffe5-route) | Malouf, Lucid, Structures, Dr Oz Good Life |
+| [MOTECK BLE Adapter / UMEC BLE Adapter](docs/beds/avek.md#ble-adapter-and-umec-ble-adapter) | Two- and three-motor layouts, combined movement and a two-motor memory layout | MOTECK, UMEC |
 | [MOTECK TBA5](docs/beds/avek.md#moteck-tba5) | One motor or separate back and foot controls over BlueZ or ESPHome | MOTECK TBA5 |
 | [MotoMotion](docs/beds/motomotion.md) | [MotoMotion](docs/beds/motomotion.md), [Adjustable Lift Bed 1.0.4](docs/beds/motomotion.md#adjustable-lift-bed), [Bedgear](docs/beds/motomotion.md#bedgear), [ErgoBed Control](docs/beds/motomotion.md#ergobed-control), [Leon's L2Motion](docs/beds/motomotion.md#l2-motion), [MoodBase](docs/beds/motomotion.md#moodbase), [VivaSleep](docs/beds/motomotion.md#vivasleep) | MotoMotion, Bedgear, Bob Mills Furniture, Leon's, HHC receivers |
 | [MotoSleep / Power Bob](docs/beds/motomotion.md#motosleep-and-power-bob-family) | [MotoSleep / Power Bob app, HHC models](docs/beds/motomotion.md#hhc-profiles-names-longer-than-14-characters), [Power Bob and binary MOTO models](docs/beds/motomotion.md#power-bob-profiles-14-character-names) | HHC, Power Bob |

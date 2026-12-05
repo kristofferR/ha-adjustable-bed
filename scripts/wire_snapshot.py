@@ -532,6 +532,13 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         if name not in done and _overrides(controller, name):
             plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
     plan.extend(_argument_commands(controller))
+    if controller._coordinator.bed_type == "linx":
+        from custom_components.adjustable_bed.profiles.linx import ALARM_POSITIONS
+
+        plan.extend(
+            Command(f"alarm_recall:{position}", _method("recall_alarm_position", position), True)
+            for position in ALARM_POSITIONS[controller.profile.key]
+        )
     # The user presses STOP while each cover moves.
     for spec in specs:
         # These STOP paths consume the interrupted command's release receipt.
@@ -2212,6 +2219,13 @@ def default_scenario(bed_type: str) -> Scenario:
         from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
 
         return Scenario(id=bed_type, bed_type=bed_type, replies={TX: "b0020101b4"})
+    if bed_type in const.MOTECK_TBA3_BED_TYPES:
+        from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
+
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_MOTECK_TBA5,
+            replies={TX: "b0020101b4"}, entry_data={"product_type": "3", "motor_count": 3},
+        )
     if bed_type in const.ORTHO_APP_BED_TYPES:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_JALON_BED)
     if bed_type == const.BED_TYPE_LUFFABENZPRO3:
@@ -4161,6 +4175,14 @@ def build_scenarios() -> list[Scenario]:
         entry_data={"motor_count": 1}, properties=("write",),
     ))
     scenarios.extend(
+        replace(
+            default_scenario(bed_type), id=f"{bed_type}:class:{layout}",
+            entry_data={"product_type": layout, "motor_count": motor_count},
+        )
+        for bed_type in const.MOTECK_TBA3_BED_TYPES
+        for layout, motor_count in (("2", 2), ("4", 2), ("5", 3))
+    )
+    scenarios.extend(
         Scenario(id=f"dunlopillo:{layout}", bed_type="dunlopillo", protocol_variant=layout,
                  layout_id="dunlopillo")
         for layout in ("b1", "b2", "c1", "d1")
@@ -4664,7 +4686,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = scenario.entry_data["motor_count"]
     if scenario.bed_type in {"aminach", "aminach_basic"}:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
-    if scenario.bed_type == "moteck_tba5":
+    if scenario.bed_type in {"moteck_tba5", "moteck_tba3", "umec_tba3"}:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
@@ -4756,7 +4778,7 @@ async def _timed(awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock
     return {"status": "ok", "writes": _collapse(recorder.events)}
 
 
-async def _connect_moteck_tba5(controller: Any) -> None:
+async def _connect_moteck_adapter(controller: Any) -> None:
     from unittest.mock import AsyncMock, Mock, patch
 
     from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
@@ -4862,8 +4884,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             if (startup_task := controller._startup_task) is not None:
                 await startup_task
             return
-        if controller._coordinator.bed_type == "moteck_tba5":
-            await _connect_moteck_tba5(controller)
+        if controller._coordinator.bed_type in {"moteck_tba5", "moteck_tba3", "umec_tba3"}:
+            await _connect_moteck_adapter(controller)
             return
         if controller._coordinator.bed_type == "cheers_smart_bed":
             await controller.async_on_connect(SimpleNamespace(

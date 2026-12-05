@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 
 from ...bluetooth_freshness import has_fresh_complete_local_name_from_source
 from ...bluetooth_transport import client_source, client_uses_esphome_proxy
-from ...card import memory_card
+from ...card import memory_card, motor_card
 from ...codec.personal_comfort import xor
 from ...command_scheduler import (
     CommandKind,
@@ -33,6 +34,7 @@ from ..catalog_buttons import Kind, catalog_button, massage_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
+    ControllerNumberSpec,
     MotorControlSpec,
     PositionNumberSpec,
 )
@@ -56,6 +58,9 @@ _DIRECTION_ROUTE: Final = StateKey[bool]("mattress1st_direction_route")
 _PENDING_LIFT: Final = StateKey[int | None]("mattress1st_pending_lift_generation")
 _COVER_STOP: Final = StateKey[bool | None]("mattress1st_cover_stop")
 _LIGHT_TIMER_GENERATION: Final = StateKey[int | None]("mattress1st_light_timer_generation")
+_LIFT_TARGET: Final = {
+    zone: StateKey[int | None](f"mattress1st_{zone}_lift_target") for zone in app.LIFT_TARGETS
+}
 _BOUNDED_BUTTONS: Final = frozenset({"preset_zero_g", *app.MASSAGE_STEPS})
 _COMPOUND_BUTTONS: Final = frozenset({"massage_full", "massage_wave_1", "massage_wave_2"})
 
@@ -347,6 +352,29 @@ class Mattress1stController(BedController):
     @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
         return ()
+
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        async def lift(zone: str, controller: BedController, value: float) -> None:
+            await require_controller(controller, Mattress1stController).set_lift_target(zone, value)
+
+        return tuple(
+            ControllerNumberSpec(
+                key, key, key, 0, app.LIFT_TARGET_MAX, 1, partial(lift, zone),
+                assumed_state=True, card=motor_card("back" if zone == "head" else "legs"),
+            )
+            for zone, key in _LIFT_TARGET.items()
+        )
+
+    async def set_lift_target(self, zone: str, value: float) -> None:
+        if zone not in app.LIFT_TARGETS or isinstance(value, bool) or (
+            value not in range(app.LIFT_TARGET_MAX + 1)
+        ):
+            raise invalid("mattress1st_lift_target_invalid")
+        link = self._live()
+        target = int(value)
+        with self.sent_state(_LIFT_TARGET[zone](target), is_current=link.session.is_current):
+            await self.write_command(app.value_frame(app.LIFT_TARGETS[zone], target), lift_preset=True)
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:

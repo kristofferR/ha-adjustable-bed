@@ -107,9 +107,11 @@ position feedback. Single-address paired beds do not support estimates yet; see
 
 Every bed changes its bed type, app or layout from the entry's three-dots menu,
 **Reconfigure**, or from the bed's repair. A bed in a family with a guided
-change gets that family's question; any other bed chooses from the full
-bed-type list, then its route where the bed type has several, then the
-questions a new bed of that type would answer. Guided changes cover the
+change gets that family's question. Any other bed first sees the
+[apps made for beds like it](#apps-made-for-beds-like-yours), where there are
+any, and otherwise the full bed-type list; then its route where the bed type
+has several, then the questions a new bed of that type would answer. Guided
+changes cover the
 [Vibradorm family](beds/vibradorm.md#guided-setup-and-migration), the
 [Jiecang family](beds/jiecang.md#home-assistant-setup), the
 [Okin family](beds/okin-nframe.md#home-assistant-setup), the
@@ -138,9 +140,9 @@ to that family's other routes.
    their entity IDs, and the automations and scripts that use a removed
    control.
 4. **Apply this change** saves it, only if nobody changed the entry meanwhile.
-   The last screen names the new setup and the previous one; to switch back,
-   run **Reconfigure** again. **Keep the current setup** is the other answer on the
-   review.
+   The last screen names the new setup and the previous one; to return to it,
+   [switch back](#switching-back). **Keep the current setup** is the other
+   answer on the review.
 
 A failed check shows **Nothing was changed** with **Try again** and **Keep
 the current setup**. A failed check, a closed window, the keep answer, **Keep
@@ -149,10 +151,59 @@ working. Choosing a label that resolves to
 the saved setup changes nothing. A passed check does not prove the bed's
 physical layout or presets, so test the controls after applying a change.
 
-A combined bed is separated first, because an app belongs to one physical bed.
+#### Apps made for beds like yours
+
+Several apps are often made for the same Bluetooth receiver, and one can fit a
+bed better than another. Where no family question applies, Reconfigure starts
+with the apps whose beds share this bed's Bluetooth name, manufacturer record
+or services, read from its latest advertisement and, while it is connected,
+from the services it offers. The most specific match comes first.
+
+The list narrows what is worth trying. It does not prove that an app works:
+two apps on the same receiver can send different commands. Choose the app or
+remote you use and test the controls after the change. **Another app or
+remote: search every app** opens the full bed-type list, and **Keep the
+current setup** changes nothing. A Reconfigure opened from a repair goes
+straight to the list the repair preselects.
+
+#### Switching back
+
+Applying a change remembers the setup it replaces, with the answers that
+setup was saved with. The next time you open **Reconfigure** it offers
+**Switch back to the previous setup** beside **Choose another app or remote**.
+Switching back passes the same check and review as any other change, then
+remembers the setup it leaves, so you can go back and forth between two apps.
+The Bluetooth adapter or proxy, the **Bluetooth connection** setting and the
+pairing state stay as they are now. Only the latest setup is remembered. It
+goes with the entry, and is not offered after the bed is combined or
+separated.
+
+#### Combined beds
+
+A combined bed changes in place, both sides together, when the new app can
+run it combined:
+
+- **Two Bluetooth addresses:** you answer the app's questions once, and each
+  side's receiver is paired and checked in turn where the app needs that. The
+  review lists the changes of both sides. Controls for both sides at once
+  follow what the two sides share. Each side keeps its own name, address,
+  adapter, PIN and pairing state; change one side's own app settings afterwards
+  under **Configure > Change left side settings** or **Change right side
+  settings**.
+- **One Bluetooth address:** the Left, Right and Both controls stay when the
+  new app has them for this receiver.
+
+Reconfigure says why when a change needs the beds separated first: the two
+sides run different apps or models, the app only controls a bed set up on its
+own, it asks you to confirm each Bluetooth receiver, it reads what each bed
+offers once connected on its own, the two sides would have different motors,
+or the app has no Left and Right controls on one receiver. Nothing changes
+until you tick the box on that screen.
+
 **Separate into two beds** keeps the Bluetooth adapter or proxy and
-**Bluetooth connection** you chose while combined, and restores the bed type,
-app and side settings from before the beds were combined.
+**Bluetooth connection** you chose while combined. The bed type, app and side
+settings are restored from before the beds were combined, or from the last
+change applied to the combined bed.
 
 ---
 
@@ -400,6 +451,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | AVEK Ergo System | `avek` | 10 | 90 ms |
 | BANVILLE SMART CONTROL app | `banville` | 1 | 200 ms |
 | BicoFlex (OKIN smart remote) | `bicoflex` | 4 | 90 ms |
+| BLE Adapter (MOTECK) | `moteck_tba3` | 1 | 80 ms |
 | Calma / 까르마 app | `calma` | 4 | 100 ms |
 | Comfort Enhancements app | `comfort_enhancements` | 5 | 200 ms |
 | Comfort Smart Bed app (Langjue) | `langjue` | 2 | 500 ms |
@@ -487,6 +539,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Tempur China app | `tempur_china` | 1 | 100 ms |
 | Titan by Enso | `titan_enso` | 1 | 100 ms |
 | Ultramatic Smart Bed app | `ultramatic_smart_bed` | 4 | 300 ms |
+| UMEC BLE Adapter | `umec_tba3` | 1 | 120 ms |
 | V-MAT Basic app | `vmatbasic` | 34 | 30 ms |
 | Vindö (Carpe Diem Beds) | `vindo` | 4 | 300 ms |
 | Vispring Remote | `vispring` | 2 | 90 ms |
@@ -659,8 +712,9 @@ which app it uses; see [the upgrade prompt](TROUBLESHOOTING.md#new-app-profiles-
 For a combined bed with two addresses, settings belong to each physical bed.
 Each receiver's own app settings, such as its motor count, massage or light
 settings, are under **Configure > Change left side settings** or **Change
-right side settings**. To change a receiver's bed type or app, separate the
-beds, Reconfigure that bed, then combine them again.
+right side settings**. **Reconfigure** changes the bed type or app of
+[both sides together](#combined-beds). To give one side another bed type or
+app, separate the beds, Reconfigure that bed, then combine them again.
 
 | Bed or brand | Model and remote settings |
 |--------------|---------------------------|
@@ -671,7 +725,7 @@ beds, Reconfigure that bed, then combine them again.
 | AR Connect | Choose Adjustable bed or Headboard, then the bed's actual sections. Native beds require a bond on the active Bluetooth route; headboards have their own light/routine capability read. See [AR Connect setup](beds/linak.md#ar-connect). |
 | BedSense | [Layout, or the Bluetooth-name layout rule](beds/ff_frame.md#bedsense). |
 | BedTech | [The exact model, or **Older BedTech controls, without a model**](beds/richmat.md#bedtech). Existing entries keep the legacy controls until you choose a model. |
-| Bedtech Bed Control | Choose Bedtech Bed Control, then 200IV2 / A8RM (FEE9). Setup must verify the receiver. Refresh bed settings to enable RGB and timeout when the bed responds. See the [Bedtech Bed Control guide](beds/richmat.md#bedtech-bed-control). |
+| Bedtech Bed Control | Choose Bedtech Bed Control, then the layout matching the receiver or the layout selected in the app. Setup verifies the receiver's name and GATT routes. Refresh bed settings to enable RGB and timeout when the bed responds. See the [Bedtech Bed Control guide](beds/richmat.md#bedtech-bed-control). |
 | Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one receiver. Enter the address from the stock app and choose its receiver service and motor layout. |
 | BF / Cherish | [The exact app](beds/keeson.md#bf-and-cherish); it sets the layout. |
 | Casper Base | [PRO/MAX product](beds/casper-base.md#home-assistant-setup); sleep sensors and the RCRM handset are separate entries. |
@@ -748,7 +802,7 @@ beds, Reconfigure that bed, then combine them again.
 | Reverie | [Setup confirms the receiver](beds/reverie.md#setup-and-model-selection) from its advertised service (Protocol 110 or 108), then asks the model the app shows. Reconfigure lists both receivers. |
 | Richmat | [One question](beds/richmat.md#home-assistant-setup) for the app: [RMControl](beds/richmat.md#rmcontrol) then asks its product code and side; [Revive Control / Best Mattress / Blvd Home / HARMONY / Idealbed](beds/richmat.md#richmat-mh-apps) the app's model, or **Automatic (recommended)** from the Bluetooth name; [Avocado Eco Base / CoasterSleep / Forty Winks / Milemont / Superior / Dynasty DM9000](beds/richmat.md#classic-richmat-apps), [Luuna Rise / Power Cool Sleep System](beds/richmat.md#luuna-rise--power-cool), [Lady Americana / ACAA / STA Homecare / Zero Gravity](beds/richmat.md#lady-americana--acaa--sta-homecare--zero-gravity-family), [Jerome's power base](beds/richmat.md#jeromes-power-base), [Maxprime](beds/richmat.md#maxprime) [Dreamlab Control](beds/richmat.md#dreamlab-control) [TSS Remote](beds/richmat.md#tss-remote) and [AxisDrive Bed Control](beds/richmat.md#axisdrive-bed-control) ask for the app's layout code. [Jerome's Adjustable Base](beds/richmat.md#jeromes-adjustable-base) asks for ELEVATE 2.0, ELEVATE 2.0 SH, WAVE or WAVE SH. [Base Remote](beds/richmat.md#base-remote) asks its layout code and, for a layout with Left and Right tabs, whether the bed is one base. Without one of these apps, the [Richmat remotes](beds/richmat.md#richmat-remotes) ask the remote code. Reconfigure changes the app and lists each one by name, so an entry can switch apps or opt in to RMControl and out of it; Configure changes the app's own settings. |
 | Richmat app | See the [setup steps](beds/richmat.md#richmat-420). |
-| Richmat Easy Rest | Choose Richmat Easy Rest (A8RM), then confirm A8RM (FEE9). Setup checks the complete A8RM Bluetooth name and receiver. See the [Richmat Easy Rest guide](beds/richmat.md#richmat-easy-rest). |
+| Richmat Easy Rest | Choose Richmat Easy Rest, then confirm A8RM, A0RM or A1RM. Setup checks the complete Bluetooth name and the current connection's GATT roles. See the [Richmat Easy Rest guide](beds/richmat.md#richmat-easy-rest). |
 | Rize Aviada app (2.5) | Confirm the exact address controlled by the app. See the [receiver requirements](beds/okin-5a.md#rize-aviada). |
 | Rize Beds | See the [setup steps](beds/kaidi.md#rize-beds). |
 | Rize Remedy II | See the [setup steps](beds/okin-nframe.md#rize-remedy-ii). |

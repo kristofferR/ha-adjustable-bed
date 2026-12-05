@@ -748,6 +748,143 @@ async def test_history_reads_full_rows_with_elapsed_cutoff_and_never_confirms(be
     assert [data.hex() for data in frames(client)] == ["01b101", "01b101"]
 
 
+@pytest.mark.usefixtures("enable_custom_integrations")
+@pytest.mark.parametrize(("position", "frame"), [("head", "040b020101"), ("elevation", "040b020102")])
+async def test_confirmed_anti_snore_demo_uses_the_existing_stop(hass, connected_bed, position, frame):
+    _, co, client = connected_bed
+    hass.config.components.add(DOMAIN)
+    co.entry.mock_state(hass, ConfigEntryState.LOADED)
+    hass.data.setdefault(DOMAIN, {})[co.entry.entry_id] = co
+    await hass.config_entries.async_forward_entry_setups(co.entry, (Platform.BUTTON,))
+    await hass.async_block_till_done()
+
+    try:
+        entity_id = er.async_get(hass).async_get_entity_id(
+            "button", DOMAIN, co.entity_unique_id(f"meise_motion_anti_snore_demo_{position}")
+        )
+        assert entity_id
+        with pytest.raises(ServiceValidationError) as error:
+            await hass.services.async_call("button", "press", {"entity_id": entity_id}, blocking=True)
+        assert error.value.translation_key == "button_confirmation_required"
+        client.write_gatt_char.assert_not_awaited()
+
+        with virtual_clock() as clock:
+            times = []
+            client.write_gatt_char.side_effect = lambda *_args, **_kwargs: times.append(clock.now)
+            await hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": entity_id, "confirmed": True}, blocking=True
+            )
+        assert [data.hex() for data in frames(client)] == [frame, frame, "05020000000000"]
+        assert [time - times[0] for time in times] == pytest.approx([0, .3, .4])
+    finally:
+        await hass.config_entries.async_unload_platforms(co.entry, (Platform.BUTTON,))
+
+
+async def test_cancelled_demo_skips_the_repeat_and_stops(bed):
+    c, co, client = bed
+    await c.async_discover_capabilities()
+    await c.start_notify()
+    with virtual_clock():
+        demo = asyncio.create_task(c.anti_snore_demo(1))
+        await asyncio.sleep(.15)
+        co.cancel_command.set()
+        await demo
+    assert [data.hex() for data in frames(client)] == ["040b020101", "05020000000000"]
+
+
+@pytest.mark.parametrize("reply", ["valid", "invalid", "missing"])
+async def test_history_action_only_acknowledges_qualifying_reads(
+    hass, connected_bed, monkeypatch, reply,
+):
+    _, _, client = connected_bed
+    sender, callback = client.start_notify.call_args.args
+    monkeypatch.setattr(
+        history.dt_util, "now", lambda: datetime(2026, 3, 9, 12, tzinfo=ZoneInfo("UTC"))
+    )
+    status = 3 if reply == "valid" else 2
+    row = bytes((0xA6, 0x31, 0, 73, 14, status, 1, 126, 2, 8, 11, 30))
+    with virtual_clock() as clock:
+        times = []
+
+        def write(_characteristic, data, *, response):
+            times.append(clock.now)
+            if data == b"\x01\xb3\x01":
+                callback(sender, row)
+
+        client.write_gatt_char.side_effect = write
+        request = asyncio.create_task(hass.services.async_call(
+            DOMAIN,
+            "meise_motion_sleep",
+            {"device_id": "bed", "operation": "history", "acknowledge": True},
+            blocking=True,
+            return_response=True,
+        ))
+        await asyncio.sleep(.15)
+        if reply != "missing":
+            callback(sender, row)
+        result = await request
+
+    assert result["received"] == (reply != "missing")
+    assert result["acknowledged"] == (reply == "valid")
+    expected = ["01b102", "01b102"]
+    if reply == "valid":
+        expected += ["01b301", "01b301"]
+        assert times[-1] - times[-2] == pytest.approx(.1)
+        assert times[-2] - times[0] == pytest.approx(1.15)
+        assert len(result["records"]) == 1
+    else:
+        assert result["records"] == []
+    assert [data.hex() for data in frames(client)] == expected
+
+
+@pytest.mark.parametrize("failure", ["cancelled", "timeout", "overflow", "ack_write"])
+async def test_interrupted_history_reads_and_acknowledgements(
+    hass, connected_bed, monkeypatch, failure,
+):
+    _, co, client = connected_bed
+    sender, callback = client.start_notify.call_args.args
+    monkeypatch.setattr(
+        history.dt_util, "now", lambda: datetime(2026, 3, 9, 12, tzinfo=ZoneInfo("UTC"))
+    )
+    monkeypatch.setattr(history, "RECORD_LIMIT", 1)
+    if failure == "timeout":
+        monkeypatch.setattr(history, "TRANSFER_SECONDS", 1.0)
+    if failure == "ack_write":
+        client.write_gatt_char.side_effect = [None, None, BleakError("acknowledgement write failed")]
+
+    row = bytes((0xA6, 0x31, 0, 73, 14, 3, 1, 126, 2, 8, 11, 30))
+    expected = ["01b102", "01b102"]
+    with virtual_clock() as clock:
+        request = asyncio.create_task(hass.services.async_call(
+            DOMAIN,
+            "meise_motion_sleep",
+            {"device_id": "bed", "operation": "history", "acknowledge": True},
+            blocking=True,
+            return_response=True,
+        ))
+        await asyncio.sleep(.15)
+        callback(sender, row)
+        if failure == "cancelled":
+            await co.async_stop_command()
+            expected.append("05020000000000")
+        elif failure == "timeout":
+            # Simulate a delayed wake after both the transfer and idle deadlines.
+            clock.advance_to(1.2)
+        elif failure == "overflow":
+            callback(sender, row[:-1] + bytes([row[-1] + 1]))
+
+        if failure == "ack_write":
+            with pytest.raises(BleakError, match="acknowledgement write failed"):
+                await request
+            expected.append("01b301")
+        else:
+            with pytest.raises(ServiceValidationError) as error:
+                await request
+            assert error.value.translation_key == f"meise_motion_history_{failure}"
+
+    assert [data.hex() for data in frames(client)] == expected
+
+
 async def test_physiological_a6_frames_are_not_forwarded_to_raw_diagnostics(bed):
     c, _, client = bed
     await c.async_discover_capabilities()

@@ -363,11 +363,13 @@ from .const import (
     CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
     CONF_IDLE_DISCONNECT_SECONDS,
     CONF_JD_JINGZAO_RECEIVER,
+    CONF_JENSEN_PIN,
     CONF_JIECANG_APP_TRANSPORT,
     CONF_KAIDI_RESOLVED_VARIANT,
     CONF_LATTOFLEX_RECEIVER,
     CONF_LEGGETT_APP_PROFILE,
     CONF_LEGS_MAX_ANGLE,
+    CONF_LIMOSS_REMOTE_STATE,
     CONF_LIMOSS_REMOTE_THEME,
     CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS,
     CONF_MALOUF_APP_PROFILE,
@@ -436,6 +438,8 @@ from .const import (
     LEGGETT_APP_MOTOR_COUNTS,
     LEGGETT_APP_PROFILES,
     MAX_IDLE_DISCONNECT_SECONDS,
+    MOTECK_ADAPTER_BED_TYPES,
+    MOTECK_TBA3_BED_TYPES,
     NAME_RULE_VARIANTS_BY_BED_TYPE,
     OCTO_VARIANT_STAR2,
     OKIN_BEDDING_APP_BED_TYPES,
@@ -455,6 +459,7 @@ from .const import (
     RICHMAT_VARIANT_NORDIC,
     RICHMAT_VARIANT_WILINKE,
     RUNTIME_BOND_KEYS,
+    SIDE_BOTH,
     SIDE_LEFT,
     SIDE_RIGHT,
     SOLACE_VARIANT_SLEEP_SOPHIE,
@@ -507,9 +512,11 @@ from .errors import (
     HildingAndersResponseBackendError,
     SmartrestManagementBackendError,
 )
+from .fitting_apps import connected_service_uuids, fitting_app_choices
 from .import_executor import async_import_modules
 from .pairing import (
     KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS,
+    SPLIT_RETAINED_KEYS,
     aeroflex_pair_supported,
     build_pair_entry_data,
     build_single_address_pair_entry_data,
@@ -518,10 +525,18 @@ from .pairing import (
     inheritable_child_fields,
     is_paired,
     iter_children,
+    pair_layouts_match,
     pair_member_addresses,
+    rebuild_pair_entry_data,
+    rebuild_single_address_pair_entry_data,
     side_owned_profile_fields,
+    side_setup,
+    single_address_pairing_needs_proof,
+    single_address_setup,
+    standalone_only_app,
     supports_single_address_pairing,
     truemotion_pair_supported,
+    vmatbasic_pair_supported,
     with_updated_child,
 )
 from .pairing_candidates import (
@@ -531,11 +546,20 @@ from .pairing_candidates import (
     selected_pair_ids,
 )
 from .position_estimate_flow import EstimatedPositionsFlowMixin
-from .profile_id import with_profile_ids
+from .previous_setup import (
+    PreviousSetup,
+    async_previous_setup,
+    async_remember_previous_setup,
+    with_current_keys,
+)
+from .profile_id import resolve_profile_id, with_profile_ids
 from .profile_migration import (
     SUGGESTED_CHOICE,
+    ControlChanges,
     MigrationSnapshot,
     async_control_changes,
+    async_staged_runtime,
+    merged_control_changes,
     reconfigure_family,
 )
 from .profiles import aeroflex as aeroflex_profile
@@ -609,7 +633,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_AMINACH_CONTROL,
         BED_TYPE_AEROFLEX_BED,
         BED_TYPE_DUNLOPILLO_OFFLINE,
-        BED_TYPE_MOTECK_TBA5,
+        *MOTECK_ADAPTER_BED_TYPES,
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
         BED_TYPE_EMONS,
@@ -1304,6 +1328,43 @@ _FAMILY_NOT_SURE: Final = "not_sure"
 _ANOTHER_APP: Final = "another"
 # Longer lists of a bed type's rows become a searchable picker.
 _LIST_ROWS: Final = 12
+# What belongs to one Bluetooth receiver: who it is, how it is reached, its
+# PIN and what it has proven or reported. A change made for the other side of
+# a combined bed never carries these over.
+_RECEIVER_OWN_KEYS: Final = frozenset(
+    {
+        CONF_ADDRESS,
+        CONF_NAME,
+        CONF_BLE_DEVICE_NAME,
+        *SPLIT_RETAINED_KEYS,
+        CONF_OCTO_PIN,
+        CONF_JENSEN_PIN,
+        CONF_KAIDI_RESOLVED_VARIANT,
+        CONF_LIMOSS_REMOTE_STATE,
+        "capabilities",
+        *RUNTIME_BOND_KEYS,
+    }
+)
+# Why a combined bed cannot make a change in place, in English; the step's
+# translations name each one ``reason_<key>``.
+_SPLIT_REASONS: Final = {
+    "different_sides": (
+        "The two sides of {name} run different apps or models, so they cannot change together."
+    ),
+    "standalone_only": "{app} only controls a bed that is set up on its own.",
+    "each_receiver": (
+        "{selection} asks you to confirm each Bluetooth receiver, which a combined bed cannot do."
+    ),
+    "needs_connection": (
+        "{selection} reads what each bed offers once it is connected on its own, "
+        "so a combined bed cannot change to it."
+    ),
+    "cannot_combine": "{selection} cannot run the two sides as one combined bed. {detail}",
+    "no_sides": (
+        "{selection} has no Left and Right controls on one Bluetooth receiver, "
+        "or it must check the connected receiver before turning them on."
+    ),
+}
 
 
 def _bed_type_rows(route: str) -> dict[str, str]:
@@ -1605,7 +1666,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_ADJUSTABLE_LIFT_BED,
         BED_TYPE_AEROFLEX_BED,
         *BEYOND_SLEEP_BED_TYPES,
-        BED_TYPE_MOTECK_TBA5,
+        *MOTECK_ADAPTER_BED_TYPES,
         BED_TYPE_OKIN_REMOTE_BTS,
         *OKIN_LEGACY_REMOTE_BED_TYPES,
         # The app is its variant, chosen from the bed-type list.
@@ -1728,6 +1789,8 @@ def _motor_count_options(
         from .profiles.dewert_smart_remote import MOTOR_COUNTS
 
         return [MOTOR_COUNTS.get(protocol_variant, DEFAULT_MOTOR_COUNT)]
+    if bed_type in MOTECK_TBA3_BED_TYPES:
+        return [2, 3]
     if bed_type == BED_TYPE_MOTECK_TBA5:
         return [1, 2]
     if bed_type == BED_TYPE_ZINUS:
@@ -2688,6 +2751,31 @@ def _with_family(option: SelectOptionDict) -> SelectOptionDict:
     return SelectOptionDict(value=option["value"], label=f"{app}{FAMILY_ROW_SEPARATOR}{family}")
 
 
+def _motor_layout(
+    controller: BedController | None, motor_count: Any
+) -> dict[str, Any] | None:
+    """Return the generic motor layout combined controls need on both sides.
+
+    None while it is unknown: no capability controller, or an Octo bed that
+    has not reported its motors.
+    """
+    from .beds.octo.runtime import octo_controller
+
+    if controller is None:
+        return None
+    octo = octo_controller(controller)
+    if octo is not None:
+        motor_count = octo.effective_motor_count
+        if motor_count is None:
+            return None
+    return {
+        "motor_count": int(motor_count),
+        "motor_keys": sorted(spec.key for spec in controller.motor_control_specs),
+        "discrete_motor_control": controller.has_discrete_motor_control,
+        "supports_motor_control": controller.supports_motor_control,
+    }
+
+
 def _is_dr_oz(data: Mapping[str, Any]) -> bool:
     return (
         data.get(CONF_BED_TYPE) == BED_TYPE_MALOUF_APP
@@ -2840,7 +2928,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     # whose profile has no massage; minor version 5 stores each Octo setup's
     # motor layout as its override.
     VERSION = 5
-    MINOR_VERSION = 11
+    MINOR_VERSION = 12
 
     @staticmethod
     def _mark_ble_bond_established(entry_data: dict[str, Any]) -> dict[str, Any]:
@@ -2953,7 +3041,53 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     ) -> ConfigFlowResult:
         """Stage a guided app or layout change without changing the working entry."""
         entry = self._get_reconfigure_entry()
-        family = reconfigure_family(entry.data)
+        if self._migration is None and (reason := self._stage_reconfigure(entry)) is not None:
+            return await self._async_show_split(reason)
+        self._previous_setup = await async_previous_setup(self.hass, entry)
+        # A repair's review goes straight to the question it opened this for.
+        if self._previous_setup is not None and SUGGESTED_CHOICE not in self.context:
+            assert self._migration is not None
+            return self.async_show_menu(
+                step_id="reconfigure",
+                menu_options=["reconfigure_switch_back", "reconfigure_choose"],
+                description_placeholders={
+                    "name": entry.title,
+                    "current": self._migration_selection_label(self._migration.data),
+                    "previous": self._migration_selection_label(self._previous_receiver_setup()),
+                },
+            )
+        return await self.async_step_reconfigure_choose()
+
+    def _stage_reconfigure(self, entry: ConfigEntry) -> str | None:
+        """Snapshot the entry and stage a copy of the receiver being changed.
+
+        A combined bed changes both sides together, from the left one's setup.
+        Returns why it cannot: its sides run different apps or models.
+        """
+        refusal: str | None = None
+        if not is_paired(entry.data):
+            self._migration = MigrationSnapshot.of(entry)
+        elif entry.data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS:
+            self._migration = MigrationSnapshot.of_receiver(
+                entry, single_address_setup(entry.data), entry.options
+            )
+        else:
+            self._pair_saved = {
+                side: side_setup(entry.data, side, entry.options)
+                for side in PAIR_SIDES
+                if get_child(entry.data, side) is not None
+            }
+            if (
+                len(self._pair_saved) == len(PAIR_SIDES)
+                and len({resolve_profile_id(setup) for setup in self._pair_saved.values()}) == 1
+            ):
+                self._migration = MigrationSnapshot.of_receiver(
+                    entry, self._pair_saved[SIDE_LEFT], side=SIDE_LEFT
+                )
+            else:
+                self._migration = MigrationSnapshot.of(entry)
+                refusal = "different_sides"
+        family = reconfigure_family(self._migration.data)
         suggested = self.context.get(SUGGESTED_CHOICE)
         if (
             family is not None
@@ -2963,17 +3097,183 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # A repair suggests an app outside the family, which its question
             # cannot offer; the full bed-type list can.
             family = None
-        if self._migration is None:
-            self._migration = MigrationSnapshot.of(entry)
-            self._migration_family = family
-            self._manual_data = self._migration.staged(entry.title)
-        if is_paired(entry.data):
-            return await self.async_step_migration_split(user_input)
+        self._migration_family = family
+        self._manual_data = self._migration.staged(entry.title)
+        return refusal
+
+    @property
+    def _pair_mode(self) -> str | None:
+        """Return how the bed being changed is combined, or None for one bed."""
+        if self._migration is None or self._migration.entry is None:
+            return None
+        return self._migration.entry[0].get(CONF_PAIR_MODE)
+
+    async def async_step_reconfigure_choose(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask the bed's family question, or offer the apps made for beds like it."""
+        family = self._migration_family
         if family is None:
-            return await self.async_step_reconfigure_bed_type()
+            return await self.async_step_reconfigure_fit()
         # The family question also offers every other bed type and app.
         self._another_app_step = family.step
         return await getattr(self, f"async_step_{family.step}")(user_input)
+
+    def _previous_receiver_setup(self) -> dict[str, Any]:
+        """Return the previous setup of the receiver being changed, as it would run now."""
+        assert self._previous_setup is not None and self._migration is not None
+        data, options = self._previous_setup["data"], self._previous_setup["options"]
+        if self._pair_mode == PAIR_MODE_SEPARATE_ADDRESS:
+            previous = side_setup(data, SIDE_LEFT, options)
+        else:
+            ran = single_address_setup(data) if self._pair_mode is not None else data
+            previous = {**ran, **options}
+            # The bed ran the route in data; an options copy never ran.
+            for key in (CONF_BED_TYPE, CONF_PROTOCOL_VARIANT):
+                if key in ran:
+                    previous[key] = ran[key]
+                else:
+                    previous.pop(key, None)
+        return with_current_keys(previous, {**self._migration.data, **self._migration.options})
+
+    async def async_step_reconfigure_switch_back(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Stage the setup the bed ran before its last change, with its saved answers.
+
+        It passes the same pairing, check and review a newly chosen setup does.
+        """
+        assert self._previous_setup is not None and self._migration is not None
+        self._switching_back = True
+        self._manual_data = self._previous_receiver_setup()
+        self._manual_data.setdefault(CONF_NAME, self._get_reconfigure_entry().title)
+        if self._pair_mode == PAIR_MODE_SEPARATE_ADDRESS:
+            self._switch_back_right = with_current_keys(
+                side_setup(
+                    self._previous_setup["data"], SIDE_RIGHT, self._previous_setup["options"]
+                ),
+                self._pair_saved[SIDE_RIGHT],
+            )
+        bed_type = self._manual_data[CONF_BED_TYPE]
+        # The destination's own family checks its link before the review.
+        self._migration_family = next(
+            (family for family in GUIDED_FAMILIES if bed_type in family.managed | family.asks),
+            None,
+        )
+        self._migration_verified = False
+        self._migration_preview = {}
+        return await self._async_finish_family_route()
+
+    def _fitting_rows(self) -> dict[str, str]:
+        """Return the rows, choice to label, of apps made for beds like the one changed.
+
+        Only rows the full list offers: a route behind a family row gives that
+        row, whose question then asks the app.
+        """
+        if self._fit_rows is not None:
+            return self._fit_rows
+        assert self._migration is not None
+        # The bed runs the route in data; an options copy never ran.
+        saved = self._migration.data
+        saved_variant = saved.get(CONF_PROTOCOL_VARIANT)
+        current = bed_type_choice(
+            saved[CONF_BED_TYPE], saved_variant if isinstance(saved_variant, str) else None
+        )
+        picker = _bed_type_selector(current, show_saved_id=True)
+        listed = set(picker.rows().values())
+        rows: dict[str, str] = {}
+        runtime = self._migration_runtime()
+        # One receiver with Left and Right controls holds the link itself.
+        receiver = getattr(runtime, "inner", runtime)
+        for choice in fitting_app_choices(self.hass, saved, connected_service_uuids(receiver)):
+            if choice not in listed:
+                family = answer_family(*resolve_bed_type_choice(choice)) or question_family(
+                    resolve_bed_type_choice(choice)[0]
+                )
+                if family is None or family.row not in listed:
+                    continue
+                choice = family.row
+            if choice != current:
+                rows.setdefault(choice, str(picker.shown(choice)))
+        self._fit_rows = rows
+        return rows
+
+    async def async_step_reconfigure_fit(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer the apps made for beds like this one before the full list.
+
+        The bed's Bluetooth name and services narrow the apps worth trying.
+        They never prove one works, so the answer is still the user's.
+        """
+        assert self._manual_data is not None and self._migration is not None
+        # A repair has already named the apps to consider.
+        rows = {} if SUGGESTED_CHOICE in self.context else self._fitting_rows()
+        choice = (user_input or {}).get("choice")
+        if not rows or choice == _ANOTHER_APP:
+            return await self.async_step_reconfigure_bed_type()
+        if choice == "keep":
+            return await self.async_step_migration_keep()
+        errors: dict[str, str] = {}
+        if isinstance(choice, str) and choice in rows:
+            bed_type, variant = resolve_bed_type_choice(choice)
+            if (error := self._reconfigure_choice_error(bed_type, variant)) is None:
+                return await self._async_reconfigure_chosen(bed_type, variant)
+            errors["choice"] = error
+        options = [
+            *(SelectOptionDict(value=value, label=label) for value, label in rows.items()),
+            SelectOptionDict(value=_ANOTHER_APP, label="Another app or remote: search every app"),
+            SelectOptionDict(value="keep", label="Keep the current setup"),
+        ]
+        return self.async_show_form(
+            step_id="reconfigure_fit",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("choice"): SelectSelector(
+                        SelectSelectorConfig(
+                            options=options,
+                            mode=SelectSelectorMode.LIST
+                            if len(options) <= _LIST_ROWS
+                            else SelectSelectorMode.DROPDOWN,
+                        )
+                    )
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "current": self._migration_selection_label(self._migration.data)
+            },
+        )
+
+    def _reconfigure_choice_error(self, bed_type: str, variant: str | None) -> str | None:
+        """Return why this bed cannot change to a chosen app, as an error key."""
+        assert self._manual_data is not None
+        data = self._manual_data
+        # An app that does not list the bed's model would only trade its
+        # controls for the fallback ones.
+        if bed_type == BED_TYPE_REMACRO and variant is not None:
+            problem, _ = remacro_entry_problem(
+                {**data, CONF_PROTOCOL_VARIANT: variant},
+                remacro_manufacturer_data(self.hass, data[CONF_ADDRESS]),
+            )
+            if problem == "not_in_app":
+                return "remacro_model_not_in_app"
+        return None
+
+    async def _async_reconfigure_chosen(
+        self, bed_type: str, variant: str | None
+    ) -> ConfigFlowResult:
+        """Stage a chosen bed type or app, then ask its route and its own questions."""
+        if (
+            self._pair_mode == PAIR_MODE_SEPARATE_ADDRESS
+            and (app := standalone_only_app(bed_type)) is not None
+        ):
+            # Said before the app's own questions, which would lead nowhere.
+            return await self._async_show_split("standalone_only", {"app": app})
+        self._select_family_route(bed_type, variant)
+        if bed_type == "instant_comfort" or (variant is None and len(_setup_routes(bed_type)) >= 2):
+            return await self.async_step_reconfigure_route()
+        return await self._async_reconfigure_continue(exact=variant is not None)
 
     async def async_step_reconfigure_bed_type(
         self, user_input: dict[str, Any] | None = None
@@ -2997,20 +3297,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         errors: dict[str, str] = {}
         if user_input is not None:
             bed_type, variant = resolve_bed_type_choice(picker(user_input[CONF_BED_TYPE]))
-            # An app that does not list the bed's model would only trade its
-            # controls for the fallback ones.
-            if bed_type == BED_TYPE_REMACRO and variant is not None:
-                problem, _ = remacro_entry_problem(
-                    {**data, CONF_PROTOCOL_VARIANT: variant},
-                    remacro_manufacturer_data(self.hass, data[CONF_ADDRESS]),
-                )
-                if problem == "not_in_app":
-                    errors[CONF_BED_TYPE] = "remacro_model_not_in_app"
-            if not errors:
-                self._select_family_route(bed_type, variant)
-                if bed_type == "instant_comfort" or (variant is None and len(_setup_routes(bed_type)) >= 2):
-                    return await self.async_step_reconfigure_route()
-                return await self._async_reconfigure_continue(exact=variant is not None)
+            if (error := self._reconfigure_choice_error(bed_type, variant)) is None:
+                return await self._async_reconfigure_chosen(bed_type, variant)
+            errors[CONF_BED_TYPE] = error
         return self.async_show_form(
             step_id="reconfigure_bed_type",
             data_schema=vol.Schema(
@@ -3070,6 +3359,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return app_step
         return await self._async_finish_family_route()
 
+    async def _async_show_split(
+        self, reason: str, placeholders: Mapping[str, str] | None = None
+    ) -> ConfigFlowResult:
+        """Say why a combined bed cannot make this change in place, and offer to separate it."""
+        self._split_reason = (reason, dict(placeholders or {}))
+        return await self.async_step_migration_split()
+
     async def async_step_migration_split(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -3089,10 +3385,21 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
             self.hass.async_create_task(split(), f"adjustable_bed_unpair_{entry.entry_id}")
             return self.async_abort(reason="migration_pair_split_started")
+        reason, placeholders = self._split_reason
         return self.async_show_form(
             step_id="migration_split",
             data_schema=vol.Schema({vol.Required("confirm", default=False): bool}),
-            description_placeholders={"name": entry.title},
+            description_placeholders={
+                "name": entry.title,
+                "reason": (
+                    await _async_translation(
+                        self.hass,
+                        "config",
+                        f"step.migration_split.data_description.reason_{reason}",
+                        _SPLIT_REASONS[reason],
+                    )
+                ).format(name=entry.title, **placeholders),
+            },
         )
 
     async def async_step_migration_keep(
@@ -3159,7 +3466,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_ELECTROBED, BED_TYPE_NEOMOTION,
             BED_TYPE_EMONS, BED_TYPE_LATTOFLEX, BED_TYPE_MORPHEUS, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP,
             BED_TYPE_TSI_RFP, BED_TYPE_ZINUS, *OKIN_LEGACY_REMOTE_BED_TYPES, BED_TYPE_DEWERT_SMART_REMOTE,
-            BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_SEALY_SMART_LIFE, BED_TYPE_VISPRING,
+            BED_TYPE_AEROFLEX_BED, BED_TYPE_LP_COMFORT, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_SEALY_SMART_LIFE, BED_TYPE_VISPRING,
             BED_TYPE_ERGOGUEST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, *OKIN_GATEWAY_APP_TYPES,
             BED_TYPE_JD_JINGZAO, BED_TYPE_LANGJUE, BED_TYPE_MATTRESS1ST, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MOVITA, BED_TYPE_MPE_V2,
             *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS, *ORTHO_APP_BED_TYPES,
@@ -3393,9 +3700,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         from .coordinator import AdjustableBedCoordinator
         from .paired_coordinator import SingleAddressPairedCoordinator
 
-        entry = self._get_reconfigure_entry()
-        runtime = loaded_runtime(self.hass, entry.entry_id)
-        # A two-link pair is split before its migration reaches this step.
+        runtime = self._migration_runtime()
         if isinstance(runtime, AdjustableBedCoordinator | SingleAddressPairedCoordinator):
             async with runtime.async_transport_operation("profile_migration"):
                 yield
@@ -3403,6 +3708,19 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             assert self._manual_data is not None
             async with async_get_connect_lock(self.hass, self._manual_data[CONF_ADDRESS]):
                 yield
+
+    def _migration_runtime(self) -> object:
+        """Return the loaded runtime of the receiver being changed, if any.
+
+        One side of a separate-address pair is its own coordinator.
+        """
+        from .paired_coordinator import PairedBedCoordinator
+
+        runtime = loaded_runtime(self.hass, self._get_reconfigure_entry().entry_id)
+        side = self._migration.side if self._migration is not None else None
+        if side is not None and isinstance(runtime, PairedBedCoordinator):
+            return runtime.child_for_side(side)
+        return runtime
 
     def _migration_selection_label(self, data: Mapping[str, Any]) -> str:
         """Name a route by its profile's title, which names the app and its selection."""
@@ -3419,9 +3737,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Review the staged change: added, removed, reinterpreted and referenced controls."""
         assert self._pending_entry is not None
         entry = self._get_reconfigure_entry()
-        changes = await async_control_changes(
-            self.hass, entry, {**self._pending_entry, **self._migration_preview}
-        )
+        changes = await self._async_migration_control_changes(entry)
 
         async def text(key: str, default: str) -> str:
             return await _async_translation(
@@ -3462,6 +3778,17 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 "**Automations and scripts that use removed controls:**\n{references}",
             )
             summary += "\n\n" + references.format(references=bullets(changes.references))
+        if self._pair_mode == PAIR_MODE_SEPARATE_ADDRESS:
+            summary += "\n\n" + await text(
+                "summary_both_sides",
+                "Both sides change together. Controls for both sides at once follow "
+                "what the two sides share.",
+            )
+        elif self._pair_mode == PAIR_MODE_SINGLE_ADDRESS:
+            summary += "\n\n" + await text(
+                "summary_sides_kept",
+                "The Left, Right and Both controls stay and follow these changes.",
+            )
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_ERGOGUEST:
             summary += "\n\n" + await self._ergoguest_receiver_note()
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MATTRESS1ST:
@@ -3548,28 +3875,44 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if BED_TYPE_MLILY_CLASSIC in (data[CONF_BED_TYPE], self._migration.data.get(CONF_BED_TYPE)):
             # Keep runtime on the fallback choice that the staged check used.
             options.pop(CONF_RICHMAT_CLASSIC_THIRD_SERVICE, None)
-        # The staged copy carries the saved route's profile id; derive the new one.
-        data = with_profile_ids(data, options)
-        if {**data, **options} == {
-            **self._migration.data,
-            **self._migration.options,
-        } and self._migration.runs_route_of(data):
+        if self._switching_back:
+            # The setup switched back to was staged from its own options, so
+            # an option saved since must not shadow what was reviewed.
+            options = {
+                key: value for key, value in options.items() if key in data and data[key] == value
+            }
+        # Each receiver's saved and staged setup: one, or both sides of a pair.
+        if self._pair_mode == PAIR_MODE_SEPARATE_ADDRESS:
+            receivers = [
+                (side, self._pair_saved[side], self._pair_staged[side]) for side in PAIR_SIDES
+            ]
+            unchanged = all(
+                self._migration.for_receiver(saved, side).is_unchanged_by(staged)
+                for side, saved, staged in receivers
+            )
+        else:
+            # The staged copy carries the saved route's profile id; derive the new one.
+            data = with_profile_ids(data, options)
+            receivers = [
+                (None, {**self._migration.data, **self._migration.options}, {**data, **options})
+            ]
+            unchanged = receivers[0][1] == receivers[0][2] and self._migration.runs_route_of(data)
+        if unchanged:
             # The answer resolves to the saved route: nothing to migrate.
             return await self._async_abort_unchanged()
-        kept = _limoss_remote_features_left(
-            {**self._migration.data, **self._migration.options}, {**data, **options}
-        )
-        if kept is not None and not await _async_turn_off_limoss_remote_features(
-            loaded_runtime(self.hass, entry.entry_id), *kept
-        ):
-            # Leaving enabled Limoss Remote features needs their OFF commands;
-            # the saved setup stays until they succeed.
-            return await self._async_show_migration_confirm(
-                errors={"base": "limoss_remote_feature_update_failed"}
-            )
-        if kept is not None and not self._migration_unchanged():
-            # Another save landed while the OFF commands ran; never overwrite it.
-            return self.async_abort(reason="migration_entry_changed")
+        for side, saved, staged in receivers:
+            kept = _limoss_remote_features_left(saved, staged)
+            if kept is not None and not await _async_turn_off_limoss_remote_features(
+                loaded_runtime(self.hass, entry.entry_id), *kept, side=side
+            ):
+                # Leaving enabled Limoss Remote features needs their OFF commands;
+                # the saved setup stays until they succeed.
+                return await self._async_show_migration_confirm(
+                    errors={"base": "limoss_remote_feature_update_failed"}
+                )
+            if kept is not None and not self._migration_unchanged():
+                # Another save landed while the OFF commands ran; never overwrite it.
+                return self.async_abort(reason="migration_entry_changed")
         if data.get(CONF_BED_TYPE) == BED_TYPE_HARLEQUIN and not self._harlequin_probe_valid(
             data, report if isinstance(report, CapabilityReport) else None
         ):
@@ -3578,14 +3921,38 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if data.get(CONF_BED_TYPE) == BED_TYPE_STAREEP and not self._stareep_probe_valid(data, report):
             self._migration_verified = False
             return await self.async_step_verify_connection()
-        self._record_selected_app_intent(data)
+        if self._pair_mode == PAIR_MODE_SEPARATE_ADDRESS:
+            data, options = rebuild_pair_entry_data(
+                entry.data, options, self._pair_staged, self._pair_layouts
+            )
+            data.pop(CONF_PROFILE_REVIEW_PENDING, None)
+            data = with_profile_ids(data, options)
+        elif self._pair_mode == PAIR_MODE_SINGLE_ADDRESS:
+            data = with_profile_ids(
+                rebuild_single_address_pair_entry_data(entry.data, data), options
+            )
+        for _side, _saved, staged in receivers:
+            self._record_selected_app_intent(dict(staged))
+        selection = self._migration_selection_label(receivers[0][2])
         self.hass.config_entries.async_update_entry(entry, data=data, options=options)
+        # The setup this change leaves is what Reconfigure switches back to.
+        try:
+            await async_remember_previous_setup(
+                self.hass,
+                entry.entry_id,
+                *(self._migration.entry or (self._migration.data, self._migration.options)),
+            )
+        except OSError:
+            # The change is saved; only the way back is lost.
+            _LOGGER.warning(
+                "Could not remember the previous setup of %s", entry.title, exc_info=True
+            )
         # The applied screen names the new setup and the way back.
         result = self.async_abort(
             reason="migration_applied",
             description_placeholders={
                 "name": entry.title,
-                "selection": self._migration_selection_label({**data, **options}),
+                "selection": selection,
                 "current": self._migration_selection_label(self._migration.data),
             },
         )
@@ -3602,6 +3969,228 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if entry.state in (ConfigEntryState.SETUP_ERROR, ConfigEntryState.SETUP_RETRY):
             self.hass.config_entries.async_schedule_reload(entry.entry_id)
         return result
+
+    def _staged_right_side(self, left: Mapping[str, Any]) -> dict[str, Any]:
+        """Return the right side's setup once the left one's change is applied to it.
+
+        A new route gives the right side the left side's whole setup, as
+        reviewed: its defaults and answers replace settings of the route it
+        leaves. A change within one route sets or removes on the right what it
+        set or removed on the left. What belongs to one receiver stays its own.
+        """
+        if self._switch_back_right is not None:
+            return dict(self._switch_back_right)
+        saved_left, saved_right = self._pair_saved[SIDE_LEFT], self._pair_saved[SIDE_RIGHT]
+        if resolve_profile_id(left) != resolve_profile_id(saved_left):
+            return {
+                **{
+                    key: copy.deepcopy(value)
+                    for key, value in left.items()
+                    if key not in _RECEIVER_OWN_KEYS
+                },
+                **{key: value for key, value in saved_right.items() if key in _RECEIVER_OWN_KEYS},
+            }
+        right = dict(saved_right)
+        for key in (saved_left.keys() | left.keys()) - _RECEIVER_OWN_KEYS:
+            if key not in left:
+                right.pop(key, None)
+            elif key not in saved_left or saved_left[key] != left[key]:
+                right[key] = copy.deepcopy(left[key])
+        return right
+
+    def _resolves_to_saved_setup(self, staged: Mapping[str, Any]) -> bool:
+        """Return True when a staged setup changes no receiver of the entry.
+
+        A pair's left side decides for both. Its right side follows the left
+        one, which did change, so it never ends the change by itself.
+        """
+        assert self._migration is not None
+        if self._migration.side == SIDE_RIGHT or not self._migration.is_unchanged_by(staged):
+            return False
+        if self._migration.side != SIDE_LEFT:
+            return True
+        return self._migration.for_receiver(
+            self._pair_saved[SIDE_RIGHT], SIDE_RIGHT
+        ).is_unchanged_by(self._staged_right_side(staged))
+
+    async def _async_pair_refusal(
+        self, staged: Mapping[str, Any]
+    ) -> tuple[str, dict[str, str]] | None:
+        """Return why a combined bed cannot run a staged setup, as a split reason.
+
+        A separate-address pair follows the rules that combine two beds, for
+        the staged left side and the right side that follows it. A
+        single-address pair keeps its Left and Right controls only where the
+        staged setup has them without a check on the connected receiver.
+        """
+        assert self._migration is not None
+        entry = self._get_reconfigure_entry()
+        bed_type = staged.get(CONF_BED_TYPE)
+        variant = staged.get(CONF_PROTOCOL_VARIANT)
+        names = {"selection": self._migration_selection_label(staged)}
+        if self._pair_mode == PAIR_MODE_SINGLE_ADDRESS:
+            if single_address_pairing_needs_proof(bed_type, variant) or not (
+                supports_single_address_pairing(
+                    bed_type,
+                    variant,
+                    resolved_variant=staged.get(CONF_KAIDI_RESOLVED_VARIANT),
+                    capabilities=staged.get("capabilities"),
+                    product_type=staged.get(CONF_PRODUCT_TYPE),
+                    ble_device_name=staged.get(CONF_BLE_DEVICE_NAME),
+                )
+            ):
+                return "no_sides", names
+            async with async_staged_runtime(self.hass, entry, staged) as runtime:
+                controller = runtime.capability_controller if runtime is not None else None
+                if controller is not None and not controller.supports_single_address_pairing:
+                    return "no_sides", names
+            return None
+        if (app := standalone_only_app(bed_type)) is not None:
+            return "standalone_only", {"app": app}
+        left = self._pair_staged.get(SIDE_LEFT, staged)
+        right = staged if self._migration.side == SIDE_RIGHT else self._staged_right_side(left)
+        setups = {SIDE_LEFT: left, SIDE_RIGHT: right}
+        addresses = {str(setup.get(CONF_ADDRESS, "")).upper() for setup in setups.values()}
+        if self._switch_back_right is None and any(
+            isinstance(value, str) and value.upper() in addresses
+            for setup in setups.values()
+            for key, value in setup.items()
+            if key != CONF_ADDRESS
+            and value != self._pair_saved[SIDE_LEFT].get(key)
+            and value != self._pair_saved[SIDE_RIGHT].get(key)
+        ):
+            # The app's own question confirmed one receiver by its address.
+            return "each_receiver", names
+        if bed_type in {BED_TYPE_OCTO, BED_TYPE_COSYWORLD} and not (
+            bed_type == BED_TYPE_OCTO and variant == OCTO_VARIANT_STAR2
+        ):
+            # A standard Octo side is minted from what the connected bed reported.
+            return "needs_connection", names
+        error: str | None = None
+        if left.get(CONF_BED_TYPE) != right.get(CONF_BED_TYPE):
+            error = "mismatched_bed_types"
+        elif bed_type == BED_TYPE_VMATBASIC and not vmatbasic_pair_supported(left, right):
+            error = "vmatbasic_link_profile"
+        elif bed_type == BED_TYPE_AEROFLEX and not aeroflex_pair_supported(left, right):
+            error = "aeroflex_pair"
+        elif bed_type == BED_TYPE_TRUEMOTION and not truemotion_pair_supported(left, right):
+            error = "truemotion_pair"
+        else:
+            layouts: dict[str, dict[str, Any] | None] = {}
+            for side, setup in setups.items():
+                async with async_staged_runtime(self.hass, entry, setup) as runtime:
+                    controller = runtime.capability_controller if runtime is not None else None
+                    layouts[side] = (
+                        _motor_layout(controller, setup.get(CONF_MOTOR_COUNT, DEFAULT_MOTOR_COUNT))
+                        # A controller that reads its motors from the connected
+                        # receiver has not done so here.
+                        if controller is not None
+                        and controller.controller_entity_discovery_complete
+                        else None
+                    )
+            left_layout, right_layout = layouts[SIDE_LEFT], layouts[SIDE_RIGHT]
+            if left_layout is None or right_layout is None:
+                # Known only once connected, and never inferred from the same
+                # choice on both sides: combining two beds requires it too.
+                return "needs_connection", names
+            if not pair_layouts_match(bed_type, left_layout, right_layout):
+                error = "mismatched_motor_layouts"
+            self._pair_layouts = layouts
+        if error is None:
+            try:
+                build_pair_entry_data(left, right, name=entry.title)
+            except (ValueError, HomeAssistantError) as err:
+                return "cannot_combine", {**names, "detail": str(err)}
+            return None
+        return "cannot_combine", {
+            **names,
+            "detail": await self._get_config_translation(f"error.{error}", ""),
+        }
+
+    async def _async_continue_pair(self, data: dict[str, Any]) -> ConfigFlowResult | None:
+        """Continue a combined bed's change once one receiver's setup has passed.
+
+        The left side hands over to the right one, which is paired and checked
+        the same way. None once every receiver has passed and the review is next.
+        """
+        assert self._migration is not None
+        if self._pair_mode is None:
+            return None
+        side = self._migration.side
+        if side is not None:
+            self._pair_staged[side] = data
+            self._pair_previews[side] = dict(self._migration_preview)
+        if (refusal := await self._async_pair_refusal(data)) is not None:
+            return await self._async_show_split(*refusal)
+        if side != SIDE_LEFT:
+            return None
+        self._migration = self._migration.for_receiver(self._pair_saved[SIDE_RIGHT], SIDE_RIGHT)
+        self._manual_data = self._staged_right_side(data)
+        self._pending_entry = None
+        self._pending_title = None
+        # The right receiver's pairing and check start from nothing.
+        self._operation = None
+        self._migration_verified = False
+        self._migration_endpoints_checked = False
+        self._migration_preview = {}
+        self._migration_failed_from = None
+        self._verify_form_shown = False
+        self._octo_pin_form_shown = False
+        self._recheck_answers = False
+        self._asking = None
+        self._narrowing = None
+        self._another_app_step = None
+        self._pairing_remove_record = None
+        self._pairing_origin_step = None
+        self._pairing_result_shown = False
+        self._pairing_mode = "new"
+        self._pairing_verify_source = None
+        self._pairing_retry_source = None
+        self._pairing_verify_record = None
+        self._pairing_route_certain = False
+        return await self._async_finish_family_route()
+
+    async def _async_migration_control_changes(self, entry: ConfigEntry) -> ControlChanges:
+        """Compare the saved controls with the staged ones, for each receiver changed."""
+        assert self._pending_entry is not None and self._migration is not None
+        staged = {**self._pending_entry, **self._migration_preview}
+        if self._pair_mode == PAIR_MODE_SEPARATE_ADDRESS:
+            pair_id = entry.data[CONF_PAIR_ID]
+
+            def combined(unique_id: str) -> tuple[str, ...]:
+                # The parent's control for both sides: the side's key, then "_both".
+                _address, separator, key = unique_id.partition("_")
+                return (f"{pair_id}_{key}_{SIDE_BOTH}",) if separator else ()
+
+            first = await async_control_changes(
+                self.hass,
+                entry,
+                {**self._pair_staged[SIDE_LEFT], **self._pair_previews.get(SIDE_LEFT, {})},
+                current=self._pair_saved[SIDE_LEFT],
+                copies=combined,
+            )
+            return merged_control_changes(
+                first,
+                await async_control_changes(
+                    self.hass,
+                    entry,
+                    staged,
+                    current=self._pair_saved[SIDE_RIGHT],
+                    copies=combined,
+                ),
+            )
+        if self._pair_mode == PAIR_MODE_SINGLE_ADDRESS:
+            return await async_control_changes(
+                self.hass,
+                entry,
+                staged,
+                current={**self._migration.data, **self._migration.options},
+                # Each side, and both together, have their own copy of the control.
+                copies=lambda unique_id: tuple(
+                    f"{unique_id}_{side}" for side in (*PAIR_SIDES, SIDE_BOTH)
+                ),
+            )
+        return await async_control_changes(self.hass, entry, staged)
 
     async def async_step_logicdata_family(
         self, user_input: dict[str, Any] | None = None
@@ -3629,6 +4218,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             AdjustableBedOptionsFlow._remove_irrelevant_bed_settings(
                 data, data[CONF_BED_TYPE]
             )
+        if (
+            self._pair_mode is not None
+            and self._migration is not None
+            and self._migration.side != SIDE_RIGHT
+            and not self._resolves_to_saved_setup(data)
+            # Before any pairing or check: a combined bed that cannot run the
+            # staged setup is told so, and nothing is spent on its receivers.
+            and (refusal := await self._async_pair_refusal(data)) is not None
+        ):
+            return await self._async_show_split(*refusal)
         if self._migration is not None and grants_one_connection_per_pairing_window(
             data[CONF_BED_TYPE], data.get(CONF_PROTOCOL_VARIANT)
         ):
@@ -4118,6 +4717,23 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # What the connection check resolved for the staged route, for the
         # confirm step's control list only.
         self._migration_preview: dict[str, Any] = {}
+        # A separate-address pair changes both sides together: each side's
+        # saved setup, then its staged setup, check result and motor layout
+        # once its turn has passed.
+        self._pair_saved: dict[str, dict[str, Any]] = {}
+        self._pair_staged: dict[str, dict[str, Any]] = {}
+        self._pair_previews: dict[str, dict[str, Any]] = {}
+        self._pair_layouts: dict[str, dict[str, Any] | None] = {}
+        # Why a combined bed must be separated before this change, and what
+        # the reason names.
+        self._split_reason: tuple[str, dict[str, str]] = ("different_sides", {})
+        # The setup Reconfigure can switch back to, whether this change does,
+        # and that setup's right side.
+        self._previous_setup: PreviousSetup | None = None
+        self._switching_back = False
+        self._switch_back_right: dict[str, Any] | None = None
+        # The apps made for beds like this one, as the question first showed them.
+        self._fit_rows: dict[str, str] | None = None
         # The bed-type row the app question or the brand list chose.
         self._selected_bed_type: str | None = None
         # The step that continues once the app is chosen, when the device came first.
@@ -4535,7 +5151,6 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         unknown and pairing is blocked rather than inferred from another protocol.
         The persisted snapshot keeps the decision auditable after absorption.
         """
-        from .beds.octo.runtime import octo_controller
         from .coordinator import AdjustableBedCoordinator
 
         coordinator = loaded_runtime(self.hass, entry.entry_id)
@@ -4543,25 +5158,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             coordinator = await AdjustableBedCoordinator.async_create(self.hass, entry)
         if coordinator.capability_controller is None:
             await coordinator.async_prime_offline_controller()
-        controller = coordinator.capability_controller
-        if controller is None:
-            return None
-        specs = list(controller.motor_control_specs)
-        configured_motor_count = entry.options.get(
-            CONF_MOTOR_COUNT,
-            entry.data.get(CONF_MOTOR_COUNT, DEFAULT_MOTOR_COUNT),
+        return _motor_layout(
+            coordinator.capability_controller,
+            entry.options.get(
+                CONF_MOTOR_COUNT,
+                entry.data.get(CONF_MOTOR_COUNT, DEFAULT_MOTOR_COUNT),
+            ),
         )
-        octo = octo_controller(controller)
-        if octo is not None:
-            configured_motor_count = octo.effective_motor_count
-            if configured_motor_count is None:
-                return None
-        return {
-            "motor_count": int(configured_motor_count),
-            "motor_keys": sorted(spec.key for spec in specs),
-            "discrete_motor_control": controller.has_discrete_motor_control,
-            "supports_motor_control": controller.supports_motor_control,
-        }
 
     def _is_absorbed_pair_member(self, address: str) -> bool:
         """Whether ``address`` is already a side of an existing paired bed."""
@@ -5610,10 +6213,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 errors[CONF_PAIR_SELECTION] = "same_address"
             elif self._offline_safe_bed_type(left) != self._offline_safe_bed_type(right):
                 errors["base"] = "mismatched_bed_types"
-            elif self._offline_safe_bed_type(left) == BED_TYPE_VMATBASIC and any(
-                entry.data.get(CONF_VMATBASIC_PROFILE) not in {"cbi", "xtbox"}
-                for entry in (left, right)
-            ):
+            elif self._offline_safe_bed_type(
+                left
+            ) == BED_TYPE_VMATBASIC and not vmatbasic_pair_supported(left.data, right.data):
                 errors["base"] = "vmatbasic_link_profile"
             elif self._offline_safe_bed_type(left) in {BED_TYPE_OCTO, BED_TYPE_COSYWORLD} and (
                 self._is_octo_one_motor_lift(left) or self._is_octo_one_motor_lift(right)
@@ -5643,16 +6245,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 left.data, right.data,
             ):
                 errors["base"] = "truemotion_pair"
-            elif (
-                left_layout != right_layout
-                # Leva selects each receiver's model independently. Combined
-                # controls still require a common capability on both sides.
-                and self._offline_safe_bed_type(left) not in (BED_TYPE_LEVA, BED_TYPE_TRUEMOTION)
-                and not (
-                    self._offline_safe_bed_type(left) == "instant_comfort"
-                    and {**left_layout, "motor_keys": [key for key in left_layout["motor_keys"] if key != "pillow"]}
-                    == {**right_layout, "motor_keys": [key for key in right_layout["motor_keys"] if key != "pillow"]}
-                )
+            elif not pair_layouts_match(
+                self._offline_safe_bed_type(left), left_layout, right_layout
             ):
                 errors["base"] = "mismatched_motor_layouts"
             else:
@@ -6007,7 +6601,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if (
             self._migration is not None
             and user_input is None
-            and self._migration.is_unchanged_by(self._manual_data)
+            and self._resolves_to_saved_setup(self._manual_data)
         ):
             # A label that resolves to the saved route never migrates anything.
             return await self._async_abort_unchanged()
@@ -7424,11 +8018,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or not result.succeeded
         ):
             return self.async_abort(reason="aeroflex_verification_required")
-        if data.get(CONF_BED_TYPE) in (BED_TYPE_MOTECK_TBA5, BED_TYPE_ADJUSTABLE_LIFT_BED):
+        if data.get(CONF_BED_TYPE) in (*MOTECK_ADAPTER_BED_TYPES, BED_TYPE_ADJUSTABLE_LIFT_BED):
             operation = self._operation
             result = operation.result if operation is not None else None
             if self._pending_entry != data or result is None or not result.succeeded:
-                return self.async_abort(reason=f"{data[CONF_BED_TYPE]}_verification_required")
+                return self.async_abort(reason=(
+                    "moteck_adapter_verification_required"
+                    if data[CONF_BED_TYPE] in MOTECK_TBA3_BED_TYPES
+                    else f"{data[CONF_BED_TYPE]}_verification_required"
+                ))
         if _is_dr_oz(data) and (
             self._pending_entry != data or (result := self.operation.result) is None
             or not result.succeeded
@@ -7659,6 +8257,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     data, data[CONF_BED_TYPE]
                 )
             self._pending_entry = data
+            if (pair_step := await self._async_continue_pair(data)) is not None:
+                return pair_step
             return await self._async_show_migration_confirm()
         self._record_selected_app_intent(data)
         if data.get(CONF_BED_TYPE) == BED_TYPE_SVANE:
@@ -7773,7 +8373,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_AEROFLEX, BED_TYPE_FLEX_REMOTE, BED_TYPE_FLEXX_LINK,
                 BED_TYPE_MORPHEUS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_SMART_ZONE_BED, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP,
                 BED_TYPE_ZINUS,
-                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_LP_COMFORT, BED_TYPE_MOTECK_TBA5, BED_TYPE_SECRET_MOTIONBED,
+                BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AEROFLEX_BED, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_LP_COMFORT, *MOTECK_ADAPTER_BED_TYPES, BED_TYPE_SECRET_MOTIONBED,
                 BED_TYPE_SOFTIDE_335, BED_TYPE_VISPRING,
                 BED_TYPE_OKIN_REMOTE_BTS,
                 BED_TYPE_SEALY_SMART_LIFE,
@@ -7794,7 +8394,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and isinstance(address, str)
             and address.upper() in self._ortho_falcon_disproved_addresses
         )
-        if not (okin_gateway or hastens or emons or iflex) and self._migration is not None and self._migration.is_unchanged_by(entry_data):
+        if (
+            not (okin_gateway or hastens or emons or iflex)
+            and self._migration is not None
+            and self._resolves_to_saved_setup(entry_data)
+        ):
             return await self._async_abort_unchanged()
         if (
             self._migration is not None
@@ -8008,6 +8612,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             wait_progress=self.async_report_progress,
             path_reporter=self.async_report_path,
             client_tracker=self.async_track_client,
+            a8rm_product=self._pending_entry.get(CONF_PRODUCT_TYPE),
             **(
                 {"sealy_smart_life_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE else {}
@@ -8130,7 +8735,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report.writable_count != 1)
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MORPHEUS and not report.morpheus_receiver_valid)
-            or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MOTECK_TBA5 and report.writable_count != 1)
+            or (self._pending_entry.get(CONF_BED_TYPE) in MOTECK_ADAPTER_BED_TYPES and report.writable_count != 1)
             or (
                 self._pending_entry.get(CONF_BED_TYPE) in OKIN_GATEWAY_APP_TYPES
                 and not report.okin_gateway_receiver_valid
@@ -8493,6 +9098,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         hilding_anders_selection: Mapping[str, object] | None = None,
         migration_check: Callable[[BleakClient], None] | None = None,
         require_fresh_gatt: bool = False,
+        a8rm_product: object = None,
         jd_jingzao_selection: Mapping[str, Any] | None = None,
         comfortbase_ore_selection: Mapping[str, object] | None = None,
         qms_trimix_selection: Mapping[str, object] | None = None,
@@ -8577,7 +9183,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_zinus = bed_type == BED_TYPE_ZINUS
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
         require_fresh_gatt = require_fresh_gatt or is_sialiy
-        is_moteck_tba5 = bed_type == BED_TYPE_MOTECK_TBA5
+        is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
         is_cheers_smart_butler = bed_type == BED_TYPE_CHEERS_SMART_BUTLER
         is_neomotion = bed_type == BED_TYPE_NEOMOTION
         is_garvee = bed_type == BED_TYPE_RICHMAT_APP and protocol_variant == GARVEE_VARIANT
@@ -8605,7 +9211,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or is_neomotion
             or bed_type == BED_TYPE_DEWERT_SMART_REMOTE
             or receiver is not None
-            or is_moteck_tba5
+            or is_moteck_adapter
             or is_cheers_smart_butler
             or is_garvee
             or is_lp_comfort
@@ -8745,7 +9351,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             from .beds.power_bob_ultra_connection import PowerBobBleakClient, select_power_bob_route
 
             probe_client_class = PowerBobBleakClient
-        elif is_moteck_tba5:
+        elif is_moteck_adapter:
             await async_import_modules(self.hass, "beds.moteck_tba5.connection")
             from .beds.moteck_tba5.connection import MoteckTba5BleakClient, MoteckTba5Routing
 
@@ -8898,7 +9504,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 probe_options["softide_335_route"] = softide_335_route
                 report.predicted_path = evidence.path
             connect_lock = async_get_connect_lock(self.hass, address)
-            if is_moteck_tba5 and connect_lock.proxy_disconnect_pending:
+            if is_moteck_adapter and connect_lock.proxy_disconnect_pending:
                 await connect_lock.async_confirm_proxy_disconnect()
             if is_svenson and connect_lock.retained_setup_client is not None:
                 try:
@@ -8924,7 +9530,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await async_import_modules(self.hass, "beds.richmat.smart_base")
                         from .beds.richmat.smart_base import require_receiver
 
-                        require_receiver(self.hass, address, a8rm_app)
+                        require_receiver(self.hass, address, a8rm_app, a8rm_product)
                         if device.address.upper() != address.upper():
                             raise BedNotConnectedError(a8rm_app.receiver_error)
                     if iflex_receiver is not None:
@@ -9016,7 +9622,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 else _PROBE_TIMEOUT_SECONDS
                             ),
                             use_services_cache=not (
-                                require_fresh_gatt or is_svenson or is_moteck_tba5
+                                require_fresh_gatt or is_svenson or is_moteck_adapter
                                 or is_cheers_smart_butler or is_garvee or is_lp_comfort
                             ) and bed_type not in (
                                 BED_TYPE_AEROFLEX, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_SOFTIDE_335,
@@ -9218,7 +9824,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     if bed_type in (
                         *VERIFIED_A8RM_APPS, BED_TYPE_QMS_TRIMIX, BED_TYPE_COMFORTBASE_ORE,
                         BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_NEOMOTION,
-                        BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX, BED_TYPE_MOTECK_TBA5,
+                        BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX, *MOTECK_ADAPTER_BED_TYPES,
                         BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
                         *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
                         *OKIN_GATEWAY_APP_TYPES,
@@ -9371,11 +9977,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         select_roles(client, address)
                         report.writable_count = 1
                         return report
-                    if is_moteck_tba5:
+                    if is_moteck_adapter:
                         await async_import_modules(self.hass, "beds.moteck_tba5.controller")
                         from .beds.moteck_tba5.controller import probe_receiver
 
-                        await probe_receiver(self.hass, client, address)
+                        await probe_receiver(
+                            self.hass, client, address, once=bed_type in MOTECK_TBA3_BED_TYPES,
+                        )
                         report.writable_count = 1
                         return report
                     if is_flex_remote:
@@ -9550,7 +10158,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         if not services_discovered:
                             raise BedNotConnectedError(a8rm_app.gatt_error)
-                        require_receiver(self.hass, address, a8rm_app)
+                        require_receiver(self.hass, address, a8rm_app, a8rm_product)
                         select_link(client, a8rm_app, address=address)
                         report.a8rm_receiver_verified = True
                         report.service_count = len(list(client.services))
@@ -10177,7 +10785,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 report.connected = False
                 if isinstance(err, BedNotConnectedError):
                     report.smart_zone_bed_error = err.translation_key
-            if is_moteck_tba5:
+            if is_moteck_adapter:
                 report.connected = False
                 if isinstance(err, BedNotConnectedError):
                     report.moteck_tba5_error = err.translation_key
@@ -10906,7 +11514,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or zinus_unverified
             or (bed_type == BED_TYPE_FLEX_REMOTE and report.flex_remote_receiver_valid is not True)
             or (bed_type == BED_TYPE_LP_COMFORT and not report.lp_comfort_verified)
-            or (bed_type == BED_TYPE_MOTECK_TBA5 and (result is None or not result.succeeded))
+            or (bed_type in MOTECK_ADAPTER_BED_TYPES and (result is None or not result.succeeded))
             or (_is_garvee(self._pending_entry) and not report.garvee_receiver_valid)
             or (bed_type == BED_TYPE_DAUPHIN and not report.dauphin_receiver_valid)
             or (
@@ -12056,10 +12664,9 @@ class AdjustableBedOptionsFlow(
         controller = (
             runtime.capability_controller if isinstance(runtime, AdjustableBedCoordinator) else None
         )
-        needs_transport_proof = (
-            self.config_entry.data.get(CONF_BED_TYPE) in {"casper_base", "hush_base", "silksnow"}
-            or self.config_entry.data.get(CONF_BED_TYPE) == "richmat_classic_apps"
-            and self.config_entry.data.get(CONF_PROTOCOL_VARIANT) in ("jerome2", "dreamlab2")
+        needs_transport_proof = single_address_pairing_needs_proof(
+            self.config_entry.data.get(CONF_BED_TYPE),
+            self.config_entry.data.get(CONF_PROTOCOL_VARIANT),
         )
         transport_not_connected = False
         if needs_transport_proof and self._side_transport_supported is None:

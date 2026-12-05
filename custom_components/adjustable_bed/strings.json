@@ -693,6 +693,16 @@
           "rmcontrol_side": "RMControl side",
           "baseremote_single_base": "One base, not separate left and right sides",
           "richmat_remote": "Richmat remote",
+          "moteck_head_motor_3": "Motor for the head section",
+          "moteck_head_motor_5": "Motor for the head section",
+          "moteck_back_motor_2": "Motor for the back section",
+          "moteck_back_motor_3": "Motor for the back section",
+          "moteck_back_motor_4": "Motor for the back section",
+          "moteck_back_motor_5": "Motor for the back section",
+          "moteck_foot_motor_2": "Motor for the foot section",
+          "moteck_foot_motor_3": "Motor for the foot section",
+          "moteck_foot_motor_4": "Motor for the foot section",
+          "moteck_foot_motor_5": "Motor for the foot section",
           "reverse_motor_1": "Reverse motor 1",
           "reverse_motor_2": "Reverse motor 2",
           "reverse_motor_3": "Reverse motor 3",
@@ -939,14 +949,18 @@
           "summary_unknown": "Control changes",
           "summary_reinterpreted": "Changes meaning",
           "summary_references": "Affected automations and scripts",
-          "summary_none": "No controls"
+          "summary_none": "No controls",
+          "summary_both_sides": "Both sides",
+          "summary_sides_kept": "Left and Right controls"
         },
         "data_description": {
           "summary_known": "**Added:**\n{added}\n\n**Removed:**\n{removed}\n\n**Changes meaning:**\n{reinterpreted}\n\n**Unchanged:** {unchanged} controls keep their entity IDs.",
           "summary_unknown": "The new controls are known only after the bed connects. Controls the new setup does not support are removed.",
           "summary_reinterpreted": "{old} becomes {new}",
           "summary_references": "**Automations and scripts that use removed controls:**\n{references}",
-          "summary_none": "None"
+          "summary_none": "None",
+          "summary_both_sides": "Both sides change together. Controls for both sides at once follow what the two sides share.",
+          "summary_sides_kept": "The Left, Right and Both controls stay and follow these changes."
         }
       },
       "migration_check": {
@@ -990,9 +1004,23 @@
       },
       "migration_split": {
         "title": "Separate {name} first",
-        "description": "An app belongs to one physical bed. Separate the Dual Bed, or turn off Left and Right controls, then open Reconfigure on the bed you want to change.\n\n**Kept** on each bed: Bluetooth adapter or proxy, and Bluetooth connection.\n\n**Restored** from before the beds were combined: bed type, app and side settings.\n\nThe Left, Right and Both controls are removed. Device and side entity IDs are kept. Nothing changes until you tick the box below.",
+        "description": "{reason}\n\nSeparate the Dual Bed, or turn off Left and Right controls, then open Reconfigure on the bed you want to change.\n\n**Kept** on each bed: Bluetooth adapter or proxy, and Bluetooth connection.\n\n**Restored** from before the beds were combined, or from the last change applied to the combined bed: bed type, app and side settings.\n\nThe Left, Right and Both controls are removed. Device and side entity IDs are kept. Nothing changes until you tick the box below.",
         "data": {
-          "confirm": "I understand that the combined Left, Right and Both controls are removed"
+          "confirm": "I understand that the combined Left, Right and Both controls are removed",
+          "reason_different_sides": "Sides with different apps",
+          "reason_standalone_only": "App for one bed",
+          "reason_each_receiver": "Receiver confirmation",
+          "reason_needs_connection": "Connection needed",
+          "reason_cannot_combine": "Cannot be combined",
+          "reason_no_sides": "No Left and Right controls"
+        },
+        "data_description": {
+          "reason_different_sides": "The two sides of {name} run different apps or models, so they cannot change together.",
+          "reason_standalone_only": "{app} only controls a bed that is set up on its own.",
+          "reason_each_receiver": "{selection} asks you to confirm each Bluetooth receiver, which a combined bed cannot do.",
+          "reason_needs_connection": "{selection} reads what each bed offers once it is connected on its own, so a combined bed cannot change to it.",
+          "reason_cannot_combine": "{selection} cannot run the two sides as one combined bed. {detail}",
+          "reason_no_sides": "{selection} has no Left and Right controls on one Bluetooth receiver, or it must check the connected receiver before turning them on."
         }
       },
       "jiecang_family": {
@@ -1177,6 +1205,21 @@
         "data": {
           "choice": "Receiver"
         }
+      },
+      "reconfigure": {
+        "title": "Change the app or remote of {name}",
+        "description": "Currently: **{current}**.\n\nBefore its last change this bed used **{previous}**. Switching back restores that setup with the answers it was saved with, after the same check and review as any other change.",
+        "menu_options": {
+          "reconfigure_switch_back": "Switch back to the previous setup",
+          "reconfigure_choose": "Choose another app or remote"
+        }
+      },
+      "reconfigure_fit": {
+        "title": "Change the bed type or app",
+        "description": "Currently: **{current}**.\n\nThese apps are made for beds with this bed's Bluetooth name or services. That does not prove one works with your bed, so choose the app or remote you use and test the controls after the change. Nothing changes until you review and apply the change.",
+        "data": {
+          "choice": "App or remote"
+        }
       }
     },
     "progress": {
@@ -1209,6 +1252,7 @@
       "aeroflex_verification_required": "Home Assistant must verify this Aeroflex Bed receiver before saving it.",
       "dr_oz_verification_required": "Home Assistant must verify this Dr Oz Base receiver before saving it.",
       "adjustable_lift_bed_verification_required": "Verify the Adjustable Lift Bed Bluetooth connection before saving this receiver.",
+      "moteck_adapter_verification_required": "Verify the Bluetooth connection before saving this receiver.",
       "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
@@ -1233,7 +1277,7 @@
       "not_enough_beds": "You need at least two set-up beds of the same type to combine.",
       "migration_entry_changed": "The saved configuration changed while this wizard was open. Nothing was overwritten. Open Reconfigure again.",
       "migration_kept": "Your current setup was kept. You won't be asked again for this setup unless a new app becomes available for it.",
-      "migration_applied": "**{name} now uses {selection}**\n\nSaved. {name} reloads with these controls. Its previous setup was {current}.\n\nTo switch back, open **Reconfigure** from this entry's three-dot menu and choose the previous setup.",
+      "migration_applied": "**{name} now uses {selection}**\n\nSaved. {name} reloads with these controls. Its previous setup was {current}.\n\nTo switch back, open **Reconfigure** from this entry's three-dot menu and choose **Switch back to the previous setup**. It keeps the answers that setup was saved with.",
       "migration_unchanged": "Your answer matches the current setup, so nothing was changed.",
       "migration_pair_split_started": "Restoring standalone beds. When it completes, open Reconfigure on the bed you want to change.",
       "migration_verification_required": "The selected setup was not verified. Your current configuration was kept.",
@@ -1535,6 +1579,16 @@
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
           "fsm_relax_memory_names": "Memory names",
+          "moteck_head_motor_3": "Motor for the head section",
+          "moteck_head_motor_5": "Motor for the head section",
+          "moteck_back_motor_2": "Motor for the back section",
+          "moteck_back_motor_3": "Motor for the back section",
+          "moteck_back_motor_4": "Motor for the back section",
+          "moteck_back_motor_5": "Motor for the back section",
+          "moteck_foot_motor_2": "Motor for the foot section",
+          "moteck_foot_motor_3": "Motor for the foot section",
+          "moteck_foot_motor_4": "Motor for the foot section",
+          "moteck_foot_motor_5": "Motor for the foot section",
           "reverse_motor_1": "Reverse motor 1",
           "reverse_motor_2": "Reverse motor 2",
           "reverse_motor_3": "Reverse motor 3",
@@ -1866,6 +1920,16 @@
           "rmcontrol_side": "RMControl side",
           "baseremote_single_base": "One base, not separate left and right sides",
           "richmat_remote": "Richmat remote",
+          "moteck_head_motor_3": "Motor for the head section",
+          "moteck_head_motor_5": "Motor for the head section",
+          "moteck_back_motor_2": "Motor for the back section",
+          "moteck_back_motor_3": "Motor for the back section",
+          "moteck_back_motor_4": "Motor for the back section",
+          "moteck_back_motor_5": "Motor for the back section",
+          "moteck_foot_motor_2": "Motor for the foot section",
+          "moteck_foot_motor_3": "Motor for the foot section",
+          "moteck_foot_motor_4": "Motor for the foot section",
+          "moteck_foot_motor_5": "Motor for the foot section",
           "reverse_motor_1": "Reverse motor 1",
           "reverse_motor_2": "Reverse motor 2",
           "reverse_motor_3": "Reverse motor 3",
@@ -2141,6 +2205,16 @@
           "rmcontrol_side": "RMControl side",
           "baseremote_single_base": "One base, not separate left and right sides",
           "richmat_remote": "Richmat remote",
+          "moteck_head_motor_3": "Motor for the head section",
+          "moteck_head_motor_5": "Motor for the head section",
+          "moteck_back_motor_2": "Motor for the back section",
+          "moteck_back_motor_3": "Motor for the back section",
+          "moteck_back_motor_4": "Motor for the back section",
+          "moteck_back_motor_5": "Motor for the back section",
+          "moteck_foot_motor_2": "Motor for the foot section",
+          "moteck_foot_motor_3": "Motor for the foot section",
+          "moteck_foot_motor_4": "Motor for the foot section",
+          "moteck_foot_motor_5": "Motor for the foot section",
           "reverse_motor_1": "Reverse motor 1",
           "reverse_motor_2": "Reverse motor 2",
           "reverse_motor_3": "Reverse motor 3",
@@ -2544,6 +2618,12 @@
   },
   "entity": {
     "button": {
+      "meise_motion_anti_snore_demo_head": {
+        "name": "Test anti-snore head lift"
+      },
+      "meise_motion_anti_snore_demo_elevation": {
+        "name": "Test anti-snore elevation"
+      },
       "lattoflex_reset_position": {
         "name": "Reset bed position"
       },
@@ -9070,6 +9150,12 @@
       }
     },
     "number": {
+      "mattress1st_head_lift_target": {
+        "name": "Head lift target"
+      },
+      "mattress1st_foot_lift_target": {
+        "name": "Foot lift target"
+      },
       "lattoflex_heating_level": {
         "name": "Heating level"
       },
@@ -12025,6 +12111,32 @@
         "hold_generation": {
           "name": "Hold number",
           "description": "Number of this hold. Use a new, higher number for every new press. A call with the number of a hold that has ended is refused."
+        }
+      }
+    },
+    "set_aroma_timers": {
+      "name": "Set aroma timers",
+      "description": "Sets the run and pause times on Bedtech and Easy Rest receivers that report aromatherapy support.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more beds."
+        },
+        "mode_2_minutes": {
+          "name": "Mode 2 duration",
+          "description": "Aroma run time in mode 2, in minutes."
+        },
+        "mode_3_minutes": {
+          "name": "Mode 3 duration",
+          "description": "Aroma run time in mode 3, in minutes."
+        },
+        "pause_hours": {
+          "name": "Pause",
+          "description": "Pause between aroma runs in mode 3, in hours."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a paired bed to control."
         }
       }
     },
@@ -15089,6 +15201,24 @@
         }
       }
     },
+    "linx_alarm_recall": {
+      "name": "Linx: recall alarm position",
+      "description": "Move the bed now using the app’s alarm recall command.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more Linx beds."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a combined bed to move. Leave unset for the whole bed, or the side of the device you selected."
+        },
+        "position": {
+          "name": "Position",
+          "description": "Choose Zero gravity on either model, a memory on Quest, or Sleep / anti-snore on Orbes."
+        }
+      }
+    },
     "linx_snore_intervention": {
       "name": "Linx: snore intervention",
       "description": "Run the bed's anti-snore movement once, then ask the bed for its status. It does not listen for snoring.",
@@ -15604,6 +15734,10 @@
         "all_records": {
           "name": "All records",
           "description": "Read all stored records instead of only new records."
+        },
+        "acknowledge": {
+          "name": "Acknowledge history",
+          "description": "Send the app’s acknowledgement after a completed history read that contains decoded records."
         }
       }
     },
@@ -16180,6 +16314,9 @@
     "mattress1st_stop_unconfirmed": {
       "message": "Home Assistant could not confirm Stop on the original Mattress1st connection. Use the bed's remote if it is still moving."
     },
+    "mattress1st_lift_target_invalid": {
+      "message": "Choose a whole-number lift target from 0 to 100."
+    },
     "rize_contempo_iii_receiver": {
       "message": "Home Assistant could not verify the selected address, recent iFlex name and Bluetooth control channel for the Rize Contempo III receiver."
     },
@@ -16428,6 +16565,9 @@
     },
     "smart_base_settings": {
       "message": "Reconnect and refresh bed settings. The bed must report this feature on the current connection; choose a valid color or 0 to 300 seconds."
+    },
+    "smart_base_buzzer_combination": {
+      "message": "Choose the buzzer alone, or turn the sound off to use a wake position or massage."
     },
     "purely_sleep_product_required": {
       "message": "Choose NXPS200 (JLRN) or PS200 (VJRM) for Purely Sleep normal mode."
@@ -16701,6 +16841,9 @@
     },
     "vindo_preset_not_reached": {
       "message": "{device_name} stopped before reaching the preset. Check the bed, then try again."
+    },
+    "vindo_position_not_reached": {
+      "message": "{device_name} stopped before reaching the target position. Check the bed, then try again."
     },
     "invalid_preset_number": {
       "message": "{device_name} has memory presets 1 to {max_preset}, so preset {requested_preset} is not available. Choose one of those."
@@ -17369,13 +17512,13 @@
       "message": "Choose the Dr Oz Base app and its exact model, and confirm this Bluetooth address in the app."
     },
     "moteck_tba5_endpoint": {
-      "message": "This receiver does not expose the MOTECK TBA5 Bluetooth write and notification channels."
+      "message": "This receiver does not expose the MOTECK Bluetooth write and notification channels."
     },
     "moteck_tba5_adapter": {
       "message": "Choose a BlueZ adapter or an ESPHome proxy that reports its Bluetooth adapter address."
     },
     "moteck_tba5_identity": {
-      "message": "The MOTECK TBA5 address exchange did not complete. Close the phone app, wake the bed and try again."
+      "message": "The MOTECK adapter address exchange did not complete. Close the phone app, wake the bed and try again."
     },
     "dr_oz_advertisement": {
       "message": "Home Assistant needs a recent raw Bluetooth advertisement from the adapter that connects to this Dr Oz Base receiver. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
@@ -19640,6 +19783,16 @@
         "thu": "Thursday",
         "fri": "Friday",
         "sat": "Saturday"
+      }
+    },
+    "linx_alarm_position": {
+      "options": {
+        "zero_g": "Zero gravity",
+        "memory_1": "Memory 1",
+        "memory_2": "Memory 2",
+        "memory_3": "Memory 3",
+        "memory_4": "Memory 4",
+        "anti_snore": "Sleep / anti-snore"
       }
     },
     "doublesleep_configure_alarm_preset": {

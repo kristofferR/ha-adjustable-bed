@@ -29,6 +29,7 @@ from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedCommandTimedOutError, BedNotConnectedError
 from scripts.wire_snapshot import FakeServices
 from tests.error_helpers import raises_key
+from tests.form_helpers import past_fitting_apps
 from tests.hold_lease_wire import virtual_clock
 from tests.okin_nframe_vectors import HILDING_ANDERS_FRAMES as FRAMES
 from tests.test_dynasty_base_a_esphome import _Proxy
@@ -397,6 +398,7 @@ async def test_setup_and_reconfigure_require_confirmation_and_live_writer(
         flow_id = result["flow_id"]
         if not reconfigure:
             result = await manager.async_configure(flow_id, {CONF_ADDRESS: "select_by_app"})
+        result = await past_fitting_apps(hass, result)
         result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: APP})
         if not reconfigure:
             assert result["step_id"] == "manual_entry"

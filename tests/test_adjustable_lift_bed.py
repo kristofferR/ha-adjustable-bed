@@ -60,7 +60,7 @@ from custom_components.adjustable_bed.profiles.ergobed import (
 )
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_RGB
-from tests.form_helpers import answer_app, form_answers
+from tests.form_helpers import answer_app, form_answers, past_fitting_apps
 from tests.hold_lease_wire import virtual_clock
 from tests.test_bedgear import name, writes
 from tests.test_detection import _make_service_info
@@ -774,6 +774,7 @@ async def test_reconfigure_uses_only_the_raw_qualified_route(
     flows = hass.config_entries.flow
     result = await flows.async_init(const.DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id})
     flow_id = result["flow_id"]
+    result = await past_fitting_apps(hass, result)
     result = await flows.async_configure(flow_id, {const.CONF_BED_TYPE: BED_TYPE})
     assert result["step_id"] == "profile_questions"
     result = await flows.async_configure(flow_id, {RECEIVER: ADDRESS, const.CONF_BLE_DEVICE_NAME: selected})

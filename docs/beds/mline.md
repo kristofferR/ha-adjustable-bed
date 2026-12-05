@@ -530,7 +530,13 @@ Assistant syncs the clock then requests settings, including Privacy and
 the automatic anti-snore status and level. Privacy readback uses byte 18
 on older receivers and bit 1 of byte 19 for a `SENSOR_VOICE` receiver
 with firmware newer than 1.0. History returns received records and leaves
-consumption to the app.
+acknowledgement to the app by default. Set `acknowledge: true` on a history
+request to send two acknowledgements 100 ms apart after a completed read
+with decoded records.
+
+Confirm the **Test anti-snore head lift** or **Test anti-snore elevation**
+button to try that movement. Home Assistant repeats the app’s demo command
+after 300 ms and uses the bed’s regular STOP command to end the movement.
 
 On a live Sleep connection, heart rate, breathing rate, bed presence and
 body movement update from the bed's notifications. A side of a split bed
@@ -564,11 +570,14 @@ readings.
 | OKIN alarm set (M1, Monday and Tuesday at 07:42) | `ED 80 03 86 11 07 2A 00 00 00 00 00 00 00 00 C7` |
 | Enable automatic anti-snore (head, medium) | `04 0B 01 01 03` |
 | Disable automatic anti-snore | `04 0B 00 00 00` |
+| Test anti-snore head | `04 0B 02 01 01` |
+| Test anti-snore elevation | `04 0B 02 01 02` |
 | Settings query | `00 B0` |
 | Turn privacy on | `01 B2 01` |
 | Turn privacy off | `01 B2 00` |
 | Read new history | `01 B1 02` |
 | Read all history | `01 B1 01` |
+| Acknowledge history | `01 B3 01` |
 <!-- /generated -->
 
 ### Analysis provenance
