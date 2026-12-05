@@ -1,4 +1,4 @@
-"""Frozen Stareep 1.1.0 transmissions and constructed parser fixtures."""
+"""Frozen Stareep transmissions and constructed parser fixtures."""
 
 FI_MOTION = {
     "head_up": "ffffffff050000000116c0",
@@ -130,51 +130,32 @@ MI_BASE_SHORT = "aa1015b31d5522eacb363fa61312576e0e9cbe3e28"  # 06 05 81 01 01 0
 MI_BASE_INVALID_TLV = "aa10152d39aa8745bc233fcfcba900c1591f71f6ed"  # 09 06 81 01 01 00 00 05 34
 MI_OTHER_OPCODE = "aa101554127baf7e6c1804e62fa80e4c458e791c5a"  # 07 06 34 01 01 00 00
 
-# Stareep 1.0.6, A124. Includes builder-only and synthetic parser examples.
-FI_106_VECTORS = (
-    "ffffffff050000000116c0",
-    "ffffffff050000000256c1",
-    "ffffffff05000000039701",
-    "ffffffff0500000004d6c3",
-    "ffffffff050000000d16c5",
-    "ffffffff050000000e56c4",
-    "ffffffff05000000065702",
-    "ffffffff050000000796c2",
-    "ffffffff0500000000d700",
-    "ffffffff0500000008d6c6",
-    "ffffffff050000006a572f",
-    "ffffffff0500000028d71e",
-    "ffffffff0500000048d736",
-    "ffffffff0500000a0911a6",
-    "ffffffff0500000a0f91a4",
-    "ffffffff050000004e5734",
-    "ffffffff0500000a0511a3",
+# A124 confirms the shared FI motion, STOP, flat, Zero gravity and night-light
+# literals above. Its other FI transmit vectors follow.
+FI_106_STARTUP = (
     "ffffffff01001c14040000000000000000003104",
     "ffffffff050005ff23c728",
-    "ffffffff050000004b9737",
-    "ffffffff050000001916ca",
-    "ffffffff0100f10b00f904",
-    "ffffffff050000002396d9",
-    "ffffffff05000001239749",
-    "ffffffff050000022397b9",
-    "ffffffff05000003239629",
-    "ffffffff05000004239419",
-    "ffffffff05000005239589",
-    "ffffffff05000006239579",
-    "ffffffff050000072394e9",
-    "ffffffff05000008239119",
-    "ffffffff05000009239089",
-    "ffffffff0500000a239079",
-    "ffffffff0500050f0cc2f4",
-    "ffffffff0500000050d73c",
-    "ffffffff050000005116fc",
-    "ffffffff050000005256fd",
-    "ffffffff0500000054d6ff",
-    "ffffffff0500000055173f",
-    "ffffffff0500000056573e",
+)
+FI_106_TV = "ffffffff0500000a0511a3"
+FI_106_ANTI_SNORE = "ffffffff0500000a0f91a4"
+FI_106_BUTTONS = {
+    "stareep_106_fi_cradle_sleep": "ffffffff050000006a572f",
+    "stareep_106_fi_assist_standing": "ffffffff0500000028d71e",
+    "stareep_106_fi_reading": "ffffffff0500000048d736",
+    "stareep_106_fi_waist_care": "ffffffff050000004e5734",
+    "stareep_106_query_version": "ffffffff0100f10b00f904",
+    "stareep_106_query_child_lock": FI_OTHER["FI_CHILD_LOCK_QUERY"],
+}
+FI_106_MASSAGE_FORCE = {
+    "head": ("ffffffff0500000050d73c", "ffffffff050000005116fc", "ffffffff050000005256fd"),
+    "foot": ("ffffffff0500000054d6ff", "ffffffff0500000055173f", "ffffffff0500000056573e"),
+}
+FI_106_LEG_ELEVATION = (
     "ffffffff01001614550208000000000000008604",
     "ffffffff0100161455032800000000000000a704",
 )
+
+# A124's MI set includes builder-only and synthetic parser examples.
 MI_106_VECTORS = (
     (("9201ffffff",), "aa1015d1579a2219eb2d9f965fbd2943261b4ea27e"),
     (("9202ffffff",), "aa10152044fa29303b5eab606983c2fa574b961f70"),

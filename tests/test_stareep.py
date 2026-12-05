@@ -46,6 +46,7 @@ from custom_components.adjustable_bed.state_keys import (
     LIGHT_LEVEL,
     LIGHT_TIMER_OPTION,
     UNDER_BED_LIGHTS_ON,
+    massage_active,
     massage_intensity,
 )
 from tests import stareep_vectors as vectors
@@ -69,7 +70,7 @@ async def test_fi_106_profile_scene_routes(hass, monkeypatch, variant, parts):
     client = _client()
     _, controller = await _controller(hass, variant, client, version_106=True)
     await controller.start_notify()
-    assert _writes(client) == [app.FI_MASSAGE_QUERY.hex(), app.FI_LIGHT_QUERY.hex()]
+    assert _writes(client) == list(vectors.FI_106_STARTUP)
     assert not controller.controller_switch_specs
     assert controller.supports_preset_tv and controller.supports_preset_anti_snore
     client.write_gatt_char.reset_mock()
@@ -77,12 +78,75 @@ async def test_fi_106_profile_scene_routes(hass, monkeypatch, variant, parts):
         spec for spec in controller.controller_button_specs if spec.key == "stareep_106_fi_leg_elevation"
     )
     await scene.press_fn(controller)
+    assert _writes(client)[:2] == list(vectors.FI_106_LEG_ELEVATION)
     frames = [bytes.fromhex(frame) for frame in _writes(client)]
     assert [frame[9] for frame in frames] == list(parts)
     assert [frame[10] for frame in frames] == [8, 40, 0, 0][:len(parts)]
     keys = {spec.key for spec in controller.controller_button_specs}
     assert ("stareep_106_fi_waist_care" in keys) is (variant == "fi22")
     await controller.stop_notify()
+
+
+@pytest.fixture
+async def fi_106_link(hass, monkeypatch):
+    monkeypatch.setattr(app, "NOTIFY_SETTLE_MS", 0)
+    monkeypatch.setattr(app106, "FI_QUERY_GAP_MS", 0)
+    client = _client()
+    coordinator, controller = await _controller(hass, "fi22", client, version_106=True)
+    await controller.start_notify()
+    client.write_gatt_char.reset_mock()
+    try:
+        yield coordinator, controller, client
+    finally:
+        await controller.stop_notify()
+
+
+@pytest.mark.parametrize(("control", "frame"), vectors.FI_MOTION.items())
+async def test_fi_106_motion_writes(fi_106_link, control, frame):
+    _, controller, client = fi_106_link
+    with virtual_clock():
+        await controller.hold_control(control, 300)
+    assert _writes(client) == [frame, vectors.FI_OTHER["FI_STOP"]]
+
+
+async def test_fi_106_preset_writes(fi_106_link):
+    _, controller, client = fi_106_link
+    await controller.preset_flat()
+    await controller.preset_zero_g()
+    await controller.preset_tv()
+    await controller.preset_anti_snore()
+    assert _writes(client) == [
+        vectors.FI_OTHER["FI_FLAT"], vectors.FI_OTHER["FI_ZERO_G"],
+        vectors.FI_106_TV, vectors.FI_106_ANTI_SNORE,
+    ]
+
+
+@pytest.mark.parametrize(("key", "frame"), vectors.FI_106_BUTTONS.items())
+async def test_fi_106_button_writes(fi_106_link, key, frame):
+    _, controller, client = fi_106_link
+    button = next(spec for spec in controller.controller_button_specs if spec.key == key)
+    await button.press_fn(controller)
+    assert _writes(client) == [frame]
+
+
+async def test_fi_106_light_writes(fi_106_link):
+    _, controller, client = fi_106_link
+    await controller.lights_on()
+    for level in range(11):
+        await controller.set_light_level(level)
+    await controller.lights_off()
+    assert _writes(client) == [
+        vectors.FI_OTHER["FI_LIGHT_ON"], *vectors.FI_LIGHT, vectors.FI_OTHER["FI_LIGHT_OFF"],
+    ]
+
+
+@pytest.mark.parametrize(("zone", "frames"), vectors.FI_106_MASSAGE_FORCE.items())
+async def test_fi_106_massage_writes(fi_106_link, zone, frames):
+    coordinator, controller, client = fi_106_link
+    coordinator.handle_controller_state_update(massage_active(zone), True)
+    for level in (1, 2, 3):
+        await controller.set_massage_intensity(zone, level)
+    assert _writes(client) == list(frames)
 
 
 async def test_mi_106_profile_uses_frozen_mode_frames(hass, monkeypatch):
