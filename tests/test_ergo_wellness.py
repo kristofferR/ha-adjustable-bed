@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -531,10 +532,12 @@ async def test_settings_and_timed_controls_do_not_inherit_dawn_house_features(ca
     coordinator = _coordinator(client)
     controller = ErgoWellnessController(coordinator, BED_ID, timed_modes=False)
     await controller.start_notify()
-    assert not controller.controller_button_specs
+    assert {spec.key for spec in controller.controller_button_specs} == {"ergo_wellness_self_check"}
     with pytest.raises(HomeAssistantError):
         await controller.start_timed_mode("sleep")
-    assert not controller.controller_state_sensor_specs
+    assert {spec.key for spec in controller.controller_state_sensor_specs} == {
+        "ergo_wellness_heart_rate", "ergo_wellness_breathing_rate",
+    }
     assert not controller.supports_memory_programming
     assert not controller.supports_single_address_pairing
     assert not controller.startup_verifies_control_access
@@ -573,11 +576,28 @@ async def test_settings_and_timed_controls_do_not_inherit_dawn_house_features(ca
     await controller.start_notify()
     client.write_gatt_char.reset_mock()
     for spec in controller.controller_button_specs:
-        await spec.press_fn(controller)
+        if not spec.requires_confirmation:
+            await spec.press_fn(controller)
     await controller.preset_flat()
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
         app.remote_frame(action, BED_ID) for action in (*app.TIMED_MODES, "flat")
     ]
+
+
+async def test_self_check_requires_confirmation_and_uses_frozen_order():
+    client = _client()
+    controller = ErgoWellnessController(_coordinator(client), BED_ID, timed_modes=False)
+    await controller.start_notify()
+    spec = next(spec for spec in controller.controller_button_specs if spec.key == "ergo_wellness_self_check")
+    assert spec.enforce_confirmation and spec.requires_confirmation and spec.hold is None
+    with pytest.raises(HomeAssistantError):
+        await spec.press_fn(controller)
+    client.write_gatt_char.assert_not_awaited()
+    assert spec.confirmed_press_fn is not None
+    await spec.confirmed_press_fn(controller)
+    assert client.write_gatt_char.await_args.args[1] == (
+        b'{"code":4,"dvid":"KSWF19S123456789","cmd":{"key":"00400000","km":2}}'
+    )
 
 
 async def test_support_capture_masks_private_json_indications(hass):
@@ -716,5 +736,43 @@ async def test_indication_counts_are_scoped_to_the_current_subscription():
     assert controller.protocol_diagnostics == {}
     controller.on_disconnect()
     assert controller.protocol_diagnostics == {}
-    coordinator.handle_controller_state_updates.assert_not_called()
+    assert all(
+        update.value is None for update in coordinator.handle_controller_state_updates.call_args.args
+    )
     client.write_gatt_char.assert_not_awaited()
+
+
+async def test_sleep_and_timer_updates_follow_side_occupancy_and_disconnect(monkeypatch):
+    client = _client()
+    coordinator = _coordinator(client)
+    controller = ErgoWellnessController(coordinator, BED_ID, timed_modes=True, dual_readings=True)
+    now = datetime(2026, 12, 5, 8, tzinfo=UTC)
+    monkeypatch.setattr("homeassistant.util.dt.utcnow", lambda: now)
+    await controller.start_notify()
+    sender, receive = client.start_notify.await_args.args
+
+    def update(payload: bytes):
+        receive(sender, bytearray(payload))
+        return {item.key: item.value for item in coordinator.handle_controller_state_updates.call_args.args}
+
+    assert update(INDICATIONS[5][1]) == {
+        "ergo_wellness_left_bed_presence": True,
+        "ergo_wellness_left_heart_rate": 62,
+        "ergo_wellness_left_breathing_rate": 15,
+    }
+    assert update(INDICATIONS[6][1]) == {
+        "ergo_wellness_right_bed_presence": False,
+        "ergo_wellness_right_heart_rate": None,
+        "ergo_wellness_right_breathing_rate": None,
+    }
+    assert update(INDICATIONS[0][1]) == {
+        "ergo_wellness_circulation_ends": now + timedelta(seconds=45),
+    }
+    assert update(INDICATIONS[1][1]) == {
+        "ergo_wellness_circulation_ends": None,
+        "ergo_wellness_sleep_ends": None,
+        "ergo_wellness_relax_ends": None,
+    }
+    await controller.stop_notify()
+    assert coordinator.handle_controller_state_updates.call_args.args[0].key == "ergo_wellness_right_bed_presence"
+    assert coordinator.handle_controller_state_updates.call_args.args[0].value is None

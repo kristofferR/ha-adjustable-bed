@@ -261,6 +261,7 @@ from .const import (
     CONF_EMONS_CONFIRMED_ADDRESS,
     CONF_ENSO2_PROPERTY_FALLBACK,
     CONF_ERGO_WELLNESS_BED_ID,
+    CONF_ERGO_WELLNESS_DUAL_READINGS,
     CONF_ERGO_WELLNESS_TIMED_MODES,
     CONF_FSM_RELAX_MEMORY_NAMES,
     CONF_FURNIMOVE_REMOTE,
@@ -4051,6 +4052,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(
             Question(CONF_ERGO_WELLNESS_BED_ID, text=True),
             Question(CONF_ERGO_WELLNESS_TIMED_MODES, default=False),
+            Question(CONF_ERGO_WELLNESS_DUAL_READINGS, default=False),
         ),
         check=_ergo_wellness_check,
         title=lambda _data: "Ergo Wellness",

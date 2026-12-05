@@ -1583,6 +1583,9 @@
   "card_role": "up",
   "card_motor": "ergo_wellness_head_extension"
  },
+ "button:ergo_wellness_self_check": {
+  "card_section": "hidden"
+ },
  "button:ergobq_motor_1_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -6658,6 +6661,15 @@
  "sensor:enso_massage_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "sensor:ergo_wellness_circulation_ends": {
+  "card_section": "hidden"
+ },
+ "sensor:ergo_wellness_relax_ends": {
+  "card_section": "hidden"
+ },
+ "sensor:ergo_wellness_sleep_ends": {
+  "card_section": "hidden"
  },
  "sensor:ergobq_diy_remaining": {
   "card_section": "hidden"

@@ -779,6 +779,7 @@ CONF_AGINGPLACE_SELECTED_SIDE: Final = "agingplace_selected_side"
 BED_TYPE_ERGO_WELLNESS: Final = "ergo_wellness"
 CONF_ERGO_WELLNESS_BED_ID: Final = "ergo_wellness_bed_id"
 CONF_ERGO_WELLNESS_TIMED_MODES: Final = "ergo_wellness_timed_modes"
+CONF_ERGO_WELLNESS_DUAL_READINGS: Final = "ergo_wellness_dual_readings"
 # Explicit OKIN Bedding app profiles sharing the Serenity controller core.
 OKIN_BEDDING_APP_BED_TYPES: Final = frozenset(
     {BED_TYPE_SERENITY, BED_TYPE_TRANQUIL, BED_TYPE_RESTFUL, BED_TYPE_ZSERIES, BED_TYPE_RIZE_REMEDY_II, BED_TYPE_JOBS}
