@@ -152,6 +152,18 @@
  "binary_sensor:furnimove_sync": {
   "card_section": "hidden"
  },
+ "binary_sensor:hastens_preset_1_selected": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:hastens_preset_2_selected": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:hastens_preset_3_selected": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:hastens_preset_4_selected": {
+  "card_section": "hidden"
+ },
  "binary_sensor:jobs_sleep_enabled": {
   "card_section": "hidden"
  },

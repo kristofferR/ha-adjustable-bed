@@ -20,6 +20,7 @@ from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.hastens import (
     INFO_SERVICE,
     MODEL_UUID,
+    PRESET_SELECTED,
     HastensController,
     qualify_receiver,
 )
@@ -58,6 +59,11 @@ FRAMES = {
     },
 }
 LAYOUTS = json.loads((Path(__file__).parent / "fixtures/wire_snapshot_layouts.json").read_text())
+PRESETS = {
+    "p1": ("e5fe1600001000f6", "e5fe1600002000e6", "e5fe1600004000c6", "e5fe160000800086",
+           "e5fe160001000005"),
+    "p2": ("040200001000", "040200002000", "040200004000", "040200008000", "040200010000"),
+}
 
 
 def make_client(route: str = "p2", model: bytes = b"HE150") -> SimpleNamespace:
@@ -68,6 +74,7 @@ def make_client(route: str = "p2", model: bytes = b"HE150") -> SimpleNamespace:
         read_gatt_char=AsyncMock(return_value=model),
         write_gatt_char=AsyncMock(),
         start_notify=AsyncMock(),
+        stop_notify=AsyncMock(),
     )
 
     async def disconnect():
@@ -96,12 +103,16 @@ async def test_each_layout_writes_only_the_frozen_motor_commands(model, route):
     with pytest.raises(BedNotConnectedError):
         await ctrl.hold_control("back_up", 1)
     await ctrl.async_on_connect(session(client))
-    client.start_notify.assert_not_called()
+    if model == "HE150":
+        rx = client.services.get_service(codec.SERVICE_UUID).get_characteristic(codec.STATUS_UUID)
+        assert client.start_notify.call_args.args[0] is rx
+    else:
+        client.start_notify.assert_not_called()
     client.read_gatt_char.assert_awaited_once_with(client.services.get_service(INFO_SERVICE).get_characteristic(MODEL_UUID))
     client.write_gatt_char.assert_not_called()
     assert {spec.key for spec in ctrl.motor_control_specs} == {"back", "legs", "combined"}
     assert not ctrl.supports_preset_flat
-    assert not ctrl.memory_slot_count
+    assert ctrl.memory_slot_count == (4 if model == "HE150" else 0)
     assert not ctrl.supports_position_feedback
     assert set(ctrl.held_control_options) == FRAMES[route].keys() - {"stop"}
     with virtual_clock():
@@ -120,6 +131,65 @@ async def test_each_layout_writes_only_the_frozen_motor_commands(model, route):
         with pytest.raises(ServiceValidationError):
             await ctrl.write_command(codec.frame(0x10000))
         client.write_gatt_char.assert_not_called()
+
+
+@pytest.mark.parametrize("route", PRESETS)
+async def test_he150_recall_and_save_use_isolated_app_keys(route):
+    client = make_client(route)
+    ctrl = HastensController(MagicMock(client=client, cancel_command=asyncio.Event()), ADDRESS, "HE150")
+    await ctrl.async_on_connect(session(client))
+    (save,) = ctrl.controller_button_specs
+    assert save.requires_confirmation and save.hold is None
+    assert not ctrl.supports_memory_programming
+    with virtual_clock():
+        for slot, frame in enumerate(PRESETS[route][:-1], 1):
+            client.write_gatt_char.reset_mock()
+            await ctrl.preset_memory(slot)
+            assert written(client) == [frame] * 2 + [FRAMES[route]["stop"]] * 11
+        client.write_gatt_char.reset_mock()
+        await save.press_fn(ctrl)
+        assert written(client) == [PRESETS[route][-1]] * 2 + [FRAMES[route]["stop"]] * 11
+
+
+async def test_rf_eco_rejects_he150_keys():
+    client = make_client(model=b"RF eco BT")
+    ctrl = HastensController(MagicMock(client=client, cancel_command=asyncio.Event()), ADDRESS, "RF eco BT")
+    await ctrl.async_on_connect(session(client))
+    assert not ctrl.controller_button_specs
+    assert not ctrl.controller_state_binary_sensor_specs
+    with pytest.raises(ServiceValidationError):
+        await ctrl.preset_memory(1)
+    with pytest.raises(ServiceValidationError):
+        await ctrl.save_position()
+    client.write_gatt_char.assert_not_called()
+
+
+@pytest.mark.parametrize(("route", "selected", "cleared"), [
+    ("p1", "09000b00401000ffffffff", "05000700400000"),
+    ("p2", "080b00401000ffffffff", "040700400000"),
+])
+async def test_he150_preset_indicators_update_and_clear_on_disconnect(route, selected, cleared):
+    client = make_client(route)
+    coordinator = MagicMock(client=client)
+    ctrl = HastensController(coordinator, ADDRESS, "HE150")
+    await ctrl.async_on_connect(session(client))
+    receiver, receive = client.start_notify.call_args.args
+    keys = tuple(spec.state_key for spec in ctrl.controller_state_binary_sensor_specs)
+    assert keys == PRESET_SELECTED
+    updates = coordinator.handle_controller_state_updates
+    receive(receiver, bytearray.fromhex(selected))
+    updates.assert_called_with(*(key(value) for key, value in zip(
+        PRESET_SELECTED, (True, False, True, False), strict=True,
+    )))
+    receive(receiver, bytearray.fromhex(cleared))
+    updates.assert_called_with(*(key(value) for key, value in zip(
+        PRESET_SELECTED, (True, False, False, False), strict=True,
+    )))
+    ctrl.on_disconnect()
+    updates.assert_called_with(*(key(None) for key in PRESET_SELECTED))
+    updates.reset_mock()
+    receive(receiver, bytearray.fromhex(selected))
+    updates.assert_not_called()
 
 
 @pytest.mark.parametrize("problem", ["address", "model", "trailing", "missing_rx", "foreign_model", "duplicate_tx"])
@@ -334,9 +404,13 @@ async def test_proxy_discovery_qualifies_only_fresh_hastens_roles(
     )
     if fresh_roles:
         fresh.read_gatt_char.assert_awaited_once()
-    for client in (cached, fresh):
-        client.start_notify.assert_not_awaited()
-        client.write_gatt_char.assert_not_awaited()
+    cached.start_notify.assert_not_awaited()
+    if runtime and fresh_roles:
+        fresh.start_notify.assert_awaited_once()
+    else:
+        fresh.start_notify.assert_not_awaited()
+    cached.write_gatt_char.assert_not_awaited()
+    fresh.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.parametrize("live_model", [b"RF eco BT", b"HE150 "])

@@ -1,8 +1,9 @@
-"""Bounded movement for the two Hästens remote layouts."""
+"""Movement and HE150 presets for Hästens remote."""
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
@@ -15,12 +16,28 @@ from bleak.exc import BleakError
 from ..codec import okin_nframe as codec
 from ..command_scheduler import current_command_context, note_frame_skipped
 from ..const import CONF_HASTENS_RECEIVER_ADDRESS, DEVICE_INFO_READ_TIMEOUT
+from ..controller_state import StateKey
 from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS
-from ..profiles.okin_nframe import HASTENS, HASTENS_LAYOUTS, HASTENS_REFRESH_MS, OkinNFrameProfile
+from ..profiles.okin_nframe import (
+    HASTENS,
+    HASTENS_LAYOUTS,
+    HASTENS_PRESET_KEYS,
+    HASTENS_PRESET_LAYOUT,
+    HASTENS_PRESET_LED_MASKS,
+    HASTENS_REFRESH_MS,
+    HASTENS_SAVE_KEY,
+    OkinNFrameProfile,
+)
 from .base import BedController, ProfileExecution, require_controller
 from .builder import BuildContext
-from .entity_specs import ControllerMotorHoldSpec, MotorControlSpec
+from .catalog_buttons import save_button
+from .entity_specs import (
+    ControllerButtonSpec,
+    ControllerMotorHoldSpec,
+    ControllerStateBinarySensorSpec,
+    MotorControlSpec,
+)
 
 if TYPE_CHECKING:
     from ..command_scheduler import StreamMember
@@ -30,7 +47,13 @@ if TYPE_CHECKING:
 INFO_SERVICE: Final = "0000180a-0000-1000-8000-00805f9b34fb"
 MODEL_UUID: Final = "00002a24-0000-1000-8000-00805f9b34fb"
 _TAP_MS: Final = 1000
+_PRESET_TAP_MS: Final = 100
 _WRITE_TIMEOUT_S: Final = 1.0
+_LOGGER = logging.getLogger(__name__)
+PRESET_SELECTED: Final = tuple(
+    StateKey[bool | None](f"hastens_preset_{slot}_selected")
+    for slot in range(1, len(HASTENS_PRESET_KEYS) + 1)
+)
 
 
 class _ExpiredStreamTick(Exception):
@@ -45,10 +68,16 @@ class _NoLiveStreamMembers(Exception):
 class _Link:
     client: BleakClient
     tx: BleakGATTCharacteristic
+    rx: BleakGATTCharacteristic
     response: bool
-    encode: Callable[[int], bytes]
+    plain: bool
     is_current: Callable[[], bool]
     pending_release: bool = False
+    notify_token: object | None = None
+    feedback_mask: int = 0
+
+    def encode(self, mask: int) -> bytes:
+        return codec.frame(mask) if self.plain else codec.gateway_frame(mask)
 
 
 async def qualify_receiver(
@@ -83,10 +112,7 @@ async def qualify_receiver(
             or "read" not in model_char.properties
         ):
             raise BedNotConnectedError("hastens_receiver_mismatch")
-        encode = (
-            codec.frame if control.get_characteristic(codec.REVISION_SELECTOR_UUID)
-            else codec.gateway_frame
-        )
+        plain = control.get_characteristic(codec.REVISION_SELECTOR_UUID) is not None
         async with asyncio.timeout(DEVICE_INFO_READ_TIMEOUT):
             live_model = bytes(await client.read_gatt_char(model_char))
     except (BleakError, TimeoutError) as exc:
@@ -95,11 +121,11 @@ async def qualify_receiver(
         raise BedNotConnectedError()
     if live_model != model.encode("ascii"):
         raise BedNotConnectedError("hastens_receiver_mismatch")
-    return _Link(client, tx, "write" in tx.properties, encode, is_current)
+    return _Link(client, tx, rx, "write" in tx.properties, plain, is_current)
 
 
 class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
-    """Send only ordinary motor masks on the qualified connection."""
+    """Send ordinary key masks on the qualified connection."""
 
     profile = HASTENS
 
@@ -122,8 +148,16 @@ class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
     def supports_single_address_pairing(self) -> bool:
         return False
 
+    @property
+    def memory_slot_count(self) -> int:
+        return len(HASTENS_PRESET_KEYS) if self._model == HASTENS_PRESET_LAYOUT else 0
+
+    @property
+    def requires_notification_channel(self) -> bool:
+        return self._model == HASTENS_PRESET_LAYOUT
+
     async def async_on_connect(self, session: ControllerSession) -> None:
-        self._link = None
+        self.on_disconnect()
         if session.client is None or session.address.upper() != self._address:
             raise BedNotConnectedError("hastens_receiver_mismatch")
         async with self._ble_lock:
@@ -131,12 +165,70 @@ class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
                 session.client, self._address, self._model, is_current=session.is_current,
             )
         session.store_device_info(None, self._model)
+        if self.requires_notification_channel:
+            await self.start_notify()
 
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True
 
     def on_disconnect(self) -> None:
+        had_feedback = self._link is not None and self._link.notify_token is not None
         self._link = None
+        if had_feedback:
+            self._clear_preset_feedback()
+
+    def _clear_preset_feedback(self) -> None:
+        self.forward_controller_state_updates(*(key(None) for key in PRESET_SELECTED))
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        if not self.requires_notification_channel:
+            return
+        link = self._live()
+        async with self._ble_lock:
+            self._live(link)
+            if link.notify_token is not None:
+                return
+            token = link.notify_token = object()
+
+            def receive(_characteristic: BleakGATTCharacteristic, payload: bytearray) -> None:
+                if link.notify_token is not token:
+                    return
+                try:
+                    self._live(link)
+                except BedNotConnectedError:
+                    return
+                data = bytes(payload)
+                self.forward_raw_notification(link.rx.uuid, data)
+                decoded = codec.legacy_handset_feedback(
+                    data, link.feedback_mask, froli=False, revision_one=link.plain,
+                )
+                if decoded is not None:
+                    link.feedback_mask, _ = decoded
+                    self.forward_controller_state_updates(*(
+                        key(bool(link.feedback_mask & mask))
+                        for key, mask in zip(PRESET_SELECTED, HASTENS_PRESET_LED_MASKS, strict=True)
+                    ))
+
+            try:
+                async with asyncio.timeout(_WRITE_TIMEOUT_S):
+                    await link.client.start_notify(link.rx, receive)
+            except (BleakError, TimeoutError):
+                link.notify_token = None
+                link.feedback_mask = 0
+                self._clear_preset_feedback()
+                _LOGGER.debug("Could not subscribe to Hästens preset feedback", exc_info=True)
+
+    async def stop_notify(self) -> None:
+        async with self._ble_lock:
+            link = self._link
+            if link is None or link.notify_token is None:
+                return
+            link.notify_token = None
+            link.feedback_mask = 0
+            self._clear_preset_feedback()
+            if link.client.is_connected and link.is_current():
+                async with asyncio.timeout(_WRITE_TIMEOUT_S):
+                    await link.client.stop_notify(link.rx)
 
     def _live(self, link: _Link | None = None) -> _Link:
         current = self._link
@@ -170,6 +262,11 @@ class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
         self, control: str, duration_ms: int, cancel_event: asyncio.Event | None = None,
     ) -> None:
         self.validate_hold_control(control, duration_ms)
+        await self._hold_mask(self.profile.keys[control], duration_ms, cancel_event)
+
+    async def _hold_mask(
+        self, mask: int, duration_ms: int, cancel_event: asyncio.Event | None = None,
+    ) -> None:
         link = self._live()
         cancel = cancel_event if cancel_event is not None else self._coordinator.cancel_command
         limit = self.leased_hold_ms(duration_ms) / 1000
@@ -178,7 +275,7 @@ class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
             try:
                 async with timer:
                     while not cancel.is_set():
-                        await self._write_mask(link, self.profile.keys[control], cancel)
+                        await self._write_mask(link, mask, cancel)
                         await asyncio.sleep(self.stream_tick_s)
             except TimeoutError:
                 if not timer.expired():
@@ -353,10 +450,38 @@ class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
         raise self.not_supported("Flat")
 
     async def preset_memory(self, memory_num: int) -> None:
-        raise self.not_supported("Memory")
+        if not 1 <= memory_num <= self.memory_slot_count:
+            raise self.not_supported("Memory position")
+        await self._hold_mask(HASTENS_PRESET_KEYS[memory_num - 1], _PRESET_TAP_MS)
 
     async def program_memory(self, memory_num: int) -> None:
         raise self.not_supported("Memory")
+
+    async def save_position(self) -> None:
+        if self._model != HASTENS_PRESET_LAYOUT:
+            raise self.not_supported("Save position")
+        await self._hold_mask(HASTENS_SAVE_KEY, _PRESET_TAP_MS)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        if self._model != HASTENS_PRESET_LAYOUT:
+            return ()
+        return (save_button(
+            "save_position", "Save position",
+            lambda ctrl: require_controller(ctrl, HastensController).save_position(),
+        ),)
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        if self._model != HASTENS_PRESET_LAYOUT:
+            return ()
+        return tuple(
+            ControllerStateBinarySensorSpec(
+                str(key), str(key), key, "mdi:bookmark-check-outline",
+                entity_registry_enabled_default=True, entity_category=None,
+            )
+            for key in PRESET_SELECTED
+        )
 
 
 async def build_controller(ctx: BuildContext) -> HastensController:

@@ -8585,6 +8585,18 @@
       }
     },
     "binary_sensor": {
+      "hastens_preset_1_selected": {
+        "name": "Memory 1 selected"
+      },
+      "hastens_preset_2_selected": {
+        "name": "Memory 2 selected"
+      },
+      "hastens_preset_3_selected": {
+        "name": "Memory 3 selected"
+      },
+      "hastens_preset_4_selected": {
+        "name": "Memory 4 selected"
+      },
       "aminach_control_light_available": {
         "name": "Bed light available"
       },

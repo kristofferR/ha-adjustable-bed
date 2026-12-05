@@ -1296,12 +1296,15 @@ def render_hastens() -> str:
         (label, _hex(okin_codec.gateway_frame(mask)), _hex(okin_codec.frame(mask)))
         for label, mask in [
             *((labels[key], mask) for key, mask in profile.keys.items()),
+            *((f"Recall memory {slot} (HE150)", mask)
+              for slot, mask in enumerate(okin_profiles.HASTENS_PRESET_KEYS, 1)),
+            ("Save position (HE150)", okin_profiles.HASTENS_SAVE_KEY),
             ("Release / STOP", 0),
         ]
     ]
     roles = [
         ("Movement", okin_codec.SERVICE_UUID, okin_codec.WRITE_UUID),
-        ("Feedback role check", okin_codec.SERVICE_UUID, okin_codec.STATUS_UUID),
+        ("Feedback", okin_codec.SERVICE_UUID, okin_codec.STATUS_UUID),
         ("P2 marker", okin_codec.SERVICE_UUID, okin_codec.REVISION_SELECTOR_UUID),
         ("Exact model read", INFO_SERVICE, MODEL_UUID),
     ]
