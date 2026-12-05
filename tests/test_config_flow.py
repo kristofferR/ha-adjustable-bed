@@ -3932,6 +3932,24 @@ async def test_vindo_setup_checks_observed_gatt_and_allows_offline_setup(
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_BED_TYPE] == BED_TYPE_VINDO
+    assert CONF_DISABLE_ANGLE_SENSING not in result["data"]
+
+    if receiver == "compatible":
+        from custom_components.adjustable_bed.controller_factory import create_controller
+        from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+        from custom_components.adjustable_bed.number import (
+            AdjustableBedPositionNumber,
+            _number_entities_for,
+        )
+
+        entry = hass.config_entries.async_entries(DOMAIN)[0]
+        coordinator = AdjustableBedCoordinator(hass, entry)
+        coordinator._controller = await create_controller(coordinator, BED_TYPE_VINDO, None, client)
+        assert {
+            (entity.entity_description.key, entity.native_unit_of_measurement)
+            for entity in _number_entities_for(hass, coordinator)
+            if isinstance(entity, AdjustableBedPositionNumber)
+        } == {("back_position", "%"), ("legs_position", "%")}
 
 
 async def test_reconfigure_to_tsi_rfp_requires_receiver_confirmation(hass, enable_custom_integrations):

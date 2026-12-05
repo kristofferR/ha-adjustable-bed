@@ -6,21 +6,31 @@ from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 from bleak.exc import BleakError
+from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds import vindo
 from custom_components.adjustable_bed.beds.vindo import VindoController
 from custom_components.adjustable_bed.const import (
     BED_TYPE_LINAK,
     BED_TYPE_VINDO,
+    CONF_BED_TYPE,
+    CONF_DISABLE_ANGLE_SENSING,
+    DOMAIN,
     LINAK_CONTROL_CHAR_UUID,
     LINAK_CONTROL_SERVICE_UUID,
     LINAK_POSITION_BACK_UUID,
     LINAK_POSITION_LEG_UUID,
     LINAK_POSITION_SERVICE_UUID,
 )
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.number import (
+    AdjustableBedPositionNumber,
+    _number_entities_for,
+)
 from scripts.wire_snapshot import FakeClock, virtual_time
 
 
@@ -97,6 +107,26 @@ def test_discovery_offers_vindo_beside_the_shared_linak_route(name):
     assert BED_TYPE_VINDO not in (detect_bed_type_detailed(info).ambiguous_types or ())
     info.name, info.service_uuids = "Other bed", [LINAK_CONTROL_SERVICE_UUID]
     assert BED_TYPE_VINDO not in (detect_bed_type_detailed(info).ambiguous_types or ())
+
+
+async def test_old_vindo_setup_value_still_allows_position_sliders(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:FF",
+            CONF_BED_TYPE: BED_TYPE_VINDO,
+            CONF_DISABLE_ANGLE_SENSING: True,
+        },
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    coordinator._controller = VindoController(coordinator)
+
+    assert {
+        entity.entity_description.key
+        for entity in _number_entities_for(hass, coordinator)
+        if isinstance(entity, AdjustableBedPositionNumber)
+    } == {"back_position", "legs_position"}
 
 
 async def test_position_subscriptions_gate_writes_and_guard_old_callbacks(receiver):
