@@ -310,6 +310,16 @@ def fixed_length_repeat_alarm_list() -> bytes:
     return frame(BED, 0x20, 0x05, 0x01, 0x00, 0x00)
 
 
+def motionflex_repeat_alarm(number: int, auxiliary: int, hour: int, minute: int, preset: int, mask: int) -> bytes:
+    """MotionFlex's 13-byte repeat-alarm add/update record."""
+    return frame(0xDC, 0x20, 13, 5, 1, 1, number, auxiliary, hour, minute, preset, mask)
+
+
+def motionflex_delete_alarm(number: int) -> bytes:
+    """MotionFlex's eight-byte repeat-alarm delete record."""
+    return frame(0xDC, 0x20, 8, 5, 2, 1, number)
+
+
 def strip(command_id: int, payload: bytes) -> bytes:
     """RGB-strip frame: ``04 len command 01 00 payload 00 00 sum8``."""
     body = (0x04, len(payload) + 8, command_id, 0x01, 0x00, *payload, 0x00, 0x00)

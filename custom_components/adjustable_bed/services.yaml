@@ -4482,6 +4482,25 @@ dreamsense_delete_alarm:
           max: 255
           mode: box
 
+motionflex_delete_alarm:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    alarm_number:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 255
+          mode: box
+    confirmed:
+      required: true
+      selector:
+        boolean:
+
 baseremote_settings:
   fields:
     device_id:

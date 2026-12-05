@@ -10,6 +10,11 @@ TRANSPORTS: Final = ("w1", "n1", "w5", "w4", "w3", "w2")
 REFRESH_MS: Final = 100
 MENU_DELAY_S: Final = 0.3
 LIGHT_DELAY_S: Final = 0.2
+REPEAT_ALARM_PRESETS: Final = {"zero_g": 0x45, "anti_snore": 0x46, "memory_1": 0x2E}
+REPEAT_ALARM_IDS: Final = range(1, 8)
+REPEAT_ALARM_REFRESH_S: Final = 0.2
+# The list is a stream of individual records with no observed end marker.
+REPEAT_ALARM_READ_S: Final = 5.0
 SCAN_KEYWORDS: Final = ("QRRM", "COOL", "MPE_", "209A", "BED-")
 COMMON: Final[dict[Button, int]] = {
     "head_up": 0x24,

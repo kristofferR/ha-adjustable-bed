@@ -22283,6 +22283,8 @@ reloads. Each connection needs a fresh reply before the controls are available.
 | Light timer, always on / maximum | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
 | RGB byte channels 18,52,86 (one write) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | Series 3 repeat alarm list | `6E 20 05 01 00 00 94` |
+| Series 3 save alarm 1, 06:30, weekdays, zero gravity | `DC 20 0D 05 01 01 01 00 06 1E 45 F9 73` |
+| Series 3 delete alarm 1 | `DC 20 08 05 02 01 01 0D` |
 | Legacy single alarm, 300 minutes / zero gravity | `6E 05 2C 00 9F` / `6E 06 01 45 BA` |
 | Cancel legacy single alarm | `6E 05 00 00 73` / `6E 06 00 00 74` |
 <!-- /generated -->
@@ -22319,8 +22321,18 @@ binds a new session identity, keeping callbacks from the retired subscription in
 Series 3 supports the shared `sync_clock` action. Its diagnostic **Refresh
 alarms** button requests the repeat alarm list after the bed reports clock
 support. Diagnostics show the returned alarm IDs, times, enabled state, weekdays
-and preset codes. Subsequent replies update matching IDs. Use the MotionFlex app
-to create or delete repeat alarms.
+and preset codes. Subsequent replies update matching IDs.
+
+Use [Set alarm](../SERVICES.md#set_alarm) to add or edit a Series 3 alarm
+after the bed reports clock support. Leave the slot blank to add an alarm.
+Home Assistant queries the list and chooses the lowest free slot from 1 to 7.
+Provide a reported slot to edit it. The wake options are Zero gravity,
+Anti-snore and Memory 1. An empty weekdays selection means Once. Disable a
+stored alarm with the same slot or remove it with
+[MotionFlex: delete repeat alarm](../SERVICES.md#motionflex_delete_alarm) and
+`confirmed: true`.
+The controller refreshes the list after each mutation. The packet trace
+contains individual list records with no end or empty-list marker.
 
 Existing SN300, SN500 and HC800 entries support `sync_clock` and one local
 countdown alarm through `set_alarm`. The countdown must remain positive and fit
