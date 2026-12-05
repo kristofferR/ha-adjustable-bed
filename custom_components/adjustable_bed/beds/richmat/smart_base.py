@@ -705,6 +705,8 @@ class SmartBaseController(AtlasLiftController):
         if not alarm.enabled:
             return 0
         if alarm.sound == "alarm":
+            if alarm.wake_action != "none" or alarm.massage:
+                raise invalid("smart_base_buzzer_combination")
             return 0x80
         if alarm.wake_action in _ALARM_STANDALONE:
             if alarm.massage:

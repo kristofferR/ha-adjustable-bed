@@ -1079,7 +1079,8 @@ are offered where the panel binds them. Reset requires confirmation.
 
 **Refresh bed settings** reads the receiver's accessory flags. A light
 report enables RGB and a 0–300 second timeout. A qualifying layout with a
-current alarm report can use [Set alarm](../SERVICES.md#set_alarm). Use
+current alarm report can use [Set alarm](../SERVICES.md#set_alarm). The buzzer
+is a separate alarm choice from movement and massage. Use
 [Set aroma timers](../SERVICES.md#set_aroma_timers) on a receiver that reports
 the aroma accessory.
 

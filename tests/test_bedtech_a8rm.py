@@ -221,6 +221,35 @@ async def test_bedtech_alarm_keeps_the_requested_occurrence(hass, reference, dis
     ]
 
 
+@pytest.mark.parametrize(
+    ("product", "wake_action", "massage"),
+    [("P1RM", "tv", False), ("OTRM", "none", True)],
+)
+async def test_bedtech_buzzer_rejects_other_wake_effects_before_writing(hass, product, wake_action, massage):
+    client = make_client()
+    controller, session = make_controller(hass, client, app.BEDTECH, product)
+    now = datetime(2026, 12, 5, 6, 59, tzinfo=ZoneInfo("Europe/Oslo"))
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(local_name=product)),
+        patch("homeassistant.util.dt.now", return_value=now),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        report(controller, client, "6e09010078")
+        with raises_key("smart_base_buzzer_combination"):
+            controller.validate_alarm(AlarmRequest(
+                enabled=True, hour=7, wake_action=wake_action, massage=massage,
+                sound="alarm", reference_time=now,
+            ))
+        assert [packet.hex() for packet in frames(client)] == ["6e02010071"]
+        buzzer = AlarmRequest(enabled=True, hour=7, sound="alarm", reference_time=now)
+        controller.validate_alarm(buzzer)
+        await controller.configure_alarm(buzzer)
+    assert [packet.hex() for packet in frames(client)] == [
+        "6e02010071", "6e05010074", "6e060080f4",
+    ]
+
+
 async def test_bedtech_picker_loads_a_cold_catalog_off_the_event_loop(hass):
     module_name = "custom_components.adjustable_bed.profiles.smart_base_layouts"
     previous_module = sys.modules.pop(module_name, None)

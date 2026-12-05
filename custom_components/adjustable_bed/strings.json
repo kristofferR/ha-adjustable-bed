@@ -16123,6 +16123,9 @@
     "smart_base_settings": {
       "message": "Reconnect and refresh bed settings. The bed must report this feature on the current connection; choose a valid color or 0 to 300 seconds."
     },
+    "smart_base_buzzer_combination": {
+      "message": "Choose the buzzer alone, or turn the sound off to use a wake position or massage."
+    },
     "purely_sleep_product_required": {
       "message": "Choose NXPS200 (JLRN) or PS200 (VJRM) for Purely Sleep normal mode."
     },
