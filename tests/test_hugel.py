@@ -36,6 +36,12 @@ from custom_components.adjustable_bed.profiles import hugel as app
 from custom_components.adjustable_bed.profiles.keeson_qualified import HUGEL_RECEIVER
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
+from custom_components.adjustable_bed.state_keys import (
+    MASSAGE_ACTIVE,
+    MASSAGE_PATTERN,
+    MASSAGE_TIMER_MINUTES,
+    massage_intensity,
+)
 from tests.form_helpers import finish_new_bed
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _fresh_gate
@@ -354,11 +360,27 @@ async def test_notify_retry_and_status_are_bound_to_subscription(runtime):
     callbacks[1](Mock(uuid=notify.uuid), bytearray(STATUS))
     callbacks[1](notify, bytearray(STATUS[19:]))
     assert controller.protocol_diagnostics == {}
+    keys = (MASSAGE_TIMER_MINUTES, MASSAGE_PATTERN, massage_intensity("head"), MASSAGE_ACTIVE)
+    assert [target.controller_state.get(key) for key in keys] == [None, None, None, None]
+
     callbacks[1](notify, bytearray(STATUS))
     assert controller.protocol_diagnostics["timer_mode"] == 2
+    assert [target.controller_state.get(key) for key in keys] == [20, 3, 2, True]
+
+    report = bytearray(STATUS)
+    report[11:13] = b"\x00\x00"
+    callbacks[1](notify, report)
+    assert [target.controller_state.get(key) for key in keys] == [20, 3, 0, False]
+
+    report[12] = 1
+    report[19] = 0
+    callbacks[1](notify, report)
+    assert [target.controller_state.get(key) for key in keys] == [0, 3, 0, True]
+
     await controller.stop_notify()
     callbacks[1](notify, bytearray(STATUS))
     assert controller.protocol_diagnostics == {}
+    assert [target.controller_state.get(key) for key in keys] == [None, None, None, None]
     target._cancel_disconnect_timer()
 
 

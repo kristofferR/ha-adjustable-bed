@@ -79,10 +79,10 @@ FOOTWARMING_TIMER_OPTION: Final = StateKey[str | None]("footwarming_timer_option
 # Massage, as each controller last tracked or received it. The massage number,
 # timer select and sensors read these, connected or not.
 MASSAGE_TIMER_MINUTES: Final = StateKey[int | str | None]("massage_timer")
-MASSAGE_PATTERN: Final = StateKey[int]("massage_pattern")
+MASSAGE_PATTERN: Final = StateKey[int | None]("massage_pattern")
 # The heat level a bed was last sent: off, low, medium or high.
 HEAT_LEVEL: Final = StateKey[str | None]("heat_level")
-MASSAGE_ACTIVE: Final = StateKey[bool]("massage_active")
+MASSAGE_ACTIVE: Final = StateKey[bool | None]("massage_active")
 
 # Reported alarm settings. An empty tuple is a one-shot alarm.
 ALARM_WEEKDAYS: Final = StateKey[tuple[str, ...] | None]("alarm_weekdays")

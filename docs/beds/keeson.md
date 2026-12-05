@@ -9186,10 +9186,12 @@ frame.
 #### Notifications
 
 The massage timer sensor shows the duration labeled in the app for modes
-1 to 3. Mode 4 displays an unknown duration. Timer mode, wave and reported
-strengths are also available in diagnostics. These reports and GATT write
-completion are independent. Neither confirms physical movement, massage
-power or the effect of STOP.
+1 to 3. Mode 4 displays an unknown duration. The massage wave and head
+intensity sensors show the receiver values used by the app's icons.
+**Massage running** is on when the receiver reports positive head or foot
+intensity. These readings come from notifications and become unknown when the
+subscription ends. Timer mode, wave and reported strengths are also available
+in diagnostics.
 
 #### Services
 
