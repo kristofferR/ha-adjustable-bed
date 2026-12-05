@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -12,6 +13,7 @@ from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.richmat.purely_sleep import (
     CLOCK,
     LIGHT,
@@ -22,12 +24,19 @@ from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.command_scheduler import Delivery, delivered
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
-from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
+from custom_components.adjustable_bed.cover import (
+    AdjustableBedCover,
+    _build_cover_description,
+    _cover_entities_for,
+)
 from custom_components.adjustable_bed.detection import bed_type_label
+from custom_components.adjustable_bed.entity_discovery import async_setup_dynamic_entities
 from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles.purely_sleep import PRODUCT_CHOICES
+from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
 from custom_components.adjustable_bed.services import async_register_services
+from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
 from tests.error_helpers import raises_key
 from tests.form_helpers import form_answers, suggested
 from tests.hold_lease_wire import intervals, leased_hold, virtual_clock
@@ -53,16 +62,19 @@ async def test_exact_service_roles_first_notify_write_mode_and_paced_startup(rou
         client.write_gatt_char.side_effect = lambda *args, **kwargs: timed.append(clock.now)
         await ctrl.async_on_connect(session_for(ctrl, client))
     assert frames(client) == (
-        [bytes((n,)) for n in (0, 1, 1, 0, 0)]
+        [bytes((n,)) for n in (0, 1, 1, 0, 0, 0)]
         if route == "n1"
         else list(
             map(
                 bytes.fromhex,
-                ("6e02010071", "6e08010178", "6e0a000179", "6e2100008f", "6e9a000008"),
+                (
+                    "6e02010071", "6e08010178", "6e0a000179", "6e2100008f",
+                    "6e9ac000c8", "6e9a000008",
+                ),
             )
         )
     )
-    assert [round(t, 2) for t in timed] == [0, 0.1, 0.2, 0.3, 0.4]
+    assert [round(t, 2) for t in timed] == [0, 0.1, 0.2, 0.3, 0.4, 0.5]
     assert all(
         c.args[0] is gatt.characteristics[0] and c.kwargs["response"] is not no_response
         for c in client.write_gatt_char.await_args_list
@@ -93,14 +105,17 @@ async def test_a_usable_gatt_link_is_required(missing):
 
 @pytest.mark.parametrize(
     "product",
-    ("auto", "UFRM", "VERM", "F0RM", "U5RM", "VCRM", "LFRM", "JRRN", "JSRN", "JMRN", "JNRN"),
+    ("auto", "ZR10", "PZRN", "missing"),
 )
 def test_unaccepted_products_are_never_silently_replaced(product):
     with raises_key("purely_sleep_product_required"):
         PurelySleepController(MagicMock(), product=product)
 
 
-@pytest.mark.parametrize("product", ("JLRN", "VJRM"))
+@pytest.mark.parametrize(
+    "product", ("UFRM", "VERM", "F0RM", "U5RM", "VCRM", "LFRM", "JRRN",
+                "JSRN", "JMRN", "JNRN", "JLRN", "VJRM"),
+)
 async def test_native_setup_requires_an_explicit_product(hass, product):
     flow = setup_flow(hass)
     result, _finish = await answer(flow, "purely_sleep")
@@ -274,25 +289,329 @@ async def test_received_common_state_and_v1_gate_clear_only_on_new_version(runti
     receive(sender, bytearray.fromhex("6e0e00037f"))
     assert coordinator.controller_state[CLOCK] is True
     assert coordinator.controller_state[LIGHT] is True
-    receive(sender, bytearray.fromhex("6e900001ff"))  # Branch does not prove checksum enforcement.
+    client.write_gatt_char.reset_mock()
+    receive(sender, bytearray.fromhex("6e900001ff"))  # Common replies have branch-specific checks.
+    await ctrl._version_queries
+    assert frames(client) == (
+        [bytes((op,)) for op in (0, 1, 2, 3, 4, 0, 0)]
+        if route == "n1"
+        else [
+            bytes.fromhex(frame) for frame in (
+                "6e9a100018", "6e9a300139", "6e9a30023a", "6e9a30033b",
+                "6e9a30043c", "6e9aa000a8", "6e9ab000b8",
+            )
+        ]
+    )
     assert coordinator.controller_state[VERSION] == 1
     assert ctrl.protocol_diagnostics["protocol_version"] == 1
     assert ctrl.protocol_diagnostics["clock_reply_seen"] is True
     assert ctrl.protocol_diagnostics["light_reply_seen"] is True
     assert not ctrl.controller_state_sensor_specs
     client.write_gatt_char.reset_mock()
-    with raises_key("purely_sleep_version_one"):
-        await ctrl.preset_flat()
+    await ctrl.preset_flat()
+    await ctrl.move_back_up()
     with raises_key("purely_sleep_version_one"):
         ctrl.validate_memory_recall(1)
+    with raises_key("purely_sleep_version_one"):
+        await ctrl.move_legs_up()
     assert not ctrl.supports_memory_programming
-    assert not frames(client)
+    assert [spec.key for spec in ctrl.motor_control_specs] == ["back"]
+    assert frames(client) == [packet(n, route) for n in (0x31, 0x24, 0x24, 0x6E)]
+    client.write_gatt_char.reset_mock()
     await ctrl.stop_all()
     assert frames(client) == [packet(0x6E, route)]
     ctrl.on_disconnect()
     assert coordinator.controller_state[VERSION] is None
     receive(sender, bytearray.fromhex("6e90000000"))
     assert ctrl._version == 1  # Stale callback cannot change a retired session.
+
+
+@pytest.mark.parametrize("runtime", (("JNRN", "w1"),), indirect=True)
+async def test_split_product_uses_the_selected_side_for_axes_stop_and_memory(runtime):
+    coordinator, client, _, _ = runtime
+    assert await coordinator.async_connect()
+    ctrl = coordinator.controller
+    spec, = ctrl.controller_select_specs
+    assert spec.options == ("left", "right")
+    assert spec.local_select_fn is not None
+    spec.local_select_fn("right")
+    axes = {motor.key: motor for motor in ctrl.motor_control_specs}
+    assert list(axes) == ["back", "legs", "lumbar", "pillow"]
+    client.write_gatt_char.reset_mock()
+    await axes["lumbar"].open_fn(ctrl)
+    await axes["pillow"].close_fn(ctrl)
+    await ctrl.preset_memory(2)
+    await ctrl.program_memory(2)
+    assert [frame.hex() for frame in frames(client)] == [
+        "6e01013faf", "6e01013faf", "6e01016ede",
+        "6e010142b2", "6e010142b2", "6e01016ede",
+        "6e01012f9f", "6e01012c9c",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("runtime", "reason"), [(("JSRN", "w1"), "idle_timeout"), (("JNRN", "w1"), "release")],
+    indirect=["runtime"],
+)
+async def test_split_side_survives_disconnect_and_reconnect(runtime, reason):
+    coordinator, client, _, _ = runtime
+    assert await coordinator.async_connect()
+    first = coordinator.controller
+    assert isinstance(first, PurelySleepController)
+    spec, = first.controller_select_specs
+    selector = AdjustableBedControllerSelect(coordinator, spec)
+    assert selector.current_option == "left"
+    await selector.async_select_option("right")
+    assert await coordinator.async_disconnect(reason)
+    client.write_gatt_char.reset_mock()
+
+    assert selector.options == ["left", "right"]
+    assert selector.current_option == "right"
+    await selector.async_select_option("left")
+    await selector.async_select_option("right")
+    assert not coordinator.is_connected
+    client.write_gatt_char.assert_not_awaited()
+
+    await coordinator.async_execute_controller_command(lambda controller: controller.preset_memory(2))
+    assert coordinator.controller is not first
+    assert selector.current_option == "right"
+    assert frames(client)[-1] == bytes.fromhex("6e01012f9f")
+
+    assert await coordinator.async_disconnect(reason)
+    client.services = [service("n1", "write")]
+    assert await coordinator.async_connect()
+    assert selector.current_option == "left"
+    assert selector.options == ["left"]
+    assert await coordinator.async_disconnect(reason)
+    with raises_key("option_unavailable"):
+        await selector.async_select_option("right")
+
+
+@pytest.mark.parametrize(
+    ("runtime", "off_frame", "timers"),
+    [(("VERM", "n1"), "61", []), (("VCRM", "w1"), None, [10, 20, 30])],
+    indirect=["runtime"],
+)
+async def test_massage_buttons_and_timers_follow_the_selected_model(runtime, off_frame, timers):
+    coordinator, client, _, route = runtime
+    assert await coordinator.async_connect()
+    ctrl = coordinator.controller
+    assert ctrl.supports_massage
+    assert ctrl.massage_timer_options == timers
+    client.write_gatt_char.reset_mock()
+    await ctrl.massage_head_up()
+    await ctrl.massage_foot_up()
+    await ctrl.massage_mode_step()
+    assert ctrl.supports_massage_off_control is (off_frame is not None)
+    if off_frame is not None:
+        await ctrl.massage_off()
+    if timers:
+        await ctrl.set_massage_timer(30)
+    else:
+        with raises_key("option_unavailable"):
+            await ctrl.set_massage_timer(30)
+    expected = [packet(n, route) for n in (0x4C, 0x4E, 0x48)]
+    if off_frame is not None:
+        expected.append(bytes.fromhex(off_frame))
+    if timers:
+        expected.append(bytes.fromhex("6e010061d0"))
+    assert frames(client) == expected
+
+
+@pytest.mark.parametrize("runtime", (("F0RM", "w1"),), indirect=True)
+async def test_capability_replies_gate_strip_alarm_and_detection_writes(runtime):
+    coordinator, client, _, _ = runtime
+    now = datetime(1970, 1, 2, 3, 4, 5, tzinfo=timezone(timedelta(hours=2)))
+    with patch("custom_components.adjustable_bed.beds.richmat.purely_sleep.dt_util.now", return_value=now):
+        assert await coordinator.async_connect()
+        assert [frame.hex() for frame in frames(client)[-2:]] == [
+            "6e200c08020100016085028d", "6e200d080301000102030405b6",
+        ]
+        ctrl = coordinator.controller
+        alarm = AlarmRequest(enabled=True, hour=4, minute=3, wake_action="tv", reference_time=now)
+        client.write_gatt_char.reset_mock()
+        with raises_key("purely_sleep_clock_unavailable"):
+            await ctrl.configure_alarm(alarm)
+        with raises_key("purely_sleep_strip_unavailable"):
+            await ctrl.set_light_color((0x12, 0x34, 0x56))
+        detection, = ctrl.controller_switch_specs
+        with raises_key("purely_sleep_detection_unavailable"):
+            await detection.set_fn(ctrl, True)
+        assert not frames(client)
+        sender, receive = client.start_notify.await_args.args
+        receive(sender, bytearray.fromhex("6e090100786e0e00037f6e90c101c0"))
+        unsupported_alarm = AlarmRequest(
+            enabled=True, hour=4, minute=3, wake_action="memory_2", reference_time=now,
+        )
+        with raises_key("alarm_wake_action_not_supported") as raised:
+            await ctrl.configure_alarm(unsupported_alarm)
+        assert raised.value.translation_placeholders == {
+            "device_name": coordinator.name,
+            "wake_action": "memory_2",
+            "wake_actions": "zero_g, anti_snore, memory_1, tv",
+        }
+        await ctrl.configure_alarm(alarm)
+        await ctrl.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
+        await ctrl.set_light_color((0x12, 0x34, 0x56))
+        await ctrl.set_light_timer("Always on")
+        await ctrl.lights_off()
+        await detection.set_fn(ctrl, True)
+        await detection.set_fn(ctrl, False)
+        assert [frame.hex() for frame in frames(client)] == [
+            "6e053b00ae", "6e060058cc", "6e05000073", "6e06000074",
+            "6e0cff128b", "6e0d345605", "6e0bffff77", "6e010075e4",
+            "6e88c210c8", "6e0100006f",
+        ]
+
+
+async def test_detection_switch_refreshes_on_late_capability_reply(hass, runtime):
+    coordinator, client, _, _ = runtime
+    assert await coordinator.async_connect()
+    controller = coordinator.controller
+    assert isinstance(controller, PurelySleepController)
+    spec, = controller.controller_switch_specs
+    switch = AdjustableBedControllerSwitch(coordinator, spec)
+    switch.hass = hass
+    availability = []
+    switch.async_write_ha_state = MagicMock(side_effect=lambda: availability.append(switch.available))
+    await switch.async_added_to_hass()
+    try:
+        assert not switch.available
+        availability.clear()
+
+        sender, receive = client.start_notify.await_args.args
+        receive(sender, bytearray.fromhex("6e90c101c0"))
+
+        assert availability == [True]
+        assert switch.is_on is None
+        assert await coordinator.async_disconnect()
+        assert availability[-1] is False
+    finally:
+        await switch.async_will_remove_from_hass()
+
+
+async def test_extended_reply_requires_complete_checksum_valid_record_and_expires(runtime):
+    coordinator, client, _, _ = runtime
+    assert await coordinator.async_connect()
+    ctrl = coordinator.controller
+    sender, receive = client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("ab126e200a0103020100"))
+    assert ctrl.protocol_diagnostics["motor_angles"] == {}
+    receive(sender, bytearray.fromhex("2ac86e200a01030201002ac9"))
+    assert ctrl.protocol_diagnostics["motor_angles"] == {1: 42}
+    with patch.object(asyncio.get_running_loop(), "call_later") as call_later:
+        receive(sender, bytearray.fromhex("6e200a0103020200"))
+    delay, expire = call_later.call_args.args
+    assert delay == 0.5
+    expire()
+    receive(sender, bytearray.fromhex("30d0"))
+    assert ctrl.protocol_diagnostics["motor_angles"] == {1: 42}
+    receive(sender, bytearray.fromhex("6e200a010302020030d0"))
+    assert ctrl.protocol_diagnostics["motor_angles"] == {1: 42, 2: 48}
+
+
+def _setup_axis_entities(hass, coordinator):
+    entities = {}
+    sink = MagicMock()
+    sink.has_row.return_value = True
+
+    def add(new_entities):
+        for entity in new_entities:
+            assert entity.entity_description.key not in entities
+            entity.hass = hass
+            entity.async_write_ha_state = MagicMock()
+            entities[entity.entity_description.key] = entity
+
+    sink.add_published.side_effect = add
+    async_setup_dynamic_entities(
+        coordinator.entry, coordinator, sink, lambda: _cover_entities_for(hass, coordinator)
+    )
+    return entities
+
+
+async def test_cover_platform_adds_axes_when_version_one_returns_to_normal(hass, runtime):
+    coordinator, client, _, route = runtime
+    assert await coordinator.async_connect()
+    ctrl = coordinator.controller
+    sender, receive = client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("6e90000100"))
+    await ctrl._version_queries
+    entities = _setup_axis_entities(hass, coordinator)
+    assert list(entities) == ["back"]
+
+    receive(sender, bytearray.fromhex("6e90000000"))
+    assert list(entities) == ["back", "legs", "both"]
+    assert all(entity.available for entity in entities.values())
+    client.write_gatt_char.reset_mock()
+    await entities["legs"].async_open_cover()
+    assert frames(client) == [packet(n, route) for n in (0x26, 0x26, 0x6E)]
+
+
+async def test_existing_axis_covers_follow_a_fresh_version_one_session(hass, runtime):
+    coordinator, client, _, route = runtime
+    assert await coordinator.async_connect()
+    first = coordinator.controller
+    entities = _setup_axis_entities(hass, coordinator)
+    legs = entities["legs"]
+    await legs.async_added_to_hass()
+    sender, receive = client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("6e90000100"))
+    await first._version_queries
+    assert legs.available
+    assert await coordinator.async_disconnect()
+
+    async def write(_char, value, **_kwargs):
+        if value == bytes.fromhex("6e08010178"):
+            sender, receive = client.start_notify.await_args.args
+            receive(sender, bytearray.fromhex("6e090100786e90000100"))
+
+    client.write_gatt_char.side_effect = write
+    assert await coordinator.async_connect()
+    assert coordinator.controller is not first
+    await coordinator.controller._version_queries
+    assert legs is entities["legs"]
+    assert not legs.available
+    assert legs.async_write_ha_state.called
+    assert entities["back"].available
+    client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = None
+    await legs.async_open_cover()
+    assert not frames(client)
+    sender, receive = client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("6e90000000"))
+    assert legs.available
+    await legs.async_close_cover()
+    assert frames(client) == [packet(n, route) for n in (0x27, 0x27, 0x6E)]
+
+
+@pytest.mark.parametrize("runtime", (("F0RM", "w1"),), indirect=True)
+async def test_version_change_before_clock_sync_uses_the_clock_error(runtime):
+    coordinator, client, _, _ = runtime
+    assert await coordinator.async_connect()
+    ctrl = coordinator.controller
+    assert ctrl.supports_clock_sync
+    sender, receive = client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("6e90000100"))
+    await ctrl._version_queries
+    client.write_gatt_char.reset_mock()
+    with raises_key("clock_sync_not_supported"):
+        await ctrl.sync_clock()
+    assert not frames(client)
+
+
+async def test_late_version_one_keeps_built_axes_but_rejects_preset_writes(runtime):
+    coordinator, client, _, route = runtime
+    assert await coordinator.async_connect()
+    ctrl = coordinator.controller
+    assert [axis.key for axis in ctrl.motor_control_specs] == ["back", "legs", "both"]
+    sender, receive = client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("6e90000100"))
+    await ctrl._version_queries
+    client.write_gatt_char.reset_mock()
+    await ctrl.move_legs_down()
+    with raises_key("purely_sleep_version_one"):
+        await ctrl.preset_tv()
+    assert frames(client) == [packet(code, route) for code in (0x27, 0x27, 0x6E)]
 
 
 @pytest.mark.parametrize(
@@ -393,6 +712,8 @@ async def test_pair_checks_every_live_target_before_recalling_or_saving(hass, ac
                 await ctrl.async_on_connect(session_for(ctrl, bed.client))
                 bed.client.write_gatt_char.reset_mock()
             made.items[1].controller._receive_notification("notify", bytes.fromhex("6e90000100"))
+            await made.items[1].controller._version_queries
+            made.items[1].client.write_gatt_char.reset_mock()
             with (
                 patch(
                     "custom_components.adjustable_bed.services._resolve_sided_targets",
@@ -465,9 +786,10 @@ async def test_motion_cleanup_survives_cancellation_failure_and_version_change(r
     ctrl = coordinator.controller
     client.write_gatt_char.reset_mock()
     entered, finish = asyncio.Event(), asyncio.Event()
+    moving = 0x26 if reason == "version_one" else 0x24
 
     async def write(_char, frame, **_kwargs):
-        if frame == packet(0x24, route):
+        if frame == packet(moving, route):
             entered.set()
             await finish.wait()
             if reason == "write_failure":
@@ -476,7 +798,8 @@ async def test_motion_cleanup_survives_cancellation_failure_and_version_change(r
                 ctrl._receive_notification("notify", bytes.fromhex("6e90000100"))
 
     client.write_gatt_char.side_effect = write
-    holding = asyncio.create_task(ctrl.move_back_up())
+    move = ctrl.move_legs_up if reason == "version_one" else ctrl.move_back_up
+    holding = asyncio.create_task(move())
     await entered.wait()
     if reason == "cancel":
         holding.cancel()
@@ -490,7 +813,8 @@ async def test_motion_cleanup_survives_cancellation_failure_and_version_change(r
     )
     with pytest.raises(expected):
         await holding
-    assert frames(client) == [packet(n, route) for n in (0x24, 0x6E)]
+    movement = [frame for frame in frames(client) if frame[:2] != b"\x6e\x9a"]
+    assert movement == [packet(n, route) for n in (moving, 0x6E)]
 
 
 @pytest.mark.parametrize("runtime", (("JLRN", "w1"), ("VJRM", "n1")), indirect=True)
@@ -510,10 +834,10 @@ async def test_real_reconnect_retains_version_exclusion_until_a_fresh_reply(runt
     assert coordinator.controller_state[CLOCK] is None
     assert coordinator.controller_state[LIGHT] is None
     # Startup queries are still allowed; there has been no fresh version reply.
-    assert len(frames(client)) == 10
+    assert len(frames(client)) == 12
     client.write_gatt_char.reset_mock()
     with raises_key("purely_sleep_version_one"):
-        await coordinator.controller.preset_flat()
+        coordinator.controller.validate_memory_recall(1)
     assert not frames(client)
     await coordinator.controller.stop_all()
     assert frames(client) == [packet(0x6E, route)]
@@ -658,15 +982,15 @@ async def test_replacement_coordinators_restore_only_the_same_physical_product(
         assert isinstance(restored, PurelySleepController)
         if excluded:
             with raises_key("purely_sleep_version_one"):
-                restored.validate_button_press("preset_flat")
+                restored.validate_button_press("preset_memory_1")
         else:
-            restored.validate_button_press("preset_flat")
+            restored.validate_button_press("preset_memory_1")
     finally:
         await replacement.async_shutdown()
 
 
 @pytest.mark.parametrize(
-    "key", ("preset_tv", "preset_flat", "preset_anti_snore", "preset_zero_g", "preset_lounge")
+    "key", ("preset_tv", "preset_anti_snore", "preset_zero_g", "preset_lounge")
 )
 @pytest.mark.parametrize("already_created", (False, True))
 async def test_native_both_presets_preflight_each_version_before_any_peer_write(
@@ -689,6 +1013,8 @@ async def test_native_both_presets_preflight_each_version_before_any_peer_write(
                 _combined_button_entities_for(made.pair, made.items) if already_created else None
             )
             made.items[1].controller._receive_notification("notify", bytes.fromhex("6e90000100"))
+            await made.items[1].controller._version_queries
+            made.items[1].client.write_gatt_char.reset_mock()
             if buttons is None:
                 buttons = _combined_button_entities_for(made.pair, made.items)
             button = next(b for b in buttons if b.entity_description.key == key)
@@ -700,7 +1026,6 @@ async def test_native_both_presets_preflight_each_version_before_any_peer_write(
             await button.async_press()
             opcode = {
                 "preset_tv": 0x58,
-                "preset_flat": 0x31,
                 "preset_anti_snore": 0x46,
                 "preset_zero_g": 0x45,
                 "preset_lounge": 0x59,

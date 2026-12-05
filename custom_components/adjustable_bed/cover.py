@@ -53,6 +53,7 @@ class AdjustableBedCoverEntityDescription(CoverEntityDescription):
     scheduler_resource: str | None = None
     hold: ControllerMotorHoldSpec | None = None
     stop_scope: Literal["motor", "side"] | None = None
+    available_fn: Callable[[BedController], bool] | None = None
     requires_live_connection: bool = False
     reconnect_direction_state: StateKey[bool] | None = None
     stop_only_state: AnyStateKey | None = None
@@ -302,6 +303,7 @@ def _build_cover_description(
         scheduler_resource=spec.scheduler_resource,
         hold=spec.hold,
         stop_scope=spec.stop_scope,
+        available_fn=spec.available_fn,
         requires_live_connection=spec.requires_live_connection,
         reconnect_direction_state=spec.reconnect_direction_state,
         stop_only_state=spec.stop_only_state,
@@ -335,14 +337,15 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
         """Refresh availability when the negotiated motor route changes."""
         await super().async_added_to_hass()
         controller = self._coordinator.capability_controller
-        if self.entity_description.requires_live_connection:
+        if self.entity_description.requires_live_connection or self.entity_description.available_fn:
             self.async_on_remove(
                 self._coordinator.register_connection_state_callback(
                     lambda _connected: self.async_write_ha_state()
                 )
             )
         if (
-            self.entity_description.stop_only_state is not None
+            self.entity_description.available_fn is not None
+            or self.entity_description.stop_only_state is not None
             or self.entity_description.reconnect_direction_state is not None
             or octo_controller(controller) is not None
         ):
@@ -354,6 +357,10 @@ class AdjustableBedCover(AdjustableBedEntity, CoverEntity):
 
     @property
     def _directions_available(self) -> bool:
+        if (available_fn := self.entity_description.available_fn) is not None:
+            controller = self._coordinator.capability_controller
+            if controller is None or not available_fn(controller):
+                return False
         if not self.entity_description.requires_live_connection:
             return True
         if self._coordinator.is_connected:

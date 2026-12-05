@@ -799,7 +799,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | OrmatekTechnoSmart | [Techno Smart setup](beds/keeson.md#ormatek-technosmart): choose New or Lite, and the Okin or SmartBed remote. Each bed of a combined pair keeps its own. Use **Reconfigure** to change the app or model. |
 | Power Bob Base | Choose Elite, Elite SH, Ultra or Ultra SH, then Standard, Split head or Split installation. Each bed of a combined pair keeps its own product and layout. SH products can control one side, except over the Nordic connection. See [Power Bob Base](beds/richmat.md#power-bob-base). |
 | PowersBedding | Choose **PowersBedding app** for its fixed two-motor screen. The Bluetooth name and manufacturer query select the receiver route automatically; each receiver in a pair keeps its own name and massage levels. See [PowersBedding](beds/keeson.md#powersbedding). |
-| Purely Sleep | Choose NXPS200 (JLRN) or PS200 (VJRM), normal mode, explicitly. See [controls and limits](beds/richmat.md#purely-sleep). |
+| Purely Sleep | Choose the PS, BT or NXPS product shown in the app. See [controls and limits](beds/richmat.md#purely-sleep). |
 | Relax Motion | Numeric advertisement model, preserved across reconnects, and the exact app page / label language. See [setup](beds/relax-motion.md#detection--setup). |
 | Remacro | [One question for Slumberland, The Brick or Jerome's](beds/remacro.md#home-assistant-setup), offering the apps that list the model the bed advertises, or all three when none does. Reconfigure changes the app, and checks that it lists the bed's model. |
 | Resident Adjustable Base | See the [setup steps](beds/okin-nframe.md#resident-adjustable-base). |

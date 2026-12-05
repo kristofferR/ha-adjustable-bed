@@ -455,7 +455,7 @@ from .discovery_hints import (
 )
 from .discovery_hints._hints import ManufacturerHint, NameHint
 from .discovery_hints.linak import matches_vindo_advertisement
-from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, TOPCARE_NAME_HINT
+from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, PURELY_SLEEP_NAME_HINT, TOPCARE_NAME_HINT
 from .profiles import aeroflex_bed
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
@@ -1093,7 +1093,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SMART_BASE: "Smart Base app (200IV2 / A8RM)",
     BED_TYPE_BEDTECH_BED_CONTROL: "Bedtech Bed Control (200IV2 / A8RM)",
     BED_TYPE_RICHMAT_EASY_REST: "Richmat Easy Rest (A8RM)",
-    BED_TYPE_PURELY_SLEEP: "Purely Sleep app (NXPS200 / PS200, normal mode)",
+    BED_TYPE_PURELY_SLEEP: "Purely Sleep app (PS / BT / NXPS)",
     BED_TYPE_COMFORT_BED: "Comfort Bed app (ComfortCareBed)",
     BED_TYPE_ATLAS_LIFT: "Atlas Lift app (Cama Lift)",
     BED_TYPE_RICHMAT: "Richmat / RMControl app",
@@ -1806,6 +1806,8 @@ def detect_bed_type(service_info: BluetoothServiceInfoBleak) -> str | None:
     result = detect_new_bed(service_info)
     if result.bed_type == BED_TYPE_IFIT:
         return None  # The shared prefix only suggests the app.
+    if result.bed_type == BED_TYPE_PURELY_SLEEP:
+        return None  # Purely Sleep always needs an explicit product choice.
     if result.bed_type in ("sven", BED_TYPE_JUNASLEEP, "intellibed", "active_sleep", "roewa", "avek", BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE, BED_TYPE_ATLAS_LIFT, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, "dorsal", BED_TYPE_SIMMONS_BLUE, "sleep_assistant", BED_TYPE_AXIS, BED_TYPE_SLEEP_ASSIST_PRO, "thrivesleep", "super_colchones", "bobpowerbase", BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_MOTOMOTION, BED_TYPE_AMADA, BED_TYPE_N32_MOTION_BED, BED_TYPE_SYMPHONY, BED_TYPE_MLINE, BED_TYPE_OKIMIKI) and result.confidence < 0.7:
         return None  # An app name hint requires an explicit product choice.
     return result.bed_type
@@ -2678,6 +2680,17 @@ def _detect_shared_app_candidates(
         else:
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_COMFORT_BED]))
         result.signals.append("name:comfort_bed_app_candidate")
+    if (
+        isinstance(local_name, str)
+        and PURELY_SLEEP_NAME_HINT.matches_name(local_name)
+        and (result.bed_type == BED_TYPE_RICHMAT or result.confidence < 0.7)
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_PURELY_SLEEP, 0.3
+        elif result.bed_type != BED_TYPE_PURELY_SLEEP:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_PURELY_SLEEP]
+        result.signals.append("name:purely_sleep_app_candidate")
     if (
         getattr(service_info, "advertisement", None) is not None
         and ergobed_eligible(local_name)

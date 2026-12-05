@@ -2621,7 +2621,7 @@ def default_scenario(bed_type: str) -> Scenario:
                         entry_data={const.CONF_PROTOCOL_VARIANT: "afeg302"}, layout_id="super_colchones:n1")
     if bed_type == const.BED_TYPE_PURELY_SLEEP:
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="JLRN",
-                        layout_id="atlas_lift:w1")
+                        layout_id="atlas_lift:w1", replies={"write:6e9ac000c8": "6e90c101c0"})
     if bed_type == "topcare":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="topcare:n1")
     if bed_type == "sven":
@@ -4906,9 +4906,16 @@ def build_scenarios() -> list[Scenario]:
             entry_data={**lift_bed.entry_data, "ble_device_name": f"HHC00000{suffix}"},
         ))
 
-    for product, route in (("JLRN", "n1"), ("VJRM", "n1"), ("VJRM", "w1")):
+    for product, route in (
+        ("JLRN", "n1"), ("VJRM", "n1"), ("VJRM", "w1"),
+        ("F0RM", "w1"), ("JNRN", "w1"), ("VERM", "n1"),
+    ):
+        detection_query = "6e9ac000c8" if route == "w1" else "00"
+        replies = {f"write:{detection_query}": "6e90c101c0"}
+        if product == "F0RM":
+            replies.update({"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f"})
         scenarios.append(Scenario(id=f"purely_sleep:{product}:{route}", bed_type="purely_sleep",
-            protocol_variant=product, layout_id=f"atlas_lift:{route}"))
+            protocol_variant=product, layout_id=f"atlas_lift:{route}", replies=replies))
     # My Side's own four picker products on each accepted GATT route. Reuse
     # stored physical layouts without changing any previous peer scenario.
     for product in ("76", "77", "78", "79"):

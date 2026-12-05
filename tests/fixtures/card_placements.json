@@ -6412,6 +6412,9 @@
  "select:paramount_speed": {
   "card_section": "utility"
  },
+ "select:purely_sleep_side": {
+  "card_section": "motors"
+ },
  "select:remacro_control_side": {
   "card_section": "motors"
  },
@@ -8510,6 +8513,9 @@
   "card_section": "utility"
  },
  "switch:paramount_switch_prohibition": {
+  "card_section": "utility"
+ },
+ "switch:purely_sleep_detection": {
   "card_section": "utility"
  },
  "switch:relax_motion_snore": {

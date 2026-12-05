@@ -9,12 +9,14 @@ from ..const import (
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_JEROME_ADJUSTABLE_BASE,
     BED_TYPE_LEGGETT_WILINKE,
+    BED_TYPE_PURELY_SLEEP,
     BED_TYPE_RICHMAT,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     RICHMAT_NORDIC_SERVICE_UUID,
     RICHMAT_WILINKE_W4_SERVICE_UUID,
 )
 from ..profiles.jerome_adjustable_base import SCAN_TERMS
+from ..profiles.purely_sleep import SCAN_KEYWORDS as PURELY_SLEEP_SCAN_KEYWORDS
 from ..profiles.richmat import ATLAS_LIFT_SCAN_KEYWORD, TOPCARE_SCAN_KEYWORD
 from ._hints import Hint, names, services
 
@@ -22,10 +24,17 @@ ATLAS_LIFT_NAME_HINT = names(
     ATLAS_LIFT_SCAN_KEYWORD, bed_types={BED_TYPE_ATLAS_LIFT}, anywhere=True
 )
 TOPCARE_NAME_HINT = names(TOPCARE_SCAN_KEYWORD, bed_types={"topcare"}, anywhere=True)
+PURELY_SLEEP_NAME_HINT = names(
+    *PURELY_SLEEP_SCAN_KEYWORDS,
+    bed_types={BED_TYPE_PURELY_SLEEP},
+    anywhere=True,
+    packet_name_only=True,
+)
 
 HINTS: tuple[Hint, ...] = (
     ATLAS_LIFT_NAME_HINT,
     TOPCARE_NAME_HINT,
+    PURELY_SLEEP_NAME_HINT,
     # Luuna's case-sensitive contains filters. HA can gate their prefix subset;
     # common services cover interior matches. They never select its product.
     names(*SCAN_TERMS, bed_types={BED_TYPE_RICHMAT, BED_TYPE_JEROME_ADJUSTABLE_BASE}, anywhere=True),
