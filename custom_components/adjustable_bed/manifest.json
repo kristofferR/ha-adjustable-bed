@@ -1810,6 +1810,9 @@
       "connectable": true
     },
     {
+      "local_name": "H122*"
+    },
+    {
       "local_name": "H2RM*"
     },
     {
@@ -2758,6 +2761,12 @@
     },
     {
       "local_name": "M5RN*"
+    },
+    {
+      "local_name": "M61S*"
+    },
+    {
+      "local_name": "M62BS*"
     },
     {
       "local_name": "M6RM*"

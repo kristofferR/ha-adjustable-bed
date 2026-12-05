@@ -9001,6 +9001,7 @@
 "motionflex:w5": {"services": {"0000e0ff-3c17-d293-8e48-14fe2e4da212": ["00000002-3c17-d293-8e48-14fe2e4da212", "00000003-3c17-d293-8e48-14fe2e4da212"]}, "properties": {"00000002-3c17-d293-8e48-14fe2e4da212": ["write", "write-without-response"], "00000003-3c17-d293-8e48-14fe2e4da212": ["notify"]}},
 "ai_bed": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}},
 "mpe_v2": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write-without-response", "notify"]}},
+"mpe_v2:adaptive": {"services": {"8653000a-43e6-47b7-9cb0-5fc21d4ae340": ["8653000c-43e6-47b7-9cb0-5fc21d4ae340", "8653000b-43e6-47b7-9cb0-5fc21d4ae340"]}, "properties": {"8653000c-43e6-47b7-9cb0-5fc21d4ae340": ["write-without-response"], "8653000b-43e6-47b7-9cb0-5fc21d4ae340": ["notify"]}},
 "ai_bed:hj001": {"services": {"0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]}},
 "ai_bed:limos": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}},
 "ai_bed:qrrm": {"services": {"0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]}},

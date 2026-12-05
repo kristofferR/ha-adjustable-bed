@@ -28,7 +28,7 @@ from ...profiles.ai_bed import (
     Profile,
     esp_name,
 )
-from ...profiles.mpe_v2 import COMFORT_COMMANDS, COMFORT_MODELS
+from ...profiles.mpe_v2 import ADAPTIVE_MODELS, COMFORT_COMMANDS, COMFORT_MODELS, SETTINGS_MODELS
 from ...profiles.mpe_v2 import MODEL_PROFILES as MPE_MODEL_PROFILES
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
@@ -1078,7 +1078,8 @@ DIAGNOSTICS = {"status", "capabilities", "firmware", "build_target"}
 class MpeV2Controller(AiBedController):
     def __init__(self, ctx: BuildContext) -> None:
         model = ctx.variant or ""
-        profiles = MPE_MODEL_PROFILES if ctx.bed_type == BED_TYPE_MPE_V2 else PROFILES
+        self._is_mpe_app = ctx.bed_type == BED_TYPE_MPE_V2
+        profiles = MPE_MODEL_PROFILES if self._is_mpe_app else PROFILES
         name = ctx.live_device_name or str(ctx.data.get(CONF_BLE_DEVICE_NAME, ""))
         super().__init__(
             ctx.coordinator, profiles.get(model, PROFILES["unselected"]), name,
@@ -1088,6 +1089,7 @@ class MpeV2Controller(AiBedController):
         self._receiver_client = ctx.client
         self._has_massage = model in COMFORT_MODELS and ctx.data.get(CONF_HAS_MASSAGE) is True
         self._has_light = model in COMFORT_MODELS and ctx.data.get(CONF_HAS_LIGHT) is True
+        self._settings: dict[str, dict[str, int | bool]] = {}
 
     @property
     def supports_massage(self) -> bool:
@@ -1096,6 +1098,46 @@ class MpeV2Controller(AiBedController):
     @property
     def supports_lights(self) -> bool:
         return self._has_light
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        specs = super().controller_button_specs
+        if not self._is_mpe_app or self._model not in COMFORT_MODELS:
+            return specs
+        return (*specs, ControllerButtonSpec(
+            "mpe_read_settings", "Refresh bed settings", partial(press, action="mpe_read_settings"),
+            translation_key="mpe_read_settings", diagnostic=True, inspection=True,
+            cancel_movement=False, entity_registry_enabled_default=False,
+        ))
+
+    async def action(self, key: str) -> None:
+        if not self._is_mpe_app or key != "mpe_read_settings" or self._model not in COMFORT_MODELS:
+            await super().action(key)
+            return
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        if await self._send(link, codec.frame(0x22), cancel) and esp_name(self.name):
+            await self._send(link, codec.frame(0xA3), cancel)
+        elif esp_name(self.name):
+            note_frame_skipped()
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, Any]:
+        return {**super().protocol_diagnostics, **self._settings}
+
+    def _receive(self, link: Link, data: bytes) -> None:
+        super()._receive(link, data)
+        if (
+            self._is_mpe_app
+            and self._model in SETTINGS_MODELS
+            and (reply := codec.parse_mpe_settings(data))
+        ):
+            kind, values = reply
+            self._settings[kind] = values
+
+    def on_disconnect(self) -> None:
+        super().on_disconnect()
+        self._settings.clear()
 
     def _gatt_roles(
         self, client: BleakClient
@@ -1108,6 +1150,11 @@ class MpeV2Controller(AiBedController):
 
 async def build_controller(ctx: BuildContext) -> AiBedController:
     if ctx.bed_type == BED_TYPE_MPE_V2 or ctx.variant in V2_SELECTORS:
+        if ctx.variant in ADAPTIVE_MODELS:
+            await ctx.preload("ai_bed.adaptive")
+            from .adaptive import MpeAdaptiveController
+
+            return MpeAdaptiveController(ctx)
         return MpeV2Controller(ctx)
     route = ctx.variant if ctx.variant in PROFILES else "unselected"
     name = ctx.live_device_name or str(ctx.data.get(CONF_BLE_DEVICE_NAME, ""))

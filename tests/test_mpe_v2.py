@@ -77,7 +77,7 @@ def test_stock_models_and_vectors(model, selectors, interval):
         assert receiver_model(selector.lower()) is None
     profile = MODEL_PROFILES[model]
     assert profile.refresh_ms == interval
-    expected = MOTION | RECALLS | SAVES if interval == 500 else MOTION
+    expected = MOTION | RECALLS | SAVES
     assert {k: profile.encode(a).hex() for k, a in profile.actions.items()} == expected
     assert profile.execution.hold_controls == MOTION.keys()
 
@@ -94,13 +94,15 @@ def test_factory_priority_and_other_routes():
     assert receiver_model("MpeV2B-2-limos-HJ") == "202"
     assert receiver_model("limos-MPE_HJ001") == "limos"
     assert receiver_model("MPE_HJ001-QRRM") == "hj001"
-    for name in ("H122-MpeV2L-1", "MpeV2C-5", "MpeV3C-5", "MPE_HJ008-limos", "M800"):
+    assert receiver_model("H122-MpeV2L-1") == "h122"
+    for name in ("MpeV2C-5", "MpeV3C-5", "MPE_HJ008-limos", "M800"):
         assert receiver_model(name) is None
 
 
 @pytest.mark.parametrize(("name", "candidate"), [
     ("MpeV2B-3", True), ("mpev2b-3", False), ("Receiver", False),
     ("MpeV3L-9", True), ("MPE_HJ010", True), ("MPE_HJ008", False), ("limos", True),
+    ("H122", True), ("M62BS", True), ("M61S", True), ("m61s", False),
 ])
 def test_shared_service_cannot_select_the_app(mock_bluetooth_service_info, name, candidate):
     info = mock_bluetooth_service_info
@@ -164,14 +166,18 @@ async def test_v3_uses_its_own_proven_actions_and_no_ai_bed_only_controls(model,
         await controller.stop_keepalive()
 
 
-async def test_v2_saves_are_confirmed_single_writes():
-    client, control = receiver(name="MpeV2B-2", model="202")
-    _, controller = await live_controller(client, "202", "MpeV2B-2")
+@pytest.mark.parametrize(("model", "name"), [
+    ("201", "MpeV2B-3"), ("203", "MpeV2L-3"), ("202", "MpeV2B-2"),
+])
+async def test_v2_presets_are_single_writes(model, name):
+    client, control = receiver(name=name, model=model)
+    _, controller = await live_controller(client, model, name)
     try:
         await controller.start_notify()
-        for key, frame in SAVES.items():
+        for key, frame in (RECALLS | SAVES).items():
             spec = next(spec for spec in controller.controller_button_specs if spec.key == f"ai_bed_{key}")
-            assert spec.requires_confirmation and spec.hold is None
+            assert spec.requires_confirmation == (key in SAVES)
+            assert spec.hold is None
             await controller.action(key)
             client.write_gatt_char.assert_awaited_once_with(
                 control, bytes.fromhex(frame), response=False,
@@ -179,6 +185,38 @@ async def test_v2_saves_are_confirmed_single_writes():
             client.write_gatt_char.reset_mock()
     finally:
         await controller.stop_keepalive()
+
+
+async def test_settings_readback_is_xor_checked_and_independent_of_comfort_choices():
+    name = "MpeV3B-5E"
+    client, control = receiver(name=name, model="305")
+    _, controller = await live_controller(client, "305", name, massage=True, light=False)
+    try:
+        await controller.start_notify()
+        notify = client.start_notify.await_args.args[1]
+        capability = bytes.fromhex("bb f5 a4 03 01 00 e8")
+        notify(0, bytearray(capability))
+        assert controller.protocol_diagnostics["capabilities"] == {
+            "protocol_version": 3, "capability_length": 1,
+            "capability_byte": 0, "vibration_flag": False,
+        }
+        assert controller.supports_massage and not controller.supports_lights
+        notify(0, bytearray(bytes.fromhex("bb 00 23 02 07 30 40 08 00 01 0a ee")))
+        assert controller.protocol_diagnostics["inflation_and_wake"] == {
+            "inflationHour": 7, "inflationMinute": 48, "inflationWeek": 64,
+            "wakeHour": 8, "wakeMinute": 0, "wakeWeek": 1,
+            "inflationEnabled": True, "wakeEnabled": True,
+        }
+        notify(0, bytearray(capability[:-1] + b"\x00"))
+        assert controller.protocol_diagnostics["capabilities"]["capability_byte"] == 0
+        button = next(spec for spec in controller.controller_button_specs if spec.key == "mpe_read_settings")
+        await button.press_fn(controller)
+        assert client.write_gatt_char.await_args_list == [
+            call(control, bytes.fromhex(frame), response=False) for frame in ("aa04228c", "aa04a30d")
+        ]
+    finally:
+        await controller.stop_keepalive()
+    assert "capabilities" not in controller.protocol_diagnostics
 
 
 @pytest.mark.parametrize(("model", "name"), [("202", "MpeV2B-2"), ("305", "MpeV3B-5")])
@@ -313,6 +351,7 @@ async def test_ai_bed_v2_uses_live_app_route_and_wake_schedule(model, name):
         assert controller.supports_lights is (model == "209")
         assert controller.supports_clock_sync is (model == "201")
         assert controller.alarm_capability is not None
+        assert "mpe_read_settings" not in {spec.key for spec in controller.controller_button_specs}
         await controller.action("decomp_program")
         now = datetime(2026, 11, 27, 11, 22, 33, tzinfo=UTC)
         for enabled in (True, False):
@@ -505,6 +544,7 @@ async def test_cancel_after_motion_drops_release_when_the_link_changes(monkeypat
     ("201", "MpeV2B-3", "wrong_gatt"),
     ("201", "MpeV2B-3", "stale"),
     ("305", "MpeV3B-5", "qualified"),
+    ("h122", "H122", "qualified"),
     ("hj001", "MPE_HJ011", "qualified"),
     ("limos", "limos", "qualified"),
 ])

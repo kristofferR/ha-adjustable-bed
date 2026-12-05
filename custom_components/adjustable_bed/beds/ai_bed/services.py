@@ -12,6 +12,7 @@ from ...alarm import WEEKDAYS as MONDAY_FIRST_WEEKDAYS
 from ...const import DOMAIN
 from ...errors import invalid, rejected
 from ...import_executor import async_import_modules
+from ...profiles.mpe_v2 import ADAPTIVE_ZONES
 from ...services import (
     DEVICE_IDS,
     SIDE_FIELD,
@@ -114,6 +115,35 @@ async def handle_production_qc(call: ServiceCall) -> ServiceResponse:
     return response
 
 
+async def handle_firmness(call: ServiceCall) -> None:
+    targets = _call_targets(call)
+    data = call.data
+    zones = {zone: data[zone] for zone in ADAPTIVE_ZONES if zone in data}
+    side = int(data["mattress_side"] == "right")
+    await async_import_modules(call.hass, "beds.ai_bed.adaptive")
+    from .adaptive import MpeAdaptiveController
+
+    def validate(bed: MpeAdaptiveController) -> None:
+        bed.firmness_command(side, zones)
+
+    await _preflight_and_execute(
+        targets, MpeAdaptiveController,
+        lambda bed: bed.set_firmness(side, zones),
+        validate=validate,
+    )
+
+
+async def handle_sleep_schedule(call: ServiceCall) -> None:
+    targets = _call_targets(call)
+    await async_import_modules(call.hass, "beds.ai_bed.adaptive")
+    from .adaptive import MpeAdaptiveController
+
+    await _preflight_and_execute(
+        targets, MpeAdaptiveController,
+        lambda bed: bed.set_sleep_schedule(call.data["start_time"], call.data["end_time"]),
+    )
+
+
 def register_services(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN,
@@ -164,4 +194,23 @@ def register_services(hass: HomeAssistant) -> None:
             }
         ),
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN, "mpe_set_firmness", handle_firmness,
+        schema=vol.Schema({
+            vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
+            vol.Required("mattress_side"): vol.In(("left", "right")),
+            **{vol.Optional(zone): vol.All(_whole_number, vol.Range(min=15, max=100))
+               for zone in ADAPTIVE_ZONES},
+            **SIDE_FIELD,
+        }),
+    )
+    hass.services.async_register(
+        DOMAIN, "mpe_set_sleep_schedule", handle_sleep_schedule,
+        schema=vol.Schema({
+            vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
+            vol.Required("start_time"): cv.time,
+            vol.Required("end_time"): cv.time,
+            **SIDE_FIELD,
+        }),
     )

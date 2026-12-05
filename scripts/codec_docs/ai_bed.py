@@ -76,7 +76,7 @@ def mpe_models() -> str:
                 (
                     model,
                     ", ".join(f"`{name}`" for name in MODEL_SELECTORS[model]),
-                    str(MODEL_PROFILES[model].refresh_ms),
+                    str(MODEL_PROFILES[model].refresh_ms or "n/a"),
                 )
                 for model in sorted(MODEL_SELECTORS)
             ),

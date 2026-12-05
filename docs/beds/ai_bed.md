@@ -9,7 +9,7 @@
 - AI Bed 305, 307 and 309 share the primary control screen. Bluetooth names contain `MpeV3B-5`, `MpeV3L-5`, `MpeV3B-7`, `MpeV3L-7`, `MpeV3B-9` or `MpeV3L-9`.
 - AI Bed older V2 models 201, 202, 203, 207 and 209.
 - [Limos](limoss.md#ai-bed-limos), [HJ001 and QRRM](richmat.md#ai-bed-hj001-and-qrrm) use existing codecs with separate app profiles.
-- MPE Smart Bedding models 201, 202, 203, 207, 209, 305, 307 and 309, plus Limos, HJ001/HJ010/HJ011 and QRRM.
+- MPE Smart Bedding models 201, 202, 203, 207, 209, 305, 307 and 309, plus Limos, HJ001/HJ010/HJ011, QRRM and the H122, M62BS and M61S adaptive mattresses.
 
 ## Apps
 
@@ -267,14 +267,19 @@ For models 202, 207, 209, 305, 307 and 309, enable **Massage controls** and
 | 305 | `MpeV3B-5`, `MpeV3L-5` | 500 |
 | 307 | `MpeV3B-7`, `MpeV3L-7` | 500 |
 | 309 | `MpeV3B-9`, `MpeV3L-9` | 500 |
+| h122 | `H122` | n/a |
 | hj001 | `MPE_HJ001`, `MPE_HJ010`, `MPE_HJ011` | 30 |
 | limos | `limos` | 100 |
+| m61s | `M61S` | n/a |
+| m62bs | `M62BS` | n/a |
 | qrrm | `QRRM` | 30 |
 <!-- /generated -->
 
 The numbered models and Limos use FFE0 with one FFE1 characteristic for writes
 and notifications or indications. HJ001 and QRRM use FEE9 with separate
-characteristics for those roles. An ESPHome proxy must support clearing its own
+characteristics for those roles. H122, M62BS and M61S use service
+`8653000a-43e6-47b7-9cb0-5fc21d4ae340`, with `8653000c` for writes and
+`8653000b` for notifications. An ESPHome proxy must support clearing its own
 GATT cache so Home Assistant can verify the roles after reconnecting through
 that proxy.
 
@@ -284,8 +289,8 @@ variants advertise the same name and service.
 
 ### Controls
 
-All eight numbered models offer Head, Foot and Both movement. The 202, 207 and
-209 models add the recalls and saves below. A confirmed save sends one frame.
+All eight numbered models offer Head, Foot and Both movement. The 201, 202, 203,
+207 and 209 models use the recalls and saves below. A confirmed save sends one frame.
 The 305, 307 and 309 models use the same controls, with Wake-up recall in place of
 Decompression recall and save.
 
@@ -361,10 +366,27 @@ one second, following the app's programming gesture.
 | Both down | `DD 28 6D D2 E9 42 A6 4D AA F8` | Held |
 <!-- /generated -->
 
+H122, M62BS and M61S provide six firmness zones on each mattress side, in the
+order Shoulder, Back, Waist, Lumbar, Hip and Leg. Each slider accepts levels
+15–100 in steps of five. Auto, Sleep aid and Floating are separate switches on
+each side. Sleep aid and Floating use the same mode setting. The Manual
+adjustment mode select offers Standard, Light and Experience.
+
+Use [Set mattress firmness](../SERVICES.md#mpe_set_firmness) to recall several
+zone settings in one write or save those values in a Home Assistant script.
+[Set adaptive sleep schedule](../SERVICES.md#mpe_set_sleep_schedule) sends a
+start and end time at minute precision.
+
 ### Positions and state
 
-The integration forwards notifications as raw data. Position and capability
-reply fields remain unverified.
+Adaptive mattress notifications update the firmness sliders, mode switches and
+reported countdowns. The diagnostic report keeps firmness values outside the
+slider range and additional H122 readback fields. Numbered models and HJ001
+decode capability, inflation, wake, sleep timer and heating replies into
+diagnostics. Enable the **Refresh bed settings** diagnostic button on a supported
+numbered model to request a settings refresh. These replies include scheduled
+massage settings and preserve the commanded state of the ordinary massage and
+light controls. Motor position data remains unverified.
 
 ### Timing
 
@@ -377,12 +399,16 @@ While connected with write without response, the integration sends
 `AA 07 C9 00 00 00 64` every 15 s on the numbered models. Limos refreshes held
 controls every 100 ms. HJ001 and QRRM refresh held movement every 30 ms. On those
 three routes, releasing a hold stops the refresh.
+Adaptive modes send the same frame twice, two seconds apart. Firmness settings
+send one target frame. The adaptive connection sends an encrypted heartbeat
+every 15 seconds while connected.
 
 ### Limits
 
-The 201 and 203 models expose movement only. Alarms, massage, lighting and
-adaptive controls are unavailable on these profiles. Physical movement and
-release behavior remain unverified.
+Models 201 and 203 expose movement and presets. The adaptive app's checksum
+formatter cannot encode some combinations of firmness and schedule values.
+Home Assistant rejects those combinations before sending a command. Physical
+movement, release and adaptive behavior remain unverified.
 
 ## Notes
 

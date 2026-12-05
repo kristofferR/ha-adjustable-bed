@@ -172,6 +172,8 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`symphony_set_light`](#symphony_set_light) | Symphony: set light | Sets the light color and brightness together. ES700 and SS800 only. |
 | [`ai_bed`](#ai_bed) | AI Bed controls | Configure AI Bed inflation, vibration, privacy PIN and Sleep Aid, or query settings. |
 | [`ai_bed_qc`](#ai_bed_qc) | AI Bed production-line QC check | Run confirmed hardware checks on an ESP32 M3 AI Bed and return the verdicts. |
+| [`mpe_set_firmness`](#mpe_set_firmness) | Set mattress firmness | Apply several adaptive mattress zone settings in one command. |
+| [`mpe_set_sleep_schedule`](#mpe_set_sleep_schedule) | Set adaptive sleep schedule | Set the adaptive mattress sleep window. |
 | [`ergobq_diy`](#ergobq_diy) | ErgoBQ: DIY mode | Run a saved ErgoBQ DIY mode (11 to 30). |
 | [`ergobq_massage`](#ergobq_massage) | ErgoBQ: massage | Set complete head or legs massage parameters on an ErgoBQ bed. |
 | [`ergobq_scene`](#ergobq_scene) | ErgoBQ: scene | Recall, save or restore an ErgoBQ scene. Saving and restoring require confirmation. |
@@ -2332,6 +2334,23 @@ Use [`set_alarm`](#set_alarm) to add, update or disable alarms.
 | `dimensions` | Body measurements | Three numbers in order: height, buttocks height and knee height, in centimetres. |
 | `posture` | Posture | Upright, recline, TV or lay posture. One of `upright`, `recline`, `tv` or `lay` (Lie flat). |
 | `targets` | Posture positions | Position for each of the five motors (head, base, back, lumbar and tilt), within the app's slider range. |
+
+## MPE Smart Bedding
+
+<a id="mpe_set_firmness"></a>
+
+`adjustable_bed.mpe_set_firmness` takes `mattress_side` (`left` or `right`) and
+one or more levels from 15 to 100 for `shoulder`, `back`, `waist`, `lumbar`, `hip`
+and `leg`. Values round to steps of five and omitted zones keep their current
+settings. Save the action in a script to recall a firmness preset. The usual
+`side` field still targets a physical receiver in a combined bed.
+
+<a id="mpe_set_sleep_schedule"></a>
+
+`adjustable_bed.mpe_set_sleep_schedule` takes `start_time` and `end_time` as local
+hours and minutes. Use it for H122, M62BS or M61S. The sleep schedule frame
+carries one window for the addressed receiver. See the
+[MPE Smart Bedding guide](beds/ai_bed.md#mpe-smart-bedding) for model setup.
 
 ## MUUEGM
 

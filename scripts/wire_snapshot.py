@@ -4706,7 +4706,10 @@ def build_scenarios() -> list[Scenario]:
                                   const.CONF_HAS_LIGHT: True,
                               }))
     for model, name, layout in (
-        ("305", "MpeV3B-5", "mpe_v2"),
+        ("203", "MpeV2L-3", "mpe_v2"),
+        ("305", "MpeV3B-5E", "mpe_v2"),
+        ("h122", "H122", "mpe_v2:adaptive"),
+        ("m62bs", "M62BS", "mpe_v2:adaptive"),
         ("limos", "limos", "mpe_v2"),
         ("hj001", "MPE_HJ001", "ai_bed:hj001"),
         ("qrrm", "QRRM", "ai_bed:qrrm"),

@@ -2725,6 +2725,9 @@
   "card_role": "up",
   "card_motor": "motors_3_4"
  },
+ "button:mpe_read_settings": {
+  "card_section": "hidden"
+ },
  "button:n32_cervical_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -5873,6 +5876,42 @@
  "number:motomotion_volume": {
   "card_section": "utility"
  },
+ "number:mpe_left_back_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_left_hip_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_left_leg_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_left_lumbar_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_left_shoulder_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_left_waist_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_right_back_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_right_hip_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_right_leg_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_right_lumbar_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_right_shoulder_firmness": {
+  "card_section": "utility"
+ },
+ "number:mpe_right_waist_firmness": {
+  "card_section": "utility"
+ },
  "number:neomotion_split_left_massage_intensity": {
   "card_section": "massage"
  },
@@ -6414,6 +6453,9 @@
  },
  "select:movita_massage_mode": {
   "card_section": "massage"
+ },
+ "select:mpe_adjustment_mode": {
+  "card_section": "utility"
  },
  "select:muuegm_color": {
   "card_section": "lighting"
@@ -7578,6 +7620,12 @@
  "sensor:movita_alarm_time": {
   "card_section": "hidden"
  },
+ "sensor:mpe_left_adaptive_countdown": {
+  "card_section": "hidden"
+ },
+ "sensor:mpe_right_adaptive_countdown": {
+  "card_section": "hidden"
+ },
  "sensor:n32_alarm_1": {
   "card_section": "utility"
  },
@@ -8499,6 +8547,24 @@
  },
  "switch:motionbed_light": {
   "card_section": "lighting"
+ },
+ "switch:mpe_left_auto": {
+  "card_section": "utility"
+ },
+ "switch:mpe_left_floating": {
+  "card_section": "utility"
+ },
+ "switch:mpe_left_sleep_aid": {
+  "card_section": "utility"
+ },
+ "switch:mpe_right_auto": {
+  "card_section": "utility"
+ },
+ "switch:mpe_right_floating": {
+  "card_section": "utility"
+ },
+ "switch:mpe_right_sleep_aid": {
+  "card_section": "utility"
  },
  "switch:okimattmotion_massage_power": {
   "card_section": "massage"
