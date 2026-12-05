@@ -1769,6 +1769,16 @@
  "button:goodvibe_release": {
   "card_section": "hidden"
  },
+ "button:head_back_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "head_back"
+ },
+ "button:head_back_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "head_back"
+ },
  "button:head_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2202,6 +2212,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "lounge"
+ },
+ "button:lower_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "lower_legs"
+ },
+ "button:lower_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "lower_legs"
  },
  "button:lower_section_down": {
   "card_section": "motors",
@@ -3986,6 +4006,12 @@
   "card_role": "up",
   "card_motor": "starcode_union"
  },
+ "button:stareep_106_query_child_lock": {
+  "card_section": "hidden"
+ },
+ "button:stareep_106_query_version": {
+  "card_section": "hidden"
+ },
  "button:stop": {
   "card_section": "motors",
   "card_role": "stop"
@@ -4120,6 +4146,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "t_flat"
+ },
+ "button:thighs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "thighs"
+ },
+ "button:thighs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "thighs"
  },
  "button:tilt_down": {
   "card_section": "motors",
@@ -4736,6 +4772,10 @@
   "card_section": "motors",
   "card_motor": "head"
  },
+ "cover:head_back": {
+  "card_section": "motors",
+  "card_motor": "head_back"
+ },
  "cover:head_end_tilt": {
   "card_section": "motors",
   "card_motor": "head_end_tilt"
@@ -4819,6 +4859,10 @@
  "cover:lift": {
   "card_section": "motors",
   "card_motor": "lift"
+ },
+ "cover:lower_legs": {
+  "card_section": "motors",
+  "card_motor": "lower_legs"
  },
  "cover:lumbar": {
   "card_section": "motors",
@@ -5187,6 +5231,10 @@
  "cover:symphony_neck": {
   "card_section": "motors",
   "card_motor": "symphony_neck"
+ },
+ "cover:thighs": {
+  "card_section": "motors",
+  "card_motor": "thighs"
  },
  "cover:tilt": {
   "card_section": "motors",

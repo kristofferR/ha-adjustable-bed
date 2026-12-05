@@ -1,4 +1,4 @@
-"""Frozen Stareep 1.1.0 transmissions and constructed parser fixtures."""
+"""Frozen Stareep transmissions and constructed parser fixtures."""
 
 FI_MOTION = {
     "head_up": "ffffffff050000000116c0",
@@ -47,6 +47,9 @@ MI_MOTION = (
     ),
 )
 MI_PRESETS = {
+    1: "aa1015a61bca0d1b705cf6f5f63628d33269189729",
+    9: "aa1015da7b2c5f6cb0d1a0b3c18a16ad243accca71",
+    13: "aa1015eba9c8e80de661fe1c3fce9f1688963256ad",
     6: "aa1015515c980edb57749030429924b83c313a87ef",
     3: "aa1015ac3df6a422f160e05032667f1b293d0fc7bc",
     5: "aa1015e353c9f73c7505aa3a0e7e46ad6fc9e44bb4",
@@ -126,3 +129,57 @@ MI_BASE_ABSENT = "aa101527f1577420ae279b4b51dc24bef35560df95"  # 07 06 81 01 00 
 MI_BASE_SHORT = "aa1015b31d5522eacb363fa61312576e0e9cbe3e28"  # 06 05 81 01 01 00
 MI_BASE_INVALID_TLV = "aa10152d39aa8745bc233fcfcba900c1591f71f6ed"  # 09 06 81 01 01 00 00 05 34
 MI_OTHER_OPCODE = "aa101554127baf7e6c1804e62fa80e4c458e791c5a"  # 07 06 34 01 01 00 00
+
+# A124 confirms the shared FI motion, STOP, flat, Zero gravity and night-light
+# literals above. Its other FI transmit vectors follow.
+FI_106_STARTUP = (
+    "ffffffff01001c14040000000000000000003104",
+    "ffffffff050005ff23c728",
+)
+FI_106_TV = "ffffffff0500000a0511a3"
+FI_106_ANTI_SNORE = "ffffffff0500000a0f91a4"
+FI_106_BUTTONS = {
+    "stareep_106_fi_cradle_sleep": "ffffffff050000006a572f",
+    "stareep_106_fi_assist_standing": "ffffffff0500000028d71e",
+    "stareep_106_fi_reading": "ffffffff0500000048d736",
+    "stareep_106_fi_waist_care": "ffffffff050000004e5734",
+    "stareep_106_query_version": "ffffffff0100f10b00f904",
+    "stareep_106_query_child_lock": FI_OTHER["FI_CHILD_LOCK_QUERY"],
+}
+FI_106_MASSAGE_FORCE = {
+    "head": ("ffffffff0500000050d73c", "ffffffff050000005116fc", "ffffffff050000005256fd"),
+    "foot": ("ffffffff0500000054d6ff", "ffffffff0500000055173f", "ffffffff0500000056573e"),
+}
+FI_106_LEG_ELEVATION = (
+    "ffffffff01001614550208000000000000008604",
+    "ffffffff0100161455032800000000000000a704",
+)
+
+# A124's MI set includes builder-only and synthetic parser examples.
+MI_106_VECTORS = (
+    (("9201ffffff",), "aa1015d1579a2219eb2d9f965fbd2943261b4ea27e"),
+    (("9202ffffff",), "aa10152044fa29303b5eab606983c2fa574b961f70"),
+    (("9200ffffff",), "aa1015d46d82c21ca1acb0d18d50d169bfd68c470a"),
+    (("92ff01ffff",), "aa101526d5cc46f6ed22ed15bc9a98035e8b9f6218"),
+    (("92ff02ffff",), "aa1015b14c8d714607ef68817c709359e5cf47ca90"),
+    (("92ff00ffff",), "aa101573b9f683270a309c91234866afdd33c242de"),
+    (("92ffff01ff",), "aa1015630a2363faeaf94660abe601b2a29b9c7b81"),
+    (("92ffff02ff",), "aa1015f0c80fa4653607417afd21bc5dc3c186255c"),
+    (("92ffff00ff",), "aa1015d1efdb732295b61c0a220be1fb7e1f1118b3"),
+    (("92ffffff01",), "aa101529f2fabd8f9a642dbe4a9fbd1549aeca8d17"),
+    (("92ffffff02",), "aa1015b1e71dc31695824f214fa19d4e3291a56c9d"),
+    (("92ffffff00",), "aa1015991357d4df461f5703b81f1b378686cafcac"),
+    (("9200000000",), "aa10152ae7dbdf4b12ef87c1053500063a455e091d"),
+    (("5301ff",), "aa1015a61bca0d1b705cf6f5f63628d33269189729"),
+    (("5303ff",), "aa1015ac3df6a422f160e05032667f1b293d0fc7bc"),
+    (("5305ff",), "aa1015e353c9f73c7505aa3a0e7e46ad6fc9e44bb4"),
+    (("5306ff",), "aa1015515c980edb57749030429924b83c313a87ef"),
+    (("5309ff",), "aa1015da7b2c5f6cb0d1a0b3c18a16ad243accca71"),
+    (("530dff",), "aa1015eba9c8e80de661fe1c3fce9f1688963256ad"),
+    (("180b06ffff0808",), "aa1015026ad3ee030e6aeb0def7c976d846f022e43"),
+    (("180000ffff0808",), "aa1015117b279acdd7ce48864b898c20e51413496b"),
+    (("3400", "3500"), "aa101580e9f2124d61e6ab1e97f472fc3e54acd8c3"),
+    (("68ff11ff", "69ff11ff"), "aa10156861493c78577f80ec94d005b2a57402ec10"),
+    (("68ff12ff", "69ff12ff"), "aa1015802dc0974466c6cafd3297d829fa15961d58"),
+    (("5301020304",), "aa101533f5ab1873c877b45a5037855e99632ebdbe"),
+)

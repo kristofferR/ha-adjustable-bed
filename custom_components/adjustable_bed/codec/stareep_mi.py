@@ -26,9 +26,19 @@ class Motion(IntEnum):
 class Preset(IntEnum):
     """Recall modes in the common MI home controls."""
 
+    TV = 1
     ZERO_G = 3
     CRADLE_SLEEP = 5
     FLAT = 6
+    READING = 9
+    FLEXIBLE_WAKE_UP = 0x0D
+
+
+class ComfortMode(IntEnum):
+    """A paired set of comfort settings in one MI frame."""
+
+    RELAX_AFTER_STANDING = 0x11
+    EDEMA_RELIEF = 0x12
 
 
 def _crc(body: bytes) -> int:
@@ -89,6 +99,10 @@ def motor(slot: int, motion: Motion) -> bytes:
 
 def recall(preset: Preset) -> bytes:
     return _frame(bytes((0x53, preset, 0xFF)))
+
+
+def comfort_mode(mode: ComfortMode) -> bytes:
+    return _frame(bytes((0x68, 0xFF, mode, 0xFF)), bytes((0x69, 0xFF, mode, 0xFF)))
 
 
 def night_light(on: bool, level: int, minutes: int) -> bytes:

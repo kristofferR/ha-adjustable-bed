@@ -31,6 +31,7 @@ from .const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LOGICDATA_APP,
     BED_TYPE_MALOUF_APP,
+    BED_TYPE_STAREEP,
     BED_TYPE_VIBRADORM_APP,
     CONF_BED_TYPE,
     CONF_JIECANG_APP_PROFILE,
@@ -42,8 +43,10 @@ from .const import (
     CONF_PROFILE_MIGRATION,
     CONF_PROTOCOL_VARIANT,
     CONF_SIDE,
+    CONF_STAREEP_APP_PROFILE,
     CONF_VIBRADORM_APP_PROFILE,
     PAIR_SIDES,
+    STAREEP_APP_PROFILE_106,
     VARIANT_AUTO,
     resolve_explicit_bed_type,
 )
@@ -57,6 +60,7 @@ APP_PROFILE_KEYS: Final[Mapping[str, str]] = {
     BED_TYPE_LEGGETT_OKIN: CONF_LEGGETT_APP_PROFILE,
     BED_TYPE_LOGICDATA_APP: CONF_LOGICDATA_APP_PROFILE,
     BED_TYPE_MALOUF_APP: CONF_MALOUF_APP_PROFILE,
+    BED_TYPE_STAREEP: CONF_STAREEP_APP_PROFILE,
     BED_TYPE_VIBRADORM_APP: CONF_VIBRADORM_APP_PROFILE,
 }
 # The saved fields a profile id is derived from.
@@ -112,7 +116,10 @@ def profile_route_from_data(data: Mapping[str, Any]) -> ProfileRoute:
     app_profile = None
     if (key := app_profile_key(bed_type, variant)) is not None:
         stored_app = data.get(key)
-        app_profile = stored_app if isinstance(stored_app, str) else None
+        if isinstance(stored_app, str) and (
+            key != CONF_STAREEP_APP_PROFILE or stored_app == STAREEP_APP_PROFILE_106
+        ):
+            app_profile = stored_app
     return ProfileRoute(bed_type, variant, app_profile)
 
 
