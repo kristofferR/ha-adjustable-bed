@@ -5706,7 +5706,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
     def _new_bed_entry(
         self,
-        submitted: Mapping[str, Any],
+        user_input: Mapping[str, Any],
         variant: str,
         hidden: Collection[str],
         signals: list[str] | None,
@@ -5720,8 +5720,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         assert self._manual_data is not None
         data = self._manual_data
         bed_type: str = data[CONF_BED_TYPE]
-        # A client that ignores the form cannot answer what the route sets itself.
-        submitted = {key: value for key, value in submitted.items() if key not in hidden}
+        # Generic settings exclude fields the profile owns or asks itself.
+        submitted = {key: value for key, value in user_input.items() if key not in hidden}
         pulse_defaults = get_motor_pulse_defaults(bed_type, variant, signals)
         drawn = get_motor_pulse_defaults(bed_type, drawn_variant, signals)
         shown_pulse = data.get(CONF_MOTOR_PULSE_COUNT, drawn[0])
@@ -5804,7 +5804,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry[CONF_PROTOCOL_VARIANT] = variant
         if (questions := _final_settings_questions(bed_type, variant)) is not None:
             context = FlowContext(self.hass)
-            entry = questions.staged(entry, _profile_answers(questions, submitted, entry, context))
+            entry = questions.staged(entry, _profile_answers(questions, user_input, entry, context))
             errors.update(questions.errors(entry, context))
             if not errors:
                 entry.update(questions.settled(entry))

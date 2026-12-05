@@ -1543,13 +1543,14 @@ class ShusFeedback:
 
     def __init__(self) -> None:
         self.points = bytearray((40, 60, 20, 15))
+        self.positions = bytes((3, 7, 9, 10))
         self.mode = 1
         self.inflation = b"\x08\x0f\x01"
 
     def publish(self, client: FakeClient) -> None:
         body = b"\xbb\x12\x31\x01\x03" + self.points[:2] + bytes.fromhex("19 23 13 1d 00 00 00 00 00 00 ff")
         waist = b"\xbb\x0b\x31\x06" + self.points[2:] + bytes.fromhex("14 19 15 16 7e")
-        settings = bytes.fromhex("bb 12 31 05 03 07 09 0a") + bytes((self.mode,)) + self.inflation + bytes.fromhex("00 77 06 1e 1f aa")
+        settings = bytes.fromhex("bb 12 31 05") + self.positions + bytes((self.mode,)) + self.inflation + bytes.fromhex("00 77 06 1e 1f aa")
         for target, callback in client._subscribers:
             callback(target, bytearray(body + waist + settings))
 
@@ -1559,6 +1560,9 @@ class ShusFeedback:
                 continue
             if frame[2] == 0xC5:
                 self.points[:len(frame) - 3] = frame[3:]
+            elif frame[2] == 0xC7:
+                head, foot, right, shared = frame[3:7]
+                self.positions = bytes((head, right, foot, shared))
             elif frame[2] == 0xD8:
                 self.mode = frame[3]
             elif frame[2] == 0xC8:
@@ -3984,6 +3988,7 @@ def build_scenarios() -> list[Scenario]:
     )
     from custom_components.adjustable_bed.profiles.richmat import GARVEE_VARIANT
     from custom_components.adjustable_bed.profiles.shus import Layout as ShusLayout
+    from custom_components.adjustable_bed.profiles.shus import LiftLayout as ShusLiftLayout
     from custom_components.adjustable_bed.profiles.simmons_blue import DEFAULT_LAYOUT, LAYOUTS
     from custom_components.adjustable_bed.profiles.zinus import B800
 
@@ -4104,6 +4109,13 @@ def build_scenarios() -> list[Scenario]:
         Scenario(id=f"shus:{layout.name.lower()}", bed_type="shus", layout_id="shus",
                  entry_data={CONF_PRODUCT_TYPE: layout})
         for layout in (ShusLayout.ONE, ShusLayout.TWO, ShusLayout.THREE)
+    )
+    scenarios.extend(
+        Scenario(
+            id=f"shus:lift-{lift}", bed_type="shus", layout_id="shus",
+            entry_data={CONF_PRODUCT_TYPE: ShusLayout.ONE, const.CONF_SHUS_LIFT_LAYOUT: lift},
+        )
+        for lift in (ShusLiftLayout.WHOLE, ShusLiftLayout.SPLIT)
     )
 
     scenarios.append(okin_legacy_remote_scenario(BED_TYPE_FROLI_REMOTE, "four_axes", "r1"))

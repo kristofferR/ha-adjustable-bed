@@ -16,29 +16,40 @@ from bleak.exc import BleakDBusError, BleakGATTProtocolError
 from dbus_fast import Message
 from homeassistant.components import number, select, switch
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.bed_traits import reads_positions
 from custom_components.adjustable_bed.beds.shus import controller as runtime
+from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, _should_add_button
 from custom_components.adjustable_bed.codec import shus as codec
 from custom_components.adjustable_bed.const import (
     BED_TYPE_SHUS,
     CONF_BED_TYPE,
+    CONF_DISABLE_ANGLE_SENSING,
+    CONF_MOTOR_COUNT,
     CONF_PRODUCT_TYPE,
+    CONF_READ_POSITIONS,
+    CONF_SHUS_LIFT_LAYOUT,
     DOMAIN,
     SIDE_BOTH,
+    SIDE_LEFT,
+    SIDE_RIGHT,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type, get_bed_type_options
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
+from custom_components.adjustable_bed.pairing import build_pair_entry_data, effective_child_data
 from custom_components.adjustable_bed.profiles import shus as app
 from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.setup_questions import REQUIRED, setup_profile_for
 from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
+from scripts.wire_snapshot import FakeClock, virtual_time
 
 _ADDR = "AA:BB:CC:DD:EE:FF"
 _NOW = datetime(2026, 12, 2, 8, 9, 10)
@@ -59,9 +70,12 @@ def _waist(left: int = 20, right: int = 15) -> bytes:
     return bytes.fromhex("bb 0b 31 06") + bytes((left, right, 20, 25, 21, 22, 126))
 
 
-def _settings(mode: int = 1, hour: int = 8, minute: int = 15, days: int = 1) -> bytes:
+def _settings(
+    mode: int = 1, hour: int = 8, minute: int = 15, days: int = 1,
+    *, positions: tuple[int, int, int, int] = (3, 7, 9, 10),
+) -> bytes:
     return (
-        bytes.fromhex("bb 12 31 05 03 07 09 0a")
+        bytes.fromhex("bb 12 31 05") + bytes(positions)
         + bytes((mode, hour, minute, days))
         + bytes.fromhex("00 77 06 1e 1f aa")
     )
@@ -122,7 +136,7 @@ async def rig(monkeypatch):
     monkeypatch.setattr(runtime.dt_util, "now", lambda: _NOW)
     owners = []
 
-    def make(layout=app.Layout.ONE, *, response_only=False):
+    def make(layout=app.Layout.ONE, *, response_only=False, lift=app.LiftLayout.NONE):
         client = Client(response_only=response_only)
         tasks = []
 
@@ -139,11 +153,12 @@ async def rig(monkeypatch):
                 active=None, has_pending=False, has_pending_stop=False
             ),
             record_command_trace=Mock(),
+            save_app_state=Mock(),
             handle_controller_state_updates=Mock(),
             entry=SimpleNamespace(async_create_background_task=launch),
             hass=object(),
         )
-        bed = runtime.ShusController(coordinator, layout)
+        bed = runtime.ShusController(coordinator, layout, lift)
         coordinator.controller = bed
         owners.append((bed, tasks))
         return bed, coordinator, client
@@ -157,11 +172,22 @@ async def rig(monkeypatch):
 
 def test_shus_only_has_the_explicit_setup_choices():
     profile = setup_profile_for({CONF_BED_TYPE: BED_TYPE_SHUS})
-    [question] = profile.questions
+    question, lift, read = profile.questions
     assert question.key == CONF_PRODUCT_TYPE
     assert question.default_for({}) is REQUIRED
     assert set(question.options({})) == set(app.Layout)
     assert question.default_for({CONF_PRODUCT_TYPE: "two"}) is REQUIRED
+    assert lift.key == CONF_SHUS_LIFT_LAYOUT
+    assert lift.default_for({}) == app.LiftLayout.NONE
+    assert set(lift.options({})) == set(app.LiftLayout)
+    assert not read.asked({})
+    assert read.asked({CONF_SHUS_LIFT_LAYOUT: app.LiftLayout.SPLIT})
+    assert read.default_for({CONF_DISABLE_ANGLE_SENSING: True}) is False
+    split = profile.settled({CONF_SHUS_LIFT_LAYOUT: app.LiftLayout.SPLIT})
+    assert CONF_DISABLE_ANGLE_SENSING not in split
+    assert split[CONF_MOTOR_COUNT] == 3
+    assert not reads_positions({CONF_BED_TYPE: BED_TYPE_SHUS})
+    assert reads_positions({CONF_BED_TYPE: BED_TYPE_SHUS, CONF_SHUS_LIFT_LAYOUT: "split"})
     assert any(row["value"] == "shus" for row in get_bed_type_options())
     advertisement = SimpleNamespace(
         name="SHUS-03",
@@ -172,6 +198,146 @@ def test_shus_only_has_the_explicit_setup_choices():
         connectable=True,
     )
     assert detect_bed_type(advertisement) != "shus"
+
+
+@pytest.mark.parametrize("read", (None, False), ids=("default", "disabled"))
+async def test_shus_paired_lift_setting_uses_the_sides_position_choice(
+    hass, enable_custom_integrations, read,
+):
+    receiver = {CONF_BED_TYPE: BED_TYPE_SHUS, CONF_PRODUCT_TYPE: app.Layout.ONE}
+    left = {**receiver, CONF_ADDRESS: _ADDR, CONF_DISABLE_ANGLE_SENSING: True}
+    right = {
+        **receiver, CONF_ADDRESS: "AA:BB:CC:DD:EE:01",
+        CONF_SHUS_LIFT_LAYOUT: app.LiftLayout.WHOLE,
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=build_pair_entry_data(left, right, name="SHUS"),
+        version=5, minor_version=11,
+    )
+    entry.add_to_hass(hass)
+    options = hass.config_entries.options
+    menu = await options.async_init(entry.entry_id)
+    form = await options.async_configure(menu["flow_id"], {"next_step_id": "left_settings"})
+    answers = {CONF_SHUS_LIFT_LAYOUT: app.LiftLayout.SPLIT}
+    if read is not None:
+        answers[CONF_READ_POSITIONS] = read
+    result = await options.async_configure(form["flow_id"], answers)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    saved_left = effective_child_data(entry.data, SIDE_LEFT, entry.options)
+    saved_right = effective_child_data(entry.data, SIDE_RIGHT, entry.options)
+    assert saved_left[CONF_SHUS_LIFT_LAYOUT] == app.LiftLayout.SPLIT
+    assert (CONF_DISABLE_ANGLE_SENSING in saved_left) is (read is False)
+    assert reads_positions(saved_left) is (read is None)
+    assert saved_right[CONF_SHUS_LIFT_LAYOUT] == app.LiftLayout.WHOLE
+    assert reads_positions(saved_right)
+
+
+@pytest.mark.parametrize(
+    ("lift", "position", "flat", "tv", "memory"),
+    [
+        (app.LiftLayout.WHOLE, "aa08c70a0a0a0a1412", "aa08c7000000001412",
+         "aa08c7140914091412", "aa08c7030a030a1412"),
+        (app.LiftLayout.SPLIT, "aa08c70a0a070a1412", "aa08c7000007001412",
+         "aa08c7140907091412", "aa08c7030a070a1412"),
+    ],
+)
+async def test_lift_targets_presets_and_local_memory(rig, lift, position, flat, tv, memory):
+    bed, coordinator, client = rig(lift=lift)
+    feedback = Mock()
+    await bed.start_notify(feedback)
+    client.report(_settings())
+    feedback.assert_any_call("back", 15)
+    feedback.assert_any_call("legs", 50)
+    assert [spec.native_max_value for spec in bed.position_number_specs] == (
+        [100, 90] if lift is app.LiftLayout.WHOLE else [100, 100, 90]
+    )
+    slots = (1,) if lift is app.LiftLayout.WHOLE else (1, 2)
+    assert {
+        description.key
+        for description in BUTTON_DESCRIPTIONS
+        if description.memory_slot is not None and _should_add_button(description, bed, False)
+    } == {f"{action}_memory_{slot}" for slot in slots for action in ("preset", "program")}
+    await bed.set_motor_position("back", 52)
+    await bed.preset_flat()
+    await bed.preset_tv()
+    await bed.program_memory(1)
+    coordinator.save_app_state.assert_called_once_with(bed)
+    restored = bed.persisted_app_state
+    bed.restore_persisted_app_state(restored)
+    await bed.preset_memory(1)
+    assert [frame.hex() for frame, _ in client.writes] == [position, flat, tv, memory]
+
+
+async def test_timed_move_releases_on_deadline_with_slow_writes(rig, monkeypatch):
+    bed, _, client = rig(lift=app.LiftLayout.WHOLE, response_only=True)
+    await bed.start_notify()
+    motor = bed.motor_control_specs[0]
+    assert motor.timed_move_fn is not None
+    submitted_ms = []
+    original_write = client.write_gatt_char
+
+    async def slow_write(characteristic, data, *, response):
+        submitted_ms.append(round((loop.time() - started) * 1000))
+        await original_write(characteristic, data, response=response)
+        await asyncio.sleep(0.4)
+
+    monkeypatch.setattr(client, "write_gatt_char", slow_write)
+    with virtual_time(FakeClock()):
+        client.report(_settings())
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        await motor.timed_move_fn(bed, True, 1000)
+
+    assert submitted_ms == [0, 400, 800, 1000]
+    assert client.writes[-1] == client.writes[-2]
+
+
+@pytest.mark.parametrize(
+    ("positions", "correction"),
+    [
+        ((12, 7, 9, 14), "aa08c70a0a0a0a1412"),
+        ((12, 7, 9, 8), "aa08c70a080a081412"),
+        ((8, 7, 9, 14), "aa08c7080a080a1412"),
+        ((10, 7, 9, 14), None),
+    ],
+)
+async def test_pregnancy_correction_respects_the_app_branches(rig, positions, correction):
+    bed, _, client = rig(lift=app.LiftLayout.WHOLE)
+    await bed.start_notify()
+    client.report(_settings(positions=positions))
+    await bed.set_mode("pregnancy")
+    assert [frame.hex() for frame, _ in client.writes] == [
+        "aa0ad8080000000000", *([correction] if correction else []),
+    ]
+
+
+async def test_lift_cancel_replays_only_the_last_submitted_target(rig):
+    bed, coordinator, client = rig(lift=app.LiftLayout.SPLIT)
+    await bed.start_notify()
+    client.report(_settings())
+    client.on_write = lambda _: coordinator.cancel_command.set()
+    motor = next(spec for spec in bed.motor_control_specs if spec.key == "right_back")
+    with pytest.raises(asyncio.CancelledError):
+        await motor.close_fn(bed)
+    assert [frame.hex() for frame, _ in client.writes] == ["aa08c7030a060a1412"] * 2
+
+
+async def test_split_presets_preserve_previous_target_until_feedback_matches(rig):
+    bed, _, client = rig(lift=app.LiftLayout.SPLIT)
+    await bed.start_notify()
+    client.report(_settings())
+
+    await bed.preset_tv()
+    await bed._preset("relax", "right_back")
+    client.report(_settings(positions=(20, 10, 9, 9)))
+    client.report(_settings(positions=(14, 10, 9, 9)))
+    await bed._preset("flat", "right_back")
+
+    assert [frame.hex() for frame, _ in client.writes] == [
+        "aa08c7140907091412",
+        "aa08c714090a091412",
+        "aa08c70e0000001412",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -237,12 +403,13 @@ async def test_heat_without_layout_or_telemetry(rig, response):
     assert not bed.motor_control_specs
     assert not bed.supports_preset_flat
     assert not bed.supports_stop_all
+    assert not bed.supports_memory_presets
     assert bed.memory_slot_count == 0
     assert [spec.key for spec in bed.controller_number_specs] == ["shus_heat"]
     for method, argument in ((bed.set_heat, 6), (bed.set_heat, 1.5), (bed.set_heat, True)):
         with pytest.raises(ServiceValidationError):
             await method(argument)
-    with pytest.raises(ServiceValidationError, match="mattress comfort"):
+    with pytest.raises(ServiceValidationError, match="selected SHUS lift layout"):
         await bed.write_command(codec.motor_vector(0, 0, 0, 0))
     await bed.set_heat(5)
     await bed.set_heat(0)
@@ -770,6 +937,6 @@ async def test_global_stop_refuses_shus_without_connecting(hass):
     )
     bed = AdjustableBedCoordinator(hass, entry)
     bed.async_ensure_connected = AsyncMock()
-    with pytest.raises(ServiceValidationError, match="mattress comfort"):
+    with pytest.raises(ServiceValidationError, match="selected SHUS lift layout"):
         await bed.async_stop_command()
     bed.async_ensure_connected.assert_not_awaited()
