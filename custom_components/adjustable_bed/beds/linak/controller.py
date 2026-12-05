@@ -26,7 +26,11 @@ from ...codec.linak import (
     timer_info,
     timer_notification,
 )
-from ...command_scheduler import current_command_context, note_frame_skipped
+from ...command_scheduler import (
+    command_frames_not_counted,
+    current_command_context,
+    note_frame_skipped,
+)
 from ...const import (
     LINAK_BACK_MAX_POSITION,
     LINAK_CONFIG_CHAR_UUID,
@@ -3010,7 +3014,7 @@ class LinakController(BedController):
         """Use the selected panel's axes and release on the link that moved."""
         client = self.client
         context = current_command_context()
-        ordered = context is not None and context.paired_frame is not None
+        paired_frame = context.paired_frame if context is not None else None
         axes = {first_axis, second_axis}
         feature = f"moving {first_axis} and {second_axis} together"
         attempted = False
@@ -3026,7 +3030,7 @@ class LinakController(BedController):
             # An ordered secondary can start preparing before the primary
             # finishes connecting. The primary validates each ordered write.
             if (
-                ordered and axes_owner is not None and axes_owner._mask_client is not None
+                paired_frame is not None and axes_owner is not None and axes_owner._mask_client is not None
                 and axes_owner.client is not axes_owner._mask_client
             ):
                 raise self.not_supported(feature)
@@ -3070,6 +3074,14 @@ class LinakController(BedController):
         if client is not self.client:
             raise BedNotConnectedError
         validate_axes()
+        if paired_frame is not None:
+            async def ready() -> None:
+                validate_axes()
+
+            # Finish one round without a BLE write so both receivers are ready
+            # before either movement timeout starts.
+            with command_frames_not_counted():
+                await paired_frame(ready)
         command = build_simultaneous_command(first_axis, up, second_axis, up)
         repeat_count, delay = self.motor_pulse_settings()
         if duration_ms is not None:
@@ -3078,7 +3090,7 @@ class LinakController(BedController):
         async with self.releasing(release):
             try:
                 async with timeout:
-                    if ordered:
+                    if paired_frame is not None:
                         await self._write_carpe(
                             command, client, repeat_count, delay, before_write=mark_attempted
                         )

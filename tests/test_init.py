@@ -2154,8 +2154,9 @@ class TestServices:
         assert mock_bleak_client.write_gatt_char.await_count == int(replace_after_first_write)
         replacement.write_gatt_char.assert_not_awaited()
 
+    @pytest.mark.parametrize("secondary_ready_delay", [0, 0.2])
     async def test_aa_both_grouped_move_uses_primary_picker_and_write_order(
-        self, hass, monkeypatch, aa_linak_pair,
+        self, hass, monkeypatch, aa_linak_pair, secondary_ready_delay,
     ) -> None:
         from homeassistant.exceptions import ServiceValidationError
 
@@ -2169,11 +2170,15 @@ class TestServices:
         )
         await services.async_register_services(hass)
         frames = []
+        secondary_ready = asyncio.Event()
+        early_moves = []
 
         def record(side):
             async def write(uuid, payload, *, response):
                 assert uuid == LINAK_CONTROL_CHAR_UUID
                 frames.append((side, payload))
+                if payload == b"\x33\x00" and not secondary_ready.is_set():
+                    early_moves.append(side)
 
             return write
 
@@ -2189,9 +2194,19 @@ class TestServices:
                 DOMAIN, SERVICE_LINAK_MOVE_SIMULTANEOUS, {**target, "side": SIDE_RIGHT}, blocking=True,
             )
         assert frames == []
-        await hass.services.async_call(
-            DOMAIN, SERVICE_LINAK_MOVE_SIMULTANEOUS, target, blocking=True,
-        )
+        original_ready = right._controller._await_control_ready
+
+        async def wait_for_secondary(*, expected_client):
+            await asyncio.sleep(secondary_ready_delay)
+            await original_ready(expected_client=expected_client)
+            secondary_ready.set()
+
+        with monkeypatch.context() as patch_ready:
+            patch_ready.setattr(right._controller, "_await_control_ready", wait_for_secondary)
+            await hass.services.async_call(
+                DOMAIN, SERVICE_LINAK_MOVE_SIMULTANEOUS, target, blocking=True,
+            )
+        assert not early_moves
         moves = [(side, payload) for side, payload in frames if payload != b"\xff\x00"]
         assert moves == [(SIDE_LEFT, b"\x33\x00"), (SIDE_RIGHT, b"\x33\x00")]
         assert {side for side, payload in frames if payload == b"\xff\x00"} == {SIDE_LEFT, SIDE_RIGHT}
