@@ -2241,7 +2241,7 @@ def default_scenario(bed_type: str) -> Scenario:
         name = "Softide test receiver"
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="sfd1_p1",
-            entry_data={"ble_device_name": name},
+            entry_data={"ble_device_name": name, "product_type": "44"},
         )
     if bed_type == "ergosportive":
         from custom_components.adjustable_bed.profiles.ergosportive import CONTROLS
@@ -3977,7 +3977,7 @@ def build_scenarios() -> list[Scenario]:
     scenarios.append(Scenario(
         id="softide_335:sfd1_p2", bed_type=const.BED_TYPE_SOFTIDE_335,
         protocol_variant="sfd1_p2",
-        entry_data={"ble_device_name": "Softide test 14S"},
+        entry_data={"ble_device_name": "Softide test 14S", "product_type": "59"},
     ))
     scenarios.extend((
         okin_smart_remote_scenario("okin_remote_bts:legacy", "bedding-all", "legacy"),

@@ -25,7 +25,7 @@ from homeassistant.components.bluetooth.const import DATA_MANAGER
 from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -161,10 +161,16 @@ async def test_manual_setup_requires_an_explicit_matching_route(hass):
     await flow.async_step_select_app({const.CONF_BED_TYPE: choice})
     form = await flow.async_step_manual_entry({CONF_ADDRESS: TEST_ADDRESS})
     assert form["step_id"] == "profile_questions"
-    validator = form_fields(form["data_schema"])[const.CONF_PROTOCOL_VARIANT]
-    assert options_of(validator) == list(app.CHOICES)
+    fields = form_fields(form["data_schema"])
+    assert options_of(fields[const.CONF_PROTOCOL_VARIANT]) == list(app.CHOICES)
+    assert set(fields[const.CONF_PRODUCT_TYPE].rows().values()) == set(app.MODEL_CHOICES)
+    assert len(app.MODEL_CHOICES) == 58
 
-    answers = {const.CONF_PROTOCOL_VARIANT: "sfd1_p2", const.CONF_BLE_DEVICE_NAME: "SFD14s bed"}
+    answers = {
+        const.CONF_PROTOCOL_VARIANT: "sfd1_p2",
+        const.CONF_BLE_DEVICE_NAME: "SFD14s bed",
+        const.CONF_PRODUCT_TYPE: "S300Y (60)",
+    }
     wrong = await flow.async_step_profile_questions(answers)
     assert wrong["errors"] == {const.CONF_BLE_DEVICE_NAME: "softide_335_name_route"}
     correct = await flow.async_step_profile_questions(
@@ -176,12 +182,16 @@ async def test_manual_setup_requires_an_explicit_matching_route(hass):
     await finish_new_bed(flow, correct)
     saved = finish.await_args.args[0]
     assert resolve_profile_id(saved) == "softide_335:sfd1_p2"
+    assert saved[const.CONF_PRODUCT_TYPE] == "60"
     assert saved[const.CONF_MOTOR_COUNT] == 2
     assert not reads_positions(saved)
     assert not saved[const.CONF_HAS_MASSAGE]
 
 
-@pytest.mark.parametrize(("variant", "response"), [("sfd1_p1", False), ("sfd1_p2", True)])
+@pytest.mark.parametrize(("variant", "response", "model"), [
+    ("sfd1_p1", False, None),
+    ("sfd1_p2", True, "59"),
+])
 async def test_public_entities_timed_move_and_presets(
     hass,
     mock_coordinator_connected,
@@ -191,8 +201,12 @@ async def test_public_entities_timed_move_and_presets(
     advertise,
     variant,
     response,
+    model,
 ):
-    entry = MockConfigEntry(domain=const.DOMAIN, data=data(variant), unique_id=TEST_ADDRESS)
+    settings = data(variant)
+    if model is not None:
+        settings[const.CONF_PRODUCT_TYPE] = model
+    entry = MockConfigEntry(domain=const.DOMAIN, data=settings, unique_id=TEST_ADDRESS)
     entry.add_to_hass(hass)
     mock_async_ble_device_from_address.return_value.name = "Unrelated scanner name"
     mock_bleak_client.services = gatt(variant, "write" if response else "write-without-response")
@@ -252,6 +266,19 @@ async def test_public_entities_timed_move_and_presets(
                 KEY_RELEASE,
             ]
     await hass.config_entries.async_unload(entry.entry_id)
+
+
+@pytest.mark.parametrize("model", ["43", "60", "201"])
+async def test_alternate_layouts_expose_presets_without_unresolved_motor_keys(hass, model):
+    settings = {**data("sfd1_p1"), const.CONF_PRODUCT_TYPE: model}
+    entry = MockConfigEntry(domain=const.DOMAIN, data=settings)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    controller = await create_controller(coordinator, const.BED_TYPE_SOFTIDE_335, "sfd1_p1", None)
+    assert controller.supports_preset_flat and controller.supports_preset_zero_g
+    assert not controller.supports_motor_control
+    assert not controller.held_control_options and not controller.motor_control_specs
+    with pytest.raises(ServiceValidationError):
+        await controller.hold_control("back_up", 100)
 
 
 async def connected(hass, client):
