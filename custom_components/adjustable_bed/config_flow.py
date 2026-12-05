@@ -2886,6 +2886,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return None
         self._manual_data = entry_data
         self._route_pairing_from_discovery = pairing_step == "bluetooth_pairing"
+        if step == "profile_questions":
+            return await self._async_continue_route()
         return await getattr(self, f"async_step_{step}")()
 
     async def _async_keep_detected(

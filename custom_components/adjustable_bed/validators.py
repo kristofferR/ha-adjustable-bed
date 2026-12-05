@@ -32,6 +32,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_CASPER_BASE,
+    BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_COMFORTBASE,
     BED_TYPE_DAUPHIN,
@@ -139,6 +140,7 @@ from .profiles.banville import CHOICES as BANVILLE_VARIANTS
 from .profiles.berun import PROFILES as BERUN_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.casper import CASPER_BASE_VARIANTS
+from .profiles.cheers_smart_bed import STORAGE_101
 from .profiles.comfort_enhancement3 import CHOICES as APEX_CHOICES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
 from .profiles.dauphin import ROUTES as DAUPHIN_ROUTES
@@ -362,6 +364,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "richmat_sleep_receiver": {"wsilver2": "W.Silver Products", "americanstar": "AMERICANSTAR",
                                "bailey2": "Bailey's Bed Control", "tx": "TX",
                                "thomas": "Thomas Cole Sleep"},
+    BED_TYPE_CHEERS_SMART_BED: {VARIANT_AUTO: "CHEERS Smart Bed 1.3.0", STORAGE_101: "CHEERS Smart Bed 1.0.1"},
     BED_TYPE_SOLACE: SOLACE_VARIANTS,
     BED_TYPE_REVERIE_NIGHTSTAND: REVERIE_MODEL_CHOICES,
     BED_TYPE_REVERIE: REVERIE_MODEL_CHOICES,
