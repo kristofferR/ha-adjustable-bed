@@ -489,6 +489,35 @@ async def test_synchronize_uses_the_selected_mode_and_the_legacy_release(model):
     assert frames(client) == ["6e0100bc2b", RELEASE, "6e0101bc2c", "6e01016ede", "6e0102bc2d", "6e01026edf"]
 
 
+async def test_mode_change_during_motion_takes_effect_on_the_next_gesture():
+    client = receiver()
+    _, controller = await build(client)
+    await connect(controller)
+    client.write_gatt_char.reset_mock()
+    controller.set_transmit_mode("1")
+    submitted = asyncio.Event()
+    finish_write = asyncio.Event()
+
+    async def write(_characteristic, _data, *, response):
+        if not submitted.is_set():
+            submitted.set()
+            await finish_write.wait()
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        async with asyncio.TaskGroup() as tasks:
+            tasks.create_task(controller.move_axis("head", "up"))
+            await submitted.wait()
+            assert frames(client) == ["6e01012494"]
+            controller.set_transmit_mode("2")
+            finish_write.set()
+        assert frames(client) == ["6e01012494"] * 3 + ["6e01016ede"]
+
+        client.write_gatt_char.reset_mock()
+        await controller.move_axis("head", "up")
+    assert frames(client) == ["6e01022495"] * 3 + ["6e01026edf"]
+
+
 async def test_thomas_transmit_mode_service_does_not_send_a_write(hass, monkeypatch):
     client = receiver()
     coordinator, controller = await build(client, model="uzrm")
