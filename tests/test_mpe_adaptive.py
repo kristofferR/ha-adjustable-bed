@@ -190,6 +190,41 @@ async def test_adaptive_link_and_mattress_controls(model, name, h122, monkeypatc
     assert controller.protocol_diagnostics["adaptive_firmness"] == ()
 
 
+async def test_adaptive_mode_reports_update_immediately_and_leave_unread_sides_unknown(monkeypatch):
+    client, _ = receiver(name="H122", model="h122")
+    coordinator, controller = await live_controller(client, "h122", "H122")
+    state = coordinator.controller_state
+    coordinator.handle_controller_state_updates.side_effect = lambda *updates: state.update(
+        (update.key, update.value) for update in updates
+    )
+    monkeypatch.setattr(bed, "monotonic", lambda: 0.0)
+    try:
+        await controller.start_notify()
+        notify = client.start_notify.await_args.args[1]
+
+        def report(plaintext: str) -> None:
+            packet = monitor_packet(bytes.fromhex(plaintext))
+            for pos in range(0, len(packet), 20):
+                notify(0, bytearray(packet[pos : pos + 20]))
+
+        report("68 01 00 00")
+        assert state["mpe_left_auto"] is True
+        assert all(state[f"mpe_right_{mode}"] is None for mode in bed.MODES)
+
+        report("68 00 01 00")
+        assert state["mpe_left_auto"] is False
+        assert state["mpe_left_sleep_aid"] is True
+
+        # Keep the pending right mode until the invalid countdown is corrected.
+        report("69 00 02 00 6c 00 00 1e 00 03 85 00")
+        assert state["mpe_right_floating"] is None
+        report("6c 00 00 1e 00 00 3c 00")
+        assert state["mpe_right_floating"] is True
+        assert state["mpe_left_sleep_aid"] is True
+    finally:
+        await controller.stop_keepalive()
+
+
 async def test_mode_cancel_during_repeat_and_reject_other_adaptive_receiver(monkeypatch):
     client, _ = receiver(name="M61S", model="m62bs")
     _, invalid = await live_controller(client, "m62bs", "M61S")

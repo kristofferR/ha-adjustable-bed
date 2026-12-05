@@ -67,13 +67,12 @@ class MpeAdaptiveController(MpeV2Controller):
 
     def _reset_monitor(self) -> None:
         self._receiver = codec.Receiver()
-        self._modes: list[tuple[int, ...]] = [(0, 0, 0), (0, 0, 0)]
-        self._modes_seen = False
+        self._modes: list[tuple[int, ...]] = [(), ()]
+        self._pending_mode_sides: set[int] = set()
         self._countdowns: tuple[int, ...] = ()
         self._published_countdowns: tuple[int, ...] = ()
         self._hardness: tuple[int, ...] = ()
         self._secondary: tuple[int, ...] = ()
-        self._last_mode_publish = float("-inf")
         self._last_hardness = float("-inf")
         self._last_secondary = float("-inf")
 
@@ -152,6 +151,19 @@ class MpeAdaptiveController(MpeV2Controller):
             ADJUSTMENT_STATE(None),
         )
 
+    def _publish_pending_modes(self) -> None:
+        state = self._coordinator.controller_state
+        updates = []
+        for side in sorted(self._pending_mode_sides):
+            auto, sleep, _ = self._modes[side]
+            for mode, enabled in zip(MODES, (auto == 1, sleep == 1, sleep == 2), strict=True):
+                key = MODE_STATES[side, mode]
+                if state.get(key) is not enabled:
+                    updates.append(key(enabled))
+        self._pending_mode_sides.clear()
+        if updates:
+            self.forward_controller_state_updates(*updates)
+
     def _receive(self, link: Link, data: bytes) -> None:
         super()._receive(link, data)
         plaintext = self._receiver.receive(data)
@@ -159,11 +171,10 @@ class MpeAdaptiveController(MpeV2Controller):
             return
         report = codec.parse_monitor(plaintext, h122=self._h122)
         now = monotonic()
-        if report.left_modes:
-            self._modes[0] = report.left_modes
-        if report.right_modes:
-            self._modes[1] = report.right_modes
-        self._modes_seen |= bool(report.left_modes or report.right_modes)
+        for side, modes in enumerate((report.left_modes, report.right_modes)):
+            if modes:
+                self._modes[side] = modes
+                self._pending_mode_sides.add(side)
         if report.countdowns:
             self._countdowns = report.countdowns
         if (
@@ -175,13 +186,8 @@ class MpeAdaptiveController(MpeV2Controller):
                 self.forward_controller_state_updates(*(
                     key(value) for key, value in zip(COUNTDOWN_STATES, self._countdowns, strict=True)
                 ))
-            if self._modes_seen and now - self._last_mode_publish >= 2:
-                self._last_mode_publish = now
-                self.forward_controller_state_updates(*(
-                    MODE_STATES[side, mode](enabled)
-                    for side, (auto, sleep, _) in enumerate(self._modes)
-                    for mode, enabled in zip(MODES, (auto == 1, sleep == 1, sleep == 2), strict=True)
-                ))
+            if self._pending_mode_sides:
+                self._publish_pending_modes()
         values = report.manual
         if report.hardness and now - self._last_hardness >= 0.2:
             self._last_hardness = now
