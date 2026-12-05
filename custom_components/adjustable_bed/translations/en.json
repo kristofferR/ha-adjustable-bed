@@ -6671,6 +6671,9 @@
       }
     },
     "sensor": {
+      "harlequin_alarm_time": {
+        "name": "Bed alarm time"
+      },
       "luna_left_neck_current_firmness": {
         "name": "Left neck current firmness"
       },
@@ -8548,6 +8551,12 @@
       "harlequin_massage": {
         "name": "Massage"
       },
+      "harlequin_anti_snore": {
+        "name": "Automatic anti-snore"
+      },
+      "harlequin_anti_snore_demo": {
+        "name": "Anti-snore demonstration"
+      },
       "taly_temperature_power": {
         "name": "Heating and cooling"
       },
@@ -9368,6 +9377,9 @@
       "lp_comfort_snore_timer": {
         "name": "Anti-snore timer"
       },
+      "harlequin_anti_snore_pwm": {
+        "name": "Anti-snore slow pulse"
+      },
       "shus_left_back_position": {
         "name": "Left back position"
       },
@@ -10129,6 +10141,38 @@
       }
     },
     "select": {
+      "harlequin_side": {
+        "name": "Controlled side",
+        "state": {
+          "left": "Left",
+          "right": "Right"
+        }
+      },
+      "harlequin_anti_snore_strength": {
+        "name": "Anti-snore strength",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High",
+          "custom": "Custom"
+        }
+      },
+      "harlequin_sensitivity_left": {
+        "name": "Left sensor sensitivity",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "harlequin_sensitivity_right": {
+        "name": "Right sensor sensitivity",
+        "state": {
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
       "luna_left_mode": {
         "name": "Left mattress mode",
         "state": {
@@ -18789,6 +18833,9 @@
     },
     "harlequin_receiver_mismatch": {
       "message": "The Bluetooth device does not match the selected Harlequin receiver. Check the device and receiver model."
+    },
+    "harlequin_settings_reply": {
+      "message": "The bed did not return its current sleep settings. Try again."
     },
     "sleeptime_gatt": {
       "message": "The Bluetooth device lacks the write and status channels Sleeptime needs."

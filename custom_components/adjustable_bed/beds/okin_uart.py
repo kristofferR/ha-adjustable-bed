@@ -83,6 +83,7 @@ class OkinUartController(OkinNFrameController):
         self._write_with_response = False
         self._link: Link | None = None
         self._pending_stop: Link | None = None
+        self._pending_stop_frame: bytes | None = None
         self._cleanup_stop: tuple[Link, CommandContext] | None = None
         self._notification_receiver: Callable[[bytes], None] | None = None
         self._subscribed = False
@@ -188,6 +189,7 @@ class OkinUartController(OkinNFrameController):
 
     def on_disconnect(self) -> None:
         self._link = self._pending_stop = None
+        self._pending_stop_frame = None
         self._cleanup_stop = None
         self._notification_receiver = None
         self._subscribed = False
@@ -265,10 +267,16 @@ class OkinUartController(OkinNFrameController):
     def _refresh_delay(self, now: float, earliest: float) -> float:
         return earliest - now
 
+    def _idle_release_frame(self) -> bytes:
+        return self.stop_frame
+
     async def _stop_link(
         self, link: Link, *, track: bool, on_submit: Callable[[], None] | None = None
     ) -> None:
         release = asyncio.Event()
+        frame = self._pending_stop_frame if self._pending_stop is link else None
+        if frame is None:
+            frame = self._idle_release_frame()
         loop = asyncio.get_running_loop()
         repeat_ms = self.stop_repeat_ms
         next_stop = loop.time()
@@ -287,7 +295,7 @@ class OkinUartController(OkinNFrameController):
                 await asyncio.sleep(max(0, delay))
                 self._live(link)
                 if await self._write(
-                    link, self.stop_frame, release, track=track, on_submit=submitted,
+                    link, frame, release, track=track, on_submit=submitted,
                     skip_if_busy=self.skip_busy_ticks,
                 ):
                     return
@@ -310,6 +318,7 @@ class OkinUartController(OkinNFrameController):
                     raise
         if self._pending_stop is link:
             self._pending_stop = None
+            self._pending_stop_frame = None
 
     async def _release(
         self, link: Link, *, on_submit: Callable[[], None] | None = None
@@ -351,6 +360,7 @@ class OkinUartController(OkinNFrameController):
     async def _held(
         self, frame: bytes, duration_ms: int, *, single: bool = False, max_writes: int | None = None,
         initial_writes: int = 1, release_delay_ms: int = 0,
+        release_frame: bytes | None = None,
     ) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
@@ -390,6 +400,7 @@ class OkinUartController(OkinNFrameController):
             nonlocal attempted
             attempted = True
             self._pending_stop = link
+            self._pending_stop_frame = release_frame
             self._cleanup_stop = None
 
         def mark_submitted() -> None:
