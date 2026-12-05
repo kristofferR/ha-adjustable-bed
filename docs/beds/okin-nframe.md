@@ -7778,7 +7778,8 @@ preset for six seconds. **Reset saved positions** uses the combined Flat and
 Zero gravity gesture for six seconds. Save and reset require confirmation.
 
 Massage has an on/off switch, head and foot strength steps, mode steps and a
-timer-cycle button. Start massage before using the step controls. Use
+timer-cycle button. When massage state is unknown, Home Assistant reads it from
+the bed before using a step control. Use
 `hold_control` with `massage_on`, `massage_off` or `massage_timer` to repeat the
 corresponding command while held. The bed clock supports `sync_clock`.
 

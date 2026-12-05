@@ -15,12 +15,12 @@ from ...card import CARD_HIDDEN, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
 from ...codec import okin_nframe as codec
 from ...command_scheduler import note_frame_skipped
 from ...controller_state import StateKey
-from ...errors import invalid
+from ...errors import BedCommandTimedOutError, invalid
 from ...profiles import mattresspoint as app
 from ...profiles.okin_nframe import OkinNFrameProfile
 from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
-from ..cancellation import settled
+from ..cancellation import cancellable, settled
 from ..catalog_buttons import massage_button, save_button, save_name
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -72,6 +72,7 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         self.variant = variant
         self.profile = app.PROFILES[variant]
         self._massage_version = self._alarm_version = 0
+        self._massage_reply: asyncio.Event | None = None
         self._raw_report: codec.MassageReport | codec.ShortAlarmReport | None = None
         self._alarm_report: dict[str, object] | None = None
         self._alarm_position = "memory_1"
@@ -98,6 +99,8 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
             MASSAGE_ACTIVE(None), MASSAGE_TIMER(None), MASSAGE_MODE(None),
             MASSAGE_HEAD(None), MASSAGE_FOOT(None), ALARM_ENABLED(None), ALARM_TIME(None),
         )
+        if self._massage_reply is not None:
+            self._massage_reply.set()
         super().on_disconnect()
 
     @property
@@ -132,6 +135,8 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
                 MASSAGE_HEAD(min(report.head, 3)),
                 MASSAGE_FOOT(min(report.foot, 3)),
             )
+            if self._massage_reply is not None:
+                self._massage_reply.set()
         else:
             self._receive_alarm(report)
 
@@ -376,10 +381,9 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
         link = self._live()
         version = self._massage_version
         power = action in ("on", "off")
-        if not power and self._coordinator.controller_state.get(MASSAGE_ACTIVE) is not True:
-            raise invalid("mattresspoint_massage_inactive")
-
         cancel = self._coordinator.cancel_command
+        if not power:
+            await self._require_massage_active(link, cancel)
         loop = asyncio.get_running_loop()
         start = loop.time()
         written = False
@@ -404,6 +408,21 @@ class MattressPointController(ProfileExecution[OkinNFrameProfile], OkinUartContr
                 await settled(self._write(link, app.MASSAGE_QUERY, asyncio.Event(), track=False))
         if not (power or action == "timer") and not await _wait(cancel, app.MASSAGE_REFRESH_MS / 1000):
             await self._write(link, app.MASSAGE_QUERY, cancel, track=False)
+
+    async def _require_massage_active(self, link: Link, cancel: asyncio.Event) -> None:
+        if self._coordinator.controller_state.get(MASSAGE_ACTIVE) is None:
+            reply = self._massage_reply = asyncio.Event()
+            try:
+                await self._write(link, app.MASSAGE_QUERY, cancel, track=False)
+                async with asyncio.timeout(app.MASSAGE_REPLY_TIMEOUT_S):
+                    await cancellable(reply.wait(), cancel)
+            except TimeoutError as err:
+                raise BedCommandTimedOutError() from err
+            finally:
+                self._massage_reply = None
+            self._live(link)
+        if self._coordinator.controller_state.get(MASSAGE_ACTIVE) is not True:
+            raise invalid("mattresspoint_massage_inactive")
 
     async def massage_off(self) -> None:
         await self.massage("off")

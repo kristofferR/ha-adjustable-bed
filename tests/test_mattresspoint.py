@@ -330,9 +330,13 @@ async def test_alarm_mode_and_repeat_state_follow_report_and_disabled_defaults(m
 async def test_massage_requires_power_and_decodes_reported_steps():
     ctrl, coord, client = await connected()
     char, receive = client.start_notify.await_args.args
+    client.write_gatt_char.side_effect = lambda *_a, **_kw: receive(
+        char, bytearray.fromhex("a50b0e000259040000")
+    )
     with pytest.raises(ServiceValidationError):
         await ctrl.massage("head_up")
-    assert not _writes(client)
+    assert _writes(client) == [b"\x00\xb0"]
+    client.write_gatt_char.reset_mock()
     receive(char, bytearray.fromhex("a50b0e000259040106"))
     keys = (MASSAGE_ACTIVE, MASSAGE_TIMER, MASSAGE_MODE, MASSAGE_HEAD, MASSAGE_FOOT)
     assert tuple(coord.controller_state[key] for key in keys) == (True, 20, 4, 1, 3)
@@ -347,6 +351,31 @@ async def test_massage_requires_power_and_decodes_reported_steps():
     assert _writes(client) == [bytes.fromhex(frame) for frame in ("05020000080000", "00b0", "05020000020000", "00b0")]
     receive(char, bytearray.fromhex("a50b0e000259040000"))
     assert tuple(coord.controller_state[key] for key in keys) == (False, 0, 0, 0, 0)
+
+
+async def test_massage_step_after_reconnect_waits_for_current_status():
+    ctrl, coord, client = await connected()
+    active = bytearray.fromhex("a50b0e000259040106")
+    char, original_receive = client.start_notify.await_args.args
+    original_receive(char, active)
+    assert coord.controller_state[MASSAGE_ACTIVE] is True
+    await ctrl.async_discover_capabilities()
+    await ctrl.start_notify()
+    assert coord.controller_state[MASSAGE_ACTIVE] is None
+    char, receive = client.start_notify.await_args.args
+    queried = asyncio.Event()
+    client.write_gatt_char.side_effect = lambda *_a, **_kw: queried.set()
+
+    with virtual_clock():
+        step = asyncio.create_task(ctrl.massage("head_up"))
+        await queried.wait()
+        assert not step.done()
+        assert _writes(client) == [b"\x00\xb0"]
+        original_receive(char, active)
+        assert coord.controller_state[MASSAGE_ACTIVE] is None
+        receive(char, active)
+        await step
+    assert _writes(client) == [bytes.fromhex(hex_frame) for hex_frame in ("00b0", "05020000080000", "00b0")]
 
 
 @pytest.mark.parametrize(("control", "frame"), (
