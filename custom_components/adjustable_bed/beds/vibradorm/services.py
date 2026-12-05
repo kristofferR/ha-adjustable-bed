@@ -1,4 +1,4 @@
-"""Direct mood-light color for Froli's verified RGB remotes."""
+"""Actions specific to Vibradorm app profiles."""
 
 from __future__ import annotations
 
@@ -14,9 +14,45 @@ def register_services(hass: HomeAssistant) -> None:
         DEVICE_IDS,
         SIDE_FIELD,
         _call_targets,
+        _capture_command_admission,
         _invalid,
         _preflight_and_execute,
         _whole_number,
+    )
+
+    async def apply_lattoflex_position(call: ServiceCall) -> None:
+        targets = _call_targets(call)
+        admissions = [
+            _capture_command_admission(coordinator, side, ("motor:*",))
+            for coordinator, side in targets
+        ]
+        await async_import_modules(hass, "beds.vibradorm.lattoflex")
+        from ...profiles.lattoflex import drawing_targets
+        from .lattoflex import LattoflexController
+
+        position = drawing_targets(
+            call.data["head"], call.data["back"], call.data["legs"], call.data["feet"], call.data["bed_height"],
+        )
+        await _preflight_and_execute(
+            targets,
+            LattoflexController,
+            lambda controller: controller.apply_drawing(position),
+            supported=lambda controller: controller.supports_preset_flat,
+            cancel_running=True,
+            resource="motor:*",
+            admit=True,
+            admissions=admissions,
+        )
+
+    hass.services.async_register(
+        DOMAIN,
+        "lattoflex_apply_position",
+        apply_lattoflex_position,
+        schema=vol.Schema({
+            vol.Required("device_id"): DEVICE_IDS,
+            **{vol.Required(axis): vol.All(_whole_number, vol.Range(min=0, max=100))
+               for axis in ("head", "back", "legs", "feet", "bed_height")},
+        }),
     )
 
     async def set_mood_color(call: ServiceCall) -> None:

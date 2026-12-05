@@ -152,6 +152,18 @@
  "binary_sensor:furnimove_sync": {
   "card_section": "hidden"
  },
+ "binary_sensor:hastens_preset_1_selected": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:hastens_preset_2_selected": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:hastens_preset_3_selected": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:hastens_preset_4_selected": {
+  "card_section": "hidden"
+ },
  "binary_sensor:jobs_sleep_enabled": {
   "card_section": "hidden"
  },
@@ -581,6 +593,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "all_motors"
+ },
+ "button:alya_hips_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "alya_hips"
+ },
+ "button:alya_hips_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "alya_hips"
  },
  "button:alya_release": {
   "card_section": "hidden"
@@ -2050,6 +2072,12 @@
  },
  "button:konfurt_query_alarm": {
   "card_section": "utility"
+ },
+ "button:lattoflex_reset_position": {
+  "card_section": "presets"
+ },
+ "button:lattoflex_undo_position": {
+  "card_section": "presets"
  },
  "button:left_head_down": {
   "card_section": "motors",
@@ -4369,6 +4397,10 @@
   "card_section": "motors",
   "card_motor": "all_motors"
  },
+ "cover:alya_hips": {
+  "card_section": "motors",
+  "card_motor": "alya_hips"
+ },
  "cover:auxiliary_1": {
   "card_section": "motors",
   "card_motor": "auxiliary_1"
@@ -5473,6 +5505,9 @@
  "number:l2motion_volume": {
   "card_section": "utility"
  },
+ "number:lattoflex_heating_level": {
+  "card_section": "climate"
+ },
  "number:legs_position": {
   "card_section": "motors",
   "card_motor": "legs"
@@ -6013,6 +6048,9 @@
  },
  "select:l2motion_sound_mode": {
   "card_section": "utility"
+ },
+ "select:lattoflex_heating_timer": {
+  "card_section": "climate"
  },
  "select:light_timer": {
   "card_section": "lighting"
@@ -7950,6 +7988,9 @@
  },
  "switch:langjue_alarm_enabled": {
   "card_section": "utility"
+ },
+ "switch:lattoflex_heating": {
+  "card_section": "climate"
  },
  "switch:linak_automatic_drive": {
   "card_section": "utility"

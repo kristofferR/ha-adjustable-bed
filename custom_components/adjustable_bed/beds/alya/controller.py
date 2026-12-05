@@ -37,8 +37,7 @@ if TYPE_CHECKING:
     from ...command_scheduler import CommandContext
     from ...coordinator import AdjustableBedCoordinator
 
-_AXIS: Final = {"back": "head", "legs": "foot", "head": "headtilt", "lumbar": "lumbar"}
-_WITHHELD_CONTROLS: Final = frozenset({"hpsup", "hpsdown"})
+_AXIS: Final = {"back": "head", "legs": "foot", "head": "headtilt", "lumbar": "lumbar", "hip": "hps"}
 
 
 @dataclass(frozen=True)
@@ -119,7 +118,7 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
         return tuple(
             MotorControlSpec(
                 axis,
-                axis,
+                "alya_hips" if axis == "hip" else axis,
                 action(_AXIS[axis] + "up"),
                 action(_AXIS[axis] + "down"),
                 action("stop"),
@@ -263,7 +262,6 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
             k
             for k in self.profile.commands
             if k != "stop"
-            and k not in _WITHHELD_CONTROLS
             and not k.startswith("query-")
             and (self._has_massage or not self._massage_control(k))
         )
@@ -283,7 +281,6 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         skip = {
-            *_WITHHELD_CONTROLS,
             "stop",
             "flat",
             "zg",

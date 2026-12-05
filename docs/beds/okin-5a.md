@@ -613,7 +613,7 @@ commanded state is assumed, starts unknown and clears on disconnection.
 | Massage toggle/on/off | 2 writes, 300 ms apart |
 | Programming and non-Element reset | 6000 ms finite hold, then ordinary release |
 | Element reset | Ordinary STOP twice, then one reset at 6000 ms |
-| Startup | Initializer with response, subscribe, query anti-pinch and massage after 100 ms |
+| Startup | Initializer with response, subscribe, send local clock, query anti-pinch and massage after 100 ms |
 | Normal write mode | Without response |
 <!-- /generated -->
 
@@ -648,15 +648,16 @@ Use the shared actions in [Actions and Automations](../SERVICES.md).
 | `hold_control` | `device_id`, `control`, `duration` (seconds), optional `side` | Hold a head, foot, combined or preset control; ordinary STOP release |
 | `goto_preset` | `device_id`, `preset`, optional `duration` (seconds) and `side` | Recall memory 1 or 2, with ordinary STOP release |
 | `save_preset` | `device_id`, `preset`, optional `side` | Save slot 1 or 2 with finite programming and release |
+| `sync_clock` | `device_id` | Send Home Assistant's local time. The integration also sends it when connecting for normal operation. |
 | `stop_all` | `device_id`, optional `side` | Ordinary STOP twice, then the app's one-touch STOP twice; does not promise interruption of every firmware preset |
 
 #### Evidence
 
 Command literals and public execution are checked in `tests/test_sealy.py` and
-`tests/sealy_vectors.py`. The raw Dart-parts clock encoder retains the exact
-source formula. Automatic clock synchronization is unavailable until the
-meaning of parts index 6 is known; no Python weekday conversion is
-assumed. Physical behavior remains unverified.
+`tests/sealy_vectors.py`. The clock frame uses the app's local calendar order
+and ISO weekdays, Monday 1 through Sunday 7, as defined by the
+[Dart 3.11.5 VM](https://github.com/dart-lang/sdk/blob/3.11.5/sdk/lib/_internal/vm_shared/lib/date_patch.dart#L21-L28).
+Physical behavior remains unverified.
 
 ### iFit
 

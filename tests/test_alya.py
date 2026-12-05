@@ -84,7 +84,7 @@ def test_frozen_parsers(vector):
         assert actual == expected
 
 
-def make(key="cb24_5"):
+def make(key="cb24_5", *, side=0):
     coord = MagicMock()
     coord.address = "AA:BB:CC:DD:EE:90"
     coord.cancel_command = asyncio.Event()
@@ -103,7 +103,7 @@ def make(key="cb24_5"):
     )
     for name in ("write_gatt_char", "start_notify", "stop_notify"):
         setattr(coord.client, name, AsyncMock())
-    return AlyaController(coord, profile=key)
+    return AlyaController(coord, profile=key, side=side)
 
 
 @pytest.fixture
@@ -319,17 +319,22 @@ async def test_later_public_stop_is_not_suppressed(pauses):
     await scheduler.async_shutdown()
 
 
-@pytest.mark.parametrize("profile", ["cb24_5", "dacheng_5"])
-@pytest.mark.parametrize("control", ["hpsup", "hpsdown"])
-async def test_unknown_hps_has_evidence_but_no_executable_control(profile, control):
-    c = make(profile)
-    assert control in c.profile.commands
-    assert control not in c.held_control_options
-    assert not any(spec.key == f"alya_{control}" for spec in c.controller_button_specs)
+@pytest.mark.parametrize(("profile", "side"), [
+    ("cb24_5", 0), ("dacheng_5", 0), ("dacheng_5", 1), ("dacheng_5", 2),
+])
+async def test_hips_uses_the_five_motor_direction_and_release_frames(pauses, profile, side):
+    c = make(profile, side=side)
     await c.async_discover_capabilities()
-    with pytest.raises(ServiceValidationError):
-        await c.execute(control)
-    assert frames(c) == []
+    hip = next(spec for spec in c.motor_control_specs if spec.key == "hip")
+    assert hip.hold is not None
+    assert (hip.hold.up_control, hip.hold.down_control) == ("hpsup", "hpsdown")
+    assert {"hpsup", "hpsdown"} <= set(c.held_control_options)
+    release = f"050200000000{side:02x}"
+    await hip.open_fn(c)
+    assert frames(c) == [f"050240000000{side:02x}"] * 2 + [release] * 2
+    c.client.write_gatt_char.reset_mock()
+    await hip.close_fn(c)
+    assert frames(c) == [f"050280000000{side:02x}"] * 2 + [release] * 2
 
 
 @pytest.mark.parametrize("preempted", [False, True])

@@ -77,6 +77,17 @@ async def test_named_mode_and_nonpreemptive_configuration(hass, targets):
     assert a.async_execute_controller_command.await_args.kwargs["cancel_running"] is False
 
 
+@pytest.mark.parametrize("operation", ["light_rgb", "light_seconds", "light_off"])
+async def test_casper_light_wait_can_be_preempted_by_motor_commands(hass, targets, operation):
+    (a, _), _ = targets
+    await hass.services.async_call(
+        DOMAIN, "casper_base", {"device_id": "a", "operation": operation}, blocking=True
+    )
+    kwargs = a.async_execute_controller_command.await_args.kwargs
+    assert kwargs["resource"] is None
+    assert kwargs["cancel_running"] is False
+
+
 async def test_local_stop_preempts_pending_sensor_request(hass, targets):
     (a, _), _ = targets
     await hass.services.async_call(

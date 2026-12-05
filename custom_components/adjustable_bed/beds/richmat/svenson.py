@@ -7,18 +7,20 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from ...card import CARD_MASSAGE, CardRole, memory_card, motor_card
+from ...codec import richmat as codec
 from ...command_scheduler import current_command_context
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import svenson as p
-from ...state_keys import MASSAGE_TIMER_MINUTES
+from ...state_keys import MASSAGE_TIMER_MINUTES, SYNCHRO_MODE
 from ..base import BedController, require_controller
 from ..cancellation import cancellable, settled
 from ..catalog_buttons import Kind, catalog_button, save_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
+    ControllerSelectSpec,
     ControllerSwitchSpec,
     MotorControlSpec,
 )
@@ -26,6 +28,8 @@ from ..richmat_classic.transport import ROUTES
 from .fixed import FixedRichmatAppController, _Link
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from bleak import BleakClient
 
     from ...coordinator import AdjustableBedCoordinator
@@ -33,6 +37,7 @@ if TYPE_CHECKING:
 
 
 _MASSAGE_ON = StateKey[bool | None]("svenson_massage_on")
+_REMOTE_MODE = StateKey[str | None]("svenson_mode")
 _COMBINED_RAISE = "svenson_combined_raise"
 
 
@@ -70,6 +75,21 @@ class SvenSonController(FixedRichmatAppController):
         super().__init__(coordinator, self.panel.profile(), (), gatt_error_key="svenson_gatt")
         self._device_name = device_name
         self._raw_overrides = dict(self.panel.raw_overrides)
+        self._mode = 0
+
+    @property
+    def persisted_app_state_key(self) -> str:
+        return f"{p.APP}:{self.layout}"
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, object] | None:
+        return {"mode": self._mode} if self.panel.modes > 1 else None
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        mode = state.get("mode", 0)
+        if type(mode) is not int or not 0 <= mode < self.panel.modes:
+            raise ValueError("Invalid saved remote mode")
+        self._mode = mode
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self.on_disconnect()
@@ -91,6 +111,8 @@ class SvenSonController(FixedRichmatAppController):
                 if not session.is_current():
                     raise BedNotConnectedError
                 await self._write_on(link, p.INITIALIZE, asyncio.Event(), track_command_write=False)
+                if self.panel.modes > 1:
+                    self.forward_controller_state_update(_REMOTE_MODE, str(self._mode))
         except BaseException:
             if self._link is link:
                 try:
@@ -101,8 +123,38 @@ class SvenSonController(FixedRichmatAppController):
 
     def _encode(self, link: _Link, command_byte: int) -> bytes:
         if link.single:
-            command_byte = self._raw_overrides.get(command_byte, command_byte)
-        return super()._encode(link, command_byte)
+            return codec.encode("nordic", self._raw_overrides.get(command_byte, command_byte))
+        return codec.command(command_byte, self._mode)
+
+    def on_disconnect(self) -> None:
+        super().on_disconnect()
+        if self.panel.modes > 1:
+            self.forward_controller_state_update(_REMOTE_MODE, None)
+        if self.supports_synchro:
+            self.forward_controller_state_update(SYNCHRO_MODE, None)
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        if self.panel.modes <= 1:
+            return ()
+        return (ControllerSelectSpec(
+            "svenson_mode", "richmat_classic_mode", _REMOTE_MODE,
+            tuple(str(mode) for mode in range(self.panel.modes)), self._select_mode,
+            available_fn=lambda c: require_controller(c, SvenSonController)._framed_mode_available,
+        ),)
+
+    @property
+    def _framed_mode_available(self) -> bool:
+        link = self._link
+        return link is not None and self.client is link.client and link.client.is_connected and not link.single
+
+    @staticmethod
+    async def _select_mode(controller: BedController, mode: str) -> None:
+        target = require_controller(controller, SvenSonController)
+        if not target._framed_mode_available:
+            raise invalid("option_unavailable")
+        target._mode = int(mode)
+        target.forward_controller_state_update(_REMOTE_MODE, mode)
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -295,11 +347,17 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def supports_massage_timer(self) -> bool:
-        return self.panel.timers
+        return bool(self._massage_timers)
+
+    @property
+    def _massage_timers(self) -> dict[int, int]:
+        if self.layout == "APRM":
+            return p.APRM_MASSAGE_TIMERS
+        return p.MASSAGE_TIMERS if self.panel.timers else {}
 
     @property
     def massage_timer_options(self) -> list[int]:
-        return list(p.MASSAGE_TIMERS) if self.panel.timers else []
+        return list(self._massage_timers)
 
     @property
     def massage_timer_is_assumed(self) -> bool:
@@ -310,11 +368,23 @@ class SvenSonController(FixedRichmatAppController):
         return False
 
     async def set_massage_timer(self, minutes: int) -> None:
-        if not self.panel.timers or minutes not in p.MASSAGE_TIMERS:
+        if minutes not in self._massage_timers:
             raise self.not_supported("massage timer")
         link = self._current_link()
         with self.sent_state(MASSAGE_TIMER_MINUTES(minutes), is_current=lambda: self._link is link):
-            await self._tap(p.MASSAGE_TIMERS[minutes])
+            await self._tap(self._massage_timers[minutes])
+
+    @property
+    def supports_synchro(self) -> bool:
+        return self.layout == "E3RM"
+
+    async def set_synchro(self, enabled: bool) -> None:
+        if not self.supports_synchro:
+            await super().set_synchro(enabled)
+            return
+        link = self._current_link()
+        with self.sent_state(SYNCHRO_MODE(enabled), is_current=lambda: self._link is link):
+            await self._tap(0xBC if enabled else 0xBD)
 
     @staticmethod
     async def _button(
@@ -370,6 +440,32 @@ class SvenSonController(FixedRichmatAppController):
             )
             if preset is not None
         ]
+        if self.layout in p.RESET_LAYOUTS:
+            reset = catalog_button(
+                "svenson_reset", "Reset bed settings", partial(self._button, code=0x62),
+                requires_confirmation=True, enforce_confirmation=True,
+            )
+            assert reset is not None
+            buttons.append(reset)
+        if self.layout in ("APRM", "AQRM"):
+            for key, label, code in (
+                ("release", "Select release mode", 0x21),
+                ("hold", "Select hold mode", 0x22),
+                ("sync", "Synchronize bed movement", 0x23),
+            ):
+                spec = catalog_button(f"svenson_{key}", label, partial(self._button, code=code))
+                assert spec is not None
+                buttons.append(spec)
+        if self.layout in ("BLRM", "DQRM"):
+            label = "Alternate flat position" if self.layout == "BLRM" else "Yoga"
+            recall = catalog_button(
+                "svenson_alternate_preset", label, partial(self._button, code=0x2F), kind=Kind.PRESET,
+            )
+            assert recall is not None
+            buttons.extend((recall, save_button(
+                "svenson_save_alternate_preset", f"Save {label.lower()}",
+                partial(self._button, code=0x2C, save=True), enforce_confirmation=True,
+            )))
         buttons.extend(
             ControllerButtonSpec(
                 f"program_memory_{slot}",

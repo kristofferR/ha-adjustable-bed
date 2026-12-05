@@ -92,7 +92,11 @@ def receiver(key="g1", status="qualified", *, replies=("0f_ready",)):
         peilin = TRANSPORTS["g2"]
         client.services.append(SimpleNamespace(uuid=peilin.service_uuid, characteristics=[]))
     elif status == "peilin_only":
-        gatt.uuid = TRANSPORTS["g2"].service_uuid
+        peilin = TRANSPORTS["g2"]
+        gatt.uuid = peilin.service_uuid
+        gatt.characteristics = [
+            SimpleNamespace(uuid=peilin.write_uuid, handle=1, descriptors=[], properties=["write", "notify"])
+        ]
     elif status == "foreign_role":
         unrelated.characteristics.append(
             SimpleNamespace(uuid=TRANSPORTS["g2"].write_uuid, handle=9, descriptors=[], properties=["write"])
@@ -195,14 +199,49 @@ async def test_owner_selected_layout_adds_only_its_frozen_axes(layout, axis, fra
     with virtual_clock() as clock:
         await admit(controller)
         keys = {spec.key for spec in controller.motor_control_specs}
-        assert not keys & {"both", "both_backs"}
+        assert "both" not in keys
         if layout in {"standard_3_split_upper", "split_series"}:
-            assert keys == {"back", "legs", "right_back"}
+            assert keys == {"back", "legs", "right_back", "both_backs"}
+            shared_head = next(spec for spec in controller.motor_control_specs if spec.key == "both_backs")
+            for action, direction in ((shared_head.open_fn, "up"), (shared_head.close_fn, "down")):
+                client.writes.clear()
+                start = clock.time()
+                await action(controller)
+                assert wire(client, start) == [(0, WIRE[f"split_head_{direction}_selector_14"]), (100, WIRE["release"])]
+        else:
+            assert "both_backs" not in keys
         spec = next(spec for spec in controller.motor_control_specs if spec.key == axis)
         client.writes.clear()
         start = clock.time()
         await spec.open_fn(controller)
         assert wire(client, start) == [(0, WIRE[frame]), (100, WIRE["release"])]
+
+
+@pytest.mark.parametrize("peilin_last", [True, False])
+async def test_mixed_peilin_uses_last_writer_and_keeps_lierda_startup(peilin_last):
+    client, lierda_out, data, name = receiver("g3")
+    route = TRANSPORTS["g2"]
+    peilin = SimpleNamespace(uuid=route.write_uuid, handle=4, descriptors=[], properties=["write", "notify"])
+    client.services.insert(len(client.services) if peilin_last else 0, SimpleNamespace(
+        uuid=route.service_uuid, characteristics=[peilin],
+    ))
+    expected_out = peilin if peilin_last else lierda_out
+    assert select_receiver(client, ADDRESS, VARIANT).write is expected_out
+    _, controller = await make_controller(client, "standard_3_split_upper")
+    with virtual_clock() as clock:
+        start = clock.time()
+        await admit(controller)
+        assert wire(client, start) == STARTUP
+        assert all(char is expected_out for _, char, _, _ in client.writes)
+        channels = [data.uuid, peilin.uuid] if peilin_last else [peilin.uuid, data.uuid]
+        assert [uuid for _, uuid in client.notifications] == [*channels, name.uuid]
+
+        client.writes.clear()
+        start = clock.time()
+        head = next(spec for spec in controller.motor_control_specs if spec.key == "both_backs")
+        await head.close_fn(controller)
+        assert wire(client, start) == [(0, WIRE["split_head_down_selector_14"]), (100, WIRE["release"])]
+    assert all(char is expected_out for _, char, _, _ in client.writes)
 
 
 async def test_accessories_publish_frozen_status_and_send_route_specific_commands(monkeypatch):

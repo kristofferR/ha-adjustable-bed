@@ -77,11 +77,7 @@ def commands() -> str:
                         (
                             key,
                             _hex(cmd.encode(p.protocol)),
-                            "Withheld: physical function unknown"
-                            if key in ("hpsup", "hpsdown")
-                            else "One public STOP"
-                            if key == "stop"
-                            else "Held / released",
+                            "One public STOP" if key == "stop" else "Held / released",
                         )
                         for key, cmd in p.commands.items()
                     ),
