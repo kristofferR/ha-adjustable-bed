@@ -3139,11 +3139,15 @@ def route_scenarios() -> list[Scenario]:
     for bed_type in sorted(const.RICHMAT_MH_BED_TYPES):
         if bed_type in const.RICHMAT_MH_APP_CATALOGS:
             continue  # Own app-local scenarios below also cover their separate sleep route.
-        models = selectable_models(const.RICHMAT_MH_APPS[bed_type])
+        app = const.RICHMAT_MH_APPS[bed_type]
+        models = selectable_models(app)
         if bed_type == const.BED_TYPE_POSH_LAVISH:
             for model in models:
                 replies = {"write:6e08010178": "6e09010078"} if model in ("ufrm", "ufrm_fh") else {}
-                snapshot = {"model": model, "transmit_mode": 2} if model == "a7rm_split" else {}
+                snapshot = (
+                    {"app": app, "model": model, "transmit_mode": 2}
+                    if model == "a7rm_split" else {}
+                )
                 scenarios.append(
                     Scenario(
                         f"{bed_type}:model_{model}", bed_type, f"model_{model}",

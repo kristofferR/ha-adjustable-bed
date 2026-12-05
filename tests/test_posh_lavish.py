@@ -14,6 +14,8 @@ from custom_components.adjustable_bed.beds.richmat_mh import protocol
 from custom_components.adjustable_bed.beds.richmat_mh.app_catalog import catalog
 from custom_components.adjustable_bed.beds.richmat_mh.controller import (
     WAIST_ALARM_KEYS,
+    WAIST_MODE_KEY,
+    _waist_setting_key,
     resolve_model,
 )
 from custom_components.adjustable_bed.beds.richmat_mh.posh_lavish import PoshLavishController
@@ -270,7 +272,8 @@ async def test_bt2000_has_no_mode_changes_and_save_needs_confirmation(sleeps):
     assert sleeps == [0.12, 0.12]
 
 
-async def test_waist_controls_require_the_receiver_init(sleeps):
+@pytest.mark.parametrize("fresh_session", (False, True))
+async def test_waist_controls_use_commanded_state_and_require_receiver_init(sleeps, fresh_session):
     bed = make("ufrm")
     await bed.async_discover_capabilities()
     assert bed.alarm_capability is None
@@ -290,12 +293,45 @@ async def test_waist_controls_require_the_receiver_init(sleeps):
     assert {"memory_1", "lounge", "zero_g"} <= set(capability.wake_actions)
     assert any(s.key == "posh_lavish_cancel_waist_alarm_left" for s in bed.controller_button_specs)
     assert not {s.key for s in bed.controller_state_sensor_specs}.intersection(WAIST_ALARM_KEYS.values())
+    selects = bed.controller_select_specs
+    assert len(selects) == 10
+    assert all(s.available_fn is not None and s.available_fn(bed) for s in selects)
+    updates = bed._coordinator.handle_controller_state_updates
+    assert all(update.value is None for update in updates.call_args.args)
+    await bed.set_waist_mode("left_relax")
+    updates.assert_called_with(WAIST_MODE_KEY("left_relax"))
+    pressure = _waist_setting_key("left", "pressure")
+    await bed.set_waist_setting("left", "pressure", "level_2")
+    assert frames(bed)[-1] == "5e03050268"
+    updates.assert_called_with(pressure("level_2"))
+
+    sender, receive = bed.client.start_notify.call_args.args
+    state_updates = updates.call_count
+    receive(sender, bytearray.fromhex("5e03050369"))
+    assert updates.call_count == state_updates
     await bed.cancel_waist_alarm("left")
     assert frames(bed)[-1] == "5e030b107c"
 
-    sender, receive = bed.client.start_notify.call_args.args
-    receive(sender, bytearray(richmat.frame(0x5E, 0x1B, 0, 0, *bytes(26))))
+    if fresh_session:
+        bed.client.stop_notify = AsyncMock()
+        await bed.stop_notify()
+        bed.client.write_gatt_char.side_effect = None
+        await bed.start_notify()
+    else:
+        receive(sender, bytearray(richmat.frame(0x5E, 0x1B, 0, 0, *bytes(26))))
+    assert not bed.controller_select_specs
+    assert all(s.available_fn is not None and not s.available_fn(bed) for s in selects)
     assert not any(s.key.startswith("posh_lavish_cancel_waist_alarm") for s in bed.controller_button_specs)
+    assert not bed.controller_button_available("posh_lavish_cancel_waist_alarm_left")
+    assert {update.key: update.value for update in updates.call_args.args} == {
+        spec.state_key: None for spec in selects
+    }
+    write_count = bed.client.write_gatt_char.await_count
+    with pytest.raises(ValueError, match="Unsupported waist mattress mode"):
+        await bed.set_waist_mode("left_relax")
+    with pytest.raises(ServiceValidationError):
+        await bed.cancel_waist_alarm("left")
+    assert bed.client.write_gatt_char.await_count == write_count
 
 
 @pytest.mark.parametrize("model", ("ufrm", "ufrm_fh"))

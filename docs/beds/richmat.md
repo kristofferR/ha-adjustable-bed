@@ -11851,6 +11851,7 @@ The exact version reply selects the extended startup queries. If the receiver
 then rebuilds the controls in the newer view, the named layouts have no
 corresponding typed motor controls. The version reply alone does not open
 that view. Waist mattress controls require an enabled initialization reply.
+The settings shown reflect commands sent from Home Assistant.
 
 #### Services
 
