@@ -6398,6 +6398,9 @@
  "select:richmat_classic_program": {
   "card_section": "utility"
  },
+ "select:richmat_easy_rest_timer": {
+  "card_section": "utility"
+ },
  "select:richmat_mh_motor_mode": {
   "card_section": "utility"
  },

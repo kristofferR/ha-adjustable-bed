@@ -10228,6 +10228,15 @@
           "mode_3": "Mode 3"
         }
       },
+      "richmat_easy_rest_timer": {
+        "name": "Timer",
+        "state": {
+          "0": "Off",
+          "2": "2 hours",
+          "3": "3 hours",
+          "5": "5 hours"
+        }
+      },
       "luna_left_mode": {
         "name": "Left mattress mode",
         "state": {

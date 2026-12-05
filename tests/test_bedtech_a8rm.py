@@ -133,6 +133,25 @@ async def test_alternate_app_transport_and_original_link_release(hass, verified_
     assert all(call.args[0] is selected.characteristics[0] for call in client.write_gatt_char.await_args_list)
 
 
+async def test_easy_rest_uses_third_service_fallback_and_last_characteristic_roles(hass):
+    first, second, fallback, unrelated = (service() for _ in range(4))
+    for index, gatt in enumerate((first, second, fallback, unrelated), 1):
+        gatt.uuid = f"0000180{index}-0000-1000-8000-00805f9b34fb"
+    fallback.characteristics.extend(service().characteristics)
+    client = make_client(first, second, fallback, unrelated)
+    controller, session = make_controller(hass, client, app.EASY_REST)
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info",
+              return_value=advertisement(verified_app=app.EASY_REST)),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        await controller.preset_flat()
+    assert client.start_notify.await_args.args[0] is fallback.characteristics[3]
+    assert [packet.hex() for packet in frames(client)] == ["31", "6e"]
+    assert all(call.args[0] is fallback.characteristics[2] for call in client.write_gatt_char.await_args_list)
+
+
 @pytest.mark.parametrize(
     ("product", "name", "slots", "motor_packet"),
     [("A0RM", "400I0001", 3, "3f"), ("A1RM", "800I0001", 2, "41")],
@@ -219,6 +238,106 @@ async def test_bedtech_alarm_keeps_the_requested_occurrence(hass, reference, dis
     assert [packet.hex() for packet in frames(client)] == [
         "6e02010071", "6e05010074", "6e060058cc",
     ]
+
+
+def test_easy_rest_installs_only_the_proven_alarm_and_slider_layouts():
+    from custom_components.adjustable_bed.profiles.smart_base_layouts import (
+        EASY_REST_SETTINGS_LAYOUTS,
+    )
+
+    assert len(EASY_REST_SETTINGS_LAYOUTS) == 136
+    assert len([row for row in EASY_REST_SETTINGS_LAYOUTS.values() if row.alarm_actions]) == 134
+    assert {key for key, row in EASY_REST_SETTINGS_LAYOUTS.items() if not row.alarm_actions} == {"D1RM", "D9RM"}
+    assert set(app.layout_choices(app.EASY_REST)) == {*EASY_REST_SETTINGS_LAYOUTS, "A0RM", "A1RM", "a8rm"}
+
+
+async def test_easy_rest_alarm_shortcut_writes_both_frames_without_probe_or_release(hass):
+    now = datetime(2026, 12, 5, 7, tzinfo=ZoneInfo("Europe/Oslo"))
+    alarm = AlarmRequest(enabled=True, wake_action="zero_g", reference_time=now, time_provided=False)
+    client = make_client()
+    controller, session = make_controller(hass, client, app.EASY_REST, "BCRM")
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info",
+              return_value=advertisement(local_name="BCRM", verified_app=app.EASY_REST)),
+        patch("homeassistant.util.dt.now", return_value=now),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        await controller.check_alarm(alarm)
+        await controller.configure_alarm(alarm)
+        report(controller, client, "6e07010177")
+        assert controller.protocol_diagnostics["alarm_acknowledgement"] == "set"
+        await controller._cancel_alarm()
+        report(controller, client, "6e07010278")
+        assert controller.protocol_diagnostics["alarm_acknowledgement"] == "cancelled"
+    assert [packet.hex() for packet in frames(client)] == [
+        "6e02010071", "6e05a00013", "6e060545be", "6e05000073", "6e06000074",
+    ]
+
+
+async def test_easy_rest_settings_alarm_requires_valid_reply_and_a_layout_choice(hass):
+    now = datetime(2026, 12, 5, 7, tzinfo=ZoneInfo("Europe/Oslo"))
+    alarm = AlarmRequest(
+        enabled=True, wake_action="zero_g", massage=True, massage_zone="head",
+        hour=8, reference_time=now,
+    )
+    client = make_client()
+    controller, session = make_controller(hass, client, app.EASY_REST, "A9RM")
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info",
+              return_value=advertisement(local_name="A9RM", verified_app=app.EASY_REST)),
+        patch("homeassistant.util.dt.now", return_value=now),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        assert not controller.controller_button_available("smart_base_cancel_alarm")
+        assert controller.alarm_capability is not None
+        assert controller.alarm_capability.requires_wake_action
+        report(controller, client, "6e09010079")
+        with raises_key("smart_base_settings"):
+            await controller.check_alarm(alarm)
+
+        async def respond(_characteristic, data, **_kwargs):
+            if data == bytes.fromhex("6e08010178"):
+                report(controller, client, "6e0901")
+                report(controller, client, "0078")
+
+        client.write_gatt_char.side_effect = respond
+        await controller.check_alarm(alarm)
+        await controller.configure_alarm(alarm)
+        with raises_key("smart_base_settings"):
+            controller.validate_alarm(AlarmRequest(enabled=True, wake_action="wake_mode_1", reference_time=now))
+        with raises_key("smart_base_settings"):
+            controller.validate_alarm(AlarmRequest(enabled=True, sound="alarm", reference_time=now))
+
+    assert [packet.hex() for packet in frames(client)] == [
+        "6e02010071", "6e08010178", "6e08010178", "6e053c00af", "6e06007cf0",
+    ]
+
+
+@pytest.mark.parametrize(("layout", "off"), [("D1RM", "6e01005ecd"), ("D9RM", "6e01008bfa")])
+async def test_easy_rest_slider_writes_only_its_four_framed_values(hass, layout, off):
+    client = make_client(receiver_service("n1"))
+    controller, session = make_controller(hass, client, app.EASY_REST, layout)
+    controller.restore_persisted_app_state({"fan_hours": 3})
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info",
+              return_value=advertisement(local_name=layout, verified_app=app.EASY_REST)),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        assert frames(client) == []
+        assert controller.alarm_capability is None
+        (timer,) = controller.controller_select_specs
+        assert timer.options == ("0", "2", "3", "5")
+        with raises_key("option_unavailable"):
+            await timer.select_fn(controller, "4")
+        for option in timer.options:
+            await timer.select_fn(controller, option)
+    assert [packet.hex() for packet in frames(client)] == [
+        off, "6e01005fce", "6e010063d2", "6e010061d0",
+    ]
+    assert controller.persisted_app_state["fan_hours"] == 5
 
 
 @pytest.mark.parametrize(

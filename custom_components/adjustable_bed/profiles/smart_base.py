@@ -97,6 +97,10 @@ SMART_BASE_ALTERNATIVES: Final = {
     "ZRS3": ("APRM", "AQRM"),
 }
 EASY_REST_LAYOUTS: Final = frozenset({"A0RM", "A1RM"})
+EASY_REST_ALARM_SHORTCUTS: Final = frozenset({"BCRM", "O0RM", "OTRM", "P1RM"})
+EASY_REST_TIMER_OPTIONS: Final = ("0", "2", "3", "5")
+EASY_REST_TIMER_CODES: Final = {"2": 0x5F, "3": 0x63, "5": 0x61}
+EASY_REST_TIMER_OFF: Final = {"D1RM": 0x5E, "D9RM": 0x8B}
 EASY_REST_NAMES: Final = (*sorted(EASY_REST_LAYOUTS), *(name for name, layout in NAME_LAYOUTS.items() if layout in EASY_REST_LAYOUTS))
 BEDTECH_NAMES: Final = (*EASY_REST_NAMES, *(name for name, layout in NAME_LAYOUTS.items() if layout not in (*EASY_REST_LAYOUTS, "A8RM")))
 
@@ -146,6 +150,10 @@ def app_layout(app: A8rmApp, product: object) -> Layout | None:
         from .smart_base_layouts import SMART_BASE_LAYOUTS
 
         return SMART_BASE_LAYOUTS.get(product)
+    if app is EASY_REST and product not in EASY_REST_LAYOUTS:
+        from .smart_base_layouts import EASY_REST_SETTINGS_LAYOUTS
+
+        return EASY_REST_SETTINGS_LAYOUTS.get(product)
     if app is BEDTECH or app is EASY_REST and product in EASY_REST_LAYOUTS:
         return bedtech_layouts().get(product)
     return None
@@ -172,7 +180,12 @@ def layout_choices(app: A8rmApp) -> dict[str, str]:
                 for key in names if key != "A8RM"
             },
         }
-    keys = sorted(EASY_REST_LAYOUTS) if app is EASY_REST else bedtech_layouts()
+    if app is EASY_REST:
+        from .smart_base_layouts import EASY_REST_SETTINGS_LAYOUTS
+
+        keys = sorted(EASY_REST_LAYOUTS | EASY_REST_SETTINGS_LAYOUTS.keys())
+    else:
+        keys = bedtech_layouts()
     choices = {app.product: label}
     for key in keys:
         aliases = [name for name, layout in NAME_LAYOUTS.items() if layout == key]
@@ -208,4 +221,6 @@ def receiver_matches(raw_name: bytes, app: A8rmApp, product: object) -> bool:
         return name == app.receiver_name
     if app_layout(app, product) is None:
         return False
+    if app is EASY_REST and receiver_layout(name) in {"OTRM", "O0RM"}:
+        return product in {"OTRM", "O0RM"}
     return receiver_layout(name) in (product, None)

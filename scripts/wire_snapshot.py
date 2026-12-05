@@ -698,6 +698,16 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
             )
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", request), True))
+    if controller._coordinator.bed_type == "richmat_easy_rest" and controller.alarm_capability:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        wake = controller.alarm_capability.wake_actions[0]
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, wake_action=wake, time_provided=False,
+                reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "suta_king_koil":
         async def active_massage_mode(ctrl: Any, option: str) -> None:
             # SUTA's mode is admitted only after enabling a zone. Record that
@@ -3148,6 +3158,18 @@ def route_scenarios() -> list[Scenario]:
     for bed_type in (const.BED_TYPE_BEDTECH_BED_CONTROL, const.BED_TYPE_RICHMAT_EASY_REST):
         scenarios.append(replace(default_scenario(bed_type), id=f"{bed_type}:led",
                                  replies={"write:6e02010071": "6e0e00037f,6e09010078"}))
+    scenarios.extend(
+        replace(
+            default_scenario(const.BED_TYPE_RICHMAT_EASY_REST),
+            id=f"richmat_easy_rest:{product.lower()}", layout_id=layout,
+            entry_data={const.CONF_PRODUCT_TYPE: product},
+            replies={"write:6e02010071": "6e09010078", "write:6e08010178": "6e09010078"},
+        )
+        for product, layout in (
+            ("BCRM", "dorsal:n1"), ("A9RM", "enso2:w2"),
+            ("D1RM", "smart_base"), ("D9RM", "dorsal:n1"),
+        )
+    )
     scenarios.append(Scenario(id="comfort_bed:w1", bed_type=const.BED_TYPE_COMFORT_BED,
                               layout_id="comfort_bed:w1"))
     scenarios.append(Scenario(id="atlas_lift:w1", bed_type=const.BED_TYPE_ATLAS_LIFT,
@@ -5567,7 +5589,10 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
 
             coordinator = controller._coordinator
             app = VERIFIED_APPS.get(bed_type)
-            name = app.receiver_name.encode() if app is not None else b"iFlex"
+            name = b"iFlex"
+            if app is not None:
+                product = coordinator.entry.data.get("product_type")
+                name = (app.receiver_name if product == app.product else str(product)).encode()
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=controller.start_notify,
