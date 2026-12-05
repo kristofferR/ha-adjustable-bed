@@ -34,6 +34,7 @@ from custom_components.adjustable_bed.entity_discovery import async_setup_dynami
 from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles.purely_sleep import PRODUCT_CHOICES
+from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
 from custom_components.adjustable_bed.services import async_register_services
 from tests.error_helpers import raises_key
 from tests.form_helpers import form_answers, suggested
@@ -345,6 +346,44 @@ async def test_split_product_uses_the_selected_side_for_axes_stop_and_memory(run
         "6e010142b2", "6e010142b2", "6e01016ede",
         "6e01012f9f", "6e01012c9c",
     ]
+
+
+@pytest.mark.parametrize(
+    ("runtime", "reason"), [(("JSRN", "w1"), "idle_timeout"), (("JNRN", "w1"), "release")],
+    indirect=["runtime"],
+)
+async def test_split_side_survives_disconnect_and_reconnect(runtime, reason):
+    coordinator, client, _, _ = runtime
+    assert await coordinator.async_connect()
+    first = coordinator.controller
+    assert isinstance(first, PurelySleepController)
+    spec, = first.controller_select_specs
+    selector = AdjustableBedControllerSelect(coordinator, spec)
+    assert selector.current_option == "left"
+    await selector.async_select_option("right")
+    assert await coordinator.async_disconnect(reason)
+    client.write_gatt_char.reset_mock()
+
+    assert selector.options == ["left", "right"]
+    assert selector.current_option == "right"
+    await selector.async_select_option("left")
+    await selector.async_select_option("right")
+    assert not coordinator.is_connected
+    client.write_gatt_char.assert_not_awaited()
+
+    await coordinator.async_execute_controller_command(lambda controller: controller.preset_memory(2))
+    assert coordinator.controller is not first
+    assert selector.current_option == "right"
+    assert frames(client)[-1] == bytes.fromhex("6e01012f9f")
+
+    assert await coordinator.async_disconnect(reason)
+    client.services = [service("n1", "write")]
+    assert await coordinator.async_connect()
+    assert selector.current_option == "left"
+    assert selector.options == ["left"]
+    assert await coordinator.async_disconnect(reason)
+    with raises_key("option_unavailable"):
+        await selector.async_select_option("right")
 
 
 @pytest.mark.parametrize(

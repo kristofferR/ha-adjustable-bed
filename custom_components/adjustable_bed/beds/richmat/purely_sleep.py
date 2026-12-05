@@ -103,6 +103,7 @@ class PurelySleepController(RichmatSessionController):
         self._receiver = codec.NextHeaderBuffer(resync_short_bed_records=True)
         self._expiry: asyncio.TimerHandle | None = None
         self._side = "left"
+        self._framed_side_available = False
         self._released_side: str | None = None
         self._angles: dict[int, int] = {}
         self._reported_capabilities: set[StateKey[bool | None]] = set()
@@ -191,14 +192,20 @@ class PurelySleepController(RichmatSessionController):
     @property
     def persisted_app_state(self) -> Mapping[str, object]:
         # The existing store scopes this exclusion by physical address and product.
-        return {"protocol_version": self._version, "side": self._side}
+        state: dict[str, object] = {"protocol_version": self._version, "side": self._side}
+        if self.product.split:
+            state["framed_side_available"] = self._framed_side_available
+        return state
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
         version = state.get("protocol_version")
         if type(version) is int and 0 <= version <= 255:
             self._version = version
         if self.product.split:
-            self._side = "right" if state.get("side") == "right" else "left"
+            # Earlier snapshots could store Right only after a framed connection.
+            was_right = state.get("side") == "right"
+            self._framed_side_available = state.get("framed_side_available", was_right) is True
+            self._side = "right" if was_right and self._framed_side_available else "left"
             self.forward_controller_state_update(SIDE, self._side)
 
     @property
@@ -230,7 +237,8 @@ class PurelySleepController(RichmatSessionController):
 
     @property
     def _side_options(self) -> tuple[str, ...]:
-        if self.product.split and self._link is not None and not self._link.single:
+        framed = not self._link.single if self._link is not None else self._framed_side_available
+        if self.product.split and framed:
             return ("left", "right")
         return ("left",)
 
@@ -341,6 +349,7 @@ class PurelySleepController(RichmatSessionController):
     async def async_on_connect(self, session: ControllerSession) -> None:
         await super().async_on_connect(session)
         if self.product.split:
+            self._framed_side_available = not self._current_link().single
             if self._side not in self._side_options:
                 self._select_side("left")
             else:
