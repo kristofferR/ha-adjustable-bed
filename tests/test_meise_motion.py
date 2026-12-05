@@ -837,6 +837,54 @@ async def test_history_action_only_acknowledges_qualifying_reads(
     assert [data.hex() for data in frames(client)] == expected
 
 
+@pytest.mark.parametrize("failure", ["cancelled", "timeout", "overflow", "ack_write"])
+async def test_interrupted_history_reads_and_acknowledgements(
+    hass, connected_bed, monkeypatch, failure,
+):
+    _, co, client = connected_bed
+    sender, callback = client.start_notify.call_args.args
+    monkeypatch.setattr(
+        history.dt_util, "now", lambda: datetime(2026, 3, 9, 12, tzinfo=ZoneInfo("UTC"))
+    )
+    monkeypatch.setattr(history, "RECORD_LIMIT", 1)
+    if failure == "timeout":
+        monkeypatch.setattr(history, "TRANSFER_SECONDS", 1.0)
+    if failure == "ack_write":
+        client.write_gatt_char.side_effect = [None, None, BleakError("acknowledgement write failed")]
+
+    row = bytes((0xA6, 0x31, 0, 73, 14, 3, 1, 126, 2, 8, 11, 30))
+    expected = ["01b102", "01b102"]
+    with virtual_clock() as clock:
+        request = asyncio.create_task(hass.services.async_call(
+            DOMAIN,
+            "meise_motion_sleep",
+            {"device_id": "bed", "operation": "history", "acknowledge": True},
+            blocking=True,
+            return_response=True,
+        ))
+        await asyncio.sleep(.15)
+        callback(sender, row)
+        if failure == "cancelled":
+            await co.async_stop_command()
+            expected.append("05020000000000")
+        elif failure == "timeout":
+            # Simulate a delayed wake after both the transfer and idle deadlines.
+            clock.advance_to(1.2)
+        elif failure == "overflow":
+            callback(sender, row[:-1] + bytes([row[-1] + 1]))
+
+        if failure == "ack_write":
+            with pytest.raises(BleakError, match="acknowledgement write failed"):
+                await request
+            expected.append("01b301")
+        else:
+            with pytest.raises(ServiceValidationError) as error:
+                await request
+            assert error.value.translation_key == f"meise_motion_history_{failure}"
+
+    assert [data.hex() for data in frames(client)] == expected
+
+
 async def test_physiological_a6_frames_are_not_forwarded_to_raw_diagnostics(bed):
     c, _, client = bed
     await c.async_discover_capabilities()
