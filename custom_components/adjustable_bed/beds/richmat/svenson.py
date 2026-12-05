@@ -134,7 +134,7 @@ class SvenSonController(FixedRichmatAppController):
                 await self._write_on(link, p.INITIALIZE, asyncio.Event(), track_command_write=False)
                 if self.panel.modes > 1:
                     self.forward_controller_state_update(_REMOTE_MODE, str(self._mode))
-            if self.has_dynamic_buttons:
+            if self.panel.held_buttons:
                 # Keep the last successful route through idle disconnects and controller replacement.
                 self.forward_controller_state_updates(_NORDIC_ROUTE(link.single))
         except BaseException:
@@ -148,8 +148,9 @@ class SvenSonController(FixedRichmatAppController):
     def _encode(self, link: _Link, command_byte: int) -> bytes:
         if link.single:
             return codec.encode("nordic", self._raw_overrides.get(command_byte, command_byte))
-        if any(button.nordic_only and button.code == command_byte for button in self.panel.held_buttons):
-            raise self.not_supported("this handset control on a framed connection")
+        for button in self.panel.held_buttons:
+            if button.nordic_only and button.code == command_byte:
+                raise self.not_supported(f"{button.label} on WI_LINKE (requires Nordic)")
         return codec.command(command_byte, self._mode)
 
     def on_disconnect(self) -> None:
@@ -489,21 +490,12 @@ class SvenSonController(FixedRichmatAppController):
     def _button_on_route(self, button: p.HeldButton) -> bool:
         return not button.nordic_only or self._coordinator.controller_state.get(_NORDIC_ROUTE) is True
 
-    @property
-    def has_dynamic_buttons(self) -> bool:
-        return bool(self.panel.held_buttons)
-
-    @property
-    def has_dynamic_controller_entities(self) -> bool:
-        return self.has_dynamic_buttons
-
-    @property
-    def controller_entity_discovery_complete(self) -> bool:
-        return not self.has_dynamic_buttons or self._coordinator.controller_state.get(_NORDIC_ROUTE) is not None
-
-    def controller_button_available(self, key: str) -> bool:
-        button = next((item for item in self.panel.held_buttons if item.key == key), None)
-        return super().controller_button_available(key) if button is None else self._button_on_route(button)
+    def validate_button_press(self, key: str) -> None:
+        # Reject a known route mismatch before a paired press can start either side.
+        if self._coordinator.controller_state.get(_NORDIC_ROUTE) is False:
+            for button in self.panel.held_buttons:
+                if button.nordic_only and button.key == key:
+                    raise self.not_supported(f"{button.label} on WI_LINKE (requires Nordic)")
 
     @property
     def supports_light_toggle_control(self) -> bool:
@@ -697,8 +689,6 @@ class SvenSonController(FixedRichmatAppController):
             ):
                 buttons.append(spec)
         for button in self.panel.held_buttons:
-            if not self._button_on_route(button):
-                continue
             spec = catalog_button(
                 button.key, button.label, partial(self._move_axis, code=button.code),
                 hold=ControllerHoldSpec(button.key),

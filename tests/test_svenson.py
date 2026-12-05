@@ -105,7 +105,10 @@ async def test_gvrm_head_keys_use_their_held_frames_on_both_routes(index):
         assert not controller.controller_select_specs
         buttons = {spec.key: spec for spec in controller.controller_button_specs}
         assert not any("foot" in key for key in (*buttons, *controller.held_control_options))
-        assert set(buttons).intersection(GVRM_NORDIC) == (set(GVRM_NORDIC) if index == 2 else set())
+        assert set(GVRM_NORDIC) <= buttons.keys()
+        assert set(GVRM_NORDIC).intersection(controller.held_control_options) == (
+            set(GVRM_NORDIC) if index == 2 else set()
+        )
         actions = {"back_up": axis.open_fn, "back_down": axis.close_fn}
         actions.update((key, spec.press_fn) for key, spec in buttons.items())
         for key, raw, framed in GVRM_HEAD:
@@ -139,16 +142,18 @@ async def test_gvrm_nordic_keys_reject_a_stale_press_after_changing_to_framed():
                 command, command, "6e",
             ]
         controller.on_disconnect()
-        assert all(controller.controller_button_available(key) for key in GVRM_NORDIC)
+        assert set(GVRM_NORDIC) <= set(controller.held_control_options)
         coordinator.client = framed
         await framed_controller.async_on_connect(framed_session)
         framed.write_gatt_char.reset_mock()
         for key in GVRM_NORDIC:
-            assert not controller.controller_button_available(key)
-            assert not framed_controller.controller_button_available(key)
-            with pytest.raises(ServiceValidationError):
+            assert key not in controller.held_control_options
+            assert key not in framed_controller.held_control_options
+            with pytest.raises(ServiceValidationError, match="requires Nordic"):
+                framed_controller.validate_button_press(key)
+            with pytest.raises(ServiceValidationError, match="requires Nordic"):
                 await buttons[key].press_fn(framed_controller)
-            with pytest.raises(ServiceValidationError):
+            with pytest.raises(ServiceValidationError, match="requires Nordic"):
                 await framed_controller.hold_control(key, 450)
         framed.write_gatt_char.assert_not_awaited()
 

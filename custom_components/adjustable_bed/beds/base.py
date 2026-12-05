@@ -1406,7 +1406,7 @@ class BedController(GattWriter):
         return True
 
     def validate_button_press(self, key: str) -> None:
-        """Preflight an action's runtime constraints before either paired side runs."""
+        """Check a button's runtime constraints before admitting its command."""
 
     @property
     def replaced_standard_button_keys(self) -> frozenset[str]:

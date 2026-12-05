@@ -23430,10 +23430,11 @@ AQRM include the app's three separate movement mode buttons. Layouts with
 numbered mode tabs send the selected mode with each command on framed
 connections. Home Assistant remembers the selection across reconnects.
 
-GVRM uses the app's Head mode for position and massage controls. On the Nordic
-route it also offers TV, Lounge, Zero gravity, Flat, the bed-light toggle and
-Massage off. The app leaves the Foot operands unset, so GVRM has no Foot
-selector or Foot controls.
+GVRM uses the app's Head mode for position and massage controls. TV, Lounge,
+Zero gravity, Flat, the bed-light toggle and Massage off require the Nordic
+route. Home Assistant keeps these buttons and their settings on WI_LINKE and
+reports that the command requires Nordic if pressed. The app leaves the Foot
+operands unset, so GVRM has no Foot selector or Foot controls.
 
 Use [Set alarm](../SERVICES.md#set_alarm) for the layout's one-time alarm.
 `BCRM`, `O0RM`, `OTRM` and `P1RM` offer direct alarm access. Other layouts

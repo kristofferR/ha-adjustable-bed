@@ -127252,7 +127252,7 @@
 "button:svenson_gvrm_massage_off": {"status":"ok","writes":[[150,"6e400002",false,"47",10,150],[1557,"6e400002",false,"6e",1,0]]}
 }},
 "svenson:gvrm-w1": {
-"info": {"bed_type": "richmat_classic_apps", "controller": "SvenSonController", "module": "richmat.svenson", "pulse": [10, 100]},
+"info": {"bed_type": "richmat_classic_apps", "controller": "SvenSonController", "gaps": ["button:svenson_gvrm_tv", "button:svenson_gvrm_lounge", "button:svenson_gvrm_zero_gravity", "button:svenson_gvrm_flat", "button:svenson_gvrm_bed_light", "button:svenson_gvrm_massage_off"], "module": "richmat.svenson", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[300,"d44bc439",true,"6e02010071",1,0]]},
 "head_up": {"status":"ok","writes":[[150,"d44bc439",true,"6e010031a0",10,150],[1557,"d44bc439",true,"6e01006edd",1,0]]},
@@ -127276,7 +127276,13 @@
 "stop:back_close": {"status":"ok","writes":[[150,"d44bc439",true,"6e010032a1",1,0],[270,"d44bc439",true,"6e01006edd",1,0]]},
 "button:svenson_head_massage_up": {"status":"ok","writes":[[150,"d44bc439",true,"6e010037a6",10,150],[1557,"d44bc439",true,"6e01006edd",1,0]]},
 "button:svenson_head_massage_down": {"status":"ok","writes":[[150,"d44bc439",true,"6e010038a7",10,150],[1557,"d44bc439",true,"6e01006edd",1,0]]},
-"button:svenson_head_massage_toggle": {"status":"ok","writes":[[150,"d44bc439",true,"6e010035a4",10,150],[1557,"d44bc439",true,"6e01006edd",1,0]]}
+"button:svenson_head_massage_toggle": {"status":"ok","writes":[[150,"d44bc439",true,"6e010035a4",10,150],[1557,"d44bc439",true,"6e01006edd",1,0]]},
+"button:svenson_gvrm_tv": {"error":"ServiceValidationError","status":"error","writes":[]},
+"button:svenson_gvrm_lounge": {"error":"ServiceValidationError","status":"error","writes":[]},
+"button:svenson_gvrm_zero_gravity": {"error":"ServiceValidationError","status":"error","writes":[]},
+"button:svenson_gvrm_flat": {"error":"ServiceValidationError","status":"error","writes":[]},
+"button:svenson_gvrm_bed_light": {"error":"ServiceValidationError","status":"error","writes":[]},
+"button:svenson_gvrm_massage_off": {"error":"ServiceValidationError","status":"error","writes":[]}
 }},
 "swissflex": {
 "info": {"bed_type": "swissflex", "controller": "OkinGatewayAppController", "module": "okin_gateway_apps", "pulse": [4, 90]},

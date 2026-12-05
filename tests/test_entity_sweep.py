@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from importlib import import_module
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock, patch
 
@@ -16,6 +17,7 @@ import pytest
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ADDRESS, CONF_NAME, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import Entity
@@ -596,6 +598,59 @@ async def test_rows_a_controller_still_expects_are_kept(hass: HomeAssistant) -> 
 
     assert _exists(hass, expected)
     assert not _exists(hass, other_domain)
+
+
+async def test_gvrm_keeps_customized_button_when_the_ble_route_changes(hass: HomeAssistant) -> None:
+    from custom_components.adjustable_bed.beds.richmat.svenson import SvenSonController
+    from custom_components.adjustable_bed.button import ControllerActionButton
+    from tests.hold_lease_wire import virtual_clock
+    from tests.test_richmat_classic_transport import route
+    from tests.test_svenson import GVRM_NORDIC, client_for
+
+    entry = _entry(
+        hass, bed_type=BED_TYPE_RICHMAT_CLASSIC_APPS, protocol_variant="svenson", product_type="GVRM",
+    )
+    coordinator = AdjustableBedCoordinator(hass, entry)
+
+    async def reconnect(index: int) -> dict[str, ControllerActionButton]:
+        if coordinator.controller is not None:
+            await coordinator.controller.stop_notify()
+            coordinator.controller.on_disconnect()
+        client = client_for(route(index))
+        client.address = ADDRESS
+        coordinator._client = client
+        controller = SvenSonController(coordinator, device_name="GVRM")
+        coordinator._controller = controller
+        with virtual_clock():
+            await controller.async_on_connect(SimpleNamespace(
+                client=client,
+                address=ADDRESS,
+                is_current=lambda: coordinator.client is client,
+                async_start_notify=controller.start_notify,
+            ))
+        entities = await async_setup_platforms_and_sweep(hass, entry, coordinator, (Platform.BUTTON,))
+        return {entity._spec.key: entity for entity in entities if isinstance(entity, ControllerActionButton)}
+
+    nordic = await reconnect(2)
+    assert GVRM_NORDIC.keys() <= nordic.keys()
+    registry = er.async_get(hass)
+    tv = registry.async_update_entity(
+        _row(hass, entry, "button", "svenson_gvrm_tv").entity_id,
+        new_entity_id="button.bedroom_tv_position",
+        name="Bedroom TV position",
+    )
+
+    framed = await reconnect(0)
+    assert GVRM_NORDIC.keys() <= framed.keys()
+    assert registry.async_get(tv.entity_id) == tv
+    with patch.object(coordinator, "async_execute_controller_command") as execute:
+        with pytest.raises(ServiceValidationError, match="requires Nordic"):
+            await framed["svenson_gvrm_tv"].async_press()
+        execute.assert_not_called()
+
+    restored = await reconnect(2)
+    assert GVRM_NORDIC.keys() <= restored.keys()
+    assert registry.async_get(tv.entity_id) == tv
 
 
 async def test_enso2_keeps_custom_light_timer_until_capability_returns(hass: HomeAssistant) -> None:
