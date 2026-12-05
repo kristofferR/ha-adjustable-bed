@@ -140,6 +140,10 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
+| [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
+| [`sleep_assist_pro_anti_snore_hours`](#sleep-assist-pro) | Set anti-snore active hours | Set when the bed's automatic anti-snore intervention is active. |
+| [`sleep_assist_pro_anti_snore_parameters`](#sleep-assist-pro) | Set anti-snore parameters | Configure the bed's automatic intervention. |
+| [`sleep_assist_pro_motion_parameters`](#sleep-assist-pro) | Set bed movement parameters | Apply the lift and lowering settings for the bed model. |
 | [`sleeptracker_climate`](#sleeptracker_climate) | Sleeptracker: climate | Set the left, right or both fan modes and levels. Level 0 stops the selected fans. Heat runs for one hour and cool for ten hours. The bed does not report the time left. |
 | [`sleeptracker_massage`](#sleeptracker_massage) | Sleeptracker: massage | Steps a massage zone or pattern, picks a vibration speed, or stops the massage. |
 | [`sleeptracker_preset`](#sleeptracker_preset) | Sleeptracker: preset | Moves to or saves a preset. The presets depend on the bed. |
@@ -2678,6 +2682,21 @@ groups is acknowledged automatically. To also acknowledge a report-length
 group, run the action with `confirmed: true`. The optional response gives
 `acknowledged` and the number of distinct admitted `records`. A transfer with
 no aligned data returns zero records and leaves the bed's history unchanged.
+
+## Sleep Assist Pro
+
+These actions target P3 beds in the [Sleep Assist Pro profile](beds/sleep-assist-pro.md).
+Use [Set alarm](#set_alarm) for alarm slots 1–5. **Schedule flat position** uses
+slot 6 for delays in 20-minute steps through 120 minutes. Use 0 to cancel the timer.
+The action is `sleep_assist_pro_timed_flat`.
+
+- `sleep_assist_pro_anti_snore_hours` takes 0–23 for each end of the local-time
+  window. Use -1 for the unset value.
+- `sleep_assist_pro_anti_snore_parameters` takes a sensitivity (0 off, 1 high,
+  2 medium, 3 low) and the trigger intensity, sample count, sampling period and
+  movement settings for your bed.
+- `sleep_assist_pro_motion_parameters` takes the bed model's lift and lowering
+  time and speed values and requires confirmation.
 
 ## Sleep Number
 

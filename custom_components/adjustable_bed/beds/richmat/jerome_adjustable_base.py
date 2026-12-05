@@ -70,8 +70,8 @@ HELD_CONTROLS: Final = {
 }
 
 
-async def _press(controller: BedController, code: int, *, save: bool = False) -> None:
-    await require_controller(controller, JeromeAdjustableBaseController).press(code, save=save)
+async def _press(controller: BedController, code: int, *, delay_s: float = 0) -> None:
+    await require_controller(controller, JeromeAdjustableBaseController).press(code, delay_s=delay_s)
 
 
 async def _move(controller: BedController, control: str) -> None:
@@ -395,11 +395,11 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
             return not cancel.is_set()
         return False
 
-    async def press(self, code: int, *, save: bool = False) -> None:
+    async def press(self, code: int, *, delay_s: float = 0) -> None:
         link = self._current_link()
         side = self._wire_side(link)
         cancel = self._coordinator.cancel_command
-        if save and not await self._wait(profile.PRESET_SAVE_S, cancel):
+        if delay_s and not await self._wait(delay_s, cancel):
             note_frame_skipped()
             return
         await self._send(link, codec.function(code, side, single=link.query_single), cancel)
@@ -527,7 +527,7 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
     async def _preset(self, name: str, *, save: bool = False) -> None:
         if name not in self.profile.preset_names:
             raise invalid("jerome_preset_unavailable")
-        await self.press(profile.PRESETS[name][int(save)], save=save)
+        await self.press(profile.PRESETS[name][int(save)], delay_s=profile.PRESET_SAVE_S if save else 0)
 
     async def preset_flat(self) -> None:
         await self.press(profile.FLAT)
@@ -620,17 +620,25 @@ class JeromeAdjustableBaseController(ProfileExecution[profile.Product], BedContr
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        specs = [
+        specs: list[ControllerButtonSpec | None] = [
             save_button(
                 PREFIX + "save_" + name,
                 "Save " + PRESET_NAMES[name],
-                partial(_press, code=profile.PRESETS[name][1], save=True),
+                partial(_press, code=profile.PRESETS[name][1], delay_s=profile.PRESET_SAVE_S),
             )
             for name in self.profile.preset_names
             if not name.startswith("memory_")
         ]
+        specs.append(
+            catalog_button(
+                PREFIX + "flat_long_press",
+                "Flat (long press)",
+                partial(_press, code=profile.FLAT_LONG_PRESS, delay_s=profile.FLAT_LONG_PRESS_S),
+                kind=Kind.PRESET,
+            )
+        )
         if not self.profile.wave:
-            return tuple(specs)
+            return unique_buttons(specs)
         specs.extend(
             massage_button(PREFIX + f"massage_{code:02x}", name, partial(_press, code=code))
             for name, code in profile.WAVE_MASSAGE.items()

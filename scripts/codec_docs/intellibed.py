@@ -1,6 +1,11 @@
 """Intellibed's implemented controls, grouped under their proven codecs."""
 
-from custom_components.adjustable_bed.profiles.intellibed import COLOR_OFFSETS_MS, PROFILES
+from custom_components.adjustable_bed.profiles.intellibed import (
+    COLOR_OFFSETS_MS,
+    HHC_TIMER_INCREMENT,
+    MOVE_INTERVAL_MS,
+    PROFILES,
+)
 from scripts.codec_docs._common import _block, _hex, _table
 
 
@@ -35,8 +40,12 @@ def controls(key: str) -> str:
         _table(
             ("Control", "Bytes", "Delay"),
             (
-                (action.label, _hex(p.encode(action)), f"{action.delay_ms} ms, once")
-                for action in p.actions.values()
+                *((action.label, _hex(p.encode(action)), f"{action.delay_ms} ms, once")
+                  for action in (*p.actions.values(), *p.presets.values(), *p.timers.values())),
+                *((action.label, _hex(p.encode(action)), f"Every {MOVE_INTERVAL_MS} ms while held")
+                  for action in p.movements.values()),
+                *([("Increase massage timer", _hex(HHC_TIMER_INCREMENT), "0 ms, once")]
+                  if p.timers else []),
             ),
         ),
         *colors,

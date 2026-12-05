@@ -661,6 +661,8 @@
           "aeroflex_transport": "Bluetooth receiver type",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
+          "tsi_rfp_layout": "Remote layout",
+          "tsi_rfp_channel": "Receiver channel",
           "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
@@ -765,7 +767,9 @@
           "aeroflex_receiver": "Confirm that Aeroflex Bed 1.0.7 controls this exact Bluetooth device.",
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
-          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
+          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
+          "tsi_rfp_layout": "Choose the layout shown in the app, or use the Bluetooth name.",
+          "tsi_rfp_channel": "Choose A, AB or B as shown in the app.",
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
@@ -830,7 +834,7 @@
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
           "sleep_assistant_lighting": "Choose the lighting model selected in Sleep Assist.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
         },
         "sections": {
@@ -1273,7 +1277,7 @@
       "dewert_smart_remote_confirmation_required": "Enter the address of the same receiver you selected from DEWERT smart remote.",
       "okin_remote_bts_receiver": "Confirm this exact Bluetooth address in OKIN smart remote 2.1.",
       "secret_motionbed_confirm_receiver": "Enter the address of this exact receiver from the Secret Motion Bed app.",
-      "softide_335_name_route": "Enter the exact Bluetooth name shown by Softide and choose the matching SFD1 Bluetooth option. The 14S and 20S matches are case-sensitive.",
+      "softide_335_name_route": "Enter the exact Bluetooth name shown by Softide and choose the matching Bluetooth option. The 14S and 20S matches are case-sensitive.",
       "dr_oz_confirm_receiver": "Confirm the selected Bluetooth address in the Dr Oz Base app.",
       "jd_jingzao_confirm_receiver": "Confirm the selected Bluetooth receiver in the stock JD Jingzao app.",
       "jd_jingzao_choose_layout": "Choose the Normal or Plus Bluetooth layout shown in the app.",
@@ -1521,6 +1525,8 @@
           "stareep_receiver": "Standalone Stareep receiver",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
+          "tsi_rfp_layout": "Remote layout",
+          "tsi_rfp_channel": "Receiver channel",
           "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
@@ -1665,7 +1671,9 @@
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
-          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
+          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
+          "tsi_rfp_layout": "Choose the layout shown in the app, or use the Bluetooth name.",
+          "tsi_rfp_channel": "Choose A, AB or B as shown in the app.",
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
@@ -1704,7 +1712,7 @@
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials."
         }
       },
@@ -1766,6 +1774,8 @@
           "stareep_receiver": "Standalone Stareep receiver",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
+          "tsi_rfp_layout": "Remote layout",
+          "tsi_rfp_channel": "Receiver channel",
           "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
@@ -1995,7 +2005,9 @@
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
-          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
+          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
+          "tsi_rfp_layout": "Choose the layout shown in the app, or use the Bluetooth name.",
+          "tsi_rfp_channel": "Choose A, AB or B as shown in the app.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
@@ -2010,7 +2022,7 @@
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -2035,6 +2047,8 @@
           "stareep_receiver": "Standalone Stareep receiver",
           "beyond_sleep_receiver": "Beyond Sleep Bluetooth device",
           "tsi_rfp_receiver": "TSI RFP Bluetooth receiver",
+          "tsi_rfp_layout": "Remote layout",
+          "tsi_rfp_channel": "Receiver channel",
           "morpheus_receiver": "Morpheus Bed Bluetooth receiver",
           "dandy_home_confirmed_address": "Stock app compatibility",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
@@ -2264,7 +2278,9 @@
           "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
-          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup. The toggle still needs hardware verification.",
+          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
+          "tsi_rfp_layout": "Choose the layout shown in the app, or use the Bluetooth name.",
+          "tsi_rfp_channel": "Choose A, AB or B as shown in the app.",
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
@@ -2279,7 +2295,7 @@
           "sherwood_confirmed_address": "Enter the selected Bluetooth address after verifying that the Sherwood Bedding app moves this bed.",
           "smartrest_confirmed_address": "Enter the selected Bluetooth address after verifying that the Smartrest Motion Bed app moves this bed.",
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
-          "active_sleep_auth_id": "Use an existing 16-character ASCII authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
+          "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
           "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
@@ -2525,6 +2541,12 @@
       },
       "meise_motion_anti_snore_demo_elevation": {
         "name": "Test anti-snore elevation"
+      },
+      "tsi_rfp_interrupt_routine": {
+        "name": "Interrupt bed routine"
+      },
+      "tsi_rfp_restore_frequency": {
+        "name": "Restore massage frequency"
       },
       "ergo_wellness_self_check": {
         "name": "Run bed self-check"
@@ -2891,6 +2913,9 @@
       },
       "sleep_assist_pro_light_toggle": {
         "name": "Toggle under-bed light"
+      },
+      "ergoguest_anti_snore_query": {
+        "name": "Refresh anti-snore sensitivity"
       },
       "sleep_assist_pro_refresh_info": {
         "name": "Refresh bed information"
@@ -4850,6 +4875,9 @@
       },
       "richmat_mh_toggle_smart_set_lock": {
         "name": "Toggle smart set lock"
+      },
+      "richmat_thomas_synchronize": {
+        "name": "Synchronize"
       },
       "richmat_thomas_child_lock": {
         "name": "Toggle child lock"
@@ -8071,6 +8099,18 @@
       "ambient_firmware": {
         "name": "Control box firmware"
       },
+      "ergobq_schedule_count": {
+        "name": "Reported schedules"
+      },
+      "ergobq_product_id": {
+        "name": "Product ID"
+      },
+      "ergobq_hardware_version": {
+        "name": "Hardware version"
+      },
+      "ergobq_firmware_version": {
+        "name": "Firmware version"
+      },
       "ergobq_identity": {
         "name": "Bed identity",
         "state": {
@@ -8591,6 +8631,9 @@
       }
     },
     "binary_sensor": {
+      "sleep_assist_pro_sleep_routine": {
+        "name": "Sleep routine active"
+      },
       "aminach_control_light_available": {
         "name": "Bed light available"
       },
@@ -8986,6 +9029,9 @@
       }
     },
     "number": {
+      "tsi_rfp_massage_frequency": {
+        "name": "Massage frequency"
+      },
       "active_sleep_firmness_head": {
         "name": "Head firmness"
       },
@@ -10912,6 +10958,114 @@
     }
   },
   "services": {
+    "sleep_assist_pro_timed_flat": {
+      "name": "Schedule flat position",
+      "description": "Lower the bed after the selected delay. Use 0 to cancel.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Choose 20, 40, 60, 80, 100 or 120 minutes, or 0 to cancel."
+        }
+      }
+    },
+    "sleep_assist_pro_anti_snore_hours": {
+      "name": "Set anti-snore active hours",
+      "description": "Set when automatic anti-snore intervention can run.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "start_hour": {
+          "name": "Start hour",
+          "description": "Use local time from 0 to 23, or -1 for the app's unset option."
+        },
+        "end_hour": {
+          "name": "End hour",
+          "description": "Use local time from 0 to 23, or -1 for the app's unset option."
+        }
+      }
+    },
+    "sleep_assist_pro_anti_snore_parameters": {
+      "name": "Set anti-snore parameters",
+      "description": "Enter the intervention values for this bed.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "level": {
+          "name": "Sensitivity",
+          "description": "0 is off, 1 is high, 2 is medium and 3 is low."
+        },
+        "intensity": {
+          "name": "Trigger intensity",
+          "description": "Use the value for this bed."
+        },
+        "samples": {
+          "name": "Sample count",
+          "description": "Use the value for this bed."
+        },
+        "period": {
+          "name": "Sampling period",
+          "description": "Use the value for this bed."
+        },
+        "movement": {
+          "name": "Movement setting",
+          "description": "Use the value for this bed."
+        }
+      }
+    },
+    "sleep_assist_pro_motion_parameters": {
+      "name": "Set bed movement parameters",
+      "description": "Apply the lift and lowering settings for this bed model.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Select a Sleep Assist Pro P3 bed."
+        },
+        "side": {
+          "name": "Bed side",
+          "description": "Choose a side if the beds are combined."
+        },
+        "lift_time": {
+          "name": "Lift time",
+          "description": "Use the value specified for this bed model."
+        },
+        "lift_speed": {
+          "name": "Lift speed",
+          "description": "Use the value specified for this bed model."
+        },
+        "down_time": {
+          "name": "Lowering time",
+          "description": "Use the value specified for this bed model."
+        },
+        "down_speed": {
+          "name": "Lowering speed",
+          "description": "Use the value specified for this bed model."
+        },
+        "confirmed": {
+          "name": "Confirm movement settings",
+          "description": "Confirm that these values are for your bed model."
+        }
+      }
+    },
     "taly_airbag": {
       "name": "Control Taly air chambers",
       "description": "Configure massage, autofit, or a Sealy Trial sequence.",
@@ -14479,8 +14633,8 @@
       }
     },
     "richmat_mh_control": {
-      "name": "Nisco and MLILY Supreme: run control",
-      "description": "Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls.",
+      "name": "Richmat app: run control",
+      "description": "Run a Nisco or MLILY Supreme control, read a setting, or set the transmit mode for those apps or Thomas Cole Sleep.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -15743,7 +15897,7 @@
       "message": "Choose two sleepers before changing right-side snoring intervention."
     },
     "tsi_rfp_gatt": {
-      "message": "The TSI RFP receiver must offer its exact Bluetooth service, one ordinary write mode and a notification channel."
+      "message": "The TSI RFP receiver must offer its exact Bluetooth service, a writable characteristic and a notification channel."
     },
     "tsi_rfp_backend": {
       "message": "Choose a Bluetooth adapter or proxy that can send the TSI RFP toggle without retrying it."
@@ -15751,8 +15905,17 @@
     "tsi_rfp_refresh_unavailable": {
       "message": "This Bluetooth connection has already used its status refresh. Press Disconnect, then press Refresh receiver status to start a fresh check."
     },
+    "tsi_rfp_frequency_unavailable": {
+      "message": "Massage frequency is unavailable for this setting or while music massage is active."
+    },
+    "tsi_rfp_routine_requires_flat": {
+      "message": "Lower the bed to Flat and end any active routine before starting this one."
+    },
     "tsi_rfp_status_required": {
       "message": "Press Refresh receiver status and wait for it to complete. Then press Toggle under-bed light within 10 seconds. If you already used the refresh on this connection, press Disconnect before refreshing again."
+    },
+    "tsi_rfp_status_reconnect": {
+      "message": "The last status request ended without a response. Disconnect the bed, then retry this action on a fresh Bluetooth connection."
     },
     "tsi_rfp_unsupported": {
       "message": "This control is unavailable for the TSI RFP receiver."
@@ -16166,7 +16329,7 @@
       "message": "Reconnect the bed to confirm authentication and its last request before trying again."
     },
     "active_sleep_auth_id_required": {
-      "message": "Enter your existing 16-character Active Sleep authentication ID in Configure. This integration cannot obtain an ID or register an account."
+      "message": "Enter your existing Active Sleep authentication ID in Configure. This integration cannot obtain an ID or register an account."
     },
     "active_sleep_auth_rejected": {
       "message": "The bed rejected the existing authentication ID. Check it in Configure."
@@ -16364,7 +16527,7 @@
       "message": "The connected bed did not provide an unambiguous {receiver} receiver for the selected Leva model. Check the Bluetooth device and receiver selection."
     },
     "softide_335_receiver_mismatch": {
-      "message": "This device did not provide the Bluetooth name and control channels required by the selected Softide 3.3.5 route. Check the device and the SFD1 Bluetooth option."
+      "message": "This device did not provide the Bluetooth name and control channels required by the selected Softide 3.3.5 route. Check the device and the Bluetooth option."
     },
     "softide_335_live_name": {
       "message": "The connected scanner did not provide a recent Bluetooth advertisement with the exact Softide 3.3.5 device name. Check the device and the name in the app."
@@ -17839,6 +18002,15 @@
     "dandy_home_confirmation_required": {
       "message": "Confirm that the DANDY HOME Android app already controls this exact receiver."
     },
+    "dandy_home_alarm_conflict": {
+      "message": "The bed already has another alarm. Refresh alarm status, then confirm before clearing it."
+    },
+    "dandy_home_alarm_too_near": {
+      "message": "The bed alarm could fire soon, or its next occurrence is unknown. Try again after checking the alarm."
+    },
+    "dandy_home_alarm_unconfirmed": {
+      "message": "The bed did not confirm the alarm settings. Refresh alarm status before retrying."
+    },
     "calma_gatt": {
       "message": "The Bluetooth device lacks the write and notification channels Calma needs."
     },
@@ -17946,6 +18118,9 @@
     },
     "sven_massage_concurrent": {
       "message": "Sven & Son massage needs concurrent Bluetooth connections for a paired bed. Use concurrent connections or control movement only."
+    },
+    "intellibed_timer_concurrent": {
+      "message": "The Intellibed massage timer needs concurrent Bluetooth connections for a paired bed."
     },
     "richmat_classic_layout": {
       "message": "Choose a layout the selected app offers."

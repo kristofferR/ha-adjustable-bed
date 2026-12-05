@@ -1,0 +1,117 @@
+"""Frozen DP41 parser vectors and authenticated schedule reports."""
+
+import json
+from dataclasses import asdict
+from pathlib import Path
+
+import pytest
+
+from custom_components.adjustable_bed.beds.ergobq.controller import (
+    DEVICE_INFO,
+    SCHEDULE_COUNT,
+    SCHEDULES,
+)
+from custom_components.adjustable_bed.codec import ergobq as codec
+from custom_components.adjustable_bed.codec import ergobq_schedule as schedules
+from custom_components.adjustable_bed.profiles import ergobq as app
+from tests.test_ergobq import bed
+
+VECTORS = json.loads((Path(__file__).parent / "fixtures/ergobq/schedule_replies.json").read_text())
+
+
+@pytest.mark.parametrize(
+    ("name", "payload", "deleted", "expected"), VECTORS, ids=[row[0] for row in VECTORS]
+)
+def test_dp41_frozen_schedule_reports(name, payload, deleted, expected):
+    report = schedules.parse_schedule(bytes.fromhex(payload))
+    assert report.deleted_task == deleted
+    rows = []
+    for record in report.schedules:
+        row = asdict(record)
+        actions = row.pop("actions")
+        if isinstance(record.actions, schedules.CustomActions):
+            for zone in ("head", "legs"):
+                on, strength, mode, minutes = actions[zone].values()
+                actions[zone] = [on, strength, app.MODES[mode], minutes]
+            actions["light"] = list(actions["light"].values())
+        else:
+            program = actions.pop("program")
+            if program is not None:
+                actions["raw"] = program.hex()
+        rows.append({**row, **actions})
+    assert rows == expected
+
+
+async def test_alarm_reports_merge_pending_writes_and_delete_tasks_on_the_current_link():
+    controller, _, _, receive, state = await bed()
+
+    def report(*entries):
+        receive(None, bytearray(codec.frame(5, b"".join(dp.encode() for dp in entries))))
+
+    first = codec.custom_schedule(1, 2, 0x12, 21, 30)
+    second = codec.diy_schedule(2, 2, 0, 6, 40, 11)
+    report(codec.raw(41, first + second))
+    assert state[SCHEDULE_COUNT] == 2
+    assert state[SCHEDULES] == [
+        {"task": 2, "enabled": True, "time": "06:40", "weekdays": []},
+        {"task": 1, "enabled": True, "time": "21:30", "weekdays": ["sunday", "wednesday"]},
+    ]
+    assert controller.protocol_diagnostics["schedules"][0]["actions"] == {
+        "mode": 11,
+        "program": None,
+    }
+
+    update = codec.raw(41, codec.diy_schedule(2, 1, 0, 8, 15, 11))
+    await controller.publish((update,))
+    report(update)
+    assert state[SCHEDULE_COUNT] == 2
+    assert state[SCHEDULES][0]["time"] == "08:15"
+    report(codec.DP(41, codec.Kind.VALUE, b"\xff\x00\x00\x00\x00\x00"))
+    assert state[SCHEDULE_COUNT] == 2
+    report(codec.raw(41, first + b"\x01\x00\x00\x00\x00\x00"))
+    assert state[SCHEDULE_COUNT] == 1
+    assert state[SCHEDULES][0]["task"] == 2
+    report(codec.raw(41, b"\xff\x00\x00\x00\x00\x00"))
+    assert state[SCHEDULE_COUNT] == 0
+
+    controller.on_disconnect()
+    report(codec.raw(41, first))
+    assert state[SCHEDULES] is None
+
+
+async def test_schedule_write_reports_keep_other_tasks_when_multiple_writes_are_pending():
+    controller, _, _, receive, state = await bed()
+
+    def report(payload: bytes) -> None:
+        receive(None, bytearray(codec.frame(5, codec.raw(41, payload).encode())))
+
+    report(codec.custom_schedule(3, 2, 0, 12, 0))
+    first = codec.custom_schedule(1, 2, 0, 10, 0)
+    second = codec.custom_schedule(2, 2, 0, 8, 0)
+    third = codec.custom_schedule(1, 2, 0, 9, 0)
+    for record in (first, second, third):
+        await controller.publish((codec.raw(41, record),))
+
+    report(first)
+    assert state[SCHEDULE_COUNT] == 2
+    report(second)
+    report(third)
+    assert state[SCHEDULES] == [
+        {"task": 2, "enabled": True, "time": "08:00", "weekdays": []},
+        {"task": 1, "enabled": True, "time": "09:00", "weekdays": []},
+        {"task": 3, "enabled": True, "time": "12:00", "weekdays": []},
+    ]
+
+
+async def test_metadata_labels_only_publish_after_channel_authentication():
+    controller, _, _, receive, state = await bed(authorized=False)
+    data = b"\x01\x01\x03bed\x02\x02H2\x03\x05V1.20"
+    packet = bytearray(codec.frame(1, data))
+    receive(None, packet)
+    assert all(state.get(key) is None for key in DEVICE_INFO)
+
+    controller._authorized = True
+    receive(None, packet)
+    assert tuple(state[key] for key in DEVICE_INFO) == ("bed", "H2", "1.20")
+    controller.on_disconnect()
+    assert all(state.get(key) is None for key in DEVICE_INFO)

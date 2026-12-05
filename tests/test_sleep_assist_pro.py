@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
@@ -14,12 +15,13 @@ from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.keeson.sleep_assist_pro import SleepAssistProController
 from custom_components.adjustable_bed.codec import keeson, sleep_assist_pro, sleep_assistant
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import sleep_assist_pro as app
-from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
+from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from tests.form_helpers import finish_new_bed
 from tests.hold_lease_wire import _tool, virtual_clock
 
@@ -228,6 +230,56 @@ def connected(profile, transports):
     )
     controller = SleepAssistProController(cast("AdjustableBedCoordinator", coordinator), profile)
     return controller, coordinator, client, updates
+
+
+def test_p3_settings_match_frozen_frames():
+    assert sleep_assistant.bed_calibration(40, 60, 1800, 60).hex() == "aa0501090028003c08073c4155"
+    assert sleep_assistant.anti_hours(6, 21) == b"7A0606000015000064"
+    assert sleep_assistant.anti_hours(-1, 21) == b"7A063000001500001F"
+    assert sleep_assist_pro.anti_snore_parameters(0, 0, 0, 0, 0) == b"781500" + b"0" * 28 + b"72"
+    assert sleep_assist_pro.anti_snore_parameters(1, 2, 3, 4, 5) == bytes.fromhex(
+        "373831353031303230303030303330303030303530303030303030303030303430303633"
+    )
+    assert sleep_assist_pro.extended_alarm(6, 6, 45, 0x80, 0, 1, 20) == b"7B0906062D008000110000149D"
+    settings = sleep_assist_pro.anti_snore_settings(bytes.fromhex("840001000000120000340000000000560000"))
+    assert settings == sleep_assist_pro.AntiSnoreSettings("high", (86, 18, 52, 1))
+
+
+@pytest.mark.parametrize("route", ("p1", "p2", "p4", "p5"))
+def test_sleep_routine_is_selectable_on_nonzero_routes(route):
+    controller, _, _, _ = connected(selected(route, ["sleep_routine"]), (app.TRANSPORTS[route][0],))
+    assert "sleep_assist_pro_sleep_routine" in {spec.key for spec in controller.controller_button_specs}
+    with pytest.raises(ValueError, match=app.CONF_CONTROLS):
+        selected("p3", ["sleep_routine"])
+
+
+async def test_p3_composite_publish_and_alarm_slots(monkeypatch):
+    controller, _, client, updates = connected(
+        selected("p3", ["massage_timer"]), (app.NORDIC_0001,)
+    )
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    char, receive = client.start_notify.call_args.args
+    composite = bytearray(45)
+    composite[2:4] = b"\x10\x9c"
+    composite[17] = 0x60
+    composite[23:27] = b"\xdd\xee\x00\x01"
+    composite[39] = 0x02
+    receive(char, composite)
+    assert updates["sleep_assist_pro_sleep_routine"] is True
+    assert updates[MASSAGE_TIMER_MINUTES] == 20
+
+    now = datetime(2026, 11, 26, 6, 20, tzinfo=UTC)
+    monkeypatch.setattr("homeassistant.util.dt.now", lambda: now)
+    await controller.set_timed_flat(20)
+    await controller.configure_alarm(AlarmRequest(
+        slot=1, enabled=True, hour=7, minute=30, weekdays=(0, 2), wake_action="zero_g",
+        reference_time=now,
+    ))
+    await controller.set_timed_flat(0)
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        b"7B0706062800800001C8", b"7B0701071E00100A013C", b"7B070600000000000077",
+    ]
 
 
 @pytest.mark.parametrize("route", DEVICES)
@@ -571,6 +623,63 @@ async def _setup_native_pro(hass, client, route, controls, *, light=False, name=
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+@pytest.mark.parametrize(
+    ("service", "fields", "expected"),
+    [
+        ("timed_flat", {"minutes": 20}, b"7B0706062800800001C8"),
+        ("anti_snore_hours", {"start_hour": 6, "end_hour": 21}, b"7A0606000015000064"),
+        (
+            "anti_snore_parameters",
+            {"level": 1, "intensity": 2, "samples": 3, "period": 4, "movement": 5},
+            bytes.fromhex("373831353031303230303030303330303030303530303030303030303030303430303633"),
+        ),
+        (
+            "motion_parameters",
+            {"lift_time": 40, "lift_speed": 60, "down_time": 1800, "down_speed": 60, "confirmed": True},
+            bytes.fromhex("aa0501090028003c08073c4155"),
+        ),
+    ],
+)
+@pytest.mark.parametrize("route", ("p3", "p1"))
+async def test_settings_actions_use_the_service_registry(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    monkeypatch, service, fields, expected, route,
+):
+    from homeassistant.helpers import device_registry as dr
+
+    entry = await _setup_native_pro(hass, mock_bleak_client, route, ["head"])
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    now = datetime(2026, 11, 26, 6, 20, tzinfo=UTC)
+    monkeypatch.setattr("homeassistant.util.dt.now", lambda: now)
+    write = mock_bleak_client.write_gatt_char
+    write.reset_mock()
+
+    async def run(data):
+        await hass.services.async_call(
+            const.DOMAIN, f"sleep_assist_pro_{service}",
+            {"device_id": device.id, **data}, blocking=True,
+        )
+
+    if route != "p3":
+        with pytest.raises(ServiceValidationError) as error:
+            await run(fields)
+        assert error.value.translation_key == "feature_not_supported"
+        write.assert_not_awaited()
+        return
+
+    if service == "motion_parameters":
+        with pytest.raises(ServiceValidationError) as error:
+            await run({key: value for key, value in fields.items() if key != "confirmed"})
+        assert error.value.translation_key == "confirmation_required"
+        write.assert_not_awaited()
+
+    await run(fields)
+    characteristic = mock_bleak_client.services.get_characteristic(app.NORDIC_0001.write_uuid)
+    assert [(call.args[0], call.args[1]) for call in write.await_args_list] == [
+        (characteristic, expected[offset:offset + 20]) for offset in range(0, len(expected), 20)
+    ]
 
 
 @pytest.mark.parametrize("stop_during_read", [False, True])
