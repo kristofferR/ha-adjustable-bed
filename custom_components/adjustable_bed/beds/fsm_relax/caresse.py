@@ -120,18 +120,26 @@ class CaresseController(FsmRelaxController):
         event: asyncio.Event,
     ) -> None:
         generation = self._generation
+        opcode = command[0]
+        is_calibration = opcode == codec.CALIBRATE
 
         def admit() -> None:
             if not self._subscribed or self._generation != generation:
                 raise BedNotConnectedError()
+            if is_calibration and self._calibrating:
+                raise self.not_supported("calibration")
+
+        def mark_calibration_submitted() -> None:
+            self._calibrating = True
 
         await self._write_gatt_with_retry(
             role.uuid, command, command_factory=lambda: self._encode(command), before_write=admit,
             characteristic=role, expected_client=client, cancel_event=event, response=False,
-            track_command_write=command[0] not in (
+            track_command_write=opcode not in (
                 codec.QUERY_CAPABILITIES, codec.QUERY_HARDWARE, codec.QUERY_SOFTWARE,
             ),
             settle_write=True,
+            on_submit=mark_calibration_submitted if is_calibration else None,
         )
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
@@ -157,11 +165,10 @@ class CaresseController(FsmRelaxController):
     async def calibrate(self, *, confirmed: bool) -> None:
         if confirmed is not True:
             raise invalid("confirmation_required", action="calibrate the bed")
-        if not self.memory_slot_count or self._calibrating:
+        if not self.memory_slot_count:
             raise self.not_supported("calibration")
         if not self._live_capabilities:
             raise BedNotConnectedError()
-        self._calibrating = True
         await super().calibrate(confirmed=True)
 
     def _accept_body(self, body: bytes) -> None:

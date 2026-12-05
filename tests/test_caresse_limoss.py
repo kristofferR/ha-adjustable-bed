@@ -128,6 +128,25 @@ async def test_confirmed_calibration_waits_for_reply_and_requires_a_memory_slot(
         await no_slot.calibrate(confirmed=True)
 
 
+async def test_caresse_calibration_cancelled_before_gatt_write_can_be_retried():
+    controller, coordinator = await _make_caresse()
+    async with controller._ble_lock:
+        attempt = asyncio.create_task(controller.calibrate(confirmed=True), eager_start=True)
+        await asyncio.sleep(0)
+        assert not attempt.done()
+        coordinator.cancel_command.set()
+
+    await attempt
+    coordinator.client.write_gatt_char.assert_not_awaited()
+
+    coordinator.cancel_command.clear()
+    await controller.calibrate(confirmed=True)
+    coordinator.client.write_gatt_char.assert_awaited_once()
+    assert codec.decode(coordinator.client.write_gatt_char.await_args.args[1]) == bytes.fromhex(
+        "05 00 00 00 00"
+    )
+
+
 async def test_caresse_notification_bootstrap_requests_information_in_reply_order():
     controller, coordinator = await _make_caresse()
     callback = coordinator.client.start_notify.await_args.args[1]
