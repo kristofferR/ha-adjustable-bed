@@ -1361,7 +1361,8 @@ For the Rize Aviada - O app, select its
 
 #### Features
 
-- The combined controls send each command to the left receiver, then the right.
+- The combined controls require both receivers to be connected at the same
+  time. Commands go to the left receiver, then the right.
   Each side also has its own controls.
 - Head, Foot and Legs controls send one start and release after the requested
   time. Legs is the third lift axis labeled Leg in the app.

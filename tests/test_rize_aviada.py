@@ -275,6 +275,74 @@ async def test_finite_tandem_massage_releases_both_sides_with_unequal_write_late
     assert all(at < 250 and frame == hold for at, _, frame in writes[:-2])
 
 
+@pytest.mark.parametrize("stop_early", (False, True), ids=("deadline", "stop"))
+async def test_tandem_lift_releases_while_peer_has_not_reached_the_barrier(tandem, stop_early):
+    pair, left, right = tandem
+    started = asyncio.Event()
+    left_writes = []
+    move = FRAMES["head_up"]
+    stop = FRAMES["stop"]
+
+    async def left_write(_char, frame, **_kwargs):
+        left_writes.append((round(clock.now * 1000), frame))
+        if frame == move:
+            started.set()
+
+    async def hold(controller):
+        if controller.client is right:
+            await asyncio.sleep(0.12)
+        await controller.hold_control("head_up", 20)
+
+    left.write_gatt_char.side_effect = left_write
+    with virtual_clock() as clock:
+        if stop_early:
+            command = asyncio.create_task(pair.async_execute_controller_command(hold))
+            await asyncio.wait_for(started.wait(), timeout=0.5)
+            await asyncio.sleep(0.01)
+            await asyncio.wait_for(
+                asyncio.gather(command, pair.async_stop_command()), timeout=0.5,
+            )
+        else:
+            await asyncio.wait_for(pair.async_execute_controller_command(hold), timeout=0.5)
+
+    assert left_writes[:2] == [(0, move), (10 if stop_early else 20, stop)]
+    assert move not in written(right)
+
+
+async def test_tandem_lift_waits_for_the_other_session_to_reconnect(
+    tandem, raw_scanner, mock_establish_connection,
+):
+    pair, left, right = tandem
+    assert await pair.children[const.SIDE_RIGHT].async_disconnect(reason="idle_timeout")
+    left_writes = []
+    right_writes = []
+
+    async def connect(_cls, device, *_args, **_kwargs):
+        if device.address == OTHER:
+            await asyncio.sleep(0.12)
+            right.is_connected = True
+            return right
+        return left
+
+    async def left_write(_char, frame, **_kwargs):
+        left_writes.append((round(clock.now * 1000), frame))
+
+    async def right_write(_char, frame, **_kwargs):
+        right_writes.append((round(clock.now * 1000), frame))
+
+    mock_establish_connection.side_effect = connect
+    left.write_gatt_char.side_effect = left_write
+    right.write_gatt_char.side_effect = right_write
+    with virtual_clock() as clock:
+        raw_scanner(packet(), packet(OTHER))
+        await asyncio.wait_for(pair.async_execute_controller_command(
+            lambda controller: controller.hold_control("head_up", 20),
+        ), timeout=0.5)
+
+    assert left_writes == [(120, FRAMES["head_up"]), (140, FRAMES["stop"])]
+    assert right_writes == [(120, FRAMES["session_open"]), *left_writes]
+
+
 @pytest.mark.parametrize("mode", ("valid", "decoded_only", "stale", "source", "foreign", "writer", "backend"))
 async def test_setup_confirms_then_probes_without_writes(
     hass, enable_custom_integrations, raw_scanner, mode,

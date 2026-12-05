@@ -102,6 +102,10 @@ class RizeAviadaController(Okin5ASessionController):
         return False
 
     @property
+    def requires_linked_live_readiness(self) -> bool:
+        return True
+
+    @property
     def commands_share_timer(self) -> bool:
         return True
 

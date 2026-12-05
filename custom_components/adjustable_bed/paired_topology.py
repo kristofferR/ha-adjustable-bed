@@ -749,6 +749,18 @@ class _SideLaneTopology(PairTopology):
         """Run one command across several sides under the group lock."""
 
 
+@contextlib.asynccontextmanager
+async def _paired_frame_wait(deadline: float | None) -> AsyncGenerator[None]:
+    timeout = asyncio.timeout_at(deadline)
+    try:
+        async with timeout:
+            yield
+    except TimeoutError:
+        if timeout.expired():
+            raise PairedFramesEnded from None
+        raise
+
+
 class _OrderedFrames:
     """Order each linked callback while both existing reservations own their links."""
 
@@ -769,8 +781,9 @@ class _OrderedFrames:
 
     async def run(
         self, side: str, write: Callable[[], Awaitable[None]], *, cancel: asyncio.Event,
+        deadline: float | None = None,
     ) -> None:
-        frame = asyncio.create_task(self._run(side, write))
+        frame = asyncio.create_task(self._run(side, write, deadline))
         cancelled = asyncio.create_task(cancel.wait())
         try:
             await asyncio.wait((frame, cancelled), return_when=asyncio.FIRST_COMPLETED)
@@ -783,14 +796,19 @@ class _OrderedFrames:
                 frame.cancel()
             await asyncio.gather(frame, cancelled, return_exceptions=True)
 
-    async def _run(self, side: str, write: Callable[[], Awaitable[None]]) -> None:
+    async def _run(
+        self, side: str, write: Callable[[], Awaitable[None]], deadline: float | None,
+    ) -> None:
+        started_write = False
         try:
-            async with self.condition:
+            async with _paired_frame_wait(deadline), self.condition:
                 await self.condition.wait_for(lambda: self.failure is not None or self.sides[self.turn] == side)
                 if self.failure is not None:
-                    note_frame_skipped()
                     raise self.failure
                 completed = self.round
+            # Settle this receiver's own write. The deadline bounds only the
+            # wait for the peer to start or finish its part of the round.
+            started_write = True
             await write()
             async with self.condition:
                 if self.failure is not None:
@@ -801,10 +819,13 @@ class _OrderedFrames:
                     completed.set_result(None)
                     self.round = asyncio.get_running_loop().create_future()
                 self.condition.notify_all()
-            await asyncio.shield(completed)
+            async with _paired_frame_wait(deadline):
+                await asyncio.shield(completed)
             if self.failure is not None:
                 raise self.failure
         except BaseException as error:
+            if not started_write:
+                note_frame_skipped()
             async with self.condition:
                 self.failure = error
                 if not self.round.done():

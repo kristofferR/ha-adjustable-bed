@@ -329,7 +329,7 @@ class Okin5ASessionController(Okin7ByteController):
             and not session_frame and not cleanup_frame
         ):
             try:
-                await context.paired_frame(send)
+                await context.paired_frame(send, deadline=deadline)
             except PairedFramesEnded:
                 raise WriteEnded from None
         else:
