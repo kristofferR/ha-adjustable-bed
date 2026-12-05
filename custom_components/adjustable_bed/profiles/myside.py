@@ -1,7 +1,7 @@
 """My Side 1.0.6's four normal-picker products over the Richmat codec.
 
-The related sensor protocol and persisted/other products are not established.
-The transport does not identify the app or product.
+The app also decodes other ordinals from its database. Its picker only saves
+these four, and the transport does not identify the app or product.
 """
 
 from dataclasses import dataclass
@@ -47,6 +47,13 @@ PROFILES: Final = {
 CHOICES: Final = {key: profile.label for key, profile in PROFILES.items()}
 TRANSPORTS: Final = ("n1", "w1", "w2", "w3", "w4", "w5")
 SCAN_WORDS: Final = ("QRRM", "COOL", "MPE_", "209A", "BED-")
+EXIT_LIMIT: Final = ("deviceFunctionItemExitLimit", 0)
+CAPABILITY_QUERIES: Final = (
+    ("deviceFunctionItemCheckClock", 1),
+    ("deviceFunctionItemCheckLight", 1),
+    ("deviceFunctionItemCheckMusic", 1),
+)
+RECEIVE_EXPIRY_S: Final = 0.5
 MOTORS: Final = {
     "head_up": 0x24,
     "head_down": 0x25,

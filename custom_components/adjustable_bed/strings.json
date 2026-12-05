@@ -17087,7 +17087,7 @@
       "message": "My Side is disconnected."
     },
     "myside_notify_required": {
-      "message": "My Side requires a notification channel."
+      "message": "A Bluetooth notification channel is required to read alarms or the linked sleep sensor name."
     },
     "myside_control_unsupported": {
       "message": "This My Side product does not offer that control."
