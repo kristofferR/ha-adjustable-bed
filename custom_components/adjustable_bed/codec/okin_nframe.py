@@ -608,7 +608,15 @@ class SingleRecordParser:
         return None
 
 
-def parse_flex_status(data: bytes, mask: int, *, k1: bool) -> tuple[int, int | None] | None:
+@dataclass(frozen=True, slots=True)
+class FlexStatus:
+    mask: int
+    status: int | None
+    determined: int
+    toggled: int
+
+
+def parse_flex_status(data: bytes, mask: int, *, k1: bool) -> FlexStatus | None:
     """Apply one Flex Remote LED update to the connection's previous mask."""
     if len(data) < 4:
         return None
@@ -621,12 +629,16 @@ def parse_flex_status(data: bytes, mask: int, *, k1: bool) -> tuple[int, int | N
     body = data[offset:offset + size]
     word = int.from_bytes(body[-8:], "big")
     status = None
+    determined = toggled = 0
     if opcode == 6:
         mask |= word
+        determined = word
     elif opcode in (7, 9):
         mask &= ~word
+        determined = word
     elif opcode == 8 and size != 6:
         mask ^= word
+        toggled = word
     elif opcode == 11:
         half = size // 2
         mask = int.from_bytes(body[max(0, half - 8):half], "big") & int.from_bytes(
@@ -634,7 +646,9 @@ def parse_flex_status(data: bytes, mask: int, *, k1: bool) -> tuple[int, int | N
         )
         if size % 2:
             status = body[-1]
-    return mask, status
+        if half:
+            determined = 0xFFFFFFFFFFFFFFFF
+    return FlexStatus(mask, status, determined, toggled)
 
 
 def parse_flex_range(data: bytes) -> int | None:

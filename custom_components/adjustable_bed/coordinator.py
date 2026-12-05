@@ -81,7 +81,6 @@ from .const import (
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DUROFLEX_WAVE,
     BED_TYPE_ERGOMOTION,
-    BED_TYPE_FLEX_REMOTE,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_JENSEN,
@@ -174,6 +173,7 @@ from .const import (
     NAME_RULE_VARIANTS_BY_BED_TYPE,
     OCTO_VARIANT_STAR2,
     OFFLINE_CAPABILITY_SAFE_BED_TYPES,
+    OKIN_KEY_REMOTE_BED_TYPES,
     ORE_GATT_ROUTE_SNAPSHOT_KEYS,
     PAIR_MODE_SINGLE_ADDRESS,
     PAIRLINK_ROLE_PERIPHERAL,
@@ -2175,18 +2175,21 @@ class AdjustableBedCoordinator(
                     async with self._command_lock:
                         with bluetooth_errors_translated():
                             await stop_current_session(context)
-                elif cancellation_only and not self.reconnect_for_explicit_stop:
-                    await self._async_fence_refresh_stop(
-                        lambda: stop_current_session(context),
-                        attempt_stop_after_cleanup_error=traits.stop_after_cleanup_error,
-                    )
-                elif self._bed_type in (BED_TYPE_AMBIENT, BED_TYPE_SHUS):
+                elif self._bed_type == BED_TYPE_AMBIENT or (
+                    self._bed_type == BED_TYPE_SHUS
+                    and (controller is None or not controller.supports_motor_control)
+                ):
                     # Settle an admitted write without opening a link for STOP.
                     async with self._command_lock:
                         raise invalid(
                             "shus_motion_unavailable" if self._bed_type == BED_TYPE_SHUS
                             else "ambient_stop_unavailable"
                         )
+                elif cancellation_only and not self.reconnect_for_explicit_stop:
+                    await self._async_fence_refresh_stop(
+                        lambda: stop_current_session(context),
+                        attempt_stop_after_cleanup_error=traits.stop_after_cleanup_error,
+                    )
                 elif original_stop is not None:
                     await self._async_send_stop_command(original_stop)
                 elif self._is_dr_oz_profile() and context.preempted_contexts:
@@ -3094,7 +3097,7 @@ class AdjustableBedCoordinator(
             controller = capability
         require_cleanup = (
             traits.requires_stop_ack or traits.requires_scoped_stop_ack or traits.scoped_hold_requires_cleanup
-            or self._bed_type == BED_TYPE_FLEX_REMOTE
+            or self._bed_type in OKIN_KEY_REMOTE_BED_TYPES
         )
         on_release = None
         if controller is not None and not require_cleanup:

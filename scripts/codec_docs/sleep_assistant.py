@@ -1,7 +1,7 @@
 """Render the Sleep Assistant codec reference from shipped data."""
 
 from custom_components.adjustable_bed.codec import sleep_assistant as codec
-from custom_components.adjustable_bed.profiles import ergoguest
+from custom_components.adjustable_bed.profiles import ergoguest, smart_life_base
 from custom_components.adjustable_bed.profiles import sleep_assistant as app
 
 from . import _ergosportive, _softide
@@ -16,6 +16,7 @@ def bed_types() -> dict[str, tuple[str, ...]]:
         "softide": tuple(f"softide:{key}" for key in _softide.app.MODELS),
         "softide_335": tuple(f"softide_335:{key}" for key in _softide.softide_335.ROUTES),
         "sleep_assistant": ("sleep_assistant",),
+        "smart_life_base": ("smart_life_base",),
         "ergosportive": ("ergosportive:remote", "ergosportive:hardware221"),
     }
 
@@ -95,3 +96,19 @@ def ergoguest_commands() -> str:
 
 
 BLOCKS.append((GUIDE, "ergoguest-commands", ergoguest_commands))
+
+
+def smart_life_commands() -> str:
+    return _block(
+        _table(
+            ("Action", "Frame"),
+            (
+                (name.replace("_", " ").capitalize(), _hex(smart_life_base.key_frame(word)))
+                for name, word in app.WORDS.items()
+                if name not in ("tilt_up", "tilt_down", "lumbar_up", "lumbar_down", "one_button_sleep")
+            ),
+        )
+    )
+
+
+BLOCKS.append((GUIDE, "smart-life-base-commands", smart_life_commands))

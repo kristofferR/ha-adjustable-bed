@@ -37,7 +37,7 @@ from custom_components.adjustable_bed.profiles import tempur_china as app
 from custom_components.adjustable_bed.profiles.keeson_qualified import TEMPUR_CHINA_RECEIVER
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.services import async_register_services
-from tests.form_helpers import finish_new_bed
+from tests.form_helpers import finish_new_bed, past_fitting_apps
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate
 from tests.test_dynasty_base_a import ADDRESS, gatt, written
@@ -185,6 +185,7 @@ async def test_reconfigure_probes_live_roles_without_writes(hass, enable_custom_
     monkeypatch.setattr(config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(freshness, device)))
     manager = hass.config_entries.flow
     result = await manager.async_init(const.DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id})
+    result = await past_fitting_apps(hass, result)
     result = await manager.async_configure(result["flow_id"], {const.CONF_BED_TYPE: BED_TYPE})
     assert result["step_id"] == "profile_questions"
     result = await manager.async_configure(result["flow_id"], {CONFIRMED_ADDRESS: ADDRESS})

@@ -167,7 +167,7 @@ async def test_a_save_during_the_off_commands_is_never_overwritten(
     result = await manager.async_configure(result["flow_id"], {"choice": "generic"})
     assert result["step_id"] == "migration_confirm"
 
-    async def turn_off(*_args) -> bool:
+    async def turn_off(*_args, **_side) -> bool:
         # Configure saves another setting while the OFF commands run.
         hass.config_entries.async_update_entry(
             entry, data={**entry.data, const.CONF_IDLE_DISCONNECT_SECONDS: 90}

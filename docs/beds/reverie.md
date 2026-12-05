@@ -107,11 +107,15 @@ integration does not create a Pillow control.
 
 #### Setup
 
-Detection requires a manual app choice. Search all apps for **Mattress1st Remote app**. Use a single Bluetooth address
+Detection requires a manual app choice. Search all apps for **Mattress1st Remote app**. Use a Bluetooth address
 that you already control with this exact app. Enter that address again when
 setup asks which receiver the app controls. Close the phone app before Home
 Assistant checks the connection. **Reconfigure** offers the same app choice
 and receiver check.
+
+For a split King or California King with two Bluetooth receivers, set up and
+verify each address separately, then use **Combine two beds**. The combined
+controls send the same Mattress1st command to both receivers.
 
 Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements.
 The connecting scanner must have a recent connectable packet carrying the
@@ -133,6 +137,9 @@ Back and leg movement, lift Stop, Zero gravity, and relative head and foot
 massage require an ESPHome connection whose control characteristic supports
 writes without response. Setup reports when these controls are unavailable.
 Use the bed’s remote for them on a response-only connection.
+
+The head and foot lift target sliders use the app's 0–100 scale. Each slider
+shows the last target sent for that side. The receiver has no position feedback.
 
 Flat, Anti-snore, the four memory recalls, confirmed memory saves, Stop
 massage, and the under-bed light toggle use command sequences that require no
@@ -158,6 +165,8 @@ Off disables the timer, and 1093 minutes sends the receiver's maximum of
 | Legs up | `55 02 57` |
 | Legs down | `55 04 51` |
 | Lift release / Stop | `55 FF AA` |
+| Head lift target, 25 | `55 51 19 1D` |
+| Foot lift target, 10 | `55 52 0A 0D` |
 | Flat | `55 05 50` |
 | Zero gravity | `55 15 40` |
 | Anti-snore | `55 16 43` |

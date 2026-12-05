@@ -102,6 +102,10 @@ class RizeAviadaController(Okin5ASessionController):
         return False
 
     @property
+    def requires_linked_live_readiness(self) -> bool:
+        return True
+
+    @property
     def commands_share_timer(self) -> bool:
         return True
 
@@ -259,6 +263,8 @@ class RizeAviadaController(Okin5ASessionController):
             submitted_at = loop.time()
 
         async def release() -> None:
+            if context is not None and context.finish_paired_frames is not None:
+                await context.finish_paired_frames()
             if submitted_at is None:
                 return
             try:

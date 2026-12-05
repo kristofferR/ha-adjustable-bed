@@ -279,6 +279,7 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
         cancel: asyncio.Event | None = None,
         track: bool = True,
         on_write: Callable[[], None] | None = None,
+        on_submit: Callable[[], None] | None = None,
     ) -> bool:
         expected = self._live(link)
         written = False
@@ -307,6 +308,7 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
                 before_write=before_write,
                 track_command_write=track,
                 on_write=after_write,
+                on_submit=on_submit,
             )
         )
         self._live(expected)
@@ -345,8 +347,11 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
                 self._live(link)
             except ServiceValidationError:
                 return
-            self.forward_raw_notification(codec.NOTIFY, bytes(data))
-            for frame in codec.split_notifications(bytes(data)):
+            packet = bytes(data)
+            self.forward_raw_notification(
+                codec.NOTIFY, packet, log_payload=not codec.private_notification(packet)
+            )
+            for frame in self._notification_frames(packet):
                 self._receive(frame)
 
         try:
@@ -357,6 +362,9 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
                 self._subscription_token = None
             raise
         self._notifying = True
+
+    def _notification_frames(self, packet: bytes) -> list[bytes]:
+        return codec.split_notifications(packet)
 
     async def stop_notify(self) -> None:
         link = self._link

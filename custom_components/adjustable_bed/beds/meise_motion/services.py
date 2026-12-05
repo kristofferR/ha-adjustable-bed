@@ -46,8 +46,13 @@ async def handle_sleep_settings(call: ServiceCall) -> ServiceResponse:
                 call.data["enabled"], POSITIONS[call.data["position"]], LEVELS[call.data["level"]]
             )
             return
-        transfer = await controller.read_history(all_records=call.data["all_records"])
+        acknowledge = call.data["acknowledge"]
+        transfer = await controller.read_history(
+            all_records=call.data["all_records"], acknowledge=acknowledge
+        )
         result["received"] = transfer.has_reply
+        if acknowledge:
+            result["acknowledged"] = bool(transfer.rows)
         result["records"] = [
             {
                 "time": row.time.isoformat(),
@@ -83,6 +88,7 @@ def register_services(hass: HomeAssistant) -> None:
             vol.Optional("position", default="head"): vol.In(POSITIONS),
             vol.Optional("level", default="low"): vol.In(LEVELS),
             vol.Optional("all_records", default=False): bool,
+            vol.Optional("acknowledge", default=False): bool,
             **SIDE_FIELD,
         }),
         supports_response=SupportsResponse.OPTIONAL,

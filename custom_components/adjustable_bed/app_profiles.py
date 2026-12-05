@@ -29,6 +29,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AIRELOOM_REMOTE,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -102,6 +103,7 @@ from .const import (
     BED_TYPE_LP_COMFORT,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
+    BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -109,6 +111,7 @@ from .const import (
     BED_TYPE_MLILY_REMOTE,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
+    BED_TYPE_MOTECK_TBA3,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
@@ -160,6 +163,7 @@ from .const import (
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
@@ -175,6 +179,7 @@ from .const import (
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TOPCARE,
     BED_TYPE_TRANQUIL,
+    BED_TYPE_UMEC_TBA3,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VINDO,
     BED_TYPE_VIVASLEEP,
@@ -233,11 +238,13 @@ from .const import (
     OKIN_CST_VARIANT_NECTAR_MOVE,
     OKIN_GATEWAY_APP_TYPES,
     RICHMAT_MH_BED_TYPES,
+    SOFTIDE_EEBB_BED_TYPES,
     SOLACE_VARIANT_FLEXIREST,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     STAR_ELEVATE_VARIANT_M1X12,
 )
+from .profiles import moteck_tba3
 
 
 def hidden_generic_fields(bed_type: str | None, variant: str | None) -> frozenset[str]:
@@ -263,6 +270,9 @@ class SideProfile:
     primary_features: frozenset[str] = frozenset()
 
 
+_MOTECK_MOTOR_KEYS: Final = frozenset(moteck_tba3.MOTOR_FIELDS.values())
+
+
 _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "taly": SideProfile("Taly Sleep", variant_owned=True),
     "ar_connect": SideProfile("AR Connect", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
@@ -279,7 +289,10 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_AEROFLEX: SideProfile("Aeroflex"),
     BED_TYPE_AEROFLEX_BED: SideProfile("Aeroflex Bed"),
     BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5"),
+    BED_TYPE_MOTECK_TBA3: SideProfile("BLE Adapter (MOTECK)", _MOTECK_MOTOR_KEYS),
+    BED_TYPE_UMEC_TBA3: SideProfile("UMEC BLE Adapter", _MOTECK_MOTOR_KEYS),
     "ifit": SideProfile("iFit"),
+    BED_TYPE_MATTRESS1ST: SideProfile("Mattress1st Remote"),
     BED_TYPE_RIZE_AVIADA: SideProfile(
         "Rize Aviada", frozenset({CONF_RIZE_AVIADA_RECEIVER}),
     ),
@@ -294,7 +307,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_JEROME_C3: SideProfile("Jerome's C3", frozenset({CONF_JEROME_C3_RECEIVER})),
     "easyctrl": SideProfile("EasyCtrl"),
-    BED_TYPE_CHEERS_SMART_BED: SideProfile("CHEERS Smart Bed"),
+    BED_TYPE_CHEERS_SMART_BED: SideProfile("CHEERS Smart Bed", variant_owned=True),
     "cheerssleep": SideProfile("CheersSleep"),
     "askona": SideProfile("Askona model", variant_owned=True),
     "enso": SideProfile("Enso Remote", frozenset({CONF_MOTOR_COUNT})),
@@ -308,6 +321,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "agingplace": SideProfile("Aging in Place / Dawn House"),
     "ergo_wellness": SideProfile("Ergo Wellness"),
     "sleep_assistant": SideProfile("Sleep Assist"),
+    BED_TYPE_SMART_LIFE_BASE: SideProfile("Smart Life Base"),
     BED_TYPE_AXIS: SideProfile("Axis Adjustable Base"),
     BED_TYPE_SLEEP_ASSIST_PRO: SideProfile("Sleep Assist Pro"),
     BED_TYPE_SEALY_SMART_LIFE: SideProfile("Sealy Smart Life China"),
@@ -463,6 +477,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "ergosportive": SideProfile("ErgoSportive", frozenset({CONF_MOTOR_COUNT}), variant_owned=True),
     "softide": SideProfile("Softide", frozenset({CONF_MOTOR_COUNT}), variant_owned=True),
     BED_TYPE_SOFTIDE_335: SideProfile("Softide 3.3.5", variant_owned=True),
+    **dict.fromkeys(SOFTIDE_EEBB_BED_TYPES, SideProfile("Softide remote")),
     "kingkoil": SideProfile("King Koil Bed", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     BED_TYPE_DUNLOPILLO: SideProfile("Dunlopillo Remote", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     BED_TYPE_DUNLOPILLO_OFFLINE: SideProfile(
@@ -536,6 +551,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_SUPERIOR_SLEEP: SideProfile("Superior Sleep product", variant_owned=True),
     BED_TYPE_RIZE_HOME: SideProfile("Rize Home product", variant_owned=True),
     BED_TYPE_FLEX_REMOTE: SideProfile("Flex Remote"),
+    BED_TYPE_AIRELOOM_REMOTE: SideProfile("Aireloom Remote"),
     BED_TYPE_OKIN_MOTIONBED: SideProfile("OKIN Motion Bed"),
     BED_TYPE_OKIMATTMOTION: SideProfile("OkimattMotion"),
     BED_TYPE_COMFORT_ENHANCEMENT3: SideProfile("Comfort Enhancement 3", variant_owned=True),
