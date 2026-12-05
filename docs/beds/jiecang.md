@@ -1863,10 +1863,11 @@ four-motor configuration.
 | Shared 8812 endpoint | `88121427-11e2-52a2-4615-ff00dec16800` | `88121427-11e2-52a2-4615-ff00dec16801` | Same endpoint | |
 
 Setup and Reconfigure require a complete set of roles within one service.
-If more than one complete service is available, open **Advanced** and select
-the **Bluetooth transport** the app uses. Command, notification and name
-operations stay on that service. The integration ignores unrelated services
-and incomplete copies. For an 8812-only receiver, enter the Bluetooth address
+If complete services with different UUIDs are available, open **Advanced**
+and select the **Bluetooth transport** the app uses. When the selected UUID
+appears in multiple complete services, Home Assistant uses the last complete
+copy in discovery order. Command, notification and name operations stay on
+that copy. The integration ignores unrelated services and incomplete copies. For an 8812-only receiver, enter the Bluetooth address
 manually. Its endpoint sends the layout notification before motion becomes
 available. Writes follow the characteristic's Android default mode.
 
