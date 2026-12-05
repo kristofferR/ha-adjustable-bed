@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
@@ -104,6 +105,8 @@ class _Link:
         self,
         send_reply: Callable[[], Awaitable[None]],
         raw_notify: Callable[[str, bytes], None] | None = None,
+        *,
+        once: bool = False,
     ) -> None:
         async def reply() -> None:
             try:
@@ -113,7 +116,10 @@ class _Link:
                 return
             self.ready.set()
 
+        reply_started = False
+
         def receive(_sender: BleakGATTCharacteristic, payload: bytearray) -> None:
+            nonlocal reply_started
             try:
                 self.require_current()
             except ConnectionError:
@@ -121,7 +127,8 @@ class _Link:
             data = bytes(payload)
             if raw_notify is not None:
                 raw_notify(app.TX, data)
-            if data == ADDRESS_REQUEST:
+            if data == ADDRESS_REQUEST and not (once and reply_started):
+                reply_started = True
                 task = asyncio.create_task(reply())
                 self.responses.add(task)
                 task.add_done_callback(self.responses.discard)
@@ -239,13 +246,13 @@ async def _select_link(
 
 
 async def probe_receiver(
-    hass: HomeAssistant, client: BleakClient, address: str,
+    hass: HomeAssistant, client: BleakClient, address: str, *, once: bool = False,
 ) -> None:
     """Verify the exchange without moving the bed."""
     link = await _select_link(hass, client, address)
     owner = asyncio.current_task()
     try:
-        await link.start(lambda: link.write(link.identity, link.require_current, owner=owner))
+        await link.start(lambda: link.write(link.identity, link.require_current, owner=owner), once=once)
     finally:
         await link.stop()
         lock = async_get_connect_lock(hass, address)
@@ -257,8 +264,20 @@ class _MovementEnded(Exception):
     """A refresh reached the write lane after its movement ended."""
 
 
-class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
-    profile = app.TBA5
+class MoteckAdapterController(BedController):
+    """Shared addressed UART session and cancel-to-release movement."""
+
+    _answer_challenge_once = False
+
+    @property
+    @abstractmethod
+    def refresh_ms(self) -> int: ...
+
+    @abstractmethod
+    def _control_frame(self, control: str) -> bytes: ...
+
+    def _motor_translation_key(self, spec: MotorControlSpec) -> str:
+        return "moteck_foot" if spec.key == "legs" else spec.translation_key
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         super().__init__(coordinator)
@@ -299,11 +318,7 @@ class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
         return tuple(
             replace(
                 spec,
-                translation_key=(
-                    "moteck_single_motor" if self._coordinator.motor_count == 1
-                    else "moteck_foot" if spec.key == "legs"
-                    else spec.translation_key
-                ),
+                translation_key=self._motor_translation_key(spec),
                 hold=ControllerMotorHoldSpec(
                     f"{spec.key}_up", f"{spec.key}_down", stop_scope="side", press_hold_ms=None
                 ),
@@ -316,14 +331,10 @@ class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
     @staticmethod
     def _timed_move(axis: str) -> Callable[[BedController, bool, int], Coroutine[object, object, None]]:
         async def move(controller: BedController, up: bool, duration_ms: int) -> None:
-            await require_controller(controller, MoteckTba5Controller).hold_control(
+            await require_controller(controller, MoteckAdapterController).hold_control(
                 f"{axis}_{'up' if up else 'down'}", duration_ms
             )
         return move
-
-    @property
-    def held_control_options(self) -> tuple[str, ...]:
-        return self.profile.controls(self._coordinator.motor_count)
 
     def _current(self, link: _Link) -> None:
         link.require_current()
@@ -353,7 +364,10 @@ class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
         try:
             self._current(link)
             owner = asyncio.current_task()
-            await link.start(lambda: self._reply(link, owner), self.forward_raw_notification)
+            await link.start(
+                lambda: self._reply(link, owner), self.forward_raw_notification,
+                once=self._answer_challenge_once,
+            )
             self._current(link)
         except (BleakError, ConnectionError, asyncio.CancelledError):
             if self._link is link:
@@ -404,18 +418,18 @@ class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
         return super()._format_command_trace_payload(command)
 
     async def write_command(
-        self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = 80,
+        self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int | None = None,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
         if (
-            repeat_delay_ms != self.profile.refresh_ms
-            or not 1 <= repeat_count <= HOLD_CEILING_MS // self.profile.refresh_ms
+            repeat_delay_ms not in (None, self.refresh_ms)
+            or not 1 <= repeat_count <= HOLD_CEILING_MS // self.refresh_ms
         ):
             raise self.not_supported("this Bluetooth command")
-        if command not in {self.profile.frame(control) for control in self.held_control_options}:
+        if command not in {self._control_frame(control) for control in self.held_control_options}:
             raise self.not_supported("this Bluetooth command")
         await self._refresh(
-            command, repeat_count * self.profile.refresh_ms,
+            command, repeat_count * self.refresh_ms,
             cancel_event if cancel_event is not None else self._coordinator.cancel_command,
         )
 
@@ -431,7 +445,7 @@ class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
         loop = asyncio.get_running_loop()
         next_tick = loop.time()
         window_ms = self.leased_hold_ms(duration_ms)
-        refresh_ms = self.profile.refresh_ms
+        refresh_ms = self.refresh_ms
         end = next_tick + window_ms / 1000
         interval = refresh_ms / 1000
         remaining = (window_ms + refresh_ms - 1) // refresh_ms
@@ -486,14 +500,14 @@ class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        await self._refresh(self.profile.frame(control), duration_ms, self._coordinator.cancel_command)
+        await self._refresh(self._control_frame(control), duration_ms, self._coordinator.cancel_command)
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:
             raise self.not_supported("this motor")
 
     async def _tap(self, control: str) -> None:
-        await self.hold_control(control, self._coordinator.motor_pulse_count * self.profile.refresh_ms)
+        await self.hold_control(control, self._coordinator.motor_pulse_count * self.refresh_ms)
 
     async def move_back_up(self) -> None:
         await self._tap("back_up")
@@ -515,5 +529,27 @@ class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
     async def _unsupported(self, memory_num: int = 0) -> None:
         raise NotImplementedError
 
-    move_head_up = move_head_down = move_feet_up = move_feet_down = _unsupported
-    preset_flat = preset_memory = program_memory = _unsupported
+    move_feet_up = move_feet_down = _unsupported
+    preset_flat = program_memory = _unsupported
+
+class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], MoteckAdapterController):
+    profile = app.TBA5
+
+    @property
+    def refresh_ms(self) -> int:
+        return self.profile.refresh_ms
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        return self.profile.controls(self._coordinator.motor_count)
+
+    def _control_frame(self, control: str) -> bytes:
+        return self.profile.frame(control)
+
+    move_head_up = move_head_down = MoteckAdapterController._unsupported
+    preset_memory = MoteckAdapterController._unsupported
+
+    def _motor_translation_key(self, spec: MotorControlSpec) -> str:
+        if self._coordinator.motor_count == 1:
+            return "moteck_single_motor"
+        return super()._motor_translation_key(spec)

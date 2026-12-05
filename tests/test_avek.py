@@ -463,7 +463,7 @@ def test_avek_app_hint_does_not_corroborate_a_shared_jensen_receiver():
     assert "app_hint:avek" in detected.signals
     flow = AdjustableBedConfigFlow()
     assert flow._prepare_disambiguation(detected)
-    assert flow._disambiguation_types == [const.BED_TYPE_JENSEN, "avek"]
+    assert flow._disambiguation_types == [const.BED_TYPE_JENSEN, "avek", *const.MOTECK_TBA3_BED_TYPES]
 
 
 async def test_refresh_interval_starts_at_actual_dispatch_after_lock_contention():
