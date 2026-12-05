@@ -19,7 +19,8 @@ from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.test_paired_coordinator import RecordingChild
-from tests.test_sealy import COMMANDS, bed, frames
+from tests.test_sealy import COMMANDS, LOCAL_CLOCK, bed, frames
+from tests.test_sealy import fixed_sealy_clock as fixed_sealy_clock
 
 
 @pytest.fixture
@@ -59,7 +60,7 @@ async def test_public_stop_disconnect_then_manual_connect(native):
         client.write_gatt_char.reset_mock()
         assert await target.async_connect()
     assert frames(client) == [
-        COMMANDS[k] for k in ("initialize", "query_anti_pinch", "query_massage")
+        COMMANDS["initialize"], LOCAL_CLOCK, COMMANDS["query_anti_pinch"], COMMANDS["query_massage"],
     ]
 
 

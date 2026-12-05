@@ -105562,7 +105562,7 @@
 "sealy_posturematic": {
 "info": {"bed_type": "sealy_posturematic", "controller": "SealyController", "module": "sealy.controller", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400002",true,"5a0b00a5",1,0],[7,"6e400003","notify","",1,0],[107,"6e400002",false,"5ae000a5",1,0],[114,"6e400002",false,"5ab000a5",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400002",true,"5a0b00a5",1,0],[7,"6e400003","notify","",1,0],[7,"6e400002",false,"07041a010205030405",1,0],[114,"6e400002",false,"5ae000a5",1,0],[121,"6e400002",false,"5ab000a5",1,0]]},
 "head_up": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103000a5",10,300],[3050,"6e400002",false,"5a010310300fa5",2,307]]},
 "head_down": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103001a5",10,300],[3050,"6e400002",false,"5a010310300fa5",2,307]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"5a010310300fa5",2,307],[314,"6e400002",false,"5a010310301fa5",2,307]]},
@@ -105608,6 +105608,7 @@
 "massage_head_toggle": {"status":"ok","writes":[[0,"6e400002",false,"5a010310305aa5",2,307]]},
 "massage_head_up": {"status":"ok","writes":[[0,"6e400002",false,"5a0103103060a5",1,0]]},
 "massage_mode_step": {"status":"ok","writes":[[0,"6e400002",false,"5a0103103052a5",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"07041a010205030514",1,0]]},
 "hold_head_up": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103000a5",4,300],[1050,"6e400002",false,"5a010310300fa5",2,307]]},
 "hold_head_down": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103001a5",4,300],[1050,"6e400002",false,"5a010310300fa5",2,307]]},
 "hold_feet_up": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103002a5",4,300],[1050,"6e400002",false,"5a010310300fa5",2,307]]},
@@ -105652,7 +105653,7 @@
 "sealy_posturematic:1": {
 "info": {"bed_type": "sealy_posturematic", "controller": "SealyController", "module": "sealy.controller", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400002",true,"5a0b00a5",1,0],[7,"6e400003","notify","",1,0],[107,"6e400002",false,"5ae000a5",1,0],[114,"6e400002",false,"5ab000a5",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400002",true,"5a0b00a5",1,0],[7,"6e400003","notify","",1,0],[7,"6e400002",false,"07041a010205030405",1,0],[114,"6e400002",false,"5ae000a5",1,0],[121,"6e400002",false,"5ab000a5",1,0]]},
 "head_up": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103000a5",10,300],[3050,"6e400002",false,"5a010310300fa5",2,307]]},
 "head_down": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103001a5",10,300],[3050,"6e400002",false,"5a010310300fa5",2,307]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"5a010310300fa5",2,307],[314,"6e400002",false,"5a010310301fa5",2,307]]},
@@ -105698,6 +105699,7 @@
 "massage_head_toggle": {"status":"ok","writes":[[0,"6e400002",false,"5a010310305aa5",2,307]]},
 "massage_head_up": {"status":"ok","writes":[[0,"6e400002",false,"5a0103103060a5",1,0]]},
 "massage_mode_step": {"status":"ok","writes":[[0,"6e400002",false,"5a0103103052a5",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"07041a010205030514",1,0]]},
 "hold_head_up": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103000a5",4,300],[1050,"6e400002",false,"5a010310300fa5",2,307]]},
 "hold_head_down": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103001a5",4,300],[1050,"6e400002",false,"5a010310300fa5",2,307]]},
 "hold_feet_up": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103002a5",4,300],[1050,"6e400002",false,"5a010310300fa5",2,307]]},
@@ -105742,7 +105744,7 @@
 "sealy_posturematic:2": {
 "info": {"bed_type": "sealy_posturematic", "controller": "SealyController", "module": "sealy.controller", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400002",true,"5a0b00a5",1,0],[7,"6e400003","notify","",1,0],[107,"6e400002",false,"5ae000a5",1,0],[114,"6e400002",false,"5ab000a5",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400002",true,"5a0b00a5",1,0],[7,"6e400003","notify","",1,0],[7,"6e400002",false,"07041a010205030405",1,0],[114,"6e400002",false,"5ae000a5",1,0],[121,"6e400002",false,"5ab000a5",1,0]]},
 "head_up": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103000a5",10,300],[3050,"6e400002",false,"5a010310300fa5",2,307]]},
 "head_down": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103001a5",10,300],[3050,"6e400002",false,"5a010310300fa5",2,307]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"5a010310300fa5",2,307],[314,"6e400002",false,"5a010310301fa5",2,307]]},
@@ -105788,6 +105790,7 @@
 "massage_head_toggle": {"status":"ok","writes":[[0,"6e400002",false,"5a010310305aa5",2,307]]},
 "massage_head_up": {"status":"ok","writes":[[0,"6e400002",false,"5a0103103060a5",1,0]]},
 "massage_mode_step": {"status":"ok","writes":[[0,"6e400002",false,"5a0103103052a5",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"07041a010205030514",1,0]]},
 "hold_head_up": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103000a5",4,300],[1050,"6e400002",false,"5a010310300fa5",2,307]]},
 "hold_head_down": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103001a5",4,300],[1050,"6e400002",false,"5a010310300fa5",2,307]]},
 "hold_feet_up": {"status":"ok","writes":[[50,"6e400002",false,"5a0103103002a5",4,300],[1050,"6e400002",false,"5a010310300fa5",2,307]]},
