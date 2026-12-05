@@ -28904,6 +28904,7 @@
 "cover:legs_open": {"as":"legs_up","ok":"ok","status":"same"},
 "cover:legs_close": {"as":"legs_down","ok":"ok","status":"same"},
 "cover:legs_stop": {"as":"legs_stop","ok":"ok","status":"same"},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"37333038313431413031303230353033303431393245",1,0]]},
 "hold_head_up": {"status":"ok","writes":[[0,"6e400002",false,"aa03000a00040101000000f9f355",10,100],[1300,"6e400002",false,"aa03000a00040100000000faf355",1,0]]},
 "hold_head_down": {"status":"ok","writes":[[0,"6e400002",false,"aa03000a00040102000000f8f355",10,100],[1300,"6e400002",false,"aa03000a00040100000000faf355",1,0]]},
 "hold_feet_up": {"status":"ok","writes":[[0,"6e400002",false,"aa03000a00040104000000f6f355",10,100],[1300,"6e400002",false,"aa03000a00040100000000faf355",1,0]]},
@@ -107437,7 +107438,8 @@
 "stop:back_close": {"status":"ok","writes":[[0,"6e400002",true,"aa03000a00040102000000f8f355",2,200],[1100,"6e400002",true,"aa03000a00040100000000faf355",2,7]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"6e400002",true,"aa03000a00040104000000f6f355",2,200],[1100,"6e400002",true,"aa03000a00040100000000faf355",2,7]]},
 "stop:legs_close": {"status":"ok","writes":[[0,"6e400002",true,"aa03000a00040108000000f2f355",2,200],[1100,"6e400002",true,"aa03000a00040100000000faf355",2,7]]},
-"button:sleep_assist_pro_refresh_info": {"status":"ok","writes":[[0,"6e400002",true,"37313032303630363830",1,0]]}
+"button:sleep_assist_pro_refresh_info": {"status":"ok","writes":[[0,"6e400002",true,"37313032303630363830",1,0]]},
+"button:sleep_assist_pro_refresh_anti_snore": {"status":"ok","writes":[[0,"6e400002",true,"373930333136303230313641",1,0]]}
 }},
 "sleep_assistant": {
 "info": {"bed_type": "sleep_assistant", "controller": "SleepAssistantController", "module": "sleep_assistant.controller", "pulse": [10, 100]},

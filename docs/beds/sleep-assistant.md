@@ -813,6 +813,9 @@ For 18-byte `84` replies, byte 2 reports anti-snore sensitivity. Values 0
 through 3 mean Off, High, Medium and Low. The refresh writes once over an
 active subscription.
 
+Home Assistant answers `88` and `8E` clock requests on the connection that
+sent them. **Set bed clock** sends the same local time on demand.
+
 #### Evidence
 
 Based on ErgoGuest 2.1.1 (43). The profile shares the Sleep Assistant AA key
