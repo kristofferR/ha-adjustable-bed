@@ -97255,7 +97255,6 @@
 "massage_head_down": {"status":"ok","writes":[[0,"6af87926",false,"553366",1,0],[7,"6af87926",false,"550055",1,0]]},
 "massage_head_up": {"status":"ok","writes":[[0,"6af87926",false,"553164",1,0],[7,"6af87926",false,"550055",1,0]]},
 "massage_mode_step": {"status":"ok","writes":[[0,"6af87926",false,"554114",1,0]]},
-"read_positions": {"status":"no_writes"},
 "light_level_0": {"status":"ok","writes":[[0,"6af87926",false,"555a00f4",1,0]]},
 "light_level_1": {"status":"ok","writes":[[0,"6af87926",false,"555a018d",1,0]]},
 "light_level_2": {"status":"ok","writes":[[0,"6af87926",false,"555a0287",1,0]]},
