@@ -402,6 +402,71 @@ async def test_set_alarm_clears_one_resident_slot_and_refuses_to_set(hass):
     assert frames(client) == [codec.alarm_slot(NAME, 1), codec.control(NAME, app.LIGHT)]
 
 
+@pytest.mark.parametrize(
+    ("route", "writer", "binary"),
+    [
+        ("a00a", "a00a", False),
+        ("uart_json", "uart", False),
+        ("uart", "uart", True),
+        ("a00a_uart", "uart", True),
+    ],
+)
+async def test_alarm_recall_sends_labelled_keys_to_the_saved_route(hass, route, writer, binary):
+    _, _, client, device = await target(hass, route=route)
+    await async_register_services(hass)
+    positions = (
+        ("zero_g", "00001000", "aa03000a0004010010000000eaf355"),
+        ("memory_1", "00008000", "aa03000a00040100800000007af355"),
+        ("memory_2", "00010000", "aa03000a0004010000010000f9f355"),
+        ("memory_3", "00002000", "aa03000a0004010020000800d2f355"),
+        ("memory_4", "00004000", "aa03000a0004010040000800b2f355"),
+    )
+    expected = []
+    for position, key, instruction in positions:
+        await hass.services.async_call(
+            DOMAIN,
+            "linx_alarm_recall",
+            {"device_id": [device.id], "position": position},
+            blocking=True,
+        )
+        expected.append(
+            bytes.fromhex(instruction)
+            if binary
+            else (
+                f'{{"cmd":{{"ctrm":1,"key":"{key}","keykt":0,"km":1}},"code":2,"dvid":"{NAME}"}}'
+            ).encode()
+        )
+    assert frames(client) == expected
+    assert all(
+        call.args[0].uuid == codec.TRANSPORTS[writer].write
+        for call in client.write_gatt_char.await_args_list
+    )
+
+
+async def test_alarm_recall_preflights_positions_on_all_models_before_writing(hass):
+    _, _, quest_client, quest = await target(hass)
+    _, _, orbes_client, orbes = await target(hass, model="orbes")
+    await async_register_services(hass)
+    with pytest.raises(ServiceValidationError) as error:
+        await hass.services.async_call(
+            DOMAIN,
+            "linx_alarm_recall",
+            {"device_id": [quest.id, orbes.id], "position": "memory_1"},
+            blocking=True,
+        )
+    assert error.value.translation_key == "feature_not_supported"
+    assert frames(quest_client) == frames(orbes_client) == []
+    await hass.services.async_call(
+        DOMAIN,
+        "linx_alarm_recall",
+        {"device_id": [orbes.id], "position": "anti_snore"},
+        blocking=True,
+    )
+    assert frames(orbes_client) == [
+        f'{{"cmd":{{"ctrm":1,"key":"00008000","keykt":0,"km":1}},"code":2,"dvid":"{NAME}"}}'.encode()
+    ]
+
+
 @pytest.mark.parametrize("route", codec.TRANSPORTS)
 async def test_manual_snore_defaults_status_destination_and_no_reconnect(hass, route):
     coord, bed, client, device = await target(hass, route=route)
@@ -642,7 +707,7 @@ async def test_mixed_service_route_and_saved_intervention_family_are_independent
     await hass.services.async_call(
         DOMAIN, "linx_snore_intervention", {"device_id": [device.id]}, blocking=True
     )
-    binary = app.ROUTES[route].snore_uart
+    binary = app.ROUTES[route].stored_uart
     assert frames(client) == [codec.snore(NAME, uart=binary, keep=10, speed=10, lift=10)]
     assert client.write_gatt_char.call_args.args[0].uuid == codec.TRANSPORTS["uart"].write
     client.write_gatt_char.reset_mock()

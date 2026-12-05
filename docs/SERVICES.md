@@ -97,6 +97,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`limoss_remote_rename_memory`](#limoss_remote_rename_memory) | Limoss Remote: rename memory | Renames a memory in Home Assistant. An empty name is allowed. |
 | [`linak_move_simultaneously`](#linak_move_simultaneously) | Linak: move two motors together | Moves two motors together for a set time on Linak Bed Control, Jensen JMC400 or Vindö, then stops them. |
 | [`ifit_save_preset`](#ifit-save-preset) | iFit: save named preset | Hold Flat and the selected preset together for three seconds, moving the bed before saving. |
+| [`linx_alarm_recall`](#linx_alarm_recall) | Linx: recall alarm position | Moves the bed now using the app’s alarm recall command. |
 | [`linx_snore_intervention`](#linx_snore_intervention) | Linx: snore intervention | Run the bed's anti-snore movement once, then ask the bed for its status. It does not listen for snoring. |
 | [`logicdata_hold_preset`](#logicdata_hold_preset) | LOGICDATA: hold preset | Holds a flat, preset or memory button for a set time, then releases it. |
 | [`luuna`](#luuna) | Luuna: settings | Sets the light of a Luuna bed, or reads the name of its sleep sensor. Set its alarm with Set alarm and its clock with Set bed clock. Only the options your bed reports can run. |
@@ -1763,6 +1764,16 @@ reference mask for [Tempur Relax Control](beds/linak.md#tempur-relax-control). T
 uses the app's ordered pair; see [Carpe Diem Beds](beds/linak.md#carpe-diem-beds).
 
 ## Linx
+
+<a id="linx_alarm_recall"></a>
+**`linx_alarm_recall`** moves the bed now using the app’s alarm recall
+command. Use it with a Home Assistant time trigger for a scheduled recall.
+
+| Field | Name | Meaning |
+|-------|------|---------|
+| `device_id` | Bed | One or more Linx beds. |
+| `side` | Side | Optional side of a combined bed. |
+| `position` | Position | `zero_g` on either model, `memory_1` through `memory_4` on Quest, or `anti_snore` (Sleep / anti-snore) on Orbes. |
 
 <a id="linx_snore_intervention"></a>
 **`linx_snore_intervention`**: Run the bed's anti-snore movement once, then ask the bed for its status. It does not listen for snoring.
