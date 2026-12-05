@@ -122,6 +122,7 @@ from .const import (
     BED_TYPE_LOGICDATA_APP,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
+    BED_TYPE_LUNA,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
@@ -791,6 +792,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,
     ),
+    BED_TYPE_LUNA: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        session_bound_stop=True, scoped_hold_release=True, allow_position_estimates=False,
+    ),
     BED_TYPE_HILDING_ANDERS: replace(
         _NO_ANGLES, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True,
@@ -938,6 +943,8 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         return _NONE
     resolved = resolve_explicit_bed_type(bed_type, protocol_variant)
     traits = _BED_TRAITS.get(resolved, _NONE)
+    if resolved == BED_TYPE_LUNA and protocol_variant == "aidi":
+        return replace(traits, no_angle_feedback=False, position_feedback=True, angle_sensors=True)
     if resolved == BED_TYPE_STAREEP and (protocol_variant or "").startswith("mi"):
         return replace(
             traits,

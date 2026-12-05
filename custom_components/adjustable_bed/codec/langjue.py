@@ -67,6 +67,16 @@ def preset(mode: int, *, save: bool = False) -> bytes:
     return frame(Op.SAVE if save else Op.PRESET, 1, bytes((mode,)))
 
 
+def payload_frame(op: Op, payload: bytes = b"") -> bytes:
+    """Encode Luna's length-counted variant with a zero reserved header."""
+    return frame(op, len(payload), payload)
+
+
+def payload_motion(count: int, directions: bytes = b"") -> bytes:
+    """Prefix the negotiated count and retain every supplied direction."""
+    return payload_frame(Op.MOTION, bytes((count,)) + directions.ljust(count, bytes((NEUTRAL,))))
+
+
 def light(enabled: bool) -> bytes:
     return frame(Op.LIGHT, 1, bytes((1 if enabled else 2,)))
 
@@ -143,3 +153,35 @@ def notification(data: bytes) -> Notification | None:
     except ValueError:
         return None
     return Notification(op, data[6:])
+
+
+class PayloadNotifications:
+    """Accumulate and validate the length and payload sum of Luna replies."""
+
+    def __init__(self) -> None:
+        self._buffer = bytearray()
+
+    def feed(self, data: bytes) -> tuple[Notification, ...]:
+        if len(self._buffer) + len(data) > 4096:
+            self._buffer.clear()
+        self._buffer.extend(data)
+        replies = []
+        while self._buffer:
+            start = self._buffer.find(b"\x55")
+            if start < 0:
+                self._buffer.clear()
+                break
+            del self._buffer[:start]
+            if len(self._buffer) < 6:
+                break
+            end = 6 + self._buffer[5]
+            if len(self._buffer) < end:
+                break
+            payload = bytes(self._buffer[6:end])
+            if self._buffer[1] != sum(payload) & 0xFF:
+                del self._buffer[0]
+                continue
+            if self._buffer[4] in Op:
+                replies.append(Notification(Op(self._buffer[4]), payload))
+            del self._buffer[:end]
+        return tuple(replies)

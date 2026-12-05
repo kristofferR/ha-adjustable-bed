@@ -4,6 +4,8 @@
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
+The [Luna Okin route](luna.md) uses this codec with its own startup, movement framing and preset table.
+
 ## Known Models
 
 - Beds controlled by Comfort Smart Bed or Alya Smart Bed over the P1 Bluetooth service. The apps' lists of retail models and layouts are unavailable.

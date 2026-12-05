@@ -185,6 +185,9 @@
  "binary_sensor:linak_position_feedback_fault": {
   "card_section": "hidden"
  },
+ "binary_sensor:luna_light_state": {
+  "card_section": "hidden"
+ },
  "binary_sensor:mattresspoint_alarm": {
   "card_section": "utility"
  },
@@ -5632,6 +5635,90 @@
   "card_section": "motors",
   "card_motor": "lumbar"
  },
+ "number:luna_anti_snore_minutes": {
+  "card_section": "utility"
+ },
+ "number:luna_assist_rise_minutes": {
+  "card_section": "utility"
+ },
+ "number:luna_back_target": {
+  "card_section": "utility"
+ },
+ "number:luna_circulation_minutes": {
+  "card_section": "utility"
+ },
+ "number:luna_left_adaptive": {
+  "card_section": "utility"
+ },
+ "number:luna_left_all_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_left_back_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_left_feet_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_left_hip_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_left_legs_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_left_mattress_heat_target": {
+  "card_section": "utility"
+ },
+ "number:luna_left_neck_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_left_waist_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_legs_target": {
+  "card_section": "utility"
+ },
+ "number:luna_lullaby_minutes": {
+  "card_section": "utility"
+ },
+ "number:luna_lumbar_target": {
+  "card_section": "utility"
+ },
+ "number:luna_pregnancy_minutes": {
+  "card_section": "utility"
+ },
+ "number:luna_right_adaptive": {
+  "card_section": "utility"
+ },
+ "number:luna_right_all_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_right_back_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_right_feet_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_right_hip_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_right_legs_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_right_mattress_heat_target": {
+  "card_section": "utility"
+ },
+ "number:luna_right_neck_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_right_waist_firmness": {
+  "card_section": "utility"
+ },
+ "number:luna_yoga_minutes": {
+  "card_section": "utility"
+ },
+ "number:luna_zero_g_minutes": {
+  "card_section": "utility"
+ },
  "number:massage_foot_intensity": {
   "card_section": "massage"
  },
@@ -6178,6 +6265,12 @@
   "card_section": "massage"
  },
  "select:luffabenzpro3_sleep_duration": {
+  "card_section": "utility"
+ },
+ "select:luna_left_mode": {
+  "card_section": "utility"
+ },
+ "select:luna_right_mode": {
   "card_section": "utility"
  },
  "select:massage_left_timer": {
@@ -7128,6 +7221,75 @@
   "card_section": "hidden"
  },
  "sensor:lp_legacy_notification": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_foot_massage": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_head_massage": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_left_back_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_left_body_movement_count": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_left_feet_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_left_hip_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_left_legs_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_left_mattress_temperature": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_left_neck_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_left_sleep_minutes": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_left_snore_count": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_left_waist_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_massage_minutes": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_right_back_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_right_body_movement_count": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_right_feet_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_right_hip_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_right_legs_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_right_mattress_temperature": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_right_neck_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_right_sleep_minutes": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_right_snore_count": {
+  "card_section": "hidden"
+ },
+ "sensor:luna_right_waist_current_firmness": {
   "card_section": "hidden"
  },
  "sensor:luuna": {
@@ -8125,6 +8287,12 @@
   "card_section": "utility"
  },
  "switch:luffabenzpro3_regular_sleep": {
+  "card_section": "utility"
+ },
+ "switch:luna_left_snore": {
+  "card_section": "utility"
+ },
+ "switch:luna_right_snore": {
   "card_section": "utility"
  },
  "switch:massage": {

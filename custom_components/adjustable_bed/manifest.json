@@ -63,6 +63,10 @@
       "service_uuid": "0000fff0-0000-1000-8000-00805f9b34fb"
     },
     {
+      "service_uuid": "00010203-0405-0607-0809-0a0b0c0d0808",
+      "connectable": true
+    },
+    {
       "service_uuid": "01000001-0000-1000-8000-00805f9b34fb"
     },
     {
@@ -87,6 +91,10 @@
       "service_uuid": "57e34968-7076-417f-b645-4789bd9e02df"
     },
     {
+      "service_uuid": "5a020001-c591-e131-0eb8-a30e24fe1275",
+      "connectable": true
+    },
+    {
       "service_uuid": "62741523-52f9-8864-b1ab-3b3a8d65950b"
     },
     {
@@ -99,6 +107,10 @@
     },
     {
       "service_uuid": "6e403587-b5a3-f393-e0a9-e50e24dcca9e"
+    },
+    {
+      "service_uuid": "8653000a-43e6-47b7-9cb0-5fc21d4ae340",
+      "connectable": true
     },
     {
       "service_uuid": "8ebd4f76-da9d-4b5a-a96e-8ebfbeb622e7"

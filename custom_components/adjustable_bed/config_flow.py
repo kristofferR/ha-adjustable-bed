@@ -257,6 +257,7 @@ from .const import (
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
+    BED_TYPE_LUNA,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MATTRESS1ST,
@@ -574,6 +575,7 @@ from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
 from .profiles.langjue import ALYA_VARIANT as LANGJUE_ALYA_VARIANT
+from .profiles.luna import Route as LunaRoute
 from .profiles.okin_nframe import hilding_anders_confirms_address
 from .profiles.richmat import GARVEE_VARIANT
 from .profiles.smart_base import VERIFIED_APPS as VERIFIED_A8RM_APPS
@@ -8390,7 +8392,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) in (
                 *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_QMS_TRIMIX,
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BANVILLE, BED_TYPE_BEYOSA,
-                BED_TYPE_DEWERT_SMART_REMOTE,
+                BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_LUNA,
                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DAUPHIN, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
@@ -9192,6 +9194,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_softide_335 = bed_type == BED_TYPE_SOFTIDE_335
         is_adjustable_lift_bed = bed_type == BED_TYPE_ADJUSTABLE_LIFT_BED
         is_lattoflex = bed_type == BED_TYPE_LATTOFLEX
+        is_luna = bed_type == BED_TYPE_LUNA
         is_comfortbase_ore = bed_type == BED_TYPE_COMFORTBASE_ORE
         is_jingzao = bed_type == BED_TYPE_JD_JINGZAO
         iflex_bed_type = bed_type or ""
@@ -9212,7 +9215,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_stareep = bed_type == BED_TYPE_STAREEP
         is_zinus = bed_type == BED_TYPE_ZINUS
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
-        require_fresh_gatt = require_fresh_gatt or is_sialiy
+        require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna
         is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
         is_cheers_smart_butler = bed_type == BED_TYPE_CHEERS_SMART_BUTLER
         is_neomotion = bed_type == BED_TYPE_NEOMOTION
@@ -9285,6 +9288,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if lift_bed_name is None:
                 report.error = str(BedNotConnectedError("adjustable_lift_bed_receiver"))
                 return report
+        if is_luna:
+            await async_import_modules(self.hass, "beds.luna.transport")
         if is_lattoflex:
             await async_import_modules(self.hass, "beds.vibradorm.lattoflex")
         softide_335_transport = None
@@ -10016,6 +10021,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await probe_receiver(
                             self.hass, client, address, once=bed_type in MOTECK_TBA3_BED_TYPES,
                         )
+                        report.writable_count = 1
+                        return report
+                    if is_luna:
+                        from .beds.luna.transport import resolve_link
+
+                        if protocol_variant not in LunaRoute or client.address.casefold() != address.casefold():
+                            raise BedNotConnectedError("luna_receiver")
+                        resolve_link(client, LunaRoute(protocol_variant), lambda: client.is_connected)
                         report.writable_count = 1
                         return report
                     if is_okin_key_remote:
@@ -11548,6 +11561,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
             or mlily_classic_unverified
             or aeroflex_unverified
+            or (bed_type == BED_TYPE_LUNA and (not report.connected or report.writable_count != 1))
             or smart_zone_unverified
             or tsi_rfp_unverified or neomotion_unverified
             or (bed_type == BED_TYPE_MORPHEUS and not report.morpheus_receiver_valid)
