@@ -265,6 +265,48 @@ async def test_series_3_requires_exact_live_replies_for_rgb_and_alarm_query():
     assert frames(c) == ["6e200501000094", "75"]
 
 
+async def test_repeat_alarm_refresh_replaces_rows_and_updates_only_known_ids():
+    controller, c = await ready("series_3")
+    listed = "6e200d0501020300071e81014d"
+    notify(c, listed)
+    assert controller.protocol_diagnostics["repeat_alarms"] == []
+    notify(c, "6e09010078")
+    notify(c, "6e200d0501020611173b2a467c")
+
+    async def query_reply(*args, **kwargs):
+        # A receiver can report list rows before the query write returns.
+        notify(c, listed[:12])
+        notify(c, listed[12:])
+
+    c.client.write_gatt_char.side_effect = query_reply
+    await controller.refresh_alarms()
+    assert frames(c) == ["6e200501000094"]
+    row = {
+        "id": 3, "auxiliary": 0, "hour": 7, "minute": 30, "enabled": True,
+        "weekdays": ["monday"], "preset_code": 1,
+    }
+    assert controller.protocol_diagnostics["repeat_alarms"] == [row]
+    notify(c, "6e200d0501030400062d412e4a" "6e200d050103030008000045f4")
+    assert controller.protocol_diagnostics["repeat_alarms"] == [
+        {**row, "hour": 8, "minute": 0, "enabled": False, "weekdays": [], "preset_code": 0x45}
+    ]
+    await controller.stop_notify()
+    notify(c, listed)
+    assert controller.protocol_diagnostics["repeat_alarms"] == []
+
+
+async def test_series_box_mode_reply_does_not_change_side_or_movement():
+    controller, c = await ready("series_3")
+    notify(c, "6e20090b02020002a8")
+    assert controller.protocol_diagnostics["observed"] == {"box_mode": "standard"}
+    notify(c, "6e20090b02030000a7")
+    assert controller.protocol_diagnostics["observed"] == {"box_mode": "head_split"}
+    assert not controller.supports_single_address_pairing
+    assert not frames(c)
+    await controller.move_head_up()
+    assert frames(c) == ["6e01002493"] * c.motor_pulse_count + ["6e01006edd"]
+
+
 async def test_light_capability_native_color_duration_and_close():
     controller, c = await ready(route="n1")
     with pytest.raises(ServiceValidationError) as error:
@@ -401,6 +443,31 @@ async def test_task_cancellation_settles_write_then_releases():
     with pytest.raises(asyncio.CancelledError):
         await task
     assert frames(c) == ["6e01002493", "6e01006edd"]
+
+
+@pytest.mark.parametrize(
+    ("route", "movement", "stop"),
+    [("w1", "6e01002493", "6e01006edd"), ("n1", "24", "6e")],
+)
+async def test_series_hold_releases_only_after_submitting_movement(route, movement, stop):
+    controller, c = await ready("series_1", route=route)
+    hold = asyncio.create_task(controller.hold_control("head_up", 500))
+    await asyncio.sleep(0.05)
+    c.cancel_command.set()
+    with pytest.raises(asyncio.CancelledError):
+        await hold
+    c.cancel_command.clear()
+    assert not frames(c)
+    await controller.hold_control("head_up", 50)
+    assert not frames(c)
+
+    loop = asyncio.get_running_loop()
+    started = loop.time()
+    times = []
+    c.client.write_gatt_char.side_effect = lambda *a, **kw: times.append(loop.time() - started)
+    await controller.hold_control("head_up", 250)
+    assert frames(c) == [movement, movement, stop]
+    assert times == pytest.approx([0.1, 0.2, 0.3])
 
 
 async def test_cancelled_successful_timer_write_still_updates_native_sent_state():
@@ -769,7 +836,9 @@ def test_selected_reply_boundaries_and_diagnostics_without_protocol_sensor():
     motor = codec.record_20_len(1, 2, 2, (0, 1, 44, 2))
     assert parse(motor) == {"height": 30, "type": 2, "angle": -1, "monitorHeight": 0}
     motor = codec.record_20_len(1, 2, 2, (0, 1, 44, 2, 45))
-    assert parse(motor)["angle"] == 45
+    parsed = parse(motor)
+    assert isinstance(parsed, dict)
+    assert parsed["angle"] == 45
     controller, _ = make()
     controller._received({"event": "light_capability"})
     assert not controller.controller_state_sensor_specs

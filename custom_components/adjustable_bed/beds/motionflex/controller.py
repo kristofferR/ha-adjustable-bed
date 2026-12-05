@@ -31,7 +31,7 @@ from ..entity_specs import (
 )
 from ..lifecycle import ControllerSession
 from ..richmat.controller import RICHMAT_LEGACY_RGB_LIGHT_DEFAULT_COLOR, RichmatProfileController
-from .receive import Stream, Value, parse
+from .receive import RepeatAlarmReply, Stream, Value, parse
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -103,6 +103,7 @@ class MotionFlexController(RichmatProfileController):
         self._events: dict[str, object] = {}
         self._last_event: str | None = None
         self._alarm: dict[str, object] | None = None
+        self._repeat_alarms: dict[int, RepeatAlarmReply] = {}
         self._pending_alarm: dict[str, object] | None = None
         self._alarm_ack: str | None = None
         self._alarm_complete = False
@@ -158,6 +159,7 @@ class MotionFlexController(RichmatProfileController):
             "notify_handle": link.rx.handle if link else None,
             "last_event": self._last_event,
             "alarm": deepcopy(self._alarm),
+            "repeat_alarms": [row.attributes() for row in self._repeat_alarms.values()],
             "observed": deepcopy(self._events),
         }
 
@@ -172,6 +174,7 @@ class MotionFlexController(RichmatProfileController):
 
     def _clear(self) -> None:
         self._events.clear()
+        self._repeat_alarms.clear()
         self._stream = Stream()
         self._last_event = None
         self._pending_alarm = self._alarm = None
@@ -245,16 +248,20 @@ class MotionFlexController(RichmatProfileController):
         cleanup: bool = False,
         cancel: asyncio.Event | None = None,
         dispatch: Callable[[], None] | None = None,
-    ) -> None:
+        deadline: float | None = None,
+    ) -> bool:
         cancel = cancel if cancel is not None else self._coordinator.cancel_command
         async with self._ble_lock:
             self._check(link, cleanup=cleanup)
             if not cleanup and cancel.is_set():
                 raise asyncio.CancelledError
-            await asyncio.sleep(max(0, self._next_write - asyncio.get_running_loop().time()))
+            loop = asyncio.get_running_loop()
+            await asyncio.sleep(max(0, self._next_write - loop.time()))
             self._check(link, cleanup=cleanup)
             if not cleanup and cancel.is_set():
                 raise asyncio.CancelledError
+            if deadline is not None and loop.time() >= deadline:
+                return False
             if dispatch is not None:
                 dispatch()
             response = "write-without-response" not in link.tx.properties
@@ -272,6 +279,7 @@ class MotionFlexController(RichmatProfileController):
             self._check(link, cleanup=cleanup)
             if not cleanup and cancel.is_set():
                 raise asyncio.CancelledError
+            return True
 
     def _frame(self, link: Link, code: int) -> bytes:
         return codec.function(code, single=link.compact)
@@ -309,13 +317,35 @@ class MotionFlexController(RichmatProfileController):
                 await self._release(link)
 
     async def _move_with_stop(self, command_byte: int) -> None:
+        leased_refreshes = self.leased_hold_refreshes(REFRESH_MS)
+        await self._repeat_movement(
+            command_byte,
+            leased_refreshes or self._coordinator.motor_pulse_count,
+            held=leased_refreshes is not None,
+        )
+
+    async def _repeat_movement(
+        self, code: int, refreshes: int, *, held: bool, duration_ms: int | None = None
+    ) -> None:
         link = self._current()
-        count = self.leased_hold_refreshes(REFRESH_MS) or self._coordinator.motor_pulse_count
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + duration_ms / 1000 if duration_ms is not None else None
+        submitted = False
+
+        def mark_submitted() -> None:
+            nonlocal submitted
+            submitted = True
+
         try:
-            for _ in range(count):
-                await self._write(link, self._frame(link, command_byte))
+            if held and not self.product.legacy:
+                await asyncio.sleep(min(duration_ms or REFRESH_MS, REFRESH_MS) / 1000)
+            packet = self._frame(link, code)
+            for _ in range(refreshes):
+                if not await self._write(link, packet, dispatch=mark_submitted, deadline=deadline):
+                    break
         finally:
-            await self._release(link)
+            if submitted:
+                await self._release(link)
 
     async def _send_stop(self) -> None:
         await self._release(self._current())
@@ -352,14 +382,8 @@ class MotionFlexController(RichmatProfileController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        link = self._current()
         code = next(code for key, code in (self.profile.codes or {}).items() if key == control)
-        deadline = asyncio.get_running_loop().time() + duration_ms / 1000
-        try:
-            while asyncio.get_running_loop().time() < deadline:
-                await self._write(link, self._frame(link, code))
-        finally:
-            await self._release(link)
+        await self._repeat_movement(code, duration_ms // REFRESH_MS + 1, held=True, duration_ms=duration_ms)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         if self._link is None and self._resume_link is not None:
@@ -433,7 +457,12 @@ class MotionFlexController(RichmatProfileController):
             async with self._ble_lock:
                 await settled(link.client.stop_notify(link.rx))
 
-    def _received(self, values: dict[str, Value]) -> None:
+    def _received(self, values: dict[str, Value] | RepeatAlarmReply) -> None:
+        if isinstance(values, RepeatAlarmReply):
+            if self._supports_alarm_list and (values.listed or values.alarm_id in self._repeat_alarms):
+                self._repeat_alarms[values.alarm_id] = values
+                self._last_event = "repeat_alarm_list" if values.listed else "repeat_alarm_update"
+            return
         event = values.get("event")
         if isinstance(event, str):
             self._last_event = event
@@ -735,7 +764,9 @@ class MotionFlexController(RichmatProfileController):
     async def refresh_alarms(self) -> None:
         if not self._supports_alarm_list:
             raise invalid("alarm_not_supported", device_name=self._coordinator.name)
-        await self._write(self._current(), codec.fixed_length_repeat_alarm_list())
+        await self._write(
+            self._current(), codec.fixed_length_repeat_alarm_list(), dispatch=self._repeat_alarms.clear
+        )
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:

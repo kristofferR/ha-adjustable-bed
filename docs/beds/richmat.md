@@ -21676,9 +21676,11 @@ reloads. Each connection needs a fresh reply before the controls are available.
 
 #### State and feedback
 
-Protocol diagnostics retain selected capability, alarm acknowledgment,
-massage, light and numbered motor observations. Motor observations do not
-become position sensors or sliders.
+Protocol diagnostics retain the current connection's capabilities, alarm
+acknowledgments, reported box mode and direct-bed feedback such as massage,
+light, numbered motors and receiver checks. MotionFlex reports the Series box
+mode as standard or head split. The Series movement commands always address
+the same side. Numbered motor observations remain in diagnostics.
 Malformed extra frames are rejected. Common-frame fragmentation retains the
 app's limited delimiter-based behavior. Raw notifications remain available in
 support diagnostics.
@@ -21690,11 +21692,12 @@ menu. Series 3 and the legacy profiles synchronize the clock before those
 queries. Clock records use the Richmat timestamp/zone and local-calendar format
 on both WiLinke and Nordic.
 
-Motor release, flat, massage and basic-light cleanup sends STOP to the exact
-client that received the command. Preset recall, Save and advanced light-off
-are one-shot writes. Cancellation waits for an in-flight write before cleanup.
-A changed client or session cannot continue the old operation or update its
-state. Replies and reported menu permissions are cleared when the link retires.
+Series held movement begins on the first 100 ms tick and only sends STOP after
+a movement write was submitted. Individual movement presses start immediately.
+Flat, massage and basic-light cleanup also sends STOP to the starting client.
+Preset recall, Save and advanced light-off are one-shot writes. Cancellation
+waits for an in-flight write before cleanup. Replies and reported menu permissions
+are cleared when the link retires.
 If disconnect leaves the exact owned client connected, notification restoration
 binds a new session identity, keeping callbacks from the retired subscription inert.
 
@@ -21702,8 +21705,9 @@ binds a new session identity, keeping callbacks from the retired subscription in
 
 Series 3 supports the shared `sync_clock` action. Its diagnostic **Refresh
 alarms** button requests the repeat alarm list after the bed reports clock
-support. The replies are available to support capture. Scheduling and deleting
-repeat alarms need a verified mapping between the returned records and their IDs.
+support. Diagnostics show the returned alarm IDs, times, enabled state, weekdays
+and preset codes. Subsequent replies update matching IDs. Use the MotionFlex app
+to create or delete repeat alarms.
 
 Existing SN300, SN500 and HC800 entries support `sync_clock` and one local
 countdown alarm through `set_alarm`. The countdown must remain positive and fit
