@@ -98,6 +98,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Smart Zone Bed](beds/smart-zone-bed.md) | 2ZONE, iZONE and 6ZONE mattress pressure controls | Shared |
 | [SmartBed app](beds/smartbed.md) | SmartBed receiver profiles and headboards | |
 | [Snore Monitor](beds/onlysnore.md) | The Snore Monitor app | |
+| [Softide BLE remotes](beds/softide-eebb.md) | Luxury 2.0 Remote, Softide BLE H and Softide BLE M | |
 | [Solace and related apps](beds/ff_frame.md) | Solace remotes and apps, Sophie, Sealy FlexiRest, Woosa Sleep, BedSense, Adjustable bed 8.0, Motion Bed and ELECTROBED S3-4 | Shared |
 | [StarCode Adjustable Comfort M1X12](beds/starcode-m1x12.md) | The Adjustable Comfort M1X12 app | |
 | [StarCode AdjustableM5X5](beds/starcode-m5x5.md) | The AdjustableM5X5 app | |

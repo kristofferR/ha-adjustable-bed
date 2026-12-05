@@ -236,6 +236,7 @@ from .const import (
     OKIN_CST_VARIANT_NECTAR_MOVE,
     OKIN_GATEWAY_APP_TYPES,
     RICHMAT_MH_BED_TYPES,
+    SOFTIDE_EEBB_BED_TYPES,
     SOLACE_VARIANT_FLEXIREST,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
@@ -474,6 +475,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "ergosportive": SideProfile("ErgoSportive", frozenset({CONF_MOTOR_COUNT}), variant_owned=True),
     "softide": SideProfile("Softide", frozenset({CONF_MOTOR_COUNT}), variant_owned=True),
     BED_TYPE_SOFTIDE_335: SideProfile("Softide 3.3.5", variant_owned=True),
+    **dict.fromkeys(SOFTIDE_EEBB_BED_TYPES, SideProfile("Softide remote")),
     "kingkoil": SideProfile("King Koil Bed", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     BED_TYPE_DUNLOPILLO: SideProfile("Dunlopillo Remote", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
     BED_TYPE_DUNLOPILLO_OFFLINE: SideProfile(

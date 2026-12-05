@@ -677,6 +677,11 @@ BED_TYPE_ERGOGUEST: Final = "ergoguest"
 BED_TYPE_ERGOSPORTIVE: Final = "ergosportive"
 BED_TYPE_SOFTIDE: Final = "softide"
 BED_TYPE_SOFTIDE_335: Final = "softide_335"
+BED_TYPE_LUXURY_REMOTE: Final = "luxury_20_remote"
+BED_TYPE_SOFTIDE_BLE_H: Final = "softide_ble_h"
+BED_TYPE_SOFTIDE_BLE_M: Final = "softide_ble_m"
+SOFTIDE_EEBB_BED_TYPES: Final = (BED_TYPE_LUXURY_REMOTE, BED_TYPE_SOFTIDE_BLE_H, BED_TYPE_SOFTIDE_BLE_M)
+CONF_SOFTIDE_BED_SIDE: Final = "softide_bed_side"
 BED_TYPE_KINGKOIL: Final = "kingkoil"
 BED_TYPE_DUNLOPILLO: Final = "dunlopillo"
 BED_TYPE_DUNLOPILLO_OFFLINE: Final = "dunlopillo_offline"
@@ -1253,6 +1258,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_SOFTIDE,
     BED_TYPE_SOFTIDE_335,
+    *SOFTIDE_EEBB_BED_TYPES,
     BED_TYPE_KINGKOIL,
     BED_TYPE_DUNLOPILLO,
     BED_TYPE_DUNLOPILLO_OFFLINE,
@@ -3461,6 +3467,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_RESTONIC: (10, 200),
     BED_TYPE_SOFTIDE: (3, 300),  # Finite HA tap policy, independent source cadence.
     BED_TYPE_SOFTIDE_335: (3, 300),
+    **dict.fromkeys(SOFTIDE_EEBB_BED_TYPES, (3, 190)),
     BED_TYPE_KONFURT: (4, 300),  # Finite HA press, source cadence.
     BED_TYPE_KINGKOIL: (10, 300),
     BED_TYPE_DUNLOPILLO: (10, 100),
