@@ -4484,6 +4484,10 @@ motionflex_delete_alarm:
           min: 0
           max: 255
           mode: box
+    confirmed:
+      required: true
+      selector:
+        boolean:
 
 baseremote_settings:
   fields:

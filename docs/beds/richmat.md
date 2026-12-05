@@ -21739,7 +21739,8 @@ Home Assistant queries the list and chooses the lowest free slot from 1 to 7.
 Provide a reported slot to edit it. The wake options are Zero gravity,
 Anti-snore and Memory 1. An empty weekdays selection means Once. Disable a
 stored alarm with the same slot or remove it with
-[MotionFlex: delete repeat alarm](../SERVICES.md#motionflex_delete_alarm).
+[MotionFlex: delete repeat alarm](../SERVICES.md#motionflex_delete_alarm) and
+`confirmed: true`.
 The controller refreshes the list after each mutation. The packet trace
 contains individual list records with no end or empty-list marker.
 

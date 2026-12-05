@@ -2251,13 +2251,14 @@ true`. Selecting one side's device acts on that side.
 <a id="motionflex_delete_alarm"></a>
 **`motionflex_delete_alarm`** removes a stored alarm from one MotionFlex Series 3
 receiver. The receiver must report clock support on the current connection and
-return the numbered alarm in its list. Use [`set_alarm`](#set_alarm) to add,
-update or disable alarms.
+return the numbered alarm in its list. Confirm the deletion with `confirmed: true`.
+Use [`set_alarm`](#set_alarm) to add, update or disable alarms.
 
 | Field | Value |
 |-------|-------|
 | `device_id` | One physical adjustable bed |
 | `alarm_number` | A number reported by the bed's repeat alarm list |
+| `confirmed` | Must be `true` to delete the stored alarm |
 
 ## MotoMotion
 

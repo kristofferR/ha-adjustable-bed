@@ -788,6 +788,22 @@ async def native_session(hass, mock_coordinator_connected, mock_bleak_client, re
         await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize("confirmation", ({}, {"confirmed": False}), ids=("missing", "false"))
+async def test_delete_alarm_requires_confirmation_before_target_resolution(hass, confirmation):
+    from custom_components.adjustable_bed.services import async_register_services
+
+    await async_register_services(hass)
+    with (
+        patch("custom_components.adjustable_bed.services._resolve_sided_targets") as resolve,
+        pytest.raises(ServiceValidationError) as error,
+    ):
+        await hass.services.async_call(const.DOMAIN, "motionflex_delete_alarm", {
+            "device_id": "bed", "alarm_number": 1, **confirmation,
+        }, blocking=True)
+    assert error.value.translation_key == "confirmation_required"
+    resolve.assert_not_called()
+
+
 @pytest.mark.parametrize("native_session", ("series_3",), indirect=True)
 async def test_native_repeat_alarm_add_edit_disable_and_delete(hass, native_session):
     from custom_components.adjustable_bed.services import async_register_services
@@ -834,7 +850,7 @@ async def test_native_repeat_alarm_add_edit_disable_and_delete(hass, native_sess
             "device_id": "bed", "slot": 1, "enabled": False,
         }, blocking=True)
         await hass.services.async_call(const.DOMAIN, "motionflex_delete_alarm", {
-            "device_id": "bed", "alarm_number": 1,
+            "device_id": "bed", "alarm_number": 1, "confirmed": True,
         }, blocking=True)
     assert frames(coordinator) == [frame for write in (adds, edits, disables, deletes) for frame in (query, write, query)]
     assert coordinator.controller.protocol_diagnostics["repeat_alarms"] == []

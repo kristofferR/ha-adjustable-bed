@@ -16222,7 +16222,7 @@
     },
     "motionflex_delete_alarm": {
       "name": "MotionFlex: delete repeat alarm",
-      "description": "Deletes a repeating alarm reported by a MotionFlex Series 3 bed.",
+      "description": "Deletes a repeating alarm reported by a MotionFlex Series 3 bed after confirmation.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -16231,6 +16231,10 @@
         "alarm_number": {
           "name": "Alarm number",
           "description": "The ID shown in the bed's alarm diagnostics after Refresh alarms."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm removal of the selected alarm from the bed."
         }
       }
     },

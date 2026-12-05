@@ -3,6 +3,7 @@
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.helpers import config_validation as cv
 
 from ...const import DOMAIN
 from ...errors import invalid
@@ -18,6 +19,8 @@ from ...services import (
 
 
 async def handle_delete_alarm(call: ServiceCall) -> None:
+    if call.data.get("confirmed") is not True:
+        raise invalid("confirmation_required", action="delete the stored alarm")
     targets = _call_targets(call)
     if sum(len(_command_targets(parent, side)) for parent, side in targets) != 1:
         raise invalid("single_command_target_required")
@@ -41,5 +44,6 @@ def async_register_motionflex_services(hass: HomeAssistant) -> None:
         schema=vol.Schema({
             vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
             vol.Required("alarm_number"): vol.All(_whole_number, vol.Range(min=0, max=255)),
+            vol.Optional("confirmed", default=False): cv.boolean,
         }),
     )
