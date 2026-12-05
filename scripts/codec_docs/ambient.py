@@ -74,7 +74,10 @@ def commands() -> str:
                     "Six-zone target, all levels 0 (codec example)",
                     _hex(p2.heat((0, 0, 0, 0, 0, 0))),
                 ),
-                ("Start the two-hour heat timer", _hex(p2.heat_timer(app.HEAT_TIMER_HOURS))),
+                *(
+                    (f"Start the {hours}-hour heat timer", _hex(p2.heat_timer(hours)))
+                    for hours in app.HEAT_TIMER_HOURS
+                ),
                 ("Left fan off", _hex(p2.fan(p2.Query.LEFT_FAN, 0))),
                 ("Right fan level 10", _hex(p2.fan(p2.Query.RIGHT_FAN, 10))),
             ),

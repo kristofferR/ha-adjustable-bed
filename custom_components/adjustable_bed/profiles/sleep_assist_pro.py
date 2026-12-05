@@ -61,6 +61,7 @@ WORDS: Final = {
     "tv": 0x4000,
     "demonstration": 0x80000000,
     "bed_in": 0x40000000,
+    "sleep_routine": 0x40000000,
     "bed_out": 0x80000000,
     "massage_all": 0x100,
     "massage_timer": 0x200,
@@ -95,6 +96,7 @@ CONTROL_CHOICES: Final = {
     "zero_g": "Zero gravity",
     **PRESETS,
     "demonstration": "Demonstration",
+    "sleep_routine": "Sleep routine",
     **MASSAGE,
     "dawnhouse": "DawnHouse bed up / down and in / out controls",
     "rgb": "RGB under-bed light",
@@ -158,6 +160,8 @@ def selected(data: Mapping[str, object]) -> Profile:
     if (
         (not controls and not light)
         or {"tilt", "side_b"} <= controls
+        or "sleep_routine" in controls
+        and (route == "p3" or "dawnhouse" in controls)
         or "dawnhouse" in controls
         and (
             route not in ("p4", "p5")

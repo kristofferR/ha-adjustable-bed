@@ -14,6 +14,8 @@ RELEASE_TICKS: Final = 11
 ARM_MASK: Final = 0x00010000
 ARM_TICKS: Final = 9
 SAVE_TICKS: Final = 5
+STARTUP_LOCK_TICKS: Final = 10
+STARTUP_IDLE_TICKS: Final = 5
 
 INFO_ROLES: Final = {
     f"0000{uuid}-0000-1000-8000-00805f9b34fb": name
@@ -46,6 +48,7 @@ class GatewayApp:
     shortcut_no_release: int | None
     feedback: dict[bytes, tuple[str, str]]
     save_lock_icon: str | None = None
+    startup_lock_delay_ms: int | None = None
 
 
 SWISSFLEX: Final = GatewayApp(
@@ -71,6 +74,7 @@ SWISSFLEX: Final = GatewayApp(
         bytes.fromhex("0604000000"): ("child_lock", "red"),
     },
     save_lock_icon="child_lock",
+    startup_lock_delay_ms=1710,
 )
 
 RUMMEL_REMOTE: Final = GatewayApp(

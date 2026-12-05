@@ -26,6 +26,10 @@ from tests.test_ergobq import bed, frames
         ("Bed", {}, False),
         ("Bed", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndfc"}, True),
         ("Bed", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndfd"}, True),
+        ("Bedroom-BSQ", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndfc"}, True),
+        ("Bedroom-MindLax", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndfd"}, True),
+        ("BSQ-Unknown", {codec.IDENTITY_SERVICE: b"buhvwxxrdccgzvcz"}, False),
+        ("BSQ-Unknown", {}, False),
         ("MindLax", {codec.IDENTITY_SERVICE: b"txbazdssmqcnndfc"}, False),
     ],
 )
@@ -39,6 +43,9 @@ def test_detection_keeps_exact_identity_gate_with_partial_advertisements(name, s
     info.name = name
     result = detect_bed_type_detailed(info)
     assert (result.bed_type == "ergobq") is expected
+    assert ("name:ergobq_scan_token" in result.signals) is (
+        expected and any(token in name for token in app.SCAN_NAMES)
+    )
 
 
 async def target():

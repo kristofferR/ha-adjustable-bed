@@ -986,6 +986,11 @@ class CoordinatorConnectionMixin:
 
             reconnect_client = LiftBedBleakClient
             reconnect_kwargs = {"lift_bed_route": lift_bed_route}
+        if self._bed_type == BED_TYPE_MOTECK_TBA5:
+            from .beds.moteck_tba5.connection import MoteckTba5BleakClient, MoteckTba5Routing
+
+            reconnect_client = MoteckTba5BleakClient
+            reconnect_kwargs = {"tba5_routing": MoteckTba5Routing(self.hass, self.address, source)}
         if m_firm_scanner is not None:
             from .beds.m_firm_900 import MFirm900BleakClient, require_m_firm_900_device
 
@@ -1877,7 +1882,8 @@ class CoordinatorConnectionMixin:
                             BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DANDY_HOME, BED_TYPE_DEWERT_SMART_REMOTE,
                             BED_TYPE_DUNLOPILLO_OFFLINE, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST,
                             BED_TYPE_EMONS, BED_TYPE_FLEX_REMOTE, BED_TYPE_NEOMOTION,
-                            BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_MPE_V2,
+                            BED_TYPE_HASTENS, BED_TYPE_HILDING_ANDERS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX,
+                            BED_TYPE_MOTECK_TBA5, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
                             BED_TYPE_MORPHEUS, BED_TYPE_OKIN_REMOTE_BTS, BED_TYPE_ORTHO_TITAN_10, BED_TYPE_RIZE_AVIADA,
                             BED_TYPE_SMART_ZONE_BED, BED_TYPE_SOFTIDE_335, BED_TYPE_STAREEP, BED_TYPE_TSI_RFP, BED_TYPE_VISPRING, BED_TYPE_ZINUS,
                             *IFLEX_RECEIVER_KEYS,

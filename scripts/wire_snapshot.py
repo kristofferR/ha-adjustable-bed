@@ -2104,11 +2104,15 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == const.BED_TYPE_TSI_RFP:
         return Scenario(
             id=bed_type, bed_type=bed_type,
-            entry_data={const.CONF_TSI_RFP_RECEIVER: FakeClient.address},
+            entry_data={
+                const.CONF_TSI_RFP_RECEIVER: FakeClient.address,
+                const.CONF_TSI_RFP_LAYOUT: "BEST+_BOX",
+            },
             replies={
-                "write:0801040000000000": (
-                    "200604000000000000000000000300000000000031000000ceff000000230000"
-                ),
+                f"write:08{csn:02x}040000000000": (
+                    "2006040000000000000000000003000000000000000000000000000000230000"
+                )
+                for csn in range(1, 256)
             },
         )
     if bed_type == "dandy_home":
@@ -2245,7 +2249,7 @@ def default_scenario(bed_type: str) -> Scenario:
         name = "Softide test receiver"
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="sfd1_p1",
-            entry_data={"ble_device_name": name},
+            entry_data={"ble_device_name": name, "product_type": "44"},
         )
     if bed_type == "ergosportive":
         from custom_components.adjustable_bed.profiles.ergosportive import CONTROLS
@@ -3982,7 +3986,7 @@ def build_scenarios() -> list[Scenario]:
     scenarios.append(Scenario(
         id="softide_335:sfd1_p2", bed_type=const.BED_TYPE_SOFTIDE_335,
         protocol_variant="sfd1_p2",
-        entry_data={"ble_device_name": "Softide test 14S"},
+        entry_data={"ble_device_name": "Softide test 14S", "product_type": "59"},
     ))
     scenarios.extend((
         okin_smart_remote_scenario("okin_remote_bts:legacy", "bedding-all", "legacy"),
@@ -4209,7 +4213,11 @@ def build_scenarios() -> list[Scenario]:
         entry_data={**jingzao.entry_data, "product_type": "104"},
     ))
     scenarios.append(Scenario(id="mpe_v2:202", bed_type="mpe_v2", protocol_variant="202",
-                              layout_id="mpe_v2", entry_data={"ble_device_name": "MpeV2B-2"}))
+                              layout_id="mpe_v2", entry_data={
+                                  "ble_device_name": "MpeV2B-2",
+                                  const.CONF_HAS_MASSAGE: True,
+                                  const.CONF_HAS_LIGHT: True,
+                              }))
     for model, name, layout in (
         ("305", "MpeV3B-5", "mpe_v2"),
         ("limos", "limos", "mpe_v2"),
@@ -5001,6 +5009,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(None)
             return
         from custom_components.adjustable_bed.const import (
+            BED_TYPE_SWISSFLEX,
             OKIN_GATEWAY_APP_TYPES,
             OKIN_LEGACY_REMOTE_BED_TYPES,
         )
@@ -5016,6 +5025,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             )
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
+            if controller._coordinator.bed_type == BED_TYPE_SWISSFLEX:
+                await controller.async_after_connect(session)
             return
         if controller._coordinator.bed_type == "neomotion":
             session = SimpleNamespace(async_start_notify=controller.start_notify)

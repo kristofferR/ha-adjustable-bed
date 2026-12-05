@@ -67,11 +67,11 @@ report from both temperature zones.
 
 ### Transports
 
-The app chooses its ordinary control roles from the discovered service table.
-Home Assistant uses a unique service with one writable characteristic and one
-notification characteristic. The two roles may use the same characteristic.
-If services expose the roles separately, exactly one writer and one notifier
-must be available. The selected writer must support write without response.
+Home Assistant follows the app's property-based selection. It uses the first
+writer and first notifier within the last discovered service offering both.
+When no service offers both, it uses the first writer and first notifier found
+across the service table. One characteristic can fill both roles. The selected
+writer must support write without response.
 An MI link must report capacity for the entire command in a single write. If
 the native BlueZ writer reports the default 20-byte limit, Home Assistant
 obtains the negotiated MTU before deciding whether the link can send 21 bytes.

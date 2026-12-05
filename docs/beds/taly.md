@@ -167,12 +167,15 @@ The full Bluetooth name determines the frame, airbag, temperature or hub
 layout. Enter the existing Bluetooth PIN in Advanced settings if you have
 configured one. Hub accessories must already be bound. Hub temperature
 controls require exactly one connected mono slot with no other active
-temperature slot.
+temperature slot. The hub can set a bed alarm when exactly one frame is
+bound and connected.
 
 #### Controls
 
 - A frame exposes back and leg covers and its native presets. Use
   `adjustable_bed.set_alarm` to schedule no movement, zero gravity or memory 1.
+  For a hub with a single frame, target the hub device. The hub also reads
+  whether that frame has a sleep observer and includes it in action feedback.
   `adjustable_bed.taly_bed_comfort` covers the light and massage settings
   and accepts `slot: left` or `slot: right` for hub accessories.
   Saving or restoring a preset from a button requires confirmation.

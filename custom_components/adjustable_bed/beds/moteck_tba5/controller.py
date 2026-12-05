@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
 
+from ...address_lock import async_get_connect_lock
 from ...bluetooth_bond import async_read_local_bonds
 from ...bluetooth_transport import TransportClass, async_path_for_source, client_source
 from ...codec.aminach import ADDRESS_REQUEST, adapter_response
@@ -16,6 +17,7 @@ from ...command_scheduler import (
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
+    note_write_not_counted,
 )
 from ...errors import BedNotConnectedError
 from ...execution import HOLD_CEILING_MS
@@ -25,12 +27,15 @@ from ..base import BedController, ProfileExecution, require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
 from ..entity_specs import ControllerMotorHoldSpec, MotorControlSpec
+from ..proxy_write import esphome_peer, write_proxy_response
 from .connection import usable_adapter_address
 
 if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
     from bleak.backends.characteristic import BleakGATTCharacteristic
+    from bleak.backends.service import BleakGATTServiceCollection
+    from bleak_esphome.backend.client import ESPHomeClient
     from homeassistant.core import HomeAssistant
 
     from ...coordinator import AdjustableBedCoordinator
@@ -41,9 +46,14 @@ _IDENTITY_TIMEOUT = 10
 
 @dataclass(eq=False, slots=True)
 class _Link:
+    hass: HomeAssistant
     client: BleakClient
-    backend: BleakClientBlueZDBus
+    address: str
+    source: str
+    backend: BleakClientBlueZDBus | None
     bus: object
+    proxy: ESPHomeClient | None
+    services: BleakGATTServiceCollection
     rx: BleakGATTCharacteristic
     tx: BleakGATTCharacteristic
     response: bool
@@ -58,13 +68,33 @@ class _Link:
             self.closed
             or not self.client.is_connected
             or native_bluez_backend(self.client) is not self.backend
-            or self.backend._bus is not self.bus
+            or (self.backend is not None and self.backend._bus is not self.bus)
+            or esphome_peer(self.client, self.address) is not self.proxy
+            or client_source(self.client) != self.source
+            or self.client.services is not self.services
         ):
             raise BedNotConnectedError()
 
     async def write(
         self, frame: bytes, admit: Callable[[], None], submitted: Callable[[], None] | None = None,
+        *, owner: asyncio.Task[object] | None = None,
     ) -> None:
+        if self.proxy is not None:
+            if self.response:
+                await write_proxy_response(
+                    self.client, self.proxy, async_get_connect_lock(self.hass, self.address),
+                    self.rx, frame, asyncio.get_running_loop().time() + 2,
+                    admit=admit, on_submit=submitted, owner=owner,
+                )
+            else:
+                admit()
+                if submitted is not None:
+                    submitted()
+                await self.client.write_gatt_char(self.rx, frame, response=False)
+                note_write_not_counted()  # The enclosing GATT write records delivery.
+            return
+
+        assert self.backend is not None
         await write_bluez_with_admission(
             self.client, self.backend, self.rx, frame, response=self.response,
             admit=admit, on_submit=submitted, retry_in_progress=False,
@@ -116,7 +146,11 @@ class _Link:
         self.close()
         if self.responses:
             await asyncio.gather(*self.responses, return_exceptions=True)
-        if self.subscribed and self.client.is_connected and self.backend._bus is self.bus:
+        if (
+            self.subscribed and self.client.is_connected and self.client.services is self.services
+            and (self.backend is None or self.backend._bus is self.bus)
+            and not async_get_connect_lock(self.hass, self.address).proxy_disconnect_pending
+        ):
             await self.client.stop_notify(self.tx)
             self.subscribed = False
 
@@ -134,38 +168,49 @@ async def _select_link(
 
     backend = native_bluez_backend(client)
     source = client_source(client)
-    path = async_path_for_source(hass, source)
-    if (
-        backend is None or (bus := backend._bus) is None
-        or (device_path := backend._device_path) is None
-        or path is None or path.transport is not TransportClass.LOCAL
-        or not path.adapter or source is None or not usable_adapter_address(source, address)
-    ):
+    if source is None or not usable_adapter_address(source, address):
         raise BedNotConnectedError("moteck_tba5_adapter")
+    proxy = esphome_peer(client, address)
+    bus = None
+    if proxy is not None:
+        # The scanner source alone may fall back to the proxy's network MAC.
+        # Use its reported Bluetooth controller address for the identity reply.
+        adapter_address = proxy._device_info.bluetooth_mac_address
+        if not isinstance(adapter_address, str) or adapter_address.casefold() != source.casefold():
+            raise BedNotConnectedError("moteck_tba5_adapter")
+    else:
+        path = async_path_for_source(hass, source)
+        if (
+            backend is None or (bus := backend._bus) is None
+            or (device_path := backend._device_path) is None
+            or path is None or path.transport is not TransportClass.LOCAL
+            or not path.adapter
+        ):
+            raise BedNotConnectedError("moteck_tba5_adapter")
 
-    inventory = await async_read_local_bonds(address)
-    if (
-        not inventory.readable
-        or not client.is_connected
-        or native_bluez_backend(client) is not backend
-        or backend._bus is not bus
-        or backend._device_path != device_path
-        or client_source(client) != source
-    ):
-        raise BedNotConnectedError("moteck_tba5_adapter")
-    records = [
-        record for record in inventory.records
-        if record.connected and record.device_path == device_path
-    ]
-    if len(records) != 1:
-        raise BedNotConnectedError("moteck_tba5_adapter")
-    (record,) = records
-    if (
-        record.adapter_path != f"/org/bluez/{path.adapter}"
-        or record.adapter_address is None
-        or record.adapter_address.casefold() != source.casefold()
-    ):
-        raise BedNotConnectedError("moteck_tba5_adapter")
+        inventory = await async_read_local_bonds(address)
+        if (
+            not inventory.readable
+            or not client.is_connected
+            or native_bluez_backend(client) is not backend
+            or backend._bus is not bus
+            or backend._device_path != device_path
+            or client_source(client) != source
+        ):
+            raise BedNotConnectedError("moteck_tba5_adapter")
+        records = [
+            record for record in inventory.records
+            if record.connected and record.device_path == device_path
+        ]
+        if len(records) != 1:
+            raise BedNotConnectedError("moteck_tba5_adapter")
+        (record,) = records
+        if (
+            record.adapter_path != f"/org/bluez/{path.adapter}"
+            or record.adapter_address is None
+            or record.adapter_address.casefold() != source.casefold()
+        ):
+            raise BedNotConnectedError("moteck_tba5_adapter")
 
     table = client.services
     services = [service for service in table if service.uuid.lower() == app.SERVICE]
@@ -186,7 +231,10 @@ async def _select_link(
                 # Android's characteristic initializer selects this property even
                 # when the same RX also advertises Write with Response.
                 response = "write-without-response" not in write_properties
-                return _Link(client, backend, bus, rx, tx, response, adapter_response(source))
+                return _Link(
+                    hass, client, address, source, backend, bus, proxy, table,
+                    rx, tx, response, adapter_response(source),
+                )
     raise BedNotConnectedError("moteck_tba5_endpoint")
 
 
@@ -195,10 +243,14 @@ async def probe_receiver(
 ) -> None:
     """Verify the exchange without moving the bed."""
     link = await _select_link(hass, client, address)
+    owner = asyncio.current_task()
     try:
-        await link.start(lambda: link.write(link.identity, link.require_current))
+        await link.start(lambda: link.write(link.identity, link.require_current, owner=owner))
     finally:
         await link.stop()
+        lock = async_get_connect_lock(hass, address)
+        if lock.proxy_disconnect_pending:
+            await lock.async_confirm_proxy_disconnect()
 
 
 class _MovementEnded(Exception):
@@ -300,7 +352,8 @@ class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
         self._link, self._generation = link, generation
         try:
             self._current(link)
-            await link.start(lambda: self._reply(link), self.forward_raw_notification)
+            owner = asyncio.current_task()
+            await link.start(lambda: self._reply(link, owner), self.forward_raw_notification)
             self._current(link)
         except (BleakError, ConnectionError, asyncio.CancelledError):
             if self._link is link:
@@ -312,14 +365,14 @@ class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
                 pass
             raise
 
-    async def _reply(self, link: _Link) -> None:
+    async def _reply(self, link: _Link, owner: asyncio.Task[object] | None) -> None:
         async def send(outbound: bytes) -> None:
-            await link.write(outbound, lambda: self._current(link))
+            await link.write(outbound, lambda: self._current(link), owner=owner)
 
         await self._write_gatt_with_retry(
             app.RX, link.identity, cancel_event=asyncio.Event(), response=link.response,
             characteristic=link.rx, expected_client=link.client, track_command_write=False,
-            write_operation=send, write_timeout=_IDENTITY_TIMEOUT, log_errors=False,
+            write_operation=send, write_timeout=_IDENTITY_TIMEOUT, log_errors=False, settle_write=True,
         )
 
     async def stop_notify(self) -> None:
@@ -414,7 +467,7 @@ class MoteckTba5Controller(ProfileExecution[app.Tba5Profile], BedController):
                 await self._write_gatt_with_retry(
                     app.RX, frame, cancel_event=cancel, response=link.response,
                     characteristic=link.rx, expected_client=link.client,
-                    before_write=admit, write_operation=send, write_timeout=2,
+                    before_write=admit, write_operation=send, write_timeout=2 if link.proxy is None else None,
                     settle_write=True, track_command_write=True,
                 )
                 if sent_at is None:
