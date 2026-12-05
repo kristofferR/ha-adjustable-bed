@@ -8542,6 +8542,9 @@
       "stareep_leg_massage": {
         "name": "Leg massage"
       },
+      "stareep_sleep_massage": {
+        "name": "Sleep massage"
+      },
       "stareep_sensor_light": {
         "name": "Motion-activated light"
       },
@@ -10202,6 +10205,22 @@
           "10": "10 minutes",
           "20": "20 minutes",
           "30": "30 minutes"
+        }
+      },
+      "stareep_left_temperature_adjustment": {
+        "name": "Left temperature adjustment",
+        "state": {
+          "normal": "Normal",
+          "turbo": "Turbo",
+          "silent": "Silent"
+        }
+      },
+      "stareep_right_temperature_adjustment": {
+        "name": "Right temperature adjustment",
+        "state": {
+          "normal": "Normal",
+          "turbo": "Turbo",
+          "silent": "Silent"
         }
       },
       "stareep_leg_massage_timer": {

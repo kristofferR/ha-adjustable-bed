@@ -223,8 +223,9 @@ def test_mi_frozen_frames():
 def test_mi_stream_accepts_complete_reports_only():
     parser = codec.BaseNotifications()
     positive = bytes.fromhex(vectors.MI_BASE_PRESENT)
-    for packet in (vectors.MI_BASE_SHORT, vectors.MI_BASE_INVALID_TLV, vectors.MI_OTHER_OPCODE):
+    for packet in (vectors.MI_BASE_SHORT, vectors.MI_OTHER_OPCODE):
         assert parser.feed(bytes.fromhex(packet)) == ()
+    assert parser.feed(bytes.fromhex(vectors.MI_BASE_INVALID_TLV)) == (True,)
     assert parser.feed(b"\xff\xaa\x20\x04\x00" + positive[:13]) == ()
     assert parser.feed(
         positive[13:] + bytes.fromhex(vectors.MI_BASE_REPORT_53 + vectors.MI_BASE_ABSENT)
@@ -305,6 +306,57 @@ async def _controller(hass, variant, client, *, version_106=False):
     controller = await create_controller(coordinator, const.BED_TYPE_STAREEP, variant, client)
     coordinator._controller = controller
     return coordinator, controller
+
+
+@pytest.mark.parametrize("mode", (const.CONNECTION_MODE_IDLE, const.CONNECTION_MODE_RELEASE))
+async def test_mi_watchdog_uses_only_decoded_tlvs(hass, mode, monkeypatch):
+    from unittest.mock import patch
+
+    client = _client()
+    data = {**_entry("mi20"), const.CONF_CONNECTION_MODE: mode}
+    entry = MockConfigEntry(domain=const.DOMAIN, data=data)
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    coordinator._client = client
+    coordinator._link_ready = True
+    controller = await create_controller(coordinator, const.BED_TYPE_STAREEP, "mi20", client)
+    coordinator._controller = controller
+    reconnect = Mock()
+    monkeypatch.setattr(coordinator, "_schedule_auto_reconnect", reconnect)
+
+    with virtual_clock(), patch.object(hass.loop, "call_later", asyncio.get_running_loop().call_later):
+        await controller.start_notify()
+        coordinator._idle_deadline = hass.loop.time() + 40
+        await asyncio.sleep(10)
+        _notify(client, bytes.fromhex(vectors.MI_OTHER_OPCODE))
+        await asyncio.sleep(11)
+        client.disconnect.assert_not_awaited()
+        # Both carrier kinds can contain a valid TLV but never reach its listener.
+        _notify(client, bytes.fromhex("aa20050700aa3000060700"))
+        await asyncio.sleep(4.1)
+        client.disconnect.assert_awaited_once()
+        reconnect.assert_not_called()
+        await asyncio.sleep(5)
+        assert reconnect.call_count == (1 if mode == const.CONNECTION_MODE_IDLE else 0)
+    assert _writes(client) == [vectors.MI_QUERY]
+
+
+async def test_mi_watchdog_rechecks_after_a_command(hass):
+    client = _client()
+    coordinator, controller = await _controller(hass, "mi20", client)
+    coordinator.entry.add_to_hass(hass)
+    coordinator._link_ready = True
+    with virtual_clock():
+        await controller.start_notify()
+        async with coordinator._command_lock:
+            await asyncio.sleep(15.1)
+            client.disconnect.assert_not_awaited()
+            _notify(client, bytes.fromhex(vectors.MI_BASE_INVALID_TLV))
+        await asyncio.sleep(0.1)
+        client.disconnect.assert_not_awaited()
+        await controller.stop_notify()
+        await asyncio.sleep(16)
+    client.disconnect.assert_not_awaited()
 
 
 async def test_stareep_106_keeps_existing_app_state(hass):
@@ -866,7 +918,7 @@ async def test_fi_settings_on_explicit_four_motor_model(hass):
         assert _writes(client) == [
             vectors.FI_OTHER[key]
             for key in ("FI_LIGHT_QUERY", "FI_CHILD_LOCK_QUERY", "FI_SNORE_QUERY")
-        ] + [vectors.FI_SENSOR_QUERY, vectors.FI_MASSAGE_QUERY]
+        ] + [vectors.FI_SENSOR_QUERY, vectors.FI_MASSAGE_QUERY, "ffffffff01001a140a0000000000000000003504"]
         client.write_gatt_char.reset_mock()
         _notify(client, bytes.fromhex("ffffffff0500010723"))
         assert coordinator.controller_state[LIGHT_LEVEL] == 7
@@ -891,7 +943,50 @@ async def test_fi_settings_on_explicit_four_motor_model(hass):
     ]
 
 
-@pytest.mark.parametrize("variant", ["fi11", "fi21"])
+@pytest.mark.parametrize("variant", ("fi10", "fi12", "fi21"))
+async def test_fi_global_presets_are_one_shot(hass, variant):
+    client = _client()
+    _, controller = await _controller(hass, variant, client)
+    presets = {
+        "stareep_fi_cradle_sleep": "ffffffff050000006a572f",
+        "stareep_fi_assist_standing": "ffffffff0500000028d71e",
+        "stareep_fi_reading": "ffffffff0500000048d736",
+    }
+    if variant == "fi21":
+        presets["stareep_fi_waist_care"] = "ffffffff050000004e5734"
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        assert controller.supports_preset_tv and controller.supports_preset_anti_snore
+        await controller.preset_tv()
+        await controller.preset_anti_snore()
+        buttons = {spec.key: spec for spec in controller.controller_button_specs}
+        assert ("stareep_fi_waist_care" in buttons) is (variant == "fi21")
+        for key in presets:
+            await buttons[key].press_fn(controller)
+    assert _writes(client) == ["ffffffff0500000a0511a3", "ffffffff0500000a0f91a4", *presets.values()]
+
+
+async def test_fi_sleep_massage_switch_writes_and_reads_back(hass):
+    client = _client()
+    coordinator, controller = await _controller(hass, "fi12", client)
+    switch = next(spec for spec in controller.controller_switch_specs if spec.key == "stareep_sleep_massage")
+    with virtual_clock() as clock:
+        await controller.start_notify()
+        _notify(client, bytes.fromhex("ffffffff01001a140a0001000000000000003604"))
+        assert coordinator.controller_state[switch.state_key] is True
+        client.write_gatt_char.reset_mock()
+        start = clock.now
+        await switch.set_fn(controller, False)
+        assert clock.now - start == pytest.approx(0.5)
+        _notify(client, bytes.fromhex("ffffffff01001a140a0000000000000000003504"))
+        assert coordinator.controller_state[switch.state_key] is False
+    assert _writes(client) == [
+        "ffffffff01001a146f0000000000000000009a04", "ffffffff01001a140a0000000000000000003504",
+    ]
+
+
+@pytest.mark.parametrize("variant", ["fi11", "fi12", "fi21"])
 @pytest.mark.parametrize(("mode_byte", "reported_mode"), [("01", "after_sleep"), ("ff", "off")])
 async def test_fi_unplugged_snore_reply_clears_previous_capability(
     hass, variant, mode_byte, reported_mode
@@ -901,7 +996,7 @@ async def test_fi_unplugged_snore_reply_clears_previous_capability(
     mode, *sensitivity = [
         spec for spec in controller.controller_select_specs if "snore" in spec.key
     ]
-    assert bool(sensitivity) is (variant == "fi21")
+    assert bool(sensitivity) is (variant != "fi11")
     unplugged = ff_frame.summed(1, 0x2C, bytes.fromhex(f"fe{mode_byte}0013000000"))
     with virtual_clock():
         await controller.start_notify()
@@ -918,7 +1013,11 @@ async def test_fi_unplugged_snore_reply_clears_previous_capability(
                 _notify(client, unplugged)
 
         client.write_gatt_char.side_effect = write
-        if sensitivity:
+        if variant == "fi12":
+            assert sensitivity[0].available_fn is not None
+            assert sensitivity[0].available_fn(controller)
+            await sensitivity[0].select_fn(controller, "low")
+        elif sensitivity:
             with pytest.raises(ServiceValidationError):
                 await sensitivity[0].select_fn(controller, "low")
         else:
@@ -926,7 +1025,15 @@ async def test_fi_unplugged_snore_reply_clears_previous_capability(
         assert coordinator.controller_state.get(runtime._SNORE_MODE) == reported_mode
         assert coordinator.controller_state.get(runtime._SNORE_SENSITIVITY) is None
 
-    if sensitivity:
+    if variant == "fi12":
+        mode_code = {"after_sleep": "01", "off": "02"}[reported_mode]
+        summed = {"after_sleep": "4c04", "off": "4d04"}[reported_mode]
+        assert _writes(client) == [
+            vectors.FI_OTHER["FI_SNORE_QUERY"],
+            f"ffffffff01002c1100{mode_code}0011000000{summed}",
+            vectors.FI_OTHER["FI_SNORE_QUERY"],
+        ]
+    elif sensitivity:
         assert _writes(client) == [vectors.FI_OTHER["FI_SNORE_QUERY"]]
     else:
         assert _writes(client) == [
@@ -1135,6 +1242,23 @@ async def test_mi70_requires_thermal_reply_and_exposes_only_temperature(hass):
         vectors.MI70_LEFT_16,
         vectors.MI70_LEFT_ON,
         vectors.MI70_QUERY,
+    ]
+
+
+async def test_mi70_adjustment_modes_use_side_and_keep_unchanged_reply(hass):
+    client = _client(response=vectors.MI70_REPORT, query=codec.THERMAL_QUERY)
+    coordinator, controller = await _controller(hass, "mi70", client)
+    left, right = controller.controller_select_specs
+    with virtual_clock():
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        await left.select_fn(controller, "turbo")
+        await right.select_fn(controller, "turbo")
+        _notify(client, codec._frame(bytes.fromhex("f0ff02")))
+        assert coordinator.controller_state[left.state_key] == "turbo"
+        assert coordinator.controller_state[right.state_key] == "silent"
+    assert _writes(client) == [
+        "aa10150b96fbf5bface95a7cdd7c6396aee7a35fe9", "aa1015297d137530887de1bce2cccb05054579ce17",
     ]
 
 

@@ -41,8 +41,12 @@ FI_SENSOR_DIM_MS: Final = 760
 FI_SENSOR_OFF_MS: Final = 340
 FI_SENSOR_REFRESH_MS: Final = 500
 FI_MASSAGE_REFRESH_MS: Final = 1000
+FI_SLEEP_MASSAGE_REFRESH_MS: Final = 500
 FI_MASSAGE_INTERVAL_MS: Final = 200
 FI_MASSAGE_POLL_SECONDS: Final = 3.0
+MI_BASE_POLL_SECONDS: Final = 3.0
+MI_THERMAL_POLL_SECONDS: Final = 4.0
+MI_VALID_REPORT_TIMEOUT: Final = 15.0
 FI_STRETCH_INTERVAL_MS: Final = 35_000
 FI_STRETCH_PART_MS: Final = 200
 STRETCH_SETTLE_MS: Final = 3_000
@@ -64,6 +68,14 @@ FI_MOVEMENT: Final = {
 FI_STOP: Final = ff_frame.control(0x00)
 FI_FLAT: Final = ff_frame.control(0x08)
 FI_ZERO_G: Final = ff_frame.control(0x09, arg=0x0A)
+FI_TV: Final = ff_frame.control(0x05, arg=0x0A)
+FI_ANTI_SNORE: Final = ff_frame.control(0x0F, arg=0x0A)
+FI_QUICK_SCENES: Final = {
+    "cradle_sleep": ("Cradle sleep", ff_frame.control(0x6A)),
+    "assist_standing": ("Assist standing", ff_frame.control(0x28)),
+    "reading": ("Reading", ff_frame.control(0x48)),
+    "waist_care": ("Waist care", ff_frame.control(0x4E)),
+}
 FI_LIGHT_LEVELS: Final = tuple(ff_frame.control(0x23, arg=level) for level in range(11))
 FI_LIGHT_ON: Final = ff_frame.control(0x19)
 FI_LIGHT_OFF: Final = ff_frame.control(0x4B)
@@ -85,6 +97,13 @@ MI_LIGHT_TIMERS: Final = {
 FI_SENSOR_LIGHT: Final = {on: ff_frame.summed(1, 0x39, bytes((0, on))) for on in (False, True)}
 FI_SENSOR_LIGHT_QUERY: Final = ff_frame.summed(1, 0x3A, b"\x0f\x00")
 FI_MASSAGE_QUERY: Final = ff_frame.summed(1, 0x1C, b"\x04" + bytes(9))
+FI_SLEEP_MASSAGE_QUERY: Final = ff_frame.summed(1, 0x1A, b"\x0a" + bytes(9))
+FI_SLEEP_MASSAGE_WRITES: Final = {
+    on: ff_frame.summed(1, 0x1A, bytes((0x6F, 0, on)) + bytes(7)) for on in (False, True)
+}
+FI_SLEEP_MASSAGE_REPORTS: Final = {
+    ff_frame.summed(1, 0x1A, bytes((0x0A, 0, on)) + bytes(7)): on for on in (False, True)
+}
 FI_MASSAGE_TIMERS: Final = {
     minutes: ff_frame.control(code) for minutes, code in ((10, 0x16), (20, 0x17), (30, 0x18))
 }
@@ -174,19 +193,17 @@ def fi_child_lock(data: bytes) -> bool | None:
 
 def fi_snore_state(data: bytes) -> tuple[str, str | None] | None:
     if (
-        len(data) != 17
+        len(data) < 14
         or data[:8] != bytes.fromhex("FFFFFFFF01002C11")
         or data[8] not in (0, 0xFE, 0xFF)
         or ff_frame.with_sum(data[:-2]) != data
     ):
         return None
-    mode = next((key for key, value in SNORE_MODES.items() if value == data[9]), None)
+    mode = next((key for key, value in SNORE_MODES.items() if value == data[9]), "off")
     if data[8] == 0xFE:
-        return mode or "off", None
+        return mode, None
     sensitivity = next((key for key, value in SNORE_SENSITIVITY.items() if value == data[11]), None)
-    if mode is not None and (sensitivity is not None or data[11] == 0x10):
-        return mode, sensitivity
-    return None
+    return mode, sensitivity
 
 
 def receiver_confirmed(address: object, confirmed: object) -> bool:

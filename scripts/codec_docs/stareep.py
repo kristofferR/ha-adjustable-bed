@@ -68,6 +68,9 @@ def commands() -> str:
                     ("STOP", app.FI_STOP),
                     ("Flat", app.FI_FLAT),
                     ("Zero gravity", app.FI_ZERO_G),
+                    ("TV", app.FI_TV),
+                    ("Anti-snore position", app.FI_ANTI_SNORE),
+                    *app.FI_QUICK_SCENES.values(),
                     *(
                         (f"Night light, {option}", frame)
                         for option, frame in app.FI_LIGHT_TIMERS.items()
@@ -85,6 +88,9 @@ def commands() -> str:
                     ("Motion-activated light off", app.FI_SENSOR_LIGHT[False]),
                     ("Query motion-activated light", app.FI_SENSOR_LIGHT_QUERY),
                     ("Query massage", app.FI_MASSAGE_QUERY),
+                    ("Sleep massage on", app.FI_SLEEP_MASSAGE_WRITES[True]),
+                    ("Sleep massage off", app.FI_SLEEP_MASSAGE_WRITES[False]),
+                    ("Query sleep massage", app.FI_SLEEP_MASSAGE_QUERY),
                     *(
                         (f"Massage for {minutes} min", frame)
                         for minutes, frame in app.FI_MASSAGE_TIMERS.items()
@@ -153,6 +159,8 @@ def commands() -> str:
                         mi.thermal_power(mi.ThermalSide.RIGHT, False),
                     ),
                     ("MI 70 right target 32.9 °C", mi.thermal_target(mi.ThermalSide.RIGHT, 32.9)),
+                    ("MI 70 left Turbo", mi.thermal_adjustment(mi.ThermalSide.LEFT, mi.ThermalAdjustment.TURBO)),
+                    ("MI 70 right Turbo", mi.thermal_adjustment(mi.ThermalSide.RIGHT, mi.ThermalAdjustment.TURBO)),
                 )
             ),
         ),

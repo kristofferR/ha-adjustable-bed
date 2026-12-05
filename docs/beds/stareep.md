@@ -24,12 +24,12 @@
 | Feature | R3 (FI) | S3 (MI) | MI 70 |
 |---------|---------|---------|-------|
 | Movement | Back and legs. R3 Ultra and R3 XT also have head and waist controls. | Back and legs when the receiver reports both motors. | Unavailable |
-| Presets | Flat, Zero gravity and Stretch | Flat, Zero gravity, Cradle sleep and Stretch | Unavailable |
+| Presets | Flat, Zero gravity, TV, Anti-snore, Reading, Assist standing, Cradle sleep and Stretch. Waist care on Ultra and XT. | Flat, Zero gravity, Cradle sleep and Stretch | Unavailable |
 | Lights | Night light with brightness and timer. Motion-activated light on R3 Pro, Plus, Ultra and XT. | Night light with brightness, timer and time remaining on S3 Ultra | Unavailable |
 | Child lock | Switch with state readback | Unavailable | Unavailable |
-| Anti-snore | Mode on R3 Pro, Plus, Ultra and XT. Sensitivity on Plus, Ultra and XT with the module connected. | Unavailable | Unavailable |
-| Massage | Separate back and leg controls on Pro, Plus, Ultra and XT | Unavailable | Unavailable |
-| Temperature control | Unavailable | Unavailable | Left and right power, target and current temperature |
+| Anti-snore | One mode on R3 Pro, Plus, Ultra and XT. Sensitivity on Plus, and on Ultra and XT when the module reports it is connected. | Unavailable | Unavailable |
+| Massage | Separate back and leg controls and a sleep massage switch on Pro, Plus, Ultra and XT | Unavailable | Unavailable |
+| Temperature control | Unavailable | Unavailable | Left and right power, target and current temperature, and Normal, Turbo or Silent adjustment |
 
 ## Choosing a profile
 
@@ -107,6 +107,12 @@ formatting for the ciphertext and CRC.
 | STOP | `FF FF FF FF 05 00 00 00 00 D7 00` |
 | Flat | `FF FF FF FF 05 00 00 00 08 D6 C6` |
 | Zero gravity | `FF FF FF FF 05 00 00 0A 09 11 A6` |
+| TV | `FF FF FF FF 05 00 00 0A 05 11 A3` |
+| Anti-snore position | `FF FF FF FF 05 00 00 0A 0F 91 A4` |
+| Cradle sleep | `FF FF FF FF 05 00 00 00 6A 57 2F` |
+| Assist standing | `FF FF FF FF 05 00 00 00 28 D7 1E` |
+| Reading | `FF FF FF FF 05 00 00 00 48 D7 36` |
+| Waist care | `FF FF FF FF 05 00 00 00 4E 57 34` |
 | Night light, 10 min | `FF FF FF FF 05 00 00 00 19 16 CA` |
 | Night light, 8 hours | `FF FF FF FF 05 00 00 00 1A 56 CB` |
 | Night light, 10 hours | `FF FF FF FF 05 00 00 00 1B 97 0B` |
@@ -130,6 +136,9 @@ formatting for the ciphertext and CRC.
 | Motion-activated light off | `FF FF FF FF 01 00 39 0C 00 00 42 04` |
 | Query motion-activated light | `FF FF FF FF 01 00 3A 0C 0F 00 52 04` |
 | Query massage | `FF FF FF FF 01 00 1C 14 04 00 00 00 00 00 00 00 00 00 31 04` |
+| Sleep massage on | `FF FF FF FF 01 00 1A 14 6F 00 01 00 00 00 00 00 00 00 9B 04` |
+| Sleep massage off | `FF FF FF FF 01 00 1A 14 6F 00 00 00 00 00 00 00 00 00 9A 04` |
+| Query sleep massage | `FF FF FF FF 01 00 1A 14 0A 00 00 00 00 00 00 00 00 00 35 04` |
 | Massage for 10 min | `FF FF FF FF 05 00 00 00 16 56 CE` |
 | Massage for 20 min | `FF FF FF FF 05 00 00 00 17 97 0E` |
 | Massage for 30 min | `FF FF FF FF 05 00 00 00 18 D7 0A` |
@@ -183,6 +192,8 @@ formatting for the ciphertext and CRC.
 | MI 70 left temperature control on | `AA 10 15 20 1B 73 91 16 15 67 EE 00 C0 48 56 25 B4 3F 2B D2 73` |
 | MI 70 right temperature control off | `AA 10 15 B2 92 09 41 A5 3B A5 D4 57 B4 74 C5 29 8B D5 91 69 05` |
 | MI 70 right target 32.9 °C | `AA 10 15 D9 75 4F FE 65 27 F2 ED F9 70 14 45 F4 B6 C2 66 4B 63` |
+| MI 70 left Turbo | `AA 10 15 0B 96 FB F5 BF AC E9 5A 7C DD 7C 63 96 AE E7 A3 5F E9` |
+| MI 70 right Turbo | `AA 10 15 29 7D 13 75 30 88 7D E1 BC E2 CC CB 05 05 45 79 CE 17` |
 <!-- /generated -->
 
 ### Responses
@@ -193,9 +204,9 @@ use group `06` with state `0A`, `0B` or `0C`. Duration acknowledgments use group
 `06`, argument `00` and codes `19`, `1A` or `1B`. Motion-activated light
 reports use opcode `3A`, with on/off in byte 9. Massage replies use `1C`
 and contain back and leg levels, frequency and duration in bytes 9 through 12.
-A normal anti-snore reply gives the mode and sensitivity together. An `FE`
-reply clears sensitivity because the module is unplugged and defaults an
-unrecognized mode to Off. Setting mode or sensitivity requests a fresh
+A normal anti-snore reply gives the receiver-wide mode and sensitivity together.
+An `FE` reply clears sensitivity because the module is unplugged. An unrecognized
+mode defaults to Off. Setting mode or sensitivity requests a fresh
 report on the current connection first.
 
 MI reassembles `AA 10` notifications by length and decrypts their payloads.
@@ -206,6 +217,13 @@ brightness and minutes remaining in `AC`. MI 70 reports both zones in `E7`
 after a `35` refresh. The first two bytes are left and right power. The next
 four big-endian words are left actual, left target, right actual and right
 target in tenths of a degree Celsius.
+
+While the 1.1.0 MI connection is idle, Home Assistant polls S3 every three
+seconds and MI 70 every four seconds. A decoded `AA 10` report with at least
+one complete element resets the 15-second receive watchdog. `AA 20` and
+`AA 30` are consumed by framing. When the watchdog expires, Home Assistant
+lets the current command finish before releasing the silent link, then
+applies the configured connection recovery policy.
 
 ### STOP and release behavior
 
@@ -236,10 +254,11 @@ Detection is manual. Choose the FI model that appears in the Stareep app.
 
 #### Controls
 
-Every FI model has back and leg covers, Flat, Zero gravity, Stretch, night
-light and child lock. R3 Ultra and R3 XT also have head and waist covers.
+Every FI model has back and leg covers, preset buttons, night light and child
+lock. R3 Ultra and R3 XT also have head and waist covers and Waist care.
 On Pro, Plus, Ultra and XT, the back and leg massage controls each have their
-own power, intensity, frequency and 10-, 20- or 30-minute timer. Disabling the
+own power, intensity, frequency and 10-, 20- or 30-minute timer. The Sleep
+massage switch controls the bed's separate sleep massage setting. Disabling the
 motion-activated light also switches off the current night light.
 
 #### Timing
@@ -306,7 +325,8 @@ The left and right climate controls each show the current temperature and
 let you switch the zone on or off and set a target from 16 to 40 °C in 0.1 °C
 steps. `E0` writes power with `FF` for the other zone. `E1` writes the side
 code followed by the target in big-endian tenths of a degree. Home Assistant
-reads state from `E7`.
+reads state from `E7`. Each zone has a separate adjustment control with
+Normal, Turbo and Silent choices. Its `F0` write leaves the other zone alone.
 
 #### Timing
 

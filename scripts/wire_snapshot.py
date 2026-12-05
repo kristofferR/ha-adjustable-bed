@@ -1723,6 +1723,9 @@ class Coordinator:
     async def async_disconnect(self, *_: Any, **__: Any) -> None:
         return None
 
+    async def async_recover_unresponsive_session(self, _expected_session: Callable[[], bool]) -> None:
+        """Wire capture keeps the same simulated client throughout the scenario."""
+
     @contextlib.asynccontextmanager
     async def async_connection_operation_guard(self):
         yield self.async_disconnect
