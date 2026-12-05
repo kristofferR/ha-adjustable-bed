@@ -1124,10 +1124,11 @@ confirms alarm support. GARM and the three VER2 layouts offer Memory 1 as
 the wake position. EARm also offers Memory 2 and named positions.
 
 Calendar layouts use **Set alarm** with weekdays and up to seven slots.
-**Refresh alarms** reads the list and sets the clock. After the bed reports
-its alarms on the current connection, omit the slot to add one in the
-first gap in that list. Supply a slot if the bed has reported no alarms
-or to update or delete a specific alarm.
+**Refresh alarms** reads the list and sets the clock. After that action
+finishes on the current connection with records from the bed, omit the slot
+to add an alarm in the first gap. Automatic selection reserves slots the bed
+has reported or Home Assistant has written on this connection. Supply a slot
+to update or delete an alarm, or if the bed reported no records.
 **Sync clock** sets the clock as a separate action.
 
 Use **Richmat MH: set aromatherapy timers** on UYRM and VYRM after the bed

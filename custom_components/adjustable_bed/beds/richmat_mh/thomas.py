@@ -225,6 +225,8 @@ class _Link:
     dev: dict[str, bool] = field(default_factory=dict)
     angle_max: dict[int, int] = field(default_factory=dict)
     calendar: dict[int, CalendarAlarm] = field(default_factory=dict)
+    calendar_writes: set[int] = field(default_factory=set)
+    calendar_refreshed: bool = False
     detection: bool = False
 
     @property
@@ -490,12 +492,10 @@ class ThomasController(RichmatMhController):
     def _calendar_slot(link: _Link, alarm: AlarmRequest) -> int:
         if alarm.slot_provided:
             return alarm.slot
-        # The app chooses from its existing rows. No record means the list may
-        # still be on its way, so an empty cache cannot establish a free slot.
-        if not link.calendar:
+        if not link.calendar_refreshed:
             raise invalid("alarm_refresh_needed")
         for slot in range(1, 8):
-            if slot not in link.calendar:
+            if slot not in link.calendar and slot not in link.calendar_writes:
                 return slot
         raise invalid("richmat_thomas_calendar_full")
 
@@ -520,7 +520,10 @@ class ThomasController(RichmatMhController):
             frame = codec.record_20_len(5, 1, 1, (slot, bed, alarm.hour, alarm.minute, mode, week))
         else:
             frame = codec.record_20_len(5, 2, 1, (slot,))
-        await self._write_on(link, frame, admit=lambda: self._require_calendar(link))
+        await self._write_on(
+            link, frame, admit=lambda: self._require_calendar(link),
+            on_submit=(lambda: link.calendar_writes.add(slot)) if alarm.enabled else None,
+        )
         await asyncio.sleep(wire.ALARM_TASK_SLEEP_S)
         await self._list_calendar(link)
 
@@ -532,9 +535,9 @@ class ThomasController(RichmatMhController):
 
     async def _list_calendar(self, link: _Link, *, count_write: bool = False) -> None:
         self._require_calendar(link)
+        # No end marker means a missing row is not evidence that its slot was freed.
         await self._write_on(
-            link, _CALENDAR_LIST, admit=lambda: self._require_calendar(link),
-            on_submit=link.calendar.clear, count_write=count_write,
+            link, _CALENDAR_LIST, admit=lambda: self._require_calendar(link), count_write=count_write,
         )
 
     async def refresh_calendar(self) -> None:
@@ -542,6 +545,11 @@ class ThomasController(RichmatMhController):
         await self._list_calendar(link, count_write=True)
         await asyncio.sleep(0.2)
         await self._sync_calendar(link, count_write=False)
+        # AlarmNewFrag.onResume reads the list, then sends the two clock records
+        # 200 ms apart. Require that flow and at least one received row.
+        if link.calendar and not self._coordinator.cancel_command.is_set():
+            self._require_calendar(link)
+            link.calendar_refreshed = True
 
     async def raise_head_and_foot(self) -> None:
         layout = self._layout

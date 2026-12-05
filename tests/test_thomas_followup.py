@@ -1,5 +1,6 @@
 """Literal controller vectors from the Thomas Cole Sleep follow-up."""
 
+import asyncio
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 
@@ -181,47 +182,54 @@ async def test_numbered_mode_uses_typed_encoding_and_group_gate(version, group, 
     assert frames(client) == expected
 
 
-async def test_calendar_first_gap_and_post_write_refresh(monkeypatch):
+async def test_calendar_keeps_occupied_slots_across_partial_refresh(monkeypatch):
     client = receiver()
     _, controller = await build(client, model="b1rn")
     await connect(controller)
     now = datetime(2023, 11, 14, 21, 13, 20, tzinfo=timezone(timedelta(hours=-1)))
     monkeypatch.setattr("homeassistant.util.dt.now", lambda: now)
+    first_record = asyncio.Event()
 
     async def write(_characteristic, frame, *, response):
         if frame.hex() == "6e2008050100009c":
             notify(client, "6e200d0501020100")
             notify(client, "071e45818f")
+            first_record.set()
 
     alarm = AlarmRequest(
         enabled=True, hour=7, minute=30, weekdays=(0,), wake_action="zero_g",
         reference_time=now, slot_provided=False,
     )
     client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = write
     with virtual_clock():
-        await controller.refresh_calendar()
+        first_refresh = asyncio.create_task(controller.refresh_calendar())
+        await first_record.wait()
         with pytest.raises(ServiceValidationError) as error:
             await controller.check_alarm(alarm)
         assert error.value.translation_key == "alarm_refresh_needed"
         with pytest.raises(ServiceValidationError):
             await controller.configure_alarm(alarm)
-        assert frames(client) == [
-            "6e2008050100009c", "6e200c0802016553f100ff4d", "6e200d080301350b0e150d142b",
-        ]
 
-        # The list reply arrived after the refresh returned. Keep the known slot.
-        notify(client, "6e200d0501020100")
-        notify(client, "071e45818f")
-        client.write_gatt_char.side_effect = write
+        notify(client, "6e200d0501020200071e458190")
+        await first_refresh
+
+        # On the second refresh, only slot 1 arrives. Slot 2 is still occupied.
+        await controller.refresh_calendar()
         await controller.check_alarm(alarm)
         await controller.configure_alarm(alarm)
+        # Slot 3's write was submitted but a readback has not arrived yet.
+        await controller.configure_alarm(alarm)
         await controller.configure_alarm(AlarmRequest(enabled=False, slot=2, reference_time=now))
+
+    refresh = ["6e2008050100009c", "6e200c0802016553f100ff4d", "6e200d080301350b0e150d142b"]
     assert frames(client) == [
-        "6e2008050100009c", "6e200c0802016553f100ff4d", "6e200d080301350b0e150d142b",
-        "6e200d0501010200071e45818f", "6e2008050100009c",
+        *refresh, *refresh,
+        "6e200d0501010300071e458190", "6e2008050100009c",
+        "6e200d0501010400071e458191", "6e2008050100009c",
         "6e200805020102a0", "6e2008050100009c",
     ]
-    assert controller.protocol_diagnostics["calendar_alarms"]["1"]["time"] == "07:30"
+    assert set(controller.protocol_diagnostics["calendar_alarms"]) == {"1", "2"}
 
     await controller.stop_notify()
     client.write_gatt_char.side_effect = None
