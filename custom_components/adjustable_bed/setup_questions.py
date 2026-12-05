@@ -316,6 +316,7 @@ from .const import (
     CONF_RMCONTROL_SIDE,
     CONF_SECRET_MOTIONBED_RECEIVER,
     CONF_SHERWOOD_CONFIRMED_ADDRESS,
+    CONF_SHUS_LIFT_LAYOUT,
     CONF_SLEEPTRACKER_PROCESSOR_TYPE,
     CONF_SLEEPTRACKER_RESTRICTED,
     CONF_SLEEPTRACKER_SNAPSHOT_SIDE,
@@ -3082,6 +3083,22 @@ def _shus_layouts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return dict(LAYOUTS)
 
 
+def _shus_lifts(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.shus import LIFT_LAYOUTS
+
+    return dict(LIFT_LAYOUTS)
+
+
+def _shus_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    from .profiles.shus import LiftLayout
+
+    lift = data.get(CONF_SHUS_LIFT_LAYOUT, LiftLayout.NONE)
+    return {
+        CONF_MOTOR_COUNT: 3 if lift == LiftLayout.SPLIT else 2,
+        CONF_DISABLE_ANGLE_SENSING: lift not in (LiftLayout.WHOLE, LiftLayout.SPLIT),
+    }
+
+
 def _onlysnore_seed(
     hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -3844,14 +3861,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     BED_TYPE_SHUS: SetupProfile(
         owns={
-            CONF_MOTOR_COUNT: 2,  # Compatibility field; SHUS exposes no lift motors.
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
             CONF_HAS_MASSAGE: False,
-            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_DISABLE_ANGLE_SENSING: SET_BY_PROFILE,
             CONF_MOTOR_PULSE_COUNT: SET_BY_PROFILE,
             CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
             CONF_PROTOCOL_VARIANT: "auto",
         },
-        questions=(Question(CONF_PRODUCT_TYPE, _shus_layouts),),
+        questions=(
+            Question(CONF_PRODUCT_TYPE, _shus_layouts),
+            Question(CONF_SHUS_LIFT_LAYOUT, _shus_lifts, "none"),
+        ),
+        derive=_shus_derive,
         imports=("profiles.shus",),
     ),
     "smart_sleep": SetupProfile(
