@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import math
-import struct
 from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
@@ -23,6 +21,7 @@ from custom_components.adjustable_bed.beds.vibradorm.lattoflex import (
     LattoflexController,
     probe_receiver,
 )
+from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.codec import vibradorm as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
@@ -30,6 +29,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.pairing import standalone_only_app
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import lattoflex as app
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, _settings
@@ -58,10 +58,6 @@ def selection(address=ADDRESS):
     return {"address": address, "name": "Bed", "bed_type": BED, RECEIVER: address}
 
 
-def _float32(value):
-    return struct.unpack("!f", struct.pack("!f", value))[0]
-
-
 @pytest.mark.parametrize("row", VECTORS["test_vectors"], ids=lambda row: row["id"])
 def test_existing_cbi_encoder_reproduces_frozen_literals(row):
     parameters = row["inputs"]
@@ -74,11 +70,16 @@ def test_existing_cbi_encoder_reproduces_frozen_literals(row):
         actual = codec.command(0)
     elif kind in ("drawing", "position"):
         if kind == "drawing":
-            targets = [math.floor(_float32(250 * _float32(value)) + 0.5) for value in parameters["fractions"]]
-            targets[3] = 250 - targets[3]
+            targets = app.drawing_targets(*(round(100 * value) for value in parameters["fractions"]))
         else:
-            targets = parameters["targets"]
-        actual = codec.command(0x0E, bytes([1, 0x3F, *targets]))
+            name = row["id"]
+            if name.startswith("V-PF"):
+                targets = app.FINDER_POSITIONS[int(name.removeprefix("V-PF")) - 1].targets
+            elif name.startswith("V-LM"):
+                targets = app.MEMORY_POSITIONS[int(name.removeprefix("V-LM")) - 1]
+            else:
+                targets = tuple(parameters["targets"])
+        actual = app.target_frame(targets)
     elif kind == "setting":
         actual = codec.command(app.Family[parameters["kind"].upper()], bytes((parameters["level"], parameters["minutes"])))
     elif kind == "query":
@@ -237,9 +238,126 @@ async def test_directional_hold_follows_only_the_frozen_refreshes(bluez_transpor
     assert [[round((time - start) * 1000), bytes.fromhex(frame).hex(" ")] for time, frame in device.sent] == timing["expected"]
     assert controller.protocol_diagnostics["engine"]["axes"] == (125, 250, 125, 200, 250)
     assert not controller.supports_position_feedback
-    assert not controller.supports_preset_flat
-    assert not controller.supports_lights
-    assert controller.memory_slot_count == 0
+
+
+async def test_confirmed_reset_undo_finder_and_stock_memory(bluez_transport, hass):
+    device = receiver(bluez_transport, proxy=True)
+    _, controller, session = await controller_for(device)
+    with virtual_clock() as clock:
+        await controller.async_on_connect(session)
+        specs = {spec.key: spec for spec in controller.controller_button_specs}
+        reset = specs["lattoflex_reset_position"]
+        assert reset.hold is None
+
+        async def execute(press, **_kwargs):
+            await press(controller)
+
+        runtime = Mock(
+            capability_controller=controller, controller_side=None,
+            async_execute_controller_command=AsyncMock(side_effect=execute),
+        )
+        entity = ControllerActionButton(runtime, reset)
+        entity.hass = hass
+        start = clock.time()
+        device.sent.clear()
+        with pytest.raises(ServiceValidationError):
+            await entity.async_press()
+        assert not device.sent
+        await entity.async_press_confirmed(True)
+        assert [(round((at - start) * 1000), frame) for at, frame in device.sent] == [
+            (100, "003d3f"), (100, "0000"), (200, "003d3f"),
+        ]
+        assert controller.controller_button_available("lattoflex_undo_position")
+        assert controller.persisted_app_state == {"undo": [125, 250, 125, 200, 250]}
+
+        device.sent.clear()
+        await controller.undo_position()
+        await specs["lattoflex_finder_3"].press_fn(controller)
+        await controller.preset_memory(2)
+        await controller.apply_drawing(app.drawing_targets(20, 40, 60, 20, 100))
+        assert [frame for _, frame in device.sent] == [
+            "000e013f7dfa7dc8fa", "003d3f", "003d3f", "000e013f7d7d4baf00",
+            "003d3f", "000e013f6400eed500", "003d3f", "000e013f326496c8fa",
+        ]
+
+
+@pytest.mark.parametrize("reply", [True, False])
+async def test_undo_uses_only_the_engine_reply_before_the_latest_target(bluez_transport, reply):
+    replies = dict(INERT_REPLIES)
+    device = receiver(bluez_transport, replies=replies)
+    _, controller, session = await controller_for(device)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        await controller.preset_memory(1)
+        device.sent.clear()
+        if reply:
+            # It reached memory 1 without an unsolicited engine report.
+            replies["003d3f"] = "3f01faaf8c1e0000"
+        else:
+            del replies["003d3f"]
+        await controller.preset_memory(2)
+        requests = ["003d3f"] * (1 if reply else app.QUERY_ATTEMPTS)
+        assert [frame for _, frame in device.sent] == [*requests, "000e013f6400eed500"]
+
+        device.sent.clear()
+        if reply:
+            await controller.undo_position()
+            assert [frame for _, frame in device.sent] == ["000e013ffaaf8c1e00", "003d3f"]
+        else:
+            with pytest.raises(ServiceValidationError):
+                await controller.undo_position()
+            assert not device.sent
+
+
+async def test_only_fitted_finder_axis_and_accessories_are_admitted(bluez_transport):
+    device = receiver(bluez_transport, replies={**INERT_REPLIES, "003d3d": BACK_AND_HEIGHT})
+    _, controller, session = await controller_for(device)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        specs = {spec.key for spec in controller.controller_button_specs}
+        assert "lattoflex_finder_1" in specs
+        assert "lattoflex_finder_3" not in specs
+        assert not controller.supports_lights
+        assert not controller.controller_switch_specs
+        device.sent.clear()
+        with pytest.raises(ServiceValidationError):
+            await controller.finder_position(app.FINDER_POSITIONS[2])
+        with pytest.raises(ServiceValidationError):
+            await controller.lights_toggle()
+        assert not device.sent
+
+
+async def test_directional_controls_do_not_reuse_an_engine_report_for_undo(bluez_transport):
+    device = receiver(bluez_transport)
+    _, controller, session = await controller_for(device)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        await controller.move_head_up()
+        assert controller.controller_button_available("lattoflex_undo_position")
+        await controller.move_head_down()
+        assert not controller.controller_button_available("lattoflex_undo_position")
+
+
+async def test_accessory_controls_follow_reported_power_and_stock_settings(bluez_transport):
+    device = receiver(bluez_transport)
+    _, controller, session = await controller_for(device)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        lamp = next(spec for spec in controller.controller_button_specs if spec.key == "lattoflex_lamp_memory")
+        heat = next(spec for spec in controller.controller_button_specs if spec.key == "lattoflex_heating_memory")
+        device.sent.clear()
+        await controller.lights_toggle()
+        await controller.set_light_level(4)
+        await controller.set_light_timer("10 min")
+        await lamp.press_fn(controller)
+        await heat.press_fn(controller)
+        await controller.controller_switch_specs[0].set_fn(controller, True)
+        await controller.controller_number_specs[0].set_fn(controller, 2)
+        await controller.controller_select_specs[0].select_fn(controller, "4 min")
+    assert [frame for _, frame in device.sent] == [
+        "0011003c", "003d11", "0011043c", "003d11", "0011030a", "003d11", "00110000", "003d11",
+        "0035060f", "003d35", "00350101", "003d35", "00350201", "003d35", "00350004", "003d35",
+    ]
 
 
 async def test_only_reported_axes_are_exposed_and_stale_notifications_cannot_restore_them(bluez_transport):
@@ -501,4 +619,47 @@ async def test_scheduler_stop_settles_one_submitted_write_without_release_or_rec
         device.client.pair.assert_not_called()
     finally:
         settled.set()
+        await coordinator.async_shutdown()
+
+
+async def test_scheduler_stop_publishes_an_accessory_write_that_already_submitted(
+    hass, mock_coordinator_connected, mock_establish_connection, bluez_transport,
+):
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+
+    entry = MockConfigEntry(domain=const.DOMAIN, data=selection())
+    entry.add_to_hass(hass)
+    device = receiver(bluez_transport)
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = device.client
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    submitted = asyncio.Event()
+    finish_write = asyncio.Event()
+    try:
+        with virtual_clock():
+            assert await coordinator.async_connect()
+            assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True
+            call = device.client._backend._bus.call
+            call.reset_mock()
+
+            async def write(message):
+                assert bytes(message.body[0]) == bytes.fromhex("0011003c")
+                submitted.set()
+                await finish_write.wait()
+                return bluez_transport.ok
+
+            call.side_effect = write
+            control = asyncio.create_task(coordinator.async_execute_controller_command(lambda ctrl: ctrl.lights_off()))
+            async with asyncio.timeout(2):
+                await submitted.wait()
+                stop = coordinator.admit_stop_command()
+                await asyncio.sleep(0)
+                assert coordinator.cancel_command.is_set()
+                finish_write.set()
+                await asyncio.gather(control, stop, return_exceptions=True)
+            assert stop.exception() is None
+            assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is False
+            call.assert_awaited_once()
+    finally:
+        finish_write.set()
         await coordinator.async_shutdown()

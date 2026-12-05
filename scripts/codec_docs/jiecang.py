@@ -586,6 +586,9 @@ def render_beyosa() -> str:
                     )
                 ),
                 ("Release", _hex(jiecang_codec.LONG_RELEASE), _hex(jiecang_codec.LONG_RELEASE)),
+                ("Toggle under-bed light relay", _hex(jiecang_profiles.BEYOSA_RELAY_TOGGLE),
+                 _hex(jiecang_profiles.BEYOSA_RELAY_TOGGLE)),
+                ("First relay release", _hex(jiecang_codec.SHORT_RELEASE), _hex(jiecang_codec.SHORT_RELEASE)),
             ),
         ),
         _table(

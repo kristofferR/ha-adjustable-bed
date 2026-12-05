@@ -145,6 +145,10 @@ class OkinNFrameProfile:
 # have the same movement keys. Live GATT selects the envelope independently.
 HASTENS_LAYOUTS: Final = MappingProxyType({"HE150": "HE150", "RF eco BT": "RF eco BT"})
 HASTENS_REFRESH_MS: Final = 90
+HASTENS_PRESET_LAYOUT: Final = "HE150"
+HASTENS_PRESET_KEYS: Final = (0x1000, 0x2000, 0x4000, 0x8000)
+HASTENS_SAVE_KEY: Final = 0x10000
+HASTENS_PRESET_LED_MASKS: Final = (0x00101000, 0x00202000, 0x00404000, 0x00808000)
 HASTENS: Final = OkinNFrameProfile(
     key="hastens",
     name="Hästens remote",

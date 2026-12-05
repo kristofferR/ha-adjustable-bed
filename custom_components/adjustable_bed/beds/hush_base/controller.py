@@ -35,6 +35,8 @@ SNORE_POLL_S = 3
 class HushBaseController(CasperBaseController):
     """Reuse proven shared frames with the Hush catalog and page predicates."""
 
+    offers_ordinary_light = False
+
     profiles = PROFILES
     action_catalog = ACTIONS
 

@@ -326,6 +326,74 @@ async def test_live_alarm_and_led_gate_direct_writes_on_p2(clock):
     assert frames(c.client)[1:] == ["6e055a00cd", "6e06002ea2", "6e0b012ca6"]
 
 
+async def test_fnrm_right_owns_its_framed_release_and_raw_has_no_side(clock):
+    controller, c = make("FNRM", route(0))
+    await controller.start_notify()
+    (side,) = controller.controller_select_specs
+    assert side.options == ("left", "right")
+    await side.select_fn(controller, "right")
+    first = c.client
+
+    async def cancel_after_press(_, packet, **kwargs):
+        if packet == EXPECTED["P1-mode1-head"]:
+            c.cancel_command.set()
+            await side.select_fn(controller, "left")
+
+    first.write_gatt_char.side_effect = cancel_after_press
+    await controller.move_back_up()
+    assert frames(first) == ["6e02010071", "6e01012494", "6e01016ede"]
+
+    await side.select_fn(controller, "right")
+    saved = controller.persisted_app_state
+    assert saved == {"side": "right"}
+    replacement, other = make("FNRM", route(2))
+    replacement.restore_persisted_app_state(saved)
+    await replacement.start_notify()
+    assert side.available_fn is not None
+    assert not side.available_fn(replacement)
+    with raises_key("option_unavailable"):
+        await side.select_fn(replacement, "right")
+    await replacement.move_back_up()
+    assert frames(other.client) == ["24", "24", "24", "6e"]
+
+
+async def test_mlrm_reset_is_confirmed_and_distinct_from_flat(clock):
+    controller, c = make("MLRM", route(0))
+    await controller.start_notify()
+    reset = next(s for s in controller.controller_button_specs if s.key == "mlily_classic_reset")
+    assert reset.requires_confirmation and reset.enforce_confirmation and reset.hold is None
+    await controller.preset_flat()
+    await reset.press_fn(controller)
+    assert frames(c.client) == [
+        "6e02010071", "6e010031a0", "6e01006edd", "6e010062d1", "6e01006edd",
+    ]
+
+
+@pytest.mark.parametrize("index", [0, 2], ids=["framed", "raw"])
+async def test_led_color_and_aroma_require_current_link_capabilities(index, clock):
+    controller, c = make("MLRM", route(index))
+    await controller.start_notify()
+    old = c.client
+    sender, old_notify = old.start_notify.call_args.args
+    old_notify(sender, bytearray.fromhex("6e0e00017d 6e1a000189"))
+    await controller.set_led_color((0x12, 0x34, 0x56))
+    await controller.set_aroma_timers((60, 1, 12))
+    assert frames(old)[-4:] == [
+        "6e0cff128b6e0d345605", "6e1b003cc5", "6e1c00018b", "6e1d000c97",
+    ]
+
+    controller.on_disconnect()
+    c.client = make_client(route(index))
+    await controller.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    old_notify(sender, bytearray.fromhex("6e0e00037f 6e1a000189"))
+    with raises_key("mlily_classic_led_missing"):
+        await controller.set_led_color((0x12, 0x34, 0x56))
+    with raises_key("mlily_classic_aroma_missing"):
+        await controller.set_aroma_timers((60, 1, 12))
+    assert frames(c.client) == ["6e0a000179", "6e1a000088"]
+
+
 def test_discovery_and_setup_cannot_infer_a_faceplate():
     detected = detect_bed_type_detailed(_make_service_info("MPE_HJ002-123"))
     assert (
@@ -337,7 +405,7 @@ def test_discovery_and_setup_cannot_infer_a_faceplate():
         make("QRRM")
 
 
-@pytest.mark.parametrize("faceplate", ["Y6RM", "DGRM"])
+@pytest.mark.parametrize("faceplate", ["Y6RM", "DGRM", "FNRM"])
 async def test_richmat_flow_requires_the_exact_faceplate(hass, faceplate):
     flow = setup_flow(hass)
     flow._discovery_info = None
@@ -349,7 +417,7 @@ async def test_richmat_flow_requires_the_exact_faceplate(hass, faceplate):
         assert (await flow.async_step_profile_questions({}))["errors"] == {
             const.CONF_PROTOCOL_VARIANT: "mlily_classic_faceplate"
         }
-        for data in ({const.CONF_PROTOCOL_VARIANT: "auto"}, {const.CONF_PROTOCOL_VARIANT: "FNRM"}):
+        for data in ({const.CONF_PROTOCOL_VARIANT: "auto"}, {const.CONF_PROTOCOL_VARIANT: "QRRM"}):
             with pytest.raises(vol.Invalid):
                 schema(data)
         with ExitStack() as stack:
@@ -674,6 +742,41 @@ async def attach(runtime, controller, client):
     runtime._client = client
     runtime._position_connection_generation += 1
     await controller.start_notify()
+
+
+async def test_mlily_accessory_actions_send_the_settings_packets(hass, runtime, clock):
+    from custom_components.adjustable_bed.beds.mlily_classic.services import (
+        async_register_mlily_classic_settings,
+    )
+
+    coordinator, controller = runtime
+    client = make_client(route(2))
+    await attach(coordinator, controller, client)
+    sender, notify = client.start_notify.call_args.args
+
+    async def report_capability(_, packet, **kwargs):
+        reply = {"6e0a000179": "6e0e00017d", "6e1a000088": "6e1a000189"}.get(packet.hex())
+        if reply:
+            notify(sender, bytearray.fromhex(reply))
+
+    client.write_gatt_char.side_effect = report_capability
+    async_register_mlily_classic_settings(hass)
+    with (
+        patch.object(coordinator, "async_ensure_connected", AsyncMock(return_value=True)),
+        patch.object(services, "_resolve_sided_target", return_value=(coordinator, None)),
+    ):
+        await hass.services.async_call(
+            const.DOMAIN, "mlily_classic_set_led_color",
+            {"device_id": "bed", "rgb_color": [0x12, 0x34, 0x56]}, blocking=True,
+        )
+        await hass.services.async_call(
+            const.DOMAIN, "mlily_classic_set_aroma_timers",
+            {"device_id": "bed", "mode_2_minutes": 60, "mode_3_minutes": 1, "pause_hours": 12},
+            blocking=True,
+        )
+    assert frames(client) == [
+        "6e0a000179", "6e0cff128b6e0d345605", "6e1a000088", "6e1b003cc5", "6e1c00018b", "6e1d000c97",
+    ]
 
 
 @pytest.mark.parametrize("cover_stop", [False, True], ids=["public_stop", "cover_stop"])
