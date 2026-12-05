@@ -101,62 +101,47 @@ def load_model(model_id: str) -> Model | None:
     layout = app.LAYOUTS.get(model_id)
     if layout is None:
         return None
-    controls = list(_layout_controls(layout, model_id, "L"))
-    if layout.angles:
-        controls.extend(_layout_controls(layout, model_id, "D"))
-    if layout.legacy_angles or layout.typed_massage or model_id in app.TYPED_FIVE_MEMORIES:
-        controls.extend(_layout_controls(layout, model_id, "C"))
+    controls = tuple(
+        control
+        for route in ("L", "C", "D")
+        for control in _layout_controls(layout.surface(route), route)
+    )
     return Model(
         app.APP,
         model_id,
-        tuple(controls),
+        controls,
         _NO_FEATURES._replace(
             btn_led=layout.color_page,
             led=layout.rgb_page,
             aroma=layout.aroma,
             alarm=layout.alarm,
-            alarm_call=(("Memory 1", 0x2E),) if layout.angles else (),
+            alarm_call=(("Memory 1", 0x2E),) if layout.second else (),
             snore=layout.snore,
         ),
     )
 
 
-def _layout_controls(layout: app.Layout, model_id: str, route: str):
-    if route == "L":
-        motors, flat, light = layout.motors, layout.flat, layout.light
-        memories = layout.legacy_memories
-        massage = layout.massage
-    elif route == "D":
-        original = app.ORIGINAL_LAYOUTS[model_id]
-        motors, flat, light = original.motors, original.flat, original.light
-        memories = (
-            *((f"Memory {slot}", *pair) for slot, pair in enumerate(original.memory, 1)),
-            *original.presets,
-        )
-        massage = original.massage
-    else:
-        motors, flat, light = (), None, None
-        memories = ()
-        if model_id in app.TYPED_FIVE_MEMORIES:
-            memories = (
-                ("Memory 1", 0x2E, 0x2B), ("Memory 2", 0x2F, 0x2C),
-                ("Memory 3", 0x30, 0xB3 if model_id == "3i" else 0x2D),
-                ("Memory 4", 0xB2, 0xB3), ("Memory 5", 0xF4, 0xF5),
-            )
-        massage = app.ORIGINAL_LAYOUTS["4i"].massage if layout.typed_massage else ()
-    for group, up, down in motors:
-        yield Control(route, "up", "motor", group, _MOTOR_LABELS[group], up, app.KEEP_MS)
-        yield Control(route, "down", "motor", group, _MOTOR_LABELS[group], down, app.KEEP_MS)
-    if flat is not None:
-        yield Control(route, "press", "motor_btn", "FLAT", "Flat", flat, 0)
-    for label, recall, save in memories:
-        yield Control(route, "recall", "memory", label, label, recall, 0)
+def _layout_controls(surface: app.Surface, route: str):
+    for group, up, down in surface.motors:
+        if up is not None and down is not None:
+            yield Control(route, "up", "motor", group, _MOTOR_LABELS[group], up, app.KEEP_MS)
+            yield Control(route, "down", "motor", group, _MOTOR_LABELS[group], down, app.KEEP_MS)
+    for name, group, label in (
+        ("flat", "FLAT", "Flat"),
+        ("light", "UBL", "Under-bed light"),
+        ("led", "LED", "LED light"),
+    ):
+        if (code := surface.button(name)) is not None:
+            yield Control(route, "press", "motor_btn", group, label, code, 0)
+    for label, recall, save in surface.memories:
+        if label == "Factory reset":
+            continue
+        group = f"{recall:02x}_{label}"
+        yield Control(route, "recall", "memory", group, label, recall, 0)
         if save is not None:
-            yield Control(route, "save", "memory", label, label, save, 0)
-    for label, code in massage:
+            yield Control(route, "save", "memory", group, label, save, 0)
+    for label, code in surface.massage:
         yield Control(route, "press", "massage", label, label, code, 0)
-    if light is not None:
-        yield Control(route, "press", "motor_btn", "UBL", "Under-bed light", light, 0)
 
 
 async def _reject_unconfirmed_reset(_controller: BedController) -> None:
@@ -311,7 +296,7 @@ class ThomasController(RichmatMhController):
 
     def set_transmit_mode(self, option: str) -> None:
         """Set the mode for later ordinary key gestures on this receiver."""
-        if option not in ("0", "1", "2") or not (self._layout and self._layout.motors):
+        if option not in ("0", "1", "2") or not (self._layout and self._layout.standard.motors):
             raise invalid("richmat_thomas_control")
         self._transmit_mode = int(option)
         self._persist_snapshot()
@@ -337,12 +322,15 @@ class ThomasController(RichmatMhController):
 
     @property
     def _lock_code(self) -> int | None:
-        layout = self._layout
-        return layout.child_lock if layout is not None and self.route == "L" else None
+        return self._surface.button("lock_direct") or self._surface.button("lock_tap")
 
     @property
     def _layout(self) -> app.Layout | None:
         return app.LAYOUTS[self.model.model_id] if self.model is not None else None
+
+    @property
+    def _surface(self) -> app.Surface:
+        return self._layout.surface(self.route) if self._layout else app.Surface()
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -368,8 +356,8 @@ class ThomasController(RichmatMhController):
                 "richmat_thomas_refresh_alarms", "Refresh alarms", _refresh_calendar,
                 translation_key="richmat_thomas_refresh_alarms", icon="mdi:alarm-check", diagnostic=True,
             ))
-        if self.route == "D" and layout.combined_up is not None:
-            return (
+        if self._surface.combined_up is not None:
+            specs = (
                 *specs,
                 ControllerButtonSpec(
                     "richmat_thomas_combined_up",
@@ -383,7 +371,7 @@ class ThomasController(RichmatMhController):
             yoga = catalog_button("richmat_thomas_yoga", "Yoga", _recall_earm_yoga, kind=Kind.PRESET)
             if yoga is not None:
                 specs = (*specs, yoga)
-        if self.route == "L" and layout.synchronize is not None:
+        if self._surface.button("sync") is not None:
             specs = (
                 *specs,
                 ControllerButtonSpec(
@@ -413,10 +401,7 @@ class ThomasController(RichmatMhController):
         return specs
 
     async def layout_action(self, action: Literal["factory_reset", "synchronize"]) -> None:
-        layout = self._layout
-        code = self._factory_reset_code if action == "factory_reset" else (
-            layout.synchronize if layout is not None and self.route == "L" else None
-        )
+        code = self._factory_reset_code if action == "factory_reset" else self._surface.button("sync")
         if code is None:
             note_frame_skipped()
             raise invalid("richmat_thomas_control")
@@ -424,14 +409,7 @@ class ThomasController(RichmatMhController):
 
     @property
     def _factory_reset_code(self) -> int | None:
-        if self._layout is not None and (
-            self.route == "L" or (
-                self.route == "C" and self.model is not None
-                and self.model.model_id in app.TYPED_FIVE_MEMORIES
-            )
-        ):
-            return self._layout.factory_reset
-        return None
+        return self._surface.factory_reset
 
     def _light_page(self) -> Literal["btn_led", "led"] | None:
         f = self._features
@@ -552,12 +530,12 @@ class ThomasController(RichmatMhController):
             link.calendar_refreshed = True
 
     async def raise_head_and_foot(self) -> None:
-        layout = self._layout
-        if self.route != "D" or layout is None or layout.combined_up is None:
+        code = self._surface.combined_up
+        if code is None:
             note_frame_skipped()
             raise invalid("richmat_thomas_control")
         control = Control(
-            "D", "up", "motor", "HEAD_FOOT_BOTH", "Head and foot", layout.combined_up, app.KEEP_MS
+            self.route, "up", "motor", "HEAD_FOOT_BOTH", "Head and foot", code, app.KEEP_MS
         )
         count, _ = self.motor_pulse_settings()
         await self._run_control(control, repeat_count=count)
@@ -565,18 +543,22 @@ class ThomasController(RichmatMhController):
     @property
     def supports_explicit_light_off_control(self) -> bool:
         # Keep off routed here across reconnects. The write requires a fresh LED reply.
-        return bool(self.route == "L" and self._layout and self._layout.color_page)
+        return self._surface.button("light_off") is not None or bool(
+            self.route == "L" and self._layout and self._layout.color_page
+        )
 
     async def lights_off(self) -> None:
         if not self.supports_explicit_light_off_control:
             await super().lights_off()
             return
+        motor_off = self._surface.button("light_off")
         await self._run_control(
             Control(
-                "L", "press", "motor_btn", "UBL", "Under-bed light off", wire.BTN_LED_OFF_CODE, 0
+                self.route, "press", "motor_btn", "UBL", "Under-bed light off",
+                motor_off if motor_off is not None else wire.BTN_LED_OFF_CODE, 0,
             ),
             repeat_count=1,
-            page="led",
+            page=None if motor_off is not None else "led",
         )
 
     async def write_light_timer(self, seconds: int, shown: int) -> None:
@@ -621,9 +603,15 @@ class ThomasController(RichmatMhController):
         if code is None:
             note_frame_skipped()
             raise invalid("richmat_thomas_control")
-        await self._write_on(
-            link, wire.control_frame(code, self._transmit_mode), admit=lambda: self._require_branch(link, "L")
-        )
+        if self._surface.button("lock_direct") is not None:
+            await self._write_on(
+                link, wire.control_frame(code, self._transmit_mode),
+                admit=lambda: self._require_branch(link, "L"),
+            )
+        else:
+            await self._run_control(
+                Control("L", "press", "motor_btn", "LOCK", "Child lock", code, 0), repeat_count=1,
+            )
 
     async def stop_all(self) -> None:
         # The coordinator cancels the current gesture, which owns its release.
@@ -632,27 +620,32 @@ class ThomasController(RichmatMhController):
 
     @property
     def route(self) -> str:
-        return {VER0: "L", VER2: "D"}.get(self.version, "C")
+        return self._route_for_version(self.version)
+
+    def _route_for_version(self, version: str) -> str:
+        if version == VER0:
+            return "L"
+        return "D" if version == VER2 and self._layout and self._layout.second else "C"
 
     @property
     def motor_mode_options(self) -> tuple[str, ...]:
-        if (
-            self.route == "L" or self.model is None
-            or self.model.model_id not in app.MOTOR_MODE_LAYOUTS
-        ):
+        layout = self._layout
+        if layout is None or not self._surface.motors:
             return ()
-        return {
-            "sync": ("mode1", "mode2", "mode3"),
-            "split": ("mode1", "mode3"),
-        }.get(self._motor_group, ())
+        return next((options for group, options in layout.modes if group == self._motor_group), ())
 
     async def set_motor_mode(self, option: str) -> None:
         if option not in self.motor_mode_options:
             raise invalid("richmat_thomas_control")
         route = self.route
-        mode = int(option[-1])
+        numbered = option.startswith("mode")
+        mode = wire.MOTOR_MODE_BITS[option.capitalize() if numbered else option.upper()]
+        if route == "L":
+            self.set_transmit_mode(str(mode - 1))
+            self.forward_controller_state_updates(MOTOR_MODE_KEY(option))
+            return
         frame = (
-            codec.record_20_len(0x0B, 2, 1, (0, mode - 1))
+            codec.record_20_len(0x0B, 2, 1, (0, mode - 1 if numbered else mode))
             if route == "D" else wire.motor_mode_frame(mode)
         )
         link = self._ready_link()
@@ -661,14 +654,12 @@ class ThomasController(RichmatMhController):
 
     def _supports_version(self, version: str) -> bool:
         layout = self._layout
-        return layout is not None and (version != VER2 or bool(layout.angles))
+        return layout is not None and (version != VER2 or layout.first is not None or layout.second is not None)
 
     def _angles(self) -> tuple[tuple[int, str, int, int, int], ...]:
-        layout = self._layout
-        if layout is None:
-            return ()
+        angles = self._surface.angles
         if self.route == "C":
-            return tuple((axis, label, 0, maximum, 0) for axis, label, maximum, _ in layout.legacy_angles)
+            return tuple((axis, label, 0, maximum, 0) for axis, label, maximum, _ in angles)
         if self.route != "D":
             return ()
         if self._link is not None:
@@ -677,20 +668,19 @@ class ThomasController(RichmatMhController):
             stored = self._stored_snapshot.get("angle_max")
             maxima = {
                 axis: value
-                for axis, _, _ in layout.angles
+                for axis, _, _, _ in angles
                 if isinstance(stored, dict)
                 and isinstance(value := stored.get(str(axis)), int)
                 and 0 < value <= 0xFF
             }
         return tuple(
-            (axis, label, 0, maxima.get(axis, default), 0) for axis, label, default in layout.angles
+            (axis, label, 0, maxima.get(axis, default), 0) for axis, label, default, _ in angles
         )
 
     def _intensities(self) -> tuple[tuple[str, str | None, int, int], ...]:
-        layout = self._layout
         return (
             (("head", "Head", 0, 7), ("foot", "Foot", 0, 7))
-            if layout and (self.route == "D" and layout.intensity or self.route == "C" and layout.typed_massage)
+            if self._surface.intensity
             else ()
         )
 
@@ -712,9 +702,7 @@ class ThomasController(RichmatMhController):
         if route == "D":
             frame = codec.record_20_len(1, 3, 1, (bits, 0, abs(angle)))
         else:
-            layout = self._layout
-            assert layout is not None
-            mode = next(mode for axis, _label, _maximum, mode in layout.legacy_angles if axis == bits)
+            mode = next(mode for axis, _label, _maximum, mode in self._surface.angles if axis == bits)
             frame = wire.angle_frame(mode, angle)
         await self._write_on(link, frame, admit=admit)
         await self.follow_autonomous_move()
@@ -1031,7 +1019,7 @@ class ThomasController(RichmatMhController):
             if self._calendar_page() and 1 <= slot <= 7 and bed <= 9 and hour < 24 and minute < 60:
                 link.calendar[slot] = CalendarAlarm(bed, hour, minute, mode, week)
             return True
-        if link.version != VER2 or not self._supports_version(VER2):
+        if self._route_for_version(link.version) != "D":
             return True
         if frame[3:5] == b"\x01\x03" and len(frame) in (10, 13):
             for offset in range(6, len(frame) - 1, 3):
@@ -1278,8 +1266,7 @@ class ThomasController(RichmatMhController):
         await self._run_control(control, repeat_count=1)
 
     def _require_branch(self, link: _Link, route: str) -> None:
-        version = {"L": VER0, "C": VER1, "D": VER2}.get(route)
-        if not link.ready or link.version_pending or link.version != version:
+        if not link.ready or link.version_pending or self._route_for_version(link.version) != route:
             note_frame_skipped()
             raise invalid("richmat_thomas_version")
 

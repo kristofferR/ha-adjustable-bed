@@ -833,8 +833,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
     def _taps(self) -> tuple[Tap, ...]:
         """Every remaining app control, one button per opcode."""
         # The massage timer select and intensity number send these controls.
+        timers = self._massage_timer_codes
         used: set[int] = {
-            *self._massage_timer_codes.values(),
             *self._intensity_level_codes.values(),
             *self._heat_level_codes.values(),
         }
@@ -859,6 +859,10 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         for c in controls:
             if c.area == "motor" or c.code in used:
                 continue
+            if c.area == "massage" and (minutes := richmat_mh_timer_minutes(c.code, c.label)) is not None:
+                # A different widget (for example massage off) can share the timer's opcode.
+                if timers.get(minutes) == c.code:
+                    continue
             used.add(c.code)
             key = f"richmat_mh_{c.code:02x}"
             if c.area == "memory":

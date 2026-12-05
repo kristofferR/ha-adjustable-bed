@@ -3417,10 +3417,20 @@ def route_scenarios() -> list[Scenario]:
                         "write:6e9a000008": "6e900001ff",
                         "write:5e1b00017a": "5e1b000100000000000000000000000000000000000000000000000000007a",
                     })
-                elif richmat_thomas.LAYOUTS[model].angles:
+                elif richmat_thomas.LAYOUTS[model].second is not None:
                     scenario = dataclasses.replace(scenario, replies={
                         "write:6e9a000008": "6e900002ff",
                         "write:6e08010178": "6e09010078",
+                    })
+                elif model == "7irm":
+                    scenario = dataclasses.replace(scenario, replies={
+                        "write:6e9a000008": "6e900002ff",
+                    })
+                elif model == "burn":
+                    scenario = dataclasses.replace(scenario, entry_data={
+                        "capabilities": {"richmat_mh": {
+                            "app": "thomas", "model": model, "transmit_mode": 1,
+                        }},
                     })
                 elif model in ("garm", "cfrm"):
                     scenario = dataclasses.replace(scenario, replies={

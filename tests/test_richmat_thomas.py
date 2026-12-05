@@ -229,9 +229,9 @@ async def test_garm_separates_pillow_lumbar_and_child_lock():
         await controller.lights_toggle()
         await controller.toggle_child_lock()
     assert frames(client) == [
-        *(["6e010041b0"] * 3),
-        RELEASE,
         *(["6e01003fae"] * 3),
+        RELEASE,
+        *(["6e010041b0"] * 3),
         RELEASE,
         "6e010063d2",
         RELEASE,

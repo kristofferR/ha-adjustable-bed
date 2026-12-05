@@ -170,8 +170,18 @@ def _mh_census(app: str) -> set[str]:
             *(frame.hex() for frame in mh.clock_frames(7, 21, 30)),
             codec.record_20_len(1, 3, 1, (1, 0, 25)).hex(),
             codec.record_20_len(2, 1, 1, (2, 5)).hex(),
-            *(mh.control_frame(layout.child_lock).hex() for layout in thomas_bed.app.LAYOUTS.values()
-              if layout.child_lock is not None),
+            *(
+                mh.control_frame(code).hex()
+                for layout in thomas_bed.app.LAYOUTS.values()
+                for surface in (layout.standard, layout.first, layout.second)
+                if surface is not None
+                for code in (
+                    *(code for _, code in surface.buttons),
+                    surface.factory_reset,
+                    surface.combined_up,
+                )
+                if code is not None
+            ),
             *(
                 mh.control_frame(control.code).hex()
                 for key in mh_bed.selectable_models(app)

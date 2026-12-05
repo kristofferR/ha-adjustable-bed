@@ -611,7 +611,7 @@ def render_richmat_mh_setup() -> str:
 
 
 def render_thomas_controls() -> str:
-    versions = {"L": "VER0", "C": "VER1", "D": "VER2"}
+    versions = {"L": "Standard", "C": "First map", "D": "Second map"}
 
     def row(table: str, name: str, *frames: bytes) -> tuple[str, str, str]:
         return table, name, " / ".join(_hex(frame) for frame in frames)
@@ -632,15 +632,20 @@ def render_thomas_controls() -> str:
             bed_rows.append(row(
                 f"{layout.label} {versions[control.route]}", name, mh_frames.control_frame(control.code)
             ))
-        if layout.child_lock is not None:
-            bed_rows.append(row(layout.label, "Toggle child lock", mh_frames.control_frame(layout.child_lock)))
-        if layout.factory_reset is not None:
-            bed_rows.append(row(layout.label, "Factory reset (confirmed)", mh_frames.control_frame(layout.factory_reset)))
-        if layout.synchronize is not None:
-            bed_rows.append(row(layout.label, "Synchronize (mode 0, 1 or 2)",
-                                *(mh_frames.control_frame(layout.synchronize, mode) for mode in range(3))))
-        if layout.combined_up is not None:
-            bed_rows.append(row(layout.label, "Raise head and foot", mh_frames.control_frame(layout.combined_up)))
+        for route, version in versions.items():
+            surface = layout.surface(route)
+            for key, name in (
+                ("lock_direct", "Child lock (direct)"), ("lock_tap", "Child lock (tap)"),
+                ("light_off", "Motor tab light off"), ("sync", "Synchronize"),
+            ):
+                if (code := surface.button(key)) is not None:
+                    bed_rows.append(row(f"{layout.label} {version}", name, mh_frames.control_frame(code)))
+            if surface.factory_reset is not None:
+                bed_rows.append(row(f"{layout.label} {version}", "Factory reset (confirmed)",
+                                    mh_frames.control_frame(surface.factory_reset)))
+            if surface.combined_up is not None:
+                bed_rows.append(row(f"{layout.label} {version}", "Raise head and foot",
+                                    mh_frames.control_frame(surface.combined_up)))
         if layout.color_page or layout.rgb_page:
             bed_rows.extend((
                 row(layout.label, "RGB example (18, 52, 86)", mh_frames.rgb_frame(18, 52, 86)),

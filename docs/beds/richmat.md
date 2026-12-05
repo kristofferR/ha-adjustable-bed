@@ -622,10 +622,9 @@ choose the layout yourself. Short names such as **2i** and layouts such as
 **4i_2** can also be selected directly. Choose **Waist mattress only** for a
 receiver used only for the waist accessory.
 
-On 2i, 3i and 4i, set **Motor group** to match the app's single, synchronized
-or split group. The synchronized and split options expose the same numbered
-motor modes as the typed page. Home Assistant sends the selected mode to the
-target receiver.
+Set **Motor group** to match the app's single, synchronized or split group
+on a layout that offers motor mode selection. The standard tab changes the
+mode byte used by the next gesture. The typed page sends its own mode command.
 
 If a separate `HJ_Bed` appears in the app's **Settings** tab for the older
 sleep receiver, add its own Bluetooth address as **Thomas Cole Sleep separate
@@ -634,22 +633,22 @@ The integration tries its notification subscription up to three times.
 
 #### Controls
 
-Available controls depend on the selected layout and firmware. Legacy
-layouts expose the presets and numbered memories their app widgets bind.
+Available controls depend on the selected layout and firmware. The 540
+remote layouts use their stock motor, memory and massage tab bindings.
 Memory 4 and 5 have separate recall and save controls where supported.
-Some layouts add All motors, Lift, Tilt or a sixth motor. A model whose
-motor bindings are incomplete can offer its traced presets and accessories.
+Some layouts add All motors, Lift, Tilt or a sixth motor. The motor tab can
+offer separate LED and under-bed light buttons when the layout has both.
 
 EARm's Yoga and Movie recall controls use the same bed position, with
 separate save commands. Layouts with a reset control require explicit
 confirmation. ACRN and L7RM offer Synchronize.
 
-On VER2, 2i, 3i and 4i offer head and foot angle readings and targets. On
-VER1, the angle and massage sliders depend on the layout's typed ranges.
-The button page offers massage modes, timers and individual zones where
-the app exposes them. When a bed reports light support, the RGB page has
-a timer up to 300 seconds. The button page has a timer up to 15 minutes
-and a direct off control. **Always on** keeps the light on.
+On VER2, 2i, 3i and 4i use their second typed maps for head and foot angle
+readings and targets. Other typed layouts use their first maps on VER1 and
+VER2. The maps determine which sliders, presets and massage controls appear.
+When a bed reports light support, the RGB page has a timer up to 300
+seconds. The button page has a timer up to 15 minutes and a dedicated off
+control. **Always on** keeps the light on.
 
 The powered waist mattress offers mode and off, warmth, pressure, duration,
 and once or daily alarms for the left, right or both sides. The separate
@@ -666,372 +665,685 @@ Each gesture keeps its chosen mode through release.
 
 | Layout | Control | Frame |
 |---|---|---|
-| 6BRM VER0 | Head up | `6E 01 00 24 93` |
-| 6BRM VER0 | Head down | `6E 01 00 25 94` |
-| 6BRM VER0 | Foot up | `6E 01 00 26 95` |
-| 6BRM VER0 | Foot down | `6E 01 00 27 96` |
-| 6BRM VER0 | Head and foot up | `6E 01 00 29 98` |
-| 6BRM VER0 | Head and foot down | `6E 01 00 2A 99` |
-| Y5RM VER0 | Head up | `6E 01 00 24 93` |
-| Y5RM VER0 | Head down | `6E 01 00 25 94` |
-| Y5RM VER0 | Foot up | `6E 01 00 26 95` |
-| Y5RM VER0 | Foot down | `6E 01 00 27 96` |
-| Y5RM VER0 | Flat | `6E 01 00 31 A0` |
-| Y5RM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| Y5RM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| Y5RM VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
-| Y5RM VER0 | Memory 2 save | `6E 01 00 2C 9B` |
-| GARM VER0 | Head up | `6E 01 00 24 93` |
-| GARM VER0 | Head down | `6E 01 00 25 94` |
-| GARM VER0 | Foot up | `6E 01 00 26 95` |
-| GARM VER0 | Foot down | `6E 01 00 27 96` |
-| GARM VER0 | Pillow up | `6E 01 00 41 B0` |
-| GARM VER0 | Pillow down | `6E 01 00 42 B1` |
-| GARM VER0 | Lumbar up | `6E 01 00 3F AE` |
-| GARM VER0 | Lumbar down | `6E 01 00 40 AF` |
-| GARM VER0 | Lumbar2 up | `6E 01 00 71 E0` |
-| GARM VER0 | Lumbar2 down | `6E 01 00 72 E1` |
-| GARM VER0 | Flat | `6E 01 00 31 A0` |
-| GARM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| GARM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| GARM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
-| GARM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
-| GARM VER0 | Massage mode | `6E 01 00 48 B7` |
-| GARM VER0 | 10 minutes | `6E 01 00 5F CE` |
-| GARM VER0 | 20 minutes | `6E 01 00 63 D2` |
-| GARM VER0 | 30 minutes | `6E 01 00 61 D0` |
-| GARM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
-| GARM VER0 | Under-bed light | `6E 01 00 3C AB` |
-| GARM | Toggle child lock | `6E 01 00 84 F3` |
+| 6BRM Standard | Head up | `6E 01 00 24 93` |
+| 6BRM Standard | Head down | `6E 01 00 25 94` |
+| 6BRM Standard | Foot up | `6E 01 00 26 95` |
+| 6BRM Standard | Foot down | `6E 01 00 27 96` |
+| 6BRM Standard | Head and foot up | `6E 01 00 29 98` |
+| 6BRM Standard | Head and foot down | `6E 01 00 2A 99` |
+| Y5RM Standard | Head up | `6E 01 00 24 93` |
+| Y5RM Standard | Head down | `6E 01 00 25 94` |
+| Y5RM Standard | Foot up | `6E 01 00 26 95` |
+| Y5RM Standard | Foot down | `6E 01 00 27 96` |
+| Y5RM Standard | Flat | `6E 01 00 31 A0` |
+| Y5RM Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| Y5RM Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| Y5RM Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| Y5RM Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| GARM Standard | Head up | `6E 01 00 24 93` |
+| GARM Standard | Head down | `6E 01 00 25 94` |
+| GARM Standard | Foot up | `6E 01 00 26 95` |
+| GARM Standard | Foot down | `6E 01 00 27 96` |
+| GARM Standard | Pillow up | `6E 01 00 3F AE` |
+| GARM Standard | Pillow down | `6E 01 00 40 AF` |
+| GARM Standard | Lumbar up | `6E 01 00 41 B0` |
+| GARM Standard | Lumbar down | `6E 01 00 42 B1` |
+| GARM Standard | Lumbar2 up | `6E 01 00 71 E0` |
+| GARM Standard | Lumbar2 down | `6E 01 00 72 E1` |
+| GARM Standard | Flat | `6E 01 00 31 A0` |
+| GARM Standard | Under-bed light | `6E 01 00 3C AB` |
+| GARM Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| GARM Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| GARM Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| GARM Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| GARM Standard | Massage mode | `6E 01 00 48 B7` |
+| GARM Standard | 10 minutes | `6E 01 00 5F CE` |
+| GARM Standard | 20 minutes | `6E 01 00 63 D2` |
+| GARM Standard | 30 minutes | `6E 01 00 61 D0` |
+| GARM Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| GARM Standard | Child lock (direct) | `6E 01 00 84 F3` |
 | GARM | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | GARM | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
 | GARM | Under-bed light off | `6E 01 00 75 E4` |
 | GARM | Anti-snore position or off | `6E 13 00 46 C7` / `6E 13 00 00 81` |
 | GARM | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
-| UZRM VER0 | Head up | `6E 01 00 24 93` |
-| UZRM VER0 | Head down | `6E 01 00 25 94` |
-| UZRM VER0 | Foot up | `6E 01 00 26 95` |
-| UZRM VER0 | Foot down | `6E 01 00 27 96` |
-| UZRM VER0 | Head and foot up | `6E 01 00 29 98` |
-| UZRM VER0 | Head and foot down | `6E 01 00 2A 99` |
-| UZRM VER0 | Flat | `6E 01 00 31 A0` |
-| UZRM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| UZRM VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| UZRM VER0 | Lounge recall | `6E 01 00 59 C8` |
-| UZRM VER0 | Lounge save | `6E 01 00 65 D4` |
-| UZRM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| UZRM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| UZRM VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
-| UZRM VER0 | Memory 2 save | `6E 01 00 2C 9B` |
-| UZRM VER0 | Memory 3 recall | `6E 01 00 30 9F` |
-| UZRM VER0 | Memory 3 save | `6E 01 00 2D 9C` |
-| UZRM VER0 | TV recall | `6E 01 00 58 C7` |
-| UZRM VER0 | TV save | `6E 01 00 64 D3` |
-| UZRM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
-| UZRM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
-| UZRM VER0 | Massage mode | `6E 01 00 48 B7` |
-| UZRM VER0 | 10 minutes | `6E 01 00 5F CE` |
-| UZRM VER0 | 20 minutes | `6E 01 00 63 D2` |
-| UZRM VER0 | 30 minutes | `6E 01 00 61 D0` |
-| UZRM | Factory reset (confirmed) | `6E 01 00 62 D1` |
-| EARm VER0 | Head up | `6E 01 00 24 93` |
-| EARm VER0 | Head down | `6E 01 00 25 94` |
-| EARm VER0 | Foot up | `6E 01 00 26 95` |
-| EARm VER0 | Foot down | `6E 01 00 27 96` |
-| EARm VER0 | Flat | `6E 01 00 31 A0` |
-| EARm VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| EARm VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| EARm VER0 | Anti-snore recall | `6E 01 00 46 B5` |
-| EARm VER0 | Anti-snore save | `6E 01 00 69 D8` |
-| EARm VER0 | Movie mode recall | `6E 01 00 58 C7` |
-| EARm VER0 | Movie mode save | `6E 01 00 64 D3` |
-| EARm VER0 | Yoga recall | `6E 01 00 58 C7` |
-| EARm VER0 | Yoga save | `6E 01 00 F1 60` |
-| EARm VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| EARm VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| EARm VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
-| EARm VER0 | Memory 2 save | `6E 01 00 2C 9B` |
-| EARm VER0 | Head massage intensity up | `6E 01 00 4C BB` |
-| EARm VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
-| EARm VER0 | Massage mode | `6E 01 00 48 B7` |
-| EARm VER0 | 10 minutes | `6E 01 00 5F CE` |
-| EARm VER0 | 20 minutes | `6E 01 00 63 D2` |
-| EARm VER0 | 30 minutes | `6E 01 00 61 D0` |
-| EARm VER0 | Head and foot massage off | `6E 01 00 5E CD` |
-| EARm VER0 | Under-bed light | `6E 01 00 3C AB` |
+| UZRM Standard | Head up | `6E 01 00 24 93` |
+| UZRM Standard | Head down | `6E 01 00 25 94` |
+| UZRM Standard | Foot up | `6E 01 00 26 95` |
+| UZRM Standard | Foot down | `6E 01 00 27 96` |
+| UZRM Standard | Head and foot up | `6E 01 00 29 98` |
+| UZRM Standard | Head and foot down | `6E 01 00 2A 99` |
+| UZRM Standard | Flat | `6E 01 00 31 A0` |
+| UZRM Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| UZRM Standard | Zero gravity save | `6E 01 00 66 D5` |
+| UZRM Standard | Lounge recall | `6E 01 00 59 C8` |
+| UZRM Standard | Lounge save | `6E 01 00 65 D4` |
+| UZRM Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| UZRM Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| UZRM Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| UZRM Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| UZRM Standard | Memory 3 recall | `6E 01 00 30 9F` |
+| UZRM Standard | Memory 3 save | `6E 01 00 2D 9C` |
+| UZRM Standard | TV recall | `6E 01 00 58 C7` |
+| UZRM Standard | TV save | `6E 01 00 64 D3` |
+| UZRM Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| UZRM Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| UZRM Standard | Massage mode | `6E 01 00 48 B7` |
+| UZRM Standard | 10 minutes | `6E 01 00 5F CE` |
+| UZRM Standard | 20 minutes | `6E 01 00 63 D2` |
+| UZRM Standard | 30 minutes | `6E 01 00 61 D0` |
+| UZRM Standard | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| EARm Standard | Head up | `6E 01 00 24 93` |
+| EARm Standard | Head down | `6E 01 00 25 94` |
+| EARm Standard | Foot up | `6E 01 00 26 95` |
+| EARm Standard | Foot down | `6E 01 00 27 96` |
+| EARm Standard | Flat | `6E 01 00 31 A0` |
+| EARm Standard | Under-bed light | `6E 01 00 3C AB` |
+| EARm Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| EARm Standard | Zero gravity save | `6E 01 00 66 D5` |
+| EARm Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| EARm Standard | Anti-snore save | `6E 01 00 69 D8` |
+| EARm Standard | Movie mode recall | `6E 01 00 58 C7` |
+| EARm Standard | Movie mode save | `6E 01 00 64 D3` |
+| EARm Standard | Yoga recall | `6E 01 00 58 C7` |
+| EARm Standard | Yoga save | `6E 01 00 F1 60` |
+| EARm Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| EARm Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| EARm Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| EARm Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| EARm Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| EARm Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| EARm Standard | Massage mode | `6E 01 00 48 B7` |
+| EARm Standard | 10 minutes | `6E 01 00 5F CE` |
+| EARm Standard | 20 minutes | `6E 01 00 63 D2` |
+| EARm Standard | 30 minutes | `6E 01 00 61 D0` |
+| EARm Standard | Head and foot massage off | `6E 01 00 5E CD` |
 | EARm | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
-| ACRN VER0 | Head up | `6E 01 00 24 93` |
-| ACRN VER0 | Head down | `6E 01 00 25 94` |
-| ACRN VER0 | Foot up | `6E 01 00 26 95` |
-| ACRN VER0 | Foot down | `6E 01 00 27 96` |
-| ACRN VER0 | Flat | `6E 01 00 31 A0` |
-| ACRN VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| ACRN VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| ACRN | Factory reset (confirmed) | `6E 01 00 62 D1` |
-| ACRN | Synchronize (mode 0, 1 or 2) | `6E 01 00 BC 2B` / `6E 01 01 BC 2C` / `6E 01 02 BC 2D` |
-| L7RM VER0 | Head up | `6E 01 00 24 93` |
-| L7RM VER0 | Head down | `6E 01 00 25 94` |
-| L7RM VER0 | Foot up | `6E 01 00 26 95` |
-| L7RM VER0 | Foot down | `6E 01 00 27 96` |
-| L7RM VER0 | Flat | `6E 01 00 31 A0` |
-| L7RM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| L7RM VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| L7RM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| L7RM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| L7RM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
-| L7RM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
-| L7RM VER0 | Massage mode | `6E 01 00 48 B7` |
-| L7RM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
-| L7RM | Factory reset (confirmed) | `6E 01 00 62 D1` |
-| L7RM | Synchronize (mode 0, 1 or 2) | `6E 01 00 BC 2B` / `6E 01 01 BC 2C` / `6E 01 02 BC 2D` |
-| 2i VER0 | Head up | `6E 01 00 24 93` |
-| 2i VER0 | Head down | `6E 01 00 25 94` |
-| 2i VER0 | Foot up | `6E 01 00 26 95` |
-| 2i VER0 | Foot down | `6E 01 00 27 96` |
-| 2i VER0 | Flat | `6E 01 00 31 A0` |
-| 2i VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| 2i VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| 2i VER2 | Head up | `6E 01 00 24 93` |
-| 2i VER2 | Head down | `6E 01 00 25 94` |
-| 2i VER2 | Foot up | `6E 01 00 26 95` |
-| 2i VER2 | Foot down | `6E 01 00 27 96` |
-| 2i VER2 | Flat | `6E 01 00 31 A0` |
-| 2i VER2 | Memory 1 recall | `6E 01 00 2E 9D` |
-| 2i VER2 | Memory 1 save | `6E 01 00 2B 9A` |
+| ACRN Standard | Head up | `6E 01 00 24 93` |
+| ACRN Standard | Head down | `6E 01 00 25 94` |
+| ACRN Standard | Foot up | `6E 01 00 26 95` |
+| ACRN Standard | Foot down | `6E 01 00 27 96` |
+| ACRN Standard | Flat | `6E 01 00 31 A0` |
+| ACRN Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| ACRN Standard | Zero gravity save | `6E 01 00 66 D5` |
+| ACRN Standard | Synchronize | `6E 01 00 BC 2B` |
+| ACRN Standard | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| L7RM Standard | Head up | `6E 01 00 24 93` |
+| L7RM Standard | Head down | `6E 01 00 25 94` |
+| L7RM Standard | Foot up | `6E 01 00 26 95` |
+| L7RM Standard | Foot down | `6E 01 00 27 96` |
+| L7RM Standard | Flat | `6E 01 00 31 A0` |
+| L7RM Standard | Under-bed light | `6E 01 00 3C AB` |
+| L7RM Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| L7RM Standard | Zero gravity save | `6E 01 00 66 D5` |
+| L7RM Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| L7RM Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| L7RM Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| L7RM Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| L7RM Standard | Massage mode | `6E 01 00 48 B7` |
+| L7RM Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| L7RM Standard | Synchronize | `6E 01 00 BC 2B` |
+| L7RM Standard | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| 2i Standard | Head up | `6E 01 00 24 93` |
+| 2i Standard | Head down | `6E 01 00 25 94` |
+| 2i Standard | Foot up | `6E 01 00 26 95` |
+| 2i Standard | Foot down | `6E 01 00 27 96` |
+| 2i Standard | Flat | `6E 01 00 31 A0` |
+| 2i Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| 2i Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| 2i Second map | Head up | `6E 01 00 24 93` |
+| 2i Second map | Head down | `6E 01 00 25 94` |
+| 2i Second map | Foot up | `6E 01 00 26 95` |
+| 2i Second map | Foot down | `6E 01 00 27 96` |
+| 2i Second map | Flat | `6E 01 00 31 A0` |
+| 2i Second map | Memory 1 recall | `6E 01 00 2E 9D` |
+| 2i Second map | Memory 1 save | `6E 01 00 2B 9A` |
 | 2i | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
-| 3i VER0 | Head up | `6E 01 00 24 93` |
-| 3i VER0 | Head down | `6E 01 00 25 94` |
-| 3i VER0 | Foot up | `6E 01 00 26 95` |
-| 3i VER0 | Foot down | `6E 01 00 27 96` |
-| 3i VER0 | Flat | `6E 01 00 31 A0` |
-| 3i VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| 3i VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| 3i VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| 3i VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| 3i VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
-| 3i VER0 | Memory 2 save | `6E 01 00 2C 9B` |
-| 3i VER0 | Memory 3 recall | `6E 01 00 30 9F` |
-| 3i VER0 | Memory 3 save | `6E 01 00 2D 9C` |
-| 3i VER0 | Memory 4 recall | `6E 01 00 B2 21` |
-| 3i VER0 | Memory 4 save | `6E 01 00 B3 22` |
-| 3i VER0 | Memory 5 recall | `6E 01 00 F4 63` |
-| 3i VER0 | Memory 5 save | `6E 01 00 F5 64` |
-| 3i VER2 | Head up | `6E 01 00 24 93` |
-| 3i VER2 | Head down | `6E 01 00 25 94` |
-| 3i VER2 | Foot up | `6E 01 00 26 95` |
-| 3i VER2 | Foot down | `6E 01 00 27 96` |
-| 3i VER2 | Flat | `6E 01 00 31 A0` |
-| 3i VER2 | Memory 1 recall | `6E 01 00 2E 9D` |
-| 3i VER2 | Memory 1 save | `6E 01 00 2B 9A` |
-| 3i VER2 | Memory 2 recall | `6E 01 00 2F 9E` |
-| 3i VER2 | Memory 2 save | `6E 01 00 2C 9B` |
-| 3i VER2 | Zero gravity recall | `6E 01 00 45 B4` |
-| 3i VER2 | Zero gravity save | `6E 01 00 66 D5` |
-| 3i VER1 | Memory 1 recall | `6E 01 00 2E 9D` |
-| 3i VER1 | Memory 1 save | `6E 01 00 2B 9A` |
-| 3i VER1 | Memory 2 recall | `6E 01 00 2F 9E` |
-| 3i VER1 | Memory 2 save | `6E 01 00 2C 9B` |
-| 3i VER1 | Memory 3 recall | `6E 01 00 30 9F` |
-| 3i VER1 | Memory 3 save | `6E 01 00 B3 22` |
-| 3i VER1 | Memory 4 recall | `6E 01 00 B2 21` |
-| 3i VER1 | Memory 4 save | `6E 01 00 B3 22` |
-| 3i VER1 | Memory 5 recall | `6E 01 00 F4 63` |
-| 3i VER1 | Memory 5 save | `6E 01 00 F5 64` |
-| 3i | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| 3i Standard | Head up | `6E 01 00 24 93` |
+| 3i Standard | Head down | `6E 01 00 25 94` |
+| 3i Standard | Foot up | `6E 01 00 26 95` |
+| 3i Standard | Foot down | `6E 01 00 27 96` |
+| 3i Standard | Flat | `6E 01 00 31 A0` |
+| 3i Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| 3i Standard | Zero gravity save | `6E 01 00 66 D5` |
+| 3i Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| 3i Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| 3i Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| 3i Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| 3i Standard | Memory 3 recall | `6E 01 00 30 9F` |
+| 3i Standard | Memory 3 save | `6E 01 00 2D 9C` |
+| 3i Standard | Memory 4 recall | `6E 01 00 B2 21` |
+| 3i Standard | Memory 4 save | `6E 01 00 B3 22` |
+| 3i Standard | Memory 5 recall | `6E 01 00 F4 63` |
+| 3i Standard | Memory 5 save | `6E 01 00 F5 64` |
+| 3i First map | Head up | `6E 01 00 24 93` |
+| 3i First map | Head down | `6E 01 00 25 94` |
+| 3i First map | Foot up | `6E 01 00 26 95` |
+| 3i First map | Foot down | `6E 01 00 27 96` |
+| 3i First map | Flat | `6E 01 00 31 A0` |
+| 3i First map | Zero gravity recall | `6E 01 00 45 B4` |
+| 3i First map | Zero gravity save | `6E 01 00 66 D5` |
+| 3i First map | Memory 1 recall | `6E 01 00 2E 9D` |
+| 3i First map | Memory 1 save | `6E 01 00 2B 9A` |
+| 3i First map | Memory 2 recall | `6E 01 00 2F 9E` |
+| 3i First map | Memory 2 save | `6E 01 00 2C 9B` |
+| 3i First map | Memory 3 recall | `6E 01 00 30 9F` |
+| 3i First map | Memory 3 save | `6E 01 00 B3 22` |
+| 3i First map | Memory 4 recall | `6E 01 00 B2 21` |
+| 3i First map | Memory 4 save | `6E 01 00 B3 22` |
+| 3i First map | Memory 5 recall | `6E 01 00 F4 63` |
+| 3i First map | Memory 5 save | `6E 01 00 F5 64` |
+| 3i Second map | Head up | `6E 01 00 24 93` |
+| 3i Second map | Head down | `6E 01 00 25 94` |
+| 3i Second map | Foot up | `6E 01 00 26 95` |
+| 3i Second map | Foot down | `6E 01 00 27 96` |
+| 3i Second map | Flat | `6E 01 00 31 A0` |
+| 3i Second map | Zero gravity recall | `6E 01 00 45 B4` |
+| 3i Second map | Zero gravity save | `6E 01 00 66 D5` |
+| 3i Second map | Memory 1 recall | `6E 01 00 2E 9D` |
+| 3i Second map | Memory 1 save | `6E 01 00 2B 9A` |
+| 3i Second map | Memory 2 recall | `6E 01 00 2F 9E` |
+| 3i Second map | Memory 2 save | `6E 01 00 2C 9B` |
+| 3i Standard | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| 3i First map | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| 3i Second map | Factory reset (confirmed) | `6E 01 00 62 D1` |
 | 3i | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
-| 4i VER0 | Head up | `6E 01 00 24 93` |
-| 4i VER0 | Head down | `6E 01 00 25 94` |
-| 4i VER0 | Foot up | `6E 01 00 26 95` |
-| 4i VER0 | Foot down | `6E 01 00 27 96` |
-| 4i VER0 | Flat | `6E 01 00 31 A0` |
-| 4i VER0 | Anti-snore recall | `6E 01 00 46 B5` |
-| 4i VER0 | Anti-snore save | `6E 01 00 69 D8` |
-| 4i VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| 4i VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| 4i VER0 | TV recall | `6E 01 00 58 C7` |
-| 4i VER0 | TV save | `6E 01 00 64 D3` |
-| 4i VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| 4i VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| 4i VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
-| 4i VER0 | Memory 2 save | `6E 01 00 2C 9B` |
-| 4i VER0 | Memory 3 recall | `6E 01 00 30 9F` |
-| 4i VER0 | Memory 3 save | `6E 01 00 2D 9C` |
-| 4i VER0 | Head massage intensity up | `6E 01 00 4C BB` |
-| 4i VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
-| 4i VER0 | Massage mode | `6E 01 00 48 B7` |
-| 4i VER0 | 10 minutes | `6E 01 00 5F CE` |
-| 4i VER0 | 20 minutes | `6E 01 00 63 D2` |
-| 4i VER0 | 30 minutes | `6E 01 00 61 D0` |
-| 4i VER0 | Head and foot massage off | `6E 01 00 5E CD` |
-| 4i VER0 | Under-bed light | `6E 01 00 3C AB` |
-| 4i VER2 | Head up | `6E 01 00 24 93` |
-| 4i VER2 | Head down | `6E 01 00 25 94` |
-| 4i VER2 | Foot up | `6E 01 00 26 95` |
-| 4i VER2 | Foot down | `6E 01 00 27 96` |
-| 4i VER2 | Flat | `6E 01 00 31 A0` |
-| 4i VER2 | Memory 1 recall | `6E 01 00 2E 9D` |
-| 4i VER2 | Memory 1 save | `6E 01 00 2B 9A` |
-| 4i VER2 | Memory 2 recall | `6E 01 00 2F 9E` |
-| 4i VER2 | Memory 2 save | `6E 01 00 2C 9B` |
-| 4i VER2 | Memory 3 recall | `6E 01 00 30 9F` |
-| 4i VER2 | Memory 3 save | `6E 01 00 2D 9C` |
-| 4i VER2 | Zero gravity recall | `6E 01 00 45 B4` |
-| 4i VER2 | Zero gravity save | `6E 01 00 66 D5` |
-| 4i VER2 | Anti-snore recall | `6E 01 00 46 B5` |
-| 4i VER2 | Anti-snore save | `6E 01 00 69 D8` |
-| 4i VER2 | TV recall | `6E 01 00 58 C7` |
-| 4i VER2 | TV save | `6E 01 00 64 D3` |
-| 4i VER2 | Head and foot massage off | `6E 01 00 5E CD` |
-| 4i VER2 | Massage mode | `6E 01 00 48 B7` |
-| 4i VER2 | 10 minutes | `6E 01 00 5F CE` |
-| 4i VER2 | 20 minutes | `6E 01 00 63 D2` |
-| 4i VER2 | 30 minutes | `6E 01 00 61 D0` |
-| 4i VER2 | Under-bed light | `6E 01 00 3C AB` |
-| 4i VER1 | Memory 1 recall | `6E 01 00 2E 9D` |
-| 4i VER1 | Memory 1 save | `6E 01 00 2B 9A` |
-| 4i VER1 | Memory 2 recall | `6E 01 00 2F 9E` |
-| 4i VER1 | Memory 2 save | `6E 01 00 2C 9B` |
-| 4i VER1 | Memory 3 recall | `6E 01 00 30 9F` |
-| 4i VER1 | Memory 3 save | `6E 01 00 2D 9C` |
-| 4i VER1 | Memory 4 recall | `6E 01 00 B2 21` |
-| 4i VER1 | Memory 4 save | `6E 01 00 B3 22` |
-| 4i VER1 | Memory 5 recall | `6E 01 00 F4 63` |
-| 4i VER1 | Memory 5 save | `6E 01 00 F5 64` |
-| 4i VER1 | Head and foot massage off | `6E 01 00 5E CD` |
-| 4i VER1 | Massage mode | `6E 01 00 48 B7` |
-| 4i VER1 | 10 minutes | `6E 01 00 5F CE` |
-| 4i VER1 | 20 minutes | `6E 01 00 63 D2` |
-| 4i VER1 | 30 minutes | `6E 01 00 61 D0` |
-| 4i | Factory reset (confirmed) | `6E 01 00 62 D1` |
-| 4i | Raise head and foot | `6E 01 00 29 98` |
+| 4i Standard | Head up | `6E 01 00 24 93` |
+| 4i Standard | Head down | `6E 01 00 25 94` |
+| 4i Standard | Foot up | `6E 01 00 26 95` |
+| 4i Standard | Foot down | `6E 01 00 27 96` |
+| 4i Standard | Head and foot up | `6E 01 00 29 98` |
+| 4i Standard | Head and foot down | `6E 01 00 2A 99` |
+| 4i Standard | Flat | `6E 01 00 31 A0` |
+| 4i Standard | Under-bed light | `6E 01 00 3C AB` |
+| 4i Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| 4i Standard | Anti-snore save | `6E 01 00 69 D8` |
+| 4i Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| 4i Standard | Zero gravity save | `6E 01 00 66 D5` |
+| 4i Standard | TV recall | `6E 01 00 58 C7` |
+| 4i Standard | TV save | `6E 01 00 64 D3` |
+| 4i Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| 4i Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| 4i Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| 4i Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| 4i Standard | Memory 3 recall | `6E 01 00 30 9F` |
+| 4i Standard | Memory 3 save | `6E 01 00 2D 9C` |
+| 4i Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| 4i Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| 4i Standard | Massage mode | `6E 01 00 48 B7` |
+| 4i Standard | 10 minutes | `6E 01 00 5F CE` |
+| 4i Standard | 20 minutes | `6E 01 00 63 D2` |
+| 4i Standard | 30 minutes | `6E 01 00 61 D0` |
+| 4i Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| 4i First map | Head up | `6E 01 00 24 93` |
+| 4i First map | Head down | `6E 01 00 25 94` |
+| 4i First map | Foot up | `6E 01 00 26 95` |
+| 4i First map | Foot down | `6E 01 00 27 96` |
+| 4i First map | Head and foot up | `6E 01 00 29 98` |
+| 4i First map | Head and foot down | `6E 01 00 2A 99` |
+| 4i First map | Flat | `6E 01 00 31 A0` |
+| 4i First map | Under-bed light | `6E 01 00 3C AB` |
+| 4i First map | Zero gravity recall | `6E 01 00 45 B4` |
+| 4i First map | Zero gravity save | `6E 01 00 66 D5` |
+| 4i First map | Anti-snore recall | `6E 01 00 46 B5` |
+| 4i First map | TV recall | `6E 01 00 58 C7` |
+| 4i First map | TV save | `6E 01 00 64 D3` |
+| 4i First map | Memory 1 recall | `6E 01 00 2E 9D` |
+| 4i First map | Memory 1 save | `6E 01 00 2B 9A` |
+| 4i First map | Memory 2 recall | `6E 01 00 2F 9E` |
+| 4i First map | Memory 2 save | `6E 01 00 2C 9B` |
+| 4i First map | Memory 3 recall | `6E 01 00 30 9F` |
+| 4i First map | Memory 3 save | `6E 01 00 2D 9C` |
+| 4i First map | Memory 4 recall | `6E 01 00 B2 21` |
+| 4i First map | Memory 4 save | `6E 01 00 B3 22` |
+| 4i First map | Memory 5 recall | `6E 01 00 F4 63` |
+| 4i First map | Memory 5 save | `6E 01 00 F5 64` |
+| 4i First map | Massage mode | `6E 01 00 48 B7` |
+| 4i First map | 10 minutes | `6E 01 00 5F CE` |
+| 4i First map | 20 minutes | `6E 01 00 63 D2` |
+| 4i First map | 30 minutes | `6E 01 00 61 D0` |
+| 4i First map | Head and foot massage off | `6E 01 00 5E CD` |
+| 4i Second map | Head up | `6E 01 00 24 93` |
+| 4i Second map | Head down | `6E 01 00 25 94` |
+| 4i Second map | Foot up | `6E 01 00 26 95` |
+| 4i Second map | Foot down | `6E 01 00 27 96` |
+| 4i Second map | Flat | `6E 01 00 31 A0` |
+| 4i Second map | Under-bed light | `6E 01 00 3C AB` |
+| 4i Second map | Zero gravity recall | `6E 01 00 45 B4` |
+| 4i Second map | Zero gravity save | `6E 01 00 66 D5` |
+| 4i Second map | Anti-snore recall | `6E 01 00 46 B5` |
+| 4i Second map | Anti-snore save | `6E 01 00 69 D8` |
+| 4i Second map | TV recall | `6E 01 00 58 C7` |
+| 4i Second map | TV save | `6E 01 00 64 D3` |
+| 4i Second map | Memory 1 recall | `6E 01 00 2E 9D` |
+| 4i Second map | Memory 1 save | `6E 01 00 2B 9A` |
+| 4i Second map | Memory 2 recall | `6E 01 00 2F 9E` |
+| 4i Second map | Memory 2 save | `6E 01 00 2C 9B` |
+| 4i Second map | Memory 3 recall | `6E 01 00 30 9F` |
+| 4i Second map | Memory 3 save | `6E 01 00 2D 9C` |
+| 4i Second map | Massage mode | `6E 01 00 48 B7` |
+| 4i Second map | 10 minutes | `6E 01 00 5F CE` |
+| 4i Second map | 20 minutes | `6E 01 00 63 D2` |
+| 4i Second map | 30 minutes | `6E 01 00 61 D0` |
+| 4i Second map | Head and foot massage off | `6E 01 00 5E CD` |
+| 4i Standard | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| 4i First map | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| 4i Second map | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| 4i Second map | Raise head and foot | `6E 01 00 29 98` |
 | 4i | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
-| 4I_2 VER0 | Anti-snore recall | `6E 01 00 46 B5` |
-| 4I_2 VER0 | Anti-snore save | `6E 01 00 69 D8` |
-| 4I_2 VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| 4I_2 VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| 4I_2 VER0 | TV recall | `6E 01 00 58 C7` |
-| 4I_2 VER0 | TV save | `6E 01 00 64 D3` |
-| 4I_2 VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| 4I_2 VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| 4I_2 VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
-| 4I_2 VER0 | Memory 2 save | `6E 01 00 2C 9B` |
-| 4I_2 VER0 | Memory 3 recall | `6E 01 00 30 9F` |
-| 4I_2 VER0 | Memory 3 save | `6E 01 00 2D 9C` |
-| 4I_2 VER0 | Head massage intensity up | `6E 01 00 4C BB` |
-| 4I_2 VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
-| 4I_2 VER0 | Massage mode | `6E 01 00 48 B7` |
-| 4I_2 VER0 | 10 minutes | `6E 01 00 5F CE` |
-| 4I_2 VER0 | 20 minutes | `6E 01 00 63 D2` |
-| 4I_2 VER0 | 30 minutes | `6E 01 00 61 D0` |
-| 4I_2 VER0 | Head and foot massage off | `6E 01 00 5E CD` |
-| 4I_2 VER1 | Head and foot massage off | `6E 01 00 5E CD` |
-| 4I_2 VER1 | Massage mode | `6E 01 00 48 B7` |
-| 4I_2 VER1 | 10 minutes | `6E 01 00 5F CE` |
-| 4I_2 VER1 | 20 minutes | `6E 01 00 63 D2` |
-| 4I_2 VER1 | 30 minutes | `6E 01 00 61 D0` |
-| 4I_2 | Factory reset (confirmed) | `6E 01 00 62 D1` |
-| B1RN VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| B1RN VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| B1RN VER0 | Anti-snore recall | `6E 01 00 46 B5` |
-| B1RN VER0 | Anti-snore save | `6E 01 00 69 D8` |
-| B1RN | Factory reset (confirmed) | `6E 01 00 62 D1` |
-| C5RN VER0 | All motors up | `6E 01 00 56 C5` |
-| C5RN VER0 | All motors down | `6E 01 00 57 C6` |
-| C5RN VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| C5RN VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| C5RN VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
-| C5RN VER0 | Memory 2 save | `6E 01 00 2C 9B` |
-| C5RN VER0 | Memory 3 recall | `6E 01 00 30 9F` |
-| C5RN VER0 | Memory 3 save | `6E 01 00 2D 9C` |
-| CFRM VER0 | Anti-snore recall | `6E 01 00 46 B5` |
-| CFRM VER0 | Anti-snore save | `6E 01 00 69 D8` |
-| CFRM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| CFRM VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| CFRM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| CFRM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| CFRM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
-| CFRM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
-| CFRM VER0 | Massage mode | `6E 01 00 48 B7` |
-| CFRM VER0 | 10 minutes | `6E 01 00 5F CE` |
-| CFRM VER0 | 20 minutes | `6E 01 00 63 D2` |
-| CFRM VER0 | 30 minutes | `6E 01 00 61 D0` |
-| CFRM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
-| CFRM | Toggle child lock | `6E 01 00 84 F3` |
+| 4I_2 Standard | Head up | `6E 01 00 24 93` |
+| 4I_2 Standard | Head down | `6E 01 00 25 94` |
+| 4I_2 Standard | Foot up | `6E 01 00 26 95` |
+| 4I_2 Standard | Foot down | `6E 01 00 27 96` |
+| 4I_2 Standard | Head and foot up | `6E 01 00 29 98` |
+| 4I_2 Standard | Head and foot down | `6E 01 00 2A 99` |
+| 4I_2 Standard | Flat | `6E 01 00 31 A0` |
+| 4I_2 Standard | Under-bed light | `6E 01 00 3C AB` |
+| 4I_2 Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| 4I_2 Standard | Anti-snore save | `6E 01 00 69 D8` |
+| 4I_2 Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| 4I_2 Standard | Zero gravity save | `6E 01 00 66 D5` |
+| 4I_2 Standard | TV recall | `6E 01 00 58 C7` |
+| 4I_2 Standard | TV save | `6E 01 00 64 D3` |
+| 4I_2 Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| 4I_2 Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| 4I_2 Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| 4I_2 Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| 4I_2 Standard | Memory 3 recall | `6E 01 00 30 9F` |
+| 4I_2 Standard | Memory 3 save | `6E 01 00 2D 9C` |
+| 4I_2 Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| 4I_2 Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| 4I_2 Standard | Massage mode | `6E 01 00 48 B7` |
+| 4I_2 Standard | 10 minutes | `6E 01 00 5F CE` |
+| 4I_2 Standard | 20 minutes | `6E 01 00 63 D2` |
+| 4I_2 Standard | 30 minutes | `6E 01 00 61 D0` |
+| 4I_2 Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| 4I_2 First map | Head up | `6E 01 00 24 93` |
+| 4I_2 First map | Head down | `6E 01 00 25 94` |
+| 4I_2 First map | Foot up | `6E 01 00 26 95` |
+| 4I_2 First map | Foot down | `6E 01 00 27 96` |
+| 4I_2 First map | Flat | `6E 01 00 31 A0` |
+| 4I_2 First map | Under-bed light | `6E 01 00 3C AB` |
+| 4I_2 First map | Zero gravity recall | `6E 01 00 45 B4` |
+| 4I_2 First map | Zero gravity save | `6E 01 00 66 D5` |
+| 4I_2 First map | Anti-snore recall | `6E 01 00 46 B5` |
+| 4I_2 First map | Anti-snore save | `6E 01 00 69 D8` |
+| 4I_2 First map | TV recall | `6E 01 00 58 C7` |
+| 4I_2 First map | TV save | `6E 01 00 64 D3` |
+| 4I_2 First map | Memory 1 recall | `6E 01 00 2E 9D` |
+| 4I_2 First map | Memory 1 save | `6E 01 00 2B 9A` |
+| 4I_2 First map | Memory 2 recall | `6E 01 00 2F 9E` |
+| 4I_2 First map | Memory 2 save | `6E 01 00 2C 9B` |
+| 4I_2 First map | Memory 3 recall | `6E 01 00 30 9F` |
+| 4I_2 First map | Memory 3 save | `6E 01 00 2D 9C` |
+| 4I_2 First map | Massage mode | `6E 01 00 48 B7` |
+| 4I_2 First map | 10 minutes | `6E 01 00 5F CE` |
+| 4I_2 First map | 20 minutes | `6E 01 00 63 D2` |
+| 4I_2 First map | 30 minutes | `6E 01 00 61 D0` |
+| 4I_2 First map | Head and foot massage off | `6E 01 00 5E CD` |
+| 4I_2 Standard | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| 4I_2 First map | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| 4I_2 First map | Raise head and foot | `6E 01 00 29 98` |
+| B1RN Standard | Head up | `6E 01 00 24 93` |
+| B1RN Standard | Head down | `6E 01 00 25 94` |
+| B1RN Standard | Foot up | `6E 01 00 26 95` |
+| B1RN Standard | Foot down | `6E 01 00 27 96` |
+| B1RN Standard | Flat | `6E 01 00 31 A0` |
+| B1RN Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| B1RN Standard | Zero gravity save | `6E 01 00 66 D5` |
+| B1RN Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| B1RN Standard | Anti-snore save | `6E 01 00 69 D8` |
+| B1RN Standard | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| C5RN Standard | Head up | `6E 01 00 24 93` |
+| C5RN Standard | Head down | `6E 01 00 25 94` |
+| C5RN Standard | Foot up | `6E 01 00 26 95` |
+| C5RN Standard | Foot down | `6E 01 00 27 96` |
+| C5RN Standard | Pillow up | `6E 01 00 3F AE` |
+| C5RN Standard | Pillow down | `6E 01 00 40 AF` |
+| C5RN Standard | All motors up | `6E 01 00 56 C5` |
+| C5RN Standard | All motors down | `6E 01 00 57 C6` |
+| C5RN Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| C5RN Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| C5RN Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| C5RN Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| C5RN Standard | Memory 3 recall | `6E 01 00 30 9F` |
+| C5RN Standard | Memory 3 save | `6E 01 00 2D 9C` |
+| CFRM Standard | Head up | `6E 01 00 24 93` |
+| CFRM Standard | Head down | `6E 01 00 25 94` |
+| CFRM Standard | Foot up | `6E 01 00 26 95` |
+| CFRM Standard | Foot down | `6E 01 00 27 96` |
+| CFRM Standard | Pillow up | `6E 01 00 3F AE` |
+| CFRM Standard | Pillow down | `6E 01 00 40 AF` |
+| CFRM Standard | Lumbar up | `6E 01 00 41 B0` |
+| CFRM Standard | Lumbar down | `6E 01 00 42 B1` |
+| CFRM Standard | Lumbar2 up | `6E 01 00 71 E0` |
+| CFRM Standard | Lumbar2 down | `6E 01 00 72 E1` |
+| CFRM Standard | Flat | `6E 01 00 31 A0` |
+| CFRM Standard | Under-bed light | `6E 01 00 3C AB` |
+| CFRM Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| CFRM Standard | Anti-snore save | `6E 01 00 69 D8` |
+| CFRM Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| CFRM Standard | Zero gravity save | `6E 01 00 66 D5` |
+| CFRM Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| CFRM Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| CFRM Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| CFRM Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| CFRM Standard | Massage mode | `6E 01 00 48 B7` |
+| CFRM Standard | 10 minutes | `6E 01 00 5F CE` |
+| CFRM Standard | 20 minutes | `6E 01 00 63 D2` |
+| CFRM Standard | 30 minutes | `6E 01 00 61 D0` |
+| CFRM Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| CFRM Standard | Child lock (direct) | `6E 01 00 84 F3` |
 | CFRM | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | CFRM | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 01 2C A6` |
-| E6RM VER0 | Sixth motor up | `6E 01 00 73 E2` |
-| E6RM VER0 | Sixth motor down | `6E 01 00 74 E3` |
-| E6RM VER0 | Anti-snore recall | `6E 01 00 46 B5` |
-| E6RM VER0 | Anti-snore save | `6E 01 00 69 D8` |
-| E6RM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| E6RM VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| E6RM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| E6RM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| E6RM VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
-| E6RM VER0 | Memory 2 save | `6E 01 00 2C 9B` |
-| HSRM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| HSRM VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| HSRM VER0 | TV recall | `6E 01 00 58 C7` |
-| HSRM VER0 | TV save | `6E 01 00 64 D3` |
-| HSRM VER0 | Anti-snore recall | `6E 01 00 46 B5` |
-| HSRM VER0 | Anti-snore save | `6E 01 00 69 D8` |
-| HSRM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| HSRM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| HSRM VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
-| HSRM VER0 | Memory 2 save | `6E 01 00 2C 9B` |
-| HSRM VER0 | Memory 3 recall | `6E 01 00 30 9F` |
-| HSRM VER0 | Memory 3 save | `6E 01 00 2D 9C` |
-| HSRM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
-| HSRM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
-| HSRM VER0 | Massage mode | `6E 01 00 48 B7` |
-| HSRM VER0 | 10 minutes | `6E 01 00 5F CE` |
-| HSRM VER0 | 20 minutes | `6E 01 00 63 D2` |
-| HSRM VER0 | 30 minutes | `6E 01 00 61 D0` |
-| HSRM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
-| HSRM VER0 | Heating 30 minutes | `6E 01 00 A1 10` |
-| HSRM VER0 | Heating 60 minutes | `6E 01 00 A2 11` |
-| HSRM VER0 | Heating low | `6E 01 00 9D 0C` |
-| HSRM VER0 | Heating medium | `6E 01 00 9E 0D` |
-| HSRM VER0 | Heating high | `6E 01 00 9F 0E` |
-| HSRM VER0 | Heating off | `6E 01 00 9C 0B` |
-| P2RM VER0 | Lift up | `6E 01 00 43 B2` |
-| P2RM VER0 | Lift down | `6E 01 00 44 B3` |
-| P2RM VER0 | Tilt up | `6E 01 00 5B CA` |
-| P2RM VER0 | Tilt down | `6E 01 00 5C CB` |
-| P2RM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| P2RM VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| P2RM VER0 | Anti-snore recall | `6E 01 00 46 B5` |
-| P2RM VER0 | Anti-snore save | `6E 01 00 69 D8` |
-| P2RM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| P2RM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| P2RM VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
-| P2RM VER0 | Memory 2 save | `6E 01 00 2C 9B` |
-| UYRM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
-| UYRM VER0 | Zero gravity save | `6E 01 00 66 D5` |
-| UYRM VER0 | Anti-snore recall | `6E 01 00 46 B5` |
-| UYRM VER0 | Anti-snore save | `6E 01 00 69 D8` |
-| UYRM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
-| UYRM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
-| UYRM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
-| UYRM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
-| UYRM VER0 | Massage mode | `6E 01 00 48 B7` |
-| UYRM VER0 | 10 minutes | `6E 01 00 5F CE` |
-| UYRM VER0 | 20 minutes | `6E 01 00 63 D2` |
-| UYRM VER0 | 30 minutes | `6E 01 00 61 D0` |
-| UYRM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
-| ZQRM VER0 | Memory 3 recall | `6E 01 00 30 9F` |
-| ZQRM VER0 | Memory 3 save | `6E 01 00 2D 9C` |
-| ZQRM VER0 | Memory 4 recall | `6E 01 00 B2 21` |
-| ZQRM VER0 | Memory 4 save | `6E 01 00 B3 22` |
-| ZQRM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
-| ZQRM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
-| ZQRM VER0 | Massage mode | `6E 01 00 48 B7` |
-| ZQRM VER0 | 10 minutes | `6E 01 00 5F CE` |
-| ZQRM VER0 | 20 minutes | `6E 01 00 63 D2` |
-| ZQRM VER0 | 30 minutes | `6E 01 00 61 D0` |
-| ZQRM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
+| E6RM Standard | Head up | `6E 01 00 24 93` |
+| E6RM Standard | Head down | `6E 01 00 25 94` |
+| E6RM Standard | Foot up | `6E 01 00 26 95` |
+| E6RM Standard | Foot down | `6E 01 00 27 96` |
+| E6RM Standard | Pillow up | `6E 01 00 3F AE` |
+| E6RM Standard | Pillow down | `6E 01 00 40 AF` |
+| E6RM Standard | Lumbar up | `6E 01 00 41 B0` |
+| E6RM Standard | Lumbar down | `6E 01 00 42 B1` |
+| E6RM Standard | Lumbar2 up | `6E 01 00 71 E0` |
+| E6RM Standard | Lumbar2 down | `6E 01 00 72 E1` |
+| E6RM Standard | Sixth motor up | `6E 01 00 73 E2` |
+| E6RM Standard | Sixth motor down | `6E 01 00 74 E3` |
+| E6RM Standard | Flat | `6E 01 00 31 A0` |
+| E6RM Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| E6RM Standard | Anti-snore save | `6E 01 00 69 D8` |
+| E6RM Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| E6RM Standard | Zero gravity save | `6E 01 00 66 D5` |
+| E6RM Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| E6RM Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| E6RM Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| E6RM Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| HSRM Standard | Head up | `6E 01 00 24 93` |
+| HSRM Standard | Head down | `6E 01 00 25 94` |
+| HSRM Standard | Foot up | `6E 01 00 26 95` |
+| HSRM Standard | Foot down | `6E 01 00 27 96` |
+| HSRM Standard | Flat | `6E 01 00 31 A0` |
+| HSRM Standard | Under-bed light | `6E 01 00 3C AB` |
+| HSRM Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| HSRM Standard | Zero gravity save | `6E 01 00 66 D5` |
+| HSRM Standard | TV recall | `6E 01 00 58 C7` |
+| HSRM Standard | TV save | `6E 01 00 64 D3` |
+| HSRM Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| HSRM Standard | Anti-snore save | `6E 01 00 69 D8` |
+| HSRM Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| HSRM Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| HSRM Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| HSRM Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| HSRM Standard | Memory 3 recall | `6E 01 00 30 9F` |
+| HSRM Standard | Memory 3 save | `6E 01 00 2D 9C` |
+| HSRM Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| HSRM Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| HSRM Standard | Blow or suction | `6E 01 00 48 B7` |
+| HSRM Standard | 2 hours | `6E 01 00 5F CE` |
+| HSRM Standard | 3 hours | `6E 01 00 63 D2` |
+| HSRM Standard | 5 hours | `6E 01 00 61 D0` |
+| HSRM Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| HSRM Standard | Heating 30 minutes | `6E 01 00 A1 10` |
+| HSRM Standard | Heating 60 minutes | `6E 01 00 A2 11` |
+| HSRM Standard | Heating low | `6E 01 00 9D 0C` |
+| HSRM Standard | Heating medium | `6E 01 00 9E 0D` |
+| HSRM Standard | Heating high | `6E 01 00 9F 0E` |
+| HSRM Standard | Heating off | `6E 01 00 9C 0B` |
+| P2RM Standard | Head up | `6E 01 00 24 93` |
+| P2RM Standard | Head down | `6E 01 00 25 94` |
+| P2RM Standard | Foot up | `6E 01 00 26 95` |
+| P2RM Standard | Foot down | `6E 01 00 27 96` |
+| P2RM Standard | Head and foot up | `6E 01 00 29 98` |
+| P2RM Standard | Head and foot down | `6E 01 00 2A 99` |
+| P2RM Standard | Lift up | `6E 01 00 43 B2` |
+| P2RM Standard | Lift down | `6E 01 00 44 B3` |
+| P2RM Standard | Tilt up | `6E 01 00 5B CA` |
+| P2RM Standard | Tilt down | `6E 01 00 5C CB` |
+| P2RM Standard | Under-bed light | `6E 01 00 3C AB` |
+| P2RM Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| P2RM Standard | Zero gravity save | `6E 01 00 66 D5` |
+| P2RM Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| P2RM Standard | Anti-snore save | `6E 01 00 69 D8` |
+| P2RM Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| P2RM Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| P2RM Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| P2RM Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| P2RM Standard | Motor tab light off | `6E 01 00 75 E4` |
+| UYRM Standard | Head up | `6E 01 00 24 93` |
+| UYRM Standard | Head down | `6E 01 00 25 94` |
+| UYRM Standard | Foot up | `6E 01 00 26 95` |
+| UYRM Standard | Foot down | `6E 01 00 27 96` |
+| UYRM Standard | Head and foot up | `6E 01 00 29 98` |
+| UYRM Standard | Head and foot down | `6E 01 00 2A 99` |
+| UYRM Standard | Flat | `6E 01 00 31 A0` |
+| UYRM Standard | Under-bed light | `6E 01 00 3C AB` |
+| UYRM Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| UYRM Standard | Zero gravity save | `6E 01 00 66 D5` |
+| UYRM Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| UYRM Standard | Anti-snore save | `6E 01 00 69 D8` |
+| UYRM Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| UYRM Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| UYRM Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| UYRM Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| UYRM Standard | Massage mode | `6E 01 00 48 B7` |
+| UYRM Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| UYRM Standard | 10 minutes | `6E 01 00 5F CE` |
+| UYRM Standard | 20 minutes | `6E 01 00 63 D2` |
+| UYRM Standard | 30 minutes | `6E 01 00 61 D0` |
+| ZQRM Standard | Head up | `6E 01 00 24 93` |
+| ZQRM Standard | Head down | `6E 01 00 25 94` |
+| ZQRM Standard | Flat | `6E 01 00 31 A0` |
+| ZQRM Standard | Under-bed light | `6E 01 00 3C AB` |
+| ZQRM Standard | Memory 3 recall | `6E 01 00 30 9F` |
+| ZQRM Standard | Memory 3 save | `6E 01 00 2D 9C` |
+| ZQRM Standard | Memory 4 recall | `6E 01 00 B2 21` |
+| ZQRM Standard | Memory 4 save | `6E 01 00 B3 22` |
+| ZQRM Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| ZQRM Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| ZQRM Standard | Massage mode | `6E 01 00 48 B7` |
+| ZQRM Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| ZQRM Standard | 10 minutes | `6E 01 00 5F CE` |
+| ZQRM Standard | 20 minutes | `6E 01 00 63 D2` |
+| ZQRM Standard | 30 minutes | `6E 01 00 61 D0` |
+| ZQRM Standard | Child lock (tap) | `6E 01 00 84 F3` |
 | ZQRM | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | ZQRM | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 01 2C A6` |
+| A5RN Standard | Head up | `6E 01 00 24 93` |
+| A5RN Standard | Head down | `6E 01 00 25 94` |
+| A5RN Standard | Foot up | `6E 01 00 26 95` |
+| A5RN Standard | Foot down | `6E 01 00 27 96` |
+| A5RN Standard | Pillow up | `6E 01 00 3F AE` |
+| A5RN Standard | Pillow down | `6E 01 00 40 AF` |
+| A5RN Standard | Lumbar up | `6E 01 00 41 B0` |
+| A5RN Standard | Lumbar down | `6E 01 00 42 B1` |
+| A5RN Standard | Lumbar2 up | `6E 01 00 71 E0` |
+| A5RN Standard | Lumbar2 down | `6E 01 00 72 E1` |
+| A5RN Standard | Flat | `6E 01 00 31 A0` |
+| A5RN Standard | Under-bed light | `6E 01 00 3C AB` |
+| A5RN Standard | LED light | `6E 01 00 50 BF` |
+| A5RN Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| A5RN Standard | Zero gravity save | `6E 01 00 66 D5` |
+| A5RN Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| A5RN Standard | Anti-snore save | `6E 01 00 69 D8` |
+| A5RN Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| A5RN Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| A5RN Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| A5RN Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| A5RN Standard | Massage mode | `6E 01 00 48 B7` |
+| A5RN Standard | 10 minutes | `6E 01 00 5F CE` |
+| A5RN Standard | 20 minutes | `6E 01 00 63 D2` |
+| A5RN Standard | 30 minutes | `6E 01 00 61 D0` |
+| A5RN Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| A5RN Standard | Child lock (direct) | `6E 01 00 84 F3` |
+| A5RN | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
+| A5RN | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
+| A5RN | Under-bed light off | `6E 01 00 75 E4` |
+| A7RN Standard | Head up | `6E 01 00 24 93` |
+| A7RN Standard | Head down | `6E 01 00 25 94` |
+| A7RN Standard | Foot up | `6E 01 00 26 95` |
+| A7RN Standard | Foot down | `6E 01 00 27 96` |
+| A7RN Standard | Pillow up | `6E 01 00 3F AE` |
+| A7RN Standard | Pillow down | `6E 01 00 40 AF` |
+| A7RN Standard | Lumbar up | `6E 01 00 41 B0` |
+| A7RN Standard | Lumbar down | `6E 01 00 42 B1` |
+| A7RN Standard | Flat | `6E 01 00 31 A0` |
+| A7RN Standard | Under-bed light | `6E 01 00 3C AB` |
+| A7RN Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| A7RN Standard | Zero gravity save | `6E 01 00 66 D5` |
+| A7RN Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| A7RN Standard | Anti-snore save | `6E 01 00 69 D8` |
+| A7RN Standard | TV recall | `6E 01 00 58 C7` |
+| A7RN Standard | TV save | `6E 01 00 64 D3` |
+| A7RN Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| A7RN Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| A7RN Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| A7RN Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| A7RN Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| A7RN Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| A7RN Standard | Massage mode | `6E 01 00 48 B7` |
+| A7RN Standard | 10 minutes | `6E 01 00 5F CE` |
+| A7RN Standard | 20 minutes | `6E 01 00 63 D2` |
+| A7RN Standard | 30 minutes | `6E 01 00 61 D0` |
+| A7RN Standard | Massage off | `6E 01 00 5F CE` |
+| BFRN Standard | Head up | `6E 01 00 24 93` |
+| BFRN Standard | Head down | `6E 01 00 25 94` |
+| BFRN Standard | Foot up | `6E 01 00 26 95` |
+| BFRN Standard | Foot down | `6E 01 00 27 96` |
+| BFRN Standard | Lumbar up | `6E 01 00 41 B0` |
+| BFRN Standard | Lumbar down | `6E 01 00 42 B1` |
+| BFRN Standard | Flat | `6E 01 00 31 A0` |
+| BFRN Standard | LED light | `6E 01 00 50 BF` |
+| BFRN Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| BFRN Standard | Zero gravity save | `6E 01 00 66 D5` |
+| BFRN Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| BFRN Standard | Anti-snore save | `6E 01 00 69 D8` |
+| BFRN Standard | TV recall | `6E 01 00 58 C7` |
+| BFRN Standard | TV save | `6E 01 00 64 D3` |
+| BFRN Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| BFRN Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| BFRN Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| BFRN Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| BFRN Standard | Massage mode | `6E 01 00 48 B7` |
+| BFRN Standard | 10 minutes | `6E 01 00 5F CE` |
+| BFRN Standard | 20 minutes | `6E 01 00 63 D2` |
+| BFRN Standard | 30 minutes | `6E 01 00 61 D0` |
+| BFRN Standard | Massage on/off | `6E 01 00 5E CD` |
+| BFRN | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
+| BFRN | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
+| BFRN | Under-bed light off | `6E 01 00 75 E4` |
+| HXRM Standard | Head up | `6E 01 00 24 93` |
+| HXRM Standard | Head down | `6E 01 00 25 94` |
+| HXRM Standard | Foot up | `6E 01 00 26 95` |
+| HXRM Standard | Foot down | `6E 01 00 27 96` |
+| HXRM Standard | Pillow up | `6E 01 00 3F AE` |
+| HXRM Standard | Pillow down | `6E 01 00 40 AF` |
+| HXRM Standard | Flat | `6E 01 00 31 A0` |
+| HXRM Standard | Under-bed light | `6E 01 00 3C AB` |
+| HXRM Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| HXRM Standard | Anti-snore save | `6E 01 00 69 D8` |
+| HXRM Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| HXRM Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| HXRM Standard | Massage mode | `6E 01 00 48 B7` |
+| HXRM Standard | 10 minutes | `6E 01 00 5F CE` |
+| HXRM Standard | 20 minutes | `6E 01 00 63 D2` |
+| HXRM Standard | 30 minutes | `6E 01 00 61 D0` |
+| HXRM Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| HXRM | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
+| HXRM | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
+| HXRM | Under-bed light off | `6E 01 00 75 E4` |
+| 6CRM Standard | Head up | `6E 01 00 24 93` |
+| 6CRM Standard | Head down | `6E 01 00 25 94` |
+| 6CRM Standard | Foot up | `6E 01 00 26 95` |
+| 6CRM Standard | Foot down | `6E 01 00 27 96` |
+| 6CRM Standard | Head and foot up | `6E 01 00 29 98` |
+| 6CRM Standard | Head and foot down | `6E 01 00 2A 99` |
+| 6CRM Standard | Flat | `6E 01 00 31 A0` |
+| 7IRM Standard | Head up | `6E 01 00 24 93` |
+| 7IRM Standard | Head down | `6E 01 00 25 94` |
+| 7IRM Standard | Foot up | `6E 01 00 26 95` |
+| 7IRM Standard | Foot down | `6E 01 00 27 96` |
+| 7IRM Standard | Pillow up | `6E 01 00 3F AE` |
+| 7IRM Standard | Pillow down | `6E 01 00 40 AF` |
+| 7IRM Standard | Lumbar up | `6E 01 00 41 B0` |
+| 7IRM Standard | Lumbar down | `6E 01 00 42 B1` |
+| 7IRM Standard | Flat | `6E 01 00 31 A0` |
+| 7IRM Standard | Under-bed light | `6E 01 00 3C AB` |
+| 7IRM Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| 7IRM Standard | Anti-snore save | `6E 01 00 69 D8` |
+| 7IRM Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| 7IRM Standard | Zero gravity save | `6E 01 00 66 D5` |
+| 7IRM Standard | TV recall | `6E 01 00 58 C7` |
+| 7IRM Standard | TV save | `6E 01 00 64 D3` |
+| 7IRM Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| 7IRM Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| 7IRM Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| 7IRM Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| 7IRM Standard | Memory 3 recall | `6E 01 00 30 9F` |
+| 7IRM Standard | Memory 3 save | `6E 01 00 2D 9C` |
+| 7IRM Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| 7IRM Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| 7IRM Standard | Massage mode | `6E 01 00 48 B7` |
+| 7IRM Standard | 10 minutes | `6E 01 00 5F CE` |
+| 7IRM Standard | 20 minutes | `6E 01 00 63 D2` |
+| 7IRM Standard | 30 minutes | `6E 01 00 61 D0` |
+| 7IRM Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| 7IRM First map | Head up | `6E 01 00 24 93` |
+| 7IRM First map | Head down | `6E 01 00 25 94` |
+| 7IRM First map | Foot up | `6E 01 00 26 95` |
+| 7IRM First map | Foot down | `6E 01 00 27 96` |
+| 7IRM First map | Pillow up | `6E 01 00 41 B0` |
+| 7IRM First map | Pillow down | `6E 01 00 42 B1` |
+| 7IRM First map | Lumbar up | `6E 01 00 3F AE` |
+| 7IRM First map | Lumbar down | `6E 01 00 40 AF` |
+| 7IRM First map | Flat | `6E 01 00 31 A0` |
+| 7IRM First map | Under-bed light | `6E 01 00 3C AB` |
+| 7IRM First map | Zero gravity recall | `6E 01 00 45 B4` |
+| 7IRM First map | Zero gravity save | `6E 01 00 66 D5` |
+| 7IRM First map | Anti-snore recall | `6E 01 00 46 B5` |
+| 7IRM First map | TV recall | `6E 01 00 58 C7` |
+| 7IRM First map | TV save | `6E 01 00 64 D3` |
+| 7IRM First map | Memory 1 recall | `6E 01 00 2E 9D` |
+| 7IRM First map | Memory 1 save | `6E 01 00 2B 9A` |
+| 7IRM First map | Memory 2 recall | `6E 01 00 2F 9E` |
+| 7IRM First map | Memory 2 save | `6E 01 00 2C 9B` |
+| 7IRM First map | Memory 3 recall | `6E 01 00 30 9F` |
+| 7IRM First map | Memory 3 save | `6E 01 00 2D 9C` |
+| 7IRM First map | Memory 4 recall | `6E 01 00 B2 21` |
+| 7IRM First map | Memory 4 save | `6E 01 00 B3 22` |
+| 7IRM First map | Memory 5 recall | `6E 01 00 F4 63` |
+| 7IRM First map | Memory 5 save | `6E 01 00 F5 64` |
+| 7IRM First map | Massage mode | `6E 01 00 48 B7` |
+| 7IRM First map | 10 minutes | `6E 01 00 5F CE` |
+| 7IRM First map | 20 minutes | `6E 01 00 63 D2` |
+| 7IRM First map | 30 minutes | `6E 01 00 61 D0` |
+| 7IRM First map | Head and foot massage off | `6E 01 00 5E CD` |
+| 7IRM Standard | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| 7IRM First map | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| BURN Standard | Head up | `6E 01 00 24 93` |
+| BURN Standard | Head down | `6E 01 00 25 94` |
+| BURN Standard | Foot up | `6E 01 00 26 95` |
+| BURN Standard | Foot down | `6E 01 00 27 96` |
+| BURN Standard | Flat | `6E 01 00 31 A0` |
+| BURN Standard | LED light | `6E 01 00 50 BF` |
+| BURN Standard | Zero gravity recall | `6E 01 00 45 B4` |
+| BURN Standard | Zero gravity save | `6E 01 00 66 D5` |
+| BURN Standard | Anti-snore recall | `6E 01 00 46 B5` |
+| BURN Standard | Anti-snore save | `6E 01 00 69 D8` |
+| BURN Standard | TV recall | `6E 01 00 58 C7` |
+| BURN Standard | TV save | `6E 01 00 64 D3` |
+| BURN Standard | Memory 1 recall | `6E 01 00 2E 9D` |
+| BURN Standard | Memory 1 save | `6E 01 00 2B 9A` |
+| BURN Standard | Memory 2 recall | `6E 01 00 2F 9E` |
+| BURN Standard | Memory 2 save | `6E 01 00 2C 9B` |
+| BURN Standard | Head massage intensity up | `6E 01 00 4C BB` |
+| BURN Standard | Foot massage intensity up | `6E 01 00 4E BD` |
+| BURN Standard | Massage mode | `6E 01 00 48 B7` |
+| BURN Standard | 10 minutes | `6E 01 00 5F CE` |
+| BURN Standard | 20 minutes | `6E 01 00 63 D2` |
+| BURN Standard | 30 minutes | `6E 01 00 61 D0` |
+| BURN Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| BURN | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
+| BURN | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
+| BURN | Under-bed light off | `6E 01 00 75 E4` |
 | 2i, 3i, 4i | Head target example (25°) | `6E 20 0A 01 03 01 01 00 19 B7` |
 | 4i VER1 | Head target example (10°) | `6E 88 30 0A 30` |
 | 4i VER1 | Example massage intensity 3 and 2 | `6E 88 A0 13 A9` |
