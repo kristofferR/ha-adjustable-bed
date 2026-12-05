@@ -321,6 +321,12 @@
       "local_name": "A7RN*"
     },
     {
+      "local_name": "A7R[mM]*"
+    },
+    {
+      "local_name": "A7r[mM]*"
+    },
+    {
       "local_name": "A8RM*"
     },
     {
@@ -3521,6 +3527,12 @@
       "local_name": "T3RM*"
     },
     {
+      "local_name": "T3R[mM]*"
+    },
+    {
+      "local_name": "T3r[mM]*"
+    },
+    {
       "local_name": "T4RM*"
     },
     {
@@ -3646,6 +3658,12 @@
       "local_name": "U5RM*"
     },
     {
+      "local_name": "U5R[mM]*"
+    },
+    {
+      "local_name": "U5r[mM]*"
+    },
+    {
       "local_name": "U6RM*"
     },
     {
@@ -3674,6 +3692,12 @@
     },
     {
       "local_name": "UFRM*"
+    },
+    {
+      "local_name": "UFR[mM]*"
+    },
+    {
+      "local_name": "UFr[mM]*"
     },
     {
       "local_name": "UGRM*"
@@ -3736,6 +3760,12 @@
       "local_name": "UaRM*"
     },
     {
+      "local_name": "UfR[mM]*"
+    },
+    {
+      "local_name": "Ufr[mM]*"
+    },
+    {
       "local_name": "V0RM*"
     },
     {
@@ -3775,6 +3805,12 @@
       "local_name": "VCRM*"
     },
     {
+      "local_name": "VCR[mM]*"
+    },
+    {
+      "local_name": "VCr[mM]*"
+    },
+    {
       "local_name": "VDRM*"
     },
     {
@@ -3782,6 +3818,12 @@
     },
     {
       "local_name": "VFRM*"
+    },
+    {
+      "local_name": "VFR[mM]*"
+    },
+    {
+      "local_name": "VFr[mM]*"
     },
     {
       "local_name": "VGRM*"
@@ -3845,6 +3887,18 @@
     },
     {
       "local_name": "VZRM*"
+    },
+    {
+      "local_name": "VcR[mM]*"
+    },
+    {
+      "local_name": "Vcr[mM]*"
+    },
+    {
+      "local_name": "VfR[mM]*"
+    },
+    {
+      "local_name": "Vfr[mM]*"
     },
     {
       "local_name": "W0RM*"
@@ -4373,6 +4427,12 @@
       "local_name": "a1r[mM]*"
     },
     {
+      "local_name": "a7R[mM]*"
+    },
+    {
+      "local_name": "a7r[mM]*"
+    },
+    {
       "local_name": "bAS[eE]*",
       "connectable": true
     },
@@ -4786,6 +4846,12 @@
       "local_name": "star*"
     },
     {
+      "local_name": "t3R[mM]*"
+    },
+    {
+      "local_name": "t3r[mM]*"
+    },
+    {
       "local_name": "tL-[aA]-*",
       "connectable": true
     },
@@ -4828,6 +4894,48 @@
     },
     {
       "local_name": "twr[mM]*"
+    },
+    {
+      "local_name": "u5R[mM]*"
+    },
+    {
+      "local_name": "u5r[mM]*"
+    },
+    {
+      "local_name": "uFR[mM]*"
+    },
+    {
+      "local_name": "uFr[mM]*"
+    },
+    {
+      "local_name": "ufR[mM]*"
+    },
+    {
+      "local_name": "ufr[mM]*"
+    },
+    {
+      "local_name": "vCR[mM]*"
+    },
+    {
+      "local_name": "vCr[mM]*"
+    },
+    {
+      "local_name": "vFR[mM]*"
+    },
+    {
+      "local_name": "vFr[mM]*"
+    },
+    {
+      "local_name": "vcR[mM]*"
+    },
+    {
+      "local_name": "vcr[mM]*"
+    },
+    {
+      "local_name": "vfR[mM]*"
+    },
+    {
+      "local_name": "vfr[mM]*"
     },
     {
       "local_name": "y6R[mM]*"

@@ -1,9 +1,8 @@
 """Profiles over the Limoss DD codec.
 
 ``LEGACY`` serves the ``limoss`` bed type, from the pre-v5 controller.
-``LIMOSS_REMOTE`` (``limoss_remote``, Limoss Remote 7.1.8) and ``FSM_RELAX``
-(``fsm_relax``, FSM Relax 1.9) come from their accepted APK Protocol Audit
-reports.
+``LIMOSS_REMOTE`` (7.1.8), ``FSM_RELAX`` (1.9) and ``CARESSE`` (1.3) come from
+their accepted APK Protocol Audit reports.
 """
 
 from __future__ import annotations
@@ -55,6 +54,7 @@ class LimossProfile:
     """Interval between memory recall writes."""
     recall_release: Burst | None
     calibration: Calibration | None = None
+    verify_notifications: bool = True
     feature_off_frames: int = 0
     """Frames of the light-off or massage-off body when a local feature is disabled."""
     layouts: dict[str, Layout] = field(default_factory=dict)
@@ -141,6 +141,7 @@ LIMOSS_REMOTE: Final = LimossProfile(
     recall_release=Burst(codec.STOP, 5),
     calibration=Calibration(100, Burst(codec.RECALL_RELEASE, 5)),
     feature_off_frames=10,
+    verify_notifications=False,
     layouts={
         "cKey2": (0x12, 0x13),
         "cKey4": (0x12, 0x13, 0x22, 0x23),
@@ -238,7 +239,67 @@ FSM_RELAX: Final = LimossProfile(
         "keyboard/08/3": (0x12, 0x13, 0x64, 0x22, 0x23, 0x65, 0x50, 0x51, 0x70, 0x52, 0x53),
     },
 )
-PROFILES: Final = {profile.key: profile for profile in (LEGACY, LIMOSS_REMOTE, FSM_RELAX)}
+# Caresse 1.3 uses its own ordered panel and keeps empty keys in the table.
+_CARESSE_CHAIR: Final = (0x12, 0x13, 0x22, 0x23, 0x50, 0x51)
+CARESSE: Final = LimossProfile(
+    key="caresse_limoss",
+    execution=ExecutionCapabilities(hold="stream"),
+    counter="app",
+    write_mode="without_response",
+    tick_ms=60,
+    stop=Burst(codec.KEY_RELEASE, 5),
+    recall_ms=60,
+    recall_release=Burst(codec.RECALL_RELEASE, 5),
+    calibration=Calibration(None),
+    verify_notifications=False,
+    feature_off_frames=10,
+    layouts={
+        "chair/02": (0x50, 0x51),
+        "chair/04": _CARESSE_CHAIR,
+        "chair/06": (*_CARESSE_CHAIR, 0x32, 0x33),
+        "chair/08": (*_CARESSE_CHAIR, 0x32, 0x33),
+        "keyboard/02/0": (0x12, 0x13),
+        "keyboard/02/1": (0x12, 0x13, 0x70, None),
+        "keyboard/02/2": (0x12, 0x13, 0x60, 0x61, 0x62, 0x63),
+        "keyboard/02/3": (0x12, 0x13, 0x64, 0x65, 0x70, None),
+        "keyboard/04/0": (0x12, 0x13, 0x22, 0x23, 0x50, 0x51),
+        "keyboard/04/1": (0x12, 0x13, 0x22, 0x23, 0x70, 0x51),
+        "keyboard/04/2": (0x12, 0x13, 0x22, 0x23, 0x60, 0x61, 0x62, 0x63),
+        "keyboard/04/3": (0x12, 0x13, 0x22, 0x23, 0x70, 0x51, 0x64, 0x65),
+        "keyboard/06/0": (0x12, 0x13, 0x22, 0x23, 0x32, 0x33, 0x54, 0x55),
+        "keyboard/06/1": (0x12, 0x13, 0x22, 0x23, 0x32, 0x33, 0x70, 0x54),
+        "keyboard/06/2": (0x12, 0x13, 0x60, 0x22, 0x23, 0x61, 0x32, 0x33, 0x62, 0x54, 0x55, 0x63),
+        "keyboard/06/3": (0x12, 0x13, 0x64, 0x22, 0x23, 0x65, 0x32, 0x33, 0x70, 0x54, 0x55, None),
+        "keyboard/08/0": (0x12, 0x13, 0x22, 0x23, 0x50, 0x51, 0x52, 0x53),
+        "keyboard/08/1": (0x12, 0x13, 0x70, 0x22, 0x23, None, 0x50, 0x51, None, 0x52, 0x53, None),
+        "keyboard/08/2": (0x12, 0x13, 0x60, 0x22, 0x23, 0x61, 0x50, 0x51, 0x62, 0x52, 0x53, 0x63),
+        "keyboard/08/3": (0x12, 0x13, 0x64, 0x22, 0x23, 0x65, 0x50, 0x51, 0x70, 0x52, 0x53, None),
+    },
+)
+CARESSE_CONTROLS: Final = {
+    0x12: ("back_up", "Back up"),
+    0x13: ("back_down", "Back down"),
+    0x22: ("legs_up", "Legs up"),
+    0x23: ("legs_down", "Legs down"),
+    0x32: ("extra_section_up", "Extra section up"),
+    0x33: ("extra_section_down", "Extra section down"),
+    0x50: ("combined_up", "Combined up"),
+    0x51: ("combined_down", "Combined down"),
+    0x52: ("extra_movement_up", "Additional movement up"),
+    0x53: ("extra_movement_down", "Additional movement down"),
+    0x54: ("all_up", "All motors up"),
+    0x55: ("all_down", "All motors down"),
+    0x60: ("back_massage_up", "Back massage increase"),
+    0x61: ("back_massage_down", "Back massage decrease"),
+    0x62: ("foot_massage_up", "Foot massage increase"),
+    0x63: ("foot_massage_down", "Foot massage decrease"),
+    0x64: ("both_massage_up", "Both massage zones increase"),
+    0x65: ("both_massage_down", "Both massage zones decrease"),
+    0x70: ("under_bed_light", "Toggle under-bed light"),
+}
+CARESSE_SCAN_NAME: Final = "limoss"
+
+PROFILES: Final = {profile.key: profile for profile in (LEGACY, LIMOSS_REMOTE, FSM_RELAX, CARESSE)}
 
 
 def fsm_relax_layout(chair: bool, key_count: int, light: bool, massage: bool) -> str:

@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 from uuid import UUID
 
@@ -70,6 +71,7 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_BF,
     BED_TYPE_CALMA,
+    BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CASPER_BASE,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
@@ -168,6 +170,7 @@ from .const import (
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
     BED_TYPE_PURELY_SLEEP,
@@ -680,6 +683,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_STARCODE_M1X12: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     # The app step asks for massage; the pulse count bounds a held control.
     BED_TYPE_FSM_RELAX: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_CARESSE_LIMOSS: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_LIMOSS_REMOTE: _APP_DEFINED,
     BED_TYPE_VIBRADORM_APP: _APP_DEFINED,
     BED_TYPE_VMATBASIC: _APP_DEFINED,
@@ -2644,7 +2648,7 @@ def _m1x12_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {}
 
 
-def _fsm_relax_errors(data: Mapping[str, Any]) -> dict[str, str]:
+def _limoss_keyboard_errors(data: Mapping[str, Any], *, error_key: str) -> dict[str, str]:
     from .beds.fsm_relax.controller import FsmRelaxSetup
     from .beds.fsm_relax.state import validate_names
 
@@ -2658,7 +2662,7 @@ def _fsm_relax_errors(data: Mapping[str, Any]) -> dict[str, str]:
         )
         validate_names(data.get(CONF_FSM_RELAX_MEMORY_NAMES, [""] * 8))
     except ValueError:
-        return {"base": "fsm_relax_invalid"}
+        return {"base": error_key}
     return {}
 
 
@@ -4744,7 +4748,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             questions=(Question(
                 CONF_PROTOCOL_VARIANT,
                 _routes(bed_type),
-                (lambda _data: REQUIRED) if bed_type == BED_TYPE_RICHMAT_THOMAS else "auto",
+                (lambda _data: REQUIRED)
+                if bed_type in (BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH) else "auto",
             ),),
             validate=_richmat_mh_errors,
             imports=("beds.richmat_mh.controller",),
@@ -6438,6 +6443,23 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     },
     # The app's bed or chair, its optional controls, reversals and the eight
     # memory names. Shared advertisements do not identify the app.
+    BED_TYPE_CARESSE_LIMOSS: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 60,
+        },
+        questions=(
+            Question(CONF_PRODUCT_TYPE, {"bed": "Bed", "chair": "Chair"}),
+            Question(CONF_HAS_LIGHT, default=False, when={"field": CONF_PRODUCT_TYPE, "value": "bed"}),
+            Question(CONF_HAS_MASSAGE, default=False, when={"field": CONF_PRODUCT_TYPE, "value": "bed"}),
+            *(Question(key, default=False) for key in CONF_REVERSE_MOTORS[:2]),
+            Question(CONF_FSM_RELAX_MEMORY_NAMES, default=[""] * 8, text=True, multiple=True),
+        ),
+        validate=partial(_limoss_keyboard_errors, error_key="caresse_limoss_invalid"),
+        title=lambda _data: "Caresse (Limoss)",
+        imports=("beds.fsm_relax.controller",),
+    ),
     BED_TYPE_FSM_RELAX: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
@@ -6452,7 +6474,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             *(Question(key, default=False) for key in CONF_REVERSE_MOTORS),
             Question(CONF_FSM_RELAX_MEMORY_NAMES, default=[""] * 8, text=True, multiple=True),
         ),
-        validate=_fsm_relax_errors,
+        validate=partial(_limoss_keyboard_errors, error_key="fsm_relax_invalid"),
         title=lambda _data: "FSM Relax",
         imports=("beds.fsm_relax.controller",),
     ),

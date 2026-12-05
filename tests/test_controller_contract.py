@@ -560,6 +560,9 @@ async def _create_controller_for_bed_type(
         return await create_controller(coordinator, bed_type, variant or "selector-0001", client)
     if bed_type == const.BED_TYPE_ESHINE_OKIN:
         return await create_controller(coordinator, bed_type, variant or "eshine_e5000", client)
+    if bed_type == const.BED_TYPE_POSH_LAVISH:
+        variant = variant or "model_a7rm"
+        coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant
     if bed_type == const.BED_TYPE_RICHMAT_CLASSIC_APPS:
         variant = variant or "avocadoecobase"
         coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "6BRM", const.CONF_PROTOCOL_VARIANT: variant})

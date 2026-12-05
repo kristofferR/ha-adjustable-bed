@@ -2463,3 +2463,21 @@ FROZEN_FRAMES["richmat_classic_innova2"] = frozenset({
 
 FROZEN_FRAMES["richmat_classic_tss_remote"] = _tss_remote_frames()
 FROZEN_FRAMES["richmat_classic_axisdrive"] = _axisdrive_frames()
+
+
+def _posh_lavish_frames() -> frozenset[str]:
+    evidence = json.loads((Path(__file__).parent / "fixtures/posh_lavish_vectors.json").read_text())
+    frames = {
+        bytes.fromhex(literal).hex()
+        for commands in evidence["catalog"].values()
+        for _label, literal in commands
+    }
+    for vector in evidence["tests"]:
+        kind = vector["inputs"]["kind"]
+        if kind in ("frame", "basic"):
+            frames.add(bytes.fromhex(vector["expected_bytes"]).hex())
+    frames.update(("6e05000073", "6e06000074"))
+    return frozenset(frames)
+
+
+FROZEN_FRAMES["richmat_mh_posh_lavish"] = _posh_lavish_frames()

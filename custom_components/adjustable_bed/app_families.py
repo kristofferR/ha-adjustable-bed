@@ -27,6 +27,7 @@ from .const import (
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BEYOSA,
+    BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COOLBASE,
@@ -1328,23 +1329,24 @@ STARCODE_FAMILY: Final = AppFamily(
     clears_other_profiles=True,
 )
 
-# The two apps, then the generic controls the family row and detection choose.
+# The three apps, then the family's generic controls.
 # The Limoss Remote app needs its exact service and notifying command
 # characteristic, so a change to it checks the link first. The generic Limoss
 # route and FSM Relax write the shared command characteristic and switch
-# unchecked, as Configure switched them. Leaving enabled Limoss Remote
-# accessories sends the app's OFF commands before saving (config_flow).
+# unchecked, as Configure switched them. Leaving enabled Limoss Remote or
+# Caresse accessories sends the app's OFF commands before saving (config_flow).
 LIMOSS_FAMILY: Final = AppFamily(
     step="limoss_family",
     row=BED_TYPE_LIMOSS,
     name="Limoss / Stawett",
-    apps="Limoss Remote and FSM Relax apps, Stawett and older Limoss controls",
+    apps="Limoss Remote, FSM Relax and Caresse apps, Stawett and older Limoss controls",
     answers={
         "limoss_remote": Answer(BED_TYPE_LIMOSS_REMOTE),
         "fsm_relax": Answer(BED_TYPE_FSM_RELAX),
+        "caresse_limoss": Answer(BED_TYPE_CARESSE_LIMOSS),
         "generic": Answer(BED_TYPE_LIMOSS),
     },
-    routes=frozenset({BED_TYPE_LIMOSS_REMOTE, BED_TYPE_FSM_RELAX}),
+    routes=frozenset({BED_TYPE_LIMOSS_REMOTE, BED_TYPE_FSM_RELAX, BED_TYPE_CARESSE_LIMOSS}),
     offers_keep=keep_when_guiding,
     settled=_answered_elsewhere,
     clears_other_profiles=True,

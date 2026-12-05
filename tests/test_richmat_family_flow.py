@@ -46,6 +46,7 @@ APPS = [
     "best_mattress",
     "blvd_home",
     "harmony",
+    "posh_lavish",
     "idealbed",
     "thomas",
     "ruf",

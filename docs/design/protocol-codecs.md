@@ -816,3 +816,11 @@ unaddressed single-byte STOP and validated Generic Access name are separate
 encoder forms. The iloom profile owns its four memory slots and timing. The
 Linak runtime extension binds movement and save writes to one BLE connection.
 See [iloom bed control](../beds/linak.md#iloom-bed-control).
+
+## Caresse (Limoss)
+
+Caresse 1.3 reproduces all 48 frozen frames through the Limoss DD codec.
+The profile owns twenty keyboard tables, a process-wide frame counter and
+its separate keyboard and memory release bursts. The shared keyboard
+controller handles current-link admission, ordered queries, local raw memories
+and playback. See [Caresse (Limoss)](../beds/limoss.md#caresse-limoss).

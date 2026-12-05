@@ -598,6 +598,7 @@ BED_TYPE_COSYWORLD: Final = "cosyworld"
 BED_TYPE_MALOUF_NEW_OKIN: Final = "malouf_new_okin"
 BED_TYPE_MALOUF_LEGACY_OKIN: Final = "malouf_legacy_okin"
 BED_TYPE_MALOUF_APP: Final = "malouf_app"
+BED_TYPE_CARESSE_LIMOSS: Final = "caresse_limoss"
 BED_TYPE_FSM_RELAX: Final = "fsm_relax"
 CONF_FSM_RELAX_MEMORY_NAMES: Final = "fsm_relax_memory_names"
 BED_TYPE_SERENITY: Final = "serenity"  # Explicit Jordan's Serenity app profile
@@ -762,12 +763,14 @@ OKIN_LEGACY_REMOTE_BED_TYPES: Final = (BED_TYPE_FROLI_REMOTE, BED_TYPE_ROEWA_LEG
 CONF_FROLI_REMOTE_RECEIVER: Final = "froli_remote_receiver"
 CONF_ROEWA_LEGACY_RECEIVER: Final = "roewa_legacy_receiver"
 BED_TYPE_RICHMAT_THOMAS: Final = "richmat_thomas"  # com.richmat.thomas
+BED_TYPE_POSH_LAVISH: Final = "posh_lavish"  # com.richmat.posh_lavish
 BED_TYPE_LUNA: Final = "yuanfang_luna"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ZINUS,
         BED_TYPE_LUNA,
         BED_TYPE_RICHMAT_THOMAS,
+        BED_TYPE_POSH_LAVISH,
         "intellibed",
         BED_TYPE_QMS_TRIMIX,
         BED_TYPE_HASTENS,
@@ -893,6 +896,7 @@ RICHMAT_MH_APPS: Final[dict[str, str]] = {
     BED_TYPE_RICHMAT_BEST_MATTRESS: "best_mattress",
     BED_TYPE_RICHMAT_BLVD_HOME: "blvd_home",
     BED_TYPE_RICHMAT_HARMONY: "harmony",
+    BED_TYPE_POSH_LAVISH: "posh_lavish",
     BED_TYPE_RICHMAT_IDEALBED: "idealbed",
     BED_TYPE_RICHMAT_THOMAS: "thomas",
     **RUF_RICHMAT_APPS,
@@ -1036,6 +1040,7 @@ BED_TYPE_DIAGNOSTIC: Final = "diagnostic"
 HAS_LIGHT_DEFAULTS: Final[dict[str, bool]] = {
     BED_TYPE_LOGICDATA_APP: True,
     BED_TYPE_JIECANG_APP: True,
+    BED_TYPE_CARESSE_LIMOSS: False,
     BED_TYPE_FSM_RELAX: False,
     BED_TYPE_LIMOSS_REMOTE: False,
 }
@@ -1227,6 +1232,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_COSYWORLD,
     # Saved by 4.x; the connected bed picks the Gen2 or MlRM route.
     BED_TYPE_LEGGETT_PLATT,
+    BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_SERENITY,
     BED_TYPE_TRANQUIL,
@@ -1297,6 +1303,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RICHMAT_BEST_MATTRESS,
     BED_TYPE_RICHMAT_BLVD_HOME,
     BED_TYPE_RICHMAT_HARMONY,
+    BED_TYPE_POSH_LAVISH,
     BED_TYPE_RICHMAT_IDEALBED,
     BED_TYPE_RICHMAT_THOMAS,
     *RUF_RICHMAT_APPS,
@@ -2305,7 +2312,7 @@ NAME_RULE_VARIANTS_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_ADJUSTABLE_BED: frozenset({VARIANT_AUTO}),
     BED_TYPE_ADJUSTABLE_LUMBAR: frozenset({VARIANT_AUTO}),
     BED_TYPE_STARCODE_M1X12: frozenset({VARIANT_AUTO}),
-    **{bed_type: frozenset({VARIANT_AUTO}) for bed_type in RICHMAT_MH_APPS if bed_type != BED_TYPE_RICHMAT_THOMAS},
+    **{bed_type: frozenset({VARIANT_AUTO}) for bed_type in RICHMAT_MH_APPS if bed_type not in (BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH)},
 }
 SOLACE_VARIANT_FLEXIREST: Final = "flexirest"
 SOLACE_VARIANT_SOPHIE: Final = "sophie"
@@ -3473,6 +3480,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_CUSTOMATIC_CLARITY: (8, 120),
     BED_TYPE_CUSTOMATIC_JEROMES: (8, 120),
     BED_TYPE_CUSTOMATIC_REMEDY: (8, 120),
+    BED_TYPE_CARESSE_LIMOSS: (10, 60),
     BED_TYPE_FSM_RELAX: (10, 60),
     BED_TYPE_SERENITY: (10, 100),  # APK refresh cadence; bounded HA movement duration
     BED_TYPE_RIZE_REMEDY_II: (10, 100),

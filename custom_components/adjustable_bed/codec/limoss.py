@@ -41,6 +41,7 @@ MASSAGE_ZONES: Final = (0x60, 0x61, 0x62, 0x63, 0x64, 0x65)
 MASSAGE_OFF: Final = 0x66
 LIGHT: Final = 0x70
 LIGHT_OFF: Final = 0x71
+KEY_RELEASE: Final = 0x80
 STOP: Final = 0xFF
 POSITION_OPCODES: Final = (0x10, 0x20, 0x30, 0x40)
 
@@ -122,8 +123,8 @@ def flagged(opcode: int, reversals: Sequence[bool]) -> bytes:
 
 
 def release(opcode: int, reversals: Sequence[bool]) -> bytes:
-    """STOP carries the reversal flags; the recall release carries none."""
-    return flagged(opcode, reversals) if opcode == STOP else body(opcode)
+    """Keyboard release carries the reversal flags; memory release carries none."""
+    return flagged(opcode, reversals) if opcode in (STOP, KEY_RELEASE) else body(opcode)
 
 
 def motor(index: int, up: bool) -> int:

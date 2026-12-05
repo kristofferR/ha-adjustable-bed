@@ -185,6 +185,16 @@ def _mh_census(app: str) -> set[str]:
         queries.difference_update({mh.TX_AROMA, mh.TX_SPEECH})
     queries |= _RUF_RICHMAT_QUERIES.get(app, set())
     queries |= {mh.TX_START_DETECTION, mh.TX_STOP_DETECTION}
+    if app == "posh_lavish":
+        queries -= {mh.TX_SPEECH}
+        return {frame.hex() for frame in queries} | {
+            mh.stop_frame(mode).hex() for mode in (0, 1, 2)
+        } | {
+            mh.control_frame(control.code).hex()
+            for model_id in mh_bed.selectable_models(app)
+            if (model := mh_bed.load_model(app, model_id)) is not None
+            for control in model.controls
+        }
     codes = {
         mh.BTN_LED_OFF_CODE,
         mh.SMART_SET_LOCK_CODE,

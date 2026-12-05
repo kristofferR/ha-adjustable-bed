@@ -199,6 +199,7 @@ from .const import (
     BED_TYPE_BICOFLEX,
     BED_TYPE_BOBPOWERBASE,
     BED_TYPE_CALMA,
+    BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_CHEERS_SMART_BUTLER,
     BED_TYPE_COMFORT_BED,
@@ -292,6 +293,7 @@ from .const import (
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORTHO_TITAN_10,
+    BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_REMACRO,
@@ -642,6 +644,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         *MOTECK_ADAPTER_BED_TYPES,
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
+        BED_TYPE_CARESSE_LIMOSS,
         BED_TYPE_EMONS,
         BED_TYPE_CHEERS_SMART_BUTLER,
         BED_TYPE_REVERIE_REMOTE,
@@ -1396,7 +1399,7 @@ def _default_setup_route(bed_type: str) -> str:
 
     A row that asks its app's product starts on none, so nothing is guessed.
     """
-    if bed_type == BED_TYPE_RICHMAT_THOMAS:
+    if bed_type in (BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH):
         return VARIANT_AUTO
     if bed_type in VARIANT_REQUIRED_BED_TYPES and bed_type not in PRODUCT_QUESTION_BED_TYPES:
         apps = [variant for app_bed_type, variant in APP_VARIANT_CHOICES if app_bed_type == bed_type]
@@ -1580,19 +1583,23 @@ def _hide_owned_generic_fields(
             del schema[marker]
 
 
+_LIMOSS_FEATURE_APPS = {BED_TYPE_LIMOSS_REMOTE, BED_TYPE_CARESSE_LIMOSS}
+
+
 def _limoss_remote_features_left(
     previous: Mapping[str, Any], staged: Mapping[str, Any]
 ) -> tuple[bool, bool] | None:
-    """Return the light and massage to keep when leaving enabled Limoss Remote features.
-
-    None when nothing is turned off: only an enabled Limoss Remote feature has
-    OFF commands to send.
-    """
-    if previous.get(CONF_BED_TYPE) != BED_TYPE_LIMOSS_REMOTE:
+    """Return the accessories to keep when saving a change that turns one off."""
+    app = previous.get(CONF_BED_TYPE)
+    if app not in _LIMOSS_FEATURE_APPS:
         return None
-    remote = staged.get(CONF_BED_TYPE) == BED_TYPE_LIMOSS_REMOTE
-    light = remote and bool(staged.get(CONF_HAS_LIGHT, False))
-    massage = remote and bool(staged.get(CONF_HAS_MASSAGE, False))
+    if app == BED_TYPE_CARESSE_LIMOSS and previous.get(CONF_PRODUCT_TYPE, "bed") != "bed":
+        return None
+    same_app = staged.get(CONF_BED_TYPE) == app
+    if app == BED_TYPE_CARESSE_LIMOSS:
+        same_app = same_app and staged.get(CONF_PRODUCT_TYPE, previous.get(CONF_PRODUCT_TYPE, "bed")) == "bed"
+    light = same_app and bool(staged.get(CONF_HAS_LIGHT, False))
+    massage = same_app and bool(staged.get(CONF_HAS_MASSAGE, False))
     if (previous.get(CONF_HAS_LIGHT, False) and not light) or (
         previous.get(CONF_HAS_MASSAGE, False) and not massage
     ):
@@ -1603,7 +1610,7 @@ def _limoss_remote_features_left(
 async def _async_turn_off_limoss_remote_features(
     runtime: object, light: bool, massage: bool, *, side: str | None = None
 ) -> bool:
-    """Send the Limoss Remote OFF commands through the live runtime; True once done.
+    """Send the Limoss accessory OFF commands through the live runtime; True once done.
 
     ``side`` names one receiver of a separate-address pair. Its commands run
     through the pair, so they take the pair's command lanes like its entities.
@@ -1622,7 +1629,14 @@ async def _async_turn_off_limoss_remote_features(
 
     async def disable_features(controller: BedController) -> None:
         nonlocal completed
-        await apply_limoss_remote_features(controller, light, massage, persist=False)
+        if receiver.bed_type == BED_TYPE_CARESSE_LIMOSS:
+            await async_import_modules(receiver.hass, "beds.fsm_relax.caresse")
+            from .beds.base import require_controller
+            from .beds.fsm_relax.caresse import CaresseController
+
+            await require_controller(controller, CaresseController).turn_off_features(light, massage)
+        else:
+            await apply_limoss_remote_features(controller, light, massage, persist=False)
         if receiver.cancel_command.is_set():
             raise asyncio.CancelledError
         completed = True
@@ -13252,10 +13266,9 @@ class AdjustableBedOptionsFlow(
 
             async def commit_global_settings() -> ConfigFlowResult | None:
                 """Apply global and hardware changes before confirming the review."""
-                if not separate_address_pair and BED_TYPE_LIMOSS_REMOTE in (
-                    bed_type,
-                    self.config_entry.data.get(CONF_BED_TYPE),
-                ):
+                if not separate_address_pair and _LIMOSS_FEATURE_APPS.intersection((
+                    bed_type, self.config_entry.data.get(CONF_BED_TYPE),
+                )):
                     from .coordinator import AdjustableBedCoordinator
 
                     runtime = self._bond_target_coordinator()

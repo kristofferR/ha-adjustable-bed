@@ -75,6 +75,7 @@ from .const import (
     BED_MOTOR_PULSE_DEFAULTS,
     BED_TYPE_AMBIENT,
     BED_TYPE_BEDTECH,
+    BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COSYWORLD,
@@ -1456,10 +1457,16 @@ class AdjustableBedCoordinator(
         """
         if self._bed_type != BED_TYPE_FSM_RELAX:
             raise ValueError("The capability reply belongs to the FSM Relax app profile")
+        self.remember_limoss_keyboard_capabilities(body)
+
+    def remember_limoss_keyboard_capabilities(self, body: bytes) -> None:
+        """Persist the selected keyboard app's capability reply for offline entities."""
+        if self._bed_type not in (BED_TYPE_FSM_RELAX, BED_TYPE_CARESSE_LIMOSS):
+            raise ValueError("The capability reply belongs to a Limoss keyboard app")
         capabilities = dict(self.entry.data.get("capabilities") or {})
-        if capabilities.get("fsm_relax") == body.hex():
+        if capabilities.get(self._bed_type) == body.hex():
             return
-        capabilities["fsm_relax"] = body.hex()
+        capabilities[self._bed_type] = body.hex()
         self._begin_internal_entry_update(self._ble_bond_established)
         self._async_persist_config({**self.entry.data, "capabilities": capabilities})
 

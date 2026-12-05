@@ -7,6 +7,7 @@ from functools import cache
 from pathlib import Path
 
 from ...catalog_json import Node, load
+from ...profiles import posh_lavish
 from ...profiles.richmat_mh_apps import APPS, models
 from .controller import Control, Features, Model
 
@@ -54,11 +55,36 @@ def _features(node: Node) -> Features:
     )
 
 
+def _posh_surfaces() -> dict[str, Surface]:
+    result = {}
+    for model_id, layout in posh_lavish.LAYOUTS.items():
+        features = Features(
+            led=False, btn_led=False, aroma=False, snore=False, music=False, sleep=False,
+            sleep_type=None, speech=False, smart_set_lock=False, smart_light_lock=False,
+            new_alarm=False, alarm=tuple(posh_lavish.CONTROLS[key][4] for key in layout.alarm),
+            snore_list=(), alarm_call=(), angles=(), intensity=(), motor_modes=(), call=False,
+        )
+        model = Model(
+            posh_lavish.APP, model_id,
+            tuple(Control("L", *posh_lavish.CONTROLS[key]) for key in layout.controls),
+            features,
+        )
+        mode_groups: dict[str, tuple[str, ...]] = (
+            {"GROUP_SPLIT": ("Mode1", "Mode2", "Mode3")}
+            if model_id == "a7rm_split"
+            else {"SINGLE": ("Mode1",)}
+        )
+        result[model_id] = Surface(model, mode_groups, (), (), ())
+    return result
+
+
 @cache
 def _surfaces(app: str) -> dict[str, Surface]:
     """Load off the HA event loop, only for the explicitly selected app."""
     if app not in APPS:
         raise ValueError("Choose the app that owns this receiver")
+    if app == posh_lavish.APP:
+        return _posh_surfaces()
     result = {}
     for model, node in load(Path(__file__).with_name("data"), app).entries().items():
         record = node.record("controls", "features", "mode_groups", "aliases", "speech", "remote_long")
