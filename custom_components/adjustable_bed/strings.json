@@ -3973,6 +3973,9 @@
       "minamoto_enable_alarm": {
         "name": "Enable saved alarm {slot}"
       },
+      "mlily0_reapply_alarm": {
+        "name": "Reapply saved alarm"
+      },
       "simmons_inclined_left": {
         "name": "Inclined left"
       },
@@ -17643,6 +17646,9 @@
     },
     "mlily0_alarm_repeat": {
       "message": "Select no days for a one-time alarm or all seven days for a daily alarm."
+    },
+    "mlily0_alarm_not_saved": {
+      "message": "Set an alarm and wait for the bed to acknowledge it before reapplying it."
     },
     "mlily0_native_actions": {
       "message": "Use Set alarm to change the alarm or Set bed clock to set the time."

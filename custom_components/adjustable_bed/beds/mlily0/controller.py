@@ -6,14 +6,15 @@ import asyncio
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...codec import richmat as codec
+from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.mlily0 import ACTIONS, PROFILES
+from ...profiles.mlily0 import ACTIONS, ALARM_PRESETS, PROFILES
 from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
@@ -27,12 +28,8 @@ from .receive import Receiver
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
-WAKE_ACTIONS = {
-    "flat": "MotorReset", "zero_g": "ZeroGravity", "anti_snore": "AntiSnoring",
-    "reading": "ReadingPosition", "tv": "TVPosition", "yoga": "YogaPosition",
-    "get_up": "HelpGetUp", "lounge": "LoungePosition", "deep_sleep": "SleepPosition",
-    "memory_1": "MemoryPosition1", "memory_2": "MemoryPosition2",
-}
+REAPPLY_ALARM: Final = "mlily0_reapply_alarm"
+SAVED_ALARM_AVAILABLE: Final = StateKey[bool]("mlily0_saved_alarm_available")
 
 
 @dataclass(slots=True)
@@ -106,12 +103,20 @@ class MlilyController(MlilyRemoteController):
                 or type(minute) is not int
                 or not 0 <= minute < 60
                 or not isinstance(action, str)
-                or WAKE_ACTIONS.get(action) not in self.alarm_modes
+                or (preset := ALARM_PRESETS.get(action)) is None
+                or preset[0] not in self.alarm_modes
                 or type(daily) is not bool
                 or (daily and not self.product[10])
             ):
                 raise ValueError("Invalid saved MLILY 3.1.1 alarm")
+        had_alarm = bool(self._alarm)
         self._alarm = dict(state)
+        if had_alarm != bool(self._alarm):
+            self.forward_controller_state_update(SAVED_ALARM_AVAILABLE, bool(self._alarm))
+
+    @property
+    def retain_live_controller_offline(self) -> bool:
+        return bool(self.alarm_modes)
 
     def on_app_state_replaced(self) -> None:
         self._alarm_change = None
@@ -163,7 +168,24 @@ class MlilyController(MlilyRemoteController):
 
         spec = catalog_button("mlily0_exit_limit", "Exit Limit", initialize)
         assert spec is not None
-        return (*super().controller_button_specs, spec)
+        buttons = (*super().controller_button_specs, spec)
+        if not self.alarm_modes:
+            return buttons
+        return (*buttons, ControllerButtonSpec(
+            REAPPLY_ALARM,
+            "Reapply saved alarm",
+            lambda controller: require_controller(controller, MlilyController)._reapply_alarm(),
+            "mdi:alarm-check",
+            translation_key="mlily0_reapply_alarm",
+            cancel_movement=False,
+            scheduler_resource="configuration",
+            combine_sides=False,
+        ))
+
+    def controller_button_available(self, key: str) -> bool:
+        if key == REAPPLY_ALARM:
+            return bool(self._alarm)
+        return super().controller_button_available(key)
 
     @property
     def alarm_modes(self) -> tuple[str, ...]:
@@ -171,7 +193,7 @@ class MlilyController(MlilyRemoteController):
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
-        modes = tuple(key for key, name in WAKE_ACTIONS.items() if name in self.alarm_modes)
+        modes = tuple(key for key, (name, _) in ALARM_PRESETS.items() if name in self.alarm_modes)
         if not modes:
             return None
         return AlarmCapability(wake_actions=modes, weekdays=self.product[10], requires_wake_action=True)
@@ -179,22 +201,39 @@ class MlilyController(MlilyRemoteController):
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         if not self.alarm_modes:
             raise invalid("alarm_not_supported", device_name=self._coordinator.name)
-        if alarm.enabled and WAKE_ACTIONS.get(alarm.wake_action) not in self.alarm_modes:
+        preset = ALARM_PRESETS.get(alarm.wake_action)
+        if alarm.enabled and (preset is None or preset[0] not in self.alarm_modes):
             raise invalid("alarm_wake_action_not_supported", device_name=self._coordinator.name,
                           wake_action=alarm.wake_action,
-                          wake_actions=", ".join(key for key, name in WAKE_ACTIONS.items() if name in self.alarm_modes))
+                          wake_actions=", ".join(key for key, (name, _) in ALARM_PRESETS.items() if name in self.alarm_modes))
         if alarm.weekdays and (not self.product[10] or alarm.weekdays != tuple(range(7))):
             raise invalid("mlily0_alarm_repeat")
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)
-        link = self._current()
-        minutes = 0
         code = 0
         if alarm.enabled:
-            minutes = alarm.minutes_until(dt_util.now())
-            name = WAKE_ACTIONS[alarm.wake_action]
+            name, _ = ALARM_PRESETS[alarm.wake_action]
             code = next(self.action_catalog[i][1] for i in self.product[4] if self.action_catalog[i][0] == name)
+        await self._write_alarm(alarm, code)
+
+    async def _reapply_alarm(self) -> None:
+        if not self._alarm:
+            raise invalid("mlily0_alarm_not_saved")
+        hour, minute = self._alarm["hour"], self._alarm["minute"]
+        action = self._alarm["wake_action"]
+        assert type(hour) is int and type(minute) is int and isinstance(action, str)
+        request = AlarmRequest(
+            enabled=True, hour=hour, minute=minute, wake_action=action,
+            weekdays=tuple(range(7)) if self._alarm["daily"] else (),
+            reference_time=dt_util.now(),
+        )
+        self.validate_alarm(request)
+        await self._write_alarm(request, ALARM_PRESETS[action][1])
+
+    async def _write_alarm(self, alarm: AlarmRequest, code: int) -> None:
+        link = self._current()
+        minutes = alarm.minutes_until(dt_util.now()) if alarm.enabled else 0
         low, high = codec.countdown(minutes, code)
         if not await self._write(low, link):
             return
@@ -225,6 +264,7 @@ class MlilyController(MlilyRemoteController):
             return
         alarm = change.request
         self._alarm_change = None
+        had_alarm = bool(self._alarm)
         self._alarm = (
             {
                 "hour": alarm.hour,
@@ -235,6 +275,8 @@ class MlilyController(MlilyRemoteController):
             if alarm.enabled else {}
         )
         self._coordinator.save_app_state(self)
+        if had_alarm != bool(self._alarm):
+            self.forward_controller_state_update(SAVED_ALARM_AVAILABLE, bool(self._alarm))
 
     async def stop_all(self) -> None:
         await settled(super().stop_all())
