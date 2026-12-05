@@ -5039,8 +5039,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_COUNT: 1,
             CONF_HAS_MASSAGE: False,
             CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_PRODUCT_TYPE: cheers_smart_bed_app.STORAGE_PLATFORM,
         },
+        derive=lambda _data: {CONF_PRODUCT_TYPE: cheers_smart_bed_app.STORAGE_PLATFORM},
         title=lambda _data: cheers_smart_bed_app.APP_NAME_101,
     ),
     BED_TYPE_CHEERS_SMART_BED: _asking(
