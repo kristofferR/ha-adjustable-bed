@@ -11,6 +11,7 @@ SCAN_TERMS: Final = ("QRRM", "COOL", "MPE_", "209A", "BED-")
 TICK_MS: Final = 100
 PROBE_DELAY_S: Final = 1.0
 PRESET_SAVE_S: Final = 3.0
+FLAT_LONG_PRESS_S: Final = 3.0
 RECEIVE_EXPIRY_S: Final = 0.5
 
 MOTORS: Final = {
@@ -19,6 +20,7 @@ MOTORS: Final = {
     "head_feet": (0x29, 0x2A),
 }
 FLAT: Final = 0x31
+FLAT_LONG_PRESS: Final = 0x00
 PRESETS: Final = {
     "tv": (0x58, 0x64),
     "anti_snore": (0x46, 0x69),

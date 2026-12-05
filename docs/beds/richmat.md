@@ -16420,6 +16420,8 @@ Head, foot and combined movement have renewable holds. Releasing a hold sends
 STOP on the same selected side, even when release comes before the first
 movement. Flat and preset recall each send one command. The save buttons and
 memory programming wait for the app's save threshold before writing.
+**Flat (long press)** sends the app's separate long-press command after three
+seconds. The receiver's response to this command remains unverified.
 
 Wave models add massage intensity steps for the head and foot, pattern cycling,
 off and a timer. A Wave bed that answers the light probe also offers toggle,
@@ -16439,6 +16441,7 @@ apply to the receiver.
 | Head and foot down | All models | `2A` | `6E 01 00 2A 99` | `6E 01 01 2A 9A` |
 | STOP | All models | `6E` | `6E 01 00 6E DD` | `6E 01 01 6E DE` |
 | Flat | All models | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` |
+| Flat (long press) | All models | `00` | `6E 01 00 00 6F` | `6E 01 01 00 70` |
 | TV recall | All models | `58` | `6E 01 00 58 C7` | `6E 01 01 58 C8` |
 | TV save | All models | `64` | `6E 01 00 64 D3` | `6E 01 01 64 D4` |
 | Anti-snore recall | All models | `46` | `6E 01 00 46 B5` | `6E 01 01 46 B6` |
@@ -16479,6 +16482,7 @@ apply to the receiver.
 | Local clock | After the probes |
 | Movement | First tick after 100 ms, then every 100 ms |
 | Preset save | One write after 3 s |
+| Flat (long press) | One write after 3 s |
 | Partial notification expiry | 0.5 s |
 <!-- /generated -->
 
