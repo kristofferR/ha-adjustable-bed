@@ -183,6 +183,9 @@
       "local_name": "200U*"
     },
     {
+      "local_name": "200[uU]&[iI]*"
+    },
+    {
       "local_name": "200i*"
     },
     {
@@ -202,6 +205,9 @@
     },
     {
       "local_name": "400I*"
+    },
+    {
+      "local_name": "400[iI]*"
     },
     {
       "local_name": "400i*"
@@ -246,6 +252,9 @@
       "local_name": "800I*"
     },
     {
+      "local_name": "800[iI]*"
+    },
+    {
       "local_name": "800i*"
     },
     {
@@ -255,7 +264,19 @@
       "local_name": "A0RN*"
     },
     {
+      "local_name": "A0R[mM]*"
+    },
+    {
+      "local_name": "A0r[mM]*"
+    },
+    {
       "local_name": "A1RM*"
+    },
+    {
+      "local_name": "A1R[mM]*"
+    },
+    {
+      "local_name": "A1r[mM]*"
     },
     {
       "local_name": "A2RM*"
@@ -2798,7 +2819,31 @@
       "local_name": "MPRN*"
     },
     {
+      "local_name": "MPe_[hH][jJ]001*"
+    },
+    {
       "local_name": "MPe_[hH][jJ]002*"
+    },
+    {
+      "local_name": "MPe_[hH][jJ]003*"
+    },
+    {
+      "local_name": "MPe_[hH][jJ]005*"
+    },
+    {
+      "local_name": "MPe_[hH][jJ]006*"
+    },
+    {
+      "local_name": "MPe_[hH][jJ]008*"
+    },
+    {
+      "local_name": "MPe_[hH][jJ]010*"
+    },
+    {
+      "local_name": "MPe_[hH][jJ]011*"
+    },
+    {
+      "local_name": "MPe_[hH][jJ]012*"
     },
     {
       "local_name": "MQRM*"
@@ -2882,7 +2927,31 @@
       "local_name": "Mouselet*"
     },
     {
+      "local_name": "MpE_[hH][jJ]001*"
+    },
+    {
       "local_name": "MpE_[hH][jJ]002*"
+    },
+    {
+      "local_name": "MpE_[hH][jJ]003*"
+    },
+    {
+      "local_name": "MpE_[hH][jJ]005*"
+    },
+    {
+      "local_name": "MpE_[hH][jJ]006*"
+    },
+    {
+      "local_name": "MpE_[hH][jJ]008*"
+    },
+    {
+      "local_name": "MpE_[hH][jJ]010*"
+    },
+    {
+      "local_name": "MpE_[hH][jJ]011*"
+    },
+    {
+      "local_name": "MpE_[hH][jJ]012*"
     },
     {
       "local_name": "MpeV2B-1*"
@@ -2933,7 +3002,31 @@
       "local_name": "MpeV3L-9*"
     },
     {
+      "local_name": "Mpe_[hH][jJ]001*"
+    },
+    {
       "local_name": "Mpe_[hH][jJ]002*"
+    },
+    {
+      "local_name": "Mpe_[hH][jJ]003*"
+    },
+    {
+      "local_name": "Mpe_[hH][jJ]005*"
+    },
+    {
+      "local_name": "Mpe_[hH][jJ]006*"
+    },
+    {
+      "local_name": "Mpe_[hH][jJ]008*"
+    },
+    {
+      "local_name": "Mpe_[hH][jJ]010*"
+    },
+    {
+      "local_name": "Mpe_[hH][jJ]011*"
+    },
+    {
+      "local_name": "Mpe_[hH][jJ]012*"
     },
     {
       "local_name": "Mw-[zZ][nN][cC]*",
@@ -4240,6 +4333,18 @@
       "local_name": "ZZRM*"
     },
     {
+      "local_name": "a0R[mM]*"
+    },
+    {
+      "local_name": "a0r[mM]*"
+    },
+    {
+      "local_name": "a1R[mM]*"
+    },
+    {
+      "local_name": "a1r[mM]*"
+    },
+    {
       "local_name": "bAS[eE]*",
       "connectable": true
     },
@@ -4414,10 +4519,58 @@
       "local_name": "mLr[mM]*"
     },
     {
+      "local_name": "mPE_[hH][jJ]001*"
+    },
+    {
       "local_name": "mPE_[hH][jJ]002*"
     },
     {
+      "local_name": "mPE_[hH][jJ]003*"
+    },
+    {
+      "local_name": "mPE_[hH][jJ]005*"
+    },
+    {
+      "local_name": "mPE_[hH][jJ]006*"
+    },
+    {
+      "local_name": "mPE_[hH][jJ]008*"
+    },
+    {
+      "local_name": "mPE_[hH][jJ]010*"
+    },
+    {
+      "local_name": "mPE_[hH][jJ]011*"
+    },
+    {
+      "local_name": "mPE_[hH][jJ]012*"
+    },
+    {
+      "local_name": "mPe_[hH][jJ]001*"
+    },
+    {
       "local_name": "mPe_[hH][jJ]002*"
+    },
+    {
+      "local_name": "mPe_[hH][jJ]003*"
+    },
+    {
+      "local_name": "mPe_[hH][jJ]005*"
+    },
+    {
+      "local_name": "mPe_[hH][jJ]006*"
+    },
+    {
+      "local_name": "mPe_[hH][jJ]008*"
+    },
+    {
+      "local_name": "mPe_[hH][jJ]010*"
+    },
+    {
+      "local_name": "mPe_[hH][jJ]011*"
+    },
+    {
+      "local_name": "mPe_[hH][jJ]012*"
     },
     {
       "local_name": "mW-[zZ][nN][cC]*",
@@ -4444,10 +4597,58 @@
       "local_name": "motos*"
     },
     {
+      "local_name": "mpE_[hH][jJ]001*"
+    },
+    {
       "local_name": "mpE_[hH][jJ]002*"
     },
     {
+      "local_name": "mpE_[hH][jJ]003*"
+    },
+    {
+      "local_name": "mpE_[hH][jJ]005*"
+    },
+    {
+      "local_name": "mpE_[hH][jJ]006*"
+    },
+    {
+      "local_name": "mpE_[hH][jJ]008*"
+    },
+    {
+      "local_name": "mpE_[hH][jJ]010*"
+    },
+    {
+      "local_name": "mpE_[hH][jJ]011*"
+    },
+    {
+      "local_name": "mpE_[hH][jJ]012*"
+    },
+    {
+      "local_name": "mpe_[hH][jJ]001*"
+    },
+    {
       "local_name": "mpe_[hH][jJ]002*"
+    },
+    {
+      "local_name": "mpe_[hH][jJ]003*"
+    },
+    {
+      "local_name": "mpe_[hH][jJ]005*"
+    },
+    {
+      "local_name": "mpe_[hH][jJ]006*"
+    },
+    {
+      "local_name": "mpe_[hH][jJ]008*"
+    },
+    {
+      "local_name": "mpe_[hH][jJ]010*"
+    },
+    {
+      "local_name": "mpe_[hH][jJ]011*"
+    },
+    {
+      "local_name": "mpe_[hH][jJ]012*"
     },
     {
       "local_name": "mw-[zZ][nN][cC]*",

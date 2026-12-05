@@ -15,6 +15,7 @@ from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.address_lock import async_get_connect_lock
 from custom_components.adjustable_bed.beds.richmat.smart_base import SmartBaseController
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
+from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.config_flow import _confident_auto_detect
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
@@ -86,15 +87,115 @@ def make_client(*services, address=ADDRESS):
     return client
 
 
-def make_controller(hass, client, verified_app):
+def make_controller(hass, client, verified_app, product=None):
     coordinator = MagicMock(
         hass=hass, client=client, cancel_command=asyncio.Event(), motor_pulse_count=3
     )
     coordinator.entry.data = entry_profile(verified_app)
+    if product is not None:
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = product
     controller = SmartBaseController(coordinator, app=verified_app)
     session = session_for(controller, client)
     session.address, session.hass = ADDRESS, hass
     return controller, session
+
+
+def receiver_service(key):
+    route = codec.TRANSPORTS[key]
+    gatt = service()
+    gatt.uuid = route.service_uuid
+    gatt.characteristics[0].uuid = route.write_uuid
+    gatt.characteristics[1].uuid = route.notify_uuid
+    return gatt
+
+
+@pytest.mark.parametrize("transport", ["w2", "n1", "w4"])
+async def test_alternate_app_transport_and_original_link_release(hass, verified_app, transport):
+    selected = receiver_service(transport)
+    # The service returned earliest by Bleak does not necessarily win.
+    services = (receiver_service("w4"), selected) if transport != "w4" else (selected,)
+    client = make_client(*services)
+    controller, session = make_controller(hass, client, verified_app)
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(verified_app=verified_app)),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        await controller.preset_flat()
+    expected = ("31", "6e") if transport == "n1" else ("6e02010071", "6e010031a0", "6e01006edd")
+    assert frames(client) == [bytes.fromhex(value) for value in expected]
+    assert client.start_notify.await_args.args[0] is selected.characteristics[1]
+    assert all(call.args[0] is selected.characteristics[0] for call in client.write_gatt_char.await_args_list)
+
+
+@pytest.mark.parametrize(
+    ("product", "name", "slots", "motor_packet"),
+    [("A0RM", "400I0001", 3, "3f"), ("A1RM", "800I0001", 2, "41")],
+)
+async def test_named_layout_motor_and_save(hass, verified_app, product, name, slots, motor_packet):
+    client = make_client(receiver_service("n1"))
+    controller, session = make_controller(hass, client, verified_app, product)
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(local_name=name, verified_app=verified_app)),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        assert controller.memory_slot_count == slots
+        assert controller.supports_preset_anti_snore is (product == "A0RM")
+        await controller.motor_control_specs[-1].open_fn(controller)
+        await controller.preset_memory(slots)
+        await controller.program_memory(slots)
+    assert [packet.hex() for packet in frames(client)] == [
+        motor_packet, motor_packet, motor_packet, "6e", f"{0x2D + slots:02x}", "6e",
+        f"{0x2A + slots:02x}", "6e",
+    ]
+
+
+async def test_bedtech_reset_requires_confirmation_and_aroma_requires_report(hass):
+    client = make_client(receiver_service("w2"))
+    controller, session = make_controller(hass, client, app.BEDTECH, "MLRM")
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(local_name="MLRM1234")),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+        reset = next(spec for spec in controller.controller_button_specs if spec.key == "smart_base_reset")
+        assert reset.requires_confirmation and reset.enforce_confirmation and reset.hold is None
+        await reset.press_fn(controller)
+        with raises_key("smart_base_settings"):
+            await controller.set_aroma((1, 60, 12))
+        report(controller, client, "6e1a000189")
+        await controller.set_aroma((1, 60, 12))
+    assert [packet.hex() for packet in frames(client)] == [
+        "6e02010071", "6e010062d1", "6e01006edd", "6e1a000088", "6e1b00018a", "6e1c003cc6", "6e1d000c97",
+    ]
+
+
+async def test_easy_rest_a0rm_setup_keeps_selected_layout_and_numeric_axes(hass):
+    flow = setup_flow(hass)
+    flow._verification_possible = lambda: False
+    client = make_client(receiver_service("n1"))
+    gate = _patch_gate("hci0", -55)
+    gate._result[1].address = ADDRESS
+    info = advertisement(local_name="400I1234", verified_app=app.EASY_REST)
+    with (
+        gate,
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=info),
+        patch("bleak_retry_connector.establish_connection", AsyncMock(return_value=client)),
+    ):
+        form = await flow.async_step_richmat_family({"choice": app.EASY_REST.key})
+        assert form["step_id"] == "profile_questions"
+        progress = await flow.async_step_profile_questions({const.CONF_PRODUCT_TYPE: "A0RM"})
+        task = progress["progress_task"]
+        assert task is not None
+        await task
+        await flow.async_step_setup_progress()
+        await flow.async_step_verify_connection()
+        result = await flow.async_step_verify_connection({"action": "finish"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][const.CONF_PRODUCT_TYPE] == "A0RM"
+    assert result["data"][const.CONF_MOTOR_COUNT] == 3
+    assert result["data"][const.CONF_HAS_MASSAGE] is True
 
 
 @pytest.mark.parametrize("name", ["200IV2", "200iv2", "FC200", "200IV2-extra", "Other"])

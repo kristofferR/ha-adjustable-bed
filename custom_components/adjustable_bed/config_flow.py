@@ -8005,6 +8005,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             wait_progress=self.async_report_progress,
             path_reporter=self.async_report_path,
             client_tracker=self.async_track_client,
+            a8rm_product=self._pending_entry.get(CONF_PRODUCT_TYPE),
             **(
                 {"sealy_smart_life_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE else {}
@@ -8490,6 +8491,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         hilding_anders_selection: Mapping[str, object] | None = None,
         migration_check: Callable[[BleakClient], None] | None = None,
         require_fresh_gatt: bool = False,
+        a8rm_product: object = None,
         jd_jingzao_selection: Mapping[str, Any] | None = None,
         comfortbase_ore_selection: Mapping[str, object] | None = None,
         qms_trimix_selection: Mapping[str, object] | None = None,
@@ -8919,7 +8921,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await async_import_modules(self.hass, "beds.richmat.smart_base")
                         from .beds.richmat.smart_base import require_receiver
 
-                        require_receiver(self.hass, address, a8rm_app)
+                        require_receiver(self.hass, address, a8rm_app, a8rm_product)
                         if device.address.upper() != address.upper():
                             raise BedNotConnectedError(a8rm_app.receiver_error)
                     if iflex_receiver is not None:
@@ -9544,7 +9546,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         if not services_discovered:
                             raise BedNotConnectedError(a8rm_app.gatt_error)
-                        require_receiver(self.hass, address, a8rm_app)
+                        require_receiver(self.hass, address, a8rm_app, a8rm_product)
                         select_link(client, a8rm_app, address=address)
                         report.a8rm_receiver_verified = True
                         report.service_count = len(list(client.services))

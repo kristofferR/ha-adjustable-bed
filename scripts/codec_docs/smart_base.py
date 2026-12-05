@@ -46,10 +46,30 @@ def render(app: p.A8rmApp = p.SMART_BASE) -> str:
         ("Tap release delay / save threshold", f"{p.TAP_RELEASE_MS} / {p.SAVE_MS} ms"),
         query_timing,
     ])
-    return (
+    rendered = (
         "\n".join(_table(("Action", "W1 value" if app is p.EASY_REST else "P1 value"), rows))
         + "\n\n"
         + "\n".join(_table(("Setting", "Value"), settings))
+    )
+    if not app.requires_verified_receiver:
+        return rendered
+    routes = [
+        (key.upper(), f"`{route.service_uuid}`", "Raw key" if route.single else "Framed key")
+        for key in ("w1", "w2", "n1", "w4")
+        for route in (codec.TRANSPORTS[key],)
+    ]
+    models = p.bedtech_layouts()
+    extra = [
+        (key, action.replace("_", " "), _hex(codec.command(move.framed)), _hex(bytes((move.raw,))))
+        for key in ("A0RM", "A1RM")
+        for action, move in models[key].bindings.items()
+        if move.raw is not None and action in {
+            "motor_3_up", "motor_3_down", "motor_4_up", "motor_4_down", "tv", "anti_snore",
+        }
+    ]
+    return (
+        rendered + "\n\n" + "\n".join(_table(("Priority", "Service", "Key encoding"), routes))
+        + "\n\n" + "\n".join(_table(("Layout", "Action", "Framed", "Raw"), extra))
     )
 
 
