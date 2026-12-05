@@ -1,10 +1,8 @@
-"""ErgoBQ uses product service data, not a unique service UUID or name gate.
+"""ErgoBQ's scan-name tokens lead to a separate product service-data check."""
 
-The Nordic UART service is shared. Detection refines existing scan candidates
-by their exact 16-byte product ID; manual setup is always available. The
-unreconciled native initial scan filters do not establish a broader matcher.
-"""
+from ..profiles.ergobq import SCAN_NAMES
+from ._hints import Hint, names
 
-from ._hints import Hint
-
-HINTS: tuple[Hint, ...] = ()
+HINTS: tuple[Hint, ...] = (
+    names(*SCAN_NAMES, bed_types={"ergobq"}, anywhere=True, connectable=True),
+)

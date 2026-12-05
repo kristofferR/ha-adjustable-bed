@@ -10,6 +10,7 @@ from bluetooth_data_tools import parse_advertisement_data
 from homeassistant.components import bluetooth
 
 from ..beds.bluez_write import native_bluez_backend
+from ..beds.proxy_write import esphome_peer
 from ..bluetooth_freshness import async_check_advertisement, has_fresh_advertisement_timestamp
 from ..bluetooth_transport import (
     client_source,
@@ -51,6 +52,7 @@ if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
     from bleak.backends.characteristic import BleakGATTCharacteristic
+    from bleak_esphome.backend.client import ESPHomeClient
     from homeassistant.core import HomeAssistant
 
 REFRESH_MS: Final = 100
@@ -81,6 +83,7 @@ class Receiver:
     notification_role: bool = True
     strict_path: bool = False
     management_backend_error: Callable[[], BedNotConnectedError] | None = None
+    proxy_response_writes: bool = False
 
     @property
     def bounded_writes(self) -> bool:
@@ -186,11 +189,12 @@ def confirmed_address(answer: object, address: str) -> bool:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HugelRoles(Roles):
     notifier: BleakGATTCharacteristic
-    backend: BleakClientBlueZDBus
+    backend: BleakClientBlueZDBus | None
+    proxy: ESPHomeClient | None
 
 
 class HugelReceiver(Receiver):
-    """Admit the selected address with exact GATT roles on native BlueZ."""
+    """Admit the selected address with exact GATT roles on BlueZ or ESPHome."""
 
     def require_candidate(self, hass: HomeAssistant, address: str) -> None:
         if not async_check_advertisement(hass, address, connectable_only=True).is_fresh:
@@ -198,13 +202,14 @@ class HugelReceiver(Receiver):
 
     def require_route(self, client: BleakClient, expected_source: str | None) -> None:
         super().require_route(client, expected_source)
-        if native_bluez_backend(client) is None:
+        if native_bluez_backend(client) is None and esphome_peer(client, client.address) is None:
             raise BedNotConnectedError("hugel_native_bluez")
 
     def resolve_roles(self, client: BleakClient, address: str) -> HugelRoles:
         self.require_peer(client, address)
         backend = native_bluez_backend(client)
-        if backend is None:
+        proxy = esphome_peer(client, address)
+        if backend is None and proxy is None:
             raise BedNotConnectedError("hugel_native_bluez")
 
         def role(service_uuid: str, char_uuid: str) -> BleakGATTCharacteristic | None:
@@ -221,7 +226,7 @@ class HugelReceiver(Receiver):
             or notifier is None or not {"notify", "indicate"}.intersection(notifier.properties)
         ):
             raise BedNotConnectedError("hugel_gatt_roles")
-        return HugelRoles(writer, True, notifier=notifier, backend=backend)
+        return HugelRoles(writer, True, notifier=notifier, backend=backend, proxy=proxy)
 
 
 HUGEL_RECEIVER: Final = HugelReceiver(
@@ -318,8 +323,7 @@ class _Luffabenzpro3Receiver(Receiver):
         no_response = "write-without-response" in writer.properties
         if not (response or no_response):
             raise BedNotConnectedError("luffabenzpro3_gatt")
-        # A late proxy write reply can satisfy a later STOP on the same handle.
-        if not no_response and client_uses_esphome_proxy(client):
+        if client_uses_esphome_proxy(client) and esphome_peer(client, address) is None:
             raise BedNotConnectedError("luffabenzpro3_proxy_write")
         # The APK leaves the characteristic at Android's default write type.
         return Roles(writer, not no_response)
@@ -329,11 +333,12 @@ LUFFABENZPRO3_RECEIVER: Final = _Luffabenzpro3Receiver(
     "LUFFABENZPRO3", (), CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS, confirmed_address,
     notification_role=False, strict_path=True,
     management_backend_error=lambda: BedNotConnectedError("luffabenzpro3_management_backend"),
+    proxy_response_writes=True,
 )
 
 
 class _TempurChinaReceiver(Receiver):
-    """Bind the app-confirmed receiver to a live, unambiguous writer."""
+    """Bind the app-confirmed receiver to a live writer with the Android default mode."""
 
     @property
     def bounded_writes(self) -> bool:
@@ -370,8 +375,9 @@ class _TempurChinaReceiver(Receiver):
         if len(writers) != 1:
             raise BedNotConnectedError("tempur_china_gatt")
         writer = writers[0]
-        response = "write" in writer.properties
-        if response == ("write-without-response" in writer.properties):
+        # Android initializes a characteristic with Write Command when both modes are present.
+        response = "write-without-response" not in writer.properties
+        if response and "write" not in writer.properties:
             raise BedNotConnectedError("tempur_china_gatt")
         if proxy and response:
             # ESPHome matches write responses by address and handle alone.

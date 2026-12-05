@@ -11,6 +11,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 from bleak.exc import BleakError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType
 
@@ -165,6 +166,16 @@ class TalyController(TalyTransport):
     def check_target(self, target: Target) -> None:
         if target != self.target(target.family, target.side):
             raise invalid("taly_target_unavailable")
+
+    def _broadcast_bed(self) -> Target | None:
+        beds = self.routes(Family.BED)
+        if len(beds) != 1:
+            return None
+        if self.profile.family == Family.HUB and sum(
+            slot.kind == 1 and slot.status != 0 for slot in self._slots_by_index.values()
+        ) != 1:
+            return None
+        return beds[0]
 
     async def send_target(
         self,
@@ -342,22 +353,28 @@ class TalyController(TalyTransport):
             slot = (Family.TEMPERATURE, side)
             if slot in previous and previous[slot] != self._slots.get(slot):
                 self.forward_controller_state_updates(key(None))
+        if any(
+            previous.get((Family.BED, side)) != self._slots.get((Family.BED, side))
+            for side in SLOT_POSITIONS.values()
+        ):
+            self._alarm = None
+            self.forward_controller_state_updates(ALARM_ENABLED(None))
         if self._inventory_ready:
             self.forward_controller_state_updates(HUB_RECEIVER_COUNT(len(self._slots)))
 
     async def _refresh(self, link: Link, target: Target, *, startup: bool = False) -> None:
         scope = target.tx_scope
+        broadcast: tuple[bytes, ...] = ()
         if target.family == Family.BED:
             frames = (
                 wire.bed_query(scope, 0x2A),
                 wire.bed_query(scope, 0x1C, b"\x02"),
                 wire.bed_query(scope, 0x1C, b"\x04"),
             )
-            if not target.side:
-                frames = (
+            if target == self._broadcast_bed():
+                broadcast = (
                     self._clock(dt_util.now(), target),
                     wire.bed_query(wire.BROADCAST, 0x0C, b"\x0f", length=11),
-                    *frames,
                 )
         elif target.family == Family.AIRBAG:
             frames = (wire.airbag(scope, 2, 9, bytes(10)),)
@@ -365,10 +382,21 @@ class TalyController(TalyTransport):
             frames = (self._clock(dt_util.now(), target), wire.temperature(0))
             if self.profile.key == taly.STEREO:
                 frames += (wire.temperature(0x10),)
-        for index, frame in enumerate(frames):
+        def check_broadcast_target() -> None:
+            if self._broadcast_bed() != target:
+                raise invalid("taly_target_unavailable")
+
+        for index, frame in enumerate((*broadcast, *frames)):
             if index:
                 await asyncio.sleep(0.1)
-            await self.send_target(link, target, frame, preparation=startup)
+            if index < len(broadcast):
+                try:
+                    await self.send(link, frame, preparation=startup, validate=check_broadcast_target)
+                except ServiceValidationError as err:
+                    if err.translation_key != "taly_target_unavailable":
+                        raise
+            else:
+                await self.send_target(link, target, frame, preparation=startup)
 
     async def _poll_state(self, link: Link) -> None:
         trial = self.profile.key == taly.SEALY
@@ -398,9 +426,10 @@ class TalyController(TalyTransport):
         data = reply.raw
         if reply.scope == self.scope and reply.is_kind(Family.HUB, 2, 3) and len(data) >= 10:
             self._hub_features = data[9]
-        if reply.scope in (self.scope, wire.BROADCAST):
+        bed = self._broadcast_bed()
+        if bed is not None and reply.scope in (self.scope, bed.scope, wire.BROADCAST):
             if reply.is_kind(Family.SHORT, 0, 0x0C) and len(data) >= 9:
-                self._bed.setdefault(self.scope, BedState()).observer = data[8] != 0
+                self._bed.setdefault(bed.scope, BedState()).observer = data[8] != 0
             if reply.is_kind(Family.SHORT, 0, 4) and len(data) >= 17:
                 self._alarm = reply
                 self.forward_controller_state_updates(ALARM_ENABLED(data[8] in (0x0F, 0x1F, 0x2F)))
@@ -1190,19 +1219,34 @@ class TalyController(TalyTransport):
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
-        if not self.supports_motor_control:
+        target = self._broadcast_bed()
+        if target is None:
             return None
+        state = self._bed.get(target.scope)
         return AlarmCapability(
             wake_actions=WAKE_ACTIONS,
             weekdays=True,
-            massage=self.supports_massage,
+            massage=state is not None and state.massage,
             massage_requires_live_check=True,
             sounds=("none", "alarm"),
+            live_check=self.alarm_capability_requires_live,
         )
+
+    @property
+    def alarm_capability_requires_live(self) -> bool:
+        return self.profile.family == Family.HUB
+
+    def alarm_record_identity(self, alarm: AlarmRequest) -> tuple[int, int] | None:
+        target = self._broadcast_bed()
+        if target is None or not target.side:
+            return None
+        return int(target.side == "right"), int.from_bytes(target.scope, "big")
 
     async def prepare_alarm_capability(self, alarm: AlarmRequest) -> None:
         async with self.transaction() as link:
-            await self._read_bed_features(link, self.target(Family.BED))
+            if (target := self._broadcast_bed()) is None:
+                raise invalid("taly_target_unavailable")
+            await self._read_bed_features(link, target)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         await self.bed_alarm(alarm)
@@ -1218,10 +1262,17 @@ class TalyController(TalyTransport):
         *,
         check_admission: Callable[[], None] | None = None,
     ) -> None:
-        if self.profile.family != Family.BED:
-            # The app uses a broadcast alarm address, including from hub panels.
+        target = self._broadcast_bed()
+        if target is None:
             raise invalid("taly_target_unavailable")
-        target = self.target(Family.BED)
+
+        def validate() -> None:
+            if self._broadcast_bed() != target or (
+                alarm.record_identity is not None
+                and self.alarm_record_identity(alarm) != alarm.record_identity
+            ):
+                raise invalid("bed_changed")
+
         days = wire.weekday_mask(alarm.weekdays)
         data = bytes(
             (
@@ -1240,8 +1291,9 @@ class TalyController(TalyTransport):
             await self.request(
                 link,
                 wire.bed_query(wire.BROADCAST, 2, data, length=19),
-                (target.scope, wire.BROADCAST),
+                (self.scope, target.scope, wire.BROADCAST),
                 lambda reply: reply.is_kind(Family.SHORT, 0, 4) and len(reply.raw) >= 17,
+                validate=validate,
                 on_admit=check_admission,
             )
 
@@ -1278,7 +1330,7 @@ class TalyController(TalyTransport):
                 if state.massage_memory is not None
                 else None,
             }
-            if not target.side and self._alarm is not None:
+            if target == self._broadcast_bed() and self._alarm is not None:
                 alarm = self._alarm.raw
                 result["alarm"] = {
                     "enabled": alarm[8] in (0x0F, 0x1F, 0x2F),

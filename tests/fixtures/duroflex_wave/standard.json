@@ -360,6 +360,44 @@
       ]
     },
     {
+      "id": "split_head_up_selector_14",
+      "protocol": "P1",
+      "command_id": "split_head_up",
+      "action": "Top Split HEAD / common back selector up",
+      "inputs": {
+        "kind": "motion",
+        "selector": 14,
+        "direction": "up"
+      },
+      "expected_bytes": "F1F1230101257E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E08",
+        "E09",
+        "E11",
+        "E07"
+      ]
+    },
+    {
+      "id": "split_head_down_selector_14",
+      "protocol": "P1",
+      "command_id": "split_head_down",
+      "action": "Top Split HEAD / common back selector down",
+      "inputs": {
+        "kind": "motion",
+        "selector": 14,
+        "direction": "down"
+      },
+      "expected_bytes": "F1F1240101267E",
+      "origin": "PACKAGE_LITERAL",
+      "evidence": [
+        "E08",
+        "E09",
+        "E11",
+        "E07"
+      ]
+    },
+    {
       "id": "light_toggle",
       "protocol": "P1",
       "command_id": "light_toggle",

@@ -96,7 +96,7 @@ def commands() -> str:
                 for i, (zones, mode) in enumerate(MATTRESS_TEMPLATES, 1)
             ),
         ),
-        "Settings: `B3 03 lock_mask 00 fast xor`. Mattress: `C2 04 shoulder/head thigh/hip feet/calf flags/mode xor`. Authentication: `84 10 existing_ID_bytes xor`. No credential default is shipped.",
+        "Settings: `B3 03 lock_mask 00 fast xor`. Mattress: `C2 04 shoulder/head thigh/hip feet/calf flags/mode xor`. Authentication: `84 10 existing_ID_UTF8_bytes xor`, with the fixed length byte `10` and the ID bytes exactly as encoded.",
     )
 
 

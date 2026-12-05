@@ -78,6 +78,7 @@ PROFILES: Final = {
         # Recall the movement page's third slot, which agrees with the save sequence.
         (0x1000, 0x2000, 0x4000),
         {
+            "auxiliary_memory_3": ("Alternate memory 3", 0x00003000),
             "toggle_sync": ("Synchronization", 0x00000100),
             "toggle_outlet": ("Outlet", 0x00000200),
             "toggle_child_lock": ("Child lock", 0x08000000),
@@ -100,7 +101,7 @@ PROFILES: Final = {
         },
         {"head": (0x01, 0x02), "back": (0x04, 0x08), "legs": (0x10, 0x20), "feet": (0x40, 0x80)},
         (0x1000, 0x2000, 0x4000, 0x8000),
-        {},
+        {"memory_store": ("Memory store", SAVE_ARM)},
         auxiliary_status=True,
     ),
 }

@@ -17,7 +17,10 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import _async_setup_paired_entry, config_flow, const
 from custom_components.adjustable_bed.app_profiles import per_side_profile, profile_settings
 from custom_components.adjustable_bed.beds.keeson.jd_jingzao import JingzaoController, select_link
-from custom_components.adjustable_bed.bluetooth_freshness import FreshnessStatus
+from custom_components.adjustable_bed.bluetooth_freshness import (
+    FreshnessStatus,
+    advertisement_time_marker,
+)
 from custom_components.adjustable_bed.command_scheduler import (
     _CURRENT_COMMAND_CONTEXT,
     CommandContext,
@@ -32,6 +35,7 @@ from custom_components.adjustable_bed.pairing import (
     supports_single_address_pairing,
 )
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
+from custom_components.adjustable_bed.setup_questions import setup_profile_for
 from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from tests.form_helpers import answer_app, suggested
 from tests.hold_lease_wire import leased_hold, virtual_clock
@@ -587,6 +591,28 @@ def test_shared_names_leave_the_app_unselected(mock_bluetooth_service_info, name
     assert {CONFIRM, "product_type"} <= profile_settings(BED)
 
 
+def test_stale_discovery_falls_back_to_current_name(hass, monkeypatch, mock_bluetooth_service_info):
+    discovery = mock_bluetooth_service_info
+    discovery.address = discovery.device.address = ADDRESS
+    discovery.device.name = "KSBT01C000015046"
+    discovery.time = advertisement_time_marker() - 120
+    current = Mock(
+        address=ADDRESS, connectable=True, time=advertisement_time_marker(), rssi=-55,
+        device=SimpleNamespace(address=ADDRESS, name="KSBT03CA0000001"),
+    )
+    lookup = Mock(return_value=current)
+    monkeypatch.setattr(config_flow.bluetooth, "async_last_service_info", lookup)
+    data = {"address": ADDRESS, "bed_type": BED}
+    profile = setup_profile_for(data)
+    assert profile is not None and profile.seed is not None
+
+    seeded = profile.seed(hass, data, discovery)
+
+    lookup.assert_called_once_with(hass, ADDRESS, connectable=True)
+    assert seeded[const.CONF_BLE_DEVICE_NAME] == "KSBT03CA0000001"
+    assert seeded[const.CONF_PRODUCT_TYPE] == "104"
+
+
 @pytest.mark.parametrize("route", ["manual", "discovery", "reconfigure"])
 @pytest.mark.parametrize("status", [
     "qualified", "address", "gatt", "stale", "proxy_cache", "proxy_reconnect",
@@ -601,7 +627,15 @@ async def test_setup_and_reconfigure_require_the_selected_fresh_receiver(
     )
     evidence, device = _fresh_gate("hci0", -55)
     device.address = ADDRESS
-    device.name = "KSBT01C000015046"
+    expected_layout = ("104" if route == "discovery" else "103") if status == "qualified" else None
+    device.name = {"103": "KSBT01C000015046", "104": "ksbt03ca0000001"}.get(expected_layout, "KSBT receiver")
+    if expected_layout is not None:
+        info = mock_bluetooth_service_info
+        info.address = info.device.address = ADDRESS
+        info.name = info.device.name = device.name
+        info.connectable = True
+        info.time = advertisement_time_marker()
+        monkeypatch.setattr(config_flow.bluetooth, "async_last_service_info", lambda *a, **kw: info)
     if status == "stale":
         evidence = replace(evidence, status=FreshnessStatus.MISSING)
     monkeypatch.setattr(config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)))
@@ -642,10 +676,14 @@ async def test_setup_and_reconfigure_require_the_selected_fresh_receiver(
         result = await _typed(hass, BED)
     assert result["step_id"] == "profile_questions"
     assert suggested(result, CONFIRM) is None
-    assert suggested(result, "product_type") is None
+    fields = {field.schema for field in result["data_schema"].schema}
+    assert ("product_type" in fields) is (expected_layout is None)
     flow_id = result["flow_id"]
 
-    result = await manager.async_configure(flow_id, {CONFIRM: ADDRESS, "product_type": "104"})
+    answers = {CONFIRM: ADDRESS}
+    if expected_layout is None:
+        answers["product_type"] = "104"
+    result = await manager.async_configure(flow_id, answers)
     if entry is None:
         result = await _settings(hass, result, {"name": "Bed"})
     result = await _advance_progress(hass, result)
@@ -672,7 +710,8 @@ async def test_setup_and_reconfigure_require_the_selected_fresh_receiver(
             result = await manager.async_configure(flow_id, {})
             assert result["type"] is FlowResultType.CREATE_ENTRY
             assert result["data"][CONFIRM] == ADDRESS
-            assert result["data"]["product_type"] == "104"
+            assert result["data"]["product_type"] == expected_layout
+            assert result["data"][const.CONF_BLE_DEVICE_NAME] == device.name
         else:
             with pytest.raises(InvalidData):
                 await manager.async_configure(flow_id, {"action": "finish"})

@@ -1853,7 +1853,10 @@ def _detect_with_first_pass(
         ERGOBQ_IDENTITY_SERVICE, b""
     )
     if ergobq_product(identity, service_info.name) is not None:
-        return DetectionResult("ergobq", 0.99, ["service_data:ergobq_bed"])
+        signals = ["service_data:ergobq_bed"]
+        if first.name("ergobq"):
+            signals.append("name:ergobq_scan_token")
+        return DetectionResult("ergobq", 0.99, signals)
     from .codec.taly import SERVICE as TALY_SERVICE
     from .profiles.taly import identify as taly_profile
 
@@ -2725,7 +2728,7 @@ def _detect_bed_type_with_app_candidates(
             result.signals.append("name:eshine_okin_app_candidate")
     if (
         first.service(BED_TYPE_AEROFLEX_BED)
-        and any(aeroflex_bed.layout_matches(layout, service_info.name) for layout in aeroflex_bed.LAYOUTS)
+        and aeroflex_bed.advertises_layout(service_info.name)
         and not any(signal.startswith("excluded:") for signal in result.signals)
     ):
         if result.bed_type is None:

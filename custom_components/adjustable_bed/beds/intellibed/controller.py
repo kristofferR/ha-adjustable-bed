@@ -1,27 +1,36 @@
-"""Bounded Intellibed controls; no inferred movement or release contract."""
+"""Intellibed movement, presets, massage and lighting."""
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from contextvars import Context
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from homeassistant.exceptions import HomeAssistantError
 
 from ...card import CARD_LIGHTING, CARD_MASSAGE
-from ...command_scheduler import note_frame_skipped
+from ...command_scheduler import CommandKind, note_frame_skipped
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
-from ...profiles.intellibed import COLOR_OFFSETS_MS, PROFILES, Profile
-from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
-from ..base import BedController, ProfileExecution
+from ...profiles.intellibed import (
+    COLOR_OFFSETS_MS,
+    HHC_TIMER_FINISH_MS,
+    HHC_TIMER_INCREMENT,
+    MOVE_INTERVAL_MS,
+    PROFILES,
+    Profile,
+)
+from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, massage_intensity
+from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
 from ..cancellation import cancellable
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
-from ..diagnostic import DiagnosticBedController
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerNumberSpec,
@@ -33,6 +42,7 @@ from ..entity_specs import (
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
+_LOGGER = logging.getLogger(__name__)
 
 _LEVEL_ACTIONS: Final = {
     "head": ("head_off", "head_low", "head_medium", "head_high"),
@@ -77,8 +87,8 @@ async def select_color(controller: BedController, option: str) -> None:
     await controller.set_color(option)
 
 
-class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
-    """Explicit single-receiver profile with bounded non-motion controls."""
+class IntellibedController(ProfileExecution[Profile], BedController):
+    """One explicitly selected receiver and its subscribed link."""
 
     def __init__(self, coordinator: AdjustableBedCoordinator, variant: str) -> None:
         super().__init__(coordinator)
@@ -89,6 +99,7 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
         self._subscription: object | None = None
         self._report: bytes | None = None
         self._report_revision = 0
+        self._timer: asyncio.Task[None] | None = None
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -113,8 +124,54 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
         await self.press("light_off")
 
     @property
+    def supports_motor_control(self) -> bool:
+        return True
+
+    @property
+    def supports_preset_flat(self) -> bool:
+        return True
+
+    @property
+    def supports_preset_tv(self) -> bool:
+        return True
+
+    @property
+    def supports_preset_zero_g(self) -> bool:
+        return True
+
+    @property
+    def supports_preset_lounge(self) -> bool:
+        return True
+
+    @property
+    def supports_stop_all(self) -> bool:
+        return False
+
+    @property
+    def auto_stops_on_idle(self) -> bool:
+        return True
+
+    @property
+    def memory_slot_count(self) -> int:
+        return 0
+
+    async def preset_memory(self, memory_num: int) -> None:
+        raise NotImplementedError
+
+    async def program_memory(self, memory_num: int) -> None:
+        raise NotImplementedError
+
+    @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        return ()
+        def timed(axis: str, controller: BedController, up: bool, duration_ms: int):
+            action = f"{axis}_{'up' if up else 'down'}"
+            return require_controller(controller, IntellibedController)._move(action, duration_ms)
+
+        return tuple(
+            replace(spec, timed_move_fn=partial(timed, spec.key))
+            for spec in super().motor_control_specs
+            if spec.key in ("back", "legs")
+        )
 
     @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
@@ -127,6 +184,10 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
     @property
     def requires_notification_channel(self) -> bool:
         return True
+
+    @property
+    def requires_persistent_connection(self) -> bool:
+        return self._timer is not None or super().requires_persistent_connection
 
     def _role(self, client: BleakClient, service: str, uuid: str) -> BleakGATTCharacteristic:
         matches = [
@@ -226,6 +287,8 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
     def _clear_assumed_state(self) -> None:
         updates = [UNDER_BED_LIGHTS_ON(None)]
         if self.profile.key == "hhc":
+            self._cancel_timer()
+            updates.append(MASSAGE_TIMER_MINUTES(None))
             updates.extend(massage_intensity(zone)(None) for zone in _LEVEL_ACTIONS)
             updates.append(LIGHT_COLOR(None))
         self.forward_controller_state_updates(*updates)
@@ -271,7 +334,7 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return unique_buttons(
+        buttons = unique_buttons(
             catalog_button(
                 f"intellibed_{self.profile.key}_{key}",
                 action.label,
@@ -286,6 +349,15 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
                      or any(key in actions for actions in _LEVEL_ACTIONS.values()))
             )
         )
+        if self.profile.timers:
+            async def increase(controller: BedController) -> None:
+                await require_controller(controller, IntellibedController).increase_massage_timer()
+
+            buttons = unique_buttons((*buttons, catalog_button(
+                "intellibed_hhc_timer_cycle", "Increase massage timer", increase,
+                kind=Kind.MASSAGE, combine_sides=False,
+            )))
+        return buttons
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -320,6 +392,153 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
         except (BedNotConnectedError, ValueError):
             return False
         return True
+
+    def motor_pulse_settings(self) -> tuple[int, int]:
+        repeats, _ = super().motor_pulse_settings()
+        return repeats, MOVE_INTERVAL_MS
+
+    async def _move(self, action: str, duration_ms: int | None = None) -> None:
+        link, token = self._subscribed_link()
+        cancel = self._coordinator.cancel_command
+        repeats, interval_ms = self.motor_pulse_settings()
+        if (count := self.leased_hold_refreshes(interval_ms)) is not None:
+            repeats = count
+        elif duration_ms is not None:
+            repeats = self.timed_move_repeat_count(duration_ms, interval_ms)
+        frame = self.profile.encode(self.profile.movements[action])
+        loop = asyncio.get_running_loop()
+        for index in range(repeats):
+            if cancel.is_set():
+                break
+            next_tick = loop.time() + interval_ms / 1000
+            await self._write_on_link(frame, cancel, link, token)
+            if index + 1 < repeats:
+                await cancellable(asyncio.sleep(max(0.0, next_tick - loop.time())), cancel)
+        # The app releases by ending its refresh loop.
+
+    async def move_head_up(self) -> None:
+        await self._move("back_up")
+
+    async def move_head_down(self) -> None:
+        await self._move("back_down")
+
+    async def move_feet_up(self) -> None:
+        await self._move("legs_up")
+
+    async def move_feet_down(self) -> None:
+        await self._move("legs_down")
+
+    move_back_up = move_head_up
+    move_back_down = move_head_down
+    move_legs_up = move_feet_up
+    move_legs_down = move_feet_down
+
+    async def _preset(self, key: str) -> None:
+        link, token = self._subscribed_link()
+        await self._write_on_link(
+            self.profile.encode(self.profile.presets[key]), self._coordinator.cancel_command,
+            link, token,
+        )
+
+    async def preset_flat(self) -> None:
+        await self._preset("flat")
+
+    async def preset_tv(self) -> None:
+        await self._preset("tv")
+
+    async def preset_zero_g(self) -> None:
+        await self._preset("zero_g")
+
+    async def preset_lounge(self) -> None:
+        await self._preset("lounge")
+
+    @property
+    def auto_enable_massage(self) -> bool:
+        return self.supports_massage_timer
+
+    @property
+    def supports_massage_timer(self) -> bool:
+        return bool(self.profile.timers)
+
+    @property
+    def massage_timer_is_assumed(self) -> bool:
+        return self.supports_massage_timer
+
+    @property
+    def massage_timer_can_turn_off(self) -> bool:
+        return False
+
+    @property
+    def massage_timer_options(self) -> list[int]:
+        return list(self.profile.timers)
+
+    def _cancel_timer(self) -> None:
+        task, self._timer = self._timer, None
+        if task is not None:
+            task.cancel()
+
+    async def increase_massage_timer(self) -> None:
+        if not self.profile.timers:
+            raise invalid("option_unavailable")
+        link, token = self._subscribed_link()
+        await self._write_on_link(HHC_TIMER_INCREMENT, self._coordinator.cancel_command, link, token)
+
+    async def set_massage_timer(self, minutes: int) -> None:
+        setting = self.profile.timers.get(minutes)
+        if setting is None:
+            raise invalid("option_unavailable")
+        self._coordinator.require_persistent_command_connection("intellibed_timer_concurrent")
+        link, token = self._subscribed_link()
+        cancel = self._coordinator.cancel_command
+        current = partial(self._subscription_is_current, link, token)
+        await cancellable(asyncio.sleep(setting.delay_ms / 1000), cancel)
+
+        def launch() -> asyncio.Task[None]:
+            return self._coordinator.entry.async_create_background_task(
+                self._coordinator.hass, self._expire_timer(link, token, minutes),
+                name="Intellibed massage timer",
+            )
+
+        def delivered() -> None:
+            if current():
+                self._cancel_timer()
+                self._timer = Context().run(launch)
+
+        with self.sent_state(MASSAGE_TIMER_MINUTES(minutes), is_current=current):
+            await self._write_on_link(
+                self.profile.encode(setting), cancel, link, token, on_write=delivered,
+            )
+
+    async def _expire_timer(self, link: Link, token: object, minutes: int) -> None:
+        task = asyncio.current_task()
+        current = partial(self._subscription_is_current, link, token)
+
+        def admitted() -> bool:
+            return self._timer is task and current()
+
+        async def turn_off(controller: BedController) -> None:
+            if controller is not self or not admitted():
+                return
+            cancel = self._coordinator.cancel_command
+            for zone in _LEVEL_ACTIONS:
+                action = self.profile.actions[_LEVEL_ACTIONS[zone][0]]
+                with self.sent_state(massage_intensity(zone)(0), is_current=current):
+                    await self._write_on_link(self.profile.encode(action), cancel, link, token)
+
+        try:
+            await asyncio.sleep(minutes * 60 + HHC_TIMER_FINISH_MS / 1000)
+            if admitted():
+                await self._coordinator.async_execute_controller_command(
+                    turn_off, cancel_running=False, kind=CommandKind.SAFETY, admit_if=admitted,
+                )
+        except (HomeAssistantError, TimeoutError) as error:
+            _LOGGER.debug("Intellibed timer expiry did not finish: %s", error)
+        finally:
+            if self._timer is task:
+                self._timer = None
+                if current():
+                    self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, None)
+                    self._coordinator.resume_disconnect_timer()
 
     async def set_color(self, option: str) -> None:
         color = self.profile.colors.get(option)
@@ -377,6 +596,8 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
                     updates.append(massage_intensity(zone)(None))
                 elif action == "massage_off":
                     updates.append(massage_intensity(zone)(0))
+            if action == "massage_off":
+                updates.append(MASSAGE_TIMER_MINUTES(None))
         with self.sent_state(*updates, is_current=partial(self._subscription_is_current, link, token)):
             await self.write_command(self.profile.encode(value), cancel_event=event)
 
@@ -392,7 +613,8 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
         }:
             raise invalid("option_unavailable")
         link, token = self._subscribed_link()
-        await self._write_on_link(command, cancel_event, link, token)
+        off = self._timer is not None and command == self.profile.encode(self.profile.actions["massage_off"])
+        await self._write_on_link(command, cancel_event, link, token, on_write=self._cancel_timer if off else None)
 
     async def _write_on_link(
         self,
@@ -402,6 +624,7 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
         token: object,
         *,
         on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
     ) -> None:
         # PROPERTY_WRITE is required by the app. HA uses the acknowledged path;
         # the app's retained Android write type is not hardware-verified.
@@ -415,10 +638,16 @@ class IntellibedController(ProfileExecution[Profile], DiagnosticBedController):
             before_write=partial(self._validate_subscription, link, token),
             settle_write=True,
             on_submit=on_submit,
+            on_write=on_write,
         )
 
     async def stop_all(self) -> None:
         raise invalid("option_unavailable")
+
+    async def _end_hold(self) -> None:
+        """The coordinator cancels held refresh without a wire STOP."""
+
+    move_head_stop = move_back_stop = move_feet_stop = move_legs_stop = _end_hold
 
 
 async def build_controller(ctx: BuildContext) -> BedController:

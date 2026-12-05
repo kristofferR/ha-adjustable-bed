@@ -77,6 +77,72 @@ class Feedback:
     brightness: int | None = None
 
 
+def composite_feedback(data: bytes) -> tuple[bool | None, int | None]:
+    """Decode the sleep routine and massage timer from the original callback."""
+    active = None
+    if len(data) > 22 and data[2:4] == b"\x10\x9c":
+        active = data[17] >> 4 > 5
+    elif len(data) > 30 and data[13:15] == b"\x10\x9c":
+        active = data[28] >> 4 > 5
+    if len(data) > 44 and data[23:25] == b"\xdd\xee" and data[26] == 1:
+        timer = data[39]
+    elif len(data) > 32 and data[2:4] == b"\x04\x9d":
+        timer = data[27]
+    else:
+        timer = None
+    return active, {0xFF: 0, 1: 10, 2: 20, 3: 30}.get(timer) if timer is not None else None
+
+
+@dataclass(frozen=True, slots=True)
+class AntiSnoreSettings:
+    sensitivity: str
+    trigger: tuple[int, int, int, int]
+
+
+def anti_snore_settings(data: bytes) -> AntiSnoreSettings | None:
+    if len(data) != 18 or data[0] != 0x84:
+        return None
+    level = data[2]
+    if 1 <= level <= 3:
+        return AntiSnoreSettings(
+            ("high", "medium", "low")[level - 1],
+            (data[15], data[5 + level], data[8 + level], level),
+        )
+    return AntiSnoreSettings("off", (data[15], 0, 0, level))
+
+
+def anti_snore_parameters(
+    level: int, intensity: int, samples: int, period: int, movement: int
+) -> bytes:
+    """Build the Pro settings write, whose sensitivity offsets differ from Sleep Assist."""
+    parts = bytearray(14)
+    checksum = 114
+    if level:
+        parts[level - 1] = intensity
+        parts[level + 2] = samples
+        parts[level + 5] = movement
+        parts[12] = period
+        checksum -= level + intensity + samples + period + movement
+    # The app copies each checksum character separately into a zeroed buffer.
+    check = f"{checksum & 0xFF:X}".encode().ljust(2, b"\0")
+    return f"7815{level:02d}{parts.hex().upper()}".encode() + check
+
+
+def extended_alarm(
+    slot: int, hour: int, minute: int, position: int, week_mask: int,
+    lamp_mode: int = 0, lamp_minutes: int = 0,
+) -> bytes:
+    detail = "6430" if position == 0x90 else "0000"
+    return sleep_assistant.ascii_frame(
+        f"7B09{slot:02d}{hour:02X}{minute:02X}00{position:02X}{week_mask:02X}"
+        f"{lamp_mode}1{detail}{lamp_minutes:02X}"
+    )
+
+
+def clear_extended_alarm(slot: int) -> bytes:
+    return sleep_assistant.ascii_frame(f"7B09{slot:02d}" + "00" * 9)
+
+
 @dataclass(frozen=True, slots=True)
 class AlarmRecord:
     """Fields from a P3 legacy reply, which carries no verified slot identity."""

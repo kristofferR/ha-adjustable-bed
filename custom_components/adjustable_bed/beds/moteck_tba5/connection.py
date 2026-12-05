@@ -1,4 +1,4 @@
-"""Route TBA5 connections through BlueZ without letting HA rerank proxies."""
+"""Route TBA5 connections through eligible BlueZ adapters and ESPHome proxies."""
 
 from __future__ import annotations
 
@@ -14,7 +14,12 @@ from habluetooth.wrappers import HaBleakClientWrapper
 from homeassistant.components import bluetooth
 
 from ...bluetooth_freshness import AdvertisementEvidence, FreshnessStatus, async_check_advertisement
-from ...bluetooth_transport import TransportClass, classify_scanner
+from ...bluetooth_transport import (
+    TransportClass,
+    async_path_for_source,
+    classify_scanner,
+    is_esphome_proxy_path,
+)
 from ...errors import BedNotConnectedError
 from ...validators import is_valid_mac_address
 
@@ -63,17 +68,23 @@ class MoteckTba5Routing:
             if (
                 source in self.excluded
                 or not scanner.connectable
-                or classify_scanner(scanner) is not TransportClass.LOCAL
                 or not usable_adapter_address(source, address)
                 or bluetooth.async_scanner_by_source(self.hass, source) is not scanner
                 or device.address.upper() != address
-                # HA routes advertised devices with a source through a connector
-                # (including its native mgmt backend). Only admit BlueZ objects.
-                or device_source(device)
-                or not adapter
-                or not isinstance(path, str)
-                or not path.startswith(f"/org/bluez/{adapter}/dev_")
             ):
+                continue
+            local_bluez = (
+                classify_scanner(scanner) is TransportClass.LOCAL
+                and not device_source(device)
+                and adapter
+                and isinstance(path, str)
+                and path.startswith(f"/org/bluez/{adapter}/dev_")
+            )
+            proxy = (
+                device_source(device) == source
+                and is_esphome_proxy_path(async_path_for_source(self.hass, source))
+            )
+            if not (local_bluez or proxy):
                 continue
             evidence = async_check_advertisement(
                 self.hass, address, source=source, connectable_only=True,
@@ -99,7 +110,7 @@ class MoteckTba5ConnectOptions(TypedDict, total=False):
 
 
 class MoteckTba5BleakClient(HaBleakClientWrapper):
-    """Use HA's slot and backend handling on eligible local paths only."""
+    """Use HA's slot and backend handling on eligible BlueZ and ESPHome paths."""
 
     def __init__(self, device: BLEDevice, *, tba5_routing: MoteckTba5Routing, **kwargs: Any) -> None:
         if device.address.casefold() != tba5_routing.address.casefold():

@@ -77,6 +77,7 @@ from .command_target import (
 from .const import (
     BED_TYPE_ASKONA,
     BED_TYPE_COMFORTBASE_ORE,
+    BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_EASY_REST,
     BED_TYPE_ERGOMOTION,
@@ -2434,12 +2435,18 @@ async def handle_hold_control(call: ServiceCall) -> None:
     lease = _hold_lease(call, control, duration_ms)
     if (
         len(targets) == 1 and isinstance(targets[0][0], AdjustableBedCoordinator)
-        and targets[0][0].bed_type == BED_TYPE_FLEX_REMOTE
+        and targets[0][0].bed_type in (BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_FLEX_REMOTE)
     ):
+        from .profiles.dewert_smart_remote import PROFILE as DEWERT_PROFILE
         from .profiles.flex_remote import CONCURRENT_CONTROLS
 
-        if control in CONCURRENT_CONTROLS:
-            motor, _, direction = control.partition("_")
+        controls = (
+            DEWERT_PROFILE.keys
+            if targets[0][0].bed_type == BED_TYPE_DEWERT_SMART_REMOTE
+            else CONCURRENT_CONTROLS
+        )
+        if control in controls:
+            motor, _, direction = control.rpartition("_")
             if lease is None:
                 await _async_timed_move(targets, motor, direction, duration_ms)
             else:
@@ -3617,6 +3624,9 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.keeson.betterliving2_services import (
         register_services as register_betterliving2_services,
     )
+    from .beds.keeson.sleep_assist_pro_services import (
+        register_services as register_sleep_assist_pro_services,
+    )
     from .beds.keeson.somos_services import register_services as register_somos_services
     from .beds.leggett.okin_services import async_register_leggett_okin_services
     from .beds.limoss.remote_services import async_register_limoss_remote_services
@@ -3625,6 +3635,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.logicdata.app_services import async_register_logicdata_app_services
     from .beds.majestichome.services import async_register_majestichome_services
     from .beds.meise_motion.services import register_services as register_meise_motion_services
+    from .beds.mlily_classic.services import async_register_mlily_classic_settings
     from .beds.mlily_remote.services import register_services as register_mlily_remote_services
     from .beds.mline.services import register_services as register_mline_services
     from .beds.motion_bed.services import async_register_motion_bed_services
@@ -3637,6 +3648,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_services as register_personal_comfort_services,
     )
     from .beds.reverie.services import async_register_reverie_services
+    from .beds.richmat.aeroflex_services import async_register_aeroflex_aroma
     from .beds.richmat.jerome_services import async_register_jerome_repeat_alarm
     from .beds.richmat_app.services import async_register_richmat_app_services
     from .beds.richmat_classic.homezone_services import async_register_homezone_services
@@ -3683,6 +3695,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_sinca_comfort_services,
         register_instant_comfort_services,
         register_personal_comfort_services,
+        async_register_mlily_classic_settings,
         register_mlily_remote_services,
         register_bedtech_services,
         register_ergobq_services,
@@ -3706,6 +3719,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_lp2_services,
         async_register_jerome_services,
         async_register_jerome_repeat_alarm,
+        async_register_aeroflex_aroma,
         register_baseremote_services,
         async_register_resource_bed_services,
         async_register_flexx_services,
@@ -3743,6 +3757,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_apex_services,
         register_betterliving2_services,
         register_agingplace_services,
+        register_sleep_assist_pro_services,
         register_askona_services,
         register_onlysnore_services,
         register_taly_services,
