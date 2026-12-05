@@ -157,6 +157,7 @@ from .const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_REVERIE_PAIRLINK,
+    BED_TYPE_REVERIE_REMOTE,
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -828,6 +829,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         cancellation_only_stop=True,
     ),
     BED_TYPE_REVERIE: replace(_ANGLE_FEEDBACK_SCOPED, max_angles=_REVERIE_MAX_ANGLES),
+    BED_TYPE_REVERIE_REMOTE: replace(
+        _NO_ANGLES, allow_position_estimates=False, owns_device_info_reads=True,
+        scoped_hold_release=True, single_address_native_both=False, session_bound_stop=True,
+        cancellation_only_stop=True,
+    ),
     BED_TYPE_REVERIE_NIGHTSTAND: BedTraits(
         position_feedback=True,
         percentage_positions=True,
@@ -1081,7 +1087,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "leggett_lp_legacy", "logicdata_air_pump", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,
      BED_TYPE_COSYWORLD, "motion_bed", "motomotion", "motosleep", "octo", "okin_motionbed", "okin_rf_eco_bt",
      "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",
-     "reverie_nightstand", "richmat_americanstar", "myside", "richmat_app", "richmat_app_sleep",
+     BED_TYPE_REVERIE_REMOTE, "reverie_nightstand", "richmat_americanstar", "myside", "richmat_app", "richmat_app_sleep",
      "richmat_best_mattress", "richmat_blvd_home", "richmat_classic_apps",
      "richmat_harmony", "richmat_idealbed", "richmat_revive", "richmat_sleep_receiver",
      "richmat_tx", "rize_home", "rize_remedy_ii", "row_control", "ruf_betten",

@@ -2646,6 +2646,12 @@
   },
   "entity": {
     "button": {
+      "electrobed_rise": {
+        "name": "Rise"
+      },
+      "electrobed_decline": {
+        "name": "Decline"
+      },
       "shus_relax": {
         "name": "Relax"
       },
@@ -9538,6 +9544,12 @@
       "light_level": {
         "name": "Light level"
       },
+      "reverie_remote_back_target": {
+        "name": "Back position target"
+      },
+      "reverie_remote_legs_target": {
+        "name": "Foot position target"
+      },
       "reverie_body_tilt": {
         "name": "Body tilt"
       },
@@ -14678,7 +14690,7 @@
     },
     "richmat_rise": {
       "name": "Luuna Rise and Power Cool: settings",
-      "description": "Sets the light and massage timer of a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light settings need the bed to report them first.",
+      "description": "Sets light, aromatherapy and massage timers for a Luuna Rise or Power Cool bed. Set its alarm with Set alarm. Light and aromatherapy settings require a capability reply from the bed.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -14699,6 +14711,10 @@
         "timer_save": {
           "name": "Save the lamp timer",
           "description": "For Lamp timer: save the timer as the app's Save button does, instead of as releasing its slider does."
+        },
+        "aroma_times": {
+          "name": "Aromatherapy times",
+          "description": "For Aromatherapy times: mode 2 run time in minutes, mode 3 run time in minutes, and mode 3 pause in hours. Use 1 to 60 minutes and 1 to 12 hours."
         },
         "progress": {
           "name": "Massage timer index",
@@ -18002,6 +18018,9 @@
     "bed_command_timed_out": {
       "message": "The bed did not finish the command in time. Check that it is powered on and in range, then try again."
     },
+    "reverie_remote_hold_duration": {
+      "message": "Choose a hold of 1 to {limit} milliseconds."
+    },
     "bed_missing_service": {
       "message": "The bed does not offer the Bluetooth service this profile needs. Check the bed model in its settings."
     },
@@ -20248,6 +20267,7 @@
         "query": "Read current settings",
         "rgb": "Light color",
         "lamp_timer": "Lamp timer",
+        "aroma": "Aromatherapy times",
         "massage_timer": "Massage timer",
         "massage_popup": "Massage menu"
       }

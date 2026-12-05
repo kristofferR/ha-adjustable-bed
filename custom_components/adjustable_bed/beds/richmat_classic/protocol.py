@@ -203,6 +203,15 @@ def aroma(opcode: int, value: int) -> bytes:
     return direct(opcode, parts[0] + parts[1], parts[2] + parts[3])
 
 
+def aroma_settings(values: tuple[int, int, int] | None) -> list[bytes]:
+    """Validate and encode the app's two run times and pause."""
+    if values is None or len(values) != 3 or not all(
+        1 <= value <= limit for value, limit in zip(values, (60, 60, 12), strict=True)
+    ):
+        raise ValueError("Aroma times are 1 to 60 minutes, 1 to 60 minutes, and 1 to 12 hours")
+    return [aroma(code, value) for code, value in zip((0x1B, 0x1C, 0x1D), values, strict=True)]
+
+
 def massage_timer(layout: str, progress: int) -> bytes:
     if layout not in ("D1RM", "D9RM") or not 0 <= progress <= 5:
         raise ValueError("Massage slider is unavailable")

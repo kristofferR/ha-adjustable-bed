@@ -177,6 +177,7 @@ from .const import (
     BED_TYPE_RESTONIC,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
+    BED_TYPE_REVERIE_REMOTE,
     BED_TYPE_RICHMAT,
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
@@ -3847,6 +3848,14 @@ _MPE_COMFORT: Final[FieldCondition] = {
 
 
 SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
+    BED_TYPE_REVERIE_REMOTE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+        },
+    ),
     "active_sleep": SetupProfile(
         questions=(Question("active_sleep_auth_id", default="",
             validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))),),
