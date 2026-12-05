@@ -11,18 +11,28 @@ from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
 
-from ...alarm import AlarmCapability, AlarmRequest
+from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.motionflex import LIGHT_DELAY_S, MENU_DELAY_S, PRODUCTS, REFRESH_MS, TRANSPORTS
+from ...profiles.motionflex import (
+    LIGHT_DELAY_S,
+    MENU_DELAY_S,
+    PRODUCTS,
+    REFRESH_MS,
+    REPEAT_ALARM_IDS,
+    REPEAT_ALARM_PRESETS,
+    REPEAT_ALARM_READ_S,
+    REPEAT_ALARM_REFRESH_S,
+    TRANSPORTS,
+)
 from ...profiles.richmat import Button
 from ...state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_RGB
 from ..base import BedController, require_controller
 from ..builder import BuildContext
-from ..cancellation import settled
+from ..cancellation import cancellable, settled
 from ..catalog_buttons import as_save, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -104,6 +114,10 @@ class MotionFlexController(RichmatProfileController):
         self._last_event: str | None = None
         self._alarm: dict[str, object] | None = None
         self._repeat_alarms: dict[int, RepeatAlarmReply] = {}
+        self._repeat_alarm_tokens: dict[int, int] = {}
+        self._repeat_alarm_revision = 0
+        self._repeat_alarm_allocation: tuple[int, int] | None = None
+        self._repeat_alarm_event = asyncio.Event()
         self._pending_alarm: dict[str, object] | None = None
         self._alarm_ack: str | None = None
         self._alarm_complete = False
@@ -174,7 +188,8 @@ class MotionFlexController(RichmatProfileController):
 
     def _clear(self) -> None:
         self._events.clear()
-        self._repeat_alarms.clear()
+        self._clear_repeat_alarms()
+        self._repeat_alarm_event.set()
         self._stream = Stream()
         self._last_event = None
         self._pending_alarm = self._alarm = None
@@ -246,6 +261,7 @@ class MotionFlexController(RichmatProfileController):
         packet: bytes,
         *,
         cleanup: bool = False,
+        own: bool = True,
         cancel: asyncio.Event | None = None,
         dispatch: Callable[[], None] | None = None,
         deadline: float | None = None,
@@ -272,7 +288,10 @@ class MotionFlexController(RichmatProfileController):
             async def write_and_record() -> None:
                 self._next_write = asyncio.get_running_loop().time() + REFRESH_MS / 1000
                 await link.client.write_gatt_char(link.tx, packet, response=response)
-                note_frame_written(asyncio.Event() if cleanup else cancel)
+                if own:
+                    note_frame_written(asyncio.Event() if cleanup else cancel)
+                else:
+                    note_write_not_counted()
 
             # Never hand the command lane to STOP while this write is in flight.
             await settled(write_and_record(), eager_start=True)
@@ -462,13 +481,20 @@ class MotionFlexController(RichmatProfileController):
     def _received(self, values: dict[str, Value] | RepeatAlarmReply) -> None:
         if isinstance(values, RepeatAlarmReply):
             if self._supports_alarm_list and (values.listed or values.alarm_id in self._repeat_alarms):
+                previous = self._repeat_alarms.get(values.alarm_id)
+                if previous is None or replace(previous, listed=values.listed) != values:
+                    self._repeat_alarm_revision += 1
+                    self._repeat_alarm_tokens[values.alarm_id] = self._repeat_alarm_revision
                 self._repeat_alarms[values.alarm_id] = values
                 self._last_event = "repeat_alarm_list" if values.listed else "repeat_alarm_update"
+                self._repeat_alarm_event.set()
             return
         event = values.get("event")
         if isinstance(event, str):
             self._last_event = event
             self._events[event] = True
+            if event == "alarm_capability":
+                self._repeat_alarm_event.set()
             if (
                 event in ("alarm_add_success", "alarm_cancel_success")
                 and self._pending_alarm is not None
@@ -763,15 +789,50 @@ class MotionFlexController(RichmatProfileController):
     def _supports_alarm_list(self) -> bool:
         return self.product.repeat_alarm and self._has_live_reply("alarm_capability")
 
-    async def refresh_alarms(self) -> None:
+    def _clear_repeat_alarms(self) -> None:
+        self._repeat_alarms.clear()
+        self._repeat_alarm_tokens.clear()
+        self._repeat_alarm_allocation = None
+        self._repeat_alarm_revision += 1
+        self._repeat_alarm_event.clear()
+
+    async def refresh_alarms(self, *, own: bool = True) -> None:
         if not self._supports_alarm_list:
             raise invalid("alarm_not_supported", device_name=self._coordinator.name)
         await self._write(
-            self._current(), codec.fixed_length_repeat_alarm_list(), dispatch=self._repeat_alarms.clear
+            self._current(), codec.fixed_length_repeat_alarm_list(), own=own,
+            dispatch=self._clear_repeat_alarms,
         )
 
     @property
+    def alarm_capability_requires_live(self) -> bool:
+        return self.product.repeat_alarm
+
+    async def async_prepare_alarm_capability(self) -> None:
+        if self.product.repeat_alarm and not self._supports_alarm_list:
+            link = self._current()
+            try:
+                await self._wait_for_repeat_alarm_reply(link, lambda: self._supports_alarm_list)
+            except TimeoutError as err:
+                raise invalid("alarm_not_supported", device_name=self._coordinator.name) from err
+
+    async def _wait_for_repeat_alarm_reply(self, link: Link, received: Callable[[], bool]) -> None:
+        # The notification listener sets this event for the clock and record replies.
+        async with asyncio.timeout(REPEAT_ALARM_READ_S):
+            while not received():
+                self._repeat_alarm_event.clear()
+                await cancellable(self._repeat_alarm_event.wait(), self._coordinator.cancel_command)
+                self._check(link)
+        self._check(link)
+
+    @property
     def alarm_capability(self) -> AlarmCapability | None:
+        if self._supports_alarm_list:
+            return AlarmCapability(
+                wake_actions=tuple(REPEAT_ALARM_PRESETS), weekdays=True, slots=255, first_slot=0,
+                live_check=True, live_slots=True, requires_wake_action=True,
+                confirm_actions=frozenset({"memory_1"}),
+            )
         if not self.product.legacy:
             return None
         return AlarmCapability(
@@ -787,8 +848,6 @@ class MotionFlexController(RichmatProfileController):
         if capability is None:
             raise invalid("alarm_not_supported", device_name=self._coordinator.name)
         unused: dict[str, object] = {
-            "weekdays": (),
-            "slot": 1,
             "massage": False,
             "head_massage_level": 0,
             "foot_massage_level": 0,
@@ -799,9 +858,9 @@ class MotionFlexController(RichmatProfileController):
             "mattress_side": None,
             "sound": "none",
             "light": False,
-            "confirm_custom_position": False,
-            "record_identity": None,
         }
+        if not self.product.repeat_alarm:
+            unused.update(weekdays=(), slot=1, confirm_custom_position=False, record_identity=None)
         if any(
             type(getattr(alarm, key)) is not type(value) or getattr(alarm, key) != value
             for key, value in unused.items()
@@ -823,9 +882,105 @@ class MotionFlexController(RichmatProfileController):
             and alarm.wake_action not in ("none", *capability.wake_actions)
         ):
             raise ValueError(
-                "MotionFlex accepts one local alarm with a model-supported wake preset"
+                "MotionFlex requires a valid local time and a model-supported wake preset"
             )
+        if self.product.repeat_alarm:
+            if not alarm.enabled and not alarm.slot_provided:
+                raise invalid("alarm_slot_required", device_name=self._coordinator.name)
+            if (
+                type(alarm.slot) is not int or not 0 <= alarm.slot <= 255
+                or any(type(day) is not int or not 0 <= day <= 6 for day in alarm.weekdays)
+            ):
+                raise invalid("option_unavailable")
+            return
         self._alarm_packets(alarm)
+
+    async def check_alarm(self, alarm: AlarmRequest) -> None:
+        if not self.product.repeat_alarm:
+            return
+        self.validate_alarm(alarm)
+        link = self._current()
+        had_records = bool(self._repeat_alarms)
+        await self.refresh_alarms(own=False)
+        if alarm.slot_provided:
+            await self._wait_for_repeat_alarm_record(link, alarm.slot)
+            return
+        await cancellable(asyncio.sleep(REPEAT_ALARM_READ_S), self._coordinator.cancel_command)
+        self._check(link)
+        if had_records and not self._repeat_alarms:
+            raise invalid("motionflex_alarm_list")
+        number = next((number for number in REPEAT_ALARM_IDS if number not in self._repeat_alarms), None)
+        if number is None:
+            raise invalid("motionflex_alarm_full")
+        self._repeat_alarm_allocation = (number, self._repeat_alarm_revision)
+
+    async def _wait_for_repeat_alarm_record(self, link: Link, number: int) -> None:
+        try:
+            await self._wait_for_repeat_alarm_reply(link, lambda: number in self._repeat_alarms)
+        except TimeoutError as err:
+            raise invalid("motionflex_alarm_record") from err
+
+    def _record_identity(self, number: int) -> tuple[int, int] | None:
+        if self._supports_alarm_list and (token := self._repeat_alarm_tokens.get(number)) is not None:
+            return number, token
+        return None
+
+    def alarm_record_identity(self, alarm: AlarmRequest) -> tuple[int, int] | None:
+        if not self._supports_alarm_list:
+            return None
+        if alarm.slot_provided:
+            return self._record_identity(alarm.slot)
+        if self._repeat_alarm_allocation is not None and self._repeat_alarm_allocation[1] == self._repeat_alarm_revision:
+            return self._repeat_alarm_allocation
+        return None
+
+    async def _write_repeat_alarm(self, packet: bytes, current_identity: Callable[[], tuple[int, int] | None], identity: tuple[int, int]) -> None:
+        link = self._current()
+        submitted = False
+
+        def admit() -> None:
+            nonlocal submitted
+            if (check_selection := ALARM_WRITE_ADMISSION.get()) is not None:
+                check_selection()
+            if current_identity() != identity:
+                raise invalid("motionflex_alarm_record")
+            submitted = True
+
+        try:
+            await self._write(link, packet, dispatch=admit)
+        finally:
+            if submitted and self._link_is_current(link):
+                self._clear_repeat_alarms()
+        await cancellable(asyncio.sleep(REPEAT_ALARM_REFRESH_S), self._coordinator.cancel_command)
+        self._check(link)
+        await self.refresh_alarms(own=False)
+
+    async def _configure_repeat_alarm(self, alarm: AlarmRequest) -> None:
+        identity = self.alarm_record_identity(alarm)
+        if identity is None or (alarm.record_identity is not None and identity != alarm.record_identity):
+            raise invalid("motionflex_alarm_record")
+        number = identity[0]
+        if alarm.enabled:
+            mask = 1 | sum(0x80 >> day for day in set(alarm.weekdays))
+            packet = codec.motionflex_repeat_alarm(
+                number, 0, alarm.hour, alarm.minute, REPEAT_ALARM_PRESETS[alarm.wake_action], mask,
+            )
+        else:
+            row = self._repeat_alarms[number]
+            packet = codec.motionflex_repeat_alarm(
+                number, row.auxiliary, row.hour, row.minute, row.preset_code, row.mask & 0xFE,
+            )
+        await self._write_repeat_alarm(packet, partial(self.alarm_record_identity, alarm), identity)
+
+    async def delete_repeat_alarm(self, number: int) -> None:
+        await self.async_prepare_alarm_capability()
+        link = self._current()
+        await self.refresh_alarms(own=False)
+        await self._wait_for_repeat_alarm_record(link, number)
+        identity = self._record_identity(number)
+        if identity is None:
+            raise invalid("motionflex_alarm_record")
+        await self._write_repeat_alarm(codec.motionflex_delete_alarm(number), partial(self._record_identity, number), identity)
 
     def _alarm_packets(self, alarm: AlarmRequest) -> tuple[bytes, bytes]:
         if not alarm.enabled:
@@ -850,6 +1005,9 @@ class MotionFlexController(RichmatProfileController):
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)
+        if self.product.repeat_alarm:
+            await self._configure_repeat_alarm(alarm)
+            return
         link = self._current()
         packets = self._alarm_packets(alarm)
         self._pending_alarm = {

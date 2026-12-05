@@ -79,6 +79,11 @@ def render() -> str:
                 ("RGB byte channels 18,52,86 (one write)", _hex(codec.rgb(18, 52, 86))),
                 ("Series 3 repeat alarm list", _hex(codec.fixed_length_repeat_alarm_list())),
                 (
+                    "Series 3 save alarm 1, 06:30, weekdays, zero gravity",
+                    _hex(codec.motionflex_repeat_alarm(1, 0, 6, 30, 0x45, 0xF9)),
+                ),
+                ("Series 3 delete alarm 1", _hex(codec.motionflex_delete_alarm(1))),
+                (
                     "Legacy single alarm, 300 minutes / zero gravity",
                     " / ".join(_hex(p) for p in codec.countdown(300, 0x45)),
                 ),

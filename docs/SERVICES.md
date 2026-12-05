@@ -87,6 +87,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`hjbed`](#hjbed) | HJBed: settings | Sets the alarm, light and other options of an HJBed bed. The bed must report the feature first. |
 | [`hush_base`](#hush_base) | Hush Base: settings | Sets the light, alarms and clock of a Hush Base, reads and sets its separate sleep sensor, or finds its remote. Only the options your product has can run. See the Hush Base guide. |
 | [`jerome_repeat_alarm`](#jerome_repeat_alarm) | Jerome’s Adjustable Base: manage repeat alarms | Refresh, enable or delete alarms on SH models. |
+| [`motionflex_delete_alarm`](#motionflex_delete_alarm) | MotionFlex: delete repeat alarm | Delete a reported Series 3 alarm by number. |
 | [`jerome_bed`](#jerome_bed) | Jerome’s power base: control bed | Run an action from the selected bed layout. Preset saves and long-press controls require confirmation. |
 | [`jiecang_stop_wake`](#jiecang_stop_wake) | Jiecang: stop wake massage | Stop active wake massage without disabling the stored weekly clock alarm. |
 | [`jiecang_wake`](#jiecang_wake) | Jiecang: start wake routine | Move to a preset and start the selected wake massage levels immediately. |
@@ -630,6 +631,7 @@ data:
 | MoodBase | None | Once on E-name layouts; leave `slot` out. `massage_intensity` 1 or 2 |
 | [Power Bob](beds/motomotion.md#power-bob-status-clock-and-alarm) | None | Once on names with `E` at index 11; leave `slot` out. `massage_intensity` 1 or 2. Turning off keeps the last known time unless you supply one, otherwise 00:00 |
 | Jerome's Adjustable Base | TV, Anti-snore, Zero gravity and Memory 1. Wave models add Lounge and Memory 2. | Countdown on non-SH models. SH models use slots 1–7 and optional weekdays. Saved-memory actions need `confirm_custom_position: true`. |
+| [MotionFlex](beds/richmat.md#motionflex) | Series 3 offers `zero_g`, `anti_snore` and `memory_1`. Memory needs `confirm_custom_position: true`. | Series 3 requires a live clock report. Omit `slot` to add, provide a reported `slot` to update or disable. Choose `weekdays` or leave them empty for once. |
 | Jerome's power base | The selected layout's wake positions; `none` only with `massage: true` and a supported zone | `massage` with the layout's zones. `memory_1` to `memory_3` need `confirm_custom_position: true`. Once, as a countdown to the time. Standalone beds and the physical sides of a two-address pair only, not a one-address combined bed |
 | Lady Americana and partner beds | From the selected layout's alarm controls; required to turn the alarm on | `massage` with the layout's zones (then `none` is allowed). Once, at the next occurrence |
 | L&P Adjustable Base | From the selected layout's alarm page; required to turn the alarm on | `massage` with the layout's zones (then `none` is allowed). Once, at the next occurrence: leave out `weekdays` and `slot` |
@@ -2243,6 +2245,19 @@ pressure, heating schedules and audio. The guide lists the
 [control names](beds/ff_frame.md#control-names-for-motion_bed_action) for
 `motion_bed_action`. Changes the bed stores need `confirmed:
 true`. Selecting one side's device acts on that side.
+
+## MotionFlex
+
+<a id="motionflex_delete_alarm"></a>
+**`motionflex_delete_alarm`** removes a stored alarm from one MotionFlex Series 3
+receiver. The receiver must report clock support on the current connection and
+return the numbered alarm in its list. Use [`set_alarm`](#set_alarm) to add,
+update or disable alarms.
+
+| Field | Value |
+|-------|-------|
+| `device_id` | One physical adjustable bed |
+| `alarm_number` | A number reported by the bed's repeat alarm list |
 
 ## MotoMotion
 

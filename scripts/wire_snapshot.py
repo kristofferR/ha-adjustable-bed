@@ -812,6 +812,21 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 wake_action="zero_g", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
+    if controller._coordinator.bed_type == "motionflex" and controller.alarm_capability and controller.alarm_capability.live_slots:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        async def save_motionflex_alarm(ctrl: Any, request: AlarmRequest) -> None:
+            await ctrl.check_alarm(request)
+            await ctrl.configure_alarm(replace(request, record_identity=ctrl.alarm_record_identity(request)))
+
+        add = AlarmRequest(
+            enabled=True, hour=6, minute=30, weekdays=(0, 1, 2, 3, 4), wake_action="zero_g",
+            slot_provided=False, reference_time=FROZEN_BASE.replace(tzinfo=datetime.UTC),
+        )
+        edit = replace(add, slot_provided=True, slot=3, hour=7, minute=45, weekdays=(), wake_action="anti_snore")
+        for name, request in (("repeat_alarm:add", add), ("repeat_alarm:edit", edit)):
+            plan.append(Command(name, lambda c, r=request: save_motionflex_alarm(c, r), True))
+        plan.append(Command("repeat_alarm:delete", _method("delete_repeat_alarm", 3), True))
     for name in sorted(LATE_ACTIONS):
         if _overrides(controller, name):
             plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
@@ -3551,10 +3566,14 @@ def route_scenarios() -> list[Scenario]:
 
         for product in MOTIONFLEX_PRODUCTS:
             for route in ("n1", "w1", "w2", "w3", "w4", "w5"):
+                replies = {"write:6e0a000179": "6e0e00037f", "write:6e08010178": "6e09010078", "write:01": "6e0e00037f"}
+                if product == "series_3":
+                    replies["write:01"] = "6e09010078,6e0e00037f"
+                    replies["write:6e200501000094"] = "6e200d0501020300071e81014d"
                 scenarios.append(Scenario(
                     id=f"motionflex:{product}:{route}", bed_type="motionflex",
                     protocol_variant=product, layout_id=f"motionflex:{route}",
-                    replies={"write:6e0a000179": "6e0e00037f", "write:6e08010178": "6e09010078", "write:01": "6e0e00037f"},
+                    replies=replies,
                 ))
     if const.BED_TYPE_MLILY_CLASSIC in const.SUPPORTED_BED_TYPES:
         from custom_components.adjustable_bed.profiles.mlily_classic import FACEPLATES

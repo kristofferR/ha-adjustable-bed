@@ -295,6 +295,65 @@ async def test_repeat_alarm_refresh_replaces_rows_and_updates_only_known_ids():
     assert controller.protocol_diagnostics["repeat_alarms"] == []
 
 
+@pytest.mark.parametrize("model", ("series_1", "series_2", "series_3"))
+async def test_repeat_alarm_writes_require_series_3_and_a_live_clock_report(model):
+    controller, c = await ready(model)
+    notify(c, "6e09010079" if model == "series_3" else "6e09010078")
+    assert controller.alarm_capability is None
+    with pytest.raises(ServiceValidationError) as error:
+        await controller.delete_repeat_alarm(1)
+    assert error.value.translation_key == "alarm_not_supported"
+    assert not frames(c)
+
+
+@pytest.mark.parametrize("ids", ((1, 3), tuple(range(1, 8))))
+async def test_repeat_alarm_allocation_reuses_a_gap_and_rejects_a_full_list(ids):
+    controller, c = await ready("series_3")
+    notify(c, "6e09010078")
+
+    async def query_reply(*args, **kwargs):
+        for index in ids:
+            notify(c, codec.record_20_len(5, 1, 2, (index, 0, 6, 30, 1, 0x45)).hex())
+
+    c.client.write_gatt_char.side_effect = query_reply
+    alarm = AlarmRequest(
+        enabled=True, hour=6, minute=30, wake_action="zero_g",
+        slot_provided=False, reference_time=datetime(2026, 12, 5, tzinfo=UTC),
+    )
+    if len(ids) == 7:
+        with pytest.raises(ServiceValidationError) as error:
+            await controller.check_alarm(alarm)
+        assert error.value.translation_key == "motionflex_alarm_full"
+        assert frames(c) == ["6e200501000094"]
+    else:
+        await controller.check_alarm(alarm)
+        assert (identity := controller.alarm_record_identity(alarm)) is not None
+        assert identity[0] == 2
+
+
+async def test_repeat_alarm_changed_before_dispatch_is_never_overwritten():
+    controller, c = await ready("series_3")
+    notify(c, "6e09010078")
+
+    async def query_reply(*args, **kwargs):
+        notify(c, "6e200d0501020300071e81014d")
+
+    c.client.write_gatt_char.side_effect = query_reply
+    alarm = AlarmRequest(
+        enabled=False, slot=3, reference_time=datetime(2026, 12, 5, tzinfo=UTC),
+    )
+    await controller.check_alarm(alarm)
+    alarm = replace(alarm, record_identity=controller.alarm_record_identity(alarm))
+    async with controller._ble_lock:
+        apply = asyncio.create_task(controller.configure_alarm(alarm))
+        await asyncio.sleep(0)
+        notify(c, "6e200d050103030008000045f4")
+    with pytest.raises(ServiceValidationError) as error:
+        await apply
+    assert error.value.translation_key == "motionflex_alarm_record"
+    assert frames(c) == ["6e200501000094"]
+
+
 async def test_series_box_mode_reply_does_not_change_side_or_movement():
     controller, c = await ready("series_3")
     notify(c, "6e20090b02020002a8")
@@ -696,19 +755,20 @@ async def test_native_entities_use_real_coordinator_admission(
 
 
 @pytest.fixture
-async def native_session(hass, mock_coordinator_connected, mock_bleak_client):
+async def native_session(hass, mock_coordinator_connected, mock_bleak_client, request):
     from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 
+    model = getattr(request, "param", "hc800")
     entry = MockConfigEntry(domain=const.DOMAIN, title="MotionFlex", data={
         "address": "AA:BB:CC:DD:EE:15", "name": "MotionFlex", "bed_type": "motionflex",
-        const.CONF_PROTOCOL_VARIANT: "hc800", const.CONF_MOTOR_PULSE_COUNT: 2,
+        const.CONF_PROTOCOL_VARIANT: model, const.CONF_MOTOR_PULSE_COUNT: 2,
         const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_IDLE,
     })
     entry.add_to_hass(hass)
     coordinator = AdjustableBedCoordinator(hass, entry)
-    _, stub = make("hc800")
+    _, stub = make(model)
     mock_bleak_client.services = stub.client.services
     for service in mock_bleak_client.services:
         for characteristic in service.characteristics:
@@ -726,6 +786,58 @@ async def native_session(hass, mock_coordinator_connected, mock_bleak_client):
         mock_bleak_client.is_connected = False
         mock_bleak_client.disconnect = AsyncMock()
         await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("native_session", ("series_3",), indirect=True)
+async def test_native_repeat_alarm_add_edit_disable_and_delete(hass, native_session):
+    from custom_components.adjustable_bed.services import async_register_services
+
+    coordinator, client = native_session
+    await async_register_services(hass)
+    notify(coordinator, "6e09010078")
+    query = "6e200501000094"
+    adds = "dc200d0501010100061e45f973"
+    edits = "dc200d0501010100072d460792"
+    disables = "dc200d0501010199072d46062a"
+    deletes = "dc2008050201010d"
+    rows = {
+        adds: "6e200d0501020100061ef94506",
+        edits: "6e200d0501020199072d0746be",
+        disables: "6e200d0501020199072d0646bd",
+        deletes: "",
+    }
+    row = ""
+
+    async def exchange(_char, payload, **kwargs):
+        nonlocal row
+        wire = bytes(payload).hex()
+        if wire == query:
+            if row:
+                notify(coordinator, row)
+        else:
+            row = rows[wire]
+
+    client.write_gatt_char.side_effect = exchange
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        return_value=([(coordinator, const.SIDE_BOTH)], []),
+    ):
+        await hass.services.async_call(const.DOMAIN, "set_alarm", {
+            "device_id": "bed", "enabled": True, "time": "06:30", "wake_action": "zero_g",
+            "weekdays": ["monday", "tuesday", "wednesday", "thursday", "friday"],
+        }, blocking=True)
+        await hass.services.async_call(const.DOMAIN, "set_alarm", {
+            "device_id": "bed", "slot": 1, "enabled": True, "time": "07:45",
+            "wake_action": "anti_snore", "weekdays": ["saturday", "sunday"],
+        }, blocking=True)
+        await hass.services.async_call(const.DOMAIN, "set_alarm", {
+            "device_id": "bed", "slot": 1, "enabled": False,
+        }, blocking=True)
+        await hass.services.async_call(const.DOMAIN, "motionflex_delete_alarm", {
+            "device_id": "bed", "alarm_number": 1,
+        }, blocking=True)
+    assert frames(coordinator) == [frame for write in (adds, edits, disables, deletes) for frame in (query, write, query)]
+    assert coordinator.controller.protocol_diagnostics["repeat_alarms"] == []
 
 
 @pytest.mark.parametrize("failure", ("still_connected", "error", "cancelled"))
