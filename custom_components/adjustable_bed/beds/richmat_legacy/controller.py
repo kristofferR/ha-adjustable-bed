@@ -181,10 +181,12 @@ class Link:
     counters: dict[str, int] = field(default_factory=dict)
 
 
-async def _press(controller: BedController, *, control: str, program: bool = False) -> None:
+async def _press(
+    controller: BedController, *, control: str, program: bool = False, confirmed: bool = False
+) -> None:
     if not isinstance(controller, RichmatLegacyController):
         raise TypeError("Select the fixed ASCII app controller")
-    await controller.action(control, program=program, press=True)
+    await controller.action(control, program=program, press=True, confirmed=confirmed)
 
 
 async def _start_routine(controller: BedController) -> None:
@@ -417,13 +419,15 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
                     else:
                         kind = None
                     confirm = action.destructive or zero_g and program
+                    press = partial(_press, control=control, program=program)
                     specs.append(
                         catalog_button(
                             "richmat_legacy_"
                             + control.replace("@", "_")
                             + ("_save" if program else ""),
                             label,
-                            partial(_press, control=control, program=program),
+                            press,
+                            confirmed_press_fn=partial(press, confirmed=True) if confirm else None,
                             kind=kind,
                             hold=ControllerHoldSpec(control) if action.motion else None,
                             requires_confirmation=label == "Factory Reset" or confirm,
@@ -475,7 +479,10 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
             if True in keys and False in keys
         )
 
-    def validate_request(self, control: str, duration_ms: int, program: bool = False) -> Action:
+    def validate_request(
+        self, control: str, duration_ms: int, program: bool = False, *,
+        press: bool = False, confirmed: bool = False,
+    ) -> Action:
         action = self.profile.action(control)
         if type(duration_ms) is not int or not 1 <= duration_ms <= 60000:
             raise ValueError("Choose a duration of up to 60 seconds")
@@ -486,17 +493,17 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
         context = current_command_context()
         if context is not None and context.lease is not None and (program or not action.motion):
             raise ValueError("Only movement controls can be held until released")
+        if self.profile.app == BED_TYPE_ZERO_G and not confirmed:
+            self._require_save_confirmation(action, duration_ms, program=program, press=press)
         return action
 
-    def validate_service_request(
-        self, control: str, duration_ms: int, program: bool, *, confirmed: bool
+    def _require_save_confirmation(
+        self, action: Action, duration_ms: int, *, program: bool, press: bool
     ) -> None:
-        action = self.validate_request(control, duration_ms, program)
-        if self.profile.app != BED_TYPE_ZERO_G or confirmed:
-            return
         if program or action.destructive:
             raise invalid("confirmation_required", action="save the bed position")
-        if action.programmable and action.delayed_save is None:
+        # A native recall skips the programming counter. A timed hold may run it.
+        if action.programmable and not (self.profile.single_tick_press and press and not action.motion):
             _, _, period = next(schedule for schedule in self.profile.schedules if schedule[0] == action.screen)
             # A press can align with the first tick. Check the earliest possible
             # save before any target is admitted, independent of its timer phase.
@@ -613,9 +620,12 @@ class RichmatLegacyController(ProfileExecution[LegacyProfile], BedController):
         duration_ms: int = 1000,
         program: bool = False,
         press: bool = False,
+        confirmed: bool = False,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
-        action = self.validate_request(control, duration_ms, program)
+        action = self.validate_request(
+            control, duration_ms, program, press=press, confirmed=confirmed
+        )
         link = self._live()
         cancel = cancel_event or self._coordinator.cancel_command
         if cancel.is_set():

@@ -1,6 +1,6 @@
 """ZERO G 1.1 frozen Nordic ASCII vectors and app profile behavior."""
 
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
@@ -123,9 +123,59 @@ async def test_v1_startup_save_delay_and_confirmation(clock):
     memory = specs["richmat_legacy_h26_mema"]
     assert memory.card == CARD_PRESETS and memory.invalidates_position
     assert not save.invalidates_position
-    await save.press_fn(controller)
+    assert save.confirmed_press_fn is not None
+    await save.confirmed_press_fn(controller)
     assert clock[0] == 4.0
     assert frames(coordinator) == ["6d", "64", "6e"]
+
+
+@pytest.mark.parametrize(
+    ("layout", "key", "expected"),
+    [
+        ("01", "h26_remmema", ["6d", "2b", "6e"]),
+        ("02", "h26_zg_save", ["6d", "66", "6e"]),
+        ("V1", "img_memory_one_save", ["64", "6e"]),
+    ],
+)
+async def test_zero_g_save_button_only_runs_through_confirmed_press(clock, hass, layout, key, expected):
+    controller, coordinator = make("zero_g", layout)
+    await controller.start_notify()
+    spec = next(
+        s for s in controller.controller_button_specs if s.key == f"richmat_legacy_{key}"
+    )
+    runtime = MagicMock(capability_controller=controller)
+    button = ControllerActionButton(runtime, spec)
+    button.hass = hass
+
+    async def execute(press, **_kwargs):
+        await press(controller)
+
+    runtime.async_execute_controller_command = AsyncMock(side_effect=execute)
+    with pytest.raises(ServiceValidationError) as regular:
+        await button.async_press()
+    with pytest.raises(ServiceValidationError) as declined:
+        await button.async_press_confirmed(False)
+    assert regular.value.translation_key == declined.value.translation_key == "button_confirmation_required"
+    runtime.async_execute_controller_command.assert_not_awaited()
+    with pytest.raises(ServiceValidationError) as bypass:
+        await spec.press_fn(controller)
+    assert bypass.value.translation_key == "confirmation_required"
+    assert frames(coordinator) == []
+
+    await button.async_press_confirmed(True)
+    assert frames(coordinator) == expected
+
+
+async def test_zero_g_does_not_offer_low_level_memory_or_raw_save_commands(clock):
+    controller, coordinator = make("zero_g", "02")
+    await controller.start_notify()
+    with pytest.raises(NotImplementedError, match="dedicated Save control"):
+        await controller.program_memory(1)
+    with pytest.raises(NotImplementedError, match="dedicated Save control"):
+        await controller.program_memory_confirmed(1)
+    with pytest.raises(NotImplementedError, match="declared app control"):
+        await controller.write_command(bytes.fromhex("66"))
+    assert frames(coordinator) == []
 
 
 @pytest.mark.parametrize("cancel_during_flat", (False, True))

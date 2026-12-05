@@ -8,6 +8,7 @@ import pytest
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.service import async_get_all_descriptions
 
+from custom_components.adjustable_bed.command_scheduler import HoldWindows
 from custom_components.adjustable_bed.const import (
     CONF_PAIR_ID,
     DOMAIN,
@@ -252,6 +253,58 @@ async def test_zero_g_timed_gesture_invalidates_only_a_recall(
         )
     assert invalidate.called is invalidated
     assert frames(owner) == expected
+
+
+@pytest.mark.parametrize("renewable", (False, True))
+async def test_zero_g_hold_control_rejects_a_save_before_admission(clock, hass, renewable):
+    await async_register_services(hass)
+    coordinator, controller, owner = target("zero_g", "02")
+    coordinator.hold_windows = HoldWindows()
+    await controller.start_notify()
+    data = {"device_id": "bed", "control": "h26_zg", "duration": 6.3}
+    if renewable:
+        # The service uses a long window while the dashboard renews this hold.
+        data.update({"duration": 1, "hold_owner": "dashboard", "hold_generation": 1})
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        return_value=([(coordinator, SIDE_BOTH)], []),
+    ):
+        with pytest.raises(ServiceValidationError) as error:
+            await hass.services.async_call(DOMAIN, "hold_control", data, blocking=True)
+        assert error.value.translation_key == "confirmation_required"
+        assert frames(owner) == []
+        coordinator.async_execute_controller_command.assert_not_awaited()
+        await hass.services.async_call(
+            DOMAIN, "hold_control", {"device_id": "bed", "control": "h26_zg", "duration": 0.1},
+            blocking=True,
+        )
+    assert frames(owner) == ["6d", "45", "45", "45", "6e"]
+
+
+@pytest.mark.parametrize(
+    ("service", "data", "translation_key"),
+    [
+        ("goto_preset", {"duration": 6.3}, "memory_presets_not_supported"),
+        ("save_preset", {}, "memory_programming_not_supported"),
+        ("save_preset", {"confirmed": True}, "memory_programming_not_supported"),
+    ],
+)
+async def test_zero_g_generic_memory_services_have_no_slot_admission(
+    clock, hass, service, data, translation_key,
+):
+    await async_register_services(hass)
+    coordinator, controller, owner = target("zero_g", "02")
+    await controller.start_notify()
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        return_value=([(coordinator, SIDE_BOTH)], []),
+    ), pytest.raises(ServiceValidationError) as error:
+        await hass.services.async_call(
+            DOMAIN, service, {"device_id": "bed", "preset": 1, **data}, blocking=True,
+        )
+    assert error.value.translation_key == translation_key
+    assert frames(owner) == []
+    coordinator.async_execute_controller_command.assert_not_awaited()
 
 
 @pytest.mark.parametrize(

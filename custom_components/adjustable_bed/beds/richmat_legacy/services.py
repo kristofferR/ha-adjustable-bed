@@ -39,7 +39,7 @@ async def handle_request(call: ServiceCall) -> None:
     confirmed = call.data["confirmed"]
 
     def validate(controller: RichmatLegacyController) -> None:
-        controller.validate_service_request(control, duration, program, confirmed=confirmed)
+        controller.validate_request(control, duration, program, confirmed=confirmed)
 
     preflighted = await _preflight_capability(
         targets,
@@ -52,7 +52,7 @@ async def handle_request(call: ServiceCall) -> None:
         # Automatic link-slot fallback can change topology while queued.
         _require_hold_topology(targets)
         validate(controller)
-        await controller.action(control, duration_ms=duration, program=program)
+        await controller.action(control, duration_ms=duration, program=program, confirmed=confirmed)
 
     await _execute_preflighted(
         targets,

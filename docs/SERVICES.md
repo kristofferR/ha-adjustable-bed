@@ -2771,6 +2771,10 @@ the guides for [SleepEvolution and W.Silver Products 3.x](beds/richmat.md#sleepe
 | `operation: program` | Only for a control that can save. Saves, then releases; `duration_ms` is not used |
 | `confirmed` | Set to true for ZERO G saves, including Set position and gestures long enough to save. Short recalls leave this off. |
 
+Use a confirmed save button or `richmat_legacy` with `confirmed: true` to save
+a ZERO G position. The generic `hold_control` action accepts movement and
+bounded recalls. It rejects a ZERO G hold that could save a position.
+
 For example, this recalls the displayed M1 control on the **A1** profile:
 
 ```yaml
