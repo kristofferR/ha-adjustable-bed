@@ -466,7 +466,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_MOODBASE: SideProfile("MoodBase"),
     BED_TYPE_VIVASLEEP: SideProfile("VivaSleep"),
     BED_TYPE_MOTOMOTION: SideProfile("MotoMotion"),
-    BED_TYPE_SMART_BASE: SideProfile("Smart Base (200IV2 / A8RM)"),
+    BED_TYPE_SMART_BASE: SideProfile("Smart Base", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_BEDTECH_BED_CONTROL: SideProfile(
         "Bedtech Bed Control", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
     ),

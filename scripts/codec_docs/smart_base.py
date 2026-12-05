@@ -7,17 +7,22 @@ from ._common import _hex, _table
 
 
 def render(app: p.A8rmApp = p.SMART_BASE) -> str:
-    rows = [
-        (f"Motor {i} {direction}", _hex(codec.command(code)))
+    commands = [
+        (f"Motor {i} {direction}", code)
         for i, codes in enumerate(p.MOTORS, 1)
         for direction, code in zip(("up", "down"), codes, strict=True)
     ]
-    rows.extend(
-        (name.replace("_", " "), _hex(p.PROFILE.frame(code)))
-        for name, code in (p.PROFILE.codes or {}).items()
-    )
+    commands.extend((name.replace("_", " "), code) for name, code in (p.PROFILE.codes or {}).items())
     assert p.PROFILE.stop is not None
-    rows.append(("Release / STOP", _hex(p.PROFILE.frame(p.PROFILE.stop))))
+    commands.append(("Release / STOP", p.PROFILE.stop))
+    headers: tuple[str, ...] = ("Action", "W1 value" if app is p.EASY_REST else "P1 value")
+    rows: list[tuple[str, ...]] = [(name, _hex(codec.command(code))) for name, code in commands]
+    if app is p.SMART_BASE:
+        headers = (*headers, "P2 value")
+        rows = [
+            (name, _hex(codec.command(code)), _hex(codec.encode("nordic", code)))
+            for name, code in commands
+        ]
     settings = [
         ("Service", f"`{p.SERVICE}`"),
         ("Write", f"`{p.TX}`"),
@@ -47,23 +52,24 @@ def render(app: p.A8rmApp = p.SMART_BASE) -> str:
         query_timing,
     ])
     rendered = (
-        "\n".join(_table(("Action", "W1 value" if app is p.EASY_REST else "P1 value"), rows))
+        "\n".join(_table(headers, rows))
         + "\n\n"
         + "\n".join(_table(("Setting", "Value"), settings))
     )
-    if not app.requires_verified_receiver:
-        return rendered
     routes = [
         (key.upper(), f"`{route.service_uuid}`", "Raw key" if route.single else "Framed key")
         for key in ("w1", "w2", "n1", "w4")
         for route in (codec.TRANSPORTS[key],)
     ]
+    if app is p.SMART_BASE:
+        routes.append(("Third service", "Last write and last readable characteristic", "Raw key"))
+        return rendered + "\n\n" + "\n".join(_table(("Priority", "Service", "Key encoding"), routes))
     models = p.bedtech_layouts()
     extra = [
         (key, action.replace("_", " "), _hex(codec.command(move.framed)), _hex(bytes((move.raw,))))
         for key in ("A0RM", "A1RM")
         for action, move in models[key].bindings.items()
-        if move.raw is not None and action in {
+        if move.framed is not None and move.raw is not None and action in {
             "motor_3_up", "motor_3_down", "motor_4_up", "motor_4_down", "tv", "anti_snore",
         }
     ]

@@ -195,6 +195,9 @@
       "local_name": "200U*"
     },
     {
+      "local_name": "200[iI]*"
+    },
+    {
       "local_name": "200[uU]&[iI]*"
     },
     {
@@ -204,7 +207,13 @@
       "local_name": "208A14*"
     },
     {
+      "local_name": "208[aA]14*"
+    },
+    {
       "local_name": "209A*"
+    },
+    {
+      "local_name": "209[aA]05*"
     },
     {
       "local_name": "2618*"
@@ -893,6 +902,9 @@
       "local_name": "COOL*"
     },
     {
+      "local_name": "COO[lL] [tT][oO][uU][cC][hH]*"
+    },
+    {
       "local_name": "CORM*"
     },
     {
@@ -900,6 +912,9 @@
     },
     {
       "local_name": "COn[tT][rR][oO][lL]_[bB][oO][xX]*"
+    },
+    {
+      "local_name": "COo[lL] [tT][oO][uU][cC][hH]*"
     },
     {
       "local_name": "CPRM*"
@@ -968,7 +983,13 @@
       "local_name": "CoN[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
+      "local_name": "CoO[lL] [tT][oO][uU][cC][hH]*"
+    },
+    {
       "local_name": "Con[tT][rR][oO][lL]_[bB][oO][xX]*"
+    },
+    {
+      "local_name": "Coo[lL] [tT][oO][uU][cC][hH]*"
     },
     {
       "local_name": "Cool*"
@@ -1585,6 +1606,9 @@
     },
     {
       "local_name": "FZRN*"
+    },
+    {
+      "local_name": "Fc200*"
     },
     {
       "local_name": "G1RN*"
@@ -4468,13 +4492,25 @@
       "local_name": "cON[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
+      "local_name": "cOO[lL] [tT][oO][uU][cC][hH]*"
+    },
+    {
       "local_name": "cOn[tT][rR][oO][lL]_[bB][oO][xX]*"
+    },
+    {
+      "local_name": "cOo[lL] [tT][oO][uU][cC][hH]*"
     },
     {
       "local_name": "coN[tT][rR][oO][lL]_[bB][oO][xX]*"
     },
     {
+      "local_name": "coO[lL] [tT][oO][uU][cC][hH]*"
+    },
+    {
       "local_name": "con[tT][rR][oO][lL]_[bB][oO][xX]*"
+    },
+    {
+      "local_name": "coo[lL] [tT][oO][uU][cC][hH]*"
     },
     {
       "local_name": "d1R[mM]*"
@@ -4506,6 +4542,12 @@
     },
     {
       "local_name": "elevate*"
+    },
+    {
+      "local_name": "fC200*"
+    },
+    {
+      "local_name": "fc200*"
     },
     {
       "local_name": "hHC*"
