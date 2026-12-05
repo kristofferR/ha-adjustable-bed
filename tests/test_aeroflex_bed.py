@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import ExitStack
+from datetime import UTC, datetime
 from functools import partial
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -14,6 +15,7 @@ from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.richmat import aeroflex
 from custom_components.adjustable_bed.card import CardRole, motor_card
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
@@ -98,6 +100,70 @@ def writes(target):
     return [
         (call.args[0].uuid, call.args[1].hex(), call.kwargs["response"])
         for call in target.write_gatt_char.await_args_list
+    ]
+
+
+def model_controller(target, layout, route="w1"):
+    coordinator = MagicMock(address=ADDRESS, client=target, cancel_command=asyncio.Event(), motor_pulse_count=1)
+    coordinator.entry.data = settings(route, layout)
+    return aeroflex.AeroflexBedController(coordinator)
+
+
+async def test_name_selected_layout_admits_its_raw_legacy_motor_and_flat():
+    target = client(N)
+    controller = model_controller(target, "TWRM", "n1")
+    with patch.object(aeroflex, "async_last_advertised_local_name", return_value="TWRM-bed"), virtual_clock():
+        await controller.start_notify()
+        await controller.move_back_up()
+        await controller.preset_flat()
+    assert [frame for _, frame, _ in writes(target)] == ["34", "6e", "32", "6e"]
+
+
+async def test_reset_control_is_confirmed_and_keeps_the_selected_writer():
+    target = client(W)
+    controller = model_controller(target, "MLRM")
+    with patch.object(aeroflex, "async_last_advertised_local_name", return_value="MLRM-bed"), virtual_clock():
+        await controller.start_notify()
+        spec = next(spec for spec in controller.controller_button_specs if spec.name == "Reset bed settings")
+        assert spec.requires_confirmation and spec.enforce_confirmation and spec.hold is None
+        await spec.press_fn(controller)
+    assert [frame for _, frame, _ in writes(target)] == ["6e02010071", "6e010062d1", "6e01006edd"]
+
+
+async def test_settings_are_confirmed_on_the_same_raw_connection():
+    target = client(N)
+    controller = model_controller(target, "V4RM", "n1")
+    now = datetime(2026, 12, 5, 6, 59, tzinfo=UTC)
+    alarm = AlarmRequest(enabled=True, hour=7, wake_action="tv", massage=True, reference_time=now)
+    replies = {
+        "6e08010178": "6e09010078", "6e0a000179": "6e0e00017d", "6e1a000088": "6e1a000189",
+        "6e060077eb": "6e07010177", "6e06000074": "6e07010278", "6e1d000c97": "6e1a00028a",
+    }
+
+    async def respond(_characteristic, frame, **_kwargs):
+        if packet := replies.get(frame.hex()):
+            sender, callback = target.start_notify.await_args.args
+            callback(sender, bytearray.fromhex(packet))
+
+    target.write_gatt_char.side_effect = respond
+    with (
+        patch.object(aeroflex, "async_last_advertised_local_name", return_value="V4RM"),
+        patch("homeassistant.util.dt.now", return_value=now),
+        virtual_clock(),
+    ):
+        await controller.start_notify()
+        assert not controller.supports_light_color_control
+        await controller.async_refresh_diagnostics()
+        await controller.configure_alarm(alarm)
+        await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
+        await controller.set_light_color((1, 221, 255))
+        (timeout,) = controller.controller_number_specs
+        await timeout.set_fn(controller, 300)
+        await controller.set_aroma((1, 60, 12))
+    assert [frame for _, frame, _ in writes(target)] == [
+        "6e08010178", "6e0a000179", "6e1a000088", "6e05010074", "6e060077eb",
+        "6e05000073", "6e06000074", "6e0cff017a6e0dddff57", "6e0b012ca6",
+        "6e1b00018a", "6e1c003cc6", "6e1d000c97",
     ]
 
 

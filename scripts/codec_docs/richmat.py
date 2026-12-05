@@ -2611,6 +2611,8 @@ def render_aeroflex_bed() -> str:
             *layout.presets.items(),
             *((f"memory {slot}", preset) for slot, preset in enumerate(layout.memory, 1)),
         ):
+            if preset is None:
+                continue
             rows.append((name, f"{key} recall", *frames(preset.recall)))
             if preset.save is not None:
                 rows.append((name, f"{key} save", *frames(preset.save)))

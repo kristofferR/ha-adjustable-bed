@@ -3564,7 +3564,7 @@ def _comfortbase_ore_errors(data: Mapping[str, Any]) -> dict[str, str]:
 
 def _aeroflex_bed_errors(data: Mapping[str, Any]) -> dict[str, str]:
     errors = {}
-    if data.get(CONF_PRODUCT_TYPE) not in aeroflex_bed.LAYOUTS:
+    if data.get(CONF_PRODUCT_TYPE) not in aeroflex_bed.LAYOUT_LABELS:
         errors[CONF_PRODUCT_TYPE] = "aeroflex_layout"
     if data.get(CONF_AEROFLEX_TRANSPORT) not in aeroflex_bed.ROUTES:
         errors[CONF_AEROFLEX_TRANSPORT] = "aeroflex_transport"
@@ -4689,7 +4689,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_AEROFLEX_BED: _asking(
         BED_TYPE_AEROFLEX_BED,
         questions=(
-            Question(CONF_PRODUCT_TYPE, aeroflex_bed.LAYOUT_LABELS),
+            Question(CONF_PRODUCT_TYPE, aeroflex_bed.LAYOUT_LABELS, searchable=True),
             Question(CONF_AEROFLEX_TRANSPORT, aeroflex_bed.ROUTE_LABELS),
             Question(
                 CONF_AEROFLEX_RECEIVER,

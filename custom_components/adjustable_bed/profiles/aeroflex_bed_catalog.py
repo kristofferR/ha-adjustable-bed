@@ -1,0 +1,59 @@
+"""Aeroflex Bed's independently frozen name-selected controls and accessory tags."""
+
+from pathlib import Path
+from typing import Final
+
+from ..beds.richmat.labels import resource_label
+from ..catalog_json import Node, load
+from .aeroflex_bed import LAYOUTS, CatalogAction, Code, Layout, Preset
+
+_DATA: Final = load(Path(__file__).with_name("data"), "aeroflex_bed").entries()
+ALARM_TAGS: Final = {
+    layout: frozenset(row.items()[1].text() for row in image.items() if row.items()[0].text() == "alarm")
+    for layout, image in _DATA.items()
+}
+
+
+def _code(node: Node, raw: bool) -> Code | None:
+    value = node.row(2)[raw]
+    return Code(value.integer()) if value.value is not None else None
+
+
+def layout_for(layout: str, *, raw: bool) -> Layout:
+    if layout in LAYOUTS:
+        return LAYOUTS[layout]
+    movement: dict[str, Code] = {}
+    presets: dict[str, Preset] = {}
+    memories: dict[int, Preset] = {}
+    timers: dict[int, Code] = {}
+    actions: dict[str, CatalogAction] = {}
+    light: Code | None = None
+    for node in _DATA[layout].items():
+        if node.items()[0].text() == "alarm":
+            continue
+        kind, index, resource, short, long, gesture, variant = node.row(7)
+        field, name = kind.text(), resource.text()
+        code, save = _code(short, raw), _code(long, raw)
+        if code is None and save is None:
+            continue
+        if field == "movement" and code is not None:
+            movement.setdefault(name, code)
+        elif field == "preset" and code is not None:
+            presets.setdefault(name, Preset(code, save))
+        elif field == "memory" and code is not None:
+            memories.setdefault(int(name), Preset(code, save))
+        elif field == "light":
+            light = code
+        elif field == "timer" and code is not None:
+            timers.setdefault(int(name), code)
+        else:
+            key = f"catalog_{index.integer()}"
+            label = "Reset bed settings" if name == "com_reset" else resource_label(name)
+            held = gesture.integer() == 1 and not label.lower().startswith(("save", "reset"))
+            actions[key] = CatalogAction(label, code, save, held, variant.flag(), name == "com_reset")
+            if held and code is not None:
+                movement[key] = code
+    return Layout(
+        movement, presets, tuple(memories.get(slot) for slot in range(1, max(memories, default=0) + 1)),
+        light=light, timers=timers, actions=actions,
+    )

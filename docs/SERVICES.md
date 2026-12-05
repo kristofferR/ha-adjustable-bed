@@ -32,6 +32,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`sleepfunction_settings`](#sleepfunction_settings) | SleepFunction: set fan and aroma | Sets the head fan, foot fan or aroma of a SleepFunction bed. |
 | [`name_memory`](#name_memory) | Name a favorite | Saves the favorite label locally for apps that support editable favorites. |
 | [`forget_memory`](#forget_memory) | Forget a favorite | Removes the local favorite and clears an alarm using it; does not erase the bed position. |
+| [`aeroflex_aroma_timers`](#aeroflex_aroma_timers) | Set Aeroflex aroma timers | Sets aromatherapy durations after the receiver reports the accessory. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
 | [`taly_bed_comfort`](#taly_bed_comfort) | Taly Bed comfort | Set light and massage controls or save comfort settings. |
@@ -527,6 +528,19 @@ module; on a hub, select the module first.
 this action to resynchronize it.
 HJBed's own `hjbed` action also keeps its Set bed clock operation, which does
 the same. A bed whose two sides share one receiver has its clock set once.
+
+### `aeroflex_aroma_timers`
+
+Sets the aromatherapy schedule on a connected Aeroflex Bed that reports
+the accessory. The receiver confirms the result of the save.
+
+| Field | Values |
+|-------|--------|
+| `device_id` | One or more Aeroflex bed devices |
+| `mode_2_minutes` | 1 to 60 minutes |
+| `mode_3_minutes` | 1 to 60 minutes |
+| `pause_hours` | 1 to 12 hours between mode 3 runs |
+| `side` | Optional side of a combined bed |
 
 ### `set_alarm`
 
