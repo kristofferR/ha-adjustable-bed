@@ -2654,6 +2654,24 @@
   },
   "entity": {
     "button": {
+      "thighs_up": {
+        "name": "Raise thighs"
+      },
+      "thighs_down": {
+        "name": "Lower thighs"
+      },
+      "lower_legs_up": {
+        "name": "Raise lower legs"
+      },
+      "lower_legs_down": {
+        "name": "Move lower legs down"
+      },
+      "head_back_up": {
+        "name": "Raise head and back"
+      },
+      "head_back_down": {
+        "name": "Lower head and back"
+      },
       "electrobed_rise": {
         "name": "Rise"
       },
@@ -6105,6 +6123,15 @@
       },
       "legs": {
         "name": "Legs"
+      },
+      "thighs": {
+        "name": "Thighs"
+      },
+      "lower_legs": {
+        "name": "Lower legs"
+      },
+      "head_back": {
+        "name": "Head and back"
       },
       "storage_platform": {
         "name": "Storage platform"

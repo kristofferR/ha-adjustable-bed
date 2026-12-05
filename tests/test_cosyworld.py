@@ -22,6 +22,8 @@ from custom_components.adjustable_bed.codec.octo import (
     _encode_capability_value,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.cover import _cover_entities_for
+from custom_components.adjustable_bed.position_estimate_flow import eligible_motors
 from custom_components.adjustable_bed.profiles import cosyworld as app
 from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
@@ -154,13 +156,16 @@ async def test_layout_and_unsupported_sibling_features(runtime, count):
         record(0x105, b"\x01"),
         record(0x106, b"\x00\x06"),
     )
-    assert len(c.motor_control_specs) == {1: 1, 2: 3}.get(count, 0)
+    assert len(c.motor_control_specs) == {1: 1, 2: 3, 4: 6}.get(count, 0)
     assert not c.supports_single_address_pairing
     assert not c.supports_light_color_control
     assert not c.supports_automatic_light and not c.supports_light_sensitivity
     assert not c.controller_select_specs
     if count == 4:
-        assert c.held_control_options == ("all_down",)
+        assert "all_down" in c.held_control_options
+        assert "all_up" not in c.held_control_options
+        assert c.estimated_position_motor_groups["head_back"] == ("head", "back")
+        assert c.estimated_position_motor_groups["legs_feet"] == ("legs", "feet")
         assert [s.key for s in c.controller_button_specs] == ["octo_all_down"]
     elif count != 1 and count != 2:
         assert c.held_control_options == ()
@@ -811,7 +816,6 @@ async def test_native_subscription_modes_use_the_same_session_codec(runtime, sub
 async def test_invalid_saved_quad_selector_has_codec_proof_but_no_public_route(runtime, control):
     co, c, client = runtime
     complete(c, record(1, characteristic=b"\x04"))
-    assert c.held_control_options == ("all_down",)
     with pytest.raises(ValueError, match="Unsupported OCTO held control"):
         await co.async_execute_controller_command(
             lambda controller: controller.hold_control(control, 350)
@@ -901,6 +905,67 @@ async def test_public_timed_hold_obeys_elapsed_deadline(
         assert events[-1] == (release, bytes.fromhex("40 02 73 00 00 0b 40"))
         # An already submitted frame and the cleanup write settle normally.
         assert clock.now == pytest.approx(release + latency)
+
+
+@pytest.mark.parametrize(
+    ("axis", "label", "motor"),
+    [
+        ("head", "head", "M1"),
+        ("back", "back", "M2"),
+        ("legs", "thighs", "M3"),
+        ("feet", "lower_legs", "M4"),
+        ("head_back", "head_back", "M12"),
+        ("legs_feet", "legs", "M34"),
+    ],
+)
+@pytest.mark.parametrize("direction", ("up", "down"))
+async def test_quad_covers_and_held_actions_follow_the_pictograms(
+    public_hold_runtime, hass, axis, label, motor, direction
+):
+    co, controller, client, device = public_hold_runtime
+    complete(controller, record(1, characteristic=b"\x04"))
+    vector = next(r for r in VECTORS if r["id"] == f"V-{motor}-{direction}")
+    expected = bytes.fromhex(vector["expected_bytes"])
+    stop = bytes.fromhex("40 02 73 00 00 0b 40")
+    cover = next(
+        entity for entity in _cover_entities_for(hass, co)
+        if entity.entity_description.key == axis
+    )
+    assert cover.translation_key == label
+    cover.hass = hass
+    cover.async_write_ha_state = MagicMock()
+    action = cover.async_open_cover if direction == "up" else cover.async_close_cover
+    with virtual_clock():
+        await action()
+    assert writes(client) == [expected, stop]
+
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call(
+            const.DOMAIN,
+            "hold_control",
+            {"device_id": device.id, "control": f"{axis}_{direction}", "duration": 0.35},
+            blocking=True,
+        )
+    assert writes(client) == [expected, stop]
+
+
+@pytest.mark.parametrize(("motor", "vector"), [("legs", "V-M3-up"), ("feet", "V-M4-up")])
+async def test_quad_calibration_motors_move_the_individual_leg_sections(
+    public_hold_runtime, hass, motor, vector
+):
+    _, controller, client, device = public_hold_runtime
+    complete(controller, record(1, characteristic=b"\x04"))
+    assert eligible_motors(controller) == ["back", "legs", "head", "feet"]
+    expected = bytes.fromhex(next(r["expected_bytes"] for r in VECTORS if r["id"] == vector))
+    with virtual_clock():
+        await hass.services.async_call(
+            const.DOMAIN,
+            "timed_move",
+            {"device_id": device.id, "motor": motor, "direction": "up", "duration_ms": 350},
+            blocking=True,
+        )
+    assert writes(client) == [expected, bytes.fromhex("40 02 73 00 00 0b 40")]
 
 
 @pytest.mark.parametrize("lane_released", (0.2, 1.1))
