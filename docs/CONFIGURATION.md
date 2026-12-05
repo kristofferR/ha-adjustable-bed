@@ -439,6 +439,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Logicdata SimplicityFrame (SILVERmotion) | `logicdata` | 10 | 30 ms |
 | LP Comfort (Prodigy HF) | `lp_comfort` | 4 | 250 ms |
 | LUFFABENZPRO3 app | `luffabenzpro3` | 1 | 100 ms |
+| Luxury 2.0 Remote (Softide) | `luxury_20_remote` | 3 | 190 ms |
 | M-Firm 900 app (iFlex) | `m_firm_900` | 3 | 200 ms |
 | Malouf Base / Lucid Base apps | `malouf_app` | 7 | 150 ms |
 | Malouf remote, older receiver | `malouf_legacy_okin` | 7 | 150 ms |
@@ -479,6 +480,8 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Soflier app | `soflier` | 1 | 100 ms |
 | Softide (舒福德) 3.3.5 app | `softide_335` | 3 | 300 ms |
 | Softide app | `softide` | 3 | 300 ms |
+| Softide BLE H | `softide_ble_h` | 3 | 190 ms |
+| Softide BLE M | `softide_ble_m` | 3 | 190 ms |
 | Somos / SomosBeds app | `somos` | 10 | 300 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |
 | Sven & Son (Classic, Harmony, Bliss, Platinum) | `sven` | 1 | 50 ms |

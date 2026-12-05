@@ -710,6 +710,7 @@
           "starcode_lift_entries": "Independently addressed lifts",
           "comfort_enhancement3_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
+          "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
           "soflier_receiver_confirmed": "Soflier controls this Bluetooth address",
           "emons_confirmed_address": "Bluetooth address controlled by the Emons app",
@@ -814,6 +815,7 @@
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "comfort_enhancement3_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
+          "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
           "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
           "titan_enso_confirmed_address": "Enter the selected Bluetooth address after verifying that the Titan by Enso app moves this bed.",
@@ -1564,6 +1566,7 @@
           "serta_mp_memory_4_foot": "Memory 4 foot angle",
           "comfort_enhancement3_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
+          "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
           "read_positions": "Read bed position",
           "connection_mode": "Bluetooth connection",
@@ -1698,6 +1701,7 @@
           "serta_mp_memory_4_head": "Only if you changed memory 4 in the app: its head angle, in degrees.",
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
+          "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
@@ -1893,6 +1897,7 @@
           "serta_mp_memory_4_foot": "Memory 4 foot angle",
           "comfort_enhancement3_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
+          "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
           "connection_mode": "Bluetooth connection",
           "agingplace_bed_mode": "Sensor display mode",
@@ -1998,6 +2003,7 @@
           "serta_mp_memory_4_head": "Only if you changed memory 4 in the app: its head angle, in degrees.",
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
+          "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
@@ -2168,6 +2174,7 @@
           "serta_mp_memory_4_foot": "Memory 4 foot angle",
           "comfort_enhancement3_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
+          "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
           "connection_mode": "Bluetooth connection",
           "agingplace_bed_mode": "Sensor display mode",
@@ -2273,6 +2280,7 @@
           "serta_mp_memory_4_head": "Only if you changed memory 4 in the app: its head angle, in degrees.",
           "serta_mp_memory_4_foot": "Only if you changed memory 4 in the app: its foot angle, in degrees.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
+          "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "sleep_assist_pro_controls": "Select the controls the app shows for this bed.",
           "sleep_assistant_presets": "Select the presets shown for this bed, in their displayed order.",
           "sleep_assistant_controls": "Select only the controls shown for this bed.",
@@ -17502,6 +17510,9 @@
     },
     "dunlopillo_child_lock_active": {
       "message": "The bed reports that child lock is on. Turn it off with the bed remote before moving the bed."
+    },
+    "softide_eebb_rename": {
+      "message": "Enter a Bluetooth name with 1 to 14 printable ASCII characters."
     },
     "dunlopillo_invalid_name": {
       "message": "Use up to 25 letters or digits, including at least one letter. The bed also accepts Æ, Ø and Å."
