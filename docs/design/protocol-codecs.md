@@ -505,6 +505,13 @@ binary P1 or P2 frames, and the SUTA text builder appends CRLF. Neither
 reproduces these four unterminated writes. `codec/cheers_smart_bed.py` encodes
 the touch edges, and `tests/test_cheers_smart_bed.py` checks the frozen literals.
 
+Reverie Remote 1.2 uses the same Protocol 108 XOR carrier, extracted for
+the existing Reverie linear and setpoint commands. It shares the unchecked
+nightlight brightness and timer words with Mattress1st Remote. The Remote
+profile owns its exact key selection, latched gestures and live-link release.
+All 55 accepted frame literals run through production encoders.
+See [Reverie Remote 1.2](../beds/reverie.md#reverie-remote-12).
+
 ORE Ultramatic 1.0.5 selects the existing Keeson codec only after
 all 81 frozen transmit literals reproduce through its production encoders.
 Both the big-endian P1 and reserved-byte little-endian P2 builders are proven;

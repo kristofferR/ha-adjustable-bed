@@ -1,10 +1,11 @@
 """The direct BLE route of Mattress1st Remote 1.3 (3)."""
 
 from collections.abc import Mapping
-from math import exp
 from typing import Final
 
 from ..codec.personal_comfort import V1_SERVICE, V1_WRITE, xor
+from ..codec.reverie import nightlight_brightness as nightlight_brightness
+from ..codec.reverie import nightlight_timeout as nightlight_timeout
 from ..const import CONF_MATTRESS1ST_CONFIRMED_ADDRESS
 from ..execution import ExecutionCapabilities
 from ..validators import is_valid_mac_address
@@ -62,20 +63,6 @@ def memory(slot: int, *, save: bool = False) -> bytes:
 def value_frame(opcode: int, value: int) -> bytes:
     """Insert the app's single-byte value before the XOR."""
     return xor(opcode, bytes((value & 0xFF,)))
-
-
-def _light_word(opcode: int, word: int) -> bytes:
-    return bytes((0x55, opcode)) + word.to_bytes(2, "big")
-
-
-def nightlight_brightness(progress: int) -> bytes:
-    """Encode the app's 0–10 progress, including its nonzero minimum."""
-    return _light_word(0x5A, int(exp(10.373459 * (0.47 * (progress / 10.0) + 0.53))))
-
-
-def nightlight_timeout(seconds: int) -> bytes:
-    """Encode the app's timeout word. Zero disables the timeout."""
-    return _light_word(0x5F, min(seconds, 0xFFFF))
 
 
 def full_massage() -> tuple[bytes, bytes]:

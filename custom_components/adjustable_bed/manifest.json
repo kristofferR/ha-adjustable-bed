@@ -3412,6 +3412,10 @@
       "local_name": "RXRN*"
     },
     {
+      "local_name": "Reverie*",
+      "connectable": true
+    },
+    {
       "local_name": "S4-6*"
     },
     {

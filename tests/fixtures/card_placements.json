@@ -5671,6 +5671,12 @@
   "card_section": "motors",
   "card_motor": "lumbar"
  },
+ "number:reverie_remote_back_target": {
+  "card_section": "utility"
+ },
+ "number:reverie_remote_legs_target": {
+  "card_section": "utility"
+ },
  "number:richmat_app_angle": {
   "card_section": "utility"
  },

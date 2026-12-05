@@ -9220,6 +9220,12 @@
       "light_level": {
         "name": "Light level"
       },
+      "reverie_remote_back_target": {
+        "name": "Back position target"
+      },
+      "reverie_remote_legs_target": {
+        "name": "Foot position target"
+      },
       "reverie_body_tilt": {
         "name": "Body tilt"
       },
@@ -17579,6 +17585,9 @@
     },
     "bed_command_timed_out": {
       "message": "The bed did not finish the command in time. Check that it is powered on and in range, then try again."
+    },
+    "reverie_remote_hold_duration": {
+      "message": "Choose a hold of 1 to {limit} milliseconds."
     },
     "bed_missing_service": {
       "message": "The bed does not offer the Bluetooth service this profile needs. Check the bed model in its settings."
