@@ -135,6 +135,7 @@ from .const import (
     BED_TYPE_LOGICDATA_APP,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
+    BED_TYPE_LUNA,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
@@ -408,6 +409,7 @@ from .profiles import (
     dauphin,
     dewert_smart_remote,
     emons,
+    luna,
     moteck_tba5,
     okin_gateway_apps,
     okin_remote_bts,
@@ -5821,6 +5823,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for bed_type, app in okin_gateway_apps.PROFILES.items()
     },
+    BED_TYPE_LUNA: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: SET_BY_PROFILE,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, luna.CHOICES),),
+        derive=lambda data: {CONF_DISABLE_ANGLE_SENSING: data.get(CONF_PROTOCOL_VARIANT) != luna.Route.AIDI},
+    ),
     BED_TYPE_HASTENS: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
         questions=(Question(CONF_PROTOCOL_VARIANT, HASTENS_LAYOUTS),),

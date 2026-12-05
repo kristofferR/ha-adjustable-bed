@@ -557,6 +557,8 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         }.get(bed_type, STOP_AFTER_S)
         if svenson:
             scheduled, after_s = True, 0.22
+        if bed_type == "yuanfang_luna":
+            scheduled, after_s = True, controller.profile.queue_ms / 1000 + 0.05
         if stop_during_timed_move and spec.timed_move_fn is not None:
             for direction, up in (("open", True), ("close", False)):
                 call = functools.partial(spec.timed_move_fn, up=up, duration_ms=1000)
@@ -887,6 +889,11 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 Command("sections:back_head_up", _method("move_sections", {"back": True, "head": True}, 1000), True, True),
                 Command("sections:all_down", _method("move_sections", dict.fromkeys(("back", "legs", "head", "feet"), False), 1000), True, True),
             ])
+    if controller._coordinator.bed_type == "yuanfang_luna" and controller.route == "jinyatu":
+        duration_controls = [command for command in plan if command.name.startswith("number:luna_")]
+        plan = [command for command in plan if command not in duration_controls]
+        first_preset = next(i for i, command in enumerate(plan) if command.name.startswith("preset_"))
+        plan[first_preset:first_preset] = duration_controls
     return plan
 
 
@@ -2169,6 +2176,8 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type in const.OKIN_LEGACY_REMOTE_BED_TYPES:
         variant = "four_axes" if bed_type == const.BED_TYPE_FROLI_REMOTE else "hs2"
         return okin_legacy_remote_scenario(bed_type, variant, "r0", sid=bed_type)
+    if bed_type == const.BED_TYPE_LUNA:
+        return luna_scenario(bed_type, "okin")
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
     if bed_type == const.BED_TYPE_DAUPHIN:
@@ -3876,6 +3885,23 @@ def okin_gateway_scenario(bed_type: str, layout: str, sid: str, *, plain: bool =
     )
 
 
+def luna_scenario(sid: str, variant: str) -> Scenario:
+    from custom_components.adjustable_bed.const import BED_TYPE_LUNA
+    from custom_components.adjustable_bed.profiles.luna import OKIN_NOTIFY, SINO_IO
+
+    replies = {}
+    if variant == "okin":
+        replies[OKIN_NOTIFY] = "5503000081020003"
+    elif variant == "sino_mattress":
+        replies[SINO_IO] = (
+            b'{"method":"get_status_reply","params":[{"siid":7,"piid":1,"value":34}]}\r\n'
+        ).hex()
+    return Scenario(
+        id=sid, bed_type=BED_TYPE_LUNA, protocol_variant=variant, layout_id=f"luna:{variant}",
+        replies=replies,
+    )
+
+
 def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
     from custom_components.adjustable_bed.beds.hastens import MODEL_UUID
     from custom_components.adjustable_bed.const import CONF_HASTENS_RECEIVER_ADDRESS
@@ -3955,6 +3981,12 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    from custom_components.adjustable_bed.profiles.luna import Route as LunaRoute
+
+    scenarios.extend(
+        luna_scenario(f"{const.BED_TYPE_LUNA}:{route.value}", route.value)
+        for route in LunaRoute if route != LunaRoute.OKIN
+    )
     from tests import stareep_vectors as stareep
 
     scenarios.extend(
@@ -4687,7 +4719,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             coordinator.controller_state.update((update.key, update.value) for update in updates)
 
         coordinator.handle_controller_state_updates = receive
-    if scenario.bed_type in {"askona", "ar_connect", "axis", "lp_comfort", "sealy_smart_life"} or (
+    if scenario.bed_type in {"askona", "ar_connect", "axis", "lp_comfort", "sealy_smart_life", "yuanfang_luna"} or (
         scenario.bed_type == "richmat_sleep_receiver" and scenario.protocol_variant == "thomas"
     ):
         # These commands require the state published by their notification handlers.
@@ -5024,6 +5056,14 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             OKIN_GATEWAY_APP_TYPES,
             OKIN_LEGACY_REMOTE_BED_TYPES,
         )
+
+        if controller._coordinator.bed_type == "yuanfang_luna":
+            session = SimpleNamespace(
+                is_current=lambda: True, client=controller.client,
+                address=controller._coordinator.address,
+            )
+            await controller.async_on_connect(session)
+            return
 
         if controller._coordinator.bed_type in {
             "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote", "flex_remote", "vispring",

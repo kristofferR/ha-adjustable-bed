@@ -6478,6 +6478,75 @@
       }
     },
     "sensor": {
+      "luna_left_neck_current_firmness": {
+        "name": "Left neck current firmness"
+      },
+      "luna_left_back_current_firmness": {
+        "name": "Left back current firmness"
+      },
+      "luna_left_waist_current_firmness": {
+        "name": "Left waist current firmness"
+      },
+      "luna_left_hip_current_firmness": {
+        "name": "Left hip current firmness"
+      },
+      "luna_left_legs_current_firmness": {
+        "name": "Left legs current firmness"
+      },
+      "luna_left_feet_current_firmness": {
+        "name": "Left feet current firmness"
+      },
+      "luna_left_sleep_minutes": {
+        "name": "Left sleep minutes"
+      },
+      "luna_left_body_movement_count": {
+        "name": "Left body movement count"
+      },
+      "luna_left_snore_count": {
+        "name": "Left snore count"
+      },
+      "luna_right_neck_current_firmness": {
+        "name": "Right neck current firmness"
+      },
+      "luna_right_back_current_firmness": {
+        "name": "Right back current firmness"
+      },
+      "luna_right_waist_current_firmness": {
+        "name": "Right waist current firmness"
+      },
+      "luna_right_hip_current_firmness": {
+        "name": "Right hip current firmness"
+      },
+      "luna_right_legs_current_firmness": {
+        "name": "Right legs current firmness"
+      },
+      "luna_right_feet_current_firmness": {
+        "name": "Right feet current firmness"
+      },
+      "luna_right_sleep_minutes": {
+        "name": "Right sleep minutes"
+      },
+      "luna_right_body_movement_count": {
+        "name": "Right body movement count"
+      },
+      "luna_right_snore_count": {
+        "name": "Right snore count"
+      },
+      "luna_head_massage": {
+        "name": "Head massage level"
+      },
+      "luna_foot_massage": {
+        "name": "Foot massage level"
+      },
+      "luna_massage_minutes": {
+        "name": "Massage time remaining"
+      },
+      "luna_left_mattress_temperature": {
+        "name": "Left mattress temperature"
+      },
+      "luna_right_mattress_temperature": {
+        "name": "Right mattress temperature"
+      },
       "ergo_wellness_circulation_ends": {
         "name": "Circulation mode ends"
       },
@@ -8253,6 +8322,12 @@
       }
     },
     "switch": {
+      "luna_left_snore": {
+        "name": "Left snore intervention"
+      },
+      "luna_right_snore": {
+        "name": "Right snore intervention"
+      },
       "lattoflex_heating": {
         "name": "Heating"
       },
@@ -8657,6 +8732,9 @@
       }
     },
     "binary_sensor": {
+      "luna_light_state": {
+        "name": "Under-bed light"
+      },
       "hastens_preset_1_selected": {
         "name": "Memory 1 selected"
       },
@@ -9067,6 +9145,90 @@
       }
     },
     "number": {
+      "luna_left_all_firmness": {
+        "name": "Left firmness across all zones"
+      },
+      "luna_right_all_firmness": {
+        "name": "Right firmness across all zones"
+      },
+      "luna_left_mattress_heat_target": {
+        "name": "Left mattress heat target"
+      },
+      "luna_left_adaptive": {
+        "name": "Left adaptive firmness"
+      },
+      "luna_left_neck_firmness": {
+        "name": "Left neck firmness"
+      },
+      "luna_left_back_firmness": {
+        "name": "Left back firmness"
+      },
+      "luna_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "luna_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "luna_left_legs_firmness": {
+        "name": "Left legs firmness"
+      },
+      "luna_left_feet_firmness": {
+        "name": "Left feet firmness"
+      },
+      "luna_right_mattress_heat_target": {
+        "name": "Right mattress heat target"
+      },
+      "luna_right_adaptive": {
+        "name": "Right adaptive firmness"
+      },
+      "luna_right_neck_firmness": {
+        "name": "Right neck firmness"
+      },
+      "luna_right_back_firmness": {
+        "name": "Right back firmness"
+      },
+      "luna_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "luna_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "luna_right_legs_firmness": {
+        "name": "Right legs firmness"
+      },
+      "luna_right_feet_firmness": {
+        "name": "Right feet firmness"
+      },
+      "luna_lullaby_minutes": {
+        "name": "Lullaby duration"
+      },
+      "luna_yoga_minutes": {
+        "name": "Yoga duration"
+      },
+      "luna_circulation_minutes": {
+        "name": "Circulation duration"
+      },
+      "luna_anti_snore_minutes": {
+        "name": "Anti-snore duration"
+      },
+      "luna_zero_g_minutes": {
+        "name": "Zero gravity duration"
+      },
+      "luna_assist_rise_minutes": {
+        "name": "Assist rise duration"
+      },
+      "luna_pregnancy_minutes": {
+        "name": "Pregnancy duration"
+      },
+      "luna_back_target": {
+        "name": "Back target"
+      },
+      "luna_lumbar_target": {
+        "name": "Lumbar target"
+      },
+      "luna_legs_target": {
+        "name": "Legs target"
+      },
       "lattoflex_heating_level": {
         "name": "Heating level"
       },
@@ -9720,6 +9882,46 @@
       }
     },
     "select": {
+      "luna_left_mode": {
+        "name": "Left mattress mode",
+        "state": {
+          "manual": "Manual",
+          "smart": "Smart",
+          "sea": "Sea",
+          "undulate": "Undulate",
+          "wave": "Wave",
+          "sleep_aid": "Sleep aid",
+          "float": "Float",
+          "traction": "Traction",
+          "neck_traction": "Neck traction",
+          "back_traction": "Back traction",
+          "waist_traction": "Waist traction",
+          "hip_traction": "Hip traction",
+          "leg_traction": "Leg traction",
+          "foot_traction": "Foot traction",
+          "off": "Off"
+        }
+      },
+      "luna_right_mode": {
+        "name": "Right mattress mode",
+        "state": {
+          "manual": "Manual",
+          "smart": "Smart",
+          "sea": "Sea",
+          "undulate": "Undulate",
+          "wave": "Wave",
+          "sleep_aid": "Sleep aid",
+          "float": "Float",
+          "traction": "Traction",
+          "neck_traction": "Neck traction",
+          "back_traction": "Back traction",
+          "waist_traction": "Waist traction",
+          "hip_traction": "Hip traction",
+          "leg_traction": "Leg traction",
+          "foot_traction": "Foot traction",
+          "off": "Off"
+        }
+      },
       "lattoflex_heating_timer": {
         "name": "Heating timer"
       },
@@ -15849,6 +16051,24 @@
     }
   },
   "exceptions": {
+    "luna_receiver": {
+      "message": "The selected Luna route did not find a writable characteristic on this receiver."
+    },
+    "luna_route_required": {
+      "message": "Choose the bed frame or mattress route used by the Luna app."
+    },
+    "luna_hold_duration": {
+      "message": "Choose a hold duration from 1 to {limit} milliseconds."
+    },
+    "luna_duration_while_active": {
+      "message": "End the current preset before changing its duration."
+    },
+    "luna_heating_unavailable": {
+      "message": "The mattress has not reported heating support on this connection."
+    },
+    "luna_payload_too_long": {
+      "message": "The Bluetooth characteristic cannot send a full Luna command."
+    },
     "stareep_model": {
       "message": "Choose the Stareep model and confirm the address of the standalone receiver."
     },

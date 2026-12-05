@@ -1,0 +1,188 @@
+"""Luna's explicit profile wiring and receiver-owned runtime operations."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from custom_components.adjustable_bed.beds.luna.aidi import LunaAidiController
+from custom_components.adjustable_bed.beds.luna.frames import LunaFrameController
+from custom_components.adjustable_bed.beds.luna.okin import LunaOkinController
+from custom_components.adjustable_bed.beds.luna.transport import resolve_link
+from custom_components.adjustable_bed.codec import langjue, sino, stareep_mi
+from custom_components.adjustable_bed.const import BED_TYPE_LUNA, CONF_BED_TYPE
+from custom_components.adjustable_bed.controller_factory import create_controller
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.coordinator_connection import _ConnectSession
+from custom_components.adjustable_bed.detection import (
+    bed_type_choice,
+    detect_bed_type_detailed,
+    get_bed_type_options,
+)
+from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.profiles import luna as app
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
+from tests.hold_lease_wire import virtual_clock
+from tests.test_detection import _make_service_info
+from tests.test_okin_family_flow import ADDRESS, entry_for
+
+
+def _char(uuid, handle, properties):
+    return SimpleNamespace(
+        uuid=uuid, handle=handle, properties=properties, max_write_without_response_size=180,
+    )
+
+
+def _receiver(route, *, response=True, fallback=False):
+    profile = app.PROFILES[route]
+    writer = _char(profile.write or "alternate-tx", 1, ["write"] if response else ["write-without-response"])
+    notifier = _char(profile.notify or "alternate-rx", 2, ["notify"])
+    if route in (app.Route.AIDI, app.Route.JINYATU, app.Route.SINO_FRAME, app.Route.SINO_MATTRESS):
+        writer.properties.append("notify")
+        notifier = writer
+    if fallback:
+        writer = _char("first-writable", 3, ["write-without-response"])
+        notifier = _char("first-notify", 4, ["notify"])
+    chars = [writer]
+    if notifier is not writer:
+        chars.append(notifier)
+    if fallback:
+        chars.extend((_char(profile.write, 5, ["write"]), _char(profile.notify, 6, ["notify"])))
+    service = SimpleNamespace(uuid=profile.service, characteristics=chars)
+    client = SimpleNamespace(
+        address=ADDRESS, is_connected=True,
+        services=SimpleNamespace(get_service=lambda uuid: service if uuid == service.uuid else None),
+        start_notify=AsyncMock(), stop_notify=AsyncMock(), write_gatt_char=AsyncMock(),
+        disconnect=AsyncMock(),
+    )
+    return client, writer, notifier
+
+
+async def _attach(hass, route, *, response=True, fallback=False):
+    client, writer, notifier = _receiver(route, response=response, fallback=fallback)
+    entry = entry_for(hass, {CONF_BED_TYPE: BED_TYPE_LUNA})
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    coordinator._client = client
+    controller = await create_controller(coordinator, BED_TYPE_LUNA, route.value, client)
+    coordinator._controller = controller
+    session = _ConnectSession(coordinator, client, {}, coordinator.connection_generation)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+    return coordinator, controller, client, writer, notifier
+
+
+def _writes(client):
+    return [call.args[1] for call in client.write_gatt_char.await_args_list]
+
+
+@pytest.mark.parametrize("route", tuple(app.Route))
+async def test_luna_profile_and_startup(hass, route):
+    assert bed_type_choice(BED_TYPE_LUNA, route.value) in {option["value"] for option in get_bed_type_options()}
+    coordinator, controller, client, writer, notifier = await _attach(hass, route)
+    try:
+        assert controller.control_characteristic_uuid == writer.uuid
+        client.start_notify.assert_awaited_once()
+        assert client.start_notify.await_args.args[0] is notifier
+        assert all(call.args[0] is writer for call in client.write_gatt_char.await_args_list)
+        assert all(call.kwargs["response"] is True for call in client.write_gatt_char.await_args_list)
+        assert controller.supports_motor_control == bool(app.PROFILES[route].axes)
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_okin_memory_has_its_own_slots_and_selected_link_roles(hass):
+    coordinator, controller, client, writer, notifier = await _attach(
+        hass, app.Route.OKIN, fallback=True,
+    )
+    assert isinstance(controller, LunaOkinController)
+    try:
+        assert _writes(client) == [frame for _, frame in app.OKIN_STARTUP]
+        assert client.start_notify.await_args.args[0] is notifier
+        feedback = client.start_notify.await_args.args[1]
+        feedback(notifier, bytearray.fromhex("5503000081020003"))
+        feedback(notifier, bytearray.fromhex("55010000180101"))
+        assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True
+        client.write_gatt_char.reset_mock()
+        with virtual_clock():
+            await controller.preset_memory(1)
+            await controller.program_memory_confirmed(2)
+            await controller.hold_control("back_up", 750)
+        assert _writes(client) == [
+            bytes.fromhex("55050000020105"), bytes.fromhex("55060000040106"),
+            langjue.payload_motion(3, b"\x85\x83"), langjue.payload_motion(3, b"\x85\x83"),
+            langjue.payload_motion(3),
+        ]
+        assert {call.kwargs["response"] for call in client.write_gatt_char.await_args_list} == {False}
+        assert all(call.args[0] is writer for call in client.write_gatt_char.await_args_list)
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_aidi_memory_queues_its_preamble_and_uses_reported_angles(hass):
+    coordinator, controller, client, _, notifier = await _attach(hass, app.Route.AIDI)
+    assert isinstance(controller, LunaAidiController)
+    try:
+        seen = []
+        await controller.start_notify(lambda axis, value: seen.append((axis, value)))
+        callback = client.start_notify.await_args.args[1]
+        callback(notifier, bytearray.fromhex("ffffffff01001814000c221a05aa55353500df05"))
+        assert seen == [("back", 34), ("legs", 26)]
+        with virtual_clock():
+            await controller.program_memory_confirmed(1)
+        assert _writes(client) == [bytes.fromhex("ffffffff0500000000d700"), bytes.fromhex("ffffffff050000a00a2f07")]
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    ("route", "expected"),
+    [
+        (app.Route.JINYATU, ["eebffa0003000002aa0d0a"] * 2),
+        (app.Route.XIAOMENG, ["7365746b65793d303430302c30310d0a"] * 2 + ["7365746b65793d303430302c30300d0a"]),
+    ],
+)
+async def test_refresh_only_and_edge_release_are_distinct(hass, route, expected):
+    coordinator, controller, client, _, _ = await _attach(hass, route)
+    assert isinstance(controller, LunaFrameController)
+    try:
+        client.write_gatt_char.reset_mock()
+        with virtual_clock():
+            await controller.hold_control("back_up", 600)
+        assert [frame.hex() for frame in _writes(client)] == expected
+    finally:
+        await coordinator.async_shutdown()
+
+
+def test_service_roles_are_bound_to_the_selected_route():
+    client, _, _ = _receiver(app.Route.OKIN)
+    with pytest.raises(BedNotConnectedError):
+        resolve_link(client, app.Route.JINYATU, lambda: True)
+
+
+def test_luna_advertisement_priority_and_generic_heart_rate_exclusion():
+    frame = bytes.fromhex("0103009bf1e5021122334455000000010000000200")
+    assert app.advertised_route("smartbed", [app.MEIMENG_SERVICE], {app.SINO_ADVERTISEMENT: frame}) is app.Route.SINO_FRAME
+    assert app.advertised_route("ck001", [app.XIAOMENG_ADVERTISEMENT], {}) is None
+    info = _make_service_info(name="Heart rate monitor", service_uuids=[app.XIAOMENG_ADVERTISEMENT])
+    assert detect_bed_type_detailed(info).bed_type != BED_TYPE_LUNA
+
+
+@pytest.mark.parametrize(
+    ("route", "expected"),
+    [
+        (app.Route.SINO_MATTRESS, sino.control(5, 21, 55)),
+        (app.Route.MEIMENG, stareep_mi.mattress_frame(bytes((98,)) + bytes(18) + b"\x00\x37" + bytes(4))),
+    ],
+)
+async def test_luna_mattress_right_waist_does_not_touch_left(hass, route, expected):
+    coordinator, controller, client, _, _ = await _attach(hass, route)
+    try:
+        setting = next(spec for spec in controller.controller_number_specs if spec.key == "luna_right_waist_firmness")
+        client.write_gatt_char.reset_mock()
+        with virtual_clock():
+            await setting.set_fn(controller, 55)
+        assert _writes(client) == [expected]
+    finally:
+        await coordinator.async_shutdown()

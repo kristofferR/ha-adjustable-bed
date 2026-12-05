@@ -751,9 +751,11 @@ OKIN_LEGACY_REMOTE_BED_TYPES: Final = (BED_TYPE_FROLI_REMOTE, BED_TYPE_ROEWA_LEG
 CONF_FROLI_REMOTE_RECEIVER: Final = "froli_remote_receiver"
 CONF_ROEWA_LEGACY_RECEIVER: Final = "roewa_legacy_receiver"
 BED_TYPE_RICHMAT_THOMAS: Final = "richmat_thomas"  # com.richmat.thomas
+BED_TYPE_LUNA: Final = "yuanfang_luna"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_ZINUS,
+        BED_TYPE_LUNA,
         BED_TYPE_RICHMAT_THOMAS,
         "intellibed",
         BED_TYPE_QMS_TRIMIX,
@@ -1233,6 +1235,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_EMONS,
     BED_TYPE_ULTRAMATIC_SMART_BED,
     BED_TYPE_FLEX_REMOTE,
+    BED_TYPE_LUNA,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_COMFORT_ENHANCEMENT3,

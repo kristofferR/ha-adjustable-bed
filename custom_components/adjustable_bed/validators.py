@@ -57,6 +57,7 @@ from .const import (
     BED_TYPE_LANGJUE,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LINAK,
+    BED_TYPE_LUNA,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY_CLASSIC,
@@ -161,6 +162,7 @@ from .profiles.langjue import ALYA_LABEL, ALYA_VARIANT
 from .profiles.leva import RECEIVERS as LEVA_RECEIVERS
 from .profiles.likimio import CHOICES as LIKIMIO_CHOICES
 from .profiles.linx import TRANSPORT_CHOICES as LINX_TRANSPORTS
+from .profiles.luna import CHOICES as LUNA_CHOICES
 from .profiles.luuna import VARIANTS as LUUNA_VARIANTS
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily0 import VARIANTS as MLILY0_PROFILES
@@ -375,6 +377,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_OKIN_DOT: OKIN_DOT_VARIANTS,
     BED_TYPE_OKIN_64BIT: OKIN_64BIT_VARIANTS,
     "roewa": ROEWA_LAYOUTS,
+    BED_TYPE_LUNA: dict(LUNA_CHOICES),
 }
 
 

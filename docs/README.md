@@ -65,6 +65,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Linx](beds/linx.md) | The Linx app | |
 | [LOGICDATA SimplicityFrame](beds/logicdata.md) | SILVERmotion / SimplicityFrame | |
 | [LOGICDATA Sleep Smart](beds/logicdata-sleep-smart.md) | The Sleep Smart air mattress pump | |
+| [Luna](beds/luna.md) | AiDi, Jinyatu, Okin, Sino and Xiaomeng frames, Meimeng and Sino mattresses | |
 | [M Line, Sinca Comfort Bed and meise.motion](beds/mline.md) | The M Line, Sinca Comfort Bed and meise.motion apps | Shared |
 | [M3 Ambient](beds/ambient.md) | The M3 Ambient app, one-piece and split beds | |
 | [Malouf / Lucid](beds/malouf.md) | Malouf Base, Lucid Base, Dr Oz Base and Malouf/Lucid receivers | Shared |

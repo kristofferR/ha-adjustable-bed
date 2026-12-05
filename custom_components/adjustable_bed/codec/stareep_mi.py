@@ -31,13 +31,17 @@ class Preset(IntEnum):
     FLAT = 6
 
 
-def _trailer(body: bytes) -> bytes:
+def _crc(body: bytes) -> int:
     crc = 0xFFFF
     for byte in body:
         crc ^= byte
         for _ in range(8):
             crc = (crc >> 1) ^ (0xA001 if crc & 1 else 0)
-    digits = f"{crc:x}"
+    return crc
+
+
+def _trailer(body: bytes) -> bytes:
+    digits = f"{_crc(body):x}"
     if len(digits) < 4:
         digits = "0" + digits
     # Android drops an unpaired nibble and puts a lone byte at the end.
@@ -46,16 +50,24 @@ def _trailer(body: bytes) -> bytes:
     return bytes.fromhex(digits)[::-1]
 
 
-def _frame(*elements: bytes) -> bytes:
+def _frame(*elements: bytes, preserve_ciphertext: bool = False) -> bytes:
     body = b"".join(bytes((len(element) + 1,)) + element for element in elements)
     plain = bytes((len(body) + 1,)) + body
     padder = padding.PKCS7(128).padder()
     encryptor = _CIPHER.encryptor()
     cipher = encryptor.update(padder.update(plain) + padder.finalize()) + encryptor.finalize()
+    if preserve_ciphertext:
+        frame = _HEADER + bytes((len(cipher) + 5,)) + cipher
+        return frame + _crc(frame).to_bytes(2, "little")
     # The app converts through an unsigned BigInteger before writing the carrier.
     cipher = cipher.lstrip(b"\x00") or b"\x00"
     frame = _HEADER + bytes((len(cipher) + 5,)) + cipher
     return frame + _trailer(frame)
+
+
+def mattress_frame(*elements: bytes) -> bytes:
+    """Luna's Meimeng variant carries a full AES block and a two-byte CRC."""
+    return _frame(*elements, preserve_ciphertext=True)
 
 
 BASE_QUERY: Final = _frame(b"\x34\x00", b"\x35\x00")
@@ -149,17 +161,21 @@ def _elements(frame: bytes) -> Elements:
         plain = unpadder.update(padded) + unpadder.finalize()
     except ValueError:
         return ()
-    if not plain or plain[0] != len(plain):
+    return _plain_elements(plain, 1)
+
+
+def _plain_elements(plain: bytes, width: int) -> Elements:
+    if len(plain) < width or int.from_bytes(plain[:width], "big") != len(plain):
         return ()
 
     elements = []
-    offset = 1
+    offset = width
     while offset < len(plain):
-        length = plain[offset]
+        length = int.from_bytes(plain[offset:offset + width], "big")
         end = offset + length
-        if length < 2 or end > len(plain):
+        if length <= width or end > len(plain):
             return ()
-        elements.append((plain[offset + 1], plain[offset + 2 : end]))
+        elements.append((plain[offset + width], plain[offset + width + 1 : end]))
         offset = end
     return tuple(elements)
 
@@ -176,8 +192,9 @@ def base_state(elements: Elements) -> bool | None:
 class Notifications:
     """Reassemble the app's framed notification stream for one subscription."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, mattress: bool = False) -> None:
         self._buffer = bytearray()
+        self._mattress = mattress
 
     def feed(self, data: bytes) -> tuple[Elements, ...]:
         if len(self._buffer) + len(data) > 4096:
@@ -206,7 +223,18 @@ class Notifications:
                 continue
             if len(self._buffer) < size:
                 break
-            if kind == 0x10 and (elements := _elements(bytes(self._buffer[:size]))):
+            if self._mattress:
+                frame = bytes(self._buffer[:size])
+                width = 2 if kind == 0x30 else 1
+                elements = ()
+                if size >= width + 4 and int.from_bytes(frame[-2:], "little") == _crc(frame[:-2]):
+                    elements = (
+                        _elements(frame) if kind == 0x10
+                        else _plain_elements(frame[2 + width:-2], width)
+                    )
+            else:
+                elements = _elements(bytes(self._buffer[:size])) if kind == 0x10 else ()
+            if elements:
                 packets.append(elements)
             del self._buffer[:size]
         return tuple(packets)

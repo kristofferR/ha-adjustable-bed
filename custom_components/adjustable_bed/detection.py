@@ -156,6 +156,7 @@ from .const import (
     BED_TYPE_LOGICDATA_APP,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
+    BED_TYPE_LUNA,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
@@ -453,6 +454,9 @@ from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
 from .profiles.langjue import ALYA_LABEL, ALYA_VARIANT
+from .profiles.luna import CHOICES as LUNA_CHOICES
+from .profiles.luna import Route as LunaRoute
+from .profiles.luna import advertised_route as advertised_luna_route
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily0 import VARIANTS as MLILY0_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
@@ -1028,6 +1032,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_KOMFYD: "KomfyD app",
     BED_TYPE_COMFYDS: "ComfyDS app",
     BED_TYPE_KAIDI: "Rize app (older version)",
+    BED_TYPE_LUNA: "智眠Luna app",
     BED_TYPE_LINAK: "Linak (Bed Control, Bed Connect and Performance Series apps)",
     BED_TYPE_AMBIENT: "M3 Ambient app",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave app",
@@ -1120,6 +1125,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    **{(BED_TYPE_LUNA, variant): f"智眠Luna ({label})" for variant, label in LUNA_CHOICES.items()},
     (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,
     (BED_TYPE_MINAMOTO, "p1"): "Minamoto Bed (P1 / OKIN)",
     (BED_TYPE_MINAMOTO, "p2"): "Minamoto Bed (P2 / SmartBed)",
@@ -1280,6 +1286,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 # Bed types whose one row asks for the product, although each product is an app entry.
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_LUNA,
         BED_TYPE_SOFTIDE_335,
         BED_TYPE_QMS_TRIMIX,
         BED_TYPE_BANVILLE,
@@ -1870,6 +1877,24 @@ def _detect_with_first_pass(
         confidence = 0.9 if TALY_SERVICE in service_info.service_uuids else 0.65
         return DetectionResult(BED_TYPE_TALY, confidence, ["name:taly_sleep"])
     result = _detect_bed_type_with_app_candidates(service_info, first)
+    luna_route = advertised_luna_route(
+        service_info.name or "", service_info.service_uuids or (), service_info.service_data or {},
+    )
+    if luna_route is not None and not any(
+        signal.startswith("excluded:") or signal == "name:suta_accessory"
+        for signal in result.signals
+    ):
+        signal = f"app_hint:luna_{luna_route}"
+        if result.bed_type is None:
+            # Heart Rate alone cannot identify a Xiaomeng bed.
+            if luna_route is not LunaRoute.XIAOMENG:
+                result = DetectionResult(BED_TYPE_LUNA, 0.3, [*result.signals, signal])
+        elif result.bed_type != BED_TYPE_LUNA and (
+            luna_route is not LunaRoute.OKIN or first.service(BED_TYPE_LUNA)
+        ):
+            # The Smartbed scan name also covers other, already identified routes.
+            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_LUNA]))
+            result.signals.append(signal)
     from .profiles.ai_bed import candidate as ai_bed_candidate
     if ai_bed_candidate(service_info.name or "") and not any(
         signal.startswith("excluded:") or signal == "name:suta_accessory" for signal in result.signals

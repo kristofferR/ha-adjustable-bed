@@ -1,0 +1,72 @@
+"""Luna's Xiaomeng text keys and cradle transition."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import TYPE_CHECKING
+
+from ...codec import xiaomeng
+from ...profiles import luna as app
+from .frames import LunaFrameController
+from .transport import Link
+
+if TYPE_CHECKING:
+    from ...coordinator import AdjustableBedCoordinator
+
+
+class LunaXiaomengController(LunaFrameController):
+    presets = app.XIAOMENG_PRESETS
+    release_only_active_key = True
+    extra_presets = (
+        ("yoga", "Yoga"), ("game", "Gaming"), ("assist_rise", "Assist rise"), ("cradle", "Cradle"),
+    )
+
+    def __init__(self, coordinator: AdjustableBedCoordinator, route: app.Route) -> None:
+        super().__init__(coordinator, route)
+        self._cradle_until = 0.0
+        self._identity_buffer = b""
+        self._quiet_until = 0.0
+
+    def _motor_frames(self, control: str) -> tuple[bytes, bytes]:
+        key = app.XIAOMENG_KEYS[control]
+        return xiaomeng.key_frame(key, pressed=True), xiaomeng.key_frame(key, pressed=False)
+
+    async def _startup(self, link: Link) -> None:
+        await self._send(link, xiaomeng.IDENTITY_QUERY, asyncio.Event(), delay_ms=1500, track=False)
+
+    def _heartbeat_frame(self) -> bytes | None:
+        return xiaomeng.IDENTITY_QUERY
+
+    def _heartbeat_allowed(self) -> bool:
+        return super()._heartbeat_allowed() and asyncio.get_running_loop().time() >= self._quiet_until
+
+    def _receive(self, link: Link, payload: bytes) -> None:
+        # The reply can contain the hardware address, which is private.
+        self._identity_buffer = (self._identity_buffer + payload)[-256:]
+        if xiaomeng.identity(self._identity_buffer) is not None:
+            self._details["identity_received"] = True
+            self._identity_buffer = b""
+
+    def on_disconnect(self) -> None:
+        self._identity_buffer = b""
+        super().on_disconnect()
+
+    async def _preset(self, name: str) -> None:
+        key = app.XIAOMENG_PRESETS.get(name)
+        if key is None:
+            raise self.not_supported("Preset")
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        self._quiet_until = loop.time() + 3
+        if name not in ("cradle", "flat") and loop.time() < self._cradle_until:
+            await self._send(link, xiaomeng.key_frame(app.XIAOMENG_PRESETS["flat"]), cancel)
+            self._cradle_until = 0.0
+            self._motion = True
+            try:
+                await self._wait(cancel, app.XIAOMENG_RESET_SECONDS)
+            finally:
+                self._motion = False
+        await self._send(link, xiaomeng.key_frame(key), cancel)
+        if not cancel.is_set():
+            self._cradle_until = loop.time() + app.XIAOMENG_CRADLE_SECONDS if name == "cradle" else 0.0

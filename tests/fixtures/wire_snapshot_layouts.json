@@ -1,4 +1,11 @@
 {
+"luna:aidi": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "notify"]}},
+"luna:jinyatu": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff1-0000-1000-8000-00805f9b34fb": ["write", "notify"]}},
+"luna:meimeng": {"services": {"8653000a-43e6-47b7-9cb0-5fc21d4ae340": ["8653000c-43e6-47b7-9cb0-5fc21d4ae340", "8653000b-43e6-47b7-9cb0-5fc21d4ae340"]}, "properties": {"8653000c-43e6-47b7-9cb0-5fc21d4ae340": ["write"], "8653000b-43e6-47b7-9cb0-5fc21d4ae340": ["notify"]}},
+"luna:okin": {"services": {"5a020001-c591-e131-0eb8-a30e24fe1275": ["5a020002-c591-e131-0eb8-a30e24fe1275", "5a020003-c591-e131-0eb8-a30e24fe1275"]}, "properties": {"5a020002-c591-e131-0eb8-a30e24fe1275": ["write-without-response"], "5a020003-c591-e131-0eb8-a30e24fe1275": ["notify"]}},
+"luna:sino_frame": {"services": {"00010203-0405-0607-0809-0a0b0c0d0808": ["00010203-0405-0607-0809-0a0b0c0d080a"]}, "properties": {"00010203-0405-0607-0809-0a0b0c0d080a": ["write", "notify"]}},
+"luna:sino_mattress": {"services": {"00010203-0405-0607-0809-0a0b0c0d0808": ["00010203-0405-0607-0809-0a0b0c0d080a"]}, "properties": {"00010203-0405-0607-0809-0a0b0c0d080a": ["write", "notify"]}},
+"luna:xiaomeng": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff1-0000-1000-8000-00805f9b34fb": ["write", "notify"]}},
   "aeroflex_bed:n1": {
     "properties": {
       "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
