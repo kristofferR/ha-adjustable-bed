@@ -175,6 +175,9 @@ class SmartLifeBaseController(SleepAssistantController):
         moving = action in app.DIRECTIONS
         if action not in self.available_actions or (held and not moving):
             raise invalid("sleep_assistant_control_unavailable")
+        if not moving:
+            await self._press(action, app.PRESS_RELEASE)
+            return
         link = self._live()
         cancel = self._coordinator.cancel_command
         if cancel.is_set():
@@ -182,9 +185,6 @@ class SmartLifeBaseController(SleepAssistantController):
             return
         frame = app.key_frame(base_app.WORDS[action])
         try:
-            if not moving:
-                await self._async_send(frame, link=link, cancel=cancel)
-                return
             taps, refresh_ms = self.motor_pulse_settings()
             duration = self.leased_hold_ms(
                 duration_ms if duration_ms is not None else taps * refresh_ms
@@ -198,7 +198,29 @@ class SmartLifeBaseController(SleepAssistantController):
                 await self._async_send(frame, link=link, cancel=cancel)
                 await cancellable(asyncio.sleep(max(0, tick - loop.time())), cancel)
         finally:
-            await self._cleanup(link, app.MOTOR_RELEASE if moving else app.PRESS_RELEASE)
+            await self._cleanup(link, app.MOTOR_RELEASE)
+
+    async def _press(self, action: str, release: tuple[int, ...]) -> None:
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        if cancel.is_set():
+            note_frame_skipped()
+            return
+        try:
+            # A toggle makes the previous report stale. Invalidate at submission
+            # so a fresh report arriving during the write is kept.
+            await self._async_send(
+                app.key_frame(base_app.WORDS[action]),
+                link=link,
+                cancel=cancel,
+                on_submit=partial(self._publish_light, None) if action == "light_toggle" else None,
+            )
+        finally:
+            await self._cleanup(link, release)
+
+    def _publish_light(self, state: bool | None) -> None:
+        self._light_on = state
+        self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(state))
 
     async def lights_toggle(self) -> None:
         await self.run_action("light_toggle")
@@ -207,8 +229,10 @@ class SmartLifeBaseController(SleepAssistantController):
         if self._light_on is None:
             raise invalid("sleep_assistant_light_unknown")
         if self._light_on != on:
+            if not self.supports_lights:
+                raise invalid("sleep_assistant_control_unavailable")
             # Turn on/off uses the toolbar route once the desired state is known.
-            await super().lights_toggle()
+            await self._press("light_toggle", app.TOOLBAR_RELEASE)
 
     async def lights_on(self) -> None:
         await self._set_light(True)
@@ -280,8 +304,7 @@ class SmartLifeBaseController(SleepAssistantController):
         if timer is not None:
             self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(timer))
         if light is not None:
-            self._light_on = light
-            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(light))
+            self._publish_light(light)
 
     async def reply_clock(self, link: Link) -> None:
         if self._link is link and self.client is link.client and link.client.is_connected:

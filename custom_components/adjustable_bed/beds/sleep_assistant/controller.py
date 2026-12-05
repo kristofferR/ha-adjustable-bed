@@ -279,6 +279,7 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
         cancel: asyncio.Event | None = None,
         track: bool = True,
         on_write: Callable[[], None] | None = None,
+        on_submit: Callable[[], None] | None = None,
     ) -> bool:
         expected = self._live(link)
         written = False
@@ -307,6 +308,7 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
                 before_write=before_write,
                 track_command_write=track,
                 on_write=after_write,
+                on_submit=on_submit,
             )
         )
         self._live(expected)
