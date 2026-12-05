@@ -256,3 +256,39 @@ def parse_state(d: bytes) -> dict[str, int] | None:
     if sub == 8:
         result.update(minutes=int.from_bytes(d[10:12], "little"), seconds=d[12])
     return result
+
+
+def parse_mpe_settings(data: bytes) -> tuple[str, dict[str, int | bool]] | None:
+    """Decode MPE's XOR-checked dispatcher replies, independent of byte 1."""
+    if valid(data, 0xA4, 6) and data[3] == 3 and len(data) >= data[4] + 6:
+        capability = data[5] if data[4] else 0
+        return "capabilities", {
+            "protocol_version": data[3], "capability_length": data[4],
+            "capability_byte": capability, "vibration_flag": bool(capability & 2),
+        }
+    if not valid(data, 0x23, 5):
+        return None
+    sub = data[3]
+    if sub == 2 and len(data) >= 12:
+        return "inflation_and_wake", {
+            "inflationHour": data[4], "inflationMinute": data[5], "inflationWeek": data[6],
+            "inflationEnabled": bool(data[6]),
+            "wakeHour": data[7], "wakeMinute": data[8], "wakeWeek": data[9],
+            "wakeEnabled": bool(data[9]),
+        }
+    if sub == 5 and len(data) >= 20:
+        state = parse_state(data)
+        assert state is not None  # Length and subcode are already checked.
+        return "wake_and_sleep_timer", {
+            **state, "headMassage": data[7] == 1, "footMassage": data[8] == 1,
+            "flatAfterWake": 0, "sleepEnabled": bool(data[17]),
+        }
+    if sub == 8 and len(data) >= 14:
+        gears = {0: 0, 1: 1, 3: 2, 4: 3}
+        return "heating", {
+            "roomC": data[4], "humidity": data[5], "waistC": data[6], "footC": data[7],
+            "waistOn": bool(data[8]), "footOn": bool(data[9]),
+            "waistLevel": gears.get(data[8], 1), "footLevel": gears.get(data[9], 1),
+            "remainingSeconds": int.from_bytes(data[10:12], "little") * 60 + data[12],
+        }
+    return None

@@ -6051,6 +6051,9 @@
       },
       "restonic_massageswitch": {
         "name": "Massage toggle"
+      },
+      "mpe_read_settings": {
+        "name": "Refresh bed settings"
       }
     },
     "cover": {
@@ -8585,6 +8588,12 @@
       },
       "ar_connect_feet_position": {
         "name": "Feet position"
+      },
+      "mpe_left_adaptive_countdown": {
+        "name": "Left adaptive countdown"
+      },
+      "mpe_right_adaptive_countdown": {
+        "name": "Right adaptive countdown"
       }
     },
     "light": {
@@ -9015,6 +9024,24 @@
       },
       "shus_right_traction": {
         "name": "Right traction"
+      },
+      "mpe_left_auto": {
+        "name": "Left automatic adjustment"
+      },
+      "mpe_left_sleep_aid": {
+        "name": "Left sleep aid"
+      },
+      "mpe_left_floating": {
+        "name": "Left floating mode"
+      },
+      "mpe_right_auto": {
+        "name": "Right automatic adjustment"
+      },
+      "mpe_right_sleep_aid": {
+        "name": "Right sleep aid"
+      },
+      "mpe_right_floating": {
+        "name": "Right floating mode"
       }
     },
     "binary_sensor": {
@@ -10225,6 +10252,42 @@
       },
       "easyctrl_sleep_minutes": {
         "name": "Sleep countdown"
+      },
+      "mpe_left_shoulder_firmness": {
+        "name": "Left shoulder firmness"
+      },
+      "mpe_left_back_firmness": {
+        "name": "Left back firmness"
+      },
+      "mpe_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "mpe_left_lumbar_firmness": {
+        "name": "Left lumbar firmness"
+      },
+      "mpe_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "mpe_left_leg_firmness": {
+        "name": "Left leg firmness"
+      },
+      "mpe_right_shoulder_firmness": {
+        "name": "Right shoulder firmness"
+      },
+      "mpe_right_back_firmness": {
+        "name": "Right back firmness"
+      },
+      "mpe_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "mpe_right_lumbar_firmness": {
+        "name": "Right lumbar firmness"
+      },
+      "mpe_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "mpe_right_leg_firmness": {
+        "name": "Right leg firmness"
       }
     },
     "select": {
@@ -11635,6 +11698,14 @@
           "20": "20 minutes",
           "30": "30 minutes"
         }
+      },
+      "mpe_adjustment_mode": {
+        "name": "Manual adjustment mode",
+        "state": {
+          "standard": "Standard",
+          "light": "Light",
+          "experience": "Experience"
+        }
       }
     },
     "climate": {
@@ -12045,12 +12116,24 @@
       "name": "Apply Lattoflex drawing position",
       "description": "Move a Lattoflex bed to a position on the app’s drawing scale.",
       "fields": {
-        "device_id": { "name": "Bed" },
-        "head": { "name": "Head position" },
-        "back": { "name": "Back position" },
-        "legs": { "name": "Leg position" },
-        "feet": { "name": "Foot position" },
-        "bed_height": { "name": "Bed height" }
+        "device_id": {
+          "name": "Bed"
+        },
+        "head": {
+          "name": "Head position"
+        },
+        "back": {
+          "name": "Back position"
+        },
+        "legs": {
+          "name": "Leg position"
+        },
+        "feet": {
+          "name": "Foot position"
+        },
+        "bed_height": {
+          "name": "Bed height"
+        }
       }
     },
     "vibradorm_set_mood_color": {
@@ -16587,6 +16670,57 @@
           "description": "Which side of a split bed to control."
         }
       }
+    },
+    "mpe_set_firmness": {
+      "name": "Set mattress firmness",
+      "description": "Set one or more adaptive mattress zones on the selected mattress side.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "mattress_side": {
+          "name": "Mattress side"
+        },
+        "shoulder": {
+          "name": "Shoulder"
+        },
+        "back": {
+          "name": "Back"
+        },
+        "waist": {
+          "name": "Waist"
+        },
+        "lumbar": {
+          "name": "Lumbar"
+        },
+        "hip": {
+          "name": "Hip"
+        },
+        "leg": {
+          "name": "Leg"
+        }
+      }
+    },
+    "mpe_set_sleep_schedule": {
+      "name": "Set adaptive sleep schedule",
+      "description": "Send the start and end of the sleep window to the adaptive mattress.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "start_time": {
+          "name": "Start time"
+        },
+        "end_time": {
+          "name": "End time"
+        }
+      }
     }
   },
   "exceptions": {
@@ -19262,6 +19396,9 @@
     },
     "easyctrl_alarm_repeat": {
       "message": "Choose at least one repeat day for the EasyCtrl wake alarm."
+    },
+    "mpe_adaptive_checksum": {
+      "message": "The mattress protocol cannot encode these settings. Choose a different firmness level or time."
     }
   },
   "issues": {

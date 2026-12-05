@@ -5375,6 +5375,101 @@ myside:
       selector:
         boolean:
 
+mpe_set_firmness:
+  name: Set mattress firmness
+  description: Set one or more adaptive mattress zones on the selected mattress side.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    mattress_side:
+      name: Mattress side
+      required: true
+      selector:
+        select:
+          options: [left, right]
+          translation_key: side
+    shoulder:
+      name: Shoulder
+      selector:
+        number:
+          min: 15
+          max: 100
+          step: 5
+    back:
+      name: Back
+      selector:
+        number:
+          min: 15
+          max: 100
+          step: 5
+    waist:
+      name: Waist
+      selector:
+        number:
+          min: 15
+          max: 100
+          step: 5
+    lumbar:
+      name: Lumbar
+      selector:
+        number:
+          min: 15
+          max: 100
+          step: 5
+    hip:
+      name: Hip
+      selector:
+        number:
+          min: 15
+          max: 100
+          step: 5
+    leg:
+      name: Leg
+      selector:
+        number:
+          min: 15
+          max: 100
+          step: 5
+
+mpe_set_sleep_schedule:
+  name: Set adaptive sleep schedule
+  description: Send the start and end of the sleep window to the adaptive mattress.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    start_time:
+      name: Start time
+      required: true
+      selector:
+        time:
+    end_time:
+      name: End time
+      required: true
+      selector:
+        time:
+
 ai_bed:
   name: AI Bed controls
   description: Configure AI Bed controls. Use Set alarm for wake schedules.

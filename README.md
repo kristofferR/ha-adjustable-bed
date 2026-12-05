@@ -98,7 +98,7 @@ bed has been tested on real hardware.
 | Family | Apps, remotes and receivers | Brands |
 |--------|-----------------------------|--------|
 | [Active Sleep](docs/beds/active-sleep.md) | [Active Sleep](docs/beds/active-sleep.md#active-sleep-profile) | Paramount (existing authentication ID required) |
-| [AI Bed / MPE Smart Bedding](docs/beds/ai_bed.md) | [AI Bed](docs/beds/ai_bed.md) (Limos, QRRM, HJ001, models 201–209, 305, 307 and 309), [MPE Smart Bedding](docs/beds/ai_bed.md#mpe-smart-bedding) (models 201–209, 305–309, Limos, HJ001 and QRRM) | AI Bed, MPE Smart Bedding |
+| [AI Bed / MPE Smart Bedding](docs/beds/ai_bed.md) | [AI Bed](docs/beds/ai_bed.md) (Limos, QRRM, HJ001, models 201–209, 305, 307 and 309), [MPE Smart Bedding](docs/beds/ai_bed.md#mpe-smart-bedding) (models 201–209, 305–309, Limos, HJ001, QRRM, H122, M62BS and M61S) | AI Bed, MPE Smart Bedding |
 | [Alya Smart Furnishing](docs/beds/alya.md) | BLUETOOTH / CB / CB1221 / CB24 / DACHENG app layouts | Alya |
 | [AMINACH Basic and Platinum](docs/beds/aminach.md) | AMINACH Basic and AMINACH Platinum apps | AMINACH Basic and Platinum |
 | [AVEK Ergo System](docs/beds/avek.md) | Shoulder and Hip firmness, A–D, Save and Initial | AVEK |
