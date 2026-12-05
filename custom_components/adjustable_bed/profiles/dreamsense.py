@@ -15,6 +15,8 @@ TICK_MS: Final = 100
 PROBE_MS: Final = 300
 EXPIRY_MS: Final = 500
 LIGHT_CLOSE_CODE: Final = 0x75
+ALARM_REFRESH_MS: Final = 200
+NEW_ALARM_SLOTS: Final = range(1, 8)
 
 
 @dataclass(frozen=True, slots=True)
