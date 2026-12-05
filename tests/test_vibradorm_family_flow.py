@@ -511,15 +511,15 @@ async def test_repairs_handoff_leaves_review_pending_until_explicit_keep(
     )
 
 
-@pytest.mark.parametrize("mode", [const.PAIR_MODE_SINGLE_ADDRESS, const.PAIR_MODE_SEPARATE_ADDRESS])
-async def test_paired_setup_is_unchanged_until_explicit_split(
-    hass, enable_custom_integrations, mode
+async def test_pair_with_different_apps_is_unchanged_until_explicit_split(
+    hass, enable_custom_integrations
 ):
-    # A Vibradorm receiver on the nonrepresentative side still needs the guard.
+    # Two sides on different apps cannot change together, whichever side
+    # holds the Vibradorm receiver.
     data = {
         const.CONF_BED_TYPE: const.BED_TYPE_KEESON,
         const.CONF_PAIR_ID: "pair",
-        const.CONF_PAIR_MODE: mode,
+        const.CONF_PAIR_MODE: const.PAIR_MODE_SEPARATE_ADDRESS,
         const.CONF_PAIR_CHILDREN: [
             {
                 const.CONF_SIDE: const.SIDE_LEFT,
@@ -528,9 +528,7 @@ async def test_paired_setup_is_unchanged_until_explicit_split(
             },
             {
                 const.CONF_SIDE: const.SIDE_RIGHT,
-                CONF_ADDRESS: ADDRESS
-                if mode == const.PAIR_MODE_SINGLE_ADDRESS
-                else "11:22:33:44:55:77",
+                CONF_ADDRESS: "11:22:33:44:55:77",
                 const.CONF_BED_TYPE: const.BED_TYPE_VIBRADORM,
             },
         ],
@@ -541,6 +539,7 @@ async def test_paired_setup_is_unchanged_until_explicit_split(
         const.DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
     )
     assert result["step_id"] == "migration_split"
+    assert "run different apps or models" in result["description_placeholders"]["reason"]
     assert entry.data == data
     manager.async_abort(result["flow_id"])
     assert entry.data == data

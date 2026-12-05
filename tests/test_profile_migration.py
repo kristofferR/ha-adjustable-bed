@@ -72,20 +72,38 @@ async def test_control_changes_compare_entity_sets_and_name_automations(
         "button", const.DOMAIN, f"{ADDRESS}_preset_memory_1", config_entry=entry
     )
     registry.async_get_or_create("cover", const.DOMAIN, f"{ADDRESS}_back", config_entry=entry)
+    # A combined bed's control for both sides is another entity of the same control.
+    both = registry.async_get_or_create(
+        "button", const.DOMAIN, "pair_1_preset_memory_1_both", config_entry=entry
+    )
     assert await async_setup_component(
         hass,
         "automation",
         {
-            "automation": {
-                "alias": "Bedtime routine",
-                "triggers": {"trigger": "event", "event_type": "bedtime"},
-                "actions": {"action": "button.press", "target": {"entity_id": memory.entity_id}},
-            }
+            "automation": [
+                {
+                    "alias": alias,
+                    "triggers": {"trigger": "event", "event_type": "bedtime"},
+                    "actions": {"action": "button.press", "target": {"entity_id": entity_id}},
+                }
+                for alias, entity_id in (
+                    ("Bedtime routine", memory.entity_id),
+                    ("Both sides routine", both.entity_id),
+                )
+            ]
         },
     )
     await hass.async_block_till_done()
 
-    changes = await async_control_changes(hass, entry, {**_caresse(), CONF_NAME: "Bedroom"})
+    staged = {**_caresse(), CONF_NAME: "Bedroom"}
+    with_copies = await async_control_changes(
+        hass,
+        entry,
+        staged,
+        copies=lambda unique_id: (f"pair_1_{unique_id.partition('_')[2]}_both",),
+    )
+    assert with_copies.references == ("Bedtime routine", "Both sides routine")
+    changes = await async_control_changes(hass, entry, staged)
 
     assert changes.known
     assert "Memory 1" in changes.removed and "Under-bed lights" in changes.removed

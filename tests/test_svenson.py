@@ -431,7 +431,7 @@ async def test_flow_accepts_the_exact_roles_only_after_the_probe_link_closes(
     from custom_components.adjustable_bed import config_flow
     from custom_components.adjustable_bed.address_lock import async_get_connect_lock
     from custom_components.adjustable_bed.const import BED_TYPE_RICHMAT
-    from tests.form_helpers import finish_new_bed, start_new_bed
+    from tests.form_helpers import finish_new_bed, past_fitting_apps, start_new_bed
     from tests.test_config_flow import _fresh_gate
     from tests.test_sleepys_family_flow import entry_for, finish_check, reconfigure
     from tests.test_vibradorm_family_flow import bluetooth_patches
@@ -470,7 +470,7 @@ async def test_flow_accepts_the_exact_roles_only_after_the_probe_link_closes(
             else:
                 entry = entry_for(hass, {"address": ADDRESS, "bed_type": BED_TYPE_RICHMAT})
                 original = dict(entry.data)
-                result = await reconfigure(hass, entry)
+                result = await past_fitting_apps(hass, await reconfigure(hass, entry))
                 manager = hass.config_entries.flow
                 if result["step_id"] == "reconfigure_bed_type":
                     result = await manager.async_configure(

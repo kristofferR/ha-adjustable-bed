@@ -182,7 +182,14 @@ from custom_components.adjustable_bed.setup_operation import (
     OperationResult,
     SetupAction,
 )
-from tests.form_helpers import answer_app, form_fields, select_options, shown_markers, suggested
+from tests.form_helpers import (
+    answer_app,
+    form_fields,
+    past_fitting_apps,
+    select_options,
+    shown_markers,
+    suggested,
+)
 
 
 def test_skips_setup_connection_probe_for_pairing_window_beds() -> None:
@@ -3932,6 +3939,24 @@ async def test_vindo_setup_checks_observed_gatt_and_allows_offline_setup(
         result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] == FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_BED_TYPE] == BED_TYPE_VINDO
+    assert CONF_DISABLE_ANGLE_SENSING not in result["data"]
+
+    if receiver == "compatible":
+        from custom_components.adjustable_bed.controller_factory import create_controller
+        from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+        from custom_components.adjustable_bed.number import (
+            AdjustableBedPositionNumber,
+            _number_entities_for,
+        )
+
+        entry = hass.config_entries.async_entries(DOMAIN)[0]
+        coordinator = AdjustableBedCoordinator(hass, entry)
+        coordinator._controller = await create_controller(coordinator, BED_TYPE_VINDO, None, client)
+        assert {
+            (entity.entity_description.key, entity.native_unit_of_measurement)
+            for entity in _number_entities_for(hass, coordinator)
+            if isinstance(entity, AdjustableBedPositionNumber)
+        } == {("back_position", "%"), ("legs_position", "%")}
 
 
 async def test_reconfigure_to_tsi_rfp_requires_receiver_confirmation(hass, enable_custom_integrations):
@@ -3998,6 +4023,11 @@ async def test_reconfigure_linak_to_vindo_checks_observed_roles(hass, enable_cus
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
     )
+    if receiver == "active_unreleased":
+        # The connected bed's services name the apps made for it first.
+        assert result["step_id"] == "reconfigure_fit"
+        assert BED_TYPE_VINDO in select_options(result, "choice")
+        result = await past_fitting_apps(hass, result)
     assert result["step_id"] == "reconfigure_bed_type"
 
     with (

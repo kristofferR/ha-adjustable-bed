@@ -2,25 +2,36 @@
 
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 from bleak.exc import BleakError
+from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed import async_migrate_entry
 from custom_components.adjustable_bed.beds import vindo
 from custom_components.adjustable_bed.beds.vindo import VindoController
 from custom_components.adjustable_bed.const import (
     BED_TYPE_LINAK,
     BED_TYPE_VINDO,
+    CONF_BED_TYPE,
+    CONF_DISABLE_ANGLE_SENSING,
+    DOMAIN,
     LINAK_CONTROL_CHAR_UUID,
     LINAK_CONTROL_SERVICE_UUID,
     LINAK_POSITION_BACK_UUID,
     LINAK_POSITION_LEG_UUID,
     LINAK_POSITION_SERVICE_UUID,
 )
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.number import (
+    AdjustableBedPositionNumber,
+    _number_entities_for,
+)
 from scripts.wire_snapshot import FakeClock, virtual_time
 
 
@@ -55,6 +66,7 @@ def receiver():
         address="AA:BB:CC:DD:EE:FF",
         name="Vindö Bed",
         record_command_trace=MagicMock(),
+        clear_position_feedback=MagicMock(),
         async_write_app_state=AsyncMock(),
     )
 
@@ -98,11 +110,39 @@ def test_discovery_offers_vindo_beside_the_shared_linak_route(name):
     assert BED_TYPE_VINDO not in (detect_bed_type_detailed(info).ambiguous_types or ())
 
 
+@pytest.mark.parametrize("minor_version", [11, 12], ids=["old-fixed-value", "user-disabled"])
+async def test_vindo_position_sliders_respect_the_saved_choice_after_migration(hass, minor_version):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:FF",
+            CONF_BED_TYPE: BED_TYPE_VINDO,
+            CONF_DISABLE_ANGLE_SENSING: True,
+        },
+        version=5,
+        minor_version=minor_version,
+    )
+    entry.add_to_hass(hass)
+    await async_migrate_entry(hass, entry)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    coordinator._controller = VindoController(coordinator)
+
+    assert entry.minor_version == 12
+    assert coordinator.disable_angle_sensing is (minor_version == 12)
+    expected = {"back_position", "legs_position"} if minor_version == 11 else set()
+    assert {
+        entity.entity_description.key
+        for entity in _number_entities_for(hass, coordinator)
+        if isinstance(entity, AdjustableBedPositionNumber)
+    } == expected
+
+
 async def test_position_subscriptions_gate_writes_and_guard_old_callbacks(receiver):
     bed = receiver.controller
+    position_update = MagicMock()
     with pytest.raises(BedNotConnectedError):
         await bed.lights_toggle()
-    await bed.start_notify()
+    await bed.start_notify(position_update)
     assert [call.args[0] for call in receiver.client.start_notify.await_args_list] == [
         receiver.legs,
         receiver.back,
@@ -112,6 +152,7 @@ async def test_position_subscriptions_gate_writes_and_guard_old_callbacks(receiv
     receiver.notify(receiver.legs, bytes.fromhex("341299"))
     receiver.notify(receiver.back, bytes.fromhex("ffff"))
     assert bed.protocol_diagnostics == {"raw_positions": {"legs": 4660, "back": 65535}}
+    position_update.assert_called_once_with("legs", 100.0)
     receiver.notify(receiver.back, b"\xff")
     assert bed.protocol_diagnostics == {"raw_positions": {"legs": 4660}}
     late = receiver.callbacks[receiver.legs.uuid]
@@ -119,12 +160,48 @@ async def test_position_subscriptions_gate_writes_and_guard_old_callbacks(receiv
     await bed.start_notify()
     late(receiver.legs, bytearray.fromhex("1234"))
     assert bed.protocol_diagnostics == {}
+    assert position_update.call_count == 1
+    assert receiver.coordinator.clear_position_feedback.call_args_list == [
+        call(("back",)),
+        call(("back",)),
+        call(("back", "legs")),
+    ]
     await bed.lights_toggle()
     receiver.client.write_gatt_char.assert_awaited_once_with(
         receiver.control,
         bytes.fromhex("9400"),
         response=True,
     )
+
+
+@pytest.mark.parametrize(
+    ("axis", "raw_target", "start", "direction"),
+    [
+        ("back", 237, 100, "0b00"),
+        ("legs", 179, 250, "0800"),
+    ],
+)
+async def test_position_slider_seeks_only_its_axis(
+    receiver, monkeypatch, axis, raw_target, start, direction
+):
+    bed = receiver.controller
+    position_update = MagicMock()
+    await bed.start_notify(position_update)
+    char = getattr(receiver, axis)
+    receiver.notify(char, start.to_bytes(2, "little"))
+    spec = next(spec for spec in bed.position_number_specs if spec.position_key == axis)
+    assert (spec.native_max_value, spec.native_unit_of_measurement) == (100, "%")
+    assert bed.angle_to_native_position(axis, 50) == raw_target
+
+    async def arrive(*_):
+        receiver.notify(char, raw_target.to_bytes(2, "little"))
+
+    monkeypatch.setattr(vindo, "_pause", arrive)
+    await bed.set_motor_position(axis, raw_target)
+    assert receiver.frames() == [direction, "ff00"]
+    reported_axis, reported_percent = position_update.call_args.args
+    assert reported_axis == axis
+    assert reported_percent == pytest.approx(50, abs=0.1)
 
 
 async def test_partial_subscription_unwinds_and_blocks_control(receiver):

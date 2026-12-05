@@ -143,6 +143,24 @@ def test_timer_parser_covers_info_lifecycle_and_errors() -> None:
         assert state.error_code == code
 
 
+def test_aa_timer_info_uses_signed_time_and_action_bytes() -> None:
+    disabled = bytes.fromhex("20 00 80 01")
+    enabled = bytes.fromhex("21 00 80 01 0e 00 05 00")
+    info = decode_timer(disabled, signed_info=True)
+    assert (info.status, info.enabled, info.seconds, info.first_action) == (
+        "disabled", False, -32768, None
+    )
+    info = decode_timer(enabled, signed_info=True)
+    assert (info.status, info.enabled, info.seconds) == ("scheduled", True, 32768)
+    assert info.first_action == LinakAlarmStep(LinakAlarmAction.MEMORY_1, lifetime=5)
+    action_bytes = bytes.fromhex("20 01 00 01 0e 00 ff 80")
+    assert decode_timer(action_bytes, signed_info=True).first_action == LinakAlarmStep(
+        LinakAlarmAction.MEMORY_1, lifetime=-1, pause=-128
+    )
+    assert decode_timer(disabled).seconds == 32768
+    assert decode_timer(enabled).seconds == 98304
+
+
 def test_configuration_and_all_40_two_section_commands() -> None:
     assert build_automatic_drive(True) == bytes.fromhex("89 3B 80 00 01")
     assert build_automatic_drive(False) == bytes.fromhex("89 3B 80 00 00")

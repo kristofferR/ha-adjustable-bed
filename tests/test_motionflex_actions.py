@@ -10,6 +10,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.motionflex import controller as motionflex
+from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from tests.test_casper_base import char, frames
 from tests.test_motionflex import make, notify
@@ -35,8 +36,8 @@ async def test_series_3_keeps_replied_entity_ids_across_notification_loss_and_re
     entry = MockConfigEntry(
         domain=const.DOMAIN,
         title="MotionFlex Series 3",
-        version=5,
-        minor_version=11,
+        version=AdjustableBedConfigFlow.VERSION,
+        minor_version=AdjustableBedConfigFlow.MINOR_VERSION,
         unique_id=mock_config_entry_data["address"],
         data={
             **mock_config_entry_data,
