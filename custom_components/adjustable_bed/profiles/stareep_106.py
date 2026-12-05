@@ -18,19 +18,14 @@ FI_QUERY_GAP_MS: Final = 100
 MI_QUERY_DELAY_MS: Final = 1000
 FI_SCENE_INTERVAL_MS: Final = 200
 
-FI_TV: Final = ff_frame.control(0x05, arg=0x0A)
-FI_ANTI_SNORE: Final = ff_frame.control(0x0F, arg=0x0A)
+FI_TV: Final = stareep.FI_TV
+FI_ANTI_SNORE: Final = stareep.FI_ANTI_SNORE
 FI_SETTINGS: Final = {
     "query_version": ("Request receiver version", ff_frame.summed(1, 0xF1, b"\x00")),
     "query_child_lock": ("Request child lock status", stareep.FI_CHILD_LOCK_QUERY),
 }
 
-FI_QUICK_SCENES: Final = {
-    "cradle_sleep": ("Cradle sleep", ff_frame.control(0x6A)),
-    "assist_standing": ("Assist standing", ff_frame.control(0x28)),
-    "reading": ("Reading", ff_frame.control(0x48)),
-    "waist_care": ("Waist care", ff_frame.control(0x4E)),
-}
+FI_QUICK_SCENES: Final = stareep.FI_QUICK_SCENES
 MI_TV: Final = stareep_mi.recall(stareep_mi.Preset.TV)
 MI_SCENES: Final = {
     "reading": ("Reading", stareep_mi.recall(stareep_mi.Preset.READING)),

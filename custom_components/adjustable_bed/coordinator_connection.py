@@ -3200,6 +3200,21 @@ class CoordinatorConnectionMixin:
         async with self._lock:
             return await self._async_disconnect_locked(reason)
 
+    async def async_recover_unresponsive_session(
+        self: AdjustableBedCoordinator, expected_session: Callable[[], bool]
+    ) -> None:
+        """Close a silent link after its admitted command has finished, then apply recovery policy."""
+        async with self._command_lock, self._lock:
+            if self._shutting_down or not self._link_ready or not expected_session():
+                return
+            if not await self._async_disconnect_locked("notification_timeout"):
+                return
+        # Taking the command lock ourselves must not count as command demand.
+        if not self._shutting_down and self._auto_reconnect_enabled():
+            self._reconnect_timer = self.hass.loop.call_later(
+                _AUTO_RECONNECT_DELAY_SECONDS, self._schedule_auto_reconnect
+            )
+
     async def async_release_for_pairing_transfer(
         self: AdjustableBedCoordinator, *, expected_pairlink_runtime: PairlinkRuntime | None = None,
     ) -> bool:

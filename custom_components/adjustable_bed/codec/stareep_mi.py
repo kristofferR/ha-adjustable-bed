@@ -128,6 +128,12 @@ class ThermalSide(IntEnum):
     RIGHT = 1
 
 
+class ThermalAdjustment(IntEnum):
+    NORMAL = 0
+    TURBO = 1
+    SILENT = 2
+
+
 @dataclass(frozen=True, slots=True)
 class ThermalState:
     powered: bool
@@ -147,6 +153,21 @@ def thermal_target(side: ThermalSide, celsius: float) -> bytes:
     return _frame(bytes((0xE1, side)) + round(celsius * 10).to_bytes(2, "big"))
 
 
+def thermal_adjustment(side: ThermalSide, mode: ThermalAdjustment) -> bytes:
+    zones = bytearray(b"\xff\xff")
+    zones[side] = mode
+    return _frame(b"\xf0" + zones)
+
+
+def thermal_adjustment_state(payload: bytes) -> tuple[tuple[ThermalSide, ThermalAdjustment], ...]:
+    if len(payload) < 2:
+        return ()
+    return tuple(
+        (side, ThermalAdjustment(payload[side]))
+        for side in ThermalSide if payload[side] in ThermalAdjustment
+    )
+
+
 def thermal_state(payload: bytes) -> tuple[ThermalState, ThermalState] | None:
     if len(payload) < 16 or any(power not in (0, 1) for power in payload[:2]):
         return None
@@ -164,7 +185,7 @@ def thermal_state(payload: bytes) -> tuple[ThermalState, ThermalState] | None:
 type Elements = tuple[tuple[int, bytes], ...]
 
 
-def _elements(frame: bytes) -> Elements:
+def _elements(frame: bytes, *, allow_partial: bool = False) -> Elements:
     cipher = frame[3:-2]
     if not cipher or len(cipher) % _BLOCK_BYTES:
         return ()
@@ -175,23 +196,23 @@ def _elements(frame: bytes) -> Elements:
         plain = unpadder.update(padded) + unpadder.finalize()
     except ValueError:
         return ()
-    return _plain_elements(plain, 1)
+    return _plain_elements(plain, 1, allow_partial=allow_partial)
 
 
-def _plain_elements(plain: bytes, width: int) -> Elements:
+def _plain_elements(plain: bytes, width: int, *, allow_partial: bool = False) -> Elements:
     if len(plain) < width or int.from_bytes(plain[:width], "big") != len(plain):
         return ()
 
     elements = []
     offset = width
-    while offset < len(plain):
+    while offset + width < len(plain):
         length = int.from_bytes(plain[offset:offset + width], "big")
         end = offset + length
         if length <= width or end > len(plain):
-            return ()
+            break
         elements.append((plain[offset + width], plain[offset + width + 1 : end]))
         offset = end
-    return tuple(elements)
+    return tuple(elements) if allow_partial or offset == len(plain) else ()
 
 
 def base_state(elements: Elements) -> bool | None:
@@ -247,7 +268,7 @@ class Notifications:
                         else _plain_elements(frame[2 + width:-2], width)
                     )
             else:
-                elements = _elements(bytes(self._buffer[:size])) if kind == 0x10 else ()
+                elements = _elements(bytes(self._buffer[:size]), allow_partial=True) if kind == 0x10 else ()
             if elements:
                 packets.append(elements)
             del self._buffer[:size]
