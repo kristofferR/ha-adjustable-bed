@@ -19,7 +19,7 @@ from ...errors import BedNotConnectedError, bluetooth_errors_translated, failed,
 from ...execution import LATCHED_HOLD_CEILING_MS
 from ...profiles import reverie_remote as app
 from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION
-from ..base import BedController
+from ..base import BedController, require_controller
 from ..catalog_buttons import Kind, catalog_button, massage_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -234,8 +234,7 @@ class ReverieRemoteController(ReverieController):
             raise self.not_supported(control)
         if type(duration_ms) is not int or not 1 <= duration_ms <= LATCHED_HOLD_CEILING_MS:
             raise invalid("reverie_remote_hold_duration", limit=LATCHED_HOLD_CEILING_MS)
-        if self._coordinator.has_failed_hold_release:
-            raise failed("bed_stop_unconfirmed")
+        self._check_lift_release()
 
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         self.validate_hold_control(f"{motor}_{direction}", duration_ms)
@@ -294,9 +293,12 @@ class ReverieRemoteController(ReverieController):
                 with suppress(TimeoutError):
                     await asyncio.wait_for(cancel.wait(), duration_ms / 1000)
 
-    async def _move_linear(self, command_bytes: list[int]) -> None:
+    def _check_lift_release(self) -> None:
         if self._coordinator.has_failed_hold_release:
             raise failed("bed_stop_unconfirmed")
+
+    async def _move_linear(self, command_bytes: list[int]) -> None:
+        self._check_lift_release()
         await self._gesture(command_bytes[0], 0xFF, self.leased_hold_ms(app.TAP_MS))
 
     async def _send_stop(self) -> None:
@@ -307,7 +309,12 @@ class ReverieRemoteController(ReverieController):
         if command[0] in app.HELD_PRESETS.values():
             await self._move_linear(command)
         else:
+            self._check_lift_release()
             await super()._write_preset(command)
+
+    async def preset_memory(self, memory_num: int) -> None:
+        self._check_lift_release()
+        await super().preset_memory(memory_num)
 
     @property
     def supports_head_massage_intensity_step_control(self) -> bool:
@@ -375,7 +382,9 @@ class ReverieRemoteController(ReverieController):
                 "reverie_massage_wave",
                 WAVE_PATTERN,
                 tuple(app.WAVES),
-                lambda _ctrl, pattern: self._select_wave(pattern),
+                lambda ctrl, pattern: require_controller(ctrl, ReverieRemoteController)._select_wave(
+                    pattern
+                ),
                 card=CARD_MASSAGE,
             ),
         )
@@ -443,7 +452,9 @@ class ReverieRemoteController(ReverieController):
                 0,
                 100,
                 1,
-                lambda _ctrl, value: self._set_target(BACK_TARGET, 0x51, value),
+                lambda ctrl, value: require_controller(ctrl, ReverieRemoteController)._set_target(
+                    BACK_TARGET, 0x51, value
+                ),
                 native_unit_of_measurement="%",
                 assumed_state=True,
             ),
@@ -454,7 +465,9 @@ class ReverieRemoteController(ReverieController):
                 0,
                 100,
                 1,
-                lambda _ctrl, value: self._set_target(LEGS_TARGET, 0x52, value),
+                lambda ctrl, value: require_controller(ctrl, ReverieRemoteController)._set_target(
+                    LEGS_TARGET, 0x52, value
+                ),
                 native_unit_of_measurement="%",
                 assumed_state=True,
             ),
@@ -463,8 +476,7 @@ class ReverieRemoteController(ReverieController):
     async def _set_target(self, key: StateKey[int | None], opcode: int, value: float) -> None:
         if not 0 <= value <= 100 or not float(value).is_integer():
             raise invalid("option_unavailable")
-        if self._coordinator.has_failed_hold_release:
-            raise failed("bed_stop_unconfirmed")
+        self._check_lift_release()
         target = int(value)
         link = self._live()
         with self.sent_state(key(target), is_current=lambda: self._is_current(link)):
@@ -488,14 +500,16 @@ class ReverieRemoteController(ReverieController):
         flatten = catalog_button(
             "reverie_remote_flat_massage_off",
             "Flatten and stop massage",
-            lambda _ctrl: self._flat_massage_off(),
+            lambda ctrl: require_controller(ctrl, ReverieRemoteController)._flat_massage_off(),
             kind=Kind.PRESET,
         )
         assert flatten is not None
         return (
             *(save(slot) for slot in sorted(self.memory_slots_programmed_by_presets)),
             massage_button(
-                "reverie_remote_full_body", "Full body massage", lambda _ctrl: self._full_body()
+                "reverie_remote_full_body",
+                "Full body massage",
+                lambda ctrl: require_controller(ctrl, ReverieRemoteController)._full_body(),
             ),
             flatten,
         )
@@ -511,8 +525,7 @@ class ReverieRemoteController(ReverieController):
             await self._frame(link, codec.frame(ReverieCommands.massage_head(10)))
 
     async def _flat_massage_off(self) -> None:
-        if self._coordinator.has_failed_hold_release:
-            raise failed("bed_stop_unconfirmed")
+        self._check_lift_release()
         link = self._live()
         await self._frame(link, codec.frame(ReverieCommands.PRESET_FLAT))
         await self._stop_massage(link)

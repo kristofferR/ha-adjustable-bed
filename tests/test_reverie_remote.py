@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, call, patch
@@ -202,6 +203,17 @@ async def test_stop_clears_failed_lift_release_only_after_retry_succeeds(hass, m
             with pytest.raises(BleakError):
                 await controller.hold_control("back_up", 500)
             assert coordinator.has_failed_hold_release
+            recalls = (
+                controller.preset_flat,
+                controller.preset_zero_g,
+                controller.preset_anti_snore,
+                *(partial(controller.preset_memory, slot) for slot in range(1, 5)),
+            )
+            for recall in recalls:
+                with pytest.raises(HomeAssistantError) as blocked:
+                    await recall()
+                assert blocked.value.translation_key == "bed_stop_unconfirmed"
+            assert written(client) == ["550154", "55ffaa"]
             with pytest.raises(HomeAssistantError) as err:
                 await stop()
             assert err.value.translation_key == "bed_stop_unconfirmed"
@@ -218,6 +230,29 @@ async def test_stop_clears_failed_lift_release_only_after_retry_succeeds(hass, m
         assert err.value.translation_key == "bluetooth_command_failed"
     finally:
         await coordinator.async_shutdown()
+
+
+async def test_custom_specs_use_the_reconnected_controller():
+    original, _, old_session, _ = build_link()
+    await original.async_on_connect(old_session)
+    buttons = {spec.key: spec for spec in original.controller_button_specs}
+    wave = original.controller_select_specs[0]
+    back, foot = original.controller_number_specs
+    original.on_disconnect()
+    old_session.client.is_connected = False
+
+    live, _, session, _ = build_link()
+    await live.async_on_connect(session)
+    await buttons["reverie_remote_full_body"].press_fn(live)
+    await buttons["reverie_remote_flat_massage_off"].press_fn(live)
+    await wave.select_fn(live, "2")
+    await back.set_fn(live, 25)
+    await foot.set_fn(live, 10)
+
+    old_session.client.write_gatt_char.assert_not_awaited()
+    assert written(session.client) == [
+        "55540a0b", "55530a0c", "550550", "553560", "553560", "554217", "5551191d", "55520a0d",
+    ]
 
 
 async def test_directions_and_auxiliary_writes_match_reported_order():
