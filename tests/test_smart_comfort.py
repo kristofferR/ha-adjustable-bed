@@ -254,6 +254,8 @@ async def test_runtime_write_mode_and_raw_rename():
     assert ctrl._write_gatt_with_retry.call_args.kwargs["response"] is True
     await ctrl.rename_device("Seat A")
     assert ctrl._write_gatt_with_retry.call_args.args == (codec.NAME_UUID, b"Seat A")
+    await ctrl.rename_device("Sofa ø")
+    assert ctrl._write_gatt_with_retry.call_args.args == (codec.NAME_UUID, b"Sofa \xc3\xb8")
 
 
 def test_parser_rejects_unsafe_lengths_and_keeps_unsigned_raw_counters():
@@ -283,10 +285,12 @@ def test_every_brightness_value(address, value):
 
 
 def test_rename_and_address_bounds():
-    for name in ("", "A" * 17, "Sofa ø"):
-        with pytest.raises(ValueError):
+    for name in ("", "A" * 17, "A" * 15 + "ø", "🛋" * 5):
+        with pytest.raises(ValueError, match="1 to 16 UTF-8 bytes"):
             codec.rename(name)
     assert codec.rename("A" * 16) == b"A" * 16
+    assert codec.rename("ø" * 8) == b"\xc3\xb8" * 8
+    assert codec.rename("🛋" * 4) == b"\xf0\x9f\x9b\x8b" * 4
     for address in (-1, 3, True):
         with pytest.raises(ValueError):
             codec.command("head_up", address)
