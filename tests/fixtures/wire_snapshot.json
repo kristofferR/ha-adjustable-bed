@@ -49460,7 +49460,7 @@
 "linak:carpe_diem": {
 "info": {"bed_type": "linak", "controller": "LinakController", "module": "linak.controller", "pulse": [4, 300]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"99fa0029","read","",1,0],[0,"00002a00","read","",1,0],[0,"99fa0011","notify","",1,0],[0,"99fa0051","notify","",1,0],[0,"99fa0028","notify","",1,0],[0,"99fa0028","read","",1,0],[0,"99fa0027","notify","",1,0],[0,"99fa0027","read","",1,0],[0,"99fa0003","notify","",1,0],[0,"99fa0003","read","",1,0]]},
+"connect": {"status":"ok","writes":[[0,"99fa0029","read","",1,0],[0,"99fa0051","notify","",1,0],[0,"99fa0011","notify","",1,0],[0,"00002a00","read","",1,0],[0,"99fa0028","notify","",1,0],[0,"99fa0028","read","",1,0],[0,"99fa0027","notify","",1,0],[0,"99fa0027","read","",1,0],[0,"99fa0026","notify","",1,0],[0,"99fa0026","read","",1,0],[0,"99fa0025","notify","",1,0],[0,"99fa0025","read","",1,0],[0,"99fa0024","notify","",1,0],[0,"99fa0024","read","",1,0],[0,"99fa0003","notify","",1,0],[0,"99fa0003","read","",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"99fa0002",true,"0300",4,300],[907,"99fa0002",true,"ff00",1,0]]},
 "head_down": {"status":"ok","writes":[[0,"99fa0002",true,"0200",4,300],[907,"99fa0002",true,"ff00",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"99fa0002",true,"ff00",1,0]]},
@@ -49508,7 +49508,7 @@
 "prepare_for_position_read": {"status":"no_writes"},
 "preset_both_up": {"status":"ok","writes":[[0,"99fa0002",true,"0100",100,300],[30000,"99fa0002",true,"ff00",1,0]]},
 "read_non_notifying_positions": {"status":"ok","writes":[[0,"99fa0028","read","",1,0]]},
-"read_positions": {"status":"ok","writes":[[0,"00002a00","read","",1,0],[0,"99fa0011","notify","",1,0],[0,"99fa0051","notify","",1,0],[0,"99fa0028","notify","",1,0],[0,"99fa0028","read","",1,0],[0,"99fa0027","notify","",1,0],[0,"99fa0027","read","",1,0],[0,"99fa0003","notify","",1,0],[0,"99fa0003","read","",1,0]]},
+"read_positions": {"status":"ok","writes":[[0,"00002a00","read","",1,0],[0,"99fa0028","read","",1,0],[0,"99fa0027","read","",1,0],[0,"99fa0026","read","",1,0],[0,"99fa0025","read","",1,0],[0,"99fa0024","read","",1,0],[0,"99fa0003","read","",1,0]]},
 "reset_defaults": {"status":"ok","writes":[[0,"99fa0002",true,"4e00",1,0]]},
 "move_back_legs_up": {"status":"ok","writes":[[0,"99fa0002",true,"3700",4,300],[907,"99fa0002",true,"ff00",1,0]]},
 "stop:back_open": {"status":"ok","writes":[[0,"99fa0002",true,"0b00",1,0],[300,"99fa0002",true,"ff00",2,7]]},

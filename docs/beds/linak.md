@@ -591,13 +591,23 @@ stop guarantee.
 #### Notifications
 
 The connected service set and exact reference mask select Standard, TD3 or
-Advanced. A successful timer subscription can identify Advanced with Alarm,
-but does not enable hardware timer programming in this profile. A failed mask
-read leaves capabilities unresolved. Capabilities are rediscovered per link.
-References decode unsigned extension counts and speed magnitude, without
-converting to angles or inferring movement direction. Short reference values
-clear the decoded fields to zero. Configuration and timer payloads and the read
-device name remain raw diagnostics.
+Advanced. On Advanced, a successful timer subscription identifies Advanced
+with Alarm. If that subscription fails, the bed keeps its Advanced reference
+updates and four favorites. Timer setup waits for the subscription to succeed
+and skips an initial read. Diagnostics record the latest timer info and event.
+They can show when a timer elapsed, was interrupted, completed its action, or
+reported an error. Timer programming is unavailable on this profile.
+
+Startup subscribes to configuration updates and reads the device name after
+resolving capabilities. On Advanced it then subscribes to back, legs, head,
+feet and base references, followed by the error channel. Failure of a required
+subscription or the name read ends startup. A failed mask read leaves
+capabilities unresolved. Capabilities are rediscovered per link.
+
+References decode unsigned extension counts and speed magnitude. Short values
+clear the decoded fields to zero. Configuration payloads and the device name
+are captured as raw diagnostics. Disconnecting closes subscriptions without
+issuing a movement command. A held gesture has its own STOP handling.
 
 #### Services
 

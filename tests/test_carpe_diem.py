@@ -7,11 +7,12 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const, services
 from custom_components.adjustable_bed.app_profiles import per_side_profile
-from custom_components.adjustable_bed.beds.linak.controller import LinakController
+from custom_components.adjustable_bed.beds.linak.controller import ALARM_STATUS, LinakController
 from custom_components.adjustable_bed.beds.linak.protocol import (
     LinakCapabilitySnapshot,
     LinakModelVariant,
@@ -22,9 +23,15 @@ from custom_components.adjustable_bed.beds.linak.protocol import (
 from custom_components.adjustable_bed.beds.linak.services import async_register_linak_services
 from custom_components.adjustable_bed.codec.linak import control_frame, selected_sections_frame
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.errors import BedNotConnectedError
 from tests.hold_lease_wire import virtual_clock
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures/carpe_diem_vectors.json").read_text())
+REFERENCE_UUIDS = (
+    const.LINAK_POSITION_BACK_UUID, const.LINAK_POSITION_LEG_UUID,
+    const.LINAK_POSITION_HEAD_UUID, const.LINAK_POSITION_FEET_UUID,
+    const.LINAK_POSITION_BASE_UUID, const.LINAK_ERROR_CHAR_UUID,
+)
 
 
 def runtime(hass, motors=4, address="AA:BB:CC:DD:EE:67"):
@@ -250,12 +257,13 @@ async def test_native_sections_service_uses_real_target_registry(hass):
     await shutdown(c)
 
 
-@pytest.mark.parametrize("mask", [None, 0, 0xF8])
+@pytest.mark.parametrize("mask", [None, 0, 0x80])
 async def test_live_queries_exact_mask_and_stale_notification_receiver(hass, mask):
     c = runtime(hass)
     captured = []
     c.controller.set_raw_notify_callback(lambda uuid, data: captured.append((uuid, data)))
     callbacks = {}
+    operations = []
     c.client.services.get_service.side_effect = lambda uuid: (
         SimpleNamespace(uuid=uuid)
         if mask is not None
@@ -266,19 +274,21 @@ async def test_live_queries_exact_mask_and_stale_notification_receiver(hass, mas
         }
         else None
     )
-    c.client.read_gatt_char = AsyncMock(
-        side_effect=lambda uuid: {
+    async def read(uuid):
+        operations.append(("read", uuid))
+        return {
             const.LINAK_POSITION_MASK_UUID: bytes((mask or 0,)),
             const.LINAK_POSITION_BACK_UUID: bytes.fromhex("88134006"),
             const.LINAK_POSITION_LEG_UUID: bytes.fromhex("1027c8f9"),
             const.LINAK_ERROR_CHAR_UUID: bytes.fromhex("010002"),
             const.LINAK_DEVICE_NAME_UUID: b"Bed",
         }.get(uuid, bytes(4))
-    )
 
     async def subscribe(uuid, callback):
+        operations.append(("subscribe", uuid))
         callbacks[uuid] = callback
 
+    c.client.read_gatt_char = AsyncMock(side_effect=read)
     c.client.start_notify.side_effect = subscribe
     await c.controller.async_discover_capabilities()
     await c.controller.start_notify()
@@ -286,6 +296,13 @@ async def test_live_queries_exact_mask_and_stale_notification_receiver(hass, mas
     assert c.controller.protocol_diagnostics["model_variant"] == (
         "standard" if mask is None else "td3" if not mask else "advanced_with_alarm"
     )
+    expected = [("read", const.LINAK_POSITION_MASK_UUID)] if mask is not None else []
+    if mask:
+        expected.append(("subscribe", const.LINAK_TIMER_CHAR_UUID))
+    expected.extend([("subscribe", const.LINAK_CONFIG_CHAR_UUID), ("read", const.LINAK_DEVICE_NAME_UUID)])
+    if mask:
+        expected.extend((operation, uuid) for uuid in REFERENCE_UUIDS for operation in ("subscribe", "read"))
+    assert operations == expected
     assert not c.controller.position_number_specs
     if mask:
         from custom_components.adjustable_bed.beds.linak.controller import _AxisKeys
@@ -312,6 +329,99 @@ async def test_live_queries_exact_mask_and_stale_notification_receiver(hass, mas
     await shutdown(c)
 
 
+@pytest.mark.parametrize("failure", [BleakError, TimeoutError])
+async def test_timer_subscription_failure_keeps_advanced_references_and_memories(hass, failure):
+    c = runtime(hass)
+    c.client.services.get_service.return_value = SimpleNamespace()
+    c.client.read_gatt_char = AsyncMock(return_value=b"\x80")
+
+    async def subscribe(uuid, _callback):
+        if uuid == const.LINAK_TIMER_CHAR_UUID:
+            raise failure()
+
+    c.client.start_notify.side_effect = subscribe
+    await c.controller.async_discover_capabilities()
+    await c.controller.start_notify()
+    diagnostics = c.controller.protocol_diagnostics
+    assert diagnostics["model_variant"] == "advanced"
+    assert diagnostics["timer_supported"] is False
+    assert diagnostics["position_axes"] == ["back"]
+    assert c.controller.memory_slot_count == 4
+    assert [call.args[0] for call in c.client.start_notify.await_args_list[-6:]] == list(REFERENCE_UUIDS)
+    c.client.write_gatt_char.assert_not_awaited()
+    await shutdown(c)
+
+
+@pytest.mark.parametrize("fail_uuid", [const.LINAK_CONFIG_CHAR_UUID, const.LINAK_POSITION_HEAD_UUID])
+async def test_mandatory_subscription_failure_stops_startup_without_stop_write(hass, fail_uuid):
+    c = runtime(hass)
+    c.client.services.get_service.return_value = SimpleNamespace()
+    c.client.read_gatt_char = AsyncMock(return_value=b"\x80")
+
+    async def subscribe(uuid, _callback):
+        if uuid == fail_uuid:
+            raise BleakError("Notification setup failed")
+
+    c.client.start_notify.side_effect = subscribe
+    await c.controller.async_discover_capabilities()
+    with pytest.raises(BedNotConnectedError):
+        await c.controller.start_notify()
+    assert c.client.start_notify.await_args.args[0] == fail_uuid
+    await c.controller.stop_notify()
+    assert {call.args[0] for call in c.client.stop_notify.await_args_list} == {
+        call.args[0] for call in c.client.start_notify.await_args_list[:-1]
+    }
+    c.client.write_gatt_char.assert_not_awaited()
+    await shutdown(c)
+
+
+async def test_timer_notification_decodes_into_diagnostics_without_publishing_alarm_state(hass):
+    c = runtime(hass)
+    c.client.services.get_service.return_value = SimpleNamespace()
+    c.client.read_gatt_char = AsyncMock(return_value=b"\x80")
+    await c.controller.async_discover_capabilities()
+    await c.controller.start_notify()
+    callbacks = dict(call.args for call in c.client.start_notify.await_args_list)
+    notify = callbacks[const.LINAK_TIMER_CHAR_UUID]
+
+    def diagnostics():
+        return c.controller.protocol_diagnostics.get("timer", {})
+
+    notify(None, bytearray())
+    assert diagnostics() == {}
+    notify(None, bytearray.fromhex("20000000"))
+    assert diagnostics()["info"] == {"enabled": False, "timer": 0, "actions": []}
+    notify(None, bytearray.fromhex("20008000"))
+    assert diagnostics()["info"] == {"enabled": False, "timer": -32768, "actions": []}
+    for opcode, action in (("0e", "FAVORITE_1"), ("0f", "FAVORITE_2"), ("0c", "FAVORITE_3"),
+                           ("44", "FAVORITE_4"), ("94", "AUX_TOGGLE"), ("91", "MASSAGE")):
+        notify(None, bytearray.fromhex(f"20010000{opcode}000502"))
+        assert diagnostics()["info"] == {"enabled": True, "timer": 1, "actions": [[action, 5, 2]]}
+    notify(None, bytearray.fromhex("210100000e0005fe44000205"))
+    info = {"enabled": True, "timer": 65537, "actions": [["FAVORITE_1", 5, -2]]}
+    assert diagnostics()["info"] == info
+    for base, kind in ((0x80, "ELAPSED"), (0x90, "INTERRUPTED"), (0xA0, "ACT_DONE")):
+        for channel in range(1, 5):
+            notify(None, bytearray((base + channel - 1,)))
+            assert diagnostics()["event"] == {"kind": kind, "channel": channel, "error": None}
+    for code, reason in enumerate(("UNSUPPORTED_EVENT_ACTION_TYPE", "ILLEGAL_LENGTH",
+                                   "ILLEGAL_EVENT_ACTION_TYPE", "ILLEGAL_RECURRENCE_SETTING"), 1):
+        notify(None, bytearray((0xFF, code)))
+        assert diagnostics()["event"] == {"kind": "ERROR", "error": reason}
+    for packet, error in (("20010000", "EOFException"), ("ff", "ArrayIndexOutOfBoundsException"),
+                          ("ff05", "IllegalStateException"), ("22", "IllegalStateException")):
+        notify(None, bytearray.fromhex(packet))
+        assert diagnostics()["parse_error"] == error
+        assert diagnostics()["info"] == info
+    callbacks[const.LINAK_CONFIG_CHAR_UUID](None, bytearray.fromhex("09023412"))
+    assert c.controller.protocol_diagnostics["raw_gatt"][const.LINAK_CONFIG_CHAR_UUID] == "09023412"
+    assert c.controller_state.get(ALARM_STATUS) is None
+    await c.controller.stop_notify()
+    assert diagnostics() == {}
+    c.client.write_gatt_char.assert_not_awaited()
+    await shutdown(c)
+
+
 async def test_no_capability_inference_from_unreadable_mask(hass):
     c = runtime(hass)
     c.client.services.get_service.return_value = SimpleNamespace()
@@ -320,6 +430,10 @@ async def test_no_capability_inference_from_unreadable_mask(hass):
     assert c.controller._capabilities.actuator_mask is None
     assert not c.controller.controller_entity_discovery_complete
     assert c.controller.memory_slot_count == 0
+    with pytest.raises(BedNotConnectedError):
+        await c.controller.start_notify()
+    c.client.start_notify.assert_not_awaited()
+    c.client.write_gatt_char.assert_not_awaited()
     await shutdown(c)
 
 

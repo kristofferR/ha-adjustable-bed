@@ -19,7 +19,13 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...bluetooth_transport import async_path_for_source, client_source, is_esphome_proxy_path
-from ...codec.linak import control_frame, selected_sections_frame
+from ...codec.linak import (
+    ArtifactParseError,
+    control_frame,
+    selected_sections_frame,
+    timer_info,
+    timer_notification,
+)
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import (
     LINAK_BACK_MAX_POSITION,
@@ -389,6 +395,7 @@ class LinakController(BedController):
         super().__init__(coordinator)
         self._profile = profile
         self._raw_protocol_data: dict[str, str] = {}
+        self._carpe_timer_diagnostics: dict[str, object] = {}
         self._capabilities = LinakCapabilitySnapshot.from_mapping(
             None if profile in {LinakProfile.CARPE_DIEM, LinakProfile.TEMPUR_RELAX} else capability_snapshot,
             profile=profile,
@@ -566,40 +573,62 @@ class LinakController(BedController):
         client = self.client
         if client is None or not client.is_connected:
             return
+        carpe_diem = self._profile is LinakProfile.CARPE_DIEM
+        if carpe_diem and not self._capabilities.discovery_complete:
+            raise BedNotConnectedError()
 
         def raw_handler(uuid: str) -> Callable[[Any, bytearray], None]:
             def handle(_: Any, data: bytearray) -> None:
                 if self.client is client:
                     self.forward_raw_notification(uuid, bytes(data))
                     self._raw_protocol_data[uuid] = data.hex()
-                    if self._profile is LinakProfile.TEMPUR_RELAX:
-                        if uuid == LINAK_TIMER_CHAR_UUID:
-                            self._handle_timer_data(data)
-                        elif uuid == LINAK_CONFIG_CHAR_UUID:
-                            self._handle_config_data(bytes(data))
+                    if uuid == LINAK_TIMER_CHAR_UUID:
+                        self._handle_timer_data(data)
+                    elif uuid == LINAK_CONFIG_CHAR_UUID:
+                        self._handle_config_data(bytes(data))
             return handle
 
-        await self._read_protocol_characteristic(
+        async def subscribe(uuid: str) -> bool:
+            return await self._subscribe_protocol_characteristic(uuid, raw_handler(uuid), expected_client=client)
+
+        async def subscribe_timer() -> None:
+            if not (self._timer_candidate and self._capabilities.actuator_mask):
+                return
+            try:
+                ready = await subscribe(LINAK_TIMER_CHAR_UUID)
+            except TimeoutError:
+                if not carpe_diem:
+                    raise
+                _LOGGER.debug("Carpe Diem timer notification setup timed out")
+                return
+            if ready:
+                self._capabilities = replace(
+                    self._capabilities, model_variant=LinakModelVariant.ADVANCED_WITH_ALARM, timer_supported=True,
+                )
+                self._publish_capability_state()
+
+        if carpe_diem:
+            await subscribe_timer()
+            if not await subscribe(LINAK_CONFIG_CHAR_UUID):
+                raise BedNotConnectedError()
+        name = await self._read_protocol_characteristic(
             LINAK_DEVICE_NAME_UUID,
             lambda data: raw_handler(LINAK_DEVICE_NAME_UUID)(None, bytearray(data)),
             expected_client=client,
         )
-        for uuid in (LINAK_CONFIG_CHAR_UUID, LINAK_TIMER_CHAR_UUID):
-            if uuid == LINAK_TIMER_CHAR_UUID and not (
-                self._timer_candidate and self._capabilities.actuator_mask
-            ):
-                continue
-            ready = await self._subscribe_protocol_characteristic(
-                uuid, raw_handler(uuid), expected_client=client,
+        if carpe_diem:
+            if name is None:
+                raise BedNotConnectedError()
+            position_specs = (
+                [self._back_position_spec(), self._legs_position_spec(), self._head_position_spec(),
+                 self._feet_position_spec(), self._base_position_spec()]
+                if self._capabilities.actuator_mask else []
             )
-            if ready and uuid == LINAK_TIMER_CHAR_UUID:
-                self._capabilities = LinakCapabilitySnapshot(
-                    profile=self._profile, model_variant=LinakModelVariant.ADVANCED_WITH_ALARM,
-                    actuator_mask=self._capabilities.actuator_mask, timer_supported=True,
-                    discovery_complete=True,
-                )
-                self._publish_capability_state()
-        for spec in self._build_position_characteristics(self._coordinator.motor_count):
+        else:
+            await subscribe(LINAK_CONFIG_CHAR_UUID)
+            await subscribe_timer()
+            position_specs = self._build_position_characteristics(self._coordinator.motor_count)
+        for spec in position_specs:
             def handle(_: Any, data: bytearray, axis: str = spec.source_name, uuid: str = spec.uuid) -> None:
                 if self.client is not client:
                     return
@@ -613,23 +642,22 @@ class LinakController(BedController):
                     keys.end_position_down(reference.end_position_down),
                     keys.position_lost(reference.position_lost),
                 )
-            await self._subscribe_protocol_characteristic(spec.uuid, handle, expected_client=client)
+            ready = await self._subscribe_protocol_characteristic(spec.uuid, handle, expected_client=client)
+            if carpe_diem and not ready:
+                raise BedNotConnectedError()
             await self._read_protocol_characteristic(
                 spec.uuid, lambda data: handle(None, bytearray(data)), expected_client=client,
             )
-        if self._capabilities.position_axes or (
-            self._profile is LinakProfile.TEMPUR_RELAX
-            and self._capabilities.model_variant in {
-                LinakModelVariant.ADVANCED, LinakModelVariant.ADVANCED_WITH_ALARM,
-            }
-        ):
+        if self._capabilities.model_variant in {LinakModelVariant.ADVANCED, LinakModelVariant.ADVANCED_WITH_ALARM}:
             def error(_: Any, data: bytearray) -> None:
                 if self.client is client:
                     self.forward_raw_notification(LINAK_ERROR_CHAR_UUID, bytes(data))
                     self._handle_error_data(data)
-            await self._subscribe_protocol_characteristic(
+            ready = await self._subscribe_protocol_characteristic(
                 LINAK_ERROR_CHAR_UUID, error, expected_client=client,
             )
+            if carpe_diem and not ready:
+                raise BedNotConnectedError()
             await self._read_protocol_characteristic(
                 LINAK_ERROR_CHAR_UUID, lambda data: error(None, bytearray(data)), expected_client=client,
             )
@@ -911,6 +939,7 @@ class LinakController(BedController):
             "position_axes": list(self._capabilities.position_axes),
             "timer_candidate": self._timer_candidate,
             **({"raw_gatt": dict(self._raw_protocol_data)} if self._uses_raw_references else {}),
+            **({"timer": dict(self._carpe_timer_diagnostics)} if self._carpe_timer_diagnostics else {}),
         }
 
     async def async_on_connect(self, session: ControllerSession) -> None:
@@ -1405,6 +1434,10 @@ class LinakController(BedController):
 
     def _handle_timer_data(self, data: bytes | bytearray) -> None:
         """Parse and publish timer info and lifecycle events."""
+        if self._profile is LinakProfile.CARPE_DIEM:
+            if data:
+                self._record_carpe_timer(bytes(data))
+            return
         try:
             timer = decode_timer(data, signed_info=self._profile is LinakProfile.AA_CONTROL_MY_BED)
         except ValueError as err:
@@ -1422,6 +1455,18 @@ class LinakController(BedController):
             ALARM_PAUSE(first_action.pause if first_action is not None else None),
             ALARM_ERROR_CODE(timer.error_code),
         )
+
+    def _record_carpe_timer(self, data: bytes) -> None:
+        try:
+            event = timer_notification(data)
+            if event["kind"] == "GET_TIMER1":
+                self._carpe_timer_diagnostics["info"] = timer_info(data)
+            else:
+                self._carpe_timer_diagnostics["event"] = event
+        except ArtifactParseError as error:
+            self._carpe_timer_diagnostics["parse_error"] = error.kind
+        else:
+            self._carpe_timer_diagnostics.pop("parse_error", None)
 
     def _make_timer_handler(self) -> Callable[[Any, bytearray], None]:
         """Build the timer notification handler."""
@@ -1446,9 +1491,9 @@ class LinakController(BedController):
         """Subscribe once to a non-position protocol characteristic."""
         if uuid in self._protocol_notification_uuids and (
             expected_client is None
-            or (self._profile is LinakProfile.TEMPUR_RELAX
+            or (self._uses_raw_references
                 and self._protocol_notification_clients.get(uuid) is expected_client)
-            or (self._profile is not LinakProfile.TEMPUR_RELAX
+            or (not self._uses_raw_references
                 and self._aa_timer_client is expected_client)
         ):
             return True
@@ -2183,9 +2228,12 @@ class LinakController(BedController):
         """Stop listening for position notifications."""
         self._notify_callback = None
         self._aa_timer_client = None
-        if self.client is None or not self.client.is_connected:
+        self._carpe_timer_diagnostics.clear()
+        client = self.client
+        if client is None or not client.is_connected:
             return
 
+        active_uuids = self._protocol_notification_uuids.copy()
         self._active_position_notifications.clear()
         self._deferred_position_notifications.clear()
         self._protocol_notification_uuids.clear()
@@ -2203,8 +2251,12 @@ class LinakController(BedController):
         ]
 
         for uuid in uuids:
+            if self._profile is LinakProfile.CARPE_DIEM and uuid not in active_uuids:
+                continue
+            if self.client is not client:
+                return
             with contextlib.suppress(BleakError):
-                await self.client.stop_notify(uuid)
+                await client.stop_notify(uuid)
 
     async def read_positions(self, motor_count: int = 2) -> None:
         """Actively read position data from all motor position characteristics.
