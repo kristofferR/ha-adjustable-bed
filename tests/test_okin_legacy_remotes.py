@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
 from bleak.exc import BleakError
+from bleak_esphome.backend.client import ESPHomeClient
 from dbus_fast import Message, MessageType
 from dbus_fast.aio import MessageBus
 from homeassistant.const import CONF_ADDRESS
@@ -19,6 +20,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.address_lock import async_get_connect_lock
 from custom_components.adjustable_bed.beds.okin_legacy_remotes import (
     LegacyRemoteController,
     verify_receiver,
@@ -103,6 +105,97 @@ def receiver(route="r1", *, native=True):
     if native:
         client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=write))
     return result
+
+
+def proxy_receiver(route):
+    device = receiver(route, native=False)
+    client = device.client
+
+    async def disconnect():
+        backend.is_connected = client.is_connected = False
+
+    backend = client._backend = Mock(
+        spec=ESPHomeClient, address=ADDRESS, _address_as_int=int(ADDRESS.replace(":", ""), 16),
+        _source="AA:BB:CC:DD:EE:01", _client=object(), is_connected=True,
+        disconnect=AsyncMock(side_effect=disconnect),
+    )
+    return device
+
+
+@pytest.mark.parametrize(("bed", "variant", "route", "with_response", "direction"), [
+    (FROLI, "four_axes", "r0", False, FRAMES["r0"][1]),
+    (ROEWA, "hs3", "r1_aux", True, FRAMES["r1"][3]),
+])
+async def test_esphome_startup_and_release_after_superseded_motion(bed, variant, route, with_response, direction):
+    device = proxy_receiver(route)
+    client = device.client
+    with virtual_clock():
+        coordinator, controller = await controller_for(device, selection(bed, variant))
+        notifications = [call.args[0] for call in client.start_notify.await_args_list]
+        if bed == ROEWA:
+            assert notifications == [device.chars[app.AUX_NOTIFY], device.chars[codec.STATUS_UUID]]
+            aux_writer = device.chars[app.AUX_WRITE]
+            client.write_gatt_char.assert_awaited_once_with(
+                aux_writer, app.AUX_STARTUP, response="write" in aux_writer.properties,
+            )
+        else:
+            assert notifications == [device.chars[codec.STATUS_UUID]]
+            client.write_gatt_char.assert_not_awaited()
+        client.write_gatt_char.reset_mock()
+        writer = device.chars[codec.WRITE_UUID]
+
+        async def stop_after_first_refresh(char, data, *, response):
+            assert char is writer and response is with_response
+            if data == bytes.fromhex(direction):
+                coordinator.cancel_command.set()
+
+        client.write_gatt_char.side_effect = stop_after_first_refresh
+        await controller.hold_control("back_up", 1000)
+
+    neutral = FRAMES["r1" if with_response else "r0"][0]
+    frames = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+    assert frames == [direction, *([neutral] * app.RELEASE_BEFORE_REFRESH)]
+
+
+async def test_uncertain_esphome_response_blocks_replay_and_stop_until_disconnect(
+    hass, mock_coordinator_connected, mock_establish_connection, monkeypatch,
+):
+    entry = MockConfigEntry(domain=const.DOMAIN, data=selection())
+    entry.add_to_hass(hass)
+    device = proxy_receiver("r1")
+    client = device.client
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = client
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    monkeypatch.setattr(coordinator, "_async_refresh_proxy_gatt_client", AsyncMock())
+
+    async def never_replies(*args, **kwargs):
+        await asyncio.Event().wait()
+
+    try:
+        with virtual_clock():
+            assert await coordinator.async_connect()
+            controller = coordinator.controller
+            assert isinstance(controller, LegacyRemoteController)
+            lock = async_get_connect_lock(hass, ADDRESS)
+            client.write_gatt_char.side_effect = never_replies
+            with pytest.raises(BedNotConnectedError, match="confirm"):
+                await coordinator.async_execute_controller_command(
+                    lambda ctrl: ctrl.hold_control("back_up", 500), resource="motor:back",
+                )
+            assert lock.proxy_disconnect_pending
+            with pytest.raises(BedNotConnectedError):
+                await coordinator.async_stop_command()
+            with pytest.raises(BedNotConnectedError):
+                await controller.hold_control("back_up", 90)
+            client.write_gatt_char.assert_awaited_once_with(
+                device.chars[codec.WRITE_UUID], bytes.fromhex(FRAMES["r1"][1]), response=True,
+            )
+            await lock.async_confirm_proxy_disconnect()
+            client._backend.disconnect.assert_awaited_once()
+            assert not lock.proxy_disconnect_pending
+    finally:
+        await coordinator.async_shutdown()
 
 
 @pytest.mark.parametrize(("bed", "variant", "key", "command"), [
