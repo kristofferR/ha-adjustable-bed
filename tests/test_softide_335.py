@@ -32,12 +32,14 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import const, coordinator_connection
 from custom_components.adjustable_bed.address_lock import async_get_connect_lock
 from custom_components.adjustable_bed.bed_traits import reads_positions
+from custom_components.adjustable_bed.beds.sleep_assistant import softide_335_heat as heat
 from custom_components.adjustable_bed.beds.sleep_assistant import softide_335_link as transport
 from custom_components.adjustable_bed.beds.sleep_assistant.softide_335 import Softide335Controller
 from custom_components.adjustable_bed.bluetooth_freshness import (
     MAX_ADVERTISEMENT_AGE_SECONDS,
     advertisement_time_marker,
 )
+from custom_components.adjustable_bed.codec import sleep_assistant as wire
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -46,6 +48,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles import softide_335 as app
 from custom_components.adjustable_bed.runtime_data import loaded_runtime
+from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
 from tests.conftest import TEST_ADDRESS
 from tests.form_helpers import finish_new_bed, form_fields, options_of
 from tests.hold_lease_wire import _tool, virtual_clock
@@ -146,7 +149,8 @@ def test_frozen_frames(row):
     assert frame == bytes.fromhex(row["hex"])
 
 
-async def test_manual_setup_requires_an_explicit_matching_route(hass):
+@pytest.mark.parametrize(("model", "yoga"), [("60", False), (app.UNLISTED_MODEL, True)])
+async def test_manual_setup_requires_an_explicit_matching_route(hass, model, yoga):
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}
     flow._app_after_device = "manual_entry"
@@ -163,14 +167,18 @@ async def test_manual_setup_requires_an_explicit_matching_route(hass):
     assert form["step_id"] == "profile_questions"
     fields = form_fields(form["data_schema"])
     assert options_of(fields[const.CONF_PROTOCOL_VARIANT]) == list(app.CHOICES)
-    assert set(fields[const.CONF_PRODUCT_TYPE].rows().values()) == set(app.MODEL_CHOICES)
-    assert len(app.MODEL_CHOICES) == 58
+    assert set(options_of(fields[const.CONF_PRODUCT_TYPE])) == set(app.MODEL_CHOICES)
+    assert sum(map(len, app.MODEL_LAYOUTS.values())) == 58
+    assert set(app.MODEL_CHOICES) >= {*app.YOGA_MODELS, app.UNLISTED_MODEL}
+    assert len(app.YOGA_MODELS) == 47
 
     answers = {
         const.CONF_PROTOCOL_VARIANT: "sfd1_p2",
         const.CONF_BLE_DEVICE_NAME: "SFD14s bed",
-        const.CONF_PRODUCT_TYPE: "S300Y (60)",
+        const.CONF_PRODUCT_TYPE: model,
     }
+    if yoga:
+        answers[app.CONF_YOGA] = True
     wrong = await flow.async_step_profile_questions(answers)
     assert wrong["errors"] == {const.CONF_BLE_DEVICE_NAME: "softide_335_name_route"}
     correct = await flow.async_step_profile_questions(
@@ -182,16 +190,20 @@ async def test_manual_setup_requires_an_explicit_matching_route(hass):
     await finish_new_bed(flow, correct)
     saved = finish.await_args.args[0]
     assert resolve_profile_id(saved) == "softide_335:sfd1_p2"
-    assert saved[const.CONF_PRODUCT_TYPE] == "60"
+    assert saved[const.CONF_PRODUCT_TYPE] == model
+    assert saved.get(app.CONF_YOGA, False) is yoga
     assert saved[const.CONF_MOTOR_COUNT] == 2
     assert not reads_positions(saved)
     assert not saved[const.CONF_HAS_MASSAGE]
 
 
-@pytest.mark.parametrize(("variant", "response", "model"), [
-    ("sfd1_p1", False, None),
-    ("sfd1_p2", True, "59"),
-])
+@pytest.mark.parametrize(
+    ("variant", "response", "model"),
+    [
+        ("sfd1_p1", False, None),
+        ("sfd1_p2", True, "59"),
+    ],
+)
 async def test_public_entities_timed_move_and_presets(
     hass,
     mock_coordinator_connected,
@@ -228,7 +240,7 @@ async def test_public_entities_timed_move_and_presets(
         entity.translation_key
         for entity in entities
         if entity.translation_key and entity.translation_key.startswith("preset_")
-    } == {"preset_flat", "preset_zero_g"}
+    } == {"preset_flat", "preset_zero_g"} | ({"preset_reading"} if model == "59" else set())
     assert not {entity.domain for entity in entities} & {"light", "switch", "number", "select"}
     device_id = next(entity.device_id for entity in entities if entity.device_id)
 
@@ -281,17 +293,24 @@ async def test_alternate_layouts_expose_presets_without_unresolved_motor_keys(ha
         await controller.hold_control("back_up", 100)
 
 
-async def connected(hass, client):
-    entry = MockConfigEntry(domain=const.DOMAIN, data=data("sfd1_p1"))
+async def connected(hass, client, *, model=app.DEFAULT_MODEL, variant="sfd1_p1", yoga=False):
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        data={
+            **data(variant),
+            const.CONF_PRODUCT_TYPE: model,
+            app.CONF_YOGA: yoga,
+        },
+    )
     entry.add_to_hass(hass)
     coordinator = AdjustableBedCoordinator(hass, entry)
     coordinator._client = client
     control = await create_controller(
         coordinator,
         const.BED_TYPE_SOFTIDE_335,
-        "sfd1_p1",
+        variant,
         client,
-        device_name=NAMES["sfd1_p1"],
+        device_name=NAMES[variant],
     )
     assert isinstance(control, Softide335Controller)
     coordinator._controller = control
@@ -300,8 +319,275 @@ async def connected(hass, client):
         client=client,
         address=TEST_ADDRESS,
         is_current=lambda: coordinator.client is client,
+        async_start_notify=coordinator.async_start_notify,
     )
     return coordinator, control, session
+
+
+def test_accessory_notification_and_heat_vectors():
+    assert wire.softide_heat_set("waist", True, 36, 0, 15, 0).hex() == (
+        "aa0700170008100100000000cc0004002400000f00000000ebda55"
+    )
+    assert wire.softide_heat_set("foot", True, 30, 1, 30, 2).hex() == (
+        "aa0700170008100100000000cc010004001e0000011e0200deda55"
+    )
+    assert wire.softide_heat_status(bytes.fromhex("129d000000000000cd0001022425003c0078")) == (
+        wire.SoftideHeatStatus("waist", True, 36.0, 1)
+    )
+    assert wire.softide_heat_status(bytes.fromhex("129d000000000000cd0101022425003c0078")) == (
+        wire.SoftideHeatStatus("foot", True, 37.0, 2)
+    )
+    assert wire.softide_heat_status(bytes.fromhex("129d000000000000cd0101022425003c00")) is None
+    assert (
+        wire.softide_335_massage_minutes(
+            bytes.fromhex("0c9c00000000701700000000ff"), json_route=False
+        )
+        == 0
+    )
+    assert (
+        wire.softide_335_massage_minutes(
+            bytes.fromhex("109c000000007117000000000000000001"), json_route=False
+        )
+        == 2
+    )
+    assert (
+        wire.softide_335_massage_minutes(
+            b'{"data":{"Ftype":0,"FuncF":1,"Tim":6000}}', json_route=True
+        )
+        == 2
+    )
+    assert wire.softide_335_massage_minutes(b'{"Bed_MOD":42}', json_route=True) is None
+
+
+def writes(client) -> list[bytes]:
+    return [call.args[1] for call in client.write_gatt_char.await_args_list]
+
+
+@pytest.mark.parametrize(
+    ("model", "recalls", "slot_count"),
+    [
+        ("38", ("aa03000a00040100200000daf355", "aa03000a00040100400000baf355"), 2),
+        ("39", ("aa03000a00040100000040baf355",), 1),
+        ("46", ("aa03000a00040100000040baf355",), 1),
+    ],
+)
+async def test_memory_recalls_are_one_shot(
+    hass, mock_bleak_client, advertise, model, recalls, slot_count
+):
+    client = mock_bleak_client
+    client.services = gatt("sfd1_p1")
+    advertise(client, NAMES["sfd1_p1"])
+    coordinator, control, session = await connected(hass, client, model=model)
+    await control.async_on_connect(session)
+    try:
+        assert control.memory_slot_count == slot_count
+        assert not control.supports_memory_programming
+        with virtual_clock():
+            for slot in range(1, slot_count + 1):
+                await control.preset_memory(slot)
+        assert writes(client) == [
+            frame
+            for literal in recalls
+            for frame in (bytes.fromhex(literal), KEY_RELEASE, KEY_RELEASE)
+        ]
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_frequency_program_restores_before_head_massage(hass, mock_bleak_client, advertise):
+    client = mock_bleak_client
+    route = "sfd1_p2"
+    client.services = gatt(route)
+    advertise(client, NAMES[route])
+    coordinator, control, session = await connected(hass, client, model="64", variant=route)
+    await control.async_on_connect(session)
+    try:
+        receive = client.start_notify.await_args.args[1]
+        receive(None, bytearray(b'{"data":{"Ftype":0,"FuncF":1,"Tim":6000}}'))
+        assert coordinator.controller_state.get(MASSAGE_TIMER_MINUTES) == 2
+        buttons = {spec.key: spec for spec in control.controller_button_specs}
+        frames = []
+        with virtual_clock() as clock:
+
+            async def record(_char, frame, **_kwargs):
+                frames.append((clock.now, frame.hex()))
+
+            client.write_gatt_char.side_effect = record
+            await buttons["softide_335_light"].press_fn(control)
+            await buttons["softide_335_frequency_2"].press_fn(control)
+            await control.massage_head_toggle()
+        assert [frame for _, frame in frames] == [
+            "aa03000a00040100000200f8f355",
+            KEY_RELEASE.hex(),
+            KEY_RELEASE.hex(),
+            "aa0b001000100a020202020000ee090000e6e555",
+            KEY_RELEASE.hex(),
+            KEY_RELEASE.hex(),
+            "aa0b001000100a000000000000ee040000f3e555",
+            "aa03000a00040100080000f2f355",
+            KEY_RELEASE.hex(),
+            KEY_RELEASE.hex(),
+        ]
+        assert frames[7][0] - frames[6][0] == pytest.approx(0.3)
+        control.on_disconnect()
+        receive(None, bytearray(b'{"data":{"Ftype":0,"FuncF":1,"Tim":6000}}'))
+        assert coordinator.controller_state.get(MASSAGE_TIMER_MINUTES) is None
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_heating_requires_single_frame_and_updates_the_reported_zone(
+    hass,
+    mock_bleak_client,
+    advertise,
+):
+    client = mock_bleak_client
+    route = "sfd1_p1"
+    client.services = gatt(route, "write-without-response")
+    writer = client.services.get_characteristic(app.ROUTES[route].write)
+    writer.properties = ["write-without-response", "write"]
+    writer.max_write_without_response_size = 20
+    advertise(client, NAMES[route])
+    coordinator, control, session = await connected(hass, client, model="64")
+    await control.async_on_connect(session)
+    try:
+        receive = client.start_notify.await_args.args[1]
+        receive(None, bytearray.fromhex("129d000000000000cd0001022425003c0078"))
+        assert coordinator.controller_state.get(heat.ZONES["waist"].actual) == 36
+        assert coordinator.controller_state.get(heat.ZONES["foot"].power) is None
+        with virtual_clock():
+            await control.async_after_connect(session)
+            await control.set_heat("foot", minutes=90)
+        assert writes(client)[:2] == [
+            bytes.fromhex("aa0700170008100100000000ce000000000000000000000020da55"),
+            bytes.fromhex("aa0700170008100100000000ce01000000000000000000001fda55"),
+        ]
+        assert writes(client)[2].hex() == "aa0700170008100100000000cc0100ff00190000011e0200e8da55"
+        assert all(
+            call.kwargs == {"response": True} for call in client.write_gatt_char.await_args_list
+        )
+        assert all(len(frame) == 27 for frame in writes(client))
+        writer.properties = ["write-without-response"]
+        client.write_gatt_char.reset_mock()
+        with pytest.raises(ServiceValidationError) as err:
+            await control.set_heat("foot", True, 30)
+        assert err.value.translation_key == "softide_335_frame_size"
+        client.write_gatt_char.assert_not_awaited()
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    ("route", "model", "first", "last", "count", "expected_key"),
+    [
+        ("sfd1_p1", "49", 0.6, 40.2, 133, "aa03000a00040109000000f1f355"),
+        ("sfd1_p2", "60", 0.36, 40.26, 666, "aa03000a00040125000000d5f355"),
+    ],
+)
+async def test_yoga_uses_the_proven_mask_and_cadence(
+    hass,
+    mock_bleak_client,
+    advertise,
+    route,
+    model,
+    first,
+    last,
+    count,
+    expected_key,
+):
+    client = mock_bleak_client
+    client.services = gatt(route)
+    advertise(client, NAMES[route])
+    coordinator, control, session = await connected(hass, client, model=model, variant=route)
+    await control.async_on_connect(session)
+    try:
+        with virtual_clock() as clock:
+            frames = []
+            begin = clock.now
+
+            async def record(_char, frame, **_kwargs):
+                frames.append((clock.now - begin, frame.hex()))
+
+            client.write_gatt_char.side_effect = record
+            await control.start_yoga()
+        assert frames[0] == (0, "aa07000c00040501680100000090e955")
+        assert frames[1][0] == pytest.approx(first)
+        assert frames[-1][0] == pytest.approx(last)
+        assert [frame for _, frame in frames[1:]] == [expected_key] * count
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_cancel_waist_care_turns_heat_off_on_the_original_link(
+    hass,
+    mock_bleak_client,
+    advertise,
+    monkeypatch,
+):
+    client = mock_bleak_client
+    client.services = gatt("sfd1_p1")
+    advertise(client, NAMES["sfd1_p1"])
+    coordinator, control, session = await connected(hass, client, model="64")
+    await control.async_on_connect(session)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.sleep_assistant.softide_335.dt_util",
+        SimpleNamespace(now=lambda: SimpleNamespace(hour=0)),
+    )
+    try:
+        with virtual_clock():
+            moved = asyncio.Event()
+
+            async def record(_char, frame, **_kwargs):
+                if frame == bytes.fromhex("aa03000a00040140000000baf355"):
+                    moved.set()
+
+            client.write_gatt_char.side_effect = record
+            program = asyncio.create_task(control.start_waist_care())
+            await moved.wait()
+            coordinator.cancel_command.set()
+            with pytest.raises(asyncio.CancelledError):
+                await program
+        assert [frame.hex() for frame in writes(client)] == [
+            "aa0700170008100100000000cc0004002400000f00000000ebda55",
+            "aa03000a00040140000000baf355",
+            "aa0700170008100100000000cc00ff002400000f00000000f0da55",
+        ]
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_public_stop_cancels_yoga_without_sending_a_dormant_stop_key(
+    hass, mock_bleak_client, advertise,
+):
+    client = mock_bleak_client
+    client.services = gatt("sfd1_p1")
+    advertise(client, NAMES["sfd1_p1"])
+    coordinator, control, session = await connected(hass, client, model=app.UNLISTED_MODEL, yoga=True)
+    await control.async_on_connect(session)
+    try:
+        with virtual_clock():
+            started = asyncio.Event()
+
+            async def record(_char, frame, **_kwargs):
+                if frame == bytes.fromhex("aa03000a00040109000000f1f355"):
+                    started.set()
+
+            client.write_gatt_char.side_effect = record
+            start = next(
+                spec for spec in control.controller_button_specs
+                if spec.key == "softide_335_start_yoga"
+            )
+            program = asyncio.create_task(
+                coordinator.async_execute_controller_command(start.press_fn)
+            )
+            await started.wait()
+            await coordinator.async_stop_command()
+            await asyncio.gather(program, return_exceptions=True)
+        assert [frame.hex() for frame in writes(client)] == [
+            "aa07000c00040501680100000090e955", "aa03000a00040109000000f1f355",
+        ]
+    finally:
+        await coordinator.async_shutdown()
 
 
 @pytest.mark.parametrize(

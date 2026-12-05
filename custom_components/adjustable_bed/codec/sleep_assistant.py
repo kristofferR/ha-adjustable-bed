@@ -11,7 +11,7 @@ import json
 import struct
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final
+from typing import Final, Literal
 
 SERVICE: Final = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 WRITE: Final = "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
@@ -509,6 +509,72 @@ SOFTIDE_LITERALS: Final = {
     "disable_uploads": bytes.fromhex("AA100009000303000000F9E755"),
     "prepare_frequency": bytes.fromhex("AA0B001000100A000000000000EE040000F3E555"),
 }
+
+
+type SoftideHeatZone = Literal["waist", "foot"]
+
+
+def softide_heat_set(
+    zone: SoftideHeatZone, enabled: bool, temperature: int, hours: int, minutes: int, flag: int,
+) -> bytes:
+    """Encode one Softide 3.3.5 heating setting, including the app's checksum."""
+    mode = 4 if enabled else 0xFF
+    index = int(zone == "foot")
+    body = (
+        bytes((0, mode, 0, temperature, 0, hours, minutes, 0, 0, flag, 0))
+        if zone == "waist"
+        else bytes((1, 0, mode, 0, temperature, 0, 0, hours, minutes, flag, 0))
+    )
+    checksum = 0xFF - 0x10 - 1 - 0xCC - index - mode - temperature - hours - minutes - flag
+    return bytes.fromhex("AA0700170008100100000000CC") + body + bytes((checksum & 255, 0xDA, 0x55))
+
+
+@dataclass(frozen=True, slots=True)
+class SoftideHeatStatus:
+    zone: SoftideHeatZone
+    enabled: bool
+    temperature: float | None
+    remaining_minutes: int
+
+
+def softide_heat_status(data: bytes) -> SoftideHeatStatus | None:
+    """Read the one zone selected by a standard-route CD report."""
+    if len(data) < 18 or data[:2] != b"\x12\x9d" or data[8] != 0xCD or data[9] not in (0, 1):
+        return None
+    index = data[9]
+    offset = 14 + index * 2
+    enabled = 1 <= data[10 + index] <= 4
+    return SoftideHeatStatus(
+        "waist" if index == 0 else "foot",
+        enabled,
+        float(min(data[12 + index], 45)) if enabled else None,
+        int.from_bytes(data[offset : offset + 2], "big") // 60 if enabled else 0,
+    )
+
+
+def softide_335_massage_minutes(data: bytes, *, json_route: bool) -> int | None:
+    """Return the minutes displayed by the Softide 3.3.5 remote."""
+    if json_route:
+        try:
+            record = json.loads(data)
+        except (ValueError, UnicodeError):
+            return None
+        fields = record.get("data") if isinstance(record, dict) else None
+        if not isinstance(fields, dict):
+            return None
+        kind, enabled, counter = (fields.get(key) for key in ("Ftype", "FuncF", "Tim"))
+        if type(kind) is not int or kind != 0 or type(enabled) is not int:
+            return None
+        if enabled != 1:
+            return 0
+        return counter // 6000 + 1 if type(counter) is int and 0 <= counter < 2**31 else None
+    mode_offset = {b"\x0c\x9c": 12, b"\x10\x9c": 16}.get(data[:2])
+    if mode_offset is None or len(data) <= mode_offset:
+        return None
+    if data[mode_offset] == 0xFF:
+        return 0
+    counter = int.from_bytes(data[6:10], "little")
+    return (counter + 5999) // 6000 if counter < 2**31 else None
 
 
 @dataclass(frozen=True, slots=True)

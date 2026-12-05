@@ -124,6 +124,7 @@ class ControllerTemperatureSpec:
     max_temperature: float
     step: float
     set_fn: Callable[[BedController, bool | None, float | None], Coroutine[Any, Any, None]]
+    heating_only: bool = field(default=False, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)

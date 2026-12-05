@@ -4225,6 +4225,15 @@ def build_scenarios() -> list[Scenario]:
         protocol_variant="sfd1_p2",
         entry_data={"ble_device_name": "Softide test 14S", "product_type": "59"},
     ))
+    scenarios.extend(
+        Scenario(
+            id=f"softide_335:{name}", bed_type=const.BED_TYPE_SOFTIDE_335,
+            protocol_variant="sfd1_p1",
+            layout_id="softide_335",
+            entry_data={"ble_device_name": "Softide test", "product_type": model},
+        )
+        for name, model in (("heating", "64"), ("memory", "38"))
+    )
     scenarios.extend((
         okin_smart_remote_scenario("okin_remote_bts:legacy", "bedding-all", "legacy"),
         okin_smart_remote_scenario("okin_remote_bts:seating", "84582", "compact_css"),
@@ -4986,10 +4995,13 @@ async def _build(scenario: Scenario, client: Any) -> Any:
     return controller
 
 
-async def _timed(awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock) -> dict[str, Any]:
+async def _timed(
+    awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock,
+    *, budget: float = COMMAND_BUDGET_S,
+) -> dict[str, Any]:
     """Run one phase on the virtual budget and summarise what it put on the wire."""
     try:
-        await asyncio.wait_for(awaitable, COMMAND_BUDGET_S)
+        await asyncio.wait_for(awaitable, budget)
     except NotImplementedError:
         if recorder.events:
             return {"status": "not_implemented", "writes": _collapse(recorder.events)}
@@ -5273,9 +5285,12 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             )
             client._connected_scanner = scanner
             coordinator.hass.bluetooth_scanners[scanner.source] = scanner
-            await controller.async_on_connect(SimpleNamespace(
+            session = SimpleNamespace(
                 hass=coordinator.hass, client=client, address=address, is_current=lambda: True,
-            ))
+                async_start_notify=controller.start_notify,
+            )
+            await controller.async_on_connect(session)
+            await controller.async_after_connect(session)
             return
         if controller._coordinator.bed_type in (
             "softide", "soflier", "gardaflex", "hugel", "sherwood", "smartrest",
@@ -5580,7 +5595,8 @@ async def _run_command(
         await asyncio.sleep(HOLD_CAP_S)
         cancel.set()
 
-    hold_cap = asyncio.ensure_future(release())
+    waist_care = command.name == "button:softide_335_start_waist_care"
+    hold_cap = None if waist_care else asyncio.ensure_future(release())
     try:
         try:
             awaitable = command.call(controller)
@@ -5588,9 +5604,12 @@ async def _run_command(
             return {"status": "unsupported"}
         except Exception as err:  # noqa: BLE001
             return {"status": "error", "error": type(err).__name__}
-        return await _timed(awaitable, recorder, clock)
+        return await _timed(
+            awaitable, recorder, clock, budget=910.0 if waist_care else COMMAND_BUDGET_S,
+        )
     finally:
-        hold_cap.cancel()
+        if hold_cap is not None:
+            hold_cap.cancel()
 
 
 async def _cancel_strays(baseline: set[asyncio.Task[Any]]) -> None:

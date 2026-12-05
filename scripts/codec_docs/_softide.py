@@ -130,22 +130,39 @@ def sfd1_commands() -> str:
         (
             *((name.replace("_", " ").capitalize(), _hex(frame), refresh)
               for name, frame in softide_335.MOVEMENT.items()),
+            *((name.replace("_", " ").capitalize(), _hex(frame), refresh)
+              for name, frame in softide_335.WAIST_MOVEMENT.items()),
             *((name, _hex(frame), "Once per press") for name, frame in softide_335.PRESETS.items()),
+            *((name, _hex(frame), "Once per press") for name, frame in (
+                ("Anti-snore", softide_335.ANTI_SNORE), ("Movie", softide_335.MOVIE),
+                ("Reading", softide_335.READING), ("Light toggle", softide_335.LIGHT_TOGGLE),
+                ("Head massage", softide_335.MASSAGE_HEAD), ("Foot massage", softide_335.MASSAGE_FOOT),
+                ("Head and foot massage", softide_335.MASSAGE_BOTH),
+                ("Stop massage", softide_335.MASSAGE_STOP),
+                ("Massage timer step", softide_335.MASSAGE_TIMER),
+            )),
             ("Key release", _hex(softide_335.RELEASE), f"{release} after the press ends"),
         ),
     ))
 
 
 def softide_335_models() -> str:
+    fallback = ", ".join(
+        model for model in softide_335.MODEL_CHOICES
+        if softide_335.layout_for_model(model) == softide_335.FALLBACK_LAYOUT
+    )
     return _block(_table(
         ("Remote layout", "Model IDs", "Controls"),
         (
-            (
-                layout,
-                ", ".join(map(str, models)),
-                "Presets" if str(models[0]) in softide_335.PRESET_ONLY_MODELS else "Movement and presets",
-            )
-            for layout, models in softide_335.MODEL_LAYOUTS.items()
+            *(
+                (
+                    layout,
+                    ", ".join(map(str, models)),
+                    "Presets" if str(models[0]) in softide_335.PRESET_ONLY_MODELS else "Movement and presets",
+                )
+                for layout, models in softide_335.MODEL_LAYOUTS.items()
+            ),
+            (softide_335.FALLBACK_LAYOUT, fallback, "Movement and presets"),
         ),
     ))
 

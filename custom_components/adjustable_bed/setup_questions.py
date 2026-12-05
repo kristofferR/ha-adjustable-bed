@@ -6120,6 +6120,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             Question(CONF_PRODUCT_TYPE, softide_335.MODEL_CHOICES, softide_335.DEFAULT_MODEL, searchable=True),
             Question(CONF_PROTOCOL_VARIANT, softide_335.CHOICES),
             Question(CONF_BLE_DEVICE_NAME, text=True),
+            Question(
+                softide_335.CONF_YOGA, default=False,
+                when={
+                    "field": CONF_PRODUCT_TYPE,
+                    "operator": ConditionOperator.EQ,
+                    "value": softide_335.UNLISTED_MODEL,
+                },
+            ),
         ),
         validate=lambda data: (
             {} if (route := softide_335.route_for_name(data.get(CONF_BLE_DEVICE_NAME)))

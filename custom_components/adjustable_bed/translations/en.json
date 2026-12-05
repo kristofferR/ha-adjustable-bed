@@ -686,6 +686,7 @@
           "gmmotor_side": "App bed side",
           "kaidi_room_id": "Room number",
           "ble_device_name": "Exact Bluetooth name",
+          "softide_335_yoga": "Yoga program",
           "motion_bed_restored": "Use a profile restored by the app",
           "motion_bed_preset": "Preset layout",
           "motion_bed_movement": "Movement layout",
@@ -809,6 +810,7 @@
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
           "ble_device_name": "The bed's Bluetooth name exactly as the app shows it, including capital letters.",
+          "softide_335_yoga": "Enable only if the Softide app shows Yoga mode for this bed.",
           "motion_bed_restored": "Turn on only if the app restored this profile from a backup.",
           "motion_bed_preset": "Automatic follows the bed's name. Change it only if the presets are wrong.",
           "motion_bed_movement": "Automatic follows the bed's name. Change it only if the movement buttons are wrong.",
@@ -1567,6 +1569,7 @@
           "motion_bed_preset": "Preset layout",
           "motion_bed_movement": "Movement layout",
           "ble_device_name": "Exact Bluetooth name",
+          "softide_335_yoga": "Yoga program",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "motion_bed_restored": "Use a profile restored by the app",
           "starcode_lift_entries": "Independently addressed lifts",
@@ -1708,6 +1711,7 @@
           "vmatbasic_profile": "The product the V-MAT Basic app shows.",
           "motion_bed_preset": "Automatic follows the bed's name. Change it only if the presets are wrong.",
           "ble_device_name": "The bed's Bluetooth name exactly as the app shows it, including capital letters.",
+          "softide_335_yoga": "Enable only if the Softide app shows Yoga mode for this bed.",
           "motion_bed_restored": "Turn on only if the app restored this profile from a backup.",
           "motion_bed_movement": "Automatic follows the bed's name. Change it only if the movement buttons are wrong.",
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
@@ -1932,6 +1936,7 @@
           "kaidi_room_id": "Room number",
           "kaidi_sofa_acu_no": "Actuator number",
           "ble_device_name": "Exact Bluetooth name",
+          "softide_335_yoga": "Yoga program",
           "motion_bed_restored": "Use a profile restored by the app",
           "motion_bed_preset": "Preset layout",
           "motion_bed_movement": "Movement layout",
@@ -2037,6 +2042,7 @@
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
           "malouf_memory_slots": "Choose the number of memory buttons on the physical remote. Automatic uses one for the two-motor layout and two otherwise.",
           "ble_device_name": "The bed's Bluetooth name exactly as the app shows it, including capital letters.",
+          "softide_335_yoga": "Enable only if the Softide app shows Yoga mode for this bed.",
           "motion_bed_restored": "Turn on only if the app restored this profile from a backup.",
           "motion_bed_preset": "Automatic follows the bed's name. Change it only if the presets are wrong.",
           "motion_bed_movement": "Automatic follows the bed's name. Change it only if the movement buttons are wrong.",
@@ -2225,6 +2231,7 @@
           "kaidi_room_id": "Room number",
           "kaidi_sofa_acu_no": "Actuator number",
           "ble_device_name": "Exact Bluetooth name",
+          "softide_335_yoga": "Yoga program",
           "motion_bed_restored": "Use a profile restored by the app",
           "motion_bed_preset": "Preset layout",
           "motion_bed_movement": "Movement layout",
@@ -2330,6 +2337,7 @@
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
           "malouf_memory_slots": "Choose the number of memory buttons on the physical remote. Automatic uses one for the two-motor layout and two otherwise.",
           "ble_device_name": "The bed's Bluetooth name exactly as the app shows it, including capital letters.",
+          "softide_335_yoga": "Enable only if the Softide app shows Yoga mode for this bed.",
           "motion_bed_restored": "Turn on only if the app restored this profile from a backup.",
           "motion_bed_preset": "Automatic follows the bed's name. Change it only if the presets are wrong.",
           "motion_bed_movement": "Automatic follows the bed's name. Change it only if the movement buttons are wrong.",
@@ -6861,6 +6869,12 @@
       "softide_program": {
         "name": "Program"
       },
+      "softide_335_waist_heat_remaining": {
+        "name": "Waist heating time remaining"
+      },
+      "softide_335_foot_heat_remaining": {
+        "name": "Foot heating time remaining"
+      },
       "softide_timer": {
         "name": "Massage time remaining"
       },
@@ -9389,6 +9403,12 @@
       }
     },
     "number": {
+      "softide_335_waist_heat_duration": {
+        "name": "Waist heating timer"
+      },
+      "softide_335_foot_heat_duration": {
+        "name": "Foot heating timer"
+      },
       "lp_comfort_snore_timer": {
         "name": "Anti-snore timer"
       },
@@ -10186,6 +10206,14 @@
           "low": "Low",
           "medium": "Medium",
           "high": "High"
+        }
+      },
+      "softide_335_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
         }
       },
       "luna_left_mode": {
@@ -11543,6 +11571,12 @@
       }
     },
     "climate": {
+      "softide_335_waist_heat": {
+        "name": "Waist heating"
+      },
+      "softide_335_foot_heat": {
+        "name": "Foot heating"
+      },
       "stareep_left_temperature": {
         "name": "Left temperature"
       },
@@ -16746,6 +16780,18 @@
     },
     "softide_control": {
       "message": "This control is unavailable for the selected Softide model or route."
+    },
+    "softide_335_stop_music_massage": {
+      "message": "Stop music massage before selecting another massage control."
+    },
+    "softide_335_frame_size": {
+      "message": "The current Bluetooth connection cannot send this command in a single write."
+    },
+    "softide_335_heat_temperature": {
+      "message": "Set a whole temperature from 25 to 45 °C."
+    },
+    "softide_335_heat_duration": {
+      "message": "Choose a heating duration from 30 to 480 minutes in 30-minute steps."
     },
     "softide_memory": {
       "message": "Softide has no verified memory recall or save command. Use Reading mode for its named preset."

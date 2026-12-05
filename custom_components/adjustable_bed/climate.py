@@ -531,6 +531,8 @@ class AdjustableBedTemperatureClimate(AdjustableBedEntity, ClimateEntity):
         self._attr_min_temp = spec.min_temperature
         self._attr_max_temp = spec.max_temperature
         self._attr_target_temperature_step = self._attr_precision = spec.step
+        if spec.heating_only:
+            self._attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT]
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -552,7 +554,9 @@ class AdjustableBedTemperatureClimate(AdjustableBedEntity, ClimateEntity):
         powered = self._coordinator.controller_state.get(self._spec.power_key)
         if powered is None:
             return None
-        return HVACMode.HEAT_COOL if powered else HVACMode.OFF
+        if not powered:
+            return HVACMode.OFF
+        return HVACMode.HEAT if self._spec.heating_only else HVACMode.HEAT_COOL
 
     @property
     def native_current_temperature(self) -> float | None:
