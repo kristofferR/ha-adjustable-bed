@@ -6518,13 +6518,13 @@
   "card_section": "massage"
  },
  "select:stareep_left_temperature_adjustment": {
-  "card_section": "utility"
+  "card_section": "climate"
  },
  "select:stareep_leg_massage_timer": {
   "card_section": "massage"
  },
  "select:stareep_right_temperature_adjustment": {
-  "card_section": "utility"
+  "card_section": "climate"
  },
  "select:stareep_snore_mode": {
   "card_section": "utility"

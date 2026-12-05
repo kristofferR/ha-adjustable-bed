@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Final
 from bleak.exc import BleakError
 from homeassistant.const import UnitOfTime
 
-from ..card import CARD_MASSAGE
+from ..card import CARD_CLIMATE, CARD_MASSAGE
 from ..codec import stareep_mi as codec
 from ..command_scheduler import (
     Delivery,
@@ -1229,6 +1229,7 @@ class StareepController(BedController):
                     str(key), str(key), key,
                     tuple(mode.name.lower() for mode in codec.ThermalAdjustment),
                     partial(self._set_thermal_adjustment, side=side),
+                    card=CARD_CLIMATE,
                 )
                 for side, key in zip(codec.ThermalSide, _THERMAL_ADJUSTMENT, strict=True)
             )
