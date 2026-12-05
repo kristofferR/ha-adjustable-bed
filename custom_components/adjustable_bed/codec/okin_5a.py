@@ -93,6 +93,13 @@ def clock(fields: Sequence[int]) -> bytes:
     return bytes((0x5A, 0x14, 0x07, *fields, 0xA5))
 
 
+def raw_clock(fields: Sequence[int]) -> bytes:
+    """Encode the unwrapped 07 04 clock command in the profile's field order."""
+    if len(fields) != 7:
+        raise ValueError("A clock frame carries exactly seven fields")
+    return bytes((0x07, 0x04, *fields))
+
+
 STOP: Final = command(0x0F)
 WAKE: Final = request(0x0B)
 MATTRESSFIRM_HANDSHAKE: Final = bytes.fromhex("09050A23050000")
