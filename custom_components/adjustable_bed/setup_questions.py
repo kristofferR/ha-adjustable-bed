@@ -210,7 +210,6 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX24,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
-    BED_TYPE_SMART_BASE,
     BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
@@ -509,9 +508,11 @@ from .profiles.saatva import CHOICES as SAATVA_CHOICES
 from .profiles.saatva import LAYOUTS as SAATVA_LAYOUTS
 from .profiles.smart_base import BEDTECH as BEDTECH_A8RM
 from .profiles.smart_base import EASY_REST as EASY_REST_A8RM
+from .profiles.smart_base import SMART_BASE as SMART_BASE_A8RM
 from .profiles.smart_base import TICK_MS as A8RM_TICK_MS
 from .profiles.smart_base import app_layout as smart_base_layout
 from .profiles.smart_base import layout_choices as smart_base_layout_choices
+from .profiles.smart_base import smart_base_receiver_layout
 from .validators import MLINE_PROTOCOL_LABELS, SMART_SLEEP_CONTROLS, get_variants_for_bed_type
 
 if TYPE_CHECKING:
@@ -1625,6 +1626,20 @@ def _classic_errors(data: Mapping[str, Any]) -> dict[str, str]:
     if layout in excluded or layout not in shipped:
         return {CONF_PRODUCT_TYPE: "richmat_classic_layout"}
     return {}
+
+
+def _smart_base_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    from .bluetooth_transport import advertised_local_name
+
+    if (name := advertised_local_name(discovered)) and CONF_PRODUCT_TYPE not in data:
+        layout = smart_base_receiver_layout(name)
+        if layout == "A8RM":
+            return {**data, CONF_PRODUCT_TYPE: SMART_BASE_A8RM.product}
+        if layout and smart_base_layout(SMART_BASE_A8RM, layout) is not None:
+            return {**data, CONF_PRODUCT_TYPE: layout}
+    return dict(data)
 
 
 def _classic_seed(
@@ -5691,12 +5706,6 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100,
               CONF_PROTOCOL_VARIANT: "auto"},
     ),
-    BED_TYPE_SMART_BASE: SetupProfile(
-        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
-              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 150,
-              CONF_PROTOCOL_VARIANT: "auto"},
-        questions=(Question(CONF_PRODUCT_TYPE, {"200iv2_a8rm": "200IV2 / A8RM"}, "200iv2_a8rm"),),
-    ),
     **{
         app.key: SetupProfile(
             imports=("profiles.smart_base_layouts",),
@@ -5717,8 +5726,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 if (layout := smart_base_layout(app, data.get(CONF_PRODUCT_TYPE))) is not None
                 else {}
             ),
+            seed=_smart_base_seed if app is SMART_BASE_A8RM else None,
         )
-        for app in (BEDTECH_A8RM, EASY_REST_A8RM)
+        for app in (SMART_BASE_A8RM, BEDTECH_A8RM, EASY_REST_A8RM)
     },
     BED_TYPE_COMFORT_BED: SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,

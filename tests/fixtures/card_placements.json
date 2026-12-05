@@ -5878,6 +5878,9 @@
  "number:sleepys_app_target_axis_2": {
   "card_section": "utility"
  },
+ "number:smart_base_fan_timer": {
+  "card_section": "utility"
+ },
  "number:smart_base_lamp_seconds": {
   "card_section": "lighting"
  },

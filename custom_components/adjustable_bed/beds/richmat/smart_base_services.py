@@ -1,4 +1,4 @@
-"""The Bedtech and Easy Rest aromatherapy settings action."""
+"""Aromatherapy settings for Smart Base, Bedtech and Easy Rest receivers."""
 
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID

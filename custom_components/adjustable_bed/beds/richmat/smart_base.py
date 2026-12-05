@@ -9,6 +9,7 @@ from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
+from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.util import dt as dt_util
 
@@ -21,6 +22,7 @@ from ...bluetooth_freshness import (
 )
 from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING, CARD_PRESET_SAVE
 from ...codec import richmat as codec
+from ...codec.smart_base_reports import ReportBuffer
 from ...command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
@@ -60,6 +62,7 @@ LAMP_SECONDS: Final = StateKey[int | None]("smart_base_lamp_seconds")
 REMOTE_MODE: Final = StateKey[str | None]("smart_base_remote_mode")
 PRESS_STYLE: Final = StateKey[str | None]("smart_base_press_style")
 HEAD_OR_FOOT: Final = StateKey[str | None]("smart_base_head_or_foot")
+FAN_TIMER: Final = StateKey[int | None]("smart_base_fan_timer")
 
 _PRESETS: Final = ("flat", "zero_g", "anti_snore", "tv", "lounge")
 _BUTTON_LABELS: Final = {
@@ -79,6 +82,10 @@ _BUTTON_LABELS: Final = {
     "foot_up_head_down": "Foot up and head down",
     "massage_on": "Turn on massage",
     "massage_mode": "Cycle massage mode",
+    "massage_head_off": "Turn off head massage",
+    "motor_timer_15": "Set motor timer to 15 minutes",
+    "motor_timer_30": "Set motor timer to 30 minutes",
+    "aroma_mode": "Change aroma mode",
     **{
         f"motor_{axes}_{direction}": f"{label} {direction}"
         for axes, label in {"1_2": "Motor 1+2", "2_3": "Motor 2+3", "3_4": "Motor 3+4", "3_4_tilt": "Tilt"}.items()
@@ -99,6 +106,11 @@ _ALARM_ACTIONS: Final = {
 _ALARM_ZONES: Final = {"both": 1, "head": 2, "feet": 3}
 _ALARM_STANDALONE: Final = {"zero_g_2": 0x6B, "flat_sleep": 0xF6, "wake_mode_1": 0xB0, "wake_mode_2": 0xB1}
 _ALARM_ALIASES: Final = {"alarm_mode1": "wake_mode_1", "alarm_mode2": "wake_mode_2"}
+_ALARM_ACKS: Final = {bytes.fromhex("6e07010177"): "set", bytes.fromhex("6e07010278"): "cancelled"}
+_GVRM_ZONED: Final = frozenset({"motor_2_up", "flat", "massage_head_off", "lounge", "motor_1_2_up"})
+_TRANSPORT_PRIORITY: Final[tuple[codec.TransportKey, ...]] = ("w1", "w2", "n1", "w4")
+_WRITE_ROLES: Final = frozenset({"write", "write-without-response"})
+_NOTIFY_ROLES: Final = frozenset({"notify", "indicate"})
 
 
 def require_receiver(
@@ -135,28 +147,31 @@ def select_link(client: BleakClient, app: p.A8rmApp, *, address: str = "") -> _L
     ):
         raise BedNotConnectedError(app.receiver_error)
     services = list(client.services)
-    transports = ("w1", "w2", "n1", "w4") if app.requires_verified_receiver else ("w1",)
-    for key in transports:
+    for key in _TRANSPORT_PRIORITY:
         route = codec.TRANSPORTS[key]
         matches = [service for service in services if service.uuid.lower() == route.service_uuid]
         if not matches:
             continue
         if len(matches) != 1:
-            break
+            raise failed(app.gatt_error)
         chars = matches[0].characteristics
         tx = [char for char in chars if char.uuid.lower() == route.write_uuid]
         rx = [char for char in chars if char.uuid.lower() == route.notify_uuid]
-        if not app.requires_verified_receiver:
-            # Smart Base counts only the characteristics which have the expected role.
-            tx = [char for char in tx if "write" in char.properties]
-            rx = [char for char in rx if "notify" in char.properties]
         if len(tx) != 1 or len(rx) != 1:
-            break
-        write_roles = {"write"} if key == "w1" else {"write", "write-without-response"}
-        notify_roles = {"notify"} if key == "w1" else {"notify", "indicate"}
+            raise failed(app.gatt_error)
+        write_roles = {"write"} if key == "w1" and app is not p.SMART_BASE else _WRITE_ROLES
+        notify_roles = {"notify"} if key == "w1" and app is not p.SMART_BASE else _NOTIFY_ROLES
+        if app is p.SMART_BASE and write_roles.intersection(tx[0].properties):
+            return _Link(client, tx[0], rx[0] if notify_roles.intersection(rx[0].properties) else None, route.single)
         if not write_roles.intersection(tx[0].properties) or not notify_roles.intersection(rx[0].properties):
-            break
+            raise failed(app.gatt_error)
         return _Link(client, tx[0], rx[0], route.single)
+    if app is p.SMART_BASE and len(services) >= 3:
+        chars = services[2].characteristics
+        tx = next((char for char in reversed(chars) if _WRITE_ROLES.intersection(char.properties)), None)
+        rx = next((char for char in reversed(chars) if (_NOTIFY_ROLES | {"read"}).intersection(char.properties)), None)
+        if tx is not None and rx is not None:
+            return _Link(client, tx, rx if _NOTIFY_ROLES.intersection(rx.properties) else None, True)
     raise failed(app.gatt_error)
 
 
@@ -164,7 +179,8 @@ class SmartBaseController(AtlasLiftController):
     """One selected product, with optional settings admitted by this connection."""
 
     def __init__(
-        self, coordinator: AdjustableBedCoordinator, *, app: p.A8rmApp = p.SMART_BASE
+        self, coordinator: AdjustableBedCoordinator, *, app: p.A8rmApp = p.SMART_BASE,
+        device_name: str | None = None,
     ) -> None:
         product = coordinator.entry.data.get(CONF_PRODUCT_TYPE)
         layout = p.app_layout(app, product)
@@ -174,13 +190,17 @@ class SmartBaseController(AtlasLiftController):
         self._app = app
         self._product = product
         self._layout = layout
+        self._device_name = device_name
         self._mode = 0
         self._press_style = "release"
         self._head_or_foot = "head"
         self._worker_ms = p.TICK_MS
         self._is_current: Callable[[], bool] = lambda: False
         self._flags: set[str] = set()
+        self._reports = ReportBuffer()
+        self._alarm_ack: str | None = None
         self._seconds: int | None = None
+        self._fan_hours: int | None = None
         self._led_revision = 0
 
     @property
@@ -189,12 +209,18 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def persisted_app_state(self) -> Mapping[str, object]:
-        return {"lamp_seconds": self._seconds}
+        state = {"lamp_seconds": self._seconds}
+        if self._has_fan_timer:
+            state["fan_hours"] = self._fan_hours
+        return state
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
         value = state.get("lamp_seconds")
         if type(value) is int and 0 <= value <= 300:
             self._seconds = value
+        value = state.get("fan_hours")
+        if type(value) is int and value in range(6) and self._has_fan_timer:
+            self._fan_hours = value
         # Restoring a local preference neither writes nor admits capabilities.
 
     @property
@@ -202,6 +228,7 @@ class SmartBaseController(AtlasLiftController):
         return {
             "product": self._product,
             "settings_flags": sorted(self._flags),
+            **({"alarm_acknowledgement": self._alarm_ack} if self._alarm_ack else {}),
             "hardware": "UNVERIFIED",
         }
 
@@ -219,27 +246,37 @@ class SmartBaseController(AtlasLiftController):
         if self._app.requires_verified_receiver:
             name = require_receiver(session.hass, session.address, self._app, self._product)
             link = select_link(client, self._app, address=session.address)
-            if name.startswith(("TWRM", "MLRM")):
-                self._worker_ms = 110
-            elif name.startswith("6BRM") and link.single:
-                self._worker_ms = 170
-            else:
-                self._worker_ms = p.TICK_MS
         else:
             link = select_link(client, self._app)
+            name = (self._device_name or "").strip().upper()
+        if name.startswith(("TWRM", "MLRM")):
+            self._worker_ms = 110
+        elif name.startswith("6BRM") and link.single:
+            self._worker_ms = 170
+        else:
+            self._worker_ms = p.TICK_MS
         self._is_current = session.is_current
         self._link = link
         try:
-            await session.async_start_notify()
-            if not link.single:
+            if link.notify is not None:
+                try:
+                    await session.async_start_notify()
+                except BleakError:
+                    if self._app is not p.SMART_BASE:
+                        raise
+                    self._current_link(link)
+            if not link.single and self._notifying:
                 await asyncio.sleep(p.STARTUP_MS / 1000)
                 await self._write_on(link, p.INITIALIZE, asyncio.Event(), track_command_write=False)
             if self._layout and self._layout.highest_mode:
-                self.forward_controller_state_update(REMOTE_MODE, str(self._mode))
-            if self._has("style_hold"):
+                mode = ("left", "right")[self._mode] if self._labelled_sides else str(self._mode)
+                self.forward_controller_state_update(REMOTE_MODE, mode)
+            if self._press_styles:
                 self.forward_controller_state_update(PRESS_STYLE, self._press_style)
             if self._product == "GVRM":
                 self.forward_controller_state_update(HEAD_OR_FOOT, self._head_or_foot)
+            if self._has_fan_timer:
+                self.forward_controller_state_update(FAN_TIMER, self._fan_hours)
         except BaseException:
             if self._link is link:
                 self.on_disconnect()
@@ -247,7 +284,8 @@ class SmartBaseController(AtlasLiftController):
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link = self._current_link()
-        assert link.notify is not None
+        if link.notify is None:
+            return
 
         def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
             if (
@@ -260,6 +298,13 @@ class SmartBaseController(AtlasLiftController):
                 return
             value = bytes(data)
             self.forward_raw_notification(sender.uuid, value)
+            if self._app is p.SMART_BASE:
+                parsed = self._reports.feed(value)
+                if parsed is None:
+                    return
+                value = parsed
+                if ack := _ALARM_ACKS.get(value):
+                    self._alarm_ack = ack
             if (flag := p.FLAGS.get(value)) and (flag != "alarm" or self._offers_alarm):
                 self._flags.add(flag)
                 if flag.startswith("led_"):
@@ -290,10 +335,12 @@ class SmartBaseController(AtlasLiftController):
         super().on_disconnect()
         self._is_current = lambda: False
         self._flags.clear()
+        self._reports = ReportBuffer()
+        self._alarm_ack = None
         self.forward_controller_state_updates(
             UNDER_BED_LIGHTS_ON(None), UNDER_BED_LIGHTS_RGB(None), LAMP_SECONDS(None),
             MASSAGE_TIMER_MINUTES(None), REMOTE_MODE(None), SYNCHRO_MODE(None),
-            PRESS_STYLE(None), HEAD_OR_FOOT(None),
+            PRESS_STYLE(None), HEAD_OR_FOOT(None), FAN_TIMER(None),
         )
 
     @property
@@ -374,7 +421,12 @@ class SmartBaseController(AtlasLiftController):
         await self._tap(code)
 
     def _has(self, action: str) -> bool:
-        return self._layout is not None and action in self._layout.bindings
+        binding = self._layout.bindings.get(action) if self._layout else None
+        if binding is None:
+            return False
+        if self._app is p.SMART_BASE and self._link is not None:
+            return (binding.raw if self._link.single else binding.framed) is not None
+        return True
 
     @property
     def supports_preset_flat(self) -> bool:
@@ -497,7 +549,9 @@ class SmartBaseController(AtlasLiftController):
             binding = bindings.get(f"hold:{action}", binding)
         if binding is None:
             raise invalid("option_unavailable")
-        if self._product == "GVRM" and self._head_or_foot == "foot":
+        if self._product == "GVRM" and self._head_or_foot == "foot" and (
+            self._app is not p.SMART_BASE or action in _GVRM_ZONED
+        ):
             note_frame_skipped()  # This branch reads the unpopulated long-old operand.
             return
         link = self._current_link()
@@ -520,8 +574,7 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        styles = tuple(style for style in ("release", "hold") if self._has(f"style_{style}"))
-        if styles:
+        if styles := self._press_styles:
             return (ControllerSelectSpec(
                 "smart_base_press_style", "richmat_classic_hold", PRESS_STYLE,
                 styles, self._set_press_style,
@@ -534,11 +587,23 @@ class SmartBaseController(AtlasLiftController):
         if self._layout is None or not self._layout.highest_mode:
             return ()
         return (ControllerSelectSpec(
-            "smart_base_remote_mode", "richmat_classic_mode", REMOTE_MODE,
+            "smart_base_remote_mode", "dreamlab_mode" if self._labelled_sides else "richmat_classic_mode",
+            REMOTE_MODE,
+            ("left", "right") if self._labelled_sides else
             tuple(str(mode) for mode in range(self._layout.highest_mode + 1)),
             self._set_mode,
             available_fn=lambda c: require_controller(c, SmartBaseController)._framed_mode_available,
         ),)
+
+    @property
+    def _press_styles(self) -> tuple[str, ...]:
+        if self._app is p.SMART_BASE and self._product in ("YFRM", "YGRM", "BRRM"):
+            return ("release", "hold")
+        return tuple(style for style in ("release", "hold") if self._has(f"style_{style}"))
+
+    @property
+    def _labelled_sides(self) -> bool:
+        return self._app is p.SMART_BASE and self._layout is not None and self._layout.highest_mode == 1
 
     @property
     def _framed_mode_available(self) -> bool:
@@ -547,12 +612,16 @@ class SmartBaseController(AtlasLiftController):
     @staticmethod
     async def _set_mode(controller: BedController, option: str) -> None:
         target = require_controller(controller, SmartBaseController)
-        target._mode = int(option)
+        target._mode = ("left", "right").index(option) if target._labelled_sides else int(option)
         target.forward_controller_state_update(REMOTE_MODE, option)
 
     @staticmethod
     async def _set_press_style(controller: BedController, option: str) -> None:
         target = require_controller(controller, SmartBaseController)
+        if target._app is p.SMART_BASE and not target._has(f"style_{option}"):
+            target._press_style = option
+            target.forward_controller_state_update(PRESS_STYLE, option)
+            return
         link = target._current_link()
 
         def selected(delivery: Delivery) -> None:
@@ -650,13 +719,13 @@ class SmartBaseController(AtlasLiftController):
     async def _query(self) -> None:
         link = self._current_link()
         cancel = self._coordinator.cancel_command
-        packets = (p.ALARM_QUERY, *p.QUERIES) if self._layout and self._offers_alarm else p.QUERIES
+        packets = (p.ALARM_QUERY, *p.QUERIES) if self._layout and self._layout.alarm_actions and self._offers_alarm else p.QUERIES
         for packet in packets:
             await self._write_on(link, packet, cancel)
             await cancellable(asyncio.sleep(p.QUERY_MS / 1000), cancel)
 
     def validate_aroma(self, values: tuple[int, int, int]) -> None:
-        if not self._app.requires_verified_receiver or any(
+        if any(
             not 1 <= value <= limit for value, limit in zip(values, (60, 60, 12), strict=True)
         ):
             raise invalid("smart_base_settings")
@@ -685,17 +754,18 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
-        if self._app is not p.BEDTECH or self._layout is None or not self._layout.alarm_actions:
+        if self._app is p.EASY_REST or self._layout is None or not self._layout.alarm_actions:
             return None
         tags = self._layout.alarm_actions
         zones = tuple(
             zone for zone, action in {"both": "massage_on", "head": "massage_head_up", "feet": "massage_foot_up"}.items()
             if action in tags or zone == "both" and {"massage_head_up", "massage_foot_up"}.issubset(tags)
         )
-        actions = tuple(
+        actions = tuple(dict.fromkeys(
             action for tag in tags
             if (action := _ALARM_ALIASES.get(tag, tag)) in _ALARM_ACTIONS or action in _ALARM_STANDALONE
-        )
+            if self._app is not p.SMART_BASE or action != "zero_g_2"
+        ))
         return AlarmCapability(
             wake_actions=(*actions, "none"), massage=bool(zones), massage_zones=zones,
             sounds=("none", "alarm"), live_check=True,
@@ -705,7 +775,7 @@ class SmartBaseController(AtlasLiftController):
         if not alarm.enabled:
             return 0
         if alarm.sound == "alarm":
-            if alarm.wake_action != "none" or alarm.massage:
+            if self._app is not p.SMART_BASE and (alarm.wake_action != "none" or alarm.massage):
                 raise invalid("smart_base_buzzer_combination")
             return 0x80
         if alarm.wake_action in _ALARM_STANDALONE:
@@ -753,7 +823,7 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def massage_timer_options(self) -> list[int]:
-        if self._app is p.BEDTECH and self._product == "Y6RM":
+        if self._app is not p.EASY_REST and self._product == "Y6RM":
             return [15, 30, 45]
         if self._app is p.BEDTECH and self._product in ("D1RM", "D9RM"):
             return [10, 20, 30]
@@ -761,7 +831,9 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def massage_timer_can_turn_off(self) -> bool:
-        return self._has("massage_off") or self._product in ("D1RM", "D9RM")
+        return self._has("massage_off") or self._product in ("D1RM", "D9RM") or (
+            self._product == "Y6RM" and self._app is p.SMART_BASE
+        )
 
     async def set_massage_timer(self, minutes: int) -> None:
         if not self.supports_massage_timer:
@@ -770,8 +842,8 @@ class SmartBaseController(AtlasLiftController):
         if minutes not in self.massage_timer_options and (minutes or not self.massage_timer_can_turn_off):
             raise invalid("option_unavailable")
         with self.sent_state(MASSAGE_TIMER_MINUTES(minutes), is_current=lambda: self._link is link):
-            if self._product == "Y6RM" and minutes:
-                code = {15: 0x5F, 30: 0x63, 45: 0x61}[minutes]
+            if self._product == "Y6RM" and (minutes or self._app is p.SMART_BASE):
+                code = {0: 0x5E, 15: 0x5F, 30: 0x63, 45: 0x61}[minutes]
                 await self._write_on(link, codec.command(code), self._coordinator.cancel_command)
             elif self._product in ("D1RM", "D9RM"):
                 off = 0x5E if self._product == "D1RM" else 0x8B
@@ -809,9 +881,9 @@ class SmartBaseController(AtlasLiftController):
     def controller_button_available(self, key: str) -> bool:
         if key == "smart_base_cancel_alarm":
             return self._alarm_admitted
-        if self._layout and self._link and self._link.single:
+        if self._layout and self._link and (self._link.single or self._app is p.SMART_BASE):
             if binding := self._layout.bindings.get(key.removeprefix("smart_base_")):
-                return binding.raw is not None
+                return (binding.raw if self._link.single else binding.framed) is not None
         return True
 
     @property
@@ -912,10 +984,9 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
-        if not self.supports_light_color_control:
-            return ()
-        return (
-            ControllerNumberSpec(
+        specs: list[ControllerNumberSpec] = []
+        if self.supports_light_color_control:
+            specs.append(ControllerNumberSpec(
                 "smart_base_lamp_seconds",
                 self._app.timeout_translation_key,
                 LAMP_SECONDS,
@@ -925,8 +996,33 @@ class SmartBaseController(AtlasLiftController):
                 lambda c, value: require_controller(c, SmartBaseController)._set_seconds(value),
                 "s",
                 card=CARD_LIGHTING,
-            ),
-        )
+            ))
+        if self._has_fan_timer:
+            specs.append(ControllerNumberSpec(
+                "smart_base_fan_timer", "smart_base_fan_timer", FAN_TIMER, 0, 5, 1,
+                lambda c, value: require_controller(c, SmartBaseController)._set_fan_hours(value),
+                "h", assumed_state=True,
+            ))
+        return tuple(specs)
+
+    @property
+    def _has_fan_timer(self) -> bool:
+        return self._app is p.SMART_BASE and self._product in ("D1RM", "D9RM")
+
+    async def _set_fan_hours(self, value: float) -> None:
+        if not self._has_fan_timer or value not in range(6):
+            raise invalid("option_unavailable")
+        hours = int(value)
+        off = 0x5E if self._product == "D1RM" else 0x8B
+        code = {0: off, 2: 0x5F, 3: 0x63, 5: 0x61}.get(hours, hours)
+        link = self._current_link()
+
+        def remember(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT and self._link is link:
+                self._fan_hours = hours
+
+        with self.sent_state(FAN_TIMER(hours), is_current=lambda: self._link is link), delivered(remember):
+            await self._write_on(link, codec.command(code), self._coordinator.cancel_command)
 
     async def _set_seconds(self, value: float) -> None:
         link = self._current_link()
@@ -966,3 +1062,11 @@ async def build_verified_app(ctx: BuildContext) -> SmartBaseController:
     if ctx.data.get(CONF_PRODUCT_TYPE) != app.product:
         await async_import_modules(ctx.coordinator.hass, "profiles.smart_base_layouts")
     return SmartBaseController(ctx.coordinator, app=app)
+
+
+async def build_smart_base(ctx: BuildContext) -> SmartBaseController:
+    if ctx.data.get(CONF_PRODUCT_TYPE) != p.PRODUCT:
+        await async_import_modules(ctx.coordinator.hass, "profiles.smart_base_layouts")
+    return SmartBaseController(
+        ctx.coordinator, device_name=ctx.advertisement_local_name or ctx.live_device_name
+    )

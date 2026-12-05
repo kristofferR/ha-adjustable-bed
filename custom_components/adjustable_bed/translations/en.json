@@ -9359,6 +9359,9 @@
       "smart_base_lamp_seconds": {
         "name": "Under-bed light timeout"
       },
+      "smart_base_fan_timer": {
+        "name": "Fan timer"
+      },
       "richmat_easy_rest_light_timeout": {
         "name": "Light timeout"
       },
@@ -12246,7 +12249,7 @@
     },
     "set_aroma_timers": {
       "name": "Set aroma timers",
-      "description": "Sets the run and pause times on Bedtech and Easy Rest receivers that report aromatherapy support.",
+      "description": "Sets the run and pause times on Smart Base, Bedtech, and Easy Rest receivers that report aromatherapy support.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -16720,7 +16723,7 @@
       "message": "This Richmat Easy Rest receiver does not expose the expected command channel."
     },
     "smart_base_product": {
-      "message": "Choose the Smart Base 200IV2 / A8RM product in Reconfigure."
+      "message": "Choose the layout shown in the Smart Base app in Reconfigure."
     },
     "smart_base_gatt": {
       "message": "This Smart Base receiver does not expose the expected command channel."
@@ -19430,7 +19433,7 @@
       "options": {
         "motionflex": "MotionFlex app",
         "topcare": "TOP CARE",
-        "smart_base": "Smart Base (200IV2 / A8RM)",
+        "smart_base": "Smart Base",
         "bedtech_bed_control": "Bedtech Bed Control (200IV2 / A8RM)",
         "richmat_easy_rest": "Richmat Easy Rest (A8RM)",
         "comfort_bed": "Comfort Bed (ComfortCareBed)",

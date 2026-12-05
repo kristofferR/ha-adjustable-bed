@@ -1,8 +1,10 @@
 """Smart Base's selected native panel, setup, reports and captured link ownership."""
 
 import asyncio
+from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from bleak.exc import BleakError
@@ -11,11 +13,14 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.richmat.smart_base import SmartBaseController
 from custom_components.adjustable_bed.button import (
     _button_entities_for,
     _combined_motor_buttons_for,
 )
+from custom_components.adjustable_bed.codec import richmat as codec
+from custom_components.adjustable_bed.codec.smart_base_reports import ReportBuffer
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
@@ -42,11 +47,11 @@ def service():
     )
 
 
-def controller(client=None):
+def controller(client=None, *, product=p.PRODUCT, device_name=None):
     client = client or client_on(service())
     coordinator = MagicMock(client=client, cancel_command=asyncio.Event(), motor_pulse_count=3)
-    coordinator.entry.data = {const.CONF_PRODUCT_TYPE: p.PRODUCT}
-    return SmartBaseController(coordinator), client
+    coordinator.entry.data = {const.CONF_PRODUCT_TYPE: product}
+    return SmartBaseController(coordinator, device_name=device_name), client
 
 
 def report(c, client, value):
@@ -197,18 +202,19 @@ async def test_exact_report_classifier_and_current_connection_only(value, flag):
     assert not c.supports_light_color_control
 
 
-async def test_unproven_buffers_and_stale_subscription_cannot_admit_settings():
+async def test_fragmented_reports_require_a_valid_checksum_on_the_current_link():
     c, client = controller()
     with virtual_clock():
         await c.async_on_connect(session_for(c, client))
         old_sender, old_callback = client.start_notify.await_args.args
-        for value in ("6e0e", "00037f", "6e0e00037f6e09010078", "6d0e00037e", "0000000000"):
-            report(c, client, value)
+        report(c, client, "6e0e00037e")
         assert not c.supports_light_color_control
         await c.async_on_connect(session_for(c, client))
         old_callback(old_sender, bytearray.fromhex("6e0e00037f"))
         assert not c.supports_light_color_control
-        report(c, client, "6e0e00037f")
+        report(c, client, "6e0e")
+        assert not c.supports_light_color_control
+        report(c, client, "00037f")
         assert c.supports_light_color_control
         await c.stop_notify()
         report(c, client, "6e0e00037f")
@@ -225,7 +231,7 @@ async def test_gatt_failures_have_no_subscription_or_write(defect):
     elif defect == "duplicate":
         gatt.characteristics.append(gatt.characteristics[0])
     else:
-        gatt.characteristics[0].properties = ["write-without-response"]
+        gatt.characteristics[0].properties = ["read"]
     c, client = controller(client_on(gatt))
     with raises_key("smart_base_gatt"):
         await c.async_on_connect(session_for(c, client))
@@ -233,13 +239,14 @@ async def test_gatt_failures_have_no_subscription_or_write(defect):
     client.write_gatt_char.assert_not_awaited()
 
 
-async def test_subscription_failure_revokes_the_connection():
+async def test_subscription_failure_suppresses_initialization_but_keeps_remote_controls():
     c, client = controller()
     client.start_notify.side_effect = BleakError("subscription failed")
-    with pytest.raises(BleakError), virtual_clock():
+    with virtual_clock():
         await c.async_on_connect(session_for(c, client))
-    assert c._link is None
-    client.write_gatt_char.assert_not_awaited()
+        client.write_gatt_char.assert_not_awaited()
+        await c.preset_flat()
+    assert [frame.hex() for frame in frames(client)] == ["6e010031a0", "6e01006edd"]
 
 
 async def test_held_motion_and_taps_use_selected_timing_and_release():
@@ -374,13 +381,164 @@ async def test_actual_final_setup_persists_explicit_app_and_product(hass):
     assert resolve_profile_id(data) == "smart_base"
 
 
-def test_discovery_only_offers_the_exact_accepted_app_candidate():
+def test_discovery_offers_the_proven_scan_aliases_as_app_candidates():
     for name in ("200IV2", "FC200", "A8RM", "200IV2-other"):
         result = detect_bed_type_detailed(packet_info(name, name, (p.SERVICE,)))
         offered = {result.bed_type, *(result.ambiguous_types or ())}
-        assert ("smart_base" in offered) == (name == "200IV2")
+        assert ("smart_base" in offered) == (name != "A8RM")
     result = detect_bed_type_detailed(packet_info("200IV2", "Unrelated", (p.SERVICE,)))
     assert "smart_base" not in {result.bed_type, *(result.ambiguous_types or ())}
+
+
+def route_service(route):
+    roles = codec.TRANSPORTS[route]
+    return SimpleNamespace(
+        uuid=roles.service_uuid,
+        characteristics=[
+            SimpleNamespace(uuid=roles.write_uuid, properties=["write"], handle=1),
+            SimpleNamespace(uuid=roles.notify_uuid, properties=["notify"], handle=2),
+        ],
+    )
+
+
+@pytest.mark.parametrize("route", ["w1", "w2", "n1", "w4"])
+async def test_a8rm_keys_use_the_transport_not_the_name(route):
+    client = client_on(route_service(route))
+    c, _ = controller(client, device_name="FC200")
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        await c.preset_flat()
+        await c._save_zero_g()
+    packets = [packet.hex() for packet in frames(client)]
+    if route == "n1":
+        assert packets == ["31", "6e", "66", "6e"]
+    else:
+        assert packets == ["6e02010071", "6e010031a0", "6e01006edd", "6e010066d5", "6e01006edd"]
+
+
+async def test_named_route_priority_blocks_fallback_after_partial_match():
+    first = route_service("w2")
+    second = route_service("n1")
+    client = client_on(second, first)
+    c, _ = controller(client)
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+    assert client.write_gatt_char.await_args.args[:2] == (first.characteristics[0], p.INITIALIZE)
+    first.characteristics.pop()
+    with raises_key("smart_base_gatt"):
+        await c.async_on_connect(session_for(c, client))
+
+
+async def test_third_service_uses_last_role_matches_and_raw_commands():
+    early = SimpleNamespace(uuid="early-write", handle=7, properties=["write"])
+    chosen = SimpleNamespace(uuid="late-write", handle=8, properties=["write-without-response"])
+    notify = SimpleNamespace(uuid="early-notify", handle=9, properties=["notify"])
+    read = SimpleNamespace(uuid="late-read", handle=10, properties=["read"])
+    third = SimpleNamespace(uuid="third-service", characteristics=[early, notify, chosen, read])
+    other = SimpleNamespace(uuid="other-service", characteristics=[])
+    c, client = controller(client_on(other, other, third), product="6BRM", device_name="6BRM-old")
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        await c.motor_control_specs[0].open_fn(c)
+    client.start_notify.assert_not_awaited()
+    assert c.motor_pulse_settings() == (3, 170)
+    assert [packet.hex() for packet in frames(client)] == ["34", "34", "34", "6e"]
+    assert all(call.args[0] is chosen for call in client.write_gatt_char.await_args_list)
+
+
+@pytest.mark.parametrize(
+    ("name", "layout"),
+    [
+        ("200IV2-1", "A8RM"), ("200U&I", "A0RM"), ("MPE_HJ006-1", "BNRM"),
+        ("B6RU", "B6RM"), ("ZR90", "S9RM"), ("L&P-ADJBED", "ZRS3"),
+        ("209A05 test", None), ("COOL TOUCH", None),
+    ],
+)
+def test_smart_base_layout_aliases(name, layout):
+    assert p.smart_base_receiver_layout(name) == layout
+
+
+@pytest.mark.parametrize(("panel", "choice", "motion", "stop"), [
+    ("BTRM", "2", "6e01022495", "6e01026edf"),
+    ("J7RM", "right", "6e01012494", "6e01016ede"),
+])
+async def test_framed_mode_values_and_labels(panel, choice, motion, stop):
+    c, client = controller(product=panel)
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        (spec,) = c.controller_select_specs
+        assert choice in spec.options
+        await spec.select_fn(c, choice)
+        await c.motor_control_specs[0].open_fn(c)
+    assert [packet.hex() for packet in frames(client)] == ["6e02010071", motion, motion, motion, stop]
+
+
+async def test_gvrm_old_only_memory_is_raw_and_foot_zone_sends_nothing():
+    c, client = controller(client_on(route_service("n1")), product="GVRM")
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        (spec,) = c.controller_select_specs
+        await spec.select_fn(c, "foot")
+        await c.preset_flat()
+        assert not frames(client)
+        await c.preset_memory(1)
+    assert [packet.hex() for packet in frames(client)] == ["42", "42", "42", "6e"]
+
+
+@pytest.mark.parametrize(("panel", "off"), [("D1RM", "6e01005ecd"), ("D9RM", "6e01008bfa")])
+async def test_fan_timer_uses_direct_framed_values_on_both_transports(panel, off):
+    c, client = controller(client_on(route_service("n1")), product=panel)
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        (timer,) = c.controller_number_specs
+        for hours in range(6):
+            await timer.set_fn(c, hours)
+    assert [packet.hex() for packet in frames(client)] == [
+        off, "6e01000170", "6e01005fce", "6e010063d2", "6e01000473", "6e010061d0",
+    ]
+
+
+async def test_y6rm_popup_timer_including_off_uses_direct_frames():
+    c, client = controller(client_on(route_service("n1")), product="Y6RM")
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        for minutes in (15, 30, 45, 0):
+            await c.set_massage_timer(minutes)
+    assert [packet.hex() for packet in frames(client)] == [
+        "6e01005fce", "6e010063d2", "6e010061d0", "6e01005ecd",
+    ]
+
+
+async def test_capability_gated_alarm_and_aroma_frames():
+    c, client = controller(product="P1RM")
+    now = datetime(2026, 12, 5, 7, 0, tzinfo=ZoneInfo("UTC"))
+    request = AlarmRequest(enabled=True, hour=7, wake_action="tv", reference_time=now)
+    with virtual_clock(), patch("homeassistant.util.dt.now", return_value=now):
+        await c.async_on_connect(session_for(c, client))
+        with raises_key("smart_base_settings"):
+            await c.configure_alarm(request)
+        await c._query()
+        assert [packet.hex() for packet in frames(client)] == [
+            "6e02010071", "6e08010178", "6e0a000179", "6e1a000088",
+        ]
+        client.write_gatt_char.reset_mock()
+        report(c, client, "6e09010078")
+        await c.configure_alarm(request)
+        report(c, client, "6e07010177")
+        assert c.protocol_diagnostics["alarm_acknowledgement"] == "set"
+        report(c, client, "6e1a000189")
+        await c.set_aroma((1, 1, 2))
+    assert [packet.hex() for packet in frames(client)] == [
+        "6e05a00013", "6e060558d1", "6e1b00018a", "6e1c00018b", "6e1d00028d",
+    ]
+
+
+def test_reports_apply_header_priority_and_consume_an_entire_buffer():
+    parser = ReportBuffer()
+    assert parser.feed(bytes.fromhex("6e0e00037f6e09010078")) == bytes.fromhex("6e09010078")
+    assert parser.feed(b"") is None
+    assert parser.feed(bytes.fromhex("6e9000000000fe6e0e00037f")) is None
+    assert parser.feed(bytes.fromhex("06e0e00037f0")) == bytes.fromhex("6e0e00037f")
 
 
 @pytest.fixture

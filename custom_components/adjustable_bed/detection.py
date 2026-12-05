@@ -2555,7 +2555,6 @@ def _detect_shared_app_candidates(
     local_name = advertised_local_name(service_info)
     if (
         first.name(BED_TYPE_SMART_BASE)
-        and local_name == SMART_BASE_NAME
         and not any(signal.startswith("excluded:") for signal in result.signals)
     ):
         # A shared name offers the explicit app choice; it does not identify a side.

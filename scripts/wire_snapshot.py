@@ -3037,6 +3037,24 @@ def route_scenarios() -> list[Scenario]:
     scenarios.append(Scenario(id="smart_base:alarm", bed_type=const.BED_TYPE_SMART_BASE,
                               entry_data={"product_type": "200iv2_a8rm"}, layout_id="smart_base",
                               replies={"*": "6e09010078"}))
+    scenarios.extend(
+        Scenario(
+            id=f"smart_base:{key}", bed_type=const.BED_TYPE_SMART_BASE,
+            layout_id=layout_id, entry_data={const.CONF_PRODUCT_TYPE: panel},
+            factory_kwargs={"advertisement_local_name": name},
+        )
+        for key, layout_id, panel, name in (
+            ("a8rm-w2", "enso2:w2", "200iv2_a8rm", "208A14"),
+            ("a8rm-nordic", "dorsal:n1", "200iv2_a8rm", "FC200"),
+            ("a8rm-w4", "enso2:w4", "200iv2_a8rm", "200I"),
+            ("6brm-nordic", "dorsal:n1", "6BRM", "6BRM"),
+            ("e3rm", "smart_base", "E3RM", "209A05"),
+            ("gvrm-nordic", "dorsal:n1", "GVRM", "GVRM"),
+            ("j7rm", "smart_base", "J7RM", "J7RM"),
+            ("d9rm", "smart_base", "D9RM", "D9RM"),
+            ("y6rm", "smart_base", "Y6RM", "Y6RM"),
+        )
+    )
     for bed_type in (const.BED_TYPE_BEDTECH_BED_CONTROL, const.BED_TYPE_RICHMAT_EASY_REST):
         scenarios.append(replace(default_scenario(bed_type), id=f"{bed_type}:led",
                                  replies={"write:6e02010071": "6e0e00037f,6e09010078"}))

@@ -23151,12 +23151,15 @@ and the captured literals under `tests/fixtures/flexx_link/`.
 
 ## Smart Base
 
-**Status:** Not yet tested on hardware. The 200IV2 / A8RM panel is supported.
+**Status:** Not yet tested on hardware.
 
 ### Known Models
 
-Select **Smart Base**, then **200IV2 / A8RM (FEE9)**. Other Smart Base panels
-and transports are unavailable. A shared Bluetooth name does not choose the app.
+Select **Smart Base** and the four-character layout shown by the app. The
+searchable list includes A8RM and 604 other remote layouts. A8RM also matches
+200I, 200IV2, 208A14 and FC200. 200U&I and 400I map to A0RM, and 800I maps
+to A1RM. For an app layout picker such as ZRS3, select the child layout
+shown on the phone, such as APRM or AQRM.
 
 ### Apps
 
@@ -23168,43 +23171,47 @@ and transports are unavailable. A shared Bluetooth name does not choose the app.
 
 | Feature | Supported |
 |---|---|
-| Motor Control | Motor 1 and Motor 2, up, down and STOP |
-| Presets | Flat, zero gravity, save zero gravity (confirmation required) |
-| Lights | Bed-light toggle; RGB and timeout after a current LED reply |
-| Alarm | Cancel only, after a current alarm capability reply |
-| Position Feedback / Massage | Unavailable for this panel |
-| Paired beds | Separate addresses; no single-address side selector |
+| Motor Control | Numbered motors and grouped moves, by layout |
+| Presets | Layout-specific presets and memory recall and save |
+| Lights | Bed-light controls by layout, plus RGB and timeout after a current LED reply |
+| Alarm | Wake presets, massage and buzzer by layout, after an alarm capability reply |
+| Massage and fans | Layout-specific massage controls, Y6RM massage timer, D1RM and D9RM fan timers |
+| Aroma | Three timers after a capability reply on the bed's current connection |
+| Paired beds | Separate addresses |
 
 ### Setup
 
-Choose the app and product explicitly. Use **Refresh bed settings** to send the
-LED and aroma capability probes. No response is needed for the basic panel.
+Choose the app and confirm the layout. Known advertisement aliases can suggest
+the layout. For 209A05 and COOL TOUCH, choose the same panel you selected on
+the phone. **Refresh bed settings** sends the LED and aroma capability probes
+and also queries alarms on layouts that list alarm actions.
 RGB and the 0–300 second light timeout appear after a valid LED reply on the
-current connection; zero keeps the light on. The timeout is a saved local
-preference, not a measured bed value. Restoring it sends nothing. Reconnect and
-refresh after a disconnect to admit optional settings again.
+current connection. Zero keeps the light on. The light and fan timers show
+locally saved settings.
 
 ### Protocol Details
 
-All values use the existing Richmat checksum encoder. Motor numbers retain the
-panel's labels without assigning physical head or foot geometry. Mode is fixed
-at zero and does not identify a physical side. Writes use the exact discovered
-P1 characteristic with the shared GATT policy: no response when that property
-is offered, otherwise a write response. The Android platform's on-air write
-mode remains unverified.
+The active GATT service chooses the sender in the order below. A service match
+requires both characteristic UUIDs. When no named service matches, the app
+uses the third service and selects the last characteristic with a write
+property and the last with a read, notify or indicate property. P1 wraps the
+key with `6e 01`, the selected mode and a checksum. P2 sends the layout's raw
+key, using the old resource where the layout supplies one. Settings writes keep
+their checksummed frames on either sender. P1 initializes after subscribing to
+notifications. BLE write mode follows the characteristic properties.
 
 <!-- generated:smart-base -->
-| Action | P1 value |
-|---|---|
-| Motor 1 up | `6E 01 00 24 93` |
-| Motor 1 down | `6E 01 00 25 94` |
-| Motor 2 up | `6E 01 00 26 95` |
-| Motor 2 down | `6E 01 00 27 96` |
-| flat | `6E 01 00 31 A0` |
-| zero g | `6E 01 00 45 B4` |
-| save zero g | `6E 01 00 66 D5` |
-| light toggle | `6E 01 00 3C AB` |
-| Release / STOP | `6E 01 00 6E DD` |
+| Action | P1 value | P2 value |
+|---|---|---|
+| Motor 1 up | `6E 01 00 24 93` | `24` |
+| Motor 1 down | `6E 01 00 25 94` | `25` |
+| Motor 2 up | `6E 01 00 26 95` | `26` |
+| Motor 2 down | `6E 01 00 27 96` | `27` |
+| flat | `6E 01 00 31 A0` | `31` |
+| zero g | `6E 01 00 45 B4` | `45` |
+| save zero g | `6E 01 00 66 D5` | `66` |
+| light toggle | `6E 01 00 3C AB` | `3C` |
+| Release / STOP | `6E 01 00 6E DD` | `6E` |
 
 | Setting | Value |
 |---|---|
@@ -23221,35 +23228,46 @@ mode remains unverified.
 | Held refresh / release delay | 150 / 50 ms |
 | Tap release delay / save threshold | 150 / 3000 ms |
 | Initialization delay / query spacing / alarm spacing | 300 / 500 / 300 ms |
+
+| Priority | Service | Key encoding |
+|---|---|---|
+| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | Framed key |
+| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | Framed key |
+| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | Raw key |
+| W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | Framed key |
+| Third service | Last write and last readable characteristic | Raw key |
 <!-- /generated -->
 
 ### Commands
 
-Held movement refreshes until release. Home Assistant serializes commands,
-drains an in-flight write before STOP and sends release with a fresh cancel
-event. Flat, zero gravity and the light toggle send once, followed by release.
-Saving zero gravity waits three seconds and cancels safely before the threshold.
-Home Assistant ends the save action with release instead of requiring another
-phone touch event.
+Held movement refreshes until release. Home Assistant serializes commands and
+sends STOP after an in-flight write settles. A8RM sends its taps once and
+releases after 150 ms. Its zero-gravity save waits three seconds. On other
+layouts, the app's held and tap gestures set the timing. E3RM exposes the
+memory recall and save gestures as separate actions. U3RM exposes the three
+motor choices directly. P1 panels with a remote mode use the labels shown by
+the app, while the P2 key has no mode field.
+
+Use **Set alarm** on layouts with alarm actions. The receiver must report its
+alarm capability first. A8RM supports cancellation when it receives an
+unsolicited alarm capability reply. **Set aroma timers** uses the same BLE
+connection after the bed reports the accessory.
 
 ### Notifications and State
 
-Only exact complete five-byte notifications are interpreted: `6E 0E 00 03 7F`
-or `6E 0E 00 01 7D` admits LED settings and reports on/off; `6E 09 01 00 78`
-admits alarm cancellation. `6E 1A 00 01 89` records an aroma capability flag in
-diagnostics, without exposing unresolved accessory settings. Unknown, malformed,
-fragmented or concatenated input is retained only in raw diagnostics and cannot
-grant a capability. Callbacks and pending writes belong to their original link.
+The parser accumulates fragments and checks frame checksums. It follows the
+app's header priority and consumption rules. LED reports `6E 0E 00 03 7F`
+and `6E 0E 00 01 7D` admit the light settings and report on/off.
+`6E 09 01 00 78` admits the alarm controls. `6E 1A 00 01 89` admits aroma
+settings. Alarm acknowledgements appear in diagnostics. Capability reports and
+pending writes belong to their original BLE connection.
 
 ### Limitations
 
-The wider Smart Base layout catalog, alternate transports, alarm scheduling,
-aroma, fans, massage and sensor extensions are unavailable. RGB records are one
-GATT value; changing color does not invent an on/off or movement command. The
-panel's torch controls the phone camera and is not a bed light. Home Assistant
-does not reproduce the phone app's inside-CANCEL, pause/resume or cancelled
-long-save hazards. Hardware timing, physical behavior and RF write mode remain
-unverified.
+Smart Base reports no bed-position feedback. The two desk layouts and factory
+motor test and programming layouts are outside the integration's supported
+controls. The separate fan dialog has no reachable entry in this APK. The
+D1RM and D9RM timers use their own sliders and commands.
 
 ## AI Bed HJ001 and QRRM
 

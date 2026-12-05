@@ -69,7 +69,7 @@ MOTORS: Final = ((0x24, 0x25), (0x26, 0x27))
 INITIALIZE: Final = codec.frame(0x6E, 2, 1, 0)
 ALARM_QUERY: Final = codec.frame(0x6E, 8, 1, 1)
 QUERIES: Final = (codec.frame(0x6E, 0x0A, 0, 1), codec.frame(0x6E, 0x1A, 0, 0))
-# Only whole, exact five-byte notifications have accepted parser evidence.
+# Capability flags are carried in checksummed five-byte records.
 FLAGS: Final = {
     codec.frame(0x6E, 9, 1, 0): "alarm",
     codec.frame(0x6E, 0x0E, 0, 3): "led_on",
@@ -85,6 +85,17 @@ NAME_LAYOUTS: Final = {
     "MPE_HJ005": "WPRM", "MPE_HJ006": "BNRM", "MPE_HJ008": "BLRM",
     "MPE_HJ010": "ZRA2", "MPE_HJ011": "ZRA2", "MPE_HJ012": "ZRA2",
 }
+SMART_BASE_SCAN_PREFIXES: Final = (*NAME_LAYOUTS, "209A05", "COOL TOUCH")
+SMART_BASE_ALIASES: Final = {
+    **NAME_LAYOUTS, "B6RU": "B6RM", "COOL": "QRRM", "ZR90": "S9RM",
+    "L&P ADJBED": "ZRS3", "L&P-ADJBED": "ZRS3",
+}
+SMART_BASE_ALTERNATIVES: Final = {
+    "ZRS0": ("B8TT", "B9TT"),
+    "ZRS1": ("ZRI0", "I4RM", "I5RM", "D7RM"),
+    "ZRS2": ("ZR00", "ZR01"),
+    "ZRS3": ("APRM", "AQRM"),
+}
 EASY_REST_LAYOUTS: Final = frozenset({"A0RM", "A1RM"})
 EASY_REST_NAMES: Final = (*sorted(EASY_REST_LAYOUTS), *(name for name, layout in NAME_LAYOUTS.items() if layout in EASY_REST_LAYOUTS))
 BEDTECH_NAMES: Final = (*EASY_REST_NAMES, *(name for name, layout in NAME_LAYOUTS.items() if layout not in (*EASY_REST_LAYOUTS, "A8RM")))
@@ -94,7 +105,7 @@ BEDTECH_NAMES: Final = (*EASY_REST_NAMES, *(name for name, layout in NAME_LAYOUT
 class Binding:
     """One resource action with its independent framed and raw operands."""
 
-    framed: int
+    framed: int | None
     raw: int | None
     delay_ms: int
     held: bool
@@ -131,13 +142,36 @@ def app_layout(app: A8rmApp, product: object) -> Layout | None:
     """The shipped A8RM product retains its original entity layout."""
     if not isinstance(product, str) or product == app.product:
         return None
+    if app is SMART_BASE:
+        from .smart_base_layouts import SMART_BASE_LAYOUTS
+
+        return SMART_BASE_LAYOUTS.get(product)
     if app is BEDTECH or app is EASY_REST and product in EASY_REST_LAYOUTS:
         return bedtech_layouts().get(product)
     return None
 
 
 def layout_choices(app: A8rmApp) -> dict[str, str]:
-    label = "200IV2 / A8RM" if app is BEDTECH else "A8RM"
+    label = "A8RM" if app is EASY_REST else "200IV2 / A8RM"
+    if app is SMART_BASE:
+        from .smart_base_layouts import SMART_BASE_LAYOUTS
+
+        aliases = {
+            name: target for name, target in SMART_BASE_ALIASES.items()
+            if not name.startswith("L&P")
+        }
+        names = {
+            key: tuple(name for name, target in aliases.items() if target == key)
+            + tuple(panel for panel, targets in SMART_BASE_ALTERNATIVES.items() if key in targets)
+            for key in SMART_BASE_LAYOUTS
+        }
+        return {
+            app.product: "A8RM (200IV2, 200I, 208A14, FC200)",
+            **{
+                key: f"{key} ({', '.join(names[key])})" if names[key] else key
+                for key in names if key != "A8RM"
+            },
+        }
     keys = sorted(EASY_REST_LAYOUTS) if app is EASY_REST else bedtech_layouts()
     choices = {app.product: label}
     for key in keys:
@@ -154,6 +188,18 @@ def receiver_layout(name: str) -> str | None:
         if (layout := NAME_LAYOUTS.get(upper[:width])) is not None:
             return layout
     return upper.strip()[:4]
+
+
+def smart_base_receiver_layout(name: str) -> str | None:
+    """Resolve the app's original name or a manually entered panel alias."""
+    upper = name.upper()
+    if "209A05" in upper:
+        return None
+    for width in (9, 8, 7, 6, 5, 4):
+        if (layout := SMART_BASE_ALIASES.get(upper[:width])) is not None:
+            return None if layout == "QRRM" else layout
+    panel = SMART_BASE_ALIASES.get(upper, upper.strip()[:4])
+    return None if panel == "QRRM" else panel
 
 
 def receiver_matches(raw_name: bytes, app: A8rmApp, product: object) -> bool:
