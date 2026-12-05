@@ -43,7 +43,6 @@ from ...profiles.dreamsense import (
     BLUE_LIGHT_TIMERS,
     EXPIRY_MS,
     LIGHT_CLOSE_CODE,
-    NEW_ALARM_SLOTS,
     PROBE_MS,
     PROFILES,
     TICK_MS,
@@ -65,6 +64,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
+from ..richmat.alarms import next_repeat_alarm_slot
 from . import protocol as p
 from .receive import Alarm, Receive
 from .transport import ROUTES, GattRoute, Session, select
@@ -1010,26 +1010,15 @@ class DreamSenseController(BedController):
             raise invalid("dreamsense_capability")
         if self.profile.repeat:
             if self._allocates_repeat_alarms and not alarm.slot_provided:
-                await self._prepare_new_alarm()
+                session = self._live()
+                number = next_repeat_alarm_slot(self._receive.occupied_alarm_slots)
+                if number is None:
+                    raise invalid("richmat_repeat_alarm_full")
+                self._alarm_allocation = (session, number, self._receive.alarm_revision)
                 return
             await self.query_alarms(own=False, number=alarm.slot)
             if alarm.slot not in self._receive.alarms:
                 raise invalid("dreamsense_alarm_record")
-
-    async def _prepare_new_alarm(self) -> None:
-        with self._transaction() as session:
-            cancel = self._coordinator.cancel_command
-            await self._request_alarm_list(own=False)
-            # The receiver sends individual records, with no traced end marker.
-            # Allow the full alarm read interval for records to arrive.
-            await self._wait(ALARM_LIST_TIMEOUT_MS, cancel)
-            self._live()
-            if not self._receive.alarm_list_replied:
-                raise invalid("dreamsense_alarm_list")
-            number = next((slot for slot in NEW_ALARM_SLOTS if slot not in self._receive.alarms), None)
-            if number is None or len(self._receive.alarms) >= len(NEW_ALARM_SLOTS):
-                raise invalid("dreamsense_alarm_full")
-            self._alarm_allocation = (session, number, self._receive.alarm_revision)
 
     async def _request_alarm_list(self, *, own: bool) -> None:
         def begin() -> None:
@@ -1037,7 +1026,6 @@ class DreamSenseController(BedController):
             self._alarm_allocation = None
             self._receive.alarms.clear()
             self._receive.alarm_record_revisions.clear()
-            self._receive.alarm_list_replied = False
             self._receive.alarm_revision += 1
 
         if not await self._send(
@@ -1119,6 +1107,8 @@ class DreamSenseController(BedController):
         identity = self.alarm_record_identity(alarm)
         if identity is None or alarm.record_identity is not None and identity != alarm.record_identity:
             raise invalid("dreamsense_alarm_record")
+        number = identity[0]
+        adding = self._allocates_repeat_alarms and not alarm.slot_provided
 
         def admit() -> None:
             if (check_selection := ALARM_WRITE_ADMISSION.get()) is not None:
@@ -1126,15 +1116,18 @@ class DreamSenseController(BedController):
             if self.alarm_record_identity(alarm) != identity:
                 raise invalid("dreamsense_alarm_record")
 
-        number = identity[0]
+        def reserve() -> None:
+            self._receive.alarm_revision += 1
+            self._receive.occupied_alarm_slots[number] = self._receive.alarm_revision
+
         frame = (
             self._repeat_alarm_add(alarm, number)
-            if self._allocates_repeat_alarms and not alarm.slot_provided
+            if adding
             else self._repeat_alarm_update(alarm, self._receive.alarms[number])
         )
         cancel = self._coordinator.cancel_command
         with delivered(partial(self._retire_alarms, session)):
-            sent = await self._send(frame, cancel, validate=admit)
+            sent = await self._send(frame, cancel, validate=admit, on_attempt=reserve if adding else None)
         if sent and self._allocates_repeat_alarms:
             await self._wait(ALARM_REFRESH_MS, cancel)
             await self._request_alarm_list(own=False)
@@ -1162,12 +1155,18 @@ class DreamSenseController(BedController):
 
     async def delete_alarm(self, number: int, identity: tuple[int, int]) -> None:
         self.validate_record(number, identity)
+        observed = self._receive.occupied_alarm_slots.get(number)
         with self._transaction() as session, delivered(partial(self._retire_alarms, session)):
-            await self._send(
+            sent = await self._send(
                 p.alarm_delete(number),
                 self._coordinator.cancel_command,
                 validate=partial(self.validate_record, number, identity),
             )
+            if (
+                sent and self._allocates_repeat_alarms and self._current(session)
+                and self._receive.occupied_alarm_slots.get(number) == observed
+            ):
+                self._receive.occupied_alarm_slots.pop(number, None)
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:

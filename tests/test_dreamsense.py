@@ -762,51 +762,41 @@ async def test_shared_alarm_accepts_observed_byte_id_without_inventing_capacity(
     ]
 
 
-@pytest.mark.parametrize(("first", "later", "expected", "error"), (
-    ((3,), (), "6e200d050101010145071e000e", None),
-    ((3,), (1,), "6e200d050101020145071e000f", None),
-    ((1,), (2, 3, 4, 5, 6, 7), None, "dreamsense_alarm_full"),
-    ((), (), None, "dreamsense_alarm_list"),
+@pytest.mark.parametrize(("occupied", "expected"), (
+    ((), "6e200d050101010145071e000e"),
+    ((1, 3, 200), "6e200d050101020145071e000f"),
+    (tuple(range(1, 8)), None),
 ))
 async def test_new_repeat_alarm_allocates_from_current_list_and_refreshes(
-    hass, first, later, expected, error,
+    hass, occupied, expected,
 ):
     c, ctrl = await runtime(hass, "AFEG300")
     session = ctrl._session
     ctrl._notification(session, session.notify, bytearray.fromhex("6e09010078"))
 
-    def record(number):
+    for number in occupied:
         ctrl._notification(
             session, session.notify,
-            bytearray(codec.record_20_len(5, 2, 1, (number, 1, 69, 8, 30, 0))),
+            bytearray(codec.record_20_len(5, 2, 1, (number, 0, 69, 8, 30, 0))),
         )
 
-    async def reply(_char, data, **_kwargs):
-        if data.hex() == "6e2008050100009c":
-            for number in first:
-                record(number)
-
     async def wait(ms, _event=None):
-        if ms == 5000:
-            for number in later:
-                record(number)
         if ms == 200:
-            assert written(c) == ["6e2008050100009c", expected]
+            assert written(c) == [expected]
 
-    c.client.write_gatt_char.side_effect = reply
     ctrl._wait = AsyncMock(side_effect=wait)
     await services.async_register_services(hass)
     data = {"device_id": "bed", "enabled": True, "time": "07:30:00", "wake_action": "zero_g"}
     with patch.object(
         services, "_resolve_sided_targets", return_value=([(c, const.SIDE_BOTH)], [])
     ):
-        if error:
-            with raises_key(error):
+        if expected is None:
+            with raises_key("richmat_repeat_alarm_full"):
                 await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
-            assert written(c) == ["6e2008050100009c"]
+            assert written(c) == []
         else:
             await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
-            assert written(c) == ["6e2008050100009c", expected, "6e2008050100009c"]
+            assert written(c) == [expected, "6e2008050100009c"]
             assert any(call.args[0] == 200 for call in ctrl._wait.await_args_list)
 
 
@@ -821,11 +811,7 @@ async def test_new_repeat_alarm_rejects_slot_taken_during_write_pacing(hass):
             bytearray(codec.record_20_len(5, op, 1, (number, 1, 69, 8, 30, 0))),
         )
 
-    async def reply(_char, data, **_kwargs):
-        if data == p.alarm_list():
-            record(3, 2)
-
-    c.client.write_gatt_char.side_effect = reply
+    record(3, 2)
     request = AlarmRequest(
         enabled=True, hour=7, minute=30, wake_action="zero_g", slot_provided=False,
         reference_time=datetime(2026, 11, 20, tzinfo=UTC),
@@ -841,7 +827,53 @@ async def test_new_repeat_alarm_rejects_slot_taken_during_write_pacing(hass):
     ctrl._last_write = asyncio.get_running_loop().time()
     with raises_key("dreamsense_alarm_record"):
         await ctrl.configure_alarm(replace(request, record_identity=identity))
-    assert written(c) == ["6e2008050100009c"]
+    assert written(c) == []
+
+
+async def test_repeat_alarm_slots_survive_refresh_and_a_delivered_delete_frees_its_number(hass):
+    c, ctrl = await runtime(hass, "AFEG300")
+    session = ctrl._session
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e09010078"))
+
+    def record(number):
+        ctrl._notification(
+            session, session.notify,
+            bytearray(codec.record_20_len(5, 2, 1, (number, 1, 69, 8, 30, 0))),
+        )
+
+    record(1)
+    record(2)
+
+    async def partial_reply(_char, data, **_kwargs):
+        if data == p.alarm_list():
+            record(1)
+
+    c.client.write_gatt_char.side_effect = partial_reply
+    ctrl._wait = AsyncMock()
+    await ctrl.query_alarms(number=1)
+    assert tuple(ctrl._receive.alarms) == (1,)
+    c.client.write_gatt_char.reset_mock(side_effect=True)
+
+    request = AlarmRequest(
+        enabled=True, hour=7, minute=30, wake_action="zero_g", slot_provided=False,
+        reference_time=datetime(2026, 11, 20, tzinfo=UTC),
+    )
+    await ctrl.check_alarm(request)
+    identity = ctrl.alarm_record_identity(request)
+    assert identity is not None and identity[0] == 3
+    assert written(c) == []
+
+    await ctrl.delete_alarm(1, ctrl.validate_record(1))
+    for _ in range(2):
+        await ctrl.check_alarm(request)
+        await ctrl.configure_alarm(request)
+    await ctrl.check_alarm(request)
+    identity = ctrl.alarm_record_identity(request)
+    assert identity is not None and identity[0] == 4
+    assert written(c)[1:] == [
+        "6e200d050101010145071e000e", "6e2008050100009c",
+        "6e200d050101030145071e0010", "6e2008050100009c",
+    ]
 
 
 async def test_finite_hold_does_not_write_after_pacing_crosses_deadline(hass):

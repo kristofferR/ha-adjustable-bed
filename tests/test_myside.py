@@ -278,13 +278,13 @@ async def test_receive_boundaries_checksum_and_residual_expiry(hass, clock):
     assert ctrl.sleep_name is None
 
 
-async def test_alarm_add_requires_delivered_delete_within_app_slots(hass, clock):
+async def test_full_alarm_list_requires_deleting_a_slot_before_reusing_it(hass, clock):
     c = make(hass)
     await c.controller.start_notify()
     c.client.write_gatt_char.reset_mock()
     await c.controller.operation("query")
     link = c.controller._link
-    for n in (1, 3, 4, 5, 6, 7):
+    for n in range(1, 8):
         c.controller._notification(
             link, link.rx, bytearray(codec.record_20_len(5, 1, 2, (n, 55, 6, 30, 69, 169)))
         )
@@ -292,9 +292,6 @@ async def test_alarm_add_requires_delivered_delete_within_app_slots(hass, clock)
     with pytest.raises(ServiceValidationError):
         await c.controller.operation("add", hour=7, mode="memory1")
     assert writes(c) == []
-    c.controller._notification(
-        link, link.rx, bytearray(codec.record_20_len(5, 1, 2, (2, 0, 7, 0, 46, 1)))
-    )
     await c.controller.operation("delete", alarm_id=2)
     c.client.write_gatt_char.reset_mock()
     await c.controller.operation("add", hour=7, mode="memory1")

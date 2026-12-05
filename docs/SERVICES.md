@@ -615,7 +615,7 @@ data:
 | ComfortBase | `memory_1`, `memory_2` | Once only |
 | Customatic Z-Series | `massage`, `memory_1` (required to turn on) | Once. Needs a Z-Series bed with an alarm page |
 | [DAUPHIN SMART CONTROL](beds/dauphin.md#clock-and-alarm) | `memory_1`, `memory_2`, and `massage` on CONFORT and SIGNATURE | Daily. Select all seven weekdays and set `confirm_custom_position: true` when using a saved position |
-| Dream Sense Bed | The selected product's presets. Choose one to turn an alarm on. Saved memories need `confirm_custom_position: true` | One-time alarms go off at the next occurrence of the time. Products with repeating alarms accept `weekdays`. Use a reported `slot` to edit or turn off an alarm, or leave it out to add an alarm to the first free number from 1 to 7 when the bed returns list records |
+| Dream Sense Bed | The selected product's presets. Choose one to turn an alarm on. Saved memories need `confirm_custom_position: true` | One-time alarms go off at the next occurrence of the time. Products with repeating alarms accept `weekdays`. Use a reported `slot` to edit or turn off an alarm, or leave it out to add an alarm to the first free number from 1 to 7 on this connection |
 | ENSO Sleep Control (Enso 2) | Choices from the layout, including `tv`, `zero_g`, `anti_snore` and supported memories | One-time countdown. Optional `massage_zone` follows the layout and supported position combinations |
 | [Alya Smart Furnishing](beds/alya.md#clock-and-alarms) | From the selected BLE layout, including its supported presets, massage or light | `weekdays` or the app route's no-weekday repeat flag. P1 and DACHENG two-motor have no alarm. Use `sync_clock` separately |
 | [AR Connect headboard](beds/linak.md#ar-connect) | Creates a wake light routine | `duration`, time and `weekdays`. Use the routine action and its returned id to disable, edit or remove an existing record; `set_alarm` rejects `enabled: false` |
@@ -2287,13 +2287,11 @@ Dedicated light off is unavailable. See the [MUUEGM guide](beds/richmat.md#muueg
 `delete`, `enable`) and Sleep linkage
 name queries (`name`). Select one or more devices and optionally a paired side.
 Query alarms and receive list replies during the current BLE connection before
-adding or changing alarms. After a mutation, receive fresh readback before
-changing that alarm again. Editing uses the existing `alarm_id`. Adding is
-limited to replacing a reported alarm explicitly deleted in this connection,
-using the lowest reusable number within the app's 1 to 7 range. A query or
-reconnect cannot prove an unseen slot is free or the bed empty. A same-number
-report revokes reuse; unrelated replies do not. A failed or cancelled replacement
-write keeps its slot uncertain until a fresh report permits another deletion. Set `hour`, `minute`, `mode`, `weekdays` (`monday` through `sunday`, or numbers 0–6; empty for once), and `enabled`. Use the shared `sync_clock` action for
+changing an existing `alarm_id`. After a mutation, receive fresh readback before
+changing that alarm again. Add uses the lowest unused number from 1 to 7 based
+on reports and submitted writes on this connection. With an empty cache, it
+starts at 1. All seven numbers in use require deleting an alarm first.
+Set `hour`, `minute`, `mode`, `weekdays` (`monday` through `sunday`, or numbers 0–6; empty for once), and `enabled`. Use the shared `sync_clock` action for
 Coaxing local-calendar synchronization. See [My Side](beds/richmat.md#my-side).
 
 ## Nisco and MLILY Supreme

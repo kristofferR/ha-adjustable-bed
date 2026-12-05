@@ -15,6 +15,7 @@ from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.services import async_register_services
+from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.test_myside_ha import cleanup as cleanup
 from tests.test_myside_ha import frames, invoke, receive_alarm, target
@@ -37,12 +38,44 @@ async def query(hass, ctrl, device, records=(OLD,)):
         receive_alarm(ctrl, alarm)
 
 
+@pytest.mark.parametrize(("occupied", "expected"), [
+    ((), "6e0d200501010100071e2e8177"),
+    ((1, 3), "6e0d200501010200071e2e8178"),
+    (tuple(range(1, 8)), None),
+])
+async def test_add_uses_records_already_received_without_querying(hass, runtime, occupied, expected):
+    _, ctrl, client, device = runtime
+    for number in occupied:
+        receive_alarm(ctrl, Alarm(number, 0, 9, 0, 46, 0))  # Disabled records occupy slots.
+    if expected is None:
+        with raises_key("richmat_repeat_alarm_full"):
+            await invoke(hass, [device.id], "add", hour=7, minute=30, mode="memory1", weekdays=["monday"])
+        assert frames(client) == []
+    else:
+        await invoke(hass, [device.id], "add", hour=7, minute=30, mode="memory1", weekdays=["monday"])
+        assert frames(client) == [expected]
+
+
+async def test_update_before_any_list_record_reserves_its_slot_and_invalidates_admission(
+    hass, runtime,
+):
+    _, ctrl, client, device = runtime
+    admission = ctrl.alarm_admission()
+    receive_alarm(ctrl, OLD, direction=3)
+    assert ctrl.alarms == []
+
+    with raises_key("myside_alarm_changed"):
+        await ctrl.operation("add", hour=7, minute=30, mode="memory1", admission=admission)
+    assert frames(client) == []
+
+    await invoke(hass, [device.id], "add", hour=7, minute=30, mode="memory1", weekdays=["monday"])
+    assert frames(client) == ["6e0d200501010200071e2e8178"]
+
+
 async def test_consecutive_replacements_consume_deleted_slots_and_accept_new_slot_update(
     hass, runtime
 ):
     _, ctrl, client, device = runtime
-    with pytest.raises(ServiceValidationError):
-        await invoke(hass, [device.id], "add")
     await query(hass, ctrl, device, (OLD, *(Alarm(n, 0, 7, 0, 46, 1) for n in (2, 3, 4))))
     for number in (2, 3, 4):
         await invoke(hass, [device.id], "delete", alarm_id=number)
@@ -75,17 +108,15 @@ async def test_refresh_clears_stale_records_and_latest_number_wins(hass, runtime
     assert ctrl.alarms == []  # No stale copy remains after the mutation.
 
 
-async def test_query_does_not_infer_completion_or_free_unreported_slots(hass, runtime):
+async def test_pending_list_refresh_preserves_previously_reported_slots(hass, runtime):
     _, ctrl, client, device = runtime
     await query(hass, ctrl, device, (OLD, Alarm(2, 0, 9, 0, 47, 1)))
     await query(hass, ctrl, device, ())
-    with pytest.raises(ServiceValidationError):
-        await invoke(hass, [device.id], "add")
     receive_alarm(ctrl, NEW)
+    assert ctrl.alarms == [NEW]
     client.write_gatt_char.reset_mock()
-    with pytest.raises(ServiceValidationError):
-        await invoke(hass, [device.id], "add")
-    assert frames(client) == []  # Another list reply still proves no free slot.
+    await invoke(hass, [device.id], "add", hour=8, mode="memory1")
+    assert frames(client) == ["6e0d20050101030008002e01dc"]
 
 
 async def test_edit_invalidates_until_fresh_reply_then_toggle_preserves_latest_u(hass, runtime):
@@ -152,7 +183,7 @@ async def test_cancelled_before_wire_does_not_reserve_or_invalidate(hass, runtim
     ctrl._ble_lock.release()
     assert ctrl._alarm_generation == generation
     assert ctrl.alarms == [OLD] and ctrl._occupied_alarm_ids == {1}
-    assert frames(client) == [] and ctrl._free_alarm_ids == {2}
+    assert frames(client) == []
     await invoke(hass, [device.id], "add", hour=7, mode="memory1")
     assert bytes.fromhex(frames(client)[0])[6] == 2
 
@@ -180,7 +211,7 @@ async def test_cancelled_during_write_retains_reservation_and_fresh_reply(hass, 
     finish.set()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert 2 in ctrl._occupied_alarm_ids and 2 not in ctrl._free_alarm_ids
+    assert 2 in ctrl._occupied_alarm_ids
     assert (fresh in ctrl.alarms) is report
     client.write_gatt_char.side_effect = None
     await invoke(hass, [device.id], "add", hour=8, mode="memory2")
@@ -198,7 +229,6 @@ async def test_fresh_reply_during_delete_is_not_erased(hass, runtime, direction)
     client.write_gatt_char.side_effect = writing
     await invoke(hass, [device.id], "delete", alarm_id=1)
     assert ctrl.alarms == [NEW] and 1 in ctrl._occupied_alarm_ids
-    assert not ctrl._free_alarm_ids
 
 
 @pytest.mark.parametrize("direction,code", [("up", 0x29), ("down", 0x2A)])
@@ -261,12 +291,12 @@ async def test_unrelated_reply_during_delivered_delete_still_frees_its_slot(hass
 
     client.write_gatt_char.side_effect = writing
     await invoke(hass, [device.id], "delete", alarm_id=2)
-    assert ctrl._free_alarm_ids == {2}
+    assert 2 not in ctrl._occupied_alarm_ids
     client.write_gatt_char.side_effect = None
     client.write_gatt_char.reset_mock()
     await invoke(hass, [device.id], "add", hour=8, mode="memory2")
     assert frames(client) == [Alarm(2, 0, 8, 0, 47, 1).frame().hex()]
-    assert not ctrl._free_alarm_ids
+    assert 2 in ctrl._occupied_alarm_ids
 
 
 @pytest.mark.parametrize("direction", [2, 3])
@@ -274,12 +304,11 @@ async def test_same_slot_reply_after_delete_revokes_replacement_admission(hass, 
     _, ctrl, client, device = runtime
     await query(hass, ctrl, device)
     await invoke(hass, [device.id], "delete", alarm_id=1)
-    assert ctrl._free_alarm_ids == {1}
+    assert 1 not in ctrl._occupied_alarm_ids
     receive_alarm(ctrl, NEW, direction=direction)
     client.write_gatt_char.reset_mock()
-    with pytest.raises(ServiceValidationError):
-        await invoke(hass, [device.id], "add")
-    assert frames(client) == [] and not ctrl._free_alarm_ids
+    await invoke(hass, [device.id], "add", hour=8, mode="memory1")
+    assert frames(client) == ["6e0d20050101020008002e01db"]
 
 
 @pytest.mark.parametrize("cancelled", [False, True])
@@ -302,24 +331,20 @@ async def test_uncertain_delete_never_creates_reusable_capacity(hass, runtime, c
     finish.set()
     with pytest.raises(asyncio.CancelledError if cancelled else OSError):
         await task
-    assert not ctrl._free_alarm_ids and ctrl._occupied_alarm_ids == {1}
+    assert ctrl._occupied_alarm_ids == {1}
     client.write_gatt_char.side_effect = None
     client.write_gatt_char.reset_mock()
-    with pytest.raises(ServiceValidationError):
-        await invoke(hass, [device.id], "add")
-    assert frames(client) == []
+    await invoke(hass, [device.id], "add", hour=8, mode="memory1")
+    assert frames(client) == ["6e0d20050101020008002e01db"]
 
 
-async def test_query_retains_existing_deletion_proof_but_reconnect_forgets_it(hass, runtime):
+async def test_reconnect_forgets_occupied_slots(hass, runtime):
     _, ctrl, client, device = runtime
     await query(hass, ctrl, device)
-    await invoke(hass, [device.id], "delete", alarm_id=1)
     await query(hass, ctrl, device, ())
-    assert ctrl._free_alarm_ids == {1}  # This proof came from delete, not the empty query.
+    assert ctrl._occupied_alarm_ids == {1}
     await ctrl.stop_notify()
     await ctrl.start_notify()
-    await query(hass, ctrl, device)
     client.write_gatt_char.reset_mock()
-    with pytest.raises(ServiceValidationError):
-        await invoke(hass, [device.id], "add")
-    assert frames(client) == [] and not ctrl._free_alarm_ids
+    await invoke(hass, [device.id], "add", hour=8, mode="memory1")
+    assert frames(client) == ["6e0d20050101010008002e01da"]

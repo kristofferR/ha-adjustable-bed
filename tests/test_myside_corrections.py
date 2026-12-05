@@ -86,7 +86,6 @@ async def test_cancel_before_short_text_write_through_registered_hold(hass, cont
         ("76", "query", "myside_alarms_unsupported"),
         ("78", "name", "myside_sleep_unsupported"),
         ("79", "edit", "myside_alarm_query_required"),
-        ("79", "add", "myside_alarm_delete_required"),
     ],
 )
 async def test_registered_alarm_preflight_retains_specific_translated_reason(
