@@ -126,6 +126,7 @@ from .const import (
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_HUGEL,
+    BED_TYPE_IFIT,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
@@ -1802,6 +1803,8 @@ def detect_bed_type(service_info: BluetoothServiceInfoBleak) -> str | None:
         For detailed detection with confidence scores, use detect_new_bed().
     """
     result = detect_new_bed(service_info)
+    if result.bed_type == BED_TYPE_IFIT:
+        return None  # The shared prefix only suggests the app.
     if result.bed_type in ("sven", BED_TYPE_JUNASLEEP, "intellibed", "active_sleep", "roewa", "avek", BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_COMFORT_BED, BED_TYPE_SMART_BASE, BED_TYPE_ATLAS_LIFT, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, "dorsal", BED_TYPE_SIMMONS_BLUE, "sleep_assistant", BED_TYPE_AXIS, BED_TYPE_SLEEP_ASSIST_PRO, "thrivesleep", "super_colchones", "bobpowerbase", BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_MOTOMOTION, BED_TYPE_AMADA, BED_TYPE_N32_MOTION_BED, BED_TYPE_SYMPHONY, BED_TYPE_MLINE, BED_TYPE_OKIMIKI) and result.confidence < 0.7:
         return None  # An app name hint requires an explicit product choice.
     return result.bed_type
@@ -1872,6 +1875,8 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     if "app_hint:axis" in result.signals:
         # These names also fit Sleep Assist Pro P2 and generic KSBT.
         # Keep the receiver candidates but require a choice on a new entry.
+        result.confidence = min(result.confidence, 0.5)
+    if result.bed_type == BED_TYPE_OKIN_NORDIC and "name:ifit_app_candidate" in result.signals:
         result.confidence = min(result.confidence, 0.5)
     platform_name = getattr(getattr(service_info, "device", None), "name", None)
     if (
@@ -2027,6 +2032,13 @@ def _detect_with_first_pass(
             result = DetectionResult("intellibed", 0.3, [*result.signals, signal])
         elif result.bed_type != "intellibed":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "intellibed"]))
+            result.signals.append(signal)
+    if first.name(BED_TYPE_IFIT) and not any(s.startswith("excluded:") for s in result.signals):
+        signal = "name:ifit_app_candidate"
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_IFIT, 0.3, [*result.signals, signal])
+        elif result.bed_type != BED_TYPE_IFIT:
+            result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_IFIT]
             result.signals.append(signal)
     if first.name(BED_TYPE_GHOSTBED) and not any(s.startswith("excluded:") for s in result.signals):
         signal = "name:ghostbed_app_candidate"

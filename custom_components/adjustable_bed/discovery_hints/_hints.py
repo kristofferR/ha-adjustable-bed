@@ -40,6 +40,7 @@ class Advertisement(NamedTuple):
     service_uuids: frozenset[str]
     manufacturer_data: Mapping[int, bytes]
     local_name: str | None = None
+    device_name: str | None = None
 
 
 def _bed_types(bed_types: Iterable[str]) -> frozenset[str]:
@@ -134,6 +135,8 @@ class NameHint:
     prefix-indexed gate cannot express.
     ``packet_name_only`` requires the local name from the advertisement itself.
     A hint with ``manifest=False`` matches during detection without starting it.
+    ``device_name_only`` requires the Bluetooth device name instead. The manifest
+    can only match Home Assistant's effective name.
     """
 
     patterns: tuple[str, ...]
@@ -142,10 +145,13 @@ class NameHint:
     anywhere: bool = False
     packet_name_only: bool = False
     manifest: bool = True
+    device_name_only: bool = False
     connectable: bool | None = None
     _regex: re.Pattern[str] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        if self.packet_name_only and self.device_name_only:
+            raise ValueError("a name hint can require only one name source")
         if any(char in pattern for pattern in self.patterns for char in "?["):
             raise ValueError(f"name hints use only the * wildcard: {self.patterns}")
         for glob in self.globs:
@@ -191,7 +197,12 @@ class NameHint:
         )
 
     def matches(self, advertisement: Advertisement) -> bool:
-        name = advertisement.local_name if self.packet_name_only else advertisement.name
+        if self.packet_name_only:
+            name = advertisement.local_name
+        elif self.device_name_only:
+            name = advertisement.device_name
+        else:
+            name = advertisement.name
         return isinstance(name, str) and self.matches_name(name)
 
     def matches_name(self, name: str) -> bool:
@@ -219,6 +230,7 @@ def names(
     anywhere: bool = False,
     packet_name_only: bool = False,
     manifest: bool = True,
+    device_name_only: bool = False,
     connectable: bool | None = None,
 ) -> NameHint:
     """A name hint over one or more patterns that share their bed types and case."""
@@ -229,6 +241,7 @@ def names(
         anywhere=anywhere,
         packet_name_only=packet_name_only,
         manifest=manifest,
+        device_name_only=device_name_only,
         connectable=connectable,
     )
 

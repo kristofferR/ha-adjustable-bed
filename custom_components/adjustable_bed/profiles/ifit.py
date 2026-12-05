@@ -1,7 +1,6 @@
 """iFit 1.1 (3), fixed 36_33_03A controls over the proven Okin 5A carrier.
 
-Hand-maintained from the accepted bounded app report, not generated. Discovery
-normalization is unresolved; none of the other 5A apps' name rules apply here.
+Hand-maintained from the accepted app report and its scan follow-up.
 """
 
 from dataclasses import dataclass
@@ -10,6 +9,8 @@ from typing import Final
 from ..codec.okin_5a import ALTERNATE, WAKE, command
 from ..execution import ExecutionCapabilities
 from .okin_5a import Action, Okin5AProfile, Tap
+
+NAME_PREFIX: Final = "iflex"
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -13,7 +13,7 @@ from homeassistant.components.bluetooth.match import IntegrationMatcher
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.const import DOMAIN
-from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.detection import detect_bed_type_detailed, detect_new_bed
 from custom_components.adjustable_bed.discovery_hints import (
     HINTS_BY_FAMILY,
     first_pass,
@@ -26,6 +26,7 @@ from custom_components.adjustable_bed.discovery_hints._hints import (
     NameHint,
     ServiceHint,
 )
+from custom_components.adjustable_bed.profile_recommendations import recommend_profile
 from custom_components.adjustable_bed.profiles.richmat_mh_apps import SURFACE_IDS
 from scripts import generate_bluetooth_matchers as generator
 
@@ -77,6 +78,9 @@ def _advertisements(hint: Hint) -> list[MagicMock]:
                 for info in infos:
                     name = info.name.encode()
                     info.raw = bytes((len(name) + 1, 0x09)) + name
+            if hint.device_name_only:
+                for info in infos:
+                    info.device.name = info.name
             return infos
     raise AssertionError(hint)
 
@@ -129,6 +133,43 @@ def test_meisemobell_broad_prefix_does_not_start_discovery() -> None:
     detected = detect_bed_type_detailed(info)
     assert detected.bed_type != const.BED_TYPE_MEISEMOBELL
     assert const.BED_TYPE_MEISEMOBELL not in (detected.ambiguous_types or ())
+
+
+@pytest.mark.parametrize("name", ("iflex", "IFLEX", "iFlex-123", "iFLeXany suffix"))
+def test_ifit_discovery_admits_the_prefix_without_advertisement_filters(name: str) -> None:
+    info = _info(name=name)
+    info.device.name = name
+    assert DOMAIN in _gate().match_domains(info)
+    assert first_pass(info).name(const.BED_TYPE_IFIT)
+
+
+@pytest.mark.parametrize("name", (None, "", " iflex-123", "bed-iflex", "iFle"))
+def test_ifit_hint_uses_the_device_name_from_its_first_character(name: str | None) -> None:
+    info = _info(name="iFlex-123")
+    info.device.name = name
+    assert not first_pass(info).name(const.BED_TYPE_IFIT)
+    result = detect_bed_type_detailed(info)
+    assert const.BED_TYPE_IFIT not in (result.bed_type, *(result.ambiguous_types or ()))
+
+
+def test_ifit_uses_device_name_even_when_the_packet_name_differs() -> None:
+    info = _info(name="Other device", manufacturer_data={0x1234: b"\xff"})
+    info.device.name = "IFLEX-123"
+    info.service_data = {"deadbeef-0000-1000-8000-00805f9b34fb": b"\xff"}
+    assert first_pass(info).name(const.BED_TYPE_IFIT)
+    result = detect_bed_type_detailed(info)
+    assert result.bed_type == const.BED_TYPE_IFIT
+    assert result.confidence == 0.3
+
+
+def test_ifit_is_offered_beside_the_existing_shared_receiver() -> None:
+    info = _info(name="IFLEX-123")
+    info.device.name = info.name
+    result = detect_new_bed(info)
+    assert result.bed_type == const.BED_TYPE_OKIN_NORDIC
+    assert const.BED_TYPE_IFIT in (result.ambiguous_types or ())
+    assert result.confidence < 0.7
+    assert recommend_profile({const.CONF_BED_TYPE: const.BED_TYPE_IFIT}, info, {}) is None
 
 
 def test_cheers_mattress_discovery_requires_more_than_a_numeric_prefix() -> None:

@@ -146,6 +146,7 @@ def advertisement(service_info: BluetoothServiceInfoBleak) -> Advertisement:
         service_uuids=frozenset(str(uuid).lower() for uuid in service_info.service_uuids or ()),
         manufacturer_data=service_info.manufacturer_data or {},
         local_name=advertised_local_name(service_info),
+        device_name=getattr(getattr(service_info, "device", None), "name", None),
     )
 
 
