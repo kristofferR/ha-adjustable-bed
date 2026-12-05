@@ -568,6 +568,10 @@ async def test_cb25_alarm_uses_retained_slot_zero_and_release_uses_position_stop
         ))
         sender, receive = client.start_notify.await_args.args
         receive(sender, bytearray.fromhex("a50c00003f080719000100ff0106150000"))
+        receive(sender, bytearray.fromhex("a50c00ff010000020101061c0001ff050000000101071d0001"))
+        alarm = controller.protocol_diagnostics["alarm"]
+        assert alarm == {"repeat_mask": 63, "wake_code": 8, "hour": 7, "minute": 25, "enabled": True}
+        assert "advanced_alarms" in controller.protocol_diagnostics
         await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
         await controller.massage_head_up()
         await controller.massage_foot_up()
@@ -607,6 +611,37 @@ async def test_cb37_sends_one_motion_frame_then_stops_on_release_and_supports_al
         "aa000003020800ff0801061e0000", *["2a000003810100"] * 3,
         "aa00000302080000090000000000", *["2a000003810100"] * 3,
     ]
+
+
+async def test_cb37_lease_releases_the_one_shot_motion_at_the_latched_ceiling(runtime):
+    controller, coordinator, client = runtime
+    scheduler = DeviceCommandScheduler("CB37")
+    frames = []
+
+    async def perform(context):
+        coordinator.cancel_command = context.cancel_event
+        await controller.hold_control("head_up", 200)
+
+    with virtual_clock():
+        await _connect(controller, coordinator, "SMARTBED7123")
+        assert controller.execution.hold == "latched"
+        assert controller.execution.hold_ceiling_ms == 10_000
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+
+        async def record(_char, data, *, response):
+            frames.append((round((loop.time() - started) * 1000), data.hex()))
+
+        client.write_gatt_char.side_effect = record
+        try:
+            await scheduler.execute(CommandIntent(
+                perform, kind=CommandKind.HOLD,
+                lease=HoldLease(owner="card", generation=1, action="head_up", duration_s=20),
+            ))
+        finally:
+            controller.on_disconnect()
+            await asyncio.sleep(0)
+    assert frames == [(100, "aa000001010401000000"), (10_100, "aa0000010200")]
 
 
 @pytest.mark.parametrize("answered", [True, False])
@@ -658,6 +693,7 @@ def test_cb25_feedback_is_length_checked_and_scoped_to_the_receiver():
     old = cb25_feedback(Receiver.CB254202, 149, alarms)
     new = cb25_feedback(Receiver.CB254202, 150, alarms)
     assert len(old["alarm_slots"]) == 2 and "advanced_alarms" not in old
+    assert set(new) == {"advanced_alarms"}
     assert new["advanced_alarms"][0]["wake_duration"] == 1
     assert new["advanced_alarms"][1]["enabled"] is True
     assert cb25_feedback(Receiver.J47, 0, alarms) == {"advanced_alarms": new["advanced_alarms"]}

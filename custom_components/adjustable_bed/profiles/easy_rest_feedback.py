@@ -56,13 +56,12 @@ def cb25_feedback(
         })
         return report
     if data.startswith(b"\xa5\x0c"):
-        report: BedStatus = {}
+        if len(data) >= 25 and (not receiver.normal_alarm or advanced_cb254202(receiver, version)):
+            return {"advanced_alarms": tuple(_advanced_alarm(data, start) for start in (3, 14))}
         if receiver.normal_alarm and len(data) >= 17:
             slots = {slot: _normal_alarm(data, start) for slot, start in enumerate((4, 11))}
-            report.update(alarm=slots[0], alarm_slots=slots)
-        if len(data) >= 25 and (not receiver.normal_alarm or advanced_cb254202(receiver, version)):
-            report["advanced_alarms"] = tuple(_advanced_alarm(data, start) for start in (3, 14))
-        return report
+            return {"alarm": slots[0], "alarm_slots": slots}
+        return {}
     if receiver == Receiver.J47 and len(data) >= 6 and data.startswith(b"\x5a\xbc\x10"):
         return {"box_model_code": data[3]}
     if receiver == Receiver.KNEADING and len(data) >= 8 and data.startswith(b"\xa5\x0f"):

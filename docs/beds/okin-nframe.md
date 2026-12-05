@@ -6369,6 +6369,7 @@ a 200 ms movement window. Flat gets one additional tick if the writer is
 busy. CB24 Dot, CB37 Common and Elevate send one Flat command, and CB25 sends
 three. The receiver's STOP follows on the next eligible tick. CB37 Common
 sends a single direction command and keeps the gesture active until release.
+Renewable CB37 holds are limited to ten seconds.
 Saving a CB24 Dot preset sends up to 55 repeats within six seconds, then releases.
 
 #### Notifications

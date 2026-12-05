@@ -372,6 +372,8 @@ class EasyRestController(PeriodicOkinUartController):
 
     @property
     def execution(self) -> ExecutionCapabilities:
+        if self._receiver == Receiver.CB37:
+            return ExecutionCapabilities(hold="latched")
         return STREAM_HOLD
 
     @property
