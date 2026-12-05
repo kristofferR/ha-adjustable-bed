@@ -1748,7 +1748,8 @@ class Coordinator:
     )
     save_app_state = clear_position_feedback = resume_disconnect_timer = _ignore
     remember_limoss_remote_capabilities = remember_limoss_remote_features = _ignore
-    remember_fsm_relax_capabilities = remember_vibradorm_app_metadata = _ignore
+    remember_fsm_relax_capabilities = remember_limoss_keyboard_capabilities = _ignore
+    remember_vibradorm_app_metadata = _ignore
     remember_vibradorm_app_floor_default = remember_remacro_led_level = _ignore
     remember_sleep_number_mcr_client_id = remember_richmat_mh_snapshot = _ignore
     _ble_bond_established = False
@@ -2214,6 +2215,11 @@ def default_scenario(bed_type: str) -> Scenario:
                 "write:4d20": "4d2041434b",
                 "write:4c4f434b20": "4c4f434b2041434b",
             },
+        )
+    if bed_type == const.BED_TYPE_CARESSE_LIMOSS:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="fsm_relax",
+            entry_data={const.CONF_PRODUCT_TYPE: "bed"}, properties=NO_RESPONSE_ONLY,
         )
     if bed_type == const.BED_TYPE_MOTECK_TBA5:
         from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
@@ -3722,6 +3728,11 @@ def feature_scenarios(by_id: dict[str, Scenario]) -> list[Scenario]:
         )
         for sid in ("logicdata_app", "limoss_remote", "fsm_relax")
     ]
+    caresse = by_id[const.BED_TYPE_CARESSE_LIMOSS]
+    routes.extend((
+        replace(caresse, id="caresse_limoss:bed_accessories", entry_data={**caresse.entry_data, **on}),
+        replace(caresse, id="caresse_limoss:chair", entry_data={const.CONF_PRODUCT_TYPE: "chair"}),
+    ))
     # Vibradorm Caresse restored from an older app, with every optional feature.
     routes.append(
         dataclasses.replace(
@@ -4794,6 +4805,32 @@ async def _connect_moteck_tba5(controller: Any) -> None:
         await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
 
 
+async def _connect_caresse_limoss(controller: Any) -> None:
+    from custom_components.adjustable_bed.codec import limoss
+
+    client = controller.client
+    original_write = client.write_gatt_char
+    answers = {
+        0x02: bytes.fromhex("02 08 01 00 02"), 0x00: bytes.fromhex("00 01 02 03 04"),
+        0x01: bytes.fromhex("01 02 03 04 05"), 0x05: limoss.body(0x05),
+        **{op: limoss.body(op, (op * 3).to_bytes(4, "big")) for op in limoss.POSITION_OPCODES},
+    }
+
+    async def reply(char: Any, frame: bytes, *, response: bool) -> None:
+        await original_write(char, frame, response=response)
+        body = limoss.decode(frame)
+        if body is not None and (answer := answers.get(body[0])) is not None:
+            for target, callback in client._subscribers:
+                callback(target, bytearray(limoss.frame(answer, 0)))
+
+    client.write_gatt_char = reply
+    controller._coordinator.entry.state = None
+    controller.restore_persisted_app_state({"slots": {"1": {"0": 48, "1": 96, "2": 144, "3": 192}}})
+    await controller.async_discover_capabilities()
+    if controller._optional_task is not None:
+        await controller._optional_task
+
+
 async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dict[str, Any]:
     """Replay the coordinator's post-connect hooks and record any handshake traffic."""
     from custom_components.adjustable_bed.const import (
@@ -4860,6 +4897,9 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             return
         if controller._coordinator.bed_type == "moteck_tba5":
             await _connect_moteck_tba5(controller)
+            return
+        if controller._coordinator.bed_type == "caresse_limoss":
+            await _connect_caresse_limoss(controller)
             return
         if controller._coordinator.bed_type == "cheers_smart_bed":
             await controller.async_on_connect(SimpleNamespace(

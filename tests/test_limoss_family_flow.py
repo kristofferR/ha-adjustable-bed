@@ -72,18 +72,18 @@ def choices(result) -> list[str]:
     return list(result["data_schema"].schema["choice"].config["options"])
 
 
-def test_one_row_names_both_apps_and_the_generic_controls():
+def test_one_row_names_the_apps_and_the_generic_controls():
     rows = {option["value"]: option["label"] for option in get_bed_type_options()}
     label = rows[const.BED_TYPE_LIMOSS]
-    for name in ("Limoss Remote", "FSM Relax", "Stawett"):
+    for name in ("Limoss Remote", "FSM Relax", "Caresse", "Stawett"):
         assert name in label
-    assert not {const.BED_TYPE_LIMOSS_REMOTE, const.BED_TYPE_FSM_RELAX} & set(rows)
+    assert not {const.BED_TYPE_LIMOSS_REMOTE, const.BED_TYPE_FSM_RELAX, const.BED_TYPE_CARESSE_LIMOSS} & set(rows)
 
 
 async def test_the_row_asks_the_app_and_keeps_the_generic_controls_one_answer_away(hass):
     flow = setup_flow(hass, const.BED_TYPE_LIMOSS)
     result = await flow.async_step_limoss_family()
-    assert choices(result) == ["limoss_remote", "fsm_relax", "generic"]
+    assert choices(result) == ["limoss_remote", "fsm_relax", "caresse_limoss", "generic"]
     with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
         await flow.async_step_limoss_family({"choice": "generic"})
     assert finish.call_args.args[0][const.CONF_BED_TYPE] == const.BED_TYPE_LIMOSS
@@ -93,6 +93,10 @@ async def test_the_row_asks_the_app_and_keeps_the_generic_controls_one_answer_aw
     assert result["step_id"] == "profile_questions"
     result = await setup_flow(hass, const.BED_TYPE_LIMOSS).async_step_limoss_family(
         {"choice": "fsm_relax"}
+    )
+    assert result["step_id"] == "profile_questions"
+    result = await setup_flow(hass, const.BED_TYPE_LIMOSS).async_step_limoss_family(
+        {"choice": "caresse_limoss"}
     )
     assert result["step_id"] == "profile_questions"
 

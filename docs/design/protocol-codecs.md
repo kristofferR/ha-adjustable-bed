@@ -772,3 +772,12 @@ captured link before a separately verified ordinary connection. Position, sync,
 initialization and chair diagnostic builders have no selectable bed caller;
 they do not create controls or inferred feedback. No app, remote or measured
 hardware capability is inferred from shared UUIDs.
+
+
+## Caresse (Limoss)
+
+Caresse 1.3 reproduces all 48 frozen frames through the Limoss DD codec.
+The profile owns twenty keyboard tables, a process-wide frame counter and
+its separate keyboard and memory release bursts. The shared keyboard
+controller handles current-link admission, ordered queries, local raw memories
+and playback. See [Caresse (Limoss)](../beds/limoss.md#caresse-limoss).

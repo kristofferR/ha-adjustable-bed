@@ -1099,7 +1099,7 @@
       },
       "limoss_family": {
         "title": "Which app controls this Limoss receiver?",
-        "description": "Limoss Remote, FSM Relax and the older Limoss controls share the receiver's Bluetooth name and service, so the name doesn't choose one. Choose the app you use on your phone, or the older controls if you use none. Each has its own controls and memory format, and none is translated into another.",
+        "description": "Choose the app you use on your phone. Limoss Remote, FSM Relax and Caresse can use the same Bluetooth service. Choose the older controls if you use no app.",
         "data": {
           "choice": "App"
         }
@@ -1339,7 +1339,7 @@
       "starcode_profile_mismatch": "Choose the bed class that matches the start of the bed's Bluetooth name.",
       "starcode_invalid_lifts": "Select up to three distinct configured AdjustableM5X5 or DewertOkin ELEVATE entries with different Bluetooth addresses.",
       "starcode_elevate_bed_type": "Set up ELEVATE lifts as **DewertOkin Elevate lift (two motors)**, then select them as lifts here.",
-      "fsm_relax_invalid": "Check the FSM Relax settings: choose a layout and give each of the eight memories a name of at most 80 characters.",
+      "fsm_relax_invalid": "Choose a layout and use at most 80 characters for each memory name.",
       "limoss_remote_product_required": "Select bed or chair for this app profile.",
       "limoss_remote_feature_update_failed": "Home Assistant could not send the commands that turn the light or massage off. Settings were not saved. Check that the bed is in range and try again.",
       "limoss_remote_invalid": "Select valid Limoss Remote app settings.",
@@ -2471,7 +2471,7 @@
       "starcode_profile_mismatch": "Choose the bed class that matches the start of the bed's Bluetooth name.",
       "starcode_invalid_lifts": "Select up to three distinct configured AdjustableM5X5 or DewertOkin ELEVATE entries with different Bluetooth addresses.",
       "starcode_elevate_bed_type": "Set up ELEVATE lifts as **DewertOkin Elevate lift (two motors)**, then select them as lifts here.",
-      "fsm_relax_invalid": "Check the FSM Relax settings: choose a layout and give each of the eight memories a name of at most 80 characters.",
+      "fsm_relax_invalid": "Choose a layout and use at most 80 characters for each memory name.",
       "invalid_pulse_count_range": "For this app, Movement per tap must be between 1 and 600.",
       "remacro_model_not_in_app": "The selected app does not list this bed's model. Choose the app the bed uses.",
       "logicdata_app_sleep_smart_layout": "Sleep Smart beds use the two-motor standard or split-series layout.",
@@ -19116,6 +19116,7 @@
       "options": {
         "limoss_remote": "Limoss Remote app: bed or chair layouts and eight local memories",
         "fsm_relax": "FSM Relax app: bed or chair profile with app-labelled controls",
+        "caresse_limoss": "Caresse app (Limoss): bed or chair with local memory positions",
         "generic": "No app: Stawett or older Limoss controls",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls"

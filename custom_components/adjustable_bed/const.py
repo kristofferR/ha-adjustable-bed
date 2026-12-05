@@ -594,6 +594,7 @@ BED_TYPE_COSYWORLD: Final = "cosyworld"
 BED_TYPE_MALOUF_NEW_OKIN: Final = "malouf_new_okin"
 BED_TYPE_MALOUF_LEGACY_OKIN: Final = "malouf_legacy_okin"
 BED_TYPE_MALOUF_APP: Final = "malouf_app"
+BED_TYPE_CARESSE_LIMOSS: Final = "caresse_limoss"
 BED_TYPE_FSM_RELAX: Final = "fsm_relax"
 CONF_FSM_RELAX_MEMORY_NAMES: Final = "fsm_relax_memory_names"
 BED_TYPE_SERENITY: Final = "serenity"  # Explicit Jordan's Serenity app profile
@@ -1016,6 +1017,7 @@ BED_TYPE_DIAGNOSTIC: Final = "diagnostic"
 HAS_LIGHT_DEFAULTS: Final[dict[str, bool]] = {
     BED_TYPE_LOGICDATA_APP: True,
     BED_TYPE_JIECANG_APP: True,
+    BED_TYPE_CARESSE_LIMOSS: False,
     BED_TYPE_FSM_RELAX: False,
     BED_TYPE_LIMOSS_REMOTE: False,
 }
@@ -1203,6 +1205,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_COSYWORLD,
     # Saved by 4.x; the connected bed picks the Gen2 or MlRM route.
     BED_TYPE_LEGGETT_PLATT,
+    BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_SERENITY,
     BED_TYPE_TRANQUIL,
@@ -3441,6 +3444,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_CUSTOMATIC_CLARITY: (8, 120),
     BED_TYPE_CUSTOMATIC_JEROMES: (8, 120),
     BED_TYPE_CUSTOMATIC_REMEDY: (8, 120),
+    BED_TYPE_CARESSE_LIMOSS: (10, 60),
     BED_TYPE_FSM_RELAX: (10, 60),
     BED_TYPE_SERENITY: (10, 100),  # APK refresh cadence; bounded HA movement duration
     BED_TYPE_RIZE_REMEDY_II: (10, 100),

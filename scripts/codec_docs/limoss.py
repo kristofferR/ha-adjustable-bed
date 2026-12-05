@@ -6,6 +6,7 @@ from collections.abc import Iterable
 
 from custom_components.adjustable_bed.codec import limoss as limoss_codec
 from custom_components.adjustable_bed.const import (
+    BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
@@ -20,6 +21,7 @@ LIMOSS_BED_TYPES: dict[str, str] = {
     "legacy": BED_TYPE_LIMOSS,
     "limoss_remote": BED_TYPE_LIMOSS_REMOTE,
     "fsm_relax": BED_TYPE_FSM_RELAX,
+    "caresse_limoss": BED_TYPE_CARESSE_LIMOSS,
 }
 
 
@@ -27,7 +29,10 @@ def bed_types() -> dict[str, tuple[str, ...]]:
     """Bed types per profile, as the profile summary lists them."""
     return {key: (bed_type,) for key, bed_type in LIMOSS_BED_TYPES.items()}
 
-_LIMOSS_NAMES = {"legacy": "Legacy route", "limoss_remote": "Limoss Remote", "fsm_relax": "FSM Relax"}
+_LIMOSS_NAMES = {
+    "legacy": "Legacy route", "limoss_remote": "Limoss Remote", "fsm_relax": "FSM Relax",
+    "caresse_limoss": "Caresse",
+}
 _LIMOSS_COUNTERS = {
     "controller": "per controller; repeats resend one frame",
     "session": "per bed, kept across reconnects; one value per frame",
@@ -39,6 +44,7 @@ _LIMOSS_WRITE_MODES = {
 }
 _LIMOSS_RELEASES = {
     limoss_codec.STOP: "STOP",
+    limoss_codec.KEY_RELEASE: "keyboard release",
     limoss_codec.RECALL_RELEASE: "recall release",
     limoss_codec.LIGHT_OFF: "light off",
     limoss_codec.MASSAGE_OFF: "massage off",
@@ -144,6 +150,8 @@ def render_limoss_profiles() -> str:
         "`chair/<keys>`, or `keyboard/<keys>/<features>` for the bed layout, where "
         "features is 0 none, 1 light, 2 massage, 3 both.",
         layouts(limoss_profiles.FSM_RELAX),
+        "### Caresse key tables",
+        layouts(limoss_profiles.CARESSE),
     )
 
 
@@ -200,6 +208,7 @@ def render_limoss_commands() -> str:
             "Legacy route",
             "Limoss Remote channel",
             "FSM Relax label",
+            "Caresse label",
             "Profiles",
         ),
         (
@@ -209,6 +218,7 @@ def render_limoss_commands() -> str:
                 legacy_labels.get(opcode, ""),
                 f"`{remote_names[opcode]}`" if opcode in remote_names else "",
                 limoss_profiles.FSM_LABELS.get(opcode, ""),
+                limoss_profiles.CARESSE_CONTROLS.get(opcode, ("", ""))[1],
                 users(opcode),
             )
             for opcode in held
@@ -217,10 +227,13 @@ def render_limoss_commands() -> str:
     control = _table(
         ("Command", "Body", "Profiles"),
         (
-            (
-                "STOP",
-                _hex(limoss_codec.release(limoss_codec.STOP, _ZERO_FLAGS)),
-                _limoss_names(profiles),
+            *(
+                (
+                    label,
+                    _hex(limoss_codec.release(opcode, _ZERO_FLAGS)),
+                    _limoss_names(key for key, profile in profiles.items() if profile.stop.opcode == opcode),
+                )
+                for opcode, label in ((limoss_codec.STOP, "STOP"), (limoss_codec.KEY_RELEASE, "Keyboard release"))
             ),
             (
                 "Release (recall or calibration)",
