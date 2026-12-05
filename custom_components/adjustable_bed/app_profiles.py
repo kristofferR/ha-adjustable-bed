@@ -141,6 +141,7 @@ from .const import (
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_REVERIE_PAIRLINK,
+    BED_TYPE_REVERIE_REMOTE,
     BED_TYPE_RICHMAT_APP,
     BED_TYPE_RICHMAT_APP_SLEEP,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -184,6 +185,7 @@ from .const import (
     BED_TYPE_VINDO,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
+    BED_TYPE_WELLNESS_RETREAT,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -322,6 +324,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "agingplace": SideProfile("Aging in Place / Dawn House"),
     "ergo_wellness": SideProfile("Ergo Wellness"),
     "sleep_assistant": SideProfile("Sleep Assist"),
+    BED_TYPE_WELLNESS_RETREAT: SideProfile("Wellness Retreat"),
     BED_TYPE_SMART_LIFE_BASE: SideProfile("Smart Life Base"),
     BED_TYPE_AXIS: SideProfile("Axis Adjustable Base"),
     BED_TYPE_SLEEP_ASSIST_PRO: SideProfile("Sleep Assist Pro"),
@@ -578,6 +581,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_REMACRO: SideProfile("Remacro app", variant_owned=True),
     # The model sets the motors and massage; the model and angle sensing are asked.
     BED_TYPE_REVERIE: SideProfile("Reverie Protocol 108", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
+    BED_TYPE_REVERIE_REMOTE: SideProfile("Reverie Remote 1.2"),
     # The model sets the motors and massage; the model and angle sensing are asked.
     BED_TYPE_REVERIE_NIGHTSTAND: SideProfile("Reverie Protocol 110", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})),
     BED_TYPE_REVERIE_PAIRLINK: SideProfile(

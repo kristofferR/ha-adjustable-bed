@@ -1012,7 +1012,7 @@ def _argument_commands(controller: Any) -> list[Command]:
         # The picker admits every minute. Bound the wire fixture to off, on and
         # both edges; artifact vectors and HA tests cover its parameter domain.
         timer_options = [option for option in ("Off", "1 min", "10 min", "1439 min") if option in timer_options]
-    elif c._coordinator.bed_type == "mattress1st":
+    elif c._coordinator.bed_type in {"mattress1st", "reverie_remote"}:
         timer_options = [option for option in ("Off", "5 min", "1093 min") if option in timer_options]
     elif c._coordinator.bed_type == "cheers_smart_butler":
         # The picker covers every 10-second step. Capture the two ends and a midpoint.
@@ -1024,7 +1024,7 @@ def _argument_commands(controller: Any) -> list[Command]:
         for zone in _value(c, "massage_intensity_zones", []):
             bottom = (
                 c.massage_intensity_min(zone)
-                if c._coordinator.bed_type in {"mattress1st", "okimattmotion", "progressive_sleep"}
+                if c._coordinator.bed_type in {"mattress1st", "okimattmotion", "progressive_sleep", "reverie_remote"}
                 else 0
             )
             for level in range(bottom, top + 1):
@@ -2676,6 +2676,11 @@ def default_scenario(bed_type: str) -> Scenario:
                         "sleep_assist_pro_controls": ["head", "feet", "flat", "zero_g"]},
             replies={"write:37313032303630363830": ",".join(["83000000000000000000"] * 6)},
         )
+    if bed_type == const.BED_TYPE_WELLNESS_RETREAT:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
+            entry_data={const.CONF_BLE_DEVICE_NAME: "00000000", const.CONF_PRODUCT_TYPE: "renew"},
+        )
     if bed_type == const.BED_TYPE_SMART_LIFE_BASE:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
@@ -4027,6 +4032,11 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.append(Scenario(
+        id="wellness_retreat:relax", bed_type=const.BED_TYPE_WELLNESS_RETREAT,
+        layout_id="sleep_assistant",
+        entry_data={const.CONF_BLE_DEVICE_NAME: "00000000", const.CONF_PRODUCT_TYPE: "relax"},
+    ))
     from tests import stareep_vectors as stareep
 
     scenarios.extend(
@@ -4642,8 +4652,10 @@ def deterministic_process_state() -> Generator[None]:
     """
     import random
     import secrets
+    from itertools import count
     from unittest.mock import patch
 
+    from custom_components.adjustable_bed.beds.fsm_relax import caresse
     from custom_components.adjustable_bed.beds.limoss.remote_protocol import APP_SEQUENCE
 
     rng = random.Random(0)
@@ -4653,6 +4665,7 @@ def deterministic_process_state() -> Generator[None]:
         stack.enter_context(patch.object(secrets, "token_bytes", lambda n=32: rng.randbytes(n)))
         stack.enter_context(patch.object(secrets, "token_hex", lambda n=32: rng.randbytes(n).hex()))
         stack.enter_context(patch.object(APP_SEQUENCE, "value", 0))
+        stack.enter_context(patch.object(caresse, "_COUNTER", count()))
         # Start with an empty Bluetooth view. Scenarios can register their
         # simulated scanner for the lifetime of a connected receiver.
         from homeassistant.components import bluetooth
@@ -5227,6 +5240,12 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             with patch("homeassistant.components.bluetooth.async_scanner_by_source", return_value=scanner):
                 await controller.async_on_connect(session)
             return
+        if bed_type == "reverie_remote":
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, is_current=lambda: controller.client.is_connected,
+                async_start_notify=controller.start_notify,
+            ))
+            return
         if bed_type == "titan_enso":
             from unittest.mock import patch
 
@@ -5316,7 +5335,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             return
         if controller._coordinator.bed_type in {
             "sven", "symphony", "linx", "lp_comfort", "agingplace", "ergo_wellness", "sleep_assistant",
-            "ergoguest", "smart_life_base", "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
+            "ergoguest", "smart_life_base", "wellness_retreat",
+            "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
             "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient",
             "ergobq", "ronco_motion", "aminach_control",
         }:

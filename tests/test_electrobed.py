@@ -1,4 +1,4 @@
-"""ELECTROBED S3-4 app selection, transport admission and manual movement."""
+"""ELECTROBED S3-4 setup, transport admission, motion and preset shortcuts."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.electrobed import ElectrobedController
 from custom_components.adjustable_bed.beds.motion_bed.protocol import SOURCE_COMMANDS
+from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.codec.ff_frame import CHARACTERISTIC_UUID
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
@@ -114,7 +115,6 @@ async def test_cover_entry_point_sends_one_frozen_start_and_release(
     coordinator, controller, client, char = receiver
     covers = {cover.entity_description.key: cover for cover in _cover_entities_for(hass, coordinator)}
     assert covers.keys() == {"back", "legs", "lift"}
-    assert not controller.supports_preset_flat
     assert not controller.supports_massage
     assert not controller.supports_lights
     assert not controller.supports_position_feedback
@@ -139,6 +139,57 @@ async def test_cover_entry_point_sends_one_frozen_start_and_release(
     assert client.write_gatt_char.await_args_list == [
         call(char, expected, response=True), call(char, STOP, response=True)
     ]
+
+
+# KuaijieK9Fragment.java:192 sends Flat on touch down.
+async def test_flat_sends_one_frame_and_can_be_stopped(hass, receiver):
+    coordinator, _, client, char = receiver
+    buttons = {button.unique_id: button for button in _button_entities_for(hass, coordinator)}
+    flat = buttons[coordinator.entity_unique_id("preset_flat")]
+    flat.hass = hass
+    frame = bytes.fromhex("ff ff ff ff 05 00 00 00 08 d6 c6")
+    await flat.async_press()
+    client.write_gatt_char.assert_awaited_once_with(char, frame, response=True)
+
+    stop = buttons[coordinator.entity_unique_id("stop")]
+    stop.hass = hass
+    await stop.async_press()
+    assert client.write_gatt_char.await_args_list == [
+        call(char, frame, response=True), call(char, STOP, response=True)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("key", "frame"),
+    (
+        ("electrobed_rise", "ff ff ff ff 05 00 00 00 0d 16 c5"),
+        ("electrobed_decline", "ff ff ff ff 05 00 00 00 0e 56 c4"),
+    ),
+)
+@pytest.mark.parametrize("cancel_after", [None, 0.2], ids=["release", "cancel"])
+async def test_lift_shortcuts_release_at_timeout_or_on_cancel(hass, receiver, key, frame, cancel_after):
+    coordinator, _, client, char = receiver
+    shortcut = next(
+        button for button in _button_entities_for(hass, coordinator)
+        if button.unique_id == coordinator.entity_unique_id(key)
+    )
+    shortcut.hass = hass
+    write_times = []
+
+    async def write(_char, command, **_kwargs):
+        write_times.append(asyncio.get_running_loop().time())
+        if command != STOP and cancel_after is not None:
+            await asyncio.sleep(cancel_after)
+            coordinator.request_command_cancel()
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await shortcut.async_press()
+
+    assert client.write_gatt_char.await_args_list == [
+        call(char, bytes.fromhex(frame), response=True), call(char, STOP, response=True)
+    ]
+    assert write_times[1] - write_times[0] == pytest.approx(cancel_after or 1.0)
 
 
 async def test_timed_move_cancellation_waits_for_write_and_releases_once(receiver):
