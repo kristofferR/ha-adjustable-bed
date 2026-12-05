@@ -161,6 +161,7 @@ class PhaseResult:
     signal_read: bool = False
     progressing: int = 0
     reverse_jump: bool = False
+    settled: bool = False
     loads: list[int] = field(default_factory=list)
     opposite: list[int] = field(default_factory=list)
 
@@ -171,6 +172,15 @@ def _pressure(peak: int, baseline: int | None) -> bool:
 
 def _result(result: str, reason: str = "none", presence: str = "unknown") -> Verdict:
     return {"result": result, "reason": reason, "presence": presence}
+
+
+class _UnfinishedLift(Exception):
+    def __init__(self, phase: PhaseResult) -> None:
+        if phase.drive:
+            self.verdict = _result("fail", "loadNoResponse", "disconnected")
+        else:
+            self.verdict = _result("fail", "noDriveOutput" if phase.signal_read else "noResponse")
+        super().__init__(self.verdict["reason"])
 
 
 def _verdict(item: Item, before: Reading, results: list[PhaseResult]) -> Verdict:
@@ -326,7 +336,8 @@ class Runner:
                     if item.other_load and (opposite := reading.get(item.other_load)) is not None:
                         result.opposite.append(opposite)
                     if phase.settle and same_readings >= 2 and active_drive is False:
-                        break
+                        result.settled = True
+                        return result
                     if phase.direction and result.drive:
                         net = phase.direction * (load - result.loads[0])
                         if (
@@ -336,7 +347,8 @@ class Runner:
                             and same_readings >= 2
                             and active_drive is False
                         ):
-                            break
+                            result.settled = True
+                            return result
                         if item.stroke and same_readings >= 3 and clock() - start >= 10:
                             break
             elif result.drive and phase.packet:
@@ -373,16 +385,22 @@ class Runner:
             return _result("untested", "noResponse")
         results = []
         for phase in item.phases:
-            results.append(await self._phase(item, phase, baseline))
+            result = await self._phase(item, phase, baseline)
+            if item.stroke and phase.packet and not result.settled:
+                raise _UnfinishedLift(result)
+            results.append(result)
         if item.finish:
             await self._write(item.finish, change=True)
         return _verdict(item, before, results)
 
     async def _abort(self) -> None:
-        cleanup_event = asyncio.Event()
         packets = (_STOP, *_ALL_OFF)
         if self._pump_started:
             packets += (wire.waist(5, 5),)
+        await self._cleanup(packets, abort=True)
+
+    async def _cleanup(self, packets: tuple[bytes, ...], *, abort: bool = False) -> None:
+        cleanup_event = asyncio.Event()
         failed = False
         for index, packet in enumerate(packets):
             if self.dead.is_set():
@@ -393,31 +411,45 @@ class Runner:
                 sent = await self._send(packet, cleanup_event, None)
             except BleakError, OSError, TimeoutError:
                 sent = False
-            if index == 0 and sent and (context := current_command_context()) is not None:
+            if abort and index == 0 and sent and (context := current_command_context()) is not None:
                 context.cleanup_stop_sent = True
             failed |= not sent
         if failed:
             raise invalid("ai_bed_qc_cleanup")
 
+    async def _run_batch(self, batch: tuple[str, ...]) -> dict[str, Verdict]:
+        tasks = [asyncio.create_task(self._item(name)) for name in batch]
+        try:
+            await asyncio.gather(*tasks)
+        except _UnfinishedLift:
+            pass
+        finally:
+            # Both lifts share the STOP frame. Settle the other worker first
+            # so it cannot send another movement after STOP.
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            outcomes = await settled(self._settle_workers(tasks))
+
+        if any(isinstance(outcome, _UnfinishedLift) for outcome in outcomes):
+            await settled(self._cleanup((_STOP,)))
+        verdicts = {}
+        for name, outcome in zip(batch, outcomes, strict=True):
+            if isinstance(outcome, _UnfinishedLift):
+                verdicts[name] = outcome.verdict
+            elif isinstance(outcome, asyncio.CancelledError):
+                verdicts[name] = _result("untested")
+            elif isinstance(outcome, BaseException):
+                raise outcome
+            else:
+                verdicts[name] = outcome
+        return verdicts
+
     async def run(self, items: tuple[str, ...]) -> dict[str, Verdict]:
         verdicts = {}
         try:
             for batch in _batches(items):
-                if len(batch) == 1:
-                    name = batch[0]
-                    verdicts[name] = await self._item(name)
-                    continue
-                # The app runs the two lift items together. If either fails,
-                # settle the other worker before STOP can take the wire lane.
-                tasks = [asyncio.create_task(self._item(name)) for name in batch]
-                try:
-                    values = await asyncio.gather(*tasks)
-                finally:
-                    for task in tasks:
-                        if not task.done():
-                            task.cancel()
-                    await settled(self._settle_workers(tasks))
-                verdicts.update(zip(batch, values, strict=True))
+                verdicts.update(await self._run_batch(batch))
             self._check()
         except BaseException:
             if self._acted:
@@ -426,5 +458,5 @@ class Runner:
         return verdicts
 
     @staticmethod
-    async def _settle_workers(tasks: list[asyncio.Task[Verdict]]) -> None:
-        await asyncio.gather(*tasks, return_exceptions=True)
+    async def _settle_workers(tasks: list[asyncio.Task[Verdict]]) -> list[Verdict | BaseException]:
+        return await asyncio.gather(*tasks, return_exceptions=True)

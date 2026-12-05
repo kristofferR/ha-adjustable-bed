@@ -582,7 +582,11 @@ async def test_production_qc_samples_and_same_link_cleanup(abort):
 
     c, ctrl, _ = make(properties=("write", "notify"))
     ctrl._live_name = "MpeV3B-5E-M3"
+    c.handle_controller_state_updates = lambda *updates: c.controller_state.update(
+        (update.key, update.value) for update in updates
+    )
     await ctrl.start_notify()
+    ctrl.forward_controller_state_updates(bed.HEAT(2))
     client = c.client
     replacement = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
     heating = False
@@ -595,7 +599,9 @@ async def test_production_qc_samples_and_same_link_cleanup(abort):
         elif packet.hex() == "aa0446e8":
             _qc_notify(client, 0x46, [0, 0, 0, 4 if heating else 0])
         elif packet.hex() == "aa051204b9":
+            assert c.controller_state[bed.HEAT] is None
             heating = True
+            ctrl.forward_controller_state_updates(bed.HEAT(4))
             if abort == "cancel":
                 c.cancel_command.set()
             elif abort == "error":
@@ -603,6 +609,9 @@ async def test_production_qc_samples_and_same_link_cleanup(abort):
             elif abort == "disconnected":
                 c.client = replacement
                 ctrl.on_disconnect()
+                ctrl.forward_controller_state_updates(bed.HEAT(3))
+        elif packet.hex() == "aa051200bd":
+            assert c.controller_state[bed.HEAT] is None
 
     client.write_gatt_char.side_effect = write
     expected = ["aa0447e9", "aa0446e8", "aa051204b9"]
@@ -621,6 +630,7 @@ async def test_production_qc_samples_and_same_link_cleanup(abort):
             await ctrl.run_production_qc(("constant_heat",))
         expected += ["aa080800000000aa", "aa054600e9", "aa06160202ba", "aa051c00b3", "aa051200bd"]
     assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == expected
+    assert c.controller_state[bed.HEAT] == (3 if abort == "disconnected" else None)
 
 
 async def test_production_qc_waist_writes_invalidate_their_cached_levels():

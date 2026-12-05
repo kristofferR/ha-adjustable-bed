@@ -546,7 +546,7 @@ class AiBedController(BedController):
             packet: bytes, cancel: asyncio.Event, on_attempt: Callable[[], None] | None,
         ) -> bool:
             opcode = packet[2]
-            if opcode not in (0x10, 0x16):
+            if opcode not in (0x10, 0x12, 0x16):
                 return await self._send(link, packet, cancel, reliable=True, on_attempt=on_attempt)
 
             def publish_massage(*, written: bool) -> None:
@@ -565,6 +565,8 @@ class AiBedController(BedController):
                     return
                 if opcode == 0x16:
                     publish_massage(written=False)
+                elif opcode == 0x12:
+                    self.forward_controller_state_updates(HEAT(None))
                 else:
                     # QC sends explicit levels outside set_level's cache, including on abort.
                     if packet[3]:

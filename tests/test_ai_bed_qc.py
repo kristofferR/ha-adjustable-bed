@@ -81,6 +81,68 @@ async def test_selected_lifts_share_a_batch_and_require_return_travel(return_hei
         assert all(verdict["reason"] == "strokeIncomplete" for verdict in verdicts.values())
 
 
+@pytest.mark.parametrize(("failure", "seconds"), [("stall", 10), ("timeout", 55)])
+async def test_unfinished_lift_stops_before_returning_a_verdict(failure, seconds):
+    paired = failure == "stall"
+    stages = [0, 0]
+    heights = [0, 0]
+    moves = []
+    stopped = []
+    failure_started = 0.0
+    cancel = asyncio.Event()
+
+    async def send(packet, event, on_attempt):
+        nonlocal failure_started
+        if on_attempt:
+            on_attempt()
+        if packet[2] == 0x0C:
+            assert not stopped
+            axis = 0 if packet[3] != 255 else 1
+            stages[axis] += 1
+            moves.append(packet.hex())
+            if axis == 0 and stages[0] == (2 if paired else 3):
+                failure_started = clock.now
+        elif packet[2] == 0x08:
+            assert event is not cancel and not event.is_set()
+            stopped.append((packet.hex(), clock.now - failure_started))
+        elif packet[2] == 0x46:
+            port = 0
+            if stages[0] == 2 and (paired or heights[0] < 1000):
+                port |= 1
+            if stages[0] == 3:
+                port |= 2
+            if stages[1] == 2:
+                port |= 4
+            runner.sample.receive({"port0": port})
+        elif packet[2] == 0x47 and stages[0] != 3:
+            if stages[0] == 2 and not paired:
+                heights[0] = min(1000, heights[0] + 50)
+            if stages[1] == 2:
+                heights[1] += 50
+            runner.load.receive(
+                {"headHeight": heights[0], "footHeight": heights[1], "headMax": 1000}
+            )
+        return True
+
+    runner = Runner(send, pause, cancel, asyncio.Event())
+    with virtual_clock() as clock:
+        verdicts = await runner.run(("head_lift", "foot_lift") if paired else ("head_lift",))
+
+    assert stopped == [("aa080800000000aa", pytest.approx(seconds))]
+    assert verdicts["head_lift"]["result"] == "fail"
+    assert verdicts["head_lift"]["reason"] == "loadNoResponse"
+    if paired:
+        assert set(moves) == {
+            "aa080c00ffffff51",
+            "aa080c14ffffff45",
+            "aa080cffff00ff51",
+            "aa080cffff14ff45",
+        }
+        assert verdicts["foot_lift"]["result"] == "untested"
+    else:
+        assert moves == ["aa080c00ffffff51", "aa080c14ffffff45", "aa080c00ffffff51"]
+
+
 @pytest.mark.parametrize(
     ("baseline", "peak", "other_peak", "reason"),
     [

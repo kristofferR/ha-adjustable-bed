@@ -760,7 +760,9 @@ selected. The other checks run in the order you select them.
 
 The action requires a live ESP32 M3 Bluetooth name on the primary route or
 shared V2 models 202, 207 and 209. Use Stop to cancel a check. Stop and
-accessory cleanup are sent on the link that ran the check.
+accessory cleanup are sent on the link that ran the check. If a lift stalls or
+times out, the action stops both lifts. An interrupted lift check returns
+`untested`.
 
 `items` accepts `head_lift`, `foot_lift`, `head_vibration`, `foot_vibration`,
 `left_waist`, `right_waist`, `constant_heat`, and `under_bed_light`. Capture the
