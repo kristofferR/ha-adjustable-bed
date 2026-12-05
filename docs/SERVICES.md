@@ -2060,6 +2060,9 @@ wake actions and once/daily repeat, and **Set bed clock** for local time. See
 
 ### MLILY 1.0.3 accessories
 
+Use [Set alarm](#set_alarm) on layouts with wake presets or massage alarm
+options. The available combinations follow the selected remote.
+
 These actions use a capability reply from the current Bluetooth connection.
 
 <a id="mlily_classic_set_led_color"></a>
@@ -2075,7 +2078,7 @@ reported LED accessory's color setting.
 for mode 3). The timers are write-only.
 
 Both actions accept `side` for a paired bed. The [MLILY 1.0.3 guide](beds/richmat.md#mlily-103)
-describes the separate FNRM control-side selector.
+lists the remote layouts that expose a control-side or mode selector.
 
 ## MLILY Remote
 

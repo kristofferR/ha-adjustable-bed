@@ -2420,6 +2420,7 @@ def render_mlily_classic() -> str:
             ("Flat", faceplate.flat), ("Under-bed light toggle", faceplate.light),
             ("Massage mode", faceplate.massage_mode), ("Massage off", faceplate.massage_off),
             ("Reset bed settings", faceplate.reset),
+            *((f"Massage timer ({minutes} minutes)", action) for minutes, action in faceplate.timer if not faceplate.popup),
         ):
             if action:
                 actions[label] = action
@@ -2431,7 +2432,7 @@ def render_mlily_classic() -> str:
                 continue
             row = (
                 label,
-                _hex(classic_frames.control(action.payload(raw=False), "FRAMED")),
+                "—" if faceplate.raw_only else _hex(classic_frames.control(action.payload(raw=False), "FRAMED")),
                 _hex(classic_frames.control(action.payload(raw=True), "RAW")),
             )
             rows.setdefault(row, []).append(code)

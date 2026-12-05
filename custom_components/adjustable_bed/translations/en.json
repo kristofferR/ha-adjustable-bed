@@ -2656,6 +2656,12 @@
   },
   "entity": {
     "button": {
+      "mlily_classic_selected_section_up": {
+        "name": "Raise selected section"
+      },
+      "mlily_classic_selected_section_down": {
+        "name": "Lower selected section"
+      },
       "ergosportive_refresh_report": {
         "name": "Refresh bed report"
       },
@@ -6030,6 +6036,9 @@
       }
     },
     "cover": {
+      "mlily_classic_selected_section": {
+        "name": "Selected section"
+      },
       "shus_left_back": {
         "name": "Left back"
       },
@@ -10413,6 +10422,21 @@
         "state": {
           "left": "Left",
           "right": "Right"
+        }
+      },
+      "mlily_classic_mode": {
+        "name": "Control mode",
+        "state": {
+          "mode_1": "Mode 1",
+          "mode_2": "Mode 2",
+          "mode_3": "Mode 3"
+        }
+      },
+      "mlily_classic_preset_gesture": {
+        "name": "Preset gesture",
+        "state": {
+          "release": "Press and release",
+          "hold": "Press and hold"
         }
       },
       "muuegm_color": {
@@ -18580,6 +18604,9 @@
     },
     "mlily_classic_led_timeout": {
       "message": "Enter a light timeout in whole seconds from 0 to 300."
+    },
+    "mlily_classic_alarm_action": {
+      "message": "Choose a wake action and massage combination offered by this layout."
     },
     "richmat_classic_control": {
       "message": "This button does something else on this bed's Bluetooth connection, so nothing was sent. The bed's own buttons are listed now."
