@@ -474,9 +474,12 @@ async def test_native_light_and_raw_rgb_action_use_separate_color_scales(hass):
     assert runtime.coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
     assert runtime.coordinator.controller_state[UNDER_BED_LIGHTS_RGB] == (0, 176, 225)
 
-    runtime.receive(p1.LIGHT_OFF)
-    runtime.receive(bytes.fromhex("242380e8007810410d"))
+    runtime.receive(bytes.fromhex("24 23 80 F2"))
+    runtime.receive(bytes.fromhex("24 23 80 E8 00 78 10 41 0D"))
     assert runtime.coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+    assert runtime.coordinator.controller_state[UNDER_BED_LIGHTS_RGB] == (0, 176, 225)
+    runtime.receive(bytes.fromhex("24 23 80 E9 00 53"))
+    runtime.receive(bytes.fromhex("24 23 80 EA 00 6A"))
     assert runtime.coordinator.controller_state[UNDER_BED_LIGHTS_RGB] == (255, 176, 225)
 
     await runtime.action("set_rgb", red=255, green=128, blue=1)
@@ -505,9 +508,23 @@ async def test_individual_rgb_echoes_need_three_channels_on_the_current_link(has
     runtime.receive(p1.rgb("red", 60))
     assert state.get(UNDER_BED_LIGHTS_RGB) is None
     runtime.receive(p1.rgb("green", 0))
-    assert state[UNDER_BED_LIGHTS_RGB] == (128, 0, 255)
+    assert state[UNDER_BED_LIGHTS_RGB] == (127, 0, 255)
+    runtime.receive(bytes.fromhex("24 23 80 E8 00 F0"))
+    assert state[UNDER_BED_LIGHTS_RGB] == (127, 0, 255)
     assert state.get(UNDER_BED_LIGHTS_ON) is None
     assert runtime.frames() == []
+
+
+async def test_short_position_report_and_preset_echo_keep_their_own_state(hass):
+    runtime = await _runtime(hass, layout=app.ONE_PIECE)
+    await runtime.controller.start_notify()
+    runtime.receive(bytes.fromhex("24 23 9F 79 11 18 07 09 00 00 00 00"))
+    state = runtime.coordinator.controller_state
+    assert (state["ambient_head"], state["ambient_feet"], state["ambient_neck"]) == (17, 24, 7)
+    assert state.get(UNDER_BED_LIGHTS_ON) is None
+    runtime.receive(bytes.fromhex("24 23 80 0A 00 00 8A 41 0D"))
+    assert runtime.controller.protocol_diagnostics["last_preset_echo"] == "tv"
+    assert state["ambient_head"] == 17
 
 
 @pytest.mark.parametrize("fail_first_write", [False, True])
@@ -586,6 +603,37 @@ async def test_massage_and_fan_publish_only_reported_state(hass):
 def _heat_reply(zones):
     body = bytes((0x51, 0x9F, 2, 8, 3, 6, *zones))
     return body + bytes((sum(body) & 255,))
+
+
+@pytest.mark.parametrize(("prior_local", "peer", "requested", "timer"), [
+    (0, 0, 0, None),
+    (0, 0, 23, "51 9F 55 03 AA 01 0C FF"),
+    (0, 0, 24, "51 9F 55 03 AA 01 02 F5"),
+    (23, 0, 0, None),
+    (4, 0, 23, None),
+    (23, 0, 24, "51 9F 55 03 AA 01 02 F5"),
+    (24, 0, 0, None),
+    (24, 0, 23, "51 9F 55 03 AA 01 0C FF"),
+    (24, 0, 30, None),
+    (0, 24, 23, None),
+    (24, 23, 0, "51 9F 55 03 AA 01 0C FF"),
+])
+async def test_automatic_heat_timer_depends_on_both_sides(hass, prior_local, peer, requested, timer):
+    runtime = await _runtime(hass)
+    await runtime.controller.start_notify()
+    query = bytes.fromhex("51 9F 03 01 03 F7")
+    reports = iter(((0, 0, peer, 0, 0, prior_local), (0, 0, peer, 0, 0, requested)))
+
+    async def respond(_char, frame, **_kwargs):
+        if frame == query:
+            runtime.receive(_heat_reply(next(reports)))
+
+    runtime.client.write_gatt_char.side_effect = respond
+    await runtime.action("set_heat", heat_side="left", shoulder=0, torso=0, legs=requested)
+    assert runtime.frames() == [
+        query, p2.heat((0, 0, peer, 0, 0, requested)), query,
+        *([bytes.fromhex(timer)] if timer is not None else []),
+    ]
 
 
 @pytest.mark.parametrize(("zones", "hours", "timer_frame"), [
@@ -723,12 +771,12 @@ async def test_timer_requires_the_confirmed_zones_and_link_until_dispatch(
             return
         query_count += 1
         runtime.receive(
-            _heat_reply((7, 8, 9, 1, 2, 3) if query_count == 1 else (7, 8, 9, 6, 12, 18))
+            _heat_reply((7, 8, 9, 1, 2, 24) if query_count == 1 else (7, 8, 9, 6, 12, 18))
         )
 
     runtime.client.write_gatt_char.side_effect = respond
     command = asyncio.create_task(
-        runtime.action("set_heat", heat_side="left", shoulder=6, torso=12, legs=18, timer_hours=2)
+        runtime.action("set_heat", heat_side="left", shoulder=6, torso=12, legs=18)
     )
     async with asyncio.timeout(2):
         await waiting_for_timer.wait()
@@ -748,7 +796,7 @@ async def test_timer_requires_the_confirmed_zones_and_link_until_dispatch(
         with raises_key("ambient_heat_unconfirmed"):
             await command
 
-    assert p2.heat_timer(2) not in runtime.frames()
+    assert p2.heat_timer(12) not in runtime.frames()
 
 
 async def test_heat_times_out_after_four_probes_without_matching_feedback(hass):

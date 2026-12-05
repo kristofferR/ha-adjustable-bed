@@ -96,7 +96,7 @@ def timing() -> str:
                     "Heat confirmation",
                     f"Up to {app.HEAT_PROBES} probes, {app.HEAT_PROBE_INTERVAL * 1000:g} ms apart, with a {app.HEAT_TIMEOUT:g} s deadline",
                 ),
-                ("Optional heat timer", f"{app.HEAT_TIMER_DELAY:g} s after a matching report"),
+                ("Heat timer", f"{app.HEAT_TIMER_DELAY:g} s after a matching report"),
             ),
         )
     )

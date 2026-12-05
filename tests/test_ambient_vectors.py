@@ -95,12 +95,33 @@ def test_picker_mapping(channel, component, frame):
         ("blue", 200, "24 23 80 EA 00 C8 A2 41 0D"),
     ),
 )
-def test_rgb_requires_a_complete_valid_echo(channel, value, frame):
+def test_rgb_echo_uses_the_prefix_and_channel_byte(channel, value, frame):
     data = bytes.fromhex(frame)
     assert p1.parse_rgb_echo(data) == (channel, value)
-    assert p1.parse_rgb_echo(data[:6]) is None
-    assert p1.parse_rgb_echo(data[:6] + bytes((data[6] ^ 1,)) + data[7:]) is None
-    assert p1.parse_rgb_echo(data[:-1] + b"\x0a") is None
+    assert p1.parse_rgb_echo(data[:5]) is None
+    assert p1.parse_rgb_echo(data[:6]) == (channel, value)
+    assert p1.parse_rgb_echo(data[:6] + bytes((data[6] ^ 1,)) + data[7:]) == (channel, value)
+
+
+@pytest.mark.parametrize(("raw", "preset"), [
+    ("24 23 55 55 00 00 00 41 0D", "flat"),
+    ("24 23 80 0A 00 00 8A 41 0D", "tv"),
+    ("24 23 80 0B 00 00 8B 41 0D", "zero_g"),
+    ("24 23 80 09 00 00 89 41 0D", "anti_snore"),
+])
+def test_preset_echo_matches_the_whole_frame(raw, preset):
+    data = bytes.fromhex(raw)
+    assert p1.parse_preset_echo(data) == preset
+    assert p1.parse_preset_echo(data[:-1]) is None
+
+
+def test_early_combined_positions_use_their_own_minimum_lengths_and_signedness():
+    one_piece = bytes.fromhex("24 23 9F 79 FF 18 07 09 00 00 00 00")
+    split = bytes.fromhex("26 25 9F 79 BB FF 18 07 09")
+    assert p1.parse_bed_state(one_piece) == p1.Position(None, p1.Coordinates(-1, 24, 7), 9)
+    assert p1.parse_bed_state(split) == p1.Position(p1.Side.RIGHT, p1.Coordinates(255, 24, 7), 9)
+    assert p1.parse_bed_state(one_piece[:-1]) is None
+    assert p1.parse_bed_state(split[:-1]) is None
 
 
 @pytest.mark.parametrize(
