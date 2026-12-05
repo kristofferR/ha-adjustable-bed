@@ -8,23 +8,30 @@ from collections.abc import Callable, Sequence
 from contextlib import suppress
 from contextvars import Context
 from dataclasses import dataclass, field
+from datetime import timedelta, timezone
 from typing import TYPE_CHECKING, Final, Literal
 
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
+from ...alarm import AlarmCapability, AlarmRequest
 from ...bluetooth_transport import client_uses_hci_management
 from ...codec import richmat as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...errors import BedNotConnectedError, invalid
 from ...profiles import richmat_thomas as app
+from ...state_keys import LIGHT_TIMER_OPTION
 from ..base import BedController, require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
+from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec
 from . import protocol as wire
 from .controller import (
     ALARM_STATUS_KEY,
     INTENSITY_KEYS,
+    LIGHT_TIMER_KEY,
+    LIGHT_TIMER_MINUTES_KEY,
+    MOTOR_MODE_KEY,
     SNORE_KEY,
     SNORE_OFF,
     VER0,
@@ -49,6 +56,12 @@ INIT: Final = {
 }
 _WRITE_TIMEOUT: Final = 5.0
 _VERSION_HEADER: Final = bytes.fromhex(wire.RX_VERSION_HEAD)
+_CALENDAR_ACTIONS: Final = {
+    0x45: "zero_g", 0x46: "anti_snore", 0x58: "tv", 0x59: "lounge",
+    0x2E: "memory_1", 0x2F: "memory_2", 0x30: "memory_3",
+    0xF2: "reading", 0x5D: "massage", 0xBF: "light",
+}
+_CALENDAR_LIST: Final = codec.record_20_len(5, 1, 0, (0,))
 _LOGGER = logging.getLogger(__name__)
 _NO_FEATURES: Final = Features(
     led=False,
@@ -77,6 +90,10 @@ _MOTOR_LABELS: Final = {
     "PILLOW": "Pillow",
     "LUMBAR": "Lumbar",
     "MOTOR5": "Lumbar2",
+    "MOTOR6": "Sixth motor",
+    "ALL_MOTORS": "All motors",
+    "LIFT": "Lift",
+    "PILLOW_LUMBAR_BOTH_TILT": "Tilt",
 }
 
 
@@ -84,39 +101,62 @@ def load_model(model_id: str) -> Model | None:
     layout = app.LAYOUTS.get(model_id)
     if layout is None:
         return None
-    route = "D" if layout.angles else "L"
-    controls = [
-        Control(route, direction, "motor", group, _MOTOR_LABELS[group], code, app.KEEP_MS)
-        for group, up, down in layout.motors
-        for direction, code in (("up", up), ("down", down))
-    ]
-    if layout.flat is not None:
-        controls.append(Control(route, "press", "motor_btn", "FLAT", "Flat", layout.flat, 0))
-    memories = [(f"Memory {slot}", pair) for slot, pair in enumerate(layout.memory, start=1)]
-    memories.extend((label, (recall, save)) for label, recall, save in layout.presets)
-    controls.extend(
-        Control(route, kind, "memory", label, label, code, 0)
-        for label, (recall, save) in memories
-        for kind, code in (("recall", recall), ("save", save))
-    )
-    controls.extend(
-        Control(route, "press", "massage", label, label, code, 0) for label, code in layout.massage
-    )
-    if layout.light is not None:
-        controls.append(
-            Control(route, "press", "motor_btn", "UBL", "Under-bed light", layout.light, 0)
-        )
+    controls = list(_layout_controls(layout, model_id, "L"))
+    if layout.angles:
+        controls.extend(_layout_controls(layout, model_id, "D"))
+    if layout.legacy_angles or layout.typed_massage or model_id in app.TYPED_FIVE_MEMORIES:
+        controls.extend(_layout_controls(layout, model_id, "C"))
     return Model(
         app.APP,
         model_id,
         tuple(controls),
         _NO_FEATURES._replace(
             btn_led=layout.color_page,
-            alarm=layout.alarm if route == "L" else (),
-            alarm_call=(("Memory 1", 0x2E),) if route == "D" else (),
+            led=layout.rgb_page,
+            aroma=layout.aroma,
+            alarm=layout.alarm,
+            alarm_call=(("Memory 1", 0x2E),) if layout.angles else (),
             snore=layout.snore,
         ),
     )
+
+
+def _layout_controls(layout: app.Layout, model_id: str, route: str):
+    if route == "L":
+        motors, flat, light = layout.motors, layout.flat, layout.light
+        memories = layout.legacy_memories
+        massage = layout.massage
+    elif route == "D":
+        original = app.ORIGINAL_LAYOUTS[model_id]
+        motors, flat, light = original.motors, original.flat, original.light
+        memories = (
+            *((f"Memory {slot}", *pair) for slot, pair in enumerate(original.memory, 1)),
+            *original.presets,
+        )
+        massage = original.massage
+    else:
+        motors, flat, light = (), None, None
+        memories = ()
+        if model_id in app.TYPED_FIVE_MEMORIES:
+            memories = (
+                ("Memory 1", 0x2E, 0x2B), ("Memory 2", 0x2F, 0x2C),
+                ("Memory 3", 0x30, 0xB3 if model_id == "3i" else 0x2D),
+                ("Memory 4", 0xB2, 0xB3), ("Memory 5", 0xF4, 0xF5),
+            )
+        massage = app.ORIGINAL_LAYOUTS["4i"].massage if layout.typed_massage else ()
+    for group, up, down in motors:
+        yield Control(route, "up", "motor", group, _MOTOR_LABELS[group], up, app.KEEP_MS)
+        yield Control(route, "down", "motor", group, _MOTOR_LABELS[group], down, app.KEEP_MS)
+    if flat is not None:
+        yield Control(route, "press", "motor_btn", "FLAT", "Flat", flat, 0)
+    for label, recall, save in memories:
+        yield Control(route, "recall", "memory", label, label, recall, 0)
+        if save is not None:
+            yield Control(route, "save", "memory", label, label, save, 0)
+    for label, code in massage:
+        yield Control(route, "press", "massage", label, label, code, 0)
+    if light is not None:
+        yield Control(route, "press", "motor_btn", "UBL", "Under-bed light", light, 0)
 
 
 async def _reject_unconfirmed_reset(_controller: BedController) -> None:
@@ -139,16 +179,37 @@ async def _raise_head_and_foot(controller: BedController) -> None:
     await require_controller(controller, ThomasController).raise_head_and_foot()
 
 
+async def _refresh_calendar(controller: BedController) -> None:
+    await require_controller(controller, ThomasController).refresh_calendar()
+
+
+async def _recall_earm_yoga(controller: BedController) -> None:
+    thomas = require_controller(controller, ThomasController)
+    if thomas.model is None or thomas.model.model_id != "earm" or thomas.route != "L":
+        raise invalid("richmat_thomas_control")
+    await thomas.tap(0x58)
+
+
+@dataclass(frozen=True, slots=True)
+class CalendarAlarm:
+    bed: int
+    hour: int
+    minute: int
+    mode: int
+    week: int
+
+
 @dataclass(slots=True)
 class _Link:
     client: BleakClient
     generation: int
     writer: BleakGATTCharacteristic
-    notifier: BleakGATTCharacteristic
+    notifiers: tuple[BleakGATTCharacteristic, ...]
     response: bool
     classifier: wire.Classifier = field(
         default_factory=lambda: wire.Classifier(
             "legacy",
+            rx_type="INIT",
             report_waist_off=True,
         )
     )
@@ -157,42 +218,64 @@ class _Link:
     extended_fragment: bytes = b""
     initializing: bool = True
     startup_task: asyncio.Task[None] | None = None
-    subscribed: bool = False
+    subscribed: list[BleakGATTCharacteristic] = field(default_factory=list)
     ready: bool = False
     waist_probe_sent: bool = False
     waist: bool = False
     dev: dict[str, bool] = field(default_factory=dict)
     angle_max: dict[int, int] = field(default_factory=dict)
+    calendar: dict[int, CalendarAlarm] = field(default_factory=dict)
+    calendar_writes: set[int] = field(default_factory=set)
+    calendar_refreshed: bool = False
+    detection: bool = False
 
     @property
     def version_pending(self) -> bool:
         return len(self.version_fragment) >= 2
 
 
-def _roles(client: BleakClient) -> tuple[BleakGATTCharacteristic, BleakGATTCharacteristic]:
-    """Resolve the app's first known service as a complete, unambiguous tuple."""
+def _roles(client: BleakClient) -> tuple[BleakGATTCharacteristic, tuple[BleakGATTCharacteristic, ...]]:
+    """Resolve the first known tuple, then the first non-system service."""
     table = client.services
     services = tuple(table)
+    write_properties = {"write", "write-without-response"}
+    notify_properties = {"notify", "indicate"}
     for service_uuid, write_uuid, notify_uuid in wire.GATT_MAPS:
         matched = [service for service in services if service.uuid.lower() == service_uuid]
         if not matched:
             continue
         if len(matched) != 1:
-            break
+            raise BedNotConnectedError("richmat_thomas_gatt")
         writers = [char for char in matched[0].characteristics if char.uuid.lower() == write_uuid]
         notifiers = [
             char for char in matched[0].characteristics if char.uuid.lower() == notify_uuid
         ]
         if len(writers) != 1 or len(notifiers) != 1:
-            break
+            # The app dereferences both UUIDs before reaching fallback.
+            raise BedNotConnectedError("richmat_thomas_gatt")
         writer, notifier = writers[0], notifiers[0]
         if (
-            {"write", "write-without-response"}.intersection(writer.properties)
-            and {"notify", "indicate"}.intersection(notifier.properties)
+            write_properties.intersection(writer.properties)
+            and notify_properties.intersection(notifier.properties)
             and table.get_characteristic(writer.handle) is writer
             and table.get_characteristic(notifier.handle) is notifier
         ):
-            return writer, notifier
+            return writer, (notifier,)
+        break
+    for service in services:
+        if service.uuid.lower().startswith(("00001800", "00001801")):
+            continue
+        writer = None
+        notifiers = []
+        for characteristic in service.characteristics:
+            if table.get_characteristic(characteristic.handle) is not characteristic:
+                continue
+            if write_properties.intersection(characteristic.properties):
+                writer = characteristic
+            elif notify_properties.intersection(characteristic.properties):
+                notifiers.append(characteristic)
+        if writer is not None and notifiers:
+            return writer, tuple(notifiers)
         break
     raise BedNotConnectedError("richmat_thomas_gatt")
 
@@ -207,10 +290,15 @@ class ThomasController(RichmatMhController):
     _app_groups = {app.APP: "legacy"}
 
     def __init__(
-        self, coordinator: AdjustableBedCoordinator, *, protocol_variant: str | None
+        self, coordinator: AdjustableBedCoordinator, *, protocol_variant: str | None,
+        device_name: str | None = None,
+        motor_group: object = None,
     ) -> None:
-        super().__init__(coordinator, app=app.APP, protocol_variant=protocol_variant)
+        super().__init__(
+            coordinator, app=app.APP, protocol_variant=protocol_variant, device_name=device_name
+        )
         self._link: _Link | None = None
+        self._motor_group = motor_group if isinstance(motor_group, str) and motor_group in app.MOTOR_GROUPS else "single"
         self._address = coordinator.address.casefold()
         if self._stored_snapshot.get("app") != app.APP:
             self._stored_snapshot.clear()
@@ -257,11 +345,29 @@ class ThomasController(RichmatMhController):
         return app.LAYOUTS[self.model.model_id] if self.model is not None else None
 
     @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        data = super().protocol_diagnostics
+        if self._link and self._calendar_page():
+            data["calendar_alarms"] = {
+                str(slot): {
+                    "bed": alarm.bed, "time": f"{alarm.hour:02}:{alarm.minute:02}",
+                    "mode": alarm.mode, "week": alarm.week,
+                }
+                for slot, alarm in self._link.calendar.items()
+            }
+        return data
+
+    @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs = super().controller_button_specs
         layout = self._layout
         if layout is None:
             return specs
+        if self._calendar_page():
+            specs = (*specs, ControllerButtonSpec(
+                "richmat_thomas_refresh_alarms", "Refresh alarms", _refresh_calendar,
+                translation_key="richmat_thomas_refresh_alarms", icon="mdi:alarm-check", diagnostic=True,
+            ))
         if self.route == "D" and layout.combined_up is not None:
             return (
                 *specs,
@@ -273,9 +379,11 @@ class ThomasController(RichmatMhController):
                     icon="mdi:arrow-up",
                 ),
             )
-        if self.route != "L":
-            return specs
-        if layout.synchronize is not None:
+        if self.route == "L" and self.model is not None and self.model.model_id == "earm":
+            yoga = catalog_button("richmat_thomas_yoga", "Yoga", _recall_earm_yoga, kind=Kind.PRESET)
+            if yoga is not None:
+                specs = (*specs, yoga)
+        if self.route == "L" and layout.synchronize is not None:
             specs = (
                 *specs,
                 ControllerButtonSpec(
@@ -283,7 +391,7 @@ class ThomasController(RichmatMhController):
                     translation_key="richmat_thomas_synchronize", icon="mdi:sync",
                 ),
             )
-        if layout.factory_reset is not None:
+        if self._factory_reset_code is not None:
             specs = (
                 *specs,
                 ControllerButtonSpec(
@@ -294,7 +402,7 @@ class ThomasController(RichmatMhController):
                     scheduler_resource="configuration",
                 ),
             )
-        if layout.child_lock is not None:
+        if self._lock_code is not None:
             specs = (
                 *specs,
                 ControllerButtonSpec(
@@ -306,24 +414,142 @@ class ThomasController(RichmatMhController):
 
     async def layout_action(self, action: Literal["factory_reset", "synchronize"]) -> None:
         layout = self._layout
-        code = None if layout is None else layout.factory_reset if action == "factory_reset" else layout.synchronize
+        code = self._factory_reset_code if action == "factory_reset" else (
+            layout.synchronize if layout is not None and self.route == "L" else None
+        )
         if code is None:
             note_frame_skipped()
             raise invalid("richmat_thomas_control")
-        await self._run_control(Control("L", "press", "motor_btn", action, action, code, 0), repeat_count=1)
+        await self._run_control(Control(self.route, "press", "motor_btn", action, action, code, 0), repeat_count=1)
 
-    def _light_page(self) -> Literal["btn_led"] | None:
+    @property
+    def _factory_reset_code(self) -> int | None:
+        if self._layout is not None and (
+            self.route == "L" or (
+                self.route == "C" and self.model is not None
+                and self.model.model_id in app.TYPED_FIVE_MEMORIES
+            )
+        ):
+            return self._layout.factory_reset
+        return None
+
+    def _light_page(self) -> Literal["btn_led", "led"] | None:
         f = self._features
-        return "btn_led" if self.route == "L" and f and f.btn_led and self._dev.get("led") else None
+        if not self._dev.get("led") or self.model is None or self.model.model_id == app.WAIST_ONLY:
+            return None
+        if self.route != "L" or (f and f.led):
+            return "led"
+        return "btn_led" if f and f.btn_led else None
 
     def _snore_options(self) -> tuple[str, ...]:
         f = self._features
         return (SNORE_OFF, "anti_snore") if self.route == "L" and f and f.snore else ()
 
     def _alarm_page(self) -> bool:
+        if self._calendar_page():
+            return True
         if self.route == "D":
             return bool(self._features and self._features.alarm_call and self._dev.get("alarm"))
-        return super()._alarm_page()
+        return self.route == "L" and super()._alarm_page()
+
+    def _calendar_page(self) -> bool:
+        return bool(self.route == "L" and self._layout and self._layout.calendar)
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        if not self._calendar_page():
+            return super().alarm_capability
+        layout = self._layout
+        assert layout is not None
+        return AlarmCapability(
+            wake_actions=tuple(_CALENDAR_ACTIONS[mode] for mode in layout.calendar),
+            weekdays=True, slots=7, requires_wake_action=True, live_check=True,
+        )
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        if not self._calendar_page():
+            super().validate_alarm(alarm)
+            return
+        capability = self.alarm_capability
+        assert capability is not None
+        if (
+            (not alarm.enabled and not alarm.slot_provided)
+            or (alarm.slot_provided and not 1 <= alarm.slot <= 7)
+            or (alarm.enabled and alarm.wake_action not in capability.wake_actions)
+        ):
+            raise invalid("richmat_thomas_control")
+
+    async def check_alarm(self, alarm: AlarmRequest) -> None:
+        if not self._calendar_page():
+            await super().check_alarm(alarm)
+            return
+        self.validate_alarm(alarm)
+        link = self._ready_link()
+        self._require_calendar(link)
+        self._calendar_slot(link, alarm)
+
+    @staticmethod
+    def _calendar_slot(link: _Link, alarm: AlarmRequest) -> int:
+        if alarm.slot_provided:
+            return alarm.slot
+        if not link.calendar_refreshed:
+            raise invalid("alarm_refresh_needed")
+        for slot in range(1, 8):
+            if slot not in link.calendar and slot not in link.calendar_writes:
+                return slot
+        raise invalid("richmat_thomas_calendar_full")
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        if not self._calendar_page():
+            await super().configure_alarm(alarm)
+            return
+        self.validate_alarm(alarm)
+        link = self._ready_link()
+        self._require_calendar(link)
+        slot = self._calendar_slot(link, alarm)
+        if alarm.enabled and alarm.slot_provided:
+            await self._list_calendar(link)
+            await asyncio.sleep(wire.ALARM_TASK_SLEEP_S)
+        if alarm.enabled:
+            layout = self._layout
+            assert layout is not None
+            mode = next(mode for mode in layout.calendar if _CALENDAR_ACTIONS[mode] == alarm.wake_action)
+            week = 1 | sum(1 << (7 - day) for day in alarm.weekdays)
+            current = link.calendar.get(slot)
+            bed = current.bed if current is not None else 0
+            frame = codec.record_20_len(5, 1, 1, (slot, bed, alarm.hour, alarm.minute, mode, week))
+        else:
+            frame = codec.record_20_len(5, 2, 1, (slot,))
+        await self._write_on(
+            link, frame, admit=lambda: self._require_calendar(link),
+            on_submit=(lambda: link.calendar_writes.add(slot)) if alarm.enabled else None,
+        )
+        await asyncio.sleep(wire.ALARM_TASK_SLEEP_S)
+        await self._list_calendar(link)
+
+    def _require_calendar(self, link: _Link) -> None:
+        self._require_branch(link, "L")
+        if not self._calendar_page():
+            note_frame_skipped()
+            raise invalid("richmat_thomas_control")
+
+    async def _list_calendar(self, link: _Link, *, count_write: bool = False) -> None:
+        self._require_calendar(link)
+        # No end marker means a missing row is not evidence that its slot was freed.
+        await self._write_on(
+            link, _CALENDAR_LIST, admit=lambda: self._require_calendar(link), count_write=count_write,
+        )
+
+    async def refresh_calendar(self) -> None:
+        link = self._ready_link()
+        await self._list_calendar(link, count_write=True)
+        await asyncio.sleep(0.2)
+        await self._sync_calendar(link, count_write=False)
+        # AlarmNewFrag.onResume reads the list, then sends the two clock records
+        # 200 ms apart. Require that flow and at least one received row.
+        if link.calendar and not self._coordinator.cancel_command.is_set():
+            self._require_calendar(link)
+            link.calendar_refreshed = True
 
     async def raise_head_and_foot(self) -> None:
         layout = self._layout
@@ -339,7 +565,7 @@ class ThomasController(RichmatMhController):
     @property
     def supports_explicit_light_off_control(self) -> bool:
         # Keep off routed here across reconnects. The write requires a fresh LED reply.
-        return bool(self._layout and self._layout.color_page)
+        return bool(self.route == "L" and self._layout and self._layout.color_page)
 
     async def lights_off(self) -> None:
         if not self.supports_explicit_light_off_control:
@@ -354,10 +580,40 @@ class ThomasController(RichmatMhController):
         )
 
     async def write_light_timer(self, seconds: int, shown: int) -> None:
-        if not 0 <= shown <= 15 or seconds != shown * 60:
+        minutes = self._light_page() == "btn_led"
+        if not 0 <= shown <= (15 if minutes else 300) or seconds != shown * (60 if minutes else 1):
             note_frame_skipped()
             raise invalid("richmat_thomas_control")
-        await super().write_light_timer(seconds, shown)
+        with self.sent_state(LIGHT_TIMER_OPTION(self._timer_label(shown))):
+            await self.write_command(wire.light_timer_frame(seconds))
+
+    def _timer_label(self, value: int) -> str:
+        if not value:
+            return "Always on"
+        return f"{value} min" if self._light_page() == "btn_led" else f"{value} s"
+
+    @property
+    def supports_light_timer(self) -> bool:
+        return self._light_page() is not None
+
+    @property
+    def light_timer_options(self) -> list[str]:
+        maximum = 15 if self._light_page() == "btn_led" else 300
+        return [self._timer_label(value) for value in range(maximum + 1)] if self.supports_light_timer else []
+
+    async def set_light_timer(self, timer_option: str) -> None:
+        options = self.light_timer_options
+        if timer_option not in options:
+            raise invalid("richmat_thomas_control")
+        value = options.index(timer_option)
+        await self.write_light_timer(value * (60 if self._light_page() == "btn_led" else 1), value)
+
+    @property
+    def controller_number_specs(self):
+        return tuple(
+            spec for spec in super().controller_number_specs
+            if spec.key not in (LIGHT_TIMER_KEY, LIGHT_TIMER_MINUTES_KEY)
+        )
 
     async def toggle_child_lock(self) -> None:
         link = self._ready_link()
@@ -378,13 +634,42 @@ class ThomasController(RichmatMhController):
     def route(self) -> str:
         return {VER0: "L", VER2: "D"}.get(self.version, "C")
 
+    @property
+    def motor_mode_options(self) -> tuple[str, ...]:
+        if (
+            self.route == "L" or self.model is None
+            or self.model.model_id not in app.MOTOR_MODE_LAYOUTS
+        ):
+            return ()
+        return {
+            "sync": ("mode1", "mode2", "mode3"),
+            "split": ("mode1", "mode3"),
+        }.get(self._motor_group, ())
+
+    async def set_motor_mode(self, option: str) -> None:
+        if option not in self.motor_mode_options:
+            raise invalid("richmat_thomas_control")
+        route = self.route
+        mode = int(option[-1])
+        frame = (
+            codec.record_20_len(0x0B, 2, 1, (0, mode - 1))
+            if route == "D" else wire.motor_mode_frame(mode)
+        )
+        link = self._ready_link()
+        with self.sent_state(MOTOR_MODE_KEY(option)):
+            await self._write_on(link, frame, admit=lambda: self._require_branch(link, route))
+
     def _supports_version(self, version: str) -> bool:
         layout = self._layout
-        return layout is not None and (version == VER1 or bool(layout.angles) == (version == VER2))
+        return layout is not None and (version != VER2 or bool(layout.angles))
 
     def _angles(self) -> tuple[tuple[int, str, int, int, int], ...]:
         layout = self._layout
-        if self.route != "D" or layout is None:
+        if layout is None:
+            return ()
+        if self.route == "C":
+            return tuple((axis, label, 0, maximum, 0) for axis, label, maximum, _ in layout.legacy_angles)
+        if self.route != "D":
             return ()
         if self._link is not None:
             maxima = self._link.angle_max
@@ -405,16 +690,17 @@ class ThomasController(RichmatMhController):
         layout = self._layout
         return (
             (("head", "Head", 0, 7), ("foot", "Foot", 0, 7))
-            if self.route == "D" and layout is not None and layout.intensity
+            if layout and (self.route == "D" and layout.intensity or self.route == "C" and layout.typed_massage)
             else ()
         )
 
     async def set_angle(self, bits: int, angle: int) -> None:
         link = self._ready_link()
+        route = self.route
         self._check_motion_backend(link)
 
         def admit() -> None:
-            self._require_branch(link, "D")
+            self._require_branch(link, route)
             if not any(
                 axis == bits and low <= angle <= high for axis, _, low, high, _ in self._angles()
             ):
@@ -423,8 +709,14 @@ class ThomasController(RichmatMhController):
 
         admit()
         await asyncio.sleep(wire.ANGLE_SEND_DELAY_S)
-        # The angle slider sends a self-terminating absolute target once.
-        await self._write_on(link, codec.record_20_len(1, 3, 1, (bits, 0, abs(angle))), admit=admit)
+        if route == "D":
+            frame = codec.record_20_len(1, 3, 1, (bits, 0, abs(angle)))
+        else:
+            layout = self._layout
+            assert layout is not None
+            mode = next(mode for axis, _label, _maximum, mode in layout.legacy_angles if axis == bits)
+            frame = wire.angle_frame(mode, angle)
+        await self._write_on(link, frame, admit=admit)
         await self.follow_autonomous_move()
 
     async def _ask_move_feedback(self) -> None:
@@ -439,16 +731,21 @@ class ThomasController(RichmatMhController):
 
     async def write_massage_intensity(self, zone: str, value: int) -> None:
         link = self._ready_link()
+        route = self.route
         spec = next((entry for entry in self._intensities() if entry[0] == zone), None)
         if spec is None or not spec[2] <= value <= spec[3]:
             note_frame_skipped()
             raise invalid("richmat_thomas_control")
+        values = {**self._intensity, zone: value}
+        frame = (
+            codec.record_20_len(2, 1, 1, (1 if zone == "head" else 2, value))
+            if route == "D" else wire.massage_intensity_frame(values["head"], values["foot"])
+        )
+        await asyncio.sleep(wire.ANGLE_SEND_DELAY_S)
         with self.sent_state(INTENSITY_KEYS[zone](value)):
-            await self._write_on(
-                link,
-                codec.record_20_len(2, 1, 1, (1 if zone == "head" else 2, value)),
-                admit=lambda: self._require_branch(link, "D"),
-            )
+            await self._write_on(link, frame, admit=lambda: self._require_branch(link, route))
+        if self._is_current(link) and not self._coordinator.cancel_command.is_set():
+            self._intensity[zone] = value
 
     async def set_snore(self, option: str) -> None:
         link = self._ready_link()
@@ -460,17 +757,51 @@ class ThomasController(RichmatMhController):
                 link,
                 wire.snore_frame(0 if option == SNORE_OFF else 0x46, self._transmit_mode),
                 admit=lambda: self._require_branch(link, "L"),
+                on_submit=lambda: setattr(link.classifier, "rx_type", "SNORE"),
             )
+
+    async def richmat_mh_aroma(
+        self, mode2_startup_minutes: int, mode3_startup_minutes: int, mode3_pause_hours: int
+    ) -> None:
+        values = (mode2_startup_minutes, mode3_startup_minutes, mode3_pause_hours)
+        if any(not 1 <= value <= high for value, high in zip(values, (60, 60, 12), strict=True)):
+            raise invalid("richmat_thomas_control")
+        link = self._ready_link()
+
+        def admit() -> None:
+            self._require_branch(link, "L")
+            if not self._aroma_page() or not link.dev.get("aroma"):
+                note_frame_skipped()
+                raise invalid("richmat_thomas_control")
+
+        for index, (function, value) in enumerate(zip(wire.AROMA_FUNCTIONS, values, strict=True)):
+            if index:
+                await asyncio.sleep(wire.AROMA_TASK_SLEEP_S)
+            await self._write_on(link, wire.aroma_frame(function, value), admit=admit)
 
     @property
     def supports_clock_sync(self) -> bool:
-        return self.route == "D" and self._alarm_page()
+        return self._calendar_page() or self.route == "D" and self._alarm_page()
 
     async def sync_clock(self) -> None:
         if not self.supports_clock_sync:
             raise NotImplementedError("The selected Thomas layout has no clock page")
         link = self._ready_link()
-        await self._write_alarm_clock(link)
+        if self._calendar_page():
+            await self._sync_calendar(link)
+        else:
+            await self._write_alarm_clock(link)
+
+    async def _sync_calendar(self, link: _Link, *, count_write: bool = True) -> None:
+        now = dt_util.now()
+        raw_offset = (now.utcoffset() or timedelta()) - (now.dst() or timedelta())
+        standard_time = now.replace(tzinfo=timezone(raw_offset))
+        for index, frame in enumerate(codec.time_sync(now, standard_time, build=codec.record_20_len)):
+            if index:
+                await asyncio.sleep(0.2)
+            await self._write_on(
+                link, frame, admit=lambda: self._require_calendar(link), count_write=count_write
+            )
 
     async def _write_alarm_clock(self, link: _Link, *, count_write: bool = True) -> None:
         now = dt_util.now()
@@ -491,6 +822,8 @@ class ThomasController(RichmatMhController):
         massage: Sequence[str],
         slot: int | None,
     ) -> None:
+        if self._calendar_page():
+            raise invalid("richmat_thomas_control")
         link = self._ready_link()
         route = self.route
         action = self._alarm_request(enabled=enabled, position=position, massage=massage, slot=slot)
@@ -500,7 +833,10 @@ class ThomasController(RichmatMhController):
         for index, frame in enumerate(frames):
             if index:
                 await asyncio.sleep(wire.ALARM_TASK_SLEEP_S)
-            await self._write_on(link, frame, admit=lambda: self._require_alarm(link, route))
+            await self._write_on(
+                link, frame, admit=lambda: self._require_alarm(link, route),
+                on_submit=lambda: setattr(link.classifier, "rx_type", "ALARM"),
+            )
 
     def _require_alarm(self, link: _Link, route: str) -> None:
         self._require_branch(link, route)
@@ -524,7 +860,10 @@ class ThomasController(RichmatMhController):
             not self._is_current(link)
             or not link.subscribed
             or link.client.services.get_characteristic(link.writer.handle) is not link.writer
-            or link.client.services.get_characteristic(link.notifier.handle) is not link.notifier
+            or any(
+                link.client.services.get_characteristic(char.handle) is not char
+                for char in link.notifiers
+            )
         ):
             note_frame_skipped()
             raise BedNotConnectedError
@@ -535,8 +874,8 @@ class ThomasController(RichmatMhController):
             raise BedNotConnectedError("richmat_thomas_layout")
         if client is None or not client.is_connected or client.address.casefold() != self._address:
             raise BedNotConnectedError("richmat_thomas_gatt")
-        self._write_char, notifier = _roles(client)
-        self._notify_chars = [notifier]
+        self._write_char, notifiers = _roles(client)
+        self._notify_chars = list(notifiers)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         if self.model is None:
@@ -551,27 +890,32 @@ class ThomasController(RichmatMhController):
                 or client.address.casefold() != self._address
             ):
                 raise BedNotConnectedError("richmat_thomas_gatt")
-            writer, notifier = _roles(client)
-            self._write_char, self._notify_chars = writer, [notifier]
+            writer, notifiers = _roles(client)
+            self._write_char, self._notify_chars = writer, list(notifiers)
             link = self._link = _Link(
                 client,
                 self._coordinator.connection_generation,
                 writer,
-                notifier,
+                notifiers,
                 "write-without-response" not in writer.properties,
             )
 
             def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
-                if sender is link.notifier and self._is_current(link):
-                    self._receive(link, data)
+                if any(sender is characteristic for characteristic in link.notifiers) and self._is_current(link):
+                    self._receive(link, data, sender.uuid)
 
             try:
-                await client.start_notify(notifier, receive)
+                for notifier in notifiers:
+                    await client.start_notify(notifier, receive)
+                    link.subscribed.append(notifier)
             except BaseException:
+                if self._is_current(link):
+                    for subscribed in link.subscribed:
+                        with suppress(BleakError, OSError):
+                            await client.stop_notify(subscribed)
                 if self._link is link:
                     self.on_disconnect()
                 raise
-            link.subscribed = True
         try:
             await self._initialize(link)
         except BaseException:
@@ -586,9 +930,9 @@ class ThomasController(RichmatMhController):
             return
         async with self.ble_lock:
             try:
-                if self._is_current(link) and link.subscribed:
-                    link.subscribed = False
-                    await link.client.stop_notify(link.notifier)
+                if self._is_current(link):
+                    for subscribed in link.subscribed:
+                        await link.client.stop_notify(subscribed)
             finally:
                 if self._link is link:
                     self.on_disconnect()
@@ -598,22 +942,46 @@ class ThomasController(RichmatMhController):
             self._link.startup_task.cancel()
         self._link = None
 
-    def _receive(self, link: _Link, data: bytearray) -> None:
+    def _receive(self, link: _Link, data: bytearray, uuid: str) -> None:
         payload = bytes(data)
         if not payload:
             return
-        self.forward_raw_notification(link.notifier.uuid, payload)
+        self.forward_raw_notification(uuid, payload)
         payload = self._receive_version(link, payload)
         if not payload:
             return
-        if link.version == VER2 and self._receive_extended(link, payload):
+        if self._receive_extended(link, payload):
             return
-        if payload.startswith((b"\x5e\x1b", b"\x6e")):
-            link.classifier.buffer = ""
+        if (
+            not link.classifier.buffer and payload.startswith(b"\x6e")
+            and link.classifier.rx_type not in ("ALARM", "SNORE")
+        ):
             link.classifier.rx_type = "INIT"
         for event in link.classifier.feed(payload):
-            if event.kind == "init" and link.version in (VER0, VER2):
+            if event.kind in ("init", "alarm", "snore"):
                 self._receive_bed_status(link, event.data)
+            elif event.kind == "motor_angle" and self._angles():
+                axis = int(event.data, 2)
+                if self.route == "D":
+                    self._apply_angle(axis + 1, event.extra[0])
+                elif self.model is not None and self.model.model_id in ("3i_2", "4i_2"):
+                    # These older maps use "01"/"02"; a legacy reply can only match "01".
+                    if axis == 1:
+                        self._apply_angle(0, event.extra[0])
+                else:
+                    self._apply_angle(axis, event.extra[0])
+            elif event.kind == "motor_mode":
+                self._apply_motor_mode(event.data)
+            elif event.kind == "massage" and self._intensities() and len(event.data) == 12:
+                self._apply_intensity({"head": int(event.data[9:12], 2), "foot": int(event.data[6:9], 2)})
+            elif event.kind == "memory_arrival":
+                self._apply_memory_arrival(event.data)
+            elif event.kind == "detection_available" and link.version == VER0:
+                link.detection = True
+                if link.ready:
+                    self._publish(link)
+            elif event.kind.startswith("detection_") and link.detection:
+                self._apply(event)
             elif event.kind == "waist_init" and link.waist_probe_sent and link.version != VER2:
                 link.waist = True
                 self._apply_waist(wire.parse_waist_init(event.data, match_keys=True))
@@ -627,8 +995,10 @@ class ThomasController(RichmatMhController):
                 self._apply_waist(wire.parse_waist_piece(event.data))
 
     def _receive_bed_status(self, link: _Link, reply: str) -> None:
-        if reply == wire.RX_LED and link.version == VER0:
+        if reply == wire.RX_LED:
             link.dev["led"] = True
+        elif reply == wire.RX_AROMA:
+            link.dev["aroma"] = True
         elif reply == wire.RX_ALARM or (reply == wire.RX_ALARM_MULTI and link.version == VER0):
             link.dev["alarm"] = True
         elif reply == wire.RX_ALARM_SET_SUCCESS and self._alarm_page():
@@ -656,7 +1026,12 @@ class ThomasController(RichmatMhController):
         link.extended_fragment = b""
         if len(frame) != frame[2] or len(frame) < 8 or not codec.is_valid(frame):
             return True
-        if not self._supports_version(VER2):
+        if frame[3:5] == b"\x05\x01" and len(frame) == 13 and frame[5] in (2, 3):
+            slot, bed, hour, minute, mode, week = frame[6:12]
+            if self._calendar_page() and 1 <= slot <= 7 and bed <= 9 and hour < 24 and minute < 60:
+                link.calendar[slot] = CalendarAlarm(bed, hour, minute, mode, week)
+            return True
+        if link.version != VER2 or not self._supports_version(VER2):
             return True
         if frame[3:5] == b"\x01\x03" and len(frame) in (10, 13):
             for offset in range(6, len(frame) - 1, 3):
@@ -676,8 +1051,12 @@ class ThomasController(RichmatMhController):
                 zone = {1: "head", 2: "foot"}.get(frame[offset])
                 if zone is not None:
                     value = frame[offset + 1]
-                    values[zone] = value if value <= 7 else 1
+                    values[zone] = min(value, 7)
             self._apply_intensity(values)
+        elif frame[3:5] == b"\x01\x04":
+            self._apply_motor_mode(format(frame[6] & 3, "02b"))
+        elif frame[3] == 0x0B and len(frame) > 8 and frame[7] <= 2:
+            self._apply_motor_mode(format(frame[7] + 1, "02b"))
         return True
 
     def _receive_version(self, link: _Link, payload: bytes) -> bytes:
@@ -710,8 +1089,12 @@ class ThomasController(RichmatMhController):
             link.waist_probe_sent = link.waist = False
             link.dev.clear()
             link.angle_max.clear()
+            link.calendar.clear()
+            link.detection = False
+            link.classifier.rx_type = "INIT"
             link.extended_fragment = b""
             self._measured_angles.clear()
+            self._intensity = {"head": 0, "foot": 0}
             self._publish(link)
         self._queue_startup(link)
         return b""
@@ -742,6 +1125,7 @@ class ThomasController(RichmatMhController):
     def _publish(self, link: _Link) -> None:
         self._version = link.version
         self._dev = dict(link.dev)
+        self._detection = link.detection
         self._waist = link.waist and link.version in INIT
         self._persist_snapshot()
 
@@ -785,7 +1169,10 @@ class ThomasController(RichmatMhController):
             self._require_current(link)
             if not link.waist and self.model is not None and self.model.model_id == app.WAIST_ONLY:
                 raise BedNotConnectedError("richmat_thomas_waist")
-            if not link.waist and version == VER1:
+            if not link.waist and version == VER1 and not (
+                self._controls() or self._angles() or (self._layout and link.dev.get("led"))
+                or self.motor_mode_options
+            ):
                 raise BedNotConnectedError("richmat_thomas_version")
             link.ready = True
             self._publish(link)
@@ -870,6 +1257,9 @@ class ThomasController(RichmatMhController):
                 raise invalid("richmat_thomas_waist")
             match command[:2]:
                 case b"\x6e\x0b" | b"\x6e\x0c" if self._light_page() and link.dev.get("led"):
+                    self._require_branch(link, self.route)
+                    return
+                case b"\x6e\x88" if command in (wire.TX_START_DETECTION, wire.TX_STOP_DETECTION) and link.detection:
                     self._require_branch(link, "L")
                     return
             note_frame_skipped()
@@ -888,7 +1278,7 @@ class ThomasController(RichmatMhController):
         await self._run_control(control, repeat_count=1)
 
     def _require_branch(self, link: _Link, route: str) -> None:
-        version = {"L": VER0, "D": VER2}.get(route)
+        version = {"L": VER0, "C": VER1, "D": VER2}.get(route)
         if not link.ready or link.version_pending or link.version != version:
             note_frame_skipped()
             raise invalid("richmat_thomas_version")

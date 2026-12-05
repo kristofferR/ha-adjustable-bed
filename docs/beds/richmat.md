@@ -616,13 +616,16 @@ every product's catalog codes are frozen.
 #### Setup
 
 Choose **Thomas Cole Sleep app** and the Bluetooth receiver you use in the
-app. Select the app's **Bed model or remote**. The layout must be set
-explicitly because the Bluetooth services are shared with other apps. For
-VER0, choose **6BRM**, **Y5RM**, **GARM**, **UZRM**, **EARm**, **ACRN**, or **L7RM**. Choose
-**Waist mattress only** if you only want the waist accessory on the primary
-receiver. VER1 supports the powered waist mattress. For an app layout
-**2i**, **3i**, or **4i**, select that exact layout. These controls require a
-VER2 firmware reply.
+app. The **Bed model or remote** picker suggests a traced four-character
+prefix from the Bluetooth name. For a generic **QRRM** or **Cool Touch** name,
+choose the layout yourself. Short names such as **2i** and layouts such as
+**4i_2** can also be selected directly. Choose **Waist mattress only** for a
+receiver used only for the waist accessory.
+
+On 2i, 3i and 4i, set **Motor group** to match the app's single, synchronized
+or split group. The synchronized and split options expose the same numbered
+motor modes as the typed page. Home Assistant sends the selected mode to the
+target receiver.
 
 If a separate `HJ_Bed` appears in the app's **Settings** tab for the older
 sleep receiver, add its own Bluetooth address as **Thomas Cole Sleep separate
@@ -631,24 +634,22 @@ The integration tries its notification subscription up to three times.
 
 #### Controls
 
-6BRM has head, foot and combined movement. Y5RM has head, foot, Flat and two
-memory positions. GARM adds pillow, lumbar, lumbar 2, the under-bed light,
-child lock, massage, audio volume and vibration controls, and anti-snore
-position selection. When GARM reports color support, its light entity offers
-color and direct power off. The 0–15 minute timer leaves the light on indefinitely
-when set to zero.
-UZRM has combined movement, Flat, three memory positions, Zero gravity, TV,
-Lounge, massage and a confirmed Factory reset action. ACRN and L7RM offer
-head and foot movement, Flat and the Synchronize key. EARm has head and foot
-movement, Flat, two memories,
-Zero gravity, Anti-snore, Movie mode, massage and the under-bed light. The
-app's EARm Yoga and Movie recall controls use the same bed position.
+Available controls depend on the selected layout and firmware. Legacy
+layouts expose the presets and numbered memories their app widgets bind.
+Memory 4 and 5 have separate recall and save controls where supported.
+Some layouts add All motors, Lift, Tilt or a sixth motor. A model whose
+motor bindings are incomplete can offer its traced presets and accessories.
 
-2i, 3i and 4i offer head and foot angle readings and targets, Flat, and
-one, two or three memory positions respectively. 3i and 4i add Zero gravity.
-4i also offers Raise head and foot, Anti-snore, TV, the under-bed light,
-and head and foot massage intensity sliders. Recall and save are separate
-actions.
+EARm's Yoga and Movie recall controls use the same bed position, with
+separate save commands. Layouts with a reset control require explicit
+confirmation. ACRN and L7RM offer Synchronize.
+
+On VER2, 2i, 3i and 4i offer head and foot angle readings and targets. On
+VER1, the angle and massage sliders depend on the layout's typed ranges.
+The button page offers massage modes, timers and individual zones where
+the app exposes them. When a bed reports light support, the RGB page has
+a timer up to 300 seconds. The button page has a timer up to 15 minutes
+and a direct off control. **Always on** keeps the light on.
 
 The powered waist mattress offers mode and off, warmth, pressure, duration,
 and once or daily alarms for the left, right or both sides. The separate
@@ -665,161 +666,381 @@ Each gesture keeps its chosen mode through release.
 
 | Layout | Control | Frame |
 |---|---|---|
-| 6BRM | Head up | `6E 01 00 24 93` |
-| 6BRM | Head down | `6E 01 00 25 94` |
-| 6BRM | Foot up | `6E 01 00 26 95` |
-| 6BRM | Foot down | `6E 01 00 27 96` |
-| 6BRM | Head and foot up | `6E 01 00 29 98` |
-| 6BRM | Head and foot down | `6E 01 00 2A 99` |
-| Y5RM | Head up | `6E 01 00 24 93` |
-| Y5RM | Head down | `6E 01 00 25 94` |
-| Y5RM | Foot up | `6E 01 00 26 95` |
-| Y5RM | Foot down | `6E 01 00 27 96` |
-| Y5RM | Flat | `6E 01 00 31 A0` |
-| Y5RM | Memory 1 recall | `6E 01 00 2E 9D` |
-| Y5RM | Memory 1 save | `6E 01 00 2B 9A` |
-| Y5RM | Memory 2 recall | `6E 01 00 2F 9E` |
-| Y5RM | Memory 2 save | `6E 01 00 2C 9B` |
-| GARM | Head up | `6E 01 00 24 93` |
-| GARM | Head down | `6E 01 00 25 94` |
-| GARM | Foot up | `6E 01 00 26 95` |
-| GARM | Foot down | `6E 01 00 27 96` |
-| GARM | Pillow up | `6E 01 00 41 B0` |
-| GARM | Pillow down | `6E 01 00 42 B1` |
-| GARM | Lumbar up | `6E 01 00 3F AE` |
-| GARM | Lumbar down | `6E 01 00 40 AF` |
-| GARM | Lumbar2 up | `6E 01 00 71 E0` |
-| GARM | Lumbar2 down | `6E 01 00 72 E1` |
-| GARM | Flat | `6E 01 00 31 A0` |
-| GARM | Memory 1 recall | `6E 01 00 2E 9D` |
-| GARM | Memory 1 save | `6E 01 00 2B 9A` |
-| GARM | Head massage intensity up | `6E 01 00 4C BB` |
-| GARM | Foot massage intensity up | `6E 01 00 4E BD` |
-| GARM | Head and foot massage off | `6E 01 00 5E CD` |
-| GARM | Massage mode | `6E 01 00 48 B7` |
-| GARM | 10 minutes | `6E 01 00 5F CE` |
-| GARM | 20 minutes | `6E 01 00 63 D2` |
-| GARM | 30 minutes | `6E 01 00 61 D0` |
-| GARM | Volume up | `6E 01 00 D4 43` |
-| GARM | Volume down | `6E 01 00 D5 44` |
-| GARM | Vibration mode | `6E 01 00 D6 45` |
-| GARM | Toggle audio Bluetooth | `6E 01 00 D8 47` |
-| GARM | Under-bed light | `6E 01 00 3C AB` |
+| 6BRM VER0 | Head up | `6E 01 00 24 93` |
+| 6BRM VER0 | Head down | `6E 01 00 25 94` |
+| 6BRM VER0 | Foot up | `6E 01 00 26 95` |
+| 6BRM VER0 | Foot down | `6E 01 00 27 96` |
+| 6BRM VER0 | Head and foot up | `6E 01 00 29 98` |
+| 6BRM VER0 | Head and foot down | `6E 01 00 2A 99` |
+| Y5RM VER0 | Head up | `6E 01 00 24 93` |
+| Y5RM VER0 | Head down | `6E 01 00 25 94` |
+| Y5RM VER0 | Foot up | `6E 01 00 26 95` |
+| Y5RM VER0 | Foot down | `6E 01 00 27 96` |
+| Y5RM VER0 | Flat | `6E 01 00 31 A0` |
+| Y5RM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| Y5RM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| Y5RM VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
+| Y5RM VER0 | Memory 2 save | `6E 01 00 2C 9B` |
+| GARM VER0 | Head up | `6E 01 00 24 93` |
+| GARM VER0 | Head down | `6E 01 00 25 94` |
+| GARM VER0 | Foot up | `6E 01 00 26 95` |
+| GARM VER0 | Foot down | `6E 01 00 27 96` |
+| GARM VER0 | Pillow up | `6E 01 00 41 B0` |
+| GARM VER0 | Pillow down | `6E 01 00 42 B1` |
+| GARM VER0 | Lumbar up | `6E 01 00 3F AE` |
+| GARM VER0 | Lumbar down | `6E 01 00 40 AF` |
+| GARM VER0 | Lumbar2 up | `6E 01 00 71 E0` |
+| GARM VER0 | Lumbar2 down | `6E 01 00 72 E1` |
+| GARM VER0 | Flat | `6E 01 00 31 A0` |
+| GARM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| GARM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| GARM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
+| GARM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
+| GARM VER0 | Massage mode | `6E 01 00 48 B7` |
+| GARM VER0 | 10 minutes | `6E 01 00 5F CE` |
+| GARM VER0 | 20 minutes | `6E 01 00 63 D2` |
+| GARM VER0 | 30 minutes | `6E 01 00 61 D0` |
+| GARM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
+| GARM VER0 | Under-bed light | `6E 01 00 3C AB` |
 | GARM | Toggle child lock | `6E 01 00 84 F3` |
-| GARM | Under-bed light off | `6E 01 00 75 E4` |
 | GARM | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
-| GARM | Light timer 0 or 15 minutes | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
+| GARM | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
+| GARM | Under-bed light off | `6E 01 00 75 E4` |
 | GARM | Anti-snore position or off | `6E 13 00 46 C7` / `6E 13 00 00 81` |
 | GARM | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
-| UZRM | Head up | `6E 01 00 24 93` |
-| UZRM | Head down | `6E 01 00 25 94` |
-| UZRM | Foot up | `6E 01 00 26 95` |
-| UZRM | Foot down | `6E 01 00 27 96` |
-| UZRM | Head and foot up | `6E 01 00 29 98` |
-| UZRM | Head and foot down | `6E 01 00 2A 99` |
-| UZRM | Flat | `6E 01 00 31 A0` |
-| UZRM | Memory 1 recall | `6E 01 00 2E 9D` |
-| UZRM | Memory 1 save | `6E 01 00 2B 9A` |
-| UZRM | Memory 2 recall | `6E 01 00 2F 9E` |
-| UZRM | Memory 2 save | `6E 01 00 2C 9B` |
-| UZRM | Memory 3 recall | `6E 01 00 30 9F` |
-| UZRM | Memory 3 save | `6E 01 00 2D 9C` |
-| UZRM | Zero gravity recall | `6E 01 00 45 B4` |
-| UZRM | Zero gravity save | `6E 01 00 66 D5` |
-| UZRM | TV recall | `6E 01 00 58 C7` |
-| UZRM | TV save | `6E 01 00 64 D3` |
-| UZRM | Lounge recall | `6E 01 00 59 C8` |
-| UZRM | Lounge save | `6E 01 00 65 D4` |
-| UZRM | Massage intensity up | `6E 01 00 34 A3` |
-| UZRM | Massage mode | `6E 01 00 48 B7` |
-| UZRM | 10 minutes | `6E 01 00 5F CE` |
-| UZRM | 20 minutes | `6E 01 00 63 D2` |
-| UZRM | 30 minutes | `6E 01 00 61 D0` |
+| UZRM VER0 | Head up | `6E 01 00 24 93` |
+| UZRM VER0 | Head down | `6E 01 00 25 94` |
+| UZRM VER0 | Foot up | `6E 01 00 26 95` |
+| UZRM VER0 | Foot down | `6E 01 00 27 96` |
+| UZRM VER0 | Head and foot up | `6E 01 00 29 98` |
+| UZRM VER0 | Head and foot down | `6E 01 00 2A 99` |
+| UZRM VER0 | Flat | `6E 01 00 31 A0` |
+| UZRM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| UZRM VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| UZRM VER0 | Lounge recall | `6E 01 00 59 C8` |
+| UZRM VER0 | Lounge save | `6E 01 00 65 D4` |
+| UZRM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| UZRM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| UZRM VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
+| UZRM VER0 | Memory 2 save | `6E 01 00 2C 9B` |
+| UZRM VER0 | Memory 3 recall | `6E 01 00 30 9F` |
+| UZRM VER0 | Memory 3 save | `6E 01 00 2D 9C` |
+| UZRM VER0 | TV recall | `6E 01 00 58 C7` |
+| UZRM VER0 | TV save | `6E 01 00 64 D3` |
+| UZRM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
+| UZRM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
+| UZRM VER0 | Massage mode | `6E 01 00 48 B7` |
+| UZRM VER0 | 10 minutes | `6E 01 00 5F CE` |
+| UZRM VER0 | 20 minutes | `6E 01 00 63 D2` |
+| UZRM VER0 | 30 minutes | `6E 01 00 61 D0` |
 | UZRM | Factory reset (confirmed) | `6E 01 00 62 D1` |
-| EARm | Head up | `6E 01 00 24 93` |
-| EARm | Head down | `6E 01 00 25 94` |
-| EARm | Foot up | `6E 01 00 26 95` |
-| EARm | Foot down | `6E 01 00 27 96` |
-| EARm | Flat | `6E 01 00 31 A0` |
-| EARm | Memory 1 recall | `6E 01 00 2E 9D` |
-| EARm | Memory 1 save | `6E 01 00 2B 9A` |
-| EARm | Memory 2 recall | `6E 01 00 2F 9E` |
-| EARm | Memory 2 save | `6E 01 00 2C 9B` |
-| EARm | Zero gravity recall | `6E 01 00 45 B4` |
-| EARm | Zero gravity save | `6E 01 00 66 D5` |
-| EARm | Anti-snore recall | `6E 01 00 46 B5` |
-| EARm | Anti-snore save | `6E 01 00 69 D8` |
-| EARm | Movie mode recall | `6E 01 00 58 C7` |
-| EARm | Movie mode save | `6E 01 00 64 D3` |
-| EARm | Head massage intensity up | `6E 01 00 4C BB` |
-| EARm | Foot massage intensity up | `6E 01 00 4E BD` |
-| EARm | Head and foot massage off | `6E 01 00 5E CD` |
-| EARm | Massage mode | `6E 01 00 48 B7` |
-| EARm | 10 minutes | `6E 01 00 5F CE` |
-| EARm | 20 minutes | `6E 01 00 63 D2` |
-| EARm | 30 minutes | `6E 01 00 61 D0` |
-| EARm | Under-bed light | `6E 01 00 3C AB` |
+| EARm VER0 | Head up | `6E 01 00 24 93` |
+| EARm VER0 | Head down | `6E 01 00 25 94` |
+| EARm VER0 | Foot up | `6E 01 00 26 95` |
+| EARm VER0 | Foot down | `6E 01 00 27 96` |
+| EARm VER0 | Flat | `6E 01 00 31 A0` |
+| EARm VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| EARm VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| EARm VER0 | Anti-snore recall | `6E 01 00 46 B5` |
+| EARm VER0 | Anti-snore save | `6E 01 00 69 D8` |
+| EARm VER0 | Movie mode recall | `6E 01 00 58 C7` |
+| EARm VER0 | Movie mode save | `6E 01 00 64 D3` |
+| EARm VER0 | Yoga recall | `6E 01 00 58 C7` |
+| EARm VER0 | Yoga save | `6E 01 00 F1 60` |
+| EARm VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| EARm VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| EARm VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
+| EARm VER0 | Memory 2 save | `6E 01 00 2C 9B` |
+| EARm VER0 | Head massage intensity up | `6E 01 00 4C BB` |
+| EARm VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
+| EARm VER0 | Massage mode | `6E 01 00 48 B7` |
+| EARm VER0 | 10 minutes | `6E 01 00 5F CE` |
+| EARm VER0 | 20 minutes | `6E 01 00 63 D2` |
+| EARm VER0 | 30 minutes | `6E 01 00 61 D0` |
+| EARm VER0 | Head and foot massage off | `6E 01 00 5E CD` |
+| EARm VER0 | Under-bed light | `6E 01 00 3C AB` |
 | EARm | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
-| ACRN | Head up | `6E 01 00 24 93` |
-| ACRN | Head down | `6E 01 00 25 94` |
-| ACRN | Foot up | `6E 01 00 26 95` |
-| ACRN | Foot down | `6E 01 00 27 96` |
-| ACRN | Flat | `6E 01 00 31 A0` |
+| ACRN VER0 | Head up | `6E 01 00 24 93` |
+| ACRN VER0 | Head down | `6E 01 00 25 94` |
+| ACRN VER0 | Foot up | `6E 01 00 26 95` |
+| ACRN VER0 | Foot down | `6E 01 00 27 96` |
+| ACRN VER0 | Flat | `6E 01 00 31 A0` |
+| ACRN VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| ACRN VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| ACRN | Factory reset (confirmed) | `6E 01 00 62 D1` |
 | ACRN | Synchronize (mode 0, 1 or 2) | `6E 01 00 BC 2B` / `6E 01 01 BC 2C` / `6E 01 02 BC 2D` |
-| L7RM | Head up | `6E 01 00 24 93` |
-| L7RM | Head down | `6E 01 00 25 94` |
-| L7RM | Foot up | `6E 01 00 26 95` |
-| L7RM | Foot down | `6E 01 00 27 96` |
-| L7RM | Flat | `6E 01 00 31 A0` |
+| L7RM VER0 | Head up | `6E 01 00 24 93` |
+| L7RM VER0 | Head down | `6E 01 00 25 94` |
+| L7RM VER0 | Foot up | `6E 01 00 26 95` |
+| L7RM VER0 | Foot down | `6E 01 00 27 96` |
+| L7RM VER0 | Flat | `6E 01 00 31 A0` |
+| L7RM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| L7RM VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| L7RM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| L7RM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| L7RM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
+| L7RM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
+| L7RM VER0 | Massage mode | `6E 01 00 48 B7` |
+| L7RM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
+| L7RM | Factory reset (confirmed) | `6E 01 00 62 D1` |
 | L7RM | Synchronize (mode 0, 1 or 2) | `6E 01 00 BC 2B` / `6E 01 01 BC 2C` / `6E 01 02 BC 2D` |
-| 2i | Head up | `6E 01 00 24 93` |
-| 2i | Head down | `6E 01 00 25 94` |
-| 2i | Foot up | `6E 01 00 26 95` |
-| 2i | Foot down | `6E 01 00 27 96` |
-| 2i | Flat | `6E 01 00 31 A0` |
-| 2i | Memory 1 recall | `6E 01 00 2E 9D` |
-| 2i | Memory 1 save | `6E 01 00 2B 9A` |
+| 2i VER0 | Head up | `6E 01 00 24 93` |
+| 2i VER0 | Head down | `6E 01 00 25 94` |
+| 2i VER0 | Foot up | `6E 01 00 26 95` |
+| 2i VER0 | Foot down | `6E 01 00 27 96` |
+| 2i VER0 | Flat | `6E 01 00 31 A0` |
+| 2i VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| 2i VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| 2i VER2 | Head up | `6E 01 00 24 93` |
+| 2i VER2 | Head down | `6E 01 00 25 94` |
+| 2i VER2 | Foot up | `6E 01 00 26 95` |
+| 2i VER2 | Foot down | `6E 01 00 27 96` |
+| 2i VER2 | Flat | `6E 01 00 31 A0` |
+| 2i VER2 | Memory 1 recall | `6E 01 00 2E 9D` |
+| 2i VER2 | Memory 1 save | `6E 01 00 2B 9A` |
 | 2i | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
-| 3i | Head up | `6E 01 00 24 93` |
-| 3i | Head down | `6E 01 00 25 94` |
-| 3i | Foot up | `6E 01 00 26 95` |
-| 3i | Foot down | `6E 01 00 27 96` |
-| 3i | Flat | `6E 01 00 31 A0` |
-| 3i | Memory 1 recall | `6E 01 00 2E 9D` |
-| 3i | Memory 1 save | `6E 01 00 2B 9A` |
-| 3i | Memory 2 recall | `6E 01 00 2F 9E` |
-| 3i | Memory 2 save | `6E 01 00 2C 9B` |
-| 3i | Zero gravity recall | `6E 01 00 45 B4` |
-| 3i | Zero gravity save | `6E 01 00 66 D5` |
+| 3i VER0 | Head up | `6E 01 00 24 93` |
+| 3i VER0 | Head down | `6E 01 00 25 94` |
+| 3i VER0 | Foot up | `6E 01 00 26 95` |
+| 3i VER0 | Foot down | `6E 01 00 27 96` |
+| 3i VER0 | Flat | `6E 01 00 31 A0` |
+| 3i VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| 3i VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| 3i VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| 3i VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| 3i VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
+| 3i VER0 | Memory 2 save | `6E 01 00 2C 9B` |
+| 3i VER0 | Memory 3 recall | `6E 01 00 30 9F` |
+| 3i VER0 | Memory 3 save | `6E 01 00 2D 9C` |
+| 3i VER0 | Memory 4 recall | `6E 01 00 B2 21` |
+| 3i VER0 | Memory 4 save | `6E 01 00 B3 22` |
+| 3i VER0 | Memory 5 recall | `6E 01 00 F4 63` |
+| 3i VER0 | Memory 5 save | `6E 01 00 F5 64` |
+| 3i VER2 | Head up | `6E 01 00 24 93` |
+| 3i VER2 | Head down | `6E 01 00 25 94` |
+| 3i VER2 | Foot up | `6E 01 00 26 95` |
+| 3i VER2 | Foot down | `6E 01 00 27 96` |
+| 3i VER2 | Flat | `6E 01 00 31 A0` |
+| 3i VER2 | Memory 1 recall | `6E 01 00 2E 9D` |
+| 3i VER2 | Memory 1 save | `6E 01 00 2B 9A` |
+| 3i VER2 | Memory 2 recall | `6E 01 00 2F 9E` |
+| 3i VER2 | Memory 2 save | `6E 01 00 2C 9B` |
+| 3i VER2 | Zero gravity recall | `6E 01 00 45 B4` |
+| 3i VER2 | Zero gravity save | `6E 01 00 66 D5` |
+| 3i VER1 | Memory 1 recall | `6E 01 00 2E 9D` |
+| 3i VER1 | Memory 1 save | `6E 01 00 2B 9A` |
+| 3i VER1 | Memory 2 recall | `6E 01 00 2F 9E` |
+| 3i VER1 | Memory 2 save | `6E 01 00 2C 9B` |
+| 3i VER1 | Memory 3 recall | `6E 01 00 30 9F` |
+| 3i VER1 | Memory 3 save | `6E 01 00 B3 22` |
+| 3i VER1 | Memory 4 recall | `6E 01 00 B2 21` |
+| 3i VER1 | Memory 4 save | `6E 01 00 B3 22` |
+| 3i VER1 | Memory 5 recall | `6E 01 00 F4 63` |
+| 3i VER1 | Memory 5 save | `6E 01 00 F5 64` |
+| 3i | Factory reset (confirmed) | `6E 01 00 62 D1` |
 | 3i | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
-| 4i | Head up | `6E 01 00 24 93` |
-| 4i | Head down | `6E 01 00 25 94` |
-| 4i | Foot up | `6E 01 00 26 95` |
-| 4i | Foot down | `6E 01 00 27 96` |
-| 4i | Flat | `6E 01 00 31 A0` |
-| 4i | Memory 1 recall | `6E 01 00 2E 9D` |
-| 4i | Memory 1 save | `6E 01 00 2B 9A` |
-| 4i | Memory 2 recall | `6E 01 00 2F 9E` |
-| 4i | Memory 2 save | `6E 01 00 2C 9B` |
-| 4i | Memory 3 recall | `6E 01 00 30 9F` |
-| 4i | Memory 3 save | `6E 01 00 2D 9C` |
-| 4i | Zero gravity recall | `6E 01 00 45 B4` |
-| 4i | Zero gravity save | `6E 01 00 66 D5` |
-| 4i | Anti-snore recall | `6E 01 00 46 B5` |
-| 4i | Anti-snore save | `6E 01 00 69 D8` |
-| 4i | TV recall | `6E 01 00 58 C7` |
-| 4i | TV save | `6E 01 00 64 D3` |
-| 4i | Head and foot massage off | `6E 01 00 5E CD` |
-| 4i | Massage mode | `6E 01 00 48 B7` |
-| 4i | 10 minutes | `6E 01 00 5F CE` |
-| 4i | 20 minutes | `6E 01 00 63 D2` |
-| 4i | 30 minutes | `6E 01 00 61 D0` |
-| 4i | Under-bed light | `6E 01 00 3C AB` |
+| 4i VER0 | Head up | `6E 01 00 24 93` |
+| 4i VER0 | Head down | `6E 01 00 25 94` |
+| 4i VER0 | Foot up | `6E 01 00 26 95` |
+| 4i VER0 | Foot down | `6E 01 00 27 96` |
+| 4i VER0 | Flat | `6E 01 00 31 A0` |
+| 4i VER0 | Anti-snore recall | `6E 01 00 46 B5` |
+| 4i VER0 | Anti-snore save | `6E 01 00 69 D8` |
+| 4i VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| 4i VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| 4i VER0 | TV recall | `6E 01 00 58 C7` |
+| 4i VER0 | TV save | `6E 01 00 64 D3` |
+| 4i VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| 4i VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| 4i VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
+| 4i VER0 | Memory 2 save | `6E 01 00 2C 9B` |
+| 4i VER0 | Memory 3 recall | `6E 01 00 30 9F` |
+| 4i VER0 | Memory 3 save | `6E 01 00 2D 9C` |
+| 4i VER0 | Head massage intensity up | `6E 01 00 4C BB` |
+| 4i VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
+| 4i VER0 | Massage mode | `6E 01 00 48 B7` |
+| 4i VER0 | 10 minutes | `6E 01 00 5F CE` |
+| 4i VER0 | 20 minutes | `6E 01 00 63 D2` |
+| 4i VER0 | 30 minutes | `6E 01 00 61 D0` |
+| 4i VER0 | Head and foot massage off | `6E 01 00 5E CD` |
+| 4i VER0 | Under-bed light | `6E 01 00 3C AB` |
+| 4i VER2 | Head up | `6E 01 00 24 93` |
+| 4i VER2 | Head down | `6E 01 00 25 94` |
+| 4i VER2 | Foot up | `6E 01 00 26 95` |
+| 4i VER2 | Foot down | `6E 01 00 27 96` |
+| 4i VER2 | Flat | `6E 01 00 31 A0` |
+| 4i VER2 | Memory 1 recall | `6E 01 00 2E 9D` |
+| 4i VER2 | Memory 1 save | `6E 01 00 2B 9A` |
+| 4i VER2 | Memory 2 recall | `6E 01 00 2F 9E` |
+| 4i VER2 | Memory 2 save | `6E 01 00 2C 9B` |
+| 4i VER2 | Memory 3 recall | `6E 01 00 30 9F` |
+| 4i VER2 | Memory 3 save | `6E 01 00 2D 9C` |
+| 4i VER2 | Zero gravity recall | `6E 01 00 45 B4` |
+| 4i VER2 | Zero gravity save | `6E 01 00 66 D5` |
+| 4i VER2 | Anti-snore recall | `6E 01 00 46 B5` |
+| 4i VER2 | Anti-snore save | `6E 01 00 69 D8` |
+| 4i VER2 | TV recall | `6E 01 00 58 C7` |
+| 4i VER2 | TV save | `6E 01 00 64 D3` |
+| 4i VER2 | Head and foot massage off | `6E 01 00 5E CD` |
+| 4i VER2 | Massage mode | `6E 01 00 48 B7` |
+| 4i VER2 | 10 minutes | `6E 01 00 5F CE` |
+| 4i VER2 | 20 minutes | `6E 01 00 63 D2` |
+| 4i VER2 | 30 minutes | `6E 01 00 61 D0` |
+| 4i VER2 | Under-bed light | `6E 01 00 3C AB` |
+| 4i VER1 | Memory 1 recall | `6E 01 00 2E 9D` |
+| 4i VER1 | Memory 1 save | `6E 01 00 2B 9A` |
+| 4i VER1 | Memory 2 recall | `6E 01 00 2F 9E` |
+| 4i VER1 | Memory 2 save | `6E 01 00 2C 9B` |
+| 4i VER1 | Memory 3 recall | `6E 01 00 30 9F` |
+| 4i VER1 | Memory 3 save | `6E 01 00 2D 9C` |
+| 4i VER1 | Memory 4 recall | `6E 01 00 B2 21` |
+| 4i VER1 | Memory 4 save | `6E 01 00 B3 22` |
+| 4i VER1 | Memory 5 recall | `6E 01 00 F4 63` |
+| 4i VER1 | Memory 5 save | `6E 01 00 F5 64` |
+| 4i VER1 | Head and foot massage off | `6E 01 00 5E CD` |
+| 4i VER1 | Massage mode | `6E 01 00 48 B7` |
+| 4i VER1 | 10 minutes | `6E 01 00 5F CE` |
+| 4i VER1 | 20 minutes | `6E 01 00 63 D2` |
+| 4i VER1 | 30 minutes | `6E 01 00 61 D0` |
+| 4i | Factory reset (confirmed) | `6E 01 00 62 D1` |
 | 4i | Raise head and foot | `6E 01 00 29 98` |
 | 4i | Memory 1 alarm example (350 minutes) | `6E 05 5E 00 D1` / `6E 06 01 2E A3` |
+| 4I_2 VER0 | Anti-snore recall | `6E 01 00 46 B5` |
+| 4I_2 VER0 | Anti-snore save | `6E 01 00 69 D8` |
+| 4I_2 VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| 4I_2 VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| 4I_2 VER0 | TV recall | `6E 01 00 58 C7` |
+| 4I_2 VER0 | TV save | `6E 01 00 64 D3` |
+| 4I_2 VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| 4I_2 VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| 4I_2 VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
+| 4I_2 VER0 | Memory 2 save | `6E 01 00 2C 9B` |
+| 4I_2 VER0 | Memory 3 recall | `6E 01 00 30 9F` |
+| 4I_2 VER0 | Memory 3 save | `6E 01 00 2D 9C` |
+| 4I_2 VER0 | Head massage intensity up | `6E 01 00 4C BB` |
+| 4I_2 VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
+| 4I_2 VER0 | Massage mode | `6E 01 00 48 B7` |
+| 4I_2 VER0 | 10 minutes | `6E 01 00 5F CE` |
+| 4I_2 VER0 | 20 minutes | `6E 01 00 63 D2` |
+| 4I_2 VER0 | 30 minutes | `6E 01 00 61 D0` |
+| 4I_2 VER0 | Head and foot massage off | `6E 01 00 5E CD` |
+| 4I_2 VER1 | Head and foot massage off | `6E 01 00 5E CD` |
+| 4I_2 VER1 | Massage mode | `6E 01 00 48 B7` |
+| 4I_2 VER1 | 10 minutes | `6E 01 00 5F CE` |
+| 4I_2 VER1 | 20 minutes | `6E 01 00 63 D2` |
+| 4I_2 VER1 | 30 minutes | `6E 01 00 61 D0` |
+| 4I_2 | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| B1RN VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| B1RN VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| B1RN VER0 | Anti-snore recall | `6E 01 00 46 B5` |
+| B1RN VER0 | Anti-snore save | `6E 01 00 69 D8` |
+| B1RN | Factory reset (confirmed) | `6E 01 00 62 D1` |
+| C5RN VER0 | All motors up | `6E 01 00 56 C5` |
+| C5RN VER0 | All motors down | `6E 01 00 57 C6` |
+| C5RN VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| C5RN VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| C5RN VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
+| C5RN VER0 | Memory 2 save | `6E 01 00 2C 9B` |
+| C5RN VER0 | Memory 3 recall | `6E 01 00 30 9F` |
+| C5RN VER0 | Memory 3 save | `6E 01 00 2D 9C` |
+| CFRM VER0 | Anti-snore recall | `6E 01 00 46 B5` |
+| CFRM VER0 | Anti-snore save | `6E 01 00 69 D8` |
+| CFRM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| CFRM VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| CFRM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| CFRM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| CFRM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
+| CFRM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
+| CFRM VER0 | Massage mode | `6E 01 00 48 B7` |
+| CFRM VER0 | 10 minutes | `6E 01 00 5F CE` |
+| CFRM VER0 | 20 minutes | `6E 01 00 63 D2` |
+| CFRM VER0 | 30 minutes | `6E 01 00 61 D0` |
+| CFRM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
+| CFRM | Toggle child lock | `6E 01 00 84 F3` |
+| CFRM | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
+| CFRM | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 01 2C A6` |
+| E6RM VER0 | Sixth motor up | `6E 01 00 73 E2` |
+| E6RM VER0 | Sixth motor down | `6E 01 00 74 E3` |
+| E6RM VER0 | Anti-snore recall | `6E 01 00 46 B5` |
+| E6RM VER0 | Anti-snore save | `6E 01 00 69 D8` |
+| E6RM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| E6RM VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| E6RM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| E6RM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| E6RM VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
+| E6RM VER0 | Memory 2 save | `6E 01 00 2C 9B` |
+| HSRM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| HSRM VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| HSRM VER0 | TV recall | `6E 01 00 58 C7` |
+| HSRM VER0 | TV save | `6E 01 00 64 D3` |
+| HSRM VER0 | Anti-snore recall | `6E 01 00 46 B5` |
+| HSRM VER0 | Anti-snore save | `6E 01 00 69 D8` |
+| HSRM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| HSRM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| HSRM VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
+| HSRM VER0 | Memory 2 save | `6E 01 00 2C 9B` |
+| HSRM VER0 | Memory 3 recall | `6E 01 00 30 9F` |
+| HSRM VER0 | Memory 3 save | `6E 01 00 2D 9C` |
+| HSRM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
+| HSRM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
+| HSRM VER0 | Massage mode | `6E 01 00 48 B7` |
+| HSRM VER0 | 10 minutes | `6E 01 00 5F CE` |
+| HSRM VER0 | 20 minutes | `6E 01 00 63 D2` |
+| HSRM VER0 | 30 minutes | `6E 01 00 61 D0` |
+| HSRM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
+| HSRM VER0 | Heating 30 minutes | `6E 01 00 A1 10` |
+| HSRM VER0 | Heating 60 minutes | `6E 01 00 A2 11` |
+| HSRM VER0 | Heating low | `6E 01 00 9D 0C` |
+| HSRM VER0 | Heating medium | `6E 01 00 9E 0D` |
+| HSRM VER0 | Heating high | `6E 01 00 9F 0E` |
+| HSRM VER0 | Heating off | `6E 01 00 9C 0B` |
+| P2RM VER0 | Lift up | `6E 01 00 43 B2` |
+| P2RM VER0 | Lift down | `6E 01 00 44 B3` |
+| P2RM VER0 | Tilt up | `6E 01 00 5B CA` |
+| P2RM VER0 | Tilt down | `6E 01 00 5C CB` |
+| P2RM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| P2RM VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| P2RM VER0 | Anti-snore recall | `6E 01 00 46 B5` |
+| P2RM VER0 | Anti-snore save | `6E 01 00 69 D8` |
+| P2RM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| P2RM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| P2RM VER0 | Memory 2 recall | `6E 01 00 2F 9E` |
+| P2RM VER0 | Memory 2 save | `6E 01 00 2C 9B` |
+| UYRM VER0 | Zero gravity recall | `6E 01 00 45 B4` |
+| UYRM VER0 | Zero gravity save | `6E 01 00 66 D5` |
+| UYRM VER0 | Anti-snore recall | `6E 01 00 46 B5` |
+| UYRM VER0 | Anti-snore save | `6E 01 00 69 D8` |
+| UYRM VER0 | Memory 1 recall | `6E 01 00 2E 9D` |
+| UYRM VER0 | Memory 1 save | `6E 01 00 2B 9A` |
+| UYRM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
+| UYRM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
+| UYRM VER0 | Massage mode | `6E 01 00 48 B7` |
+| UYRM VER0 | 10 minutes | `6E 01 00 5F CE` |
+| UYRM VER0 | 20 minutes | `6E 01 00 63 D2` |
+| UYRM VER0 | 30 minutes | `6E 01 00 61 D0` |
+| UYRM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
+| ZQRM VER0 | Memory 3 recall | `6E 01 00 30 9F` |
+| ZQRM VER0 | Memory 3 save | `6E 01 00 2D 9C` |
+| ZQRM VER0 | Memory 4 recall | `6E 01 00 B2 21` |
+| ZQRM VER0 | Memory 4 save | `6E 01 00 B3 22` |
+| ZQRM VER0 | Head massage intensity up | `6E 01 00 4C BB` |
+| ZQRM VER0 | Foot massage intensity up | `6E 01 00 4E BD` |
+| ZQRM VER0 | Massage mode | `6E 01 00 48 B7` |
+| ZQRM VER0 | 10 minutes | `6E 01 00 5F CE` |
+| ZQRM VER0 | 20 minutes | `6E 01 00 63 D2` |
+| ZQRM VER0 | 30 minutes | `6E 01 00 61 D0` |
+| ZQRM VER0 | Head and foot massage off | `6E 01 00 5E CD` |
+| ZQRM | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
+| ZQRM | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 01 2C A6` |
 | 2i, 3i, 4i | Head target example (25°) | `6E 20 0A 01 03 01 01 00 19 B7` |
+| 4i VER1 | Head target example (10°) | `6E 88 30 0A 30` |
+| 4i VER1 | Example massage intensity 3 and 2 | `6E 88 A0 13 A9` |
 | 2i, 3i, 4i | Alarm clock example (07:21:30) | `6E 13 07 15 9D` / `6E 14 1E FF 9F` |
 | 4i | Foot massage intensity example (5) | `6E 20 09 02 01 01 02 05 A2` |
+| Calendar layouts | List alarms | `6E 20 08 05 01 00 00 9C` |
+| Calendar layouts | Save slot 1 at 07:30 Monday | `6E 20 0D 05 01 01 01 00 07 1E 45 81 8E` |
+| Calendar layouts | Delete slot 1 | `6E 20 08 05 02 01 01 9F` |
+| UYRM, VYRM | Aroma mode 2, mode 3 and pause at defaults | `6E 1B 01 00 8A` / `6E 1C 01 00 8B` / `6E 1D 02 00 8D` |
 | All motor layouts | End gesture | `6E 01 00 6E DD` |
 
 | Waist mattress side | Control | Frames in option order |
@@ -853,12 +1074,15 @@ Each gesture keeps its chosen mode through release.
 
 #### Timing
 
-The primary receiver requires a complete role tuple on the first matching
-service in the app's [transport order](#transports). The version probe uses
-the notification link, and the absence of a recognized version reply selects
-VER0. If VER1 arrives during VER0 startup, the initialization switches to
-VER1. Gestures on one receiver use mode 0. Ending a gesture sends its release
-on the original connection. An idle STOP has no proven standalone command.
+The receiver first checks the known services in the app's
+[transport order](#transports). If the named characteristics exist but
+their properties are unsuitable, or no known service is present, it tries
+the first non-system service. A fallback writer and its notification
+characteristics must belong to that service.
+
+Without a recognized version reply, startup uses VER0. A late version
+reply switches to the matching startup sequence. Gesture release uses
+the same mode and connection as the command that started it.
 
 <!-- generated:thomas-timing -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -882,7 +1106,9 @@ on the original connection. An idle STOP has no proven standalone command.
 
 A partial firmware reply pauses writes until it resolves. A late recognized
 reply selects the corresponding startup sequence on the same receiver.
-VER2 angle and range replies update the 2i, 3i and 4i sliders. A checksum-valid
+Angle, range, massage and numbered-mode replies update the matching typed
+controls. The legacy bed self-test is available after its capability reply.
+A checksum-valid
 powered waist initialization reply enables the accessory on the current
 connection. A power-off reply withdraws its controls. The
 sleep receiver's checksum-valid attributes enable settings and establish
@@ -897,10 +1123,22 @@ GARM, EARm, 2i, 3i and 4i offer a one-shot bed alarm after the receiver
 confirms alarm support. GARM and the three VER2 layouts offer Memory 1 as
 the wake position. EARm also offers Memory 2 and named positions.
 
+Calendar layouts use **Set alarm** with weekdays and up to seven slots.
+**Refresh alarms** reads the list and sets the clock. After that action
+finishes on the current connection with records from the bed, omit the slot
+to add an alarm in the first gap. Automatic selection reserves slots the bed
+has reported or Home Assistant has written on this connection. Supply a slot
+to update or delete an alarm, or if the bed reported no records.
+**Sync clock** sets the clock as a separate action.
+
+Use **Richmat MH: set aromatherapy timers** on UYRM and VYRM after the bed
+reports the accessory. The action sends all three timer settings together.
+
 #### Evidence
 
-Based on Thomas Cole Sleep 1.0.1 (2), including its single-device legacy
-and VER2 layouts, powered waist page, and separate OLD sleep Settings route.
+Based on Thomas Cole Sleep 1.0.1 (2), including its legacy and typed bed
+pages, powered waist page, and separate OLD sleep Settings route. The command
+table shows representative layouts. Hardware behavior remains unverified.
 
 ### Richmat remotes
 

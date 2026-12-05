@@ -91,8 +91,10 @@ def receiver(*, address=ADDRESS, write=("write",), notify=("notify",)):
     )
 
 
-async def build(client, model="y5rm", *, snapshot=None):
+async def build(client, model="y5rm", *, snapshot=None, motor_group=None):
     data = {"capabilities": {"richmat_mh": snapshot}} if snapshot else {}
+    if motor_group is not None:
+        data["richmat_thomas_motor_group"] = motor_group
     variant = f"model_{model}" if model is not None else "auto"
     coordinator = _tool().Coordinator(BED_TYPE_RICHMAT_THOMAS, variant, data)
     coordinator.address = ADDRESS
@@ -257,19 +259,15 @@ async def test_garm_public_accessories_require_stock_page_flags(hass: HomeAssist
     light = rgb_light(hass, coordinator, controller)
     buttons = {spec.key: spec for spec in controller.controller_button_specs}
     assert not any("light_lock" in key for key in buttons)
-    timer = next(
-        spec for spec in controller.controller_number_specs if spec.key.endswith("_timer_minutes")
-    )
+    assert not {f"richmat_mh_{code}" for code in ("d4", "d5", "d6", "d8")} & buttons.keys()
     snore = next(spec for spec in controller.controller_select_specs if "snore" in spec.key)
-    assert timer.native_max_value == 15
+    assert controller.light_timer_options[-1] == "15 min"
     client.write_gatt_char.reset_mock()
     with virtual_clock():
-        for code in ("d4", "d5", "d6", "d8"):
-            await buttons[f"richmat_mh_{code}"].press_fn(controller)
         await light.async_turn_off()
         await controller.set_light_color((0x12, 0x34, 0x56))
-        await timer.set_fn(controller, 15)
-        await timer.set_fn(controller, 0)
+        await controller.set_light_timer("15 min")
+        await controller.set_light_timer("Always on")
         await snore.select_fn(controller, "anti_snore")
         await snore.select_fn(controller, "off")
         await controller.richmat_mh_alarm(
@@ -287,14 +285,6 @@ async def test_garm_public_accessories_require_stock_page_flags(hass: HomeAssist
             slot=None,
         )
     assert frames(client) == [
-        "6e0100d443",
-        RELEASE,
-        "6e0100d544",
-        RELEASE,
-        "6e0100d645",
-        RELEASE,
-        "6e0100d847",
-        RELEASE,
         "6e010075e4",
         RELEASE,
         "6e0cff128b6e0d345605",
@@ -605,13 +595,13 @@ async def test_ver2_blocks_startup_and_commands():
     assert frames(client) == [VERSION]
 
 
-async def test_idea_selection_requires_an_affirmative_ver2_reply():
+async def test_idea_selection_has_a_separate_legacy_surface_on_ver0():
     client = receiver()
     _, controller = await build(client, model="4i")
-    with pytest.raises(BedNotConnectedError, match="firmware"):
-        await connect(controller)
-    assert not controller.motor_control_specs
-    assert frames(client) == [VERSION]
+    await connect(controller)
+    assert controller.motor_control_specs
+    assert not controller.controller_number_specs
+    assert frames(client) == LEGACY_INIT
 
 
 async def test_late_fragmented_ver1_switches_branch_before_motion_is_enabled():

@@ -453,6 +453,7 @@ from .profiles import logicdata as logicdata_profiles
 from .profiles import malouf as malouf_profiles
 from .profiles import okimattmotion as okimattmotion_app
 from .profiles import ortho_falcon as ortho_app
+from .profiles import richmat_thomas as thomas_app
 from .profiles import roewa as roewa_app
 from .profiles import sleep_assist_pro as sleep_assist_pro_app
 from .profiles import sleep_assistant as sleep_assistant_app
@@ -2312,6 +2313,14 @@ def _richmat_mh_errors(data: Mapping[str, Any]) -> dict[str, str]:
     name = name if isinstance(name, str) and not is_mac_like_name(name) else None
     _model, problem = resolve_model(app, data.get(CONF_PROTOCOL_VARIANT, VARIANT_AUTO), name)
     return {CONF_PROTOCOL_VARIANT: f"richmat_mh_{problem}"} if problem else {}
+
+
+def _thomas_model_default(data: Mapping[str, Any]) -> object:
+    from .beds.richmat_mh.controller import resolve_model
+
+    name = data.get(CONF_BLE_DEVICE_NAME)
+    model, _ = resolve_model(thomas_app.APP, VARIANT_AUTO, name if isinstance(name, str) else None)
+    return f"model_{model}" if model else REQUIRED
 
 
 def _limoss_remote_errors(data: Mapping[str, Any]) -> dict[str, str]:
@@ -4855,13 +4864,25 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 CONF_PROTOCOL_VARIANT,
                 _routes(bed_type),
                 (lambda _data: REQUIRED)
-                if bed_type in (BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH) else "auto",
+                if bed_type == BED_TYPE_POSH_LAVISH else "auto",
             ),),
             validate=_richmat_mh_errors,
             imports=("beds.richmat_mh.controller",),
         )
-        for bed_type in RICHMAT_MH_BED_TYPES
+        for bed_type in RICHMAT_MH_BED_TYPES if bed_type != BED_TYPE_RICHMAT_THOMAS
     },
+    BED_TYPE_RICHMAT_THOMAS: _asking(
+        BED_TYPE_RICHMAT_THOMAS,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_RICHMAT_THOMAS),
+                     _thomas_model_default, searchable=True),
+            Question(thomas_app.MOTOR_GROUP, thomas_app.MOTOR_GROUPS, "single",
+                     when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.IN,
+                           "value": ["model_2i", "model_3i", "model_4i"]}),
+        ),
+        validate=_richmat_mh_errors,
+        imports=("beds.richmat_mh.controller",),
+    ),
     # A Fuzion entry controls one side; a standalone BAM/MCR entry exposes both,
     # so only Fuzion asks. Auto keeps the left side, as before. Both transports
     # report positions, and each asks angle sensing as Reverie does.
