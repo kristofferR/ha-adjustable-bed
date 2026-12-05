@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING
 
+from ...codec import richmat as codec
 from ...errors import invalid
 from ...profiles.richmat import TOPCARE, TOPCARE_INITIALIZATION, Button
 from ..base import BedController
@@ -47,6 +48,29 @@ class TopcareController(FixedRichmatAppController):
             invert_encoding=True,
             immediate_timed_pulse=False,
         )
+        self._notification_buffer = codec.NextHeaderBuffer(
+            length_prefixed_non_bed=False,
+            resync_short_bed_records=True,
+            split_common_at_header=False,
+        )
+        self._motor_travel_inches: dict[str, float] = {}
+
+    def _receive_notification(self, sender: str, data: bytes) -> None:
+        super()._receive_notification(sender, data)
+        for record in self._notification_buffer.feed(data):
+            if (reading := codec.decode_motor_travel(record)) is not None:
+                motor_type, inches = reading
+                self._motor_travel_inches[str(motor_type)] = inches
+
+    def _reset_notification_state(self) -> None:
+        self._notification_buffer.expire()
+        self._motor_travel_inches.clear()
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        if not self._motor_travel_inches:
+            return {}
+        return {"motor_travel_inches": self._motor_travel_inches.copy()}
 
     @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:

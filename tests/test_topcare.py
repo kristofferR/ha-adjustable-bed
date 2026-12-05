@@ -1,4 +1,4 @@
-"""TOP CARE 1.0.0's bounded motor surface, without sensor or parser inference."""
+"""TOP CARE 1.0.0's bounded motor controls and measured travel."""
 
 from __future__ import annotations
 
@@ -27,6 +27,10 @@ from tests.test_atlas_lift import client_on, frames, packet_info, session_for
 from tests.test_richmat_family_flow import setup_flow
 
 FROZEN = json.loads((Path(__file__).parent / "fixtures/topcare_vectors.json").read_text())
+# Synthetic frames from the frozen receive layout, including a marker in the payload.
+TRAVEL_30_1 = bytes.fromhex("6e 20 0b 01 02 03 6e 01 2d 02 3d")
+TRAVEL_51_3 = bytes.fromhex("6e 20 0c 01 02 02 00 02 01 03 7f 24")
+TRAVEL_3_7 = bytes.fromhex("6e 20 0b 01 02 03 00 00 25 02 c6")
 
 
 def service(key="n1", properties=("write",)):
@@ -288,6 +292,66 @@ async def test_raw_diagnostic_subscription_is_current_and_cleanup_is_exact():
     await ctrl.async_on_connect(session_for(ctrl, new))
     notify(rx, bytearray(b"old session"))
     ctrl.forward_raw_notification.assert_called_once()
+
+
+async def test_motor_travel_reassembles_and_keeps_latest_reading_per_reported_type():
+    gatt = service()
+    client = client_on(gatt)
+    ctrl = TopcareController(MagicMock(client=client))
+    await ctrl.async_on_connect(session_for(ctrl, client))
+    notify = client.start_notify.await_args.args[1]
+    rx = gatt.characteristics[1]
+    client.write_gatt_char.reset_mock()
+
+    notify(rx, bytearray(b"\xaa\xff" + TRAVEL_30_1[:1]))
+    notify(rx, bytearray(TRAVEL_30_1[1:7]))
+    assert ctrl.protocol_diagnostics == {}
+    notify(rx, bytearray(TRAVEL_30_1[7:] + TRAVEL_51_3))
+    assert ctrl.protocol_diagnostics == {"motor_travel_inches": {"2": 30.1, "3": 51.3}}
+
+    invalid_records = bytes.fromhex(
+        "6e 20 03 "  # Too short to include a checksum.
+        "6e 20 0b 01 02 03 00 00 25 02 00 "  # Wrong checksum.
+        "6e 20 0a 01 02 03 00 01 2d cc "  # Missing motor type.
+        "6e 20 0b 01 02 01 00 00 25 02 c4 "  # Wrong direction.
+        "6e 20 0b 01 03 02 00 00 25 02 c6"  # Unrelated motor operation.
+    )
+    notify(rx, bytearray(invalid_records))
+    assert ctrl.protocol_diagnostics == {"motor_travel_inches": {"2": 30.1, "3": 51.3}}
+    # The common candidate consumes the whole chunk, including any subsequent marker.
+    common = bytes.fromhex("6e 09 01 00 78")
+    notify(rx, bytearray(common + TRAVEL_3_7))
+    assert ctrl.protocol_diagnostics == {"motor_travel_inches": {"2": 30.1, "3": 51.3}}
+    notify(rx, bytearray(invalid_records + TRAVEL_3_7))
+    assert ctrl.protocol_diagnostics == {"motor_travel_inches": {"2": 3.7, "3": 51.3}}
+    assert ctrl.position_number_specs == ()
+    client.write_gatt_char.assert_not_awaited()
+
+
+async def test_motor_travel_is_scoped_to_the_active_subscription():
+    gatt = service()
+    client = client_on(gatt)
+    ctrl = TopcareController(MagicMock(client=client))
+    await ctrl.async_on_connect(session_for(ctrl, client))
+    old_notify = client.start_notify.await_args.args[1]
+    rx = gatt.characteristics[1]
+    old_notify(rx, bytearray(TRAVEL_51_3 + TRAVEL_30_1[:7]))
+    assert ctrl.protocol_diagnostics == {"motor_travel_inches": {"3": 51.3}}
+
+    await ctrl.stop_notify()
+    await ctrl.start_notify()
+    notify = client.start_notify.await_args.args[1]
+    notify(rx, bytearray(TRAVEL_30_1[7:]))
+    assert ctrl.protocol_diagnostics == {}
+    notify(rx, bytearray(TRAVEL_30_1[:7]))
+    old_notify(rx, bytearray(TRAVEL_30_1[7:]))
+    assert ctrl.protocol_diagnostics == {}
+    notify(rx, bytearray(TRAVEL_30_1[7:]))
+    assert ctrl.protocol_diagnostics == {"motor_travel_inches": {"2": 30.1}}
+
+    ctrl.on_disconnect()
+    notify(rx, bytearray(TRAVEL_51_3))
+    assert ctrl.protocol_diagnostics == {}
 
 
 async def test_old_movement_cannot_cross_connection_replacement_or_cleanup():
