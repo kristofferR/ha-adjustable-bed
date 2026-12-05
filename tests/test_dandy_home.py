@@ -22,7 +22,7 @@ from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import button
-from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.alarm import ALARM_WRITE_ADMISSION, AlarmRequest
 from custom_components.adjustable_bed.beds.dandy_home import DandyHomeController
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.bluetooth_transport import TransportClass
@@ -327,24 +327,24 @@ async def test_alarm_diagnostic_does_not_write_without_full_admission(receiver, 
 
 
 @pytest.mark.parametrize(
-    ("name", "advertisement", "query", "clock", "table", "empty", "armed", "legacy", "repeats"),
+    ("name", "advertisement", "query", "clock", "table", "empty", "armed", "repeats"),
     [
         (
             "receiver", OK6, "e28003009a", "e780017e0b03050709f6", "ed8003062d830e0000000000000000cb",
-            "ed80030000000000000000000000008f", ALARM_REPLY.replace(" ", ""), False, 2,
+            "ed80030000000000000000000000008f", ALARM_REPLY.replace(" ", ""), 2,
         ),
         (
             "smartbed0123456789", b"", "2a000003810101", "aa00000301071a0c0304050709", "aa000003020701830201062d00",
-            "2a000003810001000000000000", "2a000003810001830201062d00", False, 1,
+            "2a000003810001000000000000", "2a000003810001830201062d00", 1,
         ),
         (
             "receiver", bytes.fromhex("08ff5900444f540002"), "00c0", "07041a0c0304050709", "07058302062d000100",
-            "a50c0000000000000000", "a50c00008302062d0001", True, 1,
+            "a50c0000000000000000", "a50c00008302062d0001", 1,
         ),
     ],
 )
 async def test_alarm_writes_and_verifies_each_app_dialect(
-    receiver, monkeypatch, name, advertisement, query, clock, table, empty, armed, legacy, repeats,
+    receiver, monkeypatch, name, advertisement, query, clock, table, empty, armed, repeats,
 ):
     _, controller, client, writer = receiver
     reader = _enable_alarm_gatt(client, writer)
@@ -372,8 +372,78 @@ async def test_alarm_writes_and_verifies_each_app_dialect(
             confirm_custom_position=True, reference_time=now,
         ))
     actual = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
-    assert actual == [*([clock] if legacy else []), query, clock, *[table] * repeats, query]
+    assert actual == [query, clock, *[table] * repeats, query]
     assert controller.protocol_diagnostics["alarm_status"]["time"] == "06:45"
+
+
+@pytest.mark.parametrize("case", ["legacy", "owned_near", "foreign_matching", "invalid_batch"])
+async def test_alarm_admission_checks_receiver_and_batch_before_setting_writes(receiver, monkeypatch, case):
+    _, controller, client, writer = receiver
+    reader = _enable_alarm_gatt(client, writer)
+    now = datetime(2026, 12, 3, 5, 7, 40, tzinfo=UTC)
+    dialect = profile.LEGACY if case == "legacy" else profile.V6
+    advertisement = bytes.fromhex("08ff5900444f540002") if case == "legacy" else OK6
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.dandy_home.dt_util.now", lambda: now)
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.dandy_home.async_freshest_raw_advertisements",
+        lambda *_: (("receiver", advertisement),),
+    )
+    alarm = AlarmRequest(
+        enabled=True, hour=6, minute=45, wake_action="memory_1",
+        confirm_custom_position=True, reference_time=now,
+    )
+    if case == "owned_near":
+        current = profile.Version6AlarmStatus("05:08", 0x10, 0x0E, False)
+        controller.restore_persisted_app_state({
+            "alarm_dialect": "version_6",
+            "owned_alarm": {"time": "05:08", "day_mask": 0x10, "position_code": 0x0E,
+                            "secondary_data_present": False},
+            "once_at": "2026-12-03T05:08:00+00:00",
+        })
+    elif case == "invalid_batch":
+        current = profile.Version6AlarmStatus(None, 0, None, False)
+    else:
+        current = profile.alarm_target(dialect, alarm)
+
+    query = profile.ALARM_QUERIES[dialect]
+    queried = False
+
+    async def write(char, frame, *, response):
+        nonlocal queried
+        assert response and char is writer and frame == query
+        queried = True
+        callback = client.start_notify.await_args.args[1]
+        reply = (
+            bytes.fromhex("a50c00001002062d0001") if case == "legacy"
+            else profile.alarm_frame(dialect, current)
+        )
+        callback(reader, bytearray(reply))
+
+    def rejected_batch():
+        assert queried
+        raise ServiceValidationError("Another selected receiver disconnected")
+
+    client.write_gatt_char.side_effect = write
+    match case:
+        case "legacy":
+            with pytest.raises(ServiceValidationError) as error:
+                await controller.sync_clock()
+            assert error.value.translation_key == "dandy_home_alarm_too_near"
+        case "owned_near":
+            with pytest.raises(ServiceValidationError) as error:
+                await controller.configure_alarm(alarm)
+            assert error.value.translation_key == "dandy_home_alarm_too_near"
+        case "foreign_matching":
+            await controller.configure_alarm(alarm)
+            assert controller.persisted_app_state["owned_alarm"] is None
+            assert controller.persisted_app_state["once_at"] is None
+        case "invalid_batch":
+            with (
+                ALARM_WRITE_ADMISSION.set(rejected_batch),
+                pytest.raises(ServiceValidationError, match="Another selected receiver disconnected"),
+            ):
+                await controller.configure_alarm(alarm)
+    client.write_gatt_char.assert_awaited_once()
 
 
 async def test_save_holds_the_preset_for_the_app_stream_without_a_final_stop(receiver):

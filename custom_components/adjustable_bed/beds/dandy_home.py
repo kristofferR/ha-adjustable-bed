@@ -14,7 +14,7 @@ from bleak.exc import BleakError
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from ..alarm import AlarmCapability, AlarmRequest
+from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ..bluetooth_freshness import async_freshest_raw_advertisements
 from ..codec.okin_nframe import frame40
 from ..command_scheduler import current_command_context, note_frame_skipped
@@ -392,11 +392,6 @@ class DandyHomeController(BedController):
             assert saved is not None
             candidates = (saved, *(dialect for dialect in candidates if dialect is not saved))
         for dialect in candidates:
-            if dialect is profile.LEGACY:
-                await self._write_alarm(
-                    link, profile.alarm_clock(dialect, dt_util.now()), admit, cancel, track=False,
-                )
-                await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_RETRY_GAP_S, cancel)
             for _ in range(2):
                 try:
                     current = await self._query_alarm(link, reader, dialect, admit, cancel, track=track)
@@ -418,37 +413,59 @@ class DandyHomeController(BedController):
         target = profile.alarm_target(dialect, alarm)
         if current.secondary_data_present:
             raise invalid("dandy_home_alarm_conflict")
-        if current != target:
-            owns_current = dialect is self._alarm_dialect and current == self._owned_alarm
-            if current.time is not None and not owns_current and (
-                alarm.enabled or not alarm.confirm_custom_position or observed != current
-            ):
-                raise invalid("dandy_home_alarm_conflict")
-            if (
-                dialect is profile.LEGACY and dialect is not self._alarm_dialect
-                and self._alarm_selection()[0][0] is not dialect and self._owned_alarm is None
-            ):
-                raise self.not_supported("changing an unqualified legacy alarm")
-            if alarm.enabled:
-                when = alarm.occurrence()
-                if (when.timestamp() - dt_util.now().timestamp()) < 5:
-                    raise invalid("dandy_home_alarm_too_near")
-                await self._write_alarm(
-                    link, profile.alarm_clock(dialect, dt_util.now()), admit, cancel, track=False,
-                )
-                await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_RETRY_GAP_S, cancel)
-            frame = profile.alarm_frame(dialect, target)
-            await self._write_alarm(link, frame, admit, cancel, track=True)
-            if dialect is profile.V6:
-                await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_RETRY_GAP_S, cancel)
-                await self._write_alarm(link, frame, admit, cancel, track=True)
-            await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_SETTLE_S[dialect], cancel)
-            confirmed = await self._query_alarm(link, reader, dialect, admit, cancel)
-            self._alarm_status = confirmed
-            if confirmed != target:
-                raise failed("dandy_home_alarm_unconfirmed")
-        else:
+        if current == target:
+            # Matching bytes do not establish ownership or date for a foreign alarm.
             note_frame_skipped()
+            return
+        owns_current = dialect is self._alarm_dialect and current == self._owned_alarm
+        if current.time is not None and not owns_current and (
+            alarm.enabled or not alarm.confirm_custom_position or observed != current
+        ):
+            raise invalid("dandy_home_alarm_conflict")
+        candidates = self._alarm_selection()[0]
+        if (
+            dialect is profile.LEGACY and dialect is not self._alarm_dialect
+            and (not candidates or candidates[0] is not dialect) and self._owned_alarm is None
+        ):
+            raise self.not_supported("changing an unqualified legacy alarm")
+
+        batch_admission = ALARM_WRITE_ADMISSION.get()
+        setting_submitted = False
+
+        def admit_setting() -> None:
+            admit()
+            if not setting_submitted and batch_admission is not None:
+                batch_admission()
+
+        def mark_setting_submitted() -> None:
+            nonlocal setting_submitted
+            setting_submitted = True
+
+        if alarm.enabled:
+            when = alarm.occurrence()
+
+            def admit_clock() -> None:
+                self._check_clock_write(current, admit_setting)
+                if when.timestamp() - dt_util.now().timestamp() < 5:
+                    raise invalid("dandy_home_alarm_too_near")
+
+            await self._write_alarm(
+                link, profile.alarm_clock(dialect, dt_util.now()), admit_clock, cancel,
+                track=False, on_submit=mark_setting_submitted,
+            )
+            await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_RETRY_GAP_S, cancel)
+        frame = profile.alarm_frame(dialect, target)
+        await self._write_alarm(
+            link, frame, admit_setting, cancel, track=True, on_submit=mark_setting_submitted,
+        )
+        if dialect is profile.V6:
+            await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_RETRY_GAP_S, cancel)
+            await self._write_alarm(link, frame, admit, cancel, track=True)
+        await self._wait_until(asyncio.get_running_loop().time() + profile.ALARM_SETTLE_S[dialect], cancel)
+        confirmed = await self._query_alarm(link, reader, dialect, admit, cancel)
+        self._alarm_status = confirmed
+        if confirmed != target:
+            raise failed("dandy_home_alarm_unconfirmed")
         self._alarm_dialect = dialect
         self._owned_alarm = target if alarm.enabled else None
         self._once_at = alarm.occurrence() if alarm.enabled and not alarm.weekdays else None
@@ -476,14 +493,22 @@ class DandyHomeController(BedController):
             for when in (first, first + timedelta(days=1))
         )
 
+    def _check_clock_write(
+        self, current: profile.Version6AlarmStatus, admit: Callable[[], None],
+    ) -> None:
+        admit()
+        if not self._clock_is_safe(current, dt_util.now()):
+            raise invalid("dandy_home_alarm_too_near")
+
     async def sync_clock(self) -> None:
         link, reader = self._alarm_link()
         cancel = self._coordinator.cancel_command
         dialect, current, admit = await self._find_alarm(link, reader, cancel)
         now = dt_util.now()
-        if not self._clock_is_safe(current, now):
-            raise invalid("dandy_home_alarm_too_near")
-        await self._write_alarm(link, profile.alarm_clock(dialect, now), admit, cancel, track=True)
+        await self._write_alarm(
+            link, profile.alarm_clock(dialect, now), partial(self._check_clock_write, current, admit),
+            cancel, track=True,
+        )
         self._alarm_status = current
         self._alarm_dialect = dialect
         self._coordinator.save_app_state(self)
@@ -507,8 +532,10 @@ class DandyHomeController(BedController):
             current = await self._query_alarm(link, reader, dialect, admit, cancel)
             now = dt_util.now()
             self._alarm_status = current
-            if self._clock_is_safe(current, now):
-                await self._write_alarm(link, profile.alarm_clock(dialect, now), admit, cancel, track=False)
+            await self._write_alarm(
+                link, profile.alarm_clock(dialect, now), partial(self._check_clock_write, current, admit),
+                cancel, track=False,
+            )
 
     async def _write(
         self, link: _Link, word: int, cancel: asyncio.Event, *, track: bool,

@@ -6112,8 +6112,8 @@ Enable the diagnostic **Refresh alarm status** button to read the receiver's
 first alarm and check for other slots. The connection must support acknowledged
 writes and notifications or indications. Home Assistant uses the receiver's
 recent advertisement to choose the probe order, then qualifies the dialect
-with a reply on the same link. Legacy discovery starts with the app's clock
-write.
+with a reply on the same link. The Legacy query runs before any clock write
+so a previously armed alarm can be checked first.
 
 If movement ends without a confirmed STOP, alarm queries stay blocked across
 reconnects. To clear the block, send STOP on a qualified local BlueZ connection
