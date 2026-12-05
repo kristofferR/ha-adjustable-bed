@@ -169,6 +169,20 @@ async def test_write_echo_is_delivered_before_early_replies(session) -> None:
     assert state[key] is True
 
 
+async def test_massage_prediction_preserves_new_reports_for_the_same_zone(session) -> None:
+    controller, state, client, _, last = session
+    notify = client.start_notify.await_args_list[-1].args[1]
+
+    def report_levels(*_args, **_kwargs):
+        notify(last, bytearray.fromhex("0120"))
+
+    client.write_gatt_char.side_effect = report_levels
+    await controller.massage_head_up()
+    assert state[HEAD_LEVEL] == 3
+    await controller.massage_foot_up()
+    assert state[FOOT_LEVEL] == 1
+
+
 async def test_cancelled_motion_settles_before_stop(session) -> None:
     controller, _, client, _, _ = session
     movement = bytes.fromhex("ffffffff05000000039701")

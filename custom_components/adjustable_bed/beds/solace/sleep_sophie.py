@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Final
 from bleak.exc import BleakError
 
 from ...codec import ff_frame as codec
-from ...controller_state import StateKey
+from ...controller_state import AnyStateKey, StateKey
 from ...profiles import sleep_sophie as app
 from ...profiles.ff_frame import SOLACE_PROFILES, SolaceProfile
 from ...profiles.ff_frame import SolaceCommands as C
@@ -43,6 +43,7 @@ class SleepSophieController(SophieControls):
         self._query_replies: list[bytes] | None = None
         self._next_query_at = 0.0
         self._light_timer_resets = 0
+        self._massage_reports: dict[AnyStateKey, int] = {}
 
     @property
     def profile(self) -> SolaceProfile:
@@ -67,8 +68,14 @@ class SleepSophieController(SophieControls):
     async def _step_massage(
         self, key: StateKey[int], change: int, maximum: int, frame: bytes
     ) -> None:
-        current = self._coordinator.controller_state.get(key, 0)
-        with self.sent_state(key(max(0, min(maximum, current + change)))):
+        current = self._coordinator.controller_state.get(key) or 0
+        generation, report = self._generation, self._massage_reports.get(key)
+        with self.sent_state(
+            key(max(0, min(maximum, current + change))),
+            is_current=lambda: (
+                self._generation == generation and self._massage_reports.get(key) == report
+            ),
+        ):
             await self.write_command(frame)
 
     async def massage_head_up(self) -> None:
@@ -203,7 +210,10 @@ class SleepSophieController(SophieControls):
 
     def _publish_reply(self, data: bytes) -> None:
         updates = self._saved_positions.consume(data)
-        updates.extend(massage_feedback(data))
+        massage = massage_feedback(data)
+        for update in massage:
+            self._massage_reports[update.key] = self._massage_reports.get(update.key, 0) + 1
+        updates.extend(massage)
         if timer_expired(data):
             self._light_timer_resets += 1
             updates.append(LIGHT_TIMER_OPTION(None))
