@@ -433,8 +433,8 @@ def ergosportive_secondary_release() -> bytes:
 
 
 @dataclass(slots=True)
-class ErgoSportiveNormalSensor:
-    """Only an explicitly selected OldDSP normal stream, never auto DSP/side inference.
+class ErgoSportiveSensor:
+    """Accumulate the app's live readings for one configured sleeper.
 
     Refuse truncated data safely. The app has no checksum/length gate here;
     presence values other than 0/1 retain prior readings, including signed rates.
@@ -444,19 +444,58 @@ class ErgoSportiveNormalSensor:
     presence: bool | None = None
     twitch: int = 0
 
-    def feed(self, data: bytes) -> bool:
+    def feed(self, data: bytes, *, new_dsp: bool = False, single: bool = True) -> bool:
         if len(data) < 15 or data[0] != 0x8A:
             return False
-        if data[14] == 0:
-            self.heart, self.respiration = signed(data[9]), signed(data[10])
+        present = data[1] == 0x0E if new_dsp and single else data[14] == 0
+        if present:
+            self.heart, self.respiration = signed(data[9]), signed(data[11 if new_dsp else 10])
             self.presence = True
-            self.twitch += bool(data[12])
+            self.twitch += bool(data[13 if new_dsp else 12])
             return True
         if data[14] == 1:
             self.heart = self.respiration = None
             self.presence, self.twitch = False, 0
             return True
         return False
+
+
+@dataclass(frozen=True, slots=True)
+class ErgoSportiveFeedback:
+    lamp: bool | None = None
+    timer_minutes: int | None = None
+    brightness: int | None = None
+
+
+def ergosportive_feedback(data: bytes, *, hardware_218: bool) -> ErgoSportiveFeedback:
+    """Decode only the remote's exact status branches and readable fields."""
+    if len(data) >= 20 and data[:4] == b"\xdd\xee\x14\x94":
+        return ErgoSportiveFeedback(
+            lamp=data[15] >> 6 == 1 if hardware_218 else None,
+            brightness=data[19],
+        )
+    if data[:2] == b"\xdd\xee" and len(data) in (19, 22, 32) and data[3] == 1:
+        light, timer = {19: (14, 15), 22: (15, 16), 32: (19, 21)}[len(data)]
+        return ErgoSportiveFeedback(
+            lamp=data[light] >> 6 == 1,
+            timer_minutes={255: 0, 1: 10, 2: 20, 3: 30}.get(data[timer]),
+        )
+    return ErgoSportiveFeedback()
+
+
+def ergosportive_control_box(data: bytes) -> tuple[str, int] | None:
+    if len(data) <= 36 or data[:2] != b"\xdd\xee" or data[3] != 0xB0:
+        return None
+    try:
+        decoded = json.loads(data[4:-3])
+    except (ValueError, UnicodeError):
+        return None
+    if not isinstance(decoded, dict) or not isinstance(payload := decoded.get("data"), dict):
+        return None
+    name, version = payload.get("BTname"), payload.get("fws")
+    if isinstance(name, str) and type(version) is int and version >= 0:
+        return name, version
+    return None
 
 
 # Softide 1.2.4's auxiliary records are frozen literals, not an inferred

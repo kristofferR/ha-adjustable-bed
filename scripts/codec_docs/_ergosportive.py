@@ -11,7 +11,7 @@ GUIDE = "docs/beds/sleep-assistant.md"
 def profiles() -> str:
     return _block(
         _table(
-            ("Release selection", "Bed type", "Movement refresh", "Release", "Optional sensor"),
+            ("Release selection", "Bed type", "Movement refresh", "Release"),
             (
                 (
                     label,
@@ -19,11 +19,19 @@ def profiles() -> str:
                     f"{app.REFRESH_MS} ms",
                     f"{app.RELEASE_MS} ms neutral"
                     + (f", {app.SECONDARY_MS} ms secondary" if key == "hardware221" else ""),
-                    app.SENSORS["old_dsp_normal"],
                 )
                 for key, label in app.VARIANTS.items()
             ),
-        )
+        ),
+        _table(
+            ("Sensor layout", "Side tag at byte 15"),
+            (
+                (layout.label, ", ".join(
+                    f"{side}: {tag:02X}" for side, tag in layout.channels if tag is not None
+                ) or ("None" if layout.channels else "Sensor readings disabled"))
+                for layout in app.SENSOR_LAYOUTS.values()
+            ),
+        ),
     )
 
 

@@ -106,6 +106,7 @@ from .const import (
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOMOTION,
     BED_TYPE_ERGOMOTION_4,
+    BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
     BED_TYPE_FLEX_REMOTE,
@@ -1993,6 +1994,21 @@ def _detect_with_first_pass(
     if first.name(BED_TYPE_SMART_LIFE_BASE) and sleep_assistant_discovered(service_info.name or ""):
         result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SMART_LIFE_BASE]))
         result.signals.append("name:smart_life_base_app_candidate")
+    from .discovery_hints.ergosportive import accepts_name as ergosportive_accepts_name
+
+    if (
+        first.name(BED_TYPE_ERGOSPORTIVE)
+        and ergosportive_accepts_name(service_info.name or "")
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        signal = "name:ergosportive_app_candidate"
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_ERGOSPORTIVE, 0.3, [*result.signals, signal])
+        else:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_ERGOSPORTIVE,
+            ]))
+            result.signals.append(signal)
     from .profiles.sleep_assist_pro import route_for_id
 
     if route_for_id(service_info.name) and not any(

@@ -2656,6 +2656,9 @@
   },
   "entity": {
     "button": {
+      "ergosportive_refresh_report": {
+        "name": "Refresh bed report"
+      },
       "thighs_up": {
         "name": "Raise thighs"
       },
@@ -6870,6 +6873,12 @@
       "ergosportive_twitch": {
         "name": "Movement count"
       },
+      "ergosportive_twitch_left": {
+        "name": "Left movement count"
+      },
+      "ergosportive_twitch_right": {
+        "name": "Right movement count"
+      },
       "ergoguest_anti_snore_sensitivity": {
         "name": "Anti-snore sensitivity",
         "state": {
@@ -8939,6 +8948,9 @@
     "binary_sensor": {
       "luna_light_state": {
         "name": "Under-bed light"
+      },
+      "ergosportive_lamp": {
+        "name": "Bedside lamp"
       },
       "hastens_preset_1_selected": {
         "name": "Memory 1 selected"
@@ -16877,7 +16889,7 @@
       "message": "Choose a control enabled for this ErgoSportive profile and a hold from 0.1 to 30 seconds."
     },
     "ergosportive_memory_gesture_unresolved": {
-      "message": "Memory save and held recall are not available for this ErgoSportive profile."
+      "message": "Memory programming is not available for this ErgoSportive profile."
     },
     "ergosportive_brightness": {
       "message": "Enable bedside lamp brightness and choose a whole level from 1 to 13."

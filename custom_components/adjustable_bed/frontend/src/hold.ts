@@ -152,7 +152,10 @@ export function heldButtonMotor(
     up: entityId,
     deviceId,
     holdEntityId: entityId,
-    heldControl: { control, startDelayMs, releaseDelayMs },
+    heldControl: {
+      control, startDelayMs, releaseDelayMs,
+      ...(attributes?.tap_before_hold === true ? { tapBeforeHold: true } : {}),
+    },
   };
 }
 
@@ -865,6 +868,7 @@ export class MotorHold {
     if (!this._ownsRelease(motor, stopEntityId)) return;
     const started = this._started;
     const hasMetadata = this._heldControl !== undefined;
+    const tap = !started && !cancelled && this._heldControl?.tapBeforeHold ? this._motor : null;
     const releaseTarget = {
       lease: this._leasedRelease,
       releaseButton: this._releaseButton,
@@ -876,6 +880,7 @@ export class MotorHold {
       else this._scheduleRelease();
     }
     this._reset();
+    if (tap) void this.actions.pulse(tap, "up")?.catch(() => undefined);
     if (!started || hasMetadata) return;
     this._release(releaseTarget, cancelled);
   }

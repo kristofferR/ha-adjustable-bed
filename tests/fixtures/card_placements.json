@@ -119,6 +119,9 @@
  "binary_sensor:ergomotion4_light": {
   "card_section": "hidden"
  },
+ "binary_sensor:ergosportive_lamp": {
+  "card_section": "hidden"
+ },
  "binary_sensor:falcon_alarm_enabled": {
   "card_section": "hidden"
  },
@@ -1661,6 +1664,9 @@
   "card_motor": "ergobq_motor_4"
  },
  "button:ergoguest_anti_snore_query": {
+  "card_section": "hidden"
+ },
+ "button:ergosportive_refresh_report": {
   "card_section": "hidden"
  },
  "button:eshine_massage_foot_strength": {
@@ -6985,6 +6991,12 @@
   "card_section": "hidden"
  },
  "sensor:ergosportive_twitch": {
+  "card_section": "hidden"
+ },
+ "sensor:ergosportive_twitch_left": {
+  "card_section": "hidden"
+ },
+ "sensor:ergosportive_twitch_right": {
   "card_section": "hidden"
  },
  "sensor:eshine_alarm": {

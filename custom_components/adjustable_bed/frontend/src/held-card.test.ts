@@ -24,6 +24,7 @@ interface CardUnderTest {
   _hold: MotorHold;
   _massage(bed: BedEntities): TemplateResult;
   _utility(bed: BedEntities): TemplateResult;
+  _actionTile(id: string): TemplateResult;
   disconnectedCallback(): void;
 }
 function fixture() {
@@ -434,6 +435,56 @@ async function withHoldClock(run: (clock: HoldClock) => Promise<void>) {
   try { await run(clock); }
   finally { Object.defineProperty(globalThis, "setTimeout", set); Object.defineProperty(globalThis, "clearTimeout", clear); }
 }
+
+test.each(["tap", "hold", "cancel"] as const)("memory tile handles %s with one gesture", async (gesture) => {
+  await withKeyboard(() => withHoldClock(async (clock) => {
+    const f = fixture();
+    const id = "button.mx_memory1";
+    Object.assign(f.hass.states[id].attributes, {
+      held_control: "position_1", hold_lease_mode: "stream",
+      hold_start_delay_ms: 200, tap_before_hold: true,
+    });
+    const button = f.card._actionTile(id);
+    const pointer = (type: string) => ({
+      type, pointerId: 1, button: 0, isPrimary: true,
+      currentTarget: { setPointerCapture() {} }, preventDefault() {},
+    }) as unknown as PointerEvent;
+    try {
+      handler(button, "pointerdown")(pointer("pointerdown"));
+      clock.advance(199);
+      expect(f.calls).toEqual([]);
+      if (gesture === "hold") {
+        clock.advance(1);
+        expect(f.calls[0]?.service).toBe("hold_control");
+        clock.advance(450);
+      }
+      const event = gesture === "cancel" ? "pointercancel" : "pointerup";
+      const beforeRelease = f.calls.length;
+      handler(button, event)(pointer(event));
+      handler(button, "click")(Object.assign(new Event("click"), { detail: 1 }));
+      if (gesture === "hold") {
+        expect(f.calls).toHaveLength(beforeRelease + 1);
+        expect(f.calls.at(-1)).toEqual({
+          domain: "adjustable_bed", service: "stop_all",
+          data: {
+            device_id: "right-child", side: "right",
+            hold_owner: f.calls[0].data.hold_owner, hold_generation: f.calls[0].data.hold_generation,
+          },
+        });
+      } else {
+        expect(f.calls).toEqual(gesture === "tap" ? [
+          { domain: "button", service: "press", data: { entity_id: id } },
+        ] : []);
+      }
+      clock.advance(1000);
+      expect(clock.tasks.size).toBe(0);
+    } finally {
+      f.finish();
+      f.card.disconnectedCallback();
+    }
+  }));
+});
+
 for (const ending of ["release", "abandon", "stop"] as const) test(`compact ${ending} before deferred start retains no cleanup ownership`, async () => withKeyboard(async () => withHoldClock(async (clock) => {
   const f = ownershipFixture("native"), bed = f.bed("right");
   (f.card as unknown as AdjustableBedCard).setConfig({ type: "custom:adjustable-bed-card", device_id: "opaque-root", layout: "compact" });
