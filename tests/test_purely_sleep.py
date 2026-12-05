@@ -36,6 +36,7 @@ from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles.purely_sleep import PRODUCT_CHOICES
 from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
 from custom_components.adjustable_bed.services import async_register_services
+from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
 from tests.error_helpers import raises_key
 from tests.form_helpers import form_answers, suggested
 from tests.hold_lease_wire import intervals, leased_hold, virtual_clock
@@ -451,6 +452,32 @@ async def test_capability_replies_gate_strip_alarm_and_detection_writes(runtime)
             "6e0cff128b", "6e0d345605", "6e0bffff77", "6e010075e4",
             "6e88c210c8", "6e0100006f",
         ]
+
+
+async def test_detection_switch_refreshes_on_late_capability_reply(hass, runtime):
+    coordinator, client, _, _ = runtime
+    assert await coordinator.async_connect()
+    controller = coordinator.controller
+    assert isinstance(controller, PurelySleepController)
+    spec, = controller.controller_switch_specs
+    switch = AdjustableBedControllerSwitch(coordinator, spec)
+    switch.hass = hass
+    availability = []
+    switch.async_write_ha_state = MagicMock(side_effect=lambda: availability.append(switch.available))
+    await switch.async_added_to_hass()
+    try:
+        assert not switch.available
+        availability.clear()
+
+        sender, receive = client.start_notify.await_args.args
+        receive(sender, bytearray.fromhex("6e90c101c0"))
+
+        assert availability == [True]
+        assert switch.is_on is None
+        assert await coordinator.async_disconnect()
+        assert availability[-1] is False
+    finally:
+        await switch.async_will_remove_from_hass()
 
 
 async def test_extended_reply_requires_complete_checksum_valid_record_and_expires(runtime):

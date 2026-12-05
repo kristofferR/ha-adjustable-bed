@@ -346,7 +346,9 @@ class AdjustableBedControllerSwitch(AdjustableBedEntity, SwitchEntity):
 
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
-        if self._spec.state_key is not None and self._spec.state_key in state:
+        if self._spec.available_fn is not None or (
+            self._spec.state_key is not None and self._spec.state_key in state
+        ):
             self.async_write_ha_state()
 
     @callback
