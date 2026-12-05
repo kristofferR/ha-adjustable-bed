@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from contextvars import Context
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
@@ -19,22 +20,27 @@ from bleak.exc import (
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_CLIMATE
+from ...card import CARD_CLIMATE, CARD_PRESETS
 from ...codec import shus as codec
 from ...command_scheduler import note_frame_skipped
-from ...const import CONF_PRODUCT_TYPE
+from ...const import CONF_PRODUCT_TYPE, CONF_SHUS_LIFT_LAYOUT
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
+from ...execution import NO_EXECUTION_CAPABILITIES, STREAM_HOLD, ExecutionCapabilities
 from ...profiles import shus as app
 from ..base import BedController, require_controller
 from ..cancellation import cancellable
 from ..entity_specs import (
+    POSITION_UNIT_PERCENT,
     ControllerButtonSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerSwitchSpec,
     MotorControlSpec,
+    PositionNumberSpec,
+    build_position_number_spec,
 )
+from ..gatt_write import GattWriteDeadlineExpired
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -95,6 +101,7 @@ class _Link:
     body: _Sample[codec.Body] | None = None
     waist: _Sample[codec.Waist] | None = None
     settings: _Sample[codec.Settings] | None = None
+    lift_targets: dict[str, _Sample[int]] = field(default_factory=dict)
     status: dict[int, int] = field(default_factory=dict)
     traction_end: list[int] = field(default_factory=lambda: [0, 0])
     gauge_cancel: asyncio.Event | None = None
@@ -165,9 +172,16 @@ async def _firmness(index: int, controller: BedController, value: float) -> None
 class ShusController(BedController):
     """Comfort controls on one explicitly selected SHUS receiver."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator, layout: app.Layout) -> None:
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        layout: app.Layout,
+        lift: app.LiftLayout = app.LiftLayout.NONE,
+    ) -> None:
         super().__init__(coordinator)
         self.layout = layout
+        self.lift = lift
+        self._memories: dict[str, tuple[int, int]] = {}
         self._link: _Link | None = None
         self._clock_client: BleakClient | None = None
         self._clock_attempted = False
@@ -179,15 +193,74 @@ class ShusController(BedController):
 
     @property
     def supports_motor_control(self) -> bool:
-        return False
+        return self.lift is not app.LiftLayout.NONE
 
     @property
-    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+    def execution(self) -> ExecutionCapabilities:
+        return STREAM_HOLD if self.supports_motor_control else NO_EXECUTION_CAPABILITIES
+
+    @property
+    def supports_position_feedback(self) -> bool:
+        return self.supports_motor_control
+
+    @property
+    def supports_direct_position_control(self) -> bool:
+        return self.supports_motor_control
+
+    @property
+    def supports_combined_position_control(self) -> bool:
+        return self.supports_motor_control
+
+    @property
+    def _lift_axes(self) -> tuple[str, ...]:
+        if self.lift is app.LiftLayout.SPLIT:
+            return ("back", "right_back", "legs")
+        if self.lift is app.LiftLayout.WHOLE:
+            return ("back", "legs")
         return ()
 
     @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        def spec(axis: str) -> MotorControlSpec:
+            def move(direction: int, controller: BedController):
+                return require_controller(controller, ShusController)._move_lift((axis,), direction)
+
+            async def timed(controller: BedController, up: bool, duration_ms: int) -> None:
+                await require_controller(controller, ShusController)._move_lift(
+                    (axis,), 1 if up else -1, duration_ms
+                )
+
+            label = "shus_left_back" if axis == "back" and self.lift is app.LiftLayout.SPLIT else axis
+            return MotorControlSpec(
+                axis, label, partial(move, 1), partial(move, -1), lambda ctrl: ctrl.stop_all(),
+                position_key=axis, max_angle=app.LIFT_LIMITS[axis], timed_move_fn=timed,
+                scheduler_resource="*",
+            )
+
+        return tuple(spec(axis) for axis in self._lift_axes)
+
+    @property
+    def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
+        return tuple(
+            replace(
+                build_position_number_spec(
+                    "legs" if motor.key == "legs" else "back",
+                    max_value=motor.max_angle, unit=POSITION_UNIT_PERCENT,
+                    key=f"{motor.translation_key}_position", position_key=motor.key,
+                ),
+                open_fn=motor.open_fn, close_fn=motor.close_fn,
+                stop_fn=motor.stop_fn, motor=motor.translation_key,
+            )
+            for motor in self.motor_control_specs
+        )
+
+    @property
     def supports_preset_flat(self) -> bool:
-        return False
+        return self.supports_motor_control
+
+    @property
+    def supports_preset_tv(self) -> bool:
+        return self.supports_motor_control
 
     @property
     def supports_stop_all(self) -> bool:
@@ -195,7 +268,32 @@ class ShusController(BedController):
 
     @property
     def memory_slot_count(self) -> int:
-        return 0
+        return len(self._lift_axes) - 1 if self.supports_motor_control else 0
+
+    @property
+    def supports_memory_presets(self) -> bool:
+        return self.supports_motor_control
+
+    @property
+    def supports_memory_programming(self) -> bool:
+        return self.supports_motor_control
+
+    @property
+    def persisted_app_state(self) -> dict[str, object]:
+        return {"lift_memories": dict(self._memories)}
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        stored = state.get("lift_memories")
+        if not isinstance(stored, dict):
+            return
+        self._memories = {
+            key: (pair[0], pair[1])
+            for key, pair in stored.items()
+            if key in ("whole", "back", "right_back")
+            and isinstance(pair, (list, tuple)) and len(pair) == 2
+            and type(pair[0]) is int and 0 <= pair[0] <= app.LIFT_LIMITS["back"]
+            and type(pair[1]) is int and 0 <= pair[1] <= app.LIFT_LIMITS["legs"]
+        }
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -213,14 +311,29 @@ class ShusController(BedController):
     def alarm_capability(self) -> AlarmCapability:
         return AlarmCapability(weekdays=True, time_to_turn_off=True)
 
-    async def _unsupported(self, memory_num: int = 0) -> None:
-        raise invalid("shus_motion_unavailable")
+    async def move_head_up(self) -> None:
+        await self._move_lift(("back",), 1)
 
-    move_head_up = move_head_down = move_head_stop = _unsupported
-    move_back_up = move_back_down = move_back_stop = _unsupported
-    move_legs_up = move_legs_down = move_legs_stop = _unsupported
-    move_feet_up = move_feet_down = move_feet_stop = _unsupported
-    stop_all = preset_flat = preset_memory = program_memory = _unsupported
+    async def move_head_down(self) -> None:
+        await self._move_lift(("back",), -1)
+
+    async def move_feet_up(self) -> None:
+        await self._move_lift(("legs",), 1)
+
+    async def move_feet_down(self) -> None:
+        await self._move_lift(("legs",), -1)
+
+    move_back_up = move_head_up
+    move_back_down = move_head_down
+    move_legs_up = move_feet_up
+    move_legs_down = move_feet_down
+
+    async def stop_all(self) -> None:
+        """The motion owner replays the cached target on cancellation."""
+        if not self.supports_motor_control:
+            raise invalid("shus_motion_unavailable")
+
+    move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 
     async def write_command(
         self,
@@ -258,6 +371,7 @@ class ShusController(BedController):
         return link
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        self._notify_callback = callback
         if (active := self._link) is not None and active.ready and self._current(active):
             return
         client = self.client
@@ -356,6 +470,14 @@ class ShusController(BedController):
                     )
             elif isinstance(event, codec.Settings):
                 link.settings = _Sample(event)
+                if self.supports_motor_control:
+                    for axis, position in self._reported_lift(link).items():
+                        if (target := link.lift_targets.get(axis)) is not None and (
+                            target.value == position or not target.fresh()
+                        ):
+                            del link.lift_targets[axis]
+                        if self._notify_callback is not None and axis in self._lift_axes:
+                            self._notify_callback(axis, position)
                 pending = link.pending_mode
                 if pending is not None and (
                     event.mode == pending.value or event.mode not in app.MODES.values()
@@ -442,6 +564,7 @@ class ShusController(BedController):
         on_write: Callable[[], None] | None = None,
         deadline: float | None = None,
         gauge_cancel: asyncio.Event | None = None,
+        cleanup: bool = False,
     ) -> None:
         def check() -> None:
             self._live(link)
@@ -455,7 +578,7 @@ class ShusController(BedController):
                 raise asyncio.CancelledError
             if deadline is not None and asyncio.get_running_loop().time() >= deadline:
                 note_frame_skipped()
-                raise TimeoutError
+                raise GattWriteDeadlineExpired
             if not heartbeat:
                 link.heartbeat_armed = False
             if on_submit is not None:
@@ -464,7 +587,8 @@ class ShusController(BedController):
         await self._write_gatt_with_retry(
             codec.WRITE_UUID,
             frame,
-            cancel_event=link.cancel if session_write else self._coordinator.cancel_command,
+            cancel_event=(asyncio.Event() if cleanup else link.cancel if session_write
+                          else self._coordinator.cancel_command),
             response=link.response,
             characteristic=link.writer,
             expected_client=link.client,
@@ -472,7 +596,7 @@ class ShusController(BedController):
             command_factory=build,
             on_submit=submitted,
             on_write=on_write,
-            track_command_write=not session_write,
+            track_command_write=not (session_write or cleanup),
             settle_write=True,
             write_timeout=app.WRITE_TIMEOUT,
             write_deadline=deadline,
@@ -519,6 +643,191 @@ class ShusController(BedController):
                     await cancellable(link.changed.wait(), self._coordinator.cancel_command)
         except TimeoutError:
             raise invalid("shus_feedback_required") from None
+
+    def _reported_lift(self, link: _Link) -> dict[str, int]:
+        settings = link.settings
+        if settings is None or not settings.fresh():
+            return {}
+        head, right_head, _, foot = settings.value.positions
+        return {
+            axis: raw * 5
+            for axis, raw in zip(app.LIFT_LIMITS, (head, right_head, foot), strict=True)
+            if raw * 5 <= app.LIFT_LIMITS[axis]
+        }
+
+    def _lift_targets(self, link: _Link) -> dict[str, int]:
+        return {
+            **self._reported_lift(link),
+            **{axis: sample.value for axis, sample in link.lift_targets.items() if sample.fresh()},
+        }
+
+    def _remember_lift_targets(self, link: _Link, positions: Mapping[str, int]) -> None:
+        if not self._current(link):
+            return
+        reported = self._reported_lift(link)
+        for axis, position in positions.items():
+            # A periodic report can describe motion toward the target. Keep the
+            # accepted target until the receiver reports it or the cache ages out.
+            wire_position = position // 5 * 5
+            if reported.get(axis) == wire_position:
+                link.lift_targets.pop(axis, None)
+            else:
+                link.lift_targets[axis] = _Sample(wire_position)
+
+    def validate_position_request(self, motor: str, position: float) -> None:
+        if motor not in self._lift_axes:
+            raise invalid("shus_motion_unavailable")
+        _number(position, range(app.LIFT_LIMITS[motor] + 1))
+
+    def _lift_frame(self, positions: Mapping[str, int]) -> bytes:
+        head = positions["back"] // 5
+        foot = positions["legs"] // 5
+        right = positions["right_back"] // 5 if self.lift is app.LiftLayout.SPLIT else head
+        return codec.motor_vector(head, foot, right, foot)
+
+    async def set_motor_positions(self, positions: Mapping[str, int]) -> None:
+        if not positions:
+            return
+        for axis, value in positions.items():
+            self.validate_position_request(axis, value)
+        link = self._live()
+        missing = set(self._lift_axes).difference(positions)
+        if missing:
+            await self._wait(link, lambda: missing <= self._lift_targets(link).keys())
+
+        def build() -> bytes:
+            targets = {**self._lift_targets(link), **positions}
+            if not set(self._lift_axes).issubset(targets):
+                raise invalid("shus_feedback_required")
+            return self._lift_frame(targets)
+
+        await self._send(
+            link, b"", build=build, on_write=partial(self._remember_lift_targets, link, positions),
+        )
+
+    async def set_motor_position(self, motor: str, position: int) -> None:
+        await self.set_motor_positions({motor: position})
+
+    @property
+    def supports_simultaneous_movement(self) -> bool:
+        return self.supports_motor_control
+
+    def motor_pulse_settings(self) -> tuple[int, int]:
+        if self.supports_motor_control:
+            # A finite tap crosses one five-unit wire increment.
+            return 5, app.LIFT_STEP_MS
+        return super().motor_pulse_settings()
+
+    @property
+    def simultaneous_movement_axes(self) -> tuple[str, ...]:
+        return self._lift_axes
+
+    async def move_simultaneously(
+        self, first_axis: str, first_up: bool, second_axis: str, second_up: bool,
+        duration_ms: int | None = None,
+    ) -> None:
+        if not self.supports_motor_control:
+            await super().move_simultaneously(first_axis, first_up, second_axis, second_up, duration_ms)
+            return
+        if first_up != second_up or "legs" not in (first_axis, second_axis) or first_axis == second_axis:
+            raise invalid("shus_motion_unavailable")
+        await self._move_lift((first_axis, second_axis), 1 if first_up else -1, duration_ms)
+
+    async def _move_lift(
+        self, axes: tuple[str, ...], step: int, duration_ms: int | None = None,
+    ) -> None:
+        for axis in axes:
+            self.validate_position_request(axis, 0)
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        count, interval_ms = self.motor_pulse_settings()
+        if (leased := self.leased_hold_refreshes(interval_ms)) is not None:
+            count, duration_ms = leased, None
+        elif duration_ms is not None:
+            count = self.timed_move_repeat_count(duration_ms, interval_ms)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + duration_ms / 1000 if duration_ms is not None else None
+        await self._wait(link, lambda: set(self._lift_axes).issubset(self._lift_targets(link)))
+        targets = self._lift_targets(link)
+        replay: tuple[bytes, Mapping[str, int]] | None = None
+
+        async def release() -> None:
+            if replay is not None:
+                frame, positions = replay
+                await self._send(
+                    link, frame, cleanup=True,
+                    on_write=partial(self._remember_lift_targets, link, positions),
+                )
+
+        def submitted(frame: bytes, positions: Mapping[str, int]) -> None:
+            nonlocal replay
+            replay = (frame, positions)
+
+        async with self.releasing(release):
+            with suppress(GattWriteDeadlineExpired):
+                for index in range(count):
+                    now = loop.time()
+                    if cancel.is_set() or (deadline is not None and now >= deadline):
+                        break
+                    next_tick = now + interval_ms / 1000
+                    if deadline is not None:
+                        next_tick = min(next_tick, deadline)
+                    new = {
+                        axis: min(app.LIFT_LIMITS[axis], max(0, targets[axis] + step))
+                        for axis in axes
+                    }
+                    changed = any(targets[axis] != value for axis, value in new.items())
+                    targets.update(new)
+                    frame = self._lift_frame(targets)
+                    capture = partial(submitted, frame, new)
+                    remember = partial(self._remember_lift_targets, link, new)
+                    # Combined UP sends once even at its limit, and twice on a step.
+                    if len(axes) == 2 and step > 0:
+                        await self._send(
+                            link, frame, on_submit=capture, on_write=remember, deadline=deadline,
+                        )
+                    if changed:
+                        await self._send(
+                            link, frame, on_submit=capture, on_write=remember, deadline=deadline,
+                        )
+                    elif replay is None:
+                        replay = (frame, new)
+                    if index + 1 < count:
+                        await cancellable(asyncio.sleep(max(0.0, next_tick - loop.time())), cancel)
+
+    async def _preset(self, key: str, head_axis: str = "back") -> None:
+        head, foot = app.LIFT_PRESETS[key]
+        await self.set_motor_positions({head_axis: head, "legs": foot})
+
+    async def preset_flat(self) -> None:
+        await self._preset("flat")
+
+    async def preset_tv(self) -> None:
+        if not self.supports_preset_tv:
+            await super().preset_tv()
+            return
+        await self._preset("tv")
+
+    def _memory_key(self, slot: int) -> str:
+        if not 1 <= slot <= self.memory_slot_count:
+            raise invalid("shus_motion_unavailable")
+        if self.lift is app.LiftLayout.WHOLE:
+            return "whole"
+        return "back" if slot == 1 else "right_back"
+
+    async def program_memory(self, memory_num: int) -> None:
+        key = self._memory_key(memory_num)
+        axis = "back" if key == "whole" else key
+        link = self._live()
+        await self._wait(link, lambda: {axis, "legs"} <= self._reported_lift(link).keys())
+        positions = self._reported_lift(link)
+        self._memories[key] = (positions[axis], positions["legs"])
+        self._coordinator.save_app_state(self)
+
+    async def preset_memory(self, memory_num: int) -> None:
+        key = self._memory_key(memory_num)
+        head, foot = self._memories.get(key, (0, 0))
+        await self.set_motor_positions({"back" if key == "whole" else key: head, "legs": foot})
 
     def _firmness_ready(self, link: _Link) -> bool:
         return bool(
@@ -640,6 +949,13 @@ class ShusController(BedController):
                 link.pending_mode = None
                 link.changed.set()
             raise
+
+        if label == "pregnancy" and self.lift is app.LiftLayout.WHOLE:
+            positions = self._reported_lift(link)
+            head, foot = positions.get("back", 50), positions.get("legs", 50)
+            if head != 50 and foot != 50 and (head > 50 or foot > 50):
+                self._live(link)
+                await self.set_motor_positions({"back": min(head, 50), "legs": min(foot, 50)})
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         if alarm.enabled:
@@ -832,6 +1148,24 @@ class ShusController(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        def preset(key: str, label: str, axis: str = "back", prefix: str = "shus") -> ControllerButtonSpec:
+            async def recall(controller: BedController) -> None:
+                await require_controller(controller, ShusController)._preset(key, axis)
+
+            identifier = f"{prefix}_{key}"
+            return ControllerButtonSpec(
+                identifier, label, recall, translation_key=identifier, card=CARD_PRESETS,
+            )
+
+        if self.lift is app.LiftLayout.WHOLE:
+            return (preset("relax", "Relax"),)
+        if self.lift is app.LiftLayout.SPLIT:
+            return (
+                preset("relax", "Relax left", prefix="shus_left"),
+                preset("flat", "Flat right", "right_back", "shus_right"),
+                preset("relax", "Relax right", "right_back", "shus_right"),
+                preset("tv", "TV right", "right_back", "shus_right"),
+            )
         return ()
 
 
@@ -840,4 +1174,10 @@ async def build_controller(ctx: BuildContext) -> BedController:
     layout = (
         app.Layout(value) if isinstance(value, str) and value in app.LAYOUTS else app.Layout.HEAT
     )
-    return ShusController(ctx.coordinator, layout)
+    selected_lift = ctx.data.get(CONF_SHUS_LIFT_LAYOUT)
+    lift = (
+        app.LiftLayout(selected_lift)
+        if isinstance(selected_lift, str) and selected_lift in app.LIFT_LAYOUTS
+        else app.LiftLayout.NONE
+    )
+    return ShusController(ctx.coordinator, layout, lift)

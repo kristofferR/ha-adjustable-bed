@@ -19,6 +19,7 @@ from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import keeson_qualified as admission
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
+from tests.form_helpers import past_fitting_apps
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate
 from tests.test_dynasty_base_a import ADDRESS, written
@@ -148,6 +149,7 @@ async def test_reconfigure_qualifies_receiver_without_writes(
     result = await manager.async_init(
         const.DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
     )
+    result = await past_fitting_apps(hass, result)
     result = await manager.async_configure(result["flow_id"], {const.CONF_BED_TYPE: BED_TYPE})
     assert result["step_id"] == "profile_questions"
     result = await manager.async_configure(result["flow_id"], {CONFIRMED_ADDRESS: ADDRESS})

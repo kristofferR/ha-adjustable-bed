@@ -28,11 +28,17 @@ from ..const import (
 )
 from ..errors import BedNotConnectedError, failed, invalid
 from ..execution import STREAM_HOLD, ExecutionCapabilities
+from ..position_seek import PositionFeedbackError
 from ..profiles import vindo as app
 from ..profiles.vindo import Opcode
 from .base import BedController, require_controller
 from .cancellation import cancellable, settled
-from .entity_specs import ControllerButtonSpec
+from .entity_specs import (
+    POSITION_UNIT_PERCENT,
+    ControllerButtonSpec,
+    PositionNumberSpec,
+    build_position_number_spec,
+)
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -150,6 +156,54 @@ class VindoController(BedController):
     def simultaneous_movement_axes(self) -> tuple[str, ...]:
         return app.AXES
 
+    @property
+    def supports_direct_position_control(self) -> bool:
+        # Use the existing raw-count seek instead of the coordinator's generic pulse loop.
+        return True
+
+    @property
+    def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
+        return tuple(
+            build_position_number_spec(axis, max_value=100.0, unit=POSITION_UNIT_PERCENT)
+            for axis in app.AXES
+        )
+
+    def angle_to_native_position(self, motor: str, angle: float) -> int:
+        if motor not in ("back", "legs"):
+            raise invalid(
+                "invalid_motor_for_bed_type",
+                device_name=self._coordinator.name,
+                motor=motor,
+                valid_motors=", ".join(app.AXES),
+            )
+        return app.raw_position(motor, angle)
+
+    async def set_motor_position(self, motor: str, position: int) -> None:
+        if motor not in ("back", "legs"):
+            raise invalid(
+                "invalid_motor_for_bed_type",
+                device_name=self._coordinator.name,
+                motor=motor,
+                valid_motors=", ".join(app.AXES),
+            )
+        link = self._live()
+
+        def select() -> bytes | None:
+            value = self._fresh_position(link, motor)
+            if value is None:
+                return None
+            direction = app.seek_direction(value, position)
+            return app.motion(direction, None) if motor == "back" else app.motion(None, direction)
+
+        def seek_error(reason: str) -> HomeAssistantError:
+            if reason == "position_unknown":
+                return PositionFeedbackError("position_feedback_missing", motor=motor)
+            if reason == "position_lost":
+                return PositionFeedbackError("position_feedback_lost", motor=motor)
+            return failed("vindo_position_not_reached", device_name=self._coordinator.name)
+
+        await self._seek(link, select, seek_error)
+
     def _current(self, link: _Link) -> bool:
         return self._link is link and self.client is link.client and link.client.is_connected
 
@@ -183,7 +237,7 @@ class VindoController(BedController):
                     source: BleakGATTCharacteristic = char,
                 ) -> None:
                     if self._current(link) and sender.handle == source.handle:
-                        self._receive(link, source.uuid, axis, data)
+                        self._receive(link, source.uuid, axis, data, callback)
 
                 await client.start_notify(char, receive)
             if not self._current(link):
@@ -200,6 +254,7 @@ class VindoController(BedController):
         uuid: str,
         axis: app.Axis,
         data: bytearray,
+        callback: Callable[[str, float], None] | None,
     ) -> None:
         self.forward_raw_notification(uuid, bytes(data))
         value = parse_vindo_position(data)
@@ -208,6 +263,11 @@ class VindoController(BedController):
         else:
             link.samples[axis] = (value, asyncio.get_running_loop().time())
         link.position_updated.set()
+        if callback is not None:
+            if value is None or value == 0xFFFF:
+                self._coordinator.clear_position_feedback((axis,))
+            else:
+                callback(axis, app.position_percent(axis, value))
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -221,6 +281,7 @@ class VindoController(BedController):
         link, self._link = self._link, None
         if link is not None:
             link.position_updated.set()
+            self._coordinator.clear_position_feedback(app.AXES)
 
     async def stop_notify(self) -> None:
         link = self._link
@@ -497,27 +558,29 @@ class VindoController(BedController):
                 "memory_slot_empty", device_name=self._coordinator.name, preset=memory_num
             )
 
-    def _fresh_positions(self, link: _Link) -> app.Positions | None:
+    def _fresh_position(self, link: _Link, axis: app.Axis) -> int | None:
         if self._live() is not link:
             raise BedNotConnectedError
-        back, legs = (link.samples.get(axis) for axis in app.AXES)
+        sample = link.samples.get(axis)
         if (
-            back is not None
-            and legs is not None
+            sample is not None
             # Diagnostics keep all-ones samples, but they cannot guide motion.
-            and back[0] != 0xFFFF
-            and legs[0] != 0xFFFF
-            and asyncio.get_running_loop().time() - min(back[1], legs[1]) <= _POSITION_FRESH_S
+            and sample[0] != 0xFFFF
+            and asyncio.get_running_loop().time() - sample[1] <= _POSITION_FRESH_S
         ):
-            return back[0], legs[0]
+            return sample[0]
         return None
 
-    async def _wait_for_positions(self, link: _Link) -> app.Positions:
-        async def wait() -> app.Positions:
+    def _fresh_positions(self, link: _Link) -> app.Positions | None:
+        back, legs = (self._fresh_position(link, axis) for axis in app.AXES)
+        return (back, legs) if back is not None and legs is not None else None
+
+    async def _wait_for_feedback[T](self, link: _Link, read: Callable[[], T | None]) -> T:
+        async def wait() -> T:
             while True:
                 link.position_updated.clear()
-                if (positions := self._fresh_positions(link)) is not None:
-                    return positions
+                if (value := read()) is not None:
+                    return value
                 await link.position_updated.wait()
 
         async with asyncio.timeout(_POSITION_FRESH_S):
@@ -525,8 +588,9 @@ class VindoController(BedController):
 
     async def program_memory(self, memory_num: int) -> None:
         self._validate_memory_slot(memory_num)
+        link = self._live()
         try:
-            positions = await self._wait_for_positions(self._live())
+            positions = await self._wait_for_feedback(link, lambda: self._fresh_positions(link))
         except TimeoutError as err:
             raise invalid(
                 "memory_position_unknown", device_name=self._coordinator.name, preset=memory_num
@@ -569,22 +633,33 @@ class VindoController(BedController):
                 f"memory_recall_{reason}", device_name=self._coordinator.name, preset=memory_num
             )
 
-        try:
-            await self._wait_for_positions(link)
-        except TimeoutError as err:
-            raise recall_error("position_unknown") from err
-
-        def select() -> bytes:
+        def select() -> bytes | None:
             current = self._fresh_positions(link)
-            if current is None:
-                raise recall_error("position_lost")
-            return app.seek(current, target)
+            return app.seek(current, target) if current is not None else None
+
+        await self._seek(link, select, recall_error)
+
+    async def _seek(
+        self,
+        link: _Link,
+        select: Callable[[], bytes | None],
+        seek_error: Callable[[str], HomeAssistantError],
+    ) -> None:
+        try:
+            await self._wait_for_feedback(link, select)
+        except TimeoutError as err:
+            raise seek_error("position_unknown") from err
+
+        def frame() -> bytes:
+            if (command := select()) is None:
+                raise seek_error("position_lost")
+            return command
 
         reached = await self._run_motion(
-            link, select, math.ceil(app.HOLD_LIMIT_MS / app.REFRESH_MS)
+            link, frame, math.ceil(app.HOLD_LIMIT_MS / app.REFRESH_MS)
         )
-        if not reached and not self._coordinator.cancel_command.is_set() and select() != _STOP:
-            raise recall_error("not_reached")
+        if not reached and not self._coordinator.cancel_command.is_set() and frame() != _STOP:
+            raise seek_error("not_reached")
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

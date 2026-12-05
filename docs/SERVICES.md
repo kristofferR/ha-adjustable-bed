@@ -485,6 +485,7 @@ the name against its own rules before any name changes:
 | [Dream Motion HD](beds/jiecang.md#dream-motion-hd) | 1 to 20 plain letters, digits, spaces and punctuation |
 | [Comfort Motion app](beds/jiecang.md#comfort-motion-app) | 1 to 18 plain letters, digits, dots or underscores, on beds that report a renameable name |
 | [Dunlopillo Remote](beds/keeson.md#dunlopillo-remote) | 1 to 14 characters after outer spaces are removed; ASCII recommended because multibyte names can be cut short |
+| [Softide BLE H and Softide BLE M](beds/softide-eebb.md) | 1 to 14 printable ASCII characters after outer spaces are removed |
 | [Enso Remote](beds/keeson.md#enso-remote) | 1 to 14 characters after leading and trailing spaces are removed; names with accented letters are cut short (see the guide) |
 | [INNOVA](beds/keeson.md#innova-profile) | At most 14 characters as typed, not empty after leading and trailing spaces are removed |
 | [FurniMove](beds/furnimove.md#controls-and-actions) | One bed at a time; a name of at most 18 characters, after leading and trailing spaces are removed, that no other bed uses |
@@ -2006,9 +2007,14 @@ privacy and the shared alarm action for wake schedules.
 | `position` | `head` or `elevation` for automatic anti-snore. |
 | `level` | `low`, `medium` or `high` for automatic anti-snore. |
 | `all_records` | For history, request all stored records. The default requests only new records. |
+| `acknowledge` | Send the app’s acknowledgement after receiving valid history records. Defaults to off. |
 
 History returns whether the bed replied and the decoded records with their
-timestamps. The read leaves acknowledgement to the app.
+timestamps. When acknowledgement is enabled, the response reports whether
+both acknowledgement writes were sent.
+
+The **Test anti-snore head lift** and **Test anti-snore elevation** buttons
+run the corresponding demo after confirmation.
 
 ## MLILY
 

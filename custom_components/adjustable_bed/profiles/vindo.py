@@ -12,6 +12,8 @@ type Positions = tuple[int, int]
 type SuggestedPosition = Literal["Read", "Rest", "Sleep", "TV", "Work"]
 
 AXES: Final = ("back", "legs")
+_POSITION_SCALE: Final[dict[Axis, float]] = {"back": 423, "legs": 319.6}
+_POSITION_OFFSET: Final = 0.06
 REFRESH_MS: Final = 300
 HOLD_LIMIT_MS: Final = 20_000
 MASSAGE_STEP_MS: Final = 800
@@ -63,13 +65,24 @@ def motion(back: bool | None, legs: bool | None) -> bytes:
     return control_frame(Opcode.STOP)
 
 
+def position_percent(axis: Axis, value: int) -> float:
+    """Map a raw reading to the percentage shown by the app."""
+    return min(100.0, max(0.0, 100 * (value / _POSITION_SCALE[axis] - _POSITION_OFFSET)))
+
+
+def raw_position(axis: Axis, percent: float) -> int:
+    """Invert the display scale and round to a count for the closed-loop seek."""
+    return round((percent / 100 + _POSITION_OFFSET) * _POSITION_SCALE[axis])
+
+
+def seek_direction(value: int, destination: int) -> bool | None:
+    """Apply the app's inclusive raw deadband to a target."""
+    return None if abs(destination - value) <= TARGET_DEADBAND else destination > value
+
+
 def seek(current: Positions, target: Positions) -> bytes:
-    """Apply the app's inclusive raw deadband, without deriving a physical unit."""
-
-    def direction(value: int, destination: int) -> bool | None:
-        return None if abs(destination - value) <= TARGET_DEADBAND else destination > value
-
-    return motion(direction(current[0], target[0]), direction(current[1], target[1]))
+    """Select motion using the app's two raw targets."""
+    return motion(seek_direction(current[0], target[0]), seek_direction(current[1], target[1]))
 
 
 def massage_pattern(index: int) -> tuple[bytes, ...]:

@@ -43,6 +43,7 @@ from .const import (
     BED_TYPE_ADJUSTAMATTRESS,
     BED_TYPE_AEROFLEX,
     BED_TYPE_AEROFLEX_BED,
+    BED_TYPE_AIRELOOM_REMOTE,
     BED_TYPE_ALYA,
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
@@ -156,6 +157,7 @@ from .const import (
     BED_TYPE_LOGICDATA_APP,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
+    BED_TYPE_LUXURY_REMOTE,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_LEGACY_OKIN,
@@ -169,6 +171,7 @@ from .const import (
     BED_TYPE_MLINE,
     BED_TYPE_MOODBASE,
     BED_TYPE_MORPHEUS,
+    BED_TYPE_MOTECK_TBA3,
     BED_TYPE_MOTECK_TBA5,
     BED_TYPE_MOTION_BED,
     BED_TYPE_MOTOMOTION,
@@ -256,10 +259,13 @@ from .const import (
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SLEEPYS_ELITE_APP,
     BED_TYPE_SMART_BASE,
+    BED_TYPE_SMART_LIFE_BASE,
     BED_TYPE_SMART_ZONE_BED,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
+    BED_TYPE_SOFTIDE_BLE_H,
+    BED_TYPE_SOFTIDE_BLE_M,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
     BED_TYPE_STAR_ELEVATE,
@@ -280,6 +286,7 @@ from .const import (
     BED_TYPE_TITAN_ENSO,
     BED_TYPE_TRANQUIL,
     BED_TYPE_TRUEMOTION,
+    BED_TYPE_UMEC_TBA3,
     BED_TYPE_VIBRA_SONIC,
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
@@ -367,6 +374,7 @@ from .const import (
     MANUFACTURER_ID_LOGICDATA,
     MANUFACTURER_ID_OKIN,
     MANUFACTURER_ID_VIBRADORM,
+    MOTECK_ADAPTER_BED_TYPES,
     NORDIC_DFU_SERVICE_UUID,
     NORDIC_UART_SERVICE_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
@@ -737,7 +745,7 @@ def _rests_on_shared_service(
         and not any(
             isinstance(hint, ManufacturerHint)
             or isinstance(hint, NameHint) and not hint.bed_types.issubset(
-                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_MOTECK_TBA5, "softide"}
+                {"avek", BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, *MOTECK_ADAPTER_BED_TYPES, "softide"}
             )
             for hint in first.hints
         )
@@ -758,6 +766,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AMINACH_CONTROL: "Aminach Control (SJRN)",
     BED_TYPE_AEROFLEX_BED: "Aeroflex Bed app",
     BED_TYPE_MOTECK_TBA5: "MOTECK TBA5",
+    BED_TYPE_MOTECK_TBA3: "BLE Adapter (MOTECK)",
+    BED_TYPE_UMEC_TBA3: "UMEC BLE Adapter",
     "ifit": "iFit app",
     "topcare": "TOP CARE app",
     "dorsal": "Dorsal app / Roomi",
@@ -773,6 +783,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SECRET_MOTIONBED: "Secret Motion Bed (시크릿 모션베드) app",
     BED_TYPE_OKIN_REMOTE_BTS: "OKIN smart remote 2.1 app (DewertOkin)",
     "sleep_assistant": "Sleep Assist",
+    BED_TYPE_SMART_LIFE_BASE: "Smart Life Base",
     BED_TYPE_AXIS: "Axis Adjustable Base",
     BED_TYPE_SLEEP_ASSIST_PRO: "Sleep Assist Pro",
     BED_TYPE_SEALY_SMART_LIFE: "Sealy Smart Life China (direct Bluetooth)",
@@ -874,6 +885,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_JEROME_C3: "Jerome's C3 app (iFlex)",
     BED_TYPE_POWER_BOB_ULTRA: "Power Bob Ultra app (iFlex)",
     BED_TYPE_FLEX_REMOTE: "Flex Remote (DewertOkin) app",
+    BED_TYPE_AIRELOOM_REMOTE: "Aireloom Remote",
     BED_TYPE_OKIN_MOTIONBED: "OKIN Motion Bed app",
     BED_TYPE_OKIMATTMOTION: "OkimattMotion app",
     BED_TYPE_COMFORT_ENHANCEMENT3: "Comfort Enhancement 3 / Comfort Plus3 app",
@@ -902,7 +914,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_BICOFLEX: "BicoFlex (OKIN smart remote)",
     BED_TYPE_FROLI_REMOTE: "Froli remote 1.0 (DewertOkin)",
     BED_TYPE_ROEWA_LEGACY: "RÖWA remote 1.0 (legacy)",
-    BED_TYPE_CHEERS_SMART_BED: cheers_smart_bed_app.APP_NAME,
+    BED_TYPE_CHEERS_SMART_BED: f"{cheers_smart_bed_app.APP_NAME} 1.3.0",
     BED_TYPE_EMONS: "Emons Motion Bed app",
     BED_TYPE_LANGJUE: "Comfort Smart Bed app (Langjue)",
     BED_TYPE_LINX: "Linx app",
@@ -913,6 +925,9 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "ergosportive": "ErgoSportive app",
     "softide": "Softide app",
     BED_TYPE_SOFTIDE_335: "Softide (舒福德) 3.3.5 app",
+    BED_TYPE_LUXURY_REMOTE: "Luxury 2.0 Remote (Softide)",
+    BED_TYPE_SOFTIDE_BLE_H: "Softide BLE H",
+    BED_TYPE_SOFTIDE_BLE_M: "Softide BLE M",
     BED_TYPE_TALY: "Taly Sleep (Taly, Trimix and Sealy Trial)",
     BED_TYPE_GHOSTBED: "GhostBed app",
     "kingkoil": "King Koil Bed app",
@@ -1122,6 +1137,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    (BED_TYPE_CHEERS_SMART_BED, cheers_smart_bed_app.STORAGE_101): cheers_smart_bed_app.APP_NAME_101,
     (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,
     (BED_TYPE_MINAMOTO, "p1"): "Minamoto Bed (P1 / OKIN)",
     (BED_TYPE_MINAMOTO, "p2"): "Minamoto Bed (P2 / SmartBed)",
@@ -1928,6 +1944,9 @@ def _detect_with_first_pass(
         elif result.bed_type != "sleep_assistant":
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "sleep_assistant"]))
             result.signals.append("name:sleep_assistant_candidate")
+    if first.name(BED_TYPE_SMART_LIFE_BASE) and sleep_assistant_discovered(service_info.name or ""):
+        result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_SMART_LIFE_BASE]))
+        result.signals.append("name:smart_life_base_app_candidate")
     from .profiles.sleep_assist_pro import route_for_id
 
     if route_for_id(service_info.name) and not any(
@@ -2381,7 +2400,7 @@ def _detect_shared_app_candidates(
             result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "nerum"]))
     if not any(signal.startswith("excluded:") for signal in result.signals):
         for bed_type in (
-            BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_AMINACH_CONTROL, BED_TYPE_MOTECK_TBA5,
+            BED_TYPE_AMINACH, BED_TYPE_AMINACH_BASIC, BED_TYPE_AMINACH_CONTROL, *MOTECK_ADAPTER_BED_TYPES,
         ):
             if not first.name(bed_type):
                 continue

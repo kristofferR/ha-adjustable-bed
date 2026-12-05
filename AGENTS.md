@@ -84,6 +84,9 @@ custom_components/adjustable_bed/
 ├── detection.py          # Bed type auto-detection from BLE services/names
 ├── controller_factory.py # Factory for creating bed controller instances
 ├── profile_id.py         # Schema 5 profile id: resolver, migration and setup sync
+├── profile_migration.py  # Reconfigure's staged change: snapshot, preview and control changes
+├── fitting_apps.py       # Apps made for beds like a configured one, from hints and services
+├── previous_setup.py     # The setup Reconfigure can switch back to
 ├── entity.py             # Base entity class
 ├── entity_runtime.py     # Typed standalone and paired entity runtime interfaces
 ├── entity_retypes.py     # Carries user settings over when an entity changes type
@@ -148,6 +151,7 @@ and optional features (`lights_on()`, `massage_toggle()`, …).
   sequential two-link, or single-link side-aware
 - One parent device with native Left/Right children, for both one-address and two-address pairs
 - Conversion and unpair preserve side entity/device identities through registry ownership transactions
+- Reconfigure changes a pair's app in place, both sides together, when the new app can run it combined
 - Child service targets retain their side; conflicting explicit side requests are rejected
 - See [runtime boundaries](docs/design/paired-runtime-and-registry.md)
 

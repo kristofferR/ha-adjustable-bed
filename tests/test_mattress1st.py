@@ -37,8 +37,13 @@ from custom_components.adjustable_bed.cover import _cover_entities_for
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNotConnectedError
 from custom_components.adjustable_bed.number import _number_entities_for
-from custom_components.adjustable_bed.pairing import build_pair_entry_data
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.pairing import (
+    build_pair_entry_data,
+    supports_single_address_pairing,
+)
 from custom_components.adjustable_bed.profiles import mattress1st as app
+from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.select import _select_entities_for
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
 from custom_components.adjustable_bed.state_keys import (
@@ -87,14 +92,18 @@ def test_frozen_outbound_bytes():
 
 def _advertise(
     monkeypatch, *, source=SOURCE, raw=b"\x08\x09Reverie", age=0, connectable=True,
-    address=ADDRESS, rssi=-55,
+    address=ADDRESS, rssi=-55, also_advertise=None,
 ):
+    addresses = {ADDRESS: address}
+    if also_advertise is not None:
+        addresses[also_advertise] = also_advertise
     snapshot = SimpleNamespace(
         discovered_device_advertisement_datas={
-            ADDRESS: (SimpleNamespace(address=address), SimpleNamespace(rssi=rssi)),
+            key: (SimpleNamespace(address=value), SimpleNamespace(rssi=rssi))
+            for key, value in addresses.items()
         },
-        discovered_device_timestamps={ADDRESS: advertisement_time_marker() - age},
-        discovered_device_raw={ADDRESS: raw},
+        discovered_device_timestamps={key: advertisement_time_marker() - age for key in addresses},
+        discovered_device_raw=dict.fromkeys(addresses, raw),
     )
     scanner = SimpleNamespace(
         source=source, connectable=connectable, serialize_discovered_devices=lambda: snapshot,
@@ -152,12 +161,49 @@ def test_shared_reverie_signature_cannot_choose_mattress1st(mock_bluetooth_servi
     result = detect_bed_type_detailed(info)
     assert result.bed_type != BED_TYPE
     assert BED_TYPE not in (result.ambiguous_types or ())
-    with pytest.raises(ValueError, match="standalone only|standalone entries only"):
-        build_pair_entry_data(
-            {CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: BED_TYPE},
-            {CONF_ADDRESS: OTHER, const.CONF_BED_TYPE: BED_TYPE},
-            name="Neither side",
+    assert not supports_single_address_pairing(BED_TYPE)
+
+
+async def test_split_king_sends_the_same_flat_frame_to_both_confirmed_receivers(
+    hass, monkeypatch, enable_custom_integrations, mock_coordinator_connected, mock_establish_connection,
+):
+    _advertise(monkeypatch, also_advertise=OTHER)
+    clients = {address: MagicMock(spec=BleakClient) for address in (ADDRESS, OTHER)}
+    for address, client in clients.items():
+        _configure_client(client, address=address)
+        client.is_connected = True
+    mock_establish_connection.side_effect = lambda _cls, device, *_args, **_kwargs: clients[device.address]
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.coordinator_connection.select_adapter",
+        AsyncMock(side_effect=lambda _ha, address, *_args, **_kwargs: AdapterSelectionResult(
+            BLEDevice(address, app.RECEIVER_NAME, {}), SOURCE, -55, True, [SOURCE],
+        )),
+    )
+
+    def selection(address):
+        return {CONF_ADDRESS: address, const.CONF_BED_TYPE: BED_TYPE, CONFIRMED: address}
+
+    data = build_pair_entry_data(selection(ADDRESS), selection(OTHER), name="Split King")
+    entry = MockConfigEntry(
+        domain=const.DOMAIN, data=data, options={CONFIRMED: ADDRESS}, version=5, minor_version=11,
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    pair = entry_runtime(hass, entry.entry_id)
+    assert isinstance(pair, PairedBedCoordinator)
+    try:
+        await pair.async_execute_controller_command(lambda controller: controller.preset_flat())
+        assert all(written(client) == [bytes.fromhex("550550")] for client in clients.values())
+        await pair.async_execute_controller_command(
+            lambda controller: controller.preset_flat(), side=const.SIDE_RIGHT,
         )
+        assert written(clients[ADDRESS]) == [bytes.fromhex("550550")]
+        assert written(clients[OTHER]) == [bytes.fromhex("550550")] * 2
+    finally:
+        for client in clients.values():
+            client.disconnect.side_effect = lambda _client=client: setattr(_client, "is_connected", False)
+        assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize("sighting", [
@@ -415,6 +461,30 @@ async def test_write_only_entities_replay_frozen_levels_and_light_settings(runti
     assert coordinator.controller_state.get(massage_intensity("foot")) is None
 
 
+@pytest.mark.parametrize("response", [True, False])
+async def test_lift_target_sliders_send_app_bytes_and_remember_delivered_values(runtime, response):
+    coordinator, client = runtime
+    writer = _configure_client(client, props=("write" if response else "write-without-response",))
+    assert await coordinator.async_connect()
+    numbers = {
+        entity.entity_description.key: entity
+        for entity in _number_entities_for(coordinator.hass, coordinator)
+    }
+    head = numbers["controller_number_mattress1st_head_lift_target"]
+    foot = numbers["controller_number_mattress1st_foot_lift_target"]
+    assert head.native_value is None and foot.native_value is None
+    assert head.assumed_state and foot.assumed_state
+    for target, value, expected in ((head, 25, "5551191d"), (foot, 10, "55520a0d")):
+        await target.async_set_native_value(value)
+        assert target.native_value == value
+        client.write_gatt_char.assert_awaited_with(writer, bytes.fromhex(expected), response=response)
+    for value in (-1, 25.5, 101):
+        with pytest.raises(ServiceValidationError):
+            await head.async_set_native_value(value)
+    assert client.write_gatt_char.await_count == 2
+    assert head.native_value == 25
+
+
 async def test_position_actions_send_no_absolute_targets_on_a_bounded_route(runtime):
     coordinator, client = runtime
     hass = coordinator.hass
@@ -432,6 +502,7 @@ async def test_position_actions_send_no_absolute_targets_on_a_bounded_route(runt
     await hass.data[DATA_COMPONENT].async_add_entities(covers)
     assert {number.entity_description.key for number in _number_entities_for(hass, coordinator)} == {
         "light_level", "massage_head_intensity", "massage_foot_intensity",
+        "controller_number_mattress1st_head_lift_target", "controller_number_mattress1st_foot_lift_target",
     }
     with pytest.raises(ServiceNotSupported):
         await hass.services.async_call(
