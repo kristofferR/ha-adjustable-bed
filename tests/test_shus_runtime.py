@@ -16,6 +16,7 @@ from bleak.exc import BleakDBusError, BleakGATTProtocolError
 from dbus_fast import Message
 from homeassistant.components import number, select, switch
 from homeassistant.const import CONF_ADDRESS
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant.common import MockConfigEntry
@@ -31,14 +32,18 @@ from custom_components.adjustable_bed.const import (
     CONF_DISABLE_ANGLE_SENSING,
     CONF_MOTOR_COUNT,
     CONF_PRODUCT_TYPE,
+    CONF_READ_POSITIONS,
     CONF_SHUS_LIFT_LAYOUT,
     DOMAIN,
     SIDE_BOTH,
+    SIDE_LEFT,
+    SIDE_RIGHT,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type, get_bed_type_options
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
+from custom_components.adjustable_bed.pairing import build_pair_entry_data, effective_child_data
 from custom_components.adjustable_bed.profiles import shus as app
 from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
 from custom_components.adjustable_bed.services import async_register_services
@@ -167,7 +172,7 @@ async def rig(monkeypatch):
 
 def test_shus_only_has_the_explicit_setup_choices():
     profile = setup_profile_for({CONF_BED_TYPE: BED_TYPE_SHUS})
-    question, lift = profile.questions
+    question, lift, read = profile.questions
     assert question.key == CONF_PRODUCT_TYPE
     assert question.default_for({}) is REQUIRED
     assert set(question.options({})) == set(app.Layout)
@@ -175,9 +180,11 @@ def test_shus_only_has_the_explicit_setup_choices():
     assert lift.key == CONF_SHUS_LIFT_LAYOUT
     assert lift.default_for({}) == app.LiftLayout.NONE
     assert set(lift.options({})) == set(app.LiftLayout)
-    assert profile.settled({})[CONF_DISABLE_ANGLE_SENSING] is True
+    assert not read.asked({})
+    assert read.asked({CONF_SHUS_LIFT_LAYOUT: app.LiftLayout.SPLIT})
+    assert read.default_for({CONF_DISABLE_ANGLE_SENSING: True}) is False
     split = profile.settled({CONF_SHUS_LIFT_LAYOUT: app.LiftLayout.SPLIT})
-    assert split[CONF_DISABLE_ANGLE_SENSING] is False
+    assert CONF_DISABLE_ANGLE_SENSING not in split
     assert split[CONF_MOTOR_COUNT] == 3
     assert not reads_positions({CONF_BED_TYPE: BED_TYPE_SHUS})
     assert reads_positions({CONF_BED_TYPE: BED_TYPE_SHUS, CONF_SHUS_LIFT_LAYOUT: "split"})
@@ -191,6 +198,38 @@ def test_shus_only_has_the_explicit_setup_choices():
         connectable=True,
     )
     assert detect_bed_type(advertisement) != "shus"
+
+
+@pytest.mark.parametrize("read", (None, False), ids=("default", "disabled"))
+async def test_shus_paired_lift_setting_uses_the_sides_position_choice(
+    hass, enable_custom_integrations, read,
+):
+    receiver = {CONF_BED_TYPE: BED_TYPE_SHUS, CONF_PRODUCT_TYPE: app.Layout.ONE}
+    left = {**receiver, CONF_ADDRESS: _ADDR, CONF_DISABLE_ANGLE_SENSING: True}
+    right = {
+        **receiver, CONF_ADDRESS: "AA:BB:CC:DD:EE:01",
+        CONF_SHUS_LIFT_LAYOUT: app.LiftLayout.WHOLE,
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN, data=build_pair_entry_data(left, right, name="SHUS"),
+        version=5, minor_version=11,
+    )
+    entry.add_to_hass(hass)
+    options = hass.config_entries.options
+    menu = await options.async_init(entry.entry_id)
+    form = await options.async_configure(menu["flow_id"], {"next_step_id": "left_settings"})
+    answers = {CONF_SHUS_LIFT_LAYOUT: app.LiftLayout.SPLIT}
+    if read is not None:
+        answers[CONF_READ_POSITIONS] = read
+    result = await options.async_configure(form["flow_id"], answers)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    saved_left = effective_child_data(entry.data, SIDE_LEFT, entry.options)
+    saved_right = effective_child_data(entry.data, SIDE_RIGHT, entry.options)
+    assert saved_left[CONF_SHUS_LIFT_LAYOUT] == app.LiftLayout.SPLIT
+    assert (CONF_DISABLE_ANGLE_SENSING in saved_left) is (read is False)
+    assert reads_positions(saved_left) is (read is None)
+    assert saved_right[CONF_SHUS_LIFT_LAYOUT] == app.LiftLayout.WHOLE
+    assert reads_positions(saved_right)
 
 
 @pytest.mark.parametrize(

@@ -20,7 +20,11 @@ from uuid import UUID
 
 import voluptuous as vol
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
-from homeassistant.helpers.field_visibility import ConditionOperator, FieldCondition
+from homeassistant.helpers.field_visibility import (
+    ConditionOperator,
+    FieldCondition,
+    is_field_visible,
+)
 from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
@@ -30,7 +34,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .bed_traits import bed_type_has_position_feedback
+from .bed_traits import bed_type_has_position_feedback, store_read_positions
 from .beds.ergomotion4.profiles import PRODUCT_CHOICES as ERGOMOTION4_PRODUCTS
 from .beds.galaxy.catalog import PROFILE_CHOICES as GALAXY_PROFILES
 from .beds.gmmotor.discovery import resolve_selection, selector_from_name
@@ -3095,14 +3099,24 @@ def _shus_lifts(_data: Mapping[str, Any]) -> Mapping[str, str]:
     return dict(LIFT_LAYOUTS)
 
 
+_SHUS_POSITION_LAYOUT: Final[FieldCondition] = {
+    "field": CONF_SHUS_LIFT_LAYOUT, "operator": ConditionOperator.IN, "value": ["whole", "split"],
+}
+
+
+def _shus_normalize(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
+    data = {**previous, **answers}
+    if not is_field_visible(_SHUS_POSITION_LAYOUT, data):
+        data.pop(CONF_DISABLE_ANGLE_SENSING, None)
+    store_read_positions(data)
+    return data
+
+
 def _shus_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     from .profiles.shus import LiftLayout
 
     lift = data.get(CONF_SHUS_LIFT_LAYOUT, LiftLayout.NONE)
-    return {
-        CONF_MOTOR_COUNT: 3 if lift == LiftLayout.SPLIT else 2,
-        CONF_DISABLE_ANGLE_SENSING: lift not in (LiftLayout.WHOLE, LiftLayout.SPLIT),
-    }
+    return {CONF_MOTOR_COUNT: 3 if lift == LiftLayout.SPLIT else 2}
 
 
 def _onlysnore_seed(
@@ -3908,7 +3922,6 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
             CONF_HAS_MASSAGE: False,
-            CONF_DISABLE_ANGLE_SENSING: SET_BY_PROFILE,
             CONF_MOTOR_PULSE_COUNT: SET_BY_PROFILE,
             CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
             CONF_PROTOCOL_VARIANT: "auto",
@@ -3916,7 +3929,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(
             Question(CONF_PRODUCT_TYPE, _shus_layouts),
             Question(CONF_SHUS_LIFT_LAYOUT, _shus_lifts, "none"),
+            Question(
+                CONF_DISABLE_ANGLE_SENSING, default=False, when=_SHUS_POSITION_LAYOUT,
+                staged_when=_SHUS_POSITION_LAYOUT,
+            ),
         ),
+        normalize=_shus_normalize,
         derive=_shus_derive,
         imports=("profiles.shus",),
     ),
